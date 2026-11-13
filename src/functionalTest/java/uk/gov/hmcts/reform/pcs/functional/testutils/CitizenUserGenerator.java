@@ -7,8 +7,6 @@ import java.util.Map;
 
 import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 import static uk.gov.hmcts.reform.pcs.functional.testutils.EnvUtils.getEnv;
-import static uk.gov.hmcts.reform.pcs.functional.testutils.PcsIdamTokenClient.UserType.systemUser;
-import static uk.gov.hmcts.reform.pcs.functional.testutils.PcsIdamTokenClient.getIdamToken;
 
 public class CitizenUserGenerator {
 
@@ -33,11 +31,10 @@ public class CitizenUserGenerator {
             "user", user
         );
 
-        String systemUserToken = getIdamToken(systemUser);
         var response = SerenityRest
             .given()
             .baseUri(BASE_URL)
-            .header("Authorization", "Bearer " + systemUserToken)
+            .header("Authorization", "Bearer " + TestUsers.getToken(TestUsers.UserType.systemUser))
             .contentType(APPLICATION_JSON_VALUE)
             .body(requestBody)
             .post("/test/idam/users");
