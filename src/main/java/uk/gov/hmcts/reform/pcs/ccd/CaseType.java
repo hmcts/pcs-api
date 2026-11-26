@@ -144,8 +144,7 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field(PCSCase::getFeatureFlags)
             .field(PCSCase::getFormattedDefendantNames)
             .field(PCSCase::getFormattedPropertyAddress)
-            // CCD requires fields used by tab conditions to be included on a tab, even when hidden.
-            .field("enfShowConditions_CanViewRiskAssessment", NEVER_SHOW);
+            .field("enfShowConditions", NEVER_SHOW);
 
         builder.tab("serviceRequest", "Service Request")
             .showCondition(ShowConditions.stateNotEquals(AWAITING_SUBMISSION_TO_HMCTS))

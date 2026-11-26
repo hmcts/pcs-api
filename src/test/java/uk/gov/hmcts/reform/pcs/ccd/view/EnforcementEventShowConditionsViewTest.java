@@ -44,6 +44,35 @@ class EnforcementEventShowConditionsViewTest {
     }
 
     @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldSerializeNestedCamelCaseConditionsForBothFlagStates(boolean enabled) {
+        when(featureToggleService.isEnabled(ASSESS_RISK_LEVEL)).thenReturn(enabled);
+        PCSCase pcsCase = PCSCase.builder().build();
+        PcsCaseEntity entity = PcsCaseEntity.builder().build();
+        EnforcementOrderEntity application = EnforcementOrderEntity.builder()
+            .state(EnforcementState.AWAITING_BAILIFF_ALLOCATION).build();
+        when(enforcementOrderMediator.getEnforcementOrder(entity)).thenReturn(Optional.of(application));
+        if (enabled) {
+            when(enforcementOrderMediator.getSubmittedWarrantApplication(entity))
+                .thenReturn(Optional.of(application));
+        }
+
+        enforcementEventShowConditionsView.setCaseFields(entity, pcsCase);
+
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode data = mapper.valueToTree(pcsCase);
+        JsonNode conditions = data.path("enfShowConditions");
+        assertThat(conditions.path("recordWarrantReturn")).isEqualTo(mapper.valueToTree(YesOrNo.YES));
+        assertThat(conditions.path("canViewRiskAssessment"))
+            .isEqualTo(mapper.valueToTree(YesOrNo.from(enabled)));
+        assertThat(conditions.has("RecordWarrantReturn")).isFalse();
+        assertThat(conditions.has("CanViewRiskAssessment")).isFalse();
+        assertThat(data.has("enforcementEventShowConditions")).isFalse();
+        assertThat(data.has("enfShowConditions_RecordWarrantReturn")).isFalse();
+        assertThat(data.has("enfShowConditions_CanViewRiskAssessment")).isFalse();
+    }
+
+    @ParameterizedTest
     @MethodSource("recordWarrantReturnScenarios")
     void shouldPreserveWarrantReturnEligibilityAndSkipRiskAssessmentWhenFlagIsOff(EnforcementState state,
                                                                                YesOrNo expected) {
@@ -55,9 +84,9 @@ class EnforcementEventShowConditionsViewTest {
 
         enforcementEventShowConditionsView.setCaseFields(entity, pcsCase);
 
-        assertThat(pcsCase.getEnforcementEventShowConditions().getRecordWarrantReturn()).isEqualTo(expected);
-        assertThat(pcsCase.getEnforcementEventShowConditions().getCanViewRiskAssessment()).isEqualTo(YesOrNo.NO);
-        verify(enforcementOrderMediator, never()).getLatestSubmittedWarrantApplication(entity);
+        assertThat(pcsCase.getEnfShowConditions().getRecordWarrantReturn()).isEqualTo(expected);
+        assertThat(pcsCase.getEnfShowConditions().getCanViewRiskAssessment()).isEqualTo(YesOrNo.NO);
+        verify(enforcementOrderMediator, never()).getSubmittedWarrantApplication(entity);
     }
 
     @ParameterizedTest
@@ -111,7 +140,7 @@ class EnforcementEventShowConditionsViewTest {
     void shouldSetRiskAssessmentVisibilityFromTheSubmittedWarrantState(EnforcementState state, YesOrNo expected) {
         PCSCase pcsCase = PCSCase.builder().build();
         PcsCaseEntity entity = PcsCaseEntity.builder().build();
-        when(enforcementOrderMediator.getLatestSubmittedWarrantApplication(entity))
+        when(enforcementOrderMediator.getSubmittedWarrantApplication(entity))
             .thenReturn(Optional.of(EnforcementOrderEntity.builder().state(state).build()));
 
         enforcementEventShowConditionsView.setCaseFields(entity, pcsCase);
@@ -133,7 +162,7 @@ class EnforcementEventShowConditionsViewTest {
     void shouldHideRiskAssessmentWhenTheSubmittedWarrantHasNoState() {
         PCSCase pcsCase = PCSCase.builder().build();
         PcsCaseEntity entity = PcsCaseEntity.builder().build();
-        when(enforcementOrderMediator.getLatestSubmittedWarrantApplication(entity))
+        when(enforcementOrderMediator.getSubmittedWarrantApplication(entity))
             .thenReturn(Optional.of(EnforcementOrderEntity.builder().build()));
 
         enforcementEventShowConditionsView.setCaseFields(entity, pcsCase);
