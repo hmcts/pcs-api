@@ -1422,6 +1422,12 @@ public class PCSCase {
     )
     private TTL ttl;
 
+    @CCD(
+        searchable = false,
+        access = {BailiffAccess.class, RiskAssessmentInternalAccess.class, RiskAssessmentClaimantAccess.class}
+    )
+    private EnforcementShowConditions enfShowConditions;
+
     @CCD(label = "Are you sure you want to permanently delete this case? You will no longer be able to view "
             + "the details in the future.")
     private YesOrNo deleteDraftClaim;
