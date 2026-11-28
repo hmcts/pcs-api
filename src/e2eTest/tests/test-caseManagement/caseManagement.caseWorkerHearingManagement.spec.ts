@@ -1,6 +1,15 @@
-import { createCaseApiData, manageHearingApiData, submitCaseApiData } from '@data/api-data';
+import {
+  createCaseApiData,
+  createCaseEventTokenApiData,
+  fetchPINsApiData,
+  getCaseApiData,
+  manageHearingApiData,
+  submitCaseApiData
+} from '@data/api-data';
 import { initializeExecutor } from '@utils/controller';
-import test from '@playwright/test';
+import test, { expect } from '@playwright/test';
+import axios from 'axios';
+import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { caseInfo } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import { caseSummary, home, user } from '@data/page-data';
@@ -23,7 +32,7 @@ import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.vali
 
 test.use({ storageState: undefined })
 
-let submitPayload: Record<string, any>;
+let submitPayload: ReturnType<typeof submitCaseApiData.submitCasePayloadCaseFileView>;
 
 test.beforeEach(async ({ page, context }, testInfo) => {
   await context.clearCookies();
@@ -35,6 +44,30 @@ test.beforeEach(async ({ page, context }, testInfo) => {
   await performAction('submitCaseAPI', { data: submitPayload });
   await performAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
   await performAction('updatePaymentAPI');
+  await test.step('Wait for claim issuance documents before starting Manage Hearing', async () => {
+    const caseApi = axios.create(createCaseEventTokenApiData.createCaseEventTokenApiInstance());
+    const pinsApi = axios.create(fetchPINsApiData.fetchPINSApiInstance());
+
+    // These outputs are saved by the system events that advance the case revision.
+    await expect.poll(async () => {
+      const [{ data: caseDetails }, { data: pins }] = await Promise.all([
+        caseApi.get<{ data: { allDocuments?: { value: { document_filename: string } }[] } }>(
+          getCaseApiData.getCaseApiEndPoint()
+        ),
+        pinsApi.get<Record<string, unknown>>(fetchPINsApiData.fetchPINsApiEndPoint())
+      ]);
+
+      return {
+        claimFormAttached: caseDetails.data.allDocuments?.some(
+          ({ value }) => value.document_filename === 'Claim - Claimant 1.pdf'
+        ) ?? false,
+        defendantAccessCodes: Object.keys(pins).length
+      };
+    }, { timeout: VERY_LONG_TIMEOUT, intervals: [2000] }).toEqual({
+      claimFormAttached: true,
+      defendantAccessCodes: 1 + submitPayload.additionalDefendants.length
+    });
+  });
   await performAction('getCaseAPI', 'Link Solicitor');
   await performAction('getAllPartyDetails', {
     defendant1NameKnown: submitPayload.defendant1.nameKnown,
