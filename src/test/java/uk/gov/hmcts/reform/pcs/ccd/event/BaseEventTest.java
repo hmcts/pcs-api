@@ -6,11 +6,10 @@ import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.Event;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
-import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.Field;
 import uk.gov.hmcts.ccd.sdk.api.Field.FieldBuilder;
 import uk.gov.hmcts.ccd.sdk.api.FieldCollection.FieldCollectionBuilder;
-import uk.gov.hmcts.ccd.sdk.api.callback.Start;
+import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.callback.Submit;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
@@ -37,9 +36,21 @@ public abstract class BaseEventTest {
     }
 
     protected PCSCase callStartHandler(PCSCase caseData) {
+        if (getConfiguredEvent().isExternal()) {
+            throw new IllegalStateException("This is an external event - use callExternalStartHandler(...) instead");
+        }
+
         EventPayload<PCSCase, State> eventPayload = new EventPayload<>(TEST_CASE_REFERENCE, caseData, null);
-        Start<PCSCase, State> startHandler = getConfiguredEvent().getStartHandler();
-        return startHandler.start(eventPayload);
+        return (PCSCase) getConfiguredEvent().start(eventPayload, null, null);
+    }
+
+    protected Object callExternalStartHandler(PCSCase caseData) {
+        if (!getConfiguredEvent().isExternal()) {
+            throw new IllegalStateException("This is not an external event - use callStartHandler(...) instead");
+        }
+
+        EventPayload<PCSCase, State> eventPayload = new EventPayload<>(TEST_CASE_REFERENCE, caseData, null);
+        return getConfiguredEvent().start(eventPayload, null, null);
     }
 
     protected String getDisplayContextParameter(String caseFieldId) {
@@ -73,9 +84,22 @@ public abstract class BaseEventTest {
     }
 
     protected SubmitResponse<State> callSubmitHandler(PCSCase caseData) {
+        if (getConfiguredEvent().isExternal()) {
+            throw new IllegalStateException("This is an external event - use callExternalSubmitHandler(...) instead");
+        }
+
         EventPayload<PCSCase, State> eventPayload = new EventPayload<>(TEST_CASE_REFERENCE, caseData, null);
         Submit<PCSCase, State> submitHandler = getConfiguredEvent().getSubmitHandler();
         return submitHandler.submit(eventPayload);
+    }
+
+    protected SubmitResponse<State> callExternalSubmitHandler(PCSCase caseData, Object payload) {
+        if (!getConfiguredEvent().isExternal()) {
+            throw new IllegalStateException("This is not an external event - use callSubmitHandler(...) instead");
+        }
+
+        EventPayload<PCSCase, State> eventPayload = new EventPayload<>(TEST_CASE_REFERENCE, caseData, null);
+        return getConfiguredEvent().submit(eventPayload, payload, null);
     }
 
     protected void assertConfiguredShowConditions(String expectedShowCondition) {

@@ -37,6 +37,19 @@ public class EnforcementShowConditionsView {
         EnforcementState.CASE_STAYED
     );
 
+    private static final Set<EnforcementState> ADD_BAILIFF_NOTE_STATES = EnumSet.of(
+        EnforcementState.AWAITING_BAILIFF_ALLOCATION,
+        EnforcementState.AWAITING_ENFORCEMENT_OUTCOME,
+        EnforcementState.AWAITING_PROPERTY_VISIT,
+        EnforcementState.AWAITING_SCHEDULING,
+        EnforcementState.BREATHING_SPACE,
+        EnforcementState.CASE_STAYED,
+        EnforcementState.CLOSED,
+        EnforcementState.HEARING_READINESS,
+        EnforcementState.JUDICIAL_REFERRAL,
+        EnforcementState.PREPARE_FOR_HEARING_CONDUCT_HEARING
+    );
+
     public void setCaseFields(PcsCaseEntity pcsCaseEntity, PCSCase pcsCase) {
         setEnforcementShowConditions(pcsCaseEntity, pcsCase);
     }
@@ -52,10 +65,12 @@ public class EnforcementShowConditionsView {
         Optional<EnforcementState> activeState = enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)
             .map(EnforcementOrderEntity::getState);
         boolean canRecordWarrantReturn = activeState.filter(RECORD_WARRANT_RETURN_STATES::contains).isPresent();
+        boolean canAddBailiffNote = activeState.filter(ADD_BAILIFF_NOTE_STATES::contains).isPresent();
 
         pcsCase.setEnfShowConditions(EnforcementShowConditions.builder()
             .recordWarrantReturn(YesOrNo.from(canRecordWarrantReturn))
             .canViewRiskAssessment(YesOrNo.from(getRiskAssessmentApplication(pcsCaseEntity).isPresent()))
+            .addBailiffNote(YesOrNo.from(canAddBailiffNote))
             .build());
     }
 }

@@ -4,10 +4,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
+import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -27,10 +31,13 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.PeopleToEvict;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
+import uk.gov.hmcts.reform.pcs.ccd.entity.BailiffNoteEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.UserNameEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.renderer.model.BailiffNote;
 import uk.gov.hmcts.reform.pcs.ccd.renderer.tabs.RiskAssessmentRenderer;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoles;
@@ -40,13 +47,17 @@ import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.config.PebbleConfiguration;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
@@ -55,6 +66,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ASSESS_RISK_LEVEL;
 
+@ExtendWith(MockitoExtension.class)
 class RiskAssessmentViewTest {
 
     private final UserRoleService userRoleService = mock(UserRoleService.class);
@@ -67,6 +79,9 @@ class RiskAssessmentViewTest {
         userRoleService
     );
     private PCSCase pcsCase = PCSCase.builder().build();
+
+    @Captor
+    private ArgumentCaptor<List<BailiffNote>> bailiffNoteListCaptor;
 
     @BeforeEach
     void enableRiskAssessment() {
@@ -414,7 +429,7 @@ class RiskAssessmentViewTest {
 
         assertThat(pcsCase.getEnfShowConditions().getCanViewRiskAssessment()).isEqualTo(YesOrNo.from(eligible));
         if (eligible) {
-            verify(renderer).render("10 October 2026", List.of(), false);
+            verify(renderer).render("10 October 2026", List.of(), List.of(), false);
         } else {
             assertNoAssessment();
             verifyNoInteractions(renderer);
@@ -578,6 +593,73 @@ class RiskAssessmentViewTest {
 
         assertThat(pcsCase.getRiskAssessmentMarkdown()).contains("Your risk assessment")
             .doesNotContain("Bailiff note", "Risk assessment level");
+    }
+
+    @Test
+    void shouldSetBailiffNotes() {
+        // Given
+        RiskAssessmentRenderer riskAssessmentRenderer = mock(RiskAssessmentRenderer.class);
+        EnforcementShowConditionsView enforcementShowConditionsView = mock(EnforcementShowConditionsView.class);
+        UserRoleService userRoleService = mock(UserRoleService.class);
+
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder()
+            .caseReference(1234L)
+            .build();
+
+        EnforcementOrderEntity enforcementApplication = mock(EnforcementOrderEntity.class);
+        when(enforcementApplication.getStatementOfTruth()).thenReturn(StatementOfTruthEntity.builder()
+                                                                          .completedDate(LocalDateTime.now())
+                                                                          .build());
+
+        Instant note1Instant = Instant.parse("2026-06-30T09:00:00Z");
+        BailiffNoteEntity bailiffNote1 = BailiffNoteEntity.builder()
+            .note("test note 1")
+            .user(UserNameEntity.builder().name("bailiff 1").build())
+            .createdOn(note1Instant)
+            .build();
+
+        Instant note2Instant = Instant.parse("2026-06-30T09:01:00Z");
+        BailiffNoteEntity bailiffNote2 = BailiffNoteEntity.builder()
+            .note("test note 2")
+            .user(UserNameEntity.builder().name("bailiff 2").build())
+            .createdOn(note2Instant)
+            .build();
+
+        when(enforcementApplication.getBailiffNotes()).thenReturn(List.of(
+            bailiffNote1,
+            bailiffNote2
+        ));
+
+        when(enforcementShowConditionsView.getRiskAssessmentApplication(pcsCaseEntity))
+            .thenReturn(Optional.of(enforcementApplication));
+        when(userRoleService.isCurrentUserInternal()).thenReturn(true);
+        when(userRoleService.getCurrentUserCaseRoles(anyLong())).thenReturn(new UserRoles("some user ID", List.of()));
+
+
+        EnforcementOrder enforcementOrder = EnforcementOrder.builder()
+            .warrantDetails(WarrantDetails.builder().build())
+            .build();
+
+        when(enforcementApplication.getEnforcementOrder()).thenReturn(enforcementOrder);
+
+        RiskAssessmentView underTest = new RiskAssessmentView(
+            riskAssessmentRenderer,
+            enforcementShowConditionsView,
+            userRoleService
+        );
+
+        // When
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        // Then
+        verify(riskAssessmentRenderer).render(anyString(), anyList(), bailiffNoteListCaptor.capture(), anyBoolean());
+
+        List<BailiffNote> bailiffNotes = bailiffNoteListCaptor.getValue();
+        assertThat(bailiffNotes)
+            .containsExactly(
+                new BailiffNote("test note 2", note2Instant, "bailiff 2"),
+                new BailiffNote("test note 1", note1Instant, "bailiff 1")
+            );
     }
 
     private void setRoles(String... roles) {

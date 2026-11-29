@@ -28,7 +28,7 @@ class RiskAssessmentRendererTest {
             "Is it difficult to access the property?", "Yes",
             List.of("First line\n<script>alert(1)</script>\nA & B < C ${caseTitleMarkdown}")));
 
-        String html = renderer.render("10 October 2026", rows, true);
+        String html = renderer.render("10 October 2026", rows, List.of(), true);
 
         assertThat(html)
             .contains("<h2", "<dl", "<dt", "<dd", "First line<br>", "&#60;script&#62;", "&#38;", "&#60;",
@@ -46,7 +46,7 @@ class RiskAssessmentRendererTest {
         doThrow(cause).when(template).evaluate(any(Writer.class), anyMap());
         RiskAssessmentRenderer renderer = new RiskAssessmentRenderer(engine);
 
-        assertThatThrownBy(() -> renderer.render("10 October 2026", List.of(), false))
+        assertThatThrownBy(() -> renderer.render("10 October 2026", List.of(), List.of(), false))
             .isInstanceOf(TemplateRenderingException.class)
             .hasCause(cause);
     }
