@@ -16,6 +16,11 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrd
 
     int deleteByLastModifiedAtBeforeAndStateIn(Instant cutoff, Collection<EnforcementState> states);
 
+    boolean existsByPcsCase_CaseReferenceAndStateIn(
+            long caseReference,
+            Collection<EnforcementState> states
+    );
+
     @Query("""
         SELECT DISTINCT pcsCase.caseReference
         FROM EnforcementOrderEntity application

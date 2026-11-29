@@ -85,6 +85,10 @@ class ChangeCaseStateTest extends BaseEventTest {
             .targetState(targetStateOption)
             .build();
 
+        if (targetStateOption.toState() == State.CASE_PROGRESSION) {
+            when(enforcementOrderService.hasDraftEnforcementApplication(1234L)).thenReturn(true);
+        }
+
         SubmitResponse<State> response = callSubmitHandler(pcsCase);
 
         State targetState = targetStateOption.toState();
@@ -97,10 +101,26 @@ class ChangeCaseStateTest extends BaseEventTest {
         }
 
         if (targetState == State.CASE_PROGRESSION) {
+            verify(enforcementOrderService).hasDraftEnforcementApplication(1234L);
             verify(enforcementOrderService).requestDraftDeletion(1234L);
         } else {
+            verify(enforcementOrderService, never()).hasDraftEnforcementApplication(1234L);
             verify(enforcementOrderService, never()).requestDraftDeletion(1234L);
         }
+    }
+
+    @Test
+    void shouldNotRequestDraftDeletionWhenNoDraftEnforcementApplicationExists() {
+        stubFormattedAddress();
+        when(enforcementOrderService.hasDraftEnforcementApplication(1234L)).thenReturn(false);
+        PCSCase pcsCase = PCSCase.builder()
+            .targetState(CaseStateOption.CASE_PROGRESSION)
+            .build();
+
+        callSubmitHandler(pcsCase);
+
+        verify(enforcementOrderService).hasDraftEnforcementApplication(1234L);
+        verify(enforcementOrderService, never()).requestDraftDeletion(1234L);
     }
 
     @Test

@@ -21,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategy;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategyFactory;
+import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 
 import java.util.HashSet;
 import java.util.List;
@@ -29,6 +30,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -148,6 +150,52 @@ class EnforcementOrderServiceTest {
         // Then
         assertThat(enforcementOrderEntity.getState()).isEqualTo(REQUESTED_FOR_DELETION);
         verify(enforcementOrderRepository).save(enforcementOrderEntity);
+    }
+
+    @Test
+    void shouldMarkPendingEnforcementOrderAsRequestedForDeletion() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
+        final EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
+                .pcsCase(pcsCaseEntity)
+                .state(EnforcementState.PENDING_CASE_ISSUED)
+                .build();
+        pcsCaseEntity.setEnforcementOrders(Set.of(enforcementOrderEntity));
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+
+        // When
+        enforcementOrderService.requestDraftDeletion(CASE_REFERENCE);
+
+        // Then
+        assertThat(enforcementOrderEntity.getState()).isEqualTo(REQUESTED_FOR_DELETION);
+        verify(enforcementOrderRepository).save(enforcementOrderEntity);
+    }
+
+    @Test
+    void shouldCheckForDraftEnforcementApplicationInAwaitingOrPendingState() {
+        when(enforcementOrderRepository.existsByPcsCase_CaseReferenceAndStateIn(
+                CASE_REFERENCE,
+                List.of(
+                        EnforcementState.AWAITING_SUBMISSION_TO_HMCTS,
+                        EnforcementState.PENDING_CASE_ISSUED
+                )
+        )).thenReturn(true);
+
+        assertThat(enforcementOrderService.hasDraftEnforcementApplication(CASE_REFERENCE)).isTrue();
+    }
+
+    @Test
+    void shouldThrowExceptionWhenRequestingDeletionWithoutActiveEnforcementOrder() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
+        pcsCaseEntity.setEnforcementOrders(new HashSet<>());
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+
+        // When / Then
+        assertThatThrownBy(() -> enforcementOrderService.requestDraftDeletion(CASE_REFERENCE))
+                .isInstanceOf(EnforcementApplicationNotFoundException.class)
+                .hasMessage("No enforcement order found for case reference 1234 with state "
+                        + "AWAITING_SUBMISSION_TO_HMCTS or PENDING_CASE_ISSUED");
     }
 
     @Test

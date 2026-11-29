@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategyFactory;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 
+import java.util.List;
 import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS;
@@ -96,9 +97,23 @@ public class EnforcementOrderService {
     @Transactional
     public void requestDraftDeletion(long caseReference) {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        EnforcementOrderEntity enfEntity = findDraftEnforcementOrderEntity(pcsCaseEntity);
+        EnforcementOrderEntity enfEntity = pcsCaseEntity.getEnforcementOrders().stream()
+                .filter(order -> order.getState() == AWAITING_SUBMISSION_TO_HMCTS
+                        || order.getState() == PENDING_CASE_ISSUED)
+                .findFirst()
+                .orElseThrow(() -> new EnforcementApplicationNotFoundException(
+                        "No enforcement order found for case reference " + pcsCaseEntity.getCaseReference()
+                                + " with state " + AWAITING_SUBMISSION_TO_HMCTS
+                                + " or " + PENDING_CASE_ISSUED));
         enfEntity.setState(REQUESTED_FOR_DELETION);
         enforcementOrderRepository.save(enfEntity);
+    }
+
+    public boolean hasDraftEnforcementApplication(long caseReference) {
+        return enforcementOrderRepository.existsByPcsCase_CaseReferenceAndStateIn(
+                caseReference,
+                List.of(AWAITING_SUBMISSION_TO_HMCTS, PENDING_CASE_ISSUED)
+        );
     }
 
     @Transactional
