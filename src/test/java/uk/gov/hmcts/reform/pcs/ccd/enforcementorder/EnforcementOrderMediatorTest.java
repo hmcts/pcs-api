@@ -5,16 +5,24 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -237,6 +245,65 @@ class EnforcementOrderMediatorTest {
     @MethodSource("formatDateArguments")
     void formatDate(String testName, LocalDateTime input, String expected) {
         assertThat(underTest.formatDate(input)).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @EnumSource(EnforcementState.class)
+    void shouldSelectRiskAssessmentApplicationsOnlyInEligibleStates(EnforcementState state) {
+        EnforcementOrderEntity application = submittedApplication(SelectEnforcementType.WARRANT);
+        application.setState(state);
+        PcsCaseEntity entity = createPcsCaseEntity();
+        entity.setEnforcementOrders(Set.of(application));
+        boolean eligible = switch (state) {
+            case CASE_PROGRESSION, BREATHING_SPACE, AWAITING_ENFORCEMENT_OUTCOME,
+                 AWAITING_PROPERTY_VISIT, AWAITING_SCHEDULING, AWAITING_BAILIFF_ALLOCATION,
+                 JUDICIAL_REFERRAL, HEARING_READINESS, PREPARE_FOR_HEARING_CONDUCT_HEARING,
+                 CLOSED, CASE_STAYED -> true;
+            default -> false;
+        };
+
+        assertThat(underTest.getRiskAssessmentApplication(entity).isPresent()).isEqualTo(eligible);
+    }
+
+    @ParameterizedTest
+    @EnumSource(SelectEnforcementType.class)
+    void shouldOnlySelectSubmittedWarrantsForRiskAssessment(SelectEnforcementType type) {
+        PcsCaseEntity entity = createPcsCaseEntity();
+        entity.setEnforcementOrders(Set.of(submittedApplication(type)));
+
+        assertThat(underTest.getRiskAssessmentApplication(entity).isPresent())
+            .isEqualTo(type == SelectEnforcementType.WARRANT);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"missingStatement", "notAccepted", "missingDate"})
+    void shouldRequireACompletedAndAcceptedStatementOfTruth(String scenario) {
+        EnforcementOrderEntity application = submittedApplication(SelectEnforcementType.WARRANT);
+        switch (scenario) {
+            case "missingStatement" -> application.setStatementOfTruth(null);
+            case "notAccepted" -> application.getStatementOfTruth().setAccepted(YesOrNo.NO);
+            case "missingDate" -> application.getStatementOfTruth().setCompletedDate(null);
+            default -> throw new IllegalArgumentException(scenario);
+        }
+        PcsCaseEntity entity = createPcsCaseEntity();
+        entity.setEnforcementOrders(Set.of(application));
+
+        assertThat(underTest.getRiskAssessmentApplication(entity)).isEmpty();
+    }
+
+    @Test
+    void shouldNotSelectARiskAssessmentWithoutAnActiveEnforcementApplication() {
+        assertThat(underTest.getRiskAssessmentApplication(createPcsCaseEntity())).isEmpty();
+    }
+
+    private EnforcementOrderEntity submittedApplication(SelectEnforcementType type) {
+        return EnforcementOrderEntity.builder().state(EnforcementState.CASE_PROGRESSION)
+            .statementOfTruth(StatementOfTruthEntity.builder().accepted(YesOrNo.YES)
+                .completedDate(LocalDateTime.of(2026, 10, 10, 12, 0)).build())
+            .enforcementOrder(EnforcementOrder.builder()
+                .chooseEnforcementType(DynamicStringList.builder().value(DynamicStringListElement.builder()
+                    .code(type.name()).label(type.getLabel()).build()).build())
+                .warrantDetails(WarrantDetails.builder().build()).build()).build();
     }
 
     private static Stream<Arguments> formatDateArguments() {

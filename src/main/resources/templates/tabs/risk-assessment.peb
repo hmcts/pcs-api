@@ -17,7 +17,7 @@
 </dl>
 {% endif %}
 <h2 class="govuk-heading-m">{% if claimantView %}Your risk assessment{% else %}Claimant risk assessment{% endif %}</h2>
-<p class="govuk-body">Information provided by {% if claimantView %}you{% else %}the claimant{% endif %} on {{ submittedDate }} when {% if claimantView %}you were{% else %}they were{% endif %} applying for enforcement</p>
+<p class="govuk-body">Information provided by {% if claimantView %}you{% else %}the claimant{% endif %} on {{ submittedDate | date("d MMMM yyyy", timeZone="Europe/London") }} when {% if claimantView %}you were{% else %}they were{% endif %} applying for enforcement</p>
 <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible govuk-!-margin-top-0 govuk-!-margin-bottom-0">
 <dl class="govuk-summary-list">
 {% for row in rows %}
