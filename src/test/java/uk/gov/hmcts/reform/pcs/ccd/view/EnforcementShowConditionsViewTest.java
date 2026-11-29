@@ -1,11 +1,14 @@
 package uk.gov.hmcts.reform.pcs.ccd.view;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -143,6 +146,32 @@ class EnforcementShowConditionsViewTest {
         when(enforcementOrderMediator.getRiskAssessmentApplication(entity)).thenReturn(Optional.of(application));
 
         assertThat(enforcementShowConditionsView.getRiskAssessmentApplication(entity)).containsSame(application);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void shouldSerializeNestedConditionsAndPreserveWarrantReturnForBothFlagStates(boolean enabled) {
+        when(featureToggleService.isEnabled(ASSESS_RISK_LEVEL)).thenReturn(enabled);
+        PcsCaseEntity entity = PcsCaseEntity.builder().build();
+        PCSCase pcsCase = PCSCase.builder().build();
+        EnforcementOrderEntity application = EnforcementOrderEntity.builder()
+            .state(EnforcementState.AWAITING_BAILIFF_ALLOCATION).build();
+        when(enforcementOrderMediator.getEnforcementOrder(entity)).thenReturn(Optional.of(application));
+        if (enabled) {
+            when(enforcementOrderMediator.getRiskAssessmentApplication(entity)).thenReturn(Optional.of(application));
+        }
+
+        enforcementShowConditionsView.setCaseFields(entity, pcsCase);
+
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode data = mapper.valueToTree(pcsCase);
+        JsonNode conditions = data.path("enfShowConditions");
+        assertThat(conditions.path("recordWarrantReturn")).isEqualTo(mapper.valueToTree(YesOrNo.YES));
+        assertThat(conditions.path("canViewRiskAssessment")).isEqualTo(mapper.valueToTree(YesOrNo.from(enabled)));
+        assertThat(conditions.has("RecordWarrantReturn")).isFalse();
+        assertThat(conditions.has("CanViewRiskAssessment")).isFalse();
+        assertThat(data.has("enfShowConditions_RecordWarrantReturn")).isFalse();
+        assertThat(data.has("enfShowConditions_CanViewRiskAssessment")).isFalse();
     }
 
     private static Stream<Arguments> recordWarrantReturnScenarios() {

@@ -8,7 +8,9 @@ import uk.gov.hmcts.reform.pcs.exception.TemplateRenderingException;
 
 import java.io.IOException;
 import java.io.StringWriter;
+import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @Component
@@ -17,7 +19,7 @@ public class RiskAssessmentRenderer {
 
     private final PebbleEngine pebbleEngine;
 
-    public String render(String submittedDate, List<RiskAssessmentRow> rows, boolean claimantView) {
+    public String render(Instant submittedDate, List<RiskAssessmentRow> rows, boolean claimantView) {
         Map<String, Object> context = Map.of(
             "submittedDate", submittedDate,
             "rows", rows,
@@ -25,7 +27,7 @@ public class RiskAssessmentRenderer {
         );
         StringWriter writer = new StringWriter();
         try {
-            pebbleEngine.getTemplate("tabs/risk-assessment").evaluate(writer, context);
+            pebbleEngine.getTemplate("tabs/risk-assessment").evaluate(writer, context, Locale.UK);
         } catch (IOException exception) {
             throw new TemplateRenderingException("Failed to render risk assessment", exception);
         }
