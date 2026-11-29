@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ASSESS_RISK_LEVEL;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.BAILIFF_MANAGEMENT;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
@@ -42,7 +43,9 @@ class ShowConditionsTest {
         Map.entry(HEARING_AND_NOTIFICATION_TABS, "featureFlags.hearingAndNotificationTabsEnabled"),
         Map.entry(BAILIFF_MANAGEMENT, "featureFlags.bailiffManagementEnabled"),
         Map.entry(MANAGE_HEARING_R2, "featureFlags.manageHearingR2Enabled"),
-        Map.entry(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM, "featureFlags.lrPrivateLandlordMakeAClaimEnabled")
+        Map.entry(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM, "featureFlags.lrPrivateLandlordMakeAClaimEnabled"),
+        Map.entry(ASSESS_RISK_LEVEL, "featureFlags.assessRiskLevelEnabled")
+
     );
 
     @Test

@@ -34,7 +34,7 @@ import uk.gov.hmcts.reform.pcs.ccd.view.CaseFlagsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseLinkView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseListView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseNoteView;
-import uk.gov.hmcts.reform.pcs.ccd.view.EnforcementEventShowConditionsView;
+import uk.gov.hmcts.reform.pcs.ccd.view.EnforcementShowConditionsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.OrdersView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseTabView;
 import uk.gov.hmcts.reform.pcs.ccd.view.ClaimFeeView;
@@ -181,7 +181,7 @@ class PCSCaseViewTest {
     private BreathingSpaceSummaryView breathingSpaceSummaryView;
 
     @Mock
-    private EnforcementEventShowConditionsView enforcementEventShowConditionsView;
+    private EnforcementShowConditionsView enforcementEventShowConditionsView;
 
     private PCSCaseView underTest;
 
