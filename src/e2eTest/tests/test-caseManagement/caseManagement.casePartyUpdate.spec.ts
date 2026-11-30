@@ -10,11 +10,12 @@ import { addParty, checkYourAnswersManageParties, manageParty, partyDetails, upd
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
 import { addressInfo, allPartyDetails } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagement.action';
 import { getDefendantAddress, getDefendantAddressByName } from '@utils/common/userData.utils';
-import { waitForClaimIssueDocuments } from '@utils/actions/custom-actions/fetchPINsAndValidateAccessCodeAPI.action';
+import { waitForClaimIssuance } from '@utils/common/claimIssuance.utils';
 
 test.use({ storageState: undefined })
 let createPayload: Record<string, any>;
-let submitPayload: Record<string, any>;
+let submitPayload: ReturnType<typeof submitCaseApiData.submitCasePayloadDefault>
+  | ReturnType<typeof submitCaseApiData.submitCasePayloadCaseFileView>;
 
 test.beforeEach(async ({ page, context }, testInfo) => {
   await test.step(`Clear all cookies and initialize the test executors`, async () => {
@@ -33,7 +34,8 @@ test.beforeEach(async ({ page, context }, testInfo) => {
     await performAction('submitCaseAPI', { data: submitPayload });
     await performAction('getAddressInfo', { data: createPayload });
     await performAction('updatePaymentAPI');
-    await waitForClaimIssueDocuments();
+    const additionalDefendants = submitPayload.addAnotherDefendant === 'YES' ? submitPayload.additionalDefendants.length : 0;
+    await waitForClaimIssuance(1 + additionalDefendants);
     await performAction('getAllPartyDetails', {
       defendant1NameKnown: submitPayload.defendant1.nameKnown,
       additionalDefendants: submitPayload.addAnotherDefendant,

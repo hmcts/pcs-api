@@ -701,12 +701,7 @@ private formatDisplayDate(entered: string): string {
   }
 
   private async selectDynamicAppAndPartyDocRelatedTo(selectApp: actionRecord) {
-    await this.validateCaseDetails()
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid});
-    await performValidation('text', {
-      elementType: 'paragraph',
-      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
-    });
+    await this.validateCaseDetails();
     await performAction('clickRadioButton', {
       question: selectApp.question,
       option: selectApp.option,
@@ -1026,7 +1021,7 @@ private formatDisplayDate(entered: string): string {
   }
 
   private async addJudicialNotes(judicialNotes: actionRecord): Promise<void> {
-    await this.validateCaseDetails()
+    await this.validateCaseDetails();
     await performAction('inputText', judicialNotes.label, judicialNotes.noteTextInput);
     await performAction('reTryOnCallBackError', addJudicialNotes.continueButton, judicialNotes.nextPage as string);
   }
@@ -1044,7 +1039,7 @@ private formatDisplayDate(entered: string): string {
   }
 
   private async validateJudgeNotesTab(page: Page, judicialNotes: actionRecord): Promise<void> {
-    await this.validateCaseDetails()
+    await this.validateCaseDetails();
     const judicialNote = new Map<string, string>();
 
     judicialNote.set('Note', judicialNotes.userInput as string);
@@ -1581,7 +1576,7 @@ private formatDisplayDate(entered: string): string {
       .innerText();
   }
 
-  private async validateCaseDetails() {
+  private async validateCaseDetails(): Promise<void> {
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', {
       elementType: 'paragraph',

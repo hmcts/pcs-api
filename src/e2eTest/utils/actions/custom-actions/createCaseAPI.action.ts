@@ -554,16 +554,22 @@ export class CreateCaseAPIAction implements IAction {
     if (!caseNumber) {
       throw new Error('Cannot update payment because CASE_NUMBER is not set.');
     }
-    // A request can wait a full scheduler polling interval before payment setup starts.
+    // The scheduled fee task can take a full scheduler poll before creating the record.
+    const feePaymentDeadline = Date.now() + LONG_TIMEOUT;
+    const feePaymentEndpoint = paymentApiData.getFeePaymentInfoApiEndPoint();
+    const maxRetries = actionRetries + actionRetries;
     const delayMs = VERY_SHORT_TIMEOUT;
-    const maxRetries = LONG_TIMEOUT / delayMs;
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
-        const response = await paymentApi.get(paymentApiData.getFeePaymentInfoApiEndPoint());
-        const paymentInfo = response.data as FeePaymentInfo[];
-        if (!Array.isArray(paymentInfo) || paymentInfo.length === 0) {
-          throw new Error('No fee payment information found.');
+        let { data: paymentInfo } = await paymentApi.get<FeePaymentInfo[]>(feePaymentEndpoint);
+        while (Array.isArray(paymentInfo) && paymentInfo.length === 0 && Date.now() < feePaymentDeadline) {
+          await new Promise(resolve => setTimeout(resolve, delayMs));
+          ({ data: paymentInfo } = await paymentApi.get<FeePaymentInfo[]>(feePaymentEndpoint));
         }
+        if (!Array.isArray(paymentInfo)) {
+          throw new Error('Fee payment information was not an array.');
+        }
+        if (paymentInfo.length === 0) break;
         const uniqueFeeRequests = [...new Map(paymentInfo
           .filter((fee): fee is FeePaymentInfo & { serviceRequestReference: string; amount: number } =>
             Boolean(fee.serviceRequestReference) && Number.isFinite(Number(fee.amount)) && Number(fee.amount) > 0)
@@ -586,7 +592,7 @@ export class CreateCaseAPIAction implements IAction {
         if (updateResponse.status !== 200 && updateResponse.status !== 204) throw new Error(`Payment update failed with status ${updateResponse.status}`);
         let paymentConfirmed = false;
         for (let statusAttempt = 1; statusAttempt <= maxRetries; statusAttempt++) {
-          const statusResponse = await paymentApi.get(paymentApiData.getFeePaymentInfoApiEndPoint());
+          const statusResponse = await paymentApi.get(feePaymentEndpoint);
           const updatedFee = (statusResponse.data as FeePaymentInfo[]).find(fee =>
             fee.serviceRequestReference === requestReference && fee.paymentStatus === 'PAID');
           if (updatedFee) { paymentConfirmed = true; break; }
@@ -607,7 +613,7 @@ export class CreateCaseAPIAction implements IAction {
         await new Promise(res => setTimeout(res, delayMs));
       }
     }
-    throw new Error('Payment API failed after multiple retries');
+    throw new Error(`No fee payment information found within ${LONG_TIMEOUT} ms.`);
   }
 
   private defendantIds: string[] = [];

@@ -1,6 +1,7 @@
 import { createCaseApiData, manageHearingApiData, submitCaseApiData } from '@data/api-data';
 import { initializeExecutor } from '@utils/controller';
 import test from '@playwright/test';
+import { waitForClaimIssuance } from '@utils/common/claimIssuance.utils';
 import { caseInfo } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import { caseSummary, home, user } from '@data/page-data';
@@ -20,11 +21,10 @@ import {
   CaseManagementCommonUtils
 } from "@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action";
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
-import { waitForClaimIssueDocuments } from '@utils/actions/custom-actions/fetchPINsAndValidateAccessCodeAPI.action';
 
 test.use({ storageState: undefined })
 
-let submitPayload: Record<string, any>;
+let submitPayload: ReturnType<typeof submitCaseApiData.submitCasePayloadCaseFileView>;
 
 test.beforeEach(async ({ page, context }, testInfo) => {
   await context.clearCookies();
@@ -36,7 +36,7 @@ test.beforeEach(async ({ page, context }, testInfo) => {
   await performAction('submitCaseAPI', { data: submitPayload });
   await performAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
   await performAction('updatePaymentAPI');
-  await waitForClaimIssueDocuments();
+  await waitForClaimIssuance(1 + submitPayload.additionalDefendants.length);
   await performAction('getCaseAPI', 'Link Solicitor');
   await performAction('getAllPartyDetails', {
     defendant1NameKnown: submitPayload.defendant1.nameKnown,
