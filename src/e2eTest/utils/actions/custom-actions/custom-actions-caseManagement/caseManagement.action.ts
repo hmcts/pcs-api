@@ -423,7 +423,7 @@ private formatDisplayDate(entered: string): string {
   }
 
   private async enterApplicationDetails(appDetails: actionRecord) {
-    await this.validateCaseDetails(appDetails.submitPayload);
+    await this.validateCaseDetails(appDetails.submitPayLoad);
     let date = CaseManagementCommonUtils.getRandomDate(appDetails.dateType as string);
     await performAction('clickRadioButton', {question: appDetails.question1, option: appDetails.option1});
     await performAction('inputDate', appDetails.label1 as string, appDetails.date);
@@ -678,12 +678,7 @@ private formatDisplayDate(entered: string): string {
   }
 
   private async selectDynamicAppAndPartyDocRelatedTo(selectApp: actionRecord) {
-    await this.validateCaseDetails(selectApp.submitPayload)
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid});
-    await performValidation('text', {
-      elementType: 'paragraph',
-      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
-    });
+    await this.validateCaseDetails(selectApp.submitPayload);
     await performAction('clickRadioButton', {
       question: selectApp.question,
       option: selectApp.option,
@@ -1003,7 +998,7 @@ private formatDisplayDate(entered: string): string {
   }
 
   private async addJudicialNotes(judicialNotes: actionRecord): Promise<void> {
-    await this.validateCaseDetails(judicialNotes.submitPayload)
+    await this.validateCaseDetails(judicialNotes.submitPayLoad);
     await performAction('inputText', judicialNotes.label, judicialNotes.noteTextInput);
     await performAction('reTryOnCallBackError', addJudicialNotes.continueButton, judicialNotes.nextPage as string);
   }
@@ -1021,7 +1016,7 @@ private formatDisplayDate(entered: string): string {
   }
 
   private async validateJudgeNotesTab(page: Page, judicialNotes: actionRecord): Promise<void> {
-    await this.validateCaseDetails(judicialNotes.submitPayload)
+    await this.validateCaseDetails(judicialNotes.submitPayload);
     const judicialNote = new Map<string, string>();
 
     judicialNote.set('Note', judicialNotes.userInput as string);
