@@ -2,6 +2,8 @@ package uk.gov.hmcts.reform.pcs.ccd.view;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -549,6 +551,32 @@ class CaseDetailsTabViewTest {
         // When
         CaseDetailsTab caseDetailsTab = caseDetailsTabView.buildCaseDetailsTab(pcsCase, null, false);
 
+        assertThat(caseDetailsTab.getGroundsForPossessionDetails().getOtherGroundsDescription())
+            .isEqualTo("description");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = TenancyLicenceType.class, names = {"SECURE_TENANCY", "FLEXIBLE_TENANCY"})
+    void shouldSetOtherGroundsDescriptionSecureOrFlexibleTenancy(TenancyLicenceType tenancyType) {
+        // Given
+        PCSCase pcsCase = PCSCase.builder()
+            .tenancyLicenceDetails(TenancyLicenceDetails.builder()
+                                       .typeOfTenancyLicence(tenancyType)
+                                       .build())
+            .claimGroundSummaries(List.of(
+                listValue(ClaimGroundSummary.builder()
+                              .label("Other")
+                              .reason("Other reason")
+                              .description("description")
+                              .code(AssuredAdditionalOtherGround.OTHER.name())
+                              .build())
+            ))
+            .build();
+
+        // When
+        CaseDetailsTab caseDetailsTab = caseDetailsTabView.buildCaseDetailsTab(pcsCase, null, false);
+
+        // Then
         assertThat(caseDetailsTab.getGroundsForPossessionDetails().getOtherGroundsDescription())
             .isEqualTo("description");
     }

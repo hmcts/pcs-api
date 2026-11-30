@@ -782,6 +782,46 @@ class ClaimGroundServiceTest {
 
     @ParameterizedTest
     @EnumSource(value = TenancyLicenceType.class, names = {"SECURE_TENANCY", "FLEXIBLE_TENANCY"})
+    void shouldReturnOtherClaimGroundEntity_WhenSecureOrFlexibleAndOtherGroundSelected(
+        TenancyLicenceType tenancyType) {
+        // Given
+        PCSCase caseData = PCSCase.builder()
+            .tenancyLicenceDetails(TenancyLicenceDetails.builder().typeOfTenancyLicence(tenancyType).build())
+            .secureOrFlexiblePossessionGrounds(
+                SecureOrFlexiblePossessionGrounds.builder()
+                    .secureOrFlexibleDiscretionaryGrounds(Set.of())
+                    .secureOrFlexibleMandatoryGrounds(Set.of())
+                    .secureAntisocialAdditionalGrounds(Set.of())
+                    .secureOrFlexibleDiscretionaryGroundsAlt(Set.of())
+                    .secureOrFlexibleMandatoryGroundsAlt(Set.of())
+                    .secureOrFlexibleOtherGround(Set.of(AssuredAdditionalOtherGround.OTHER))
+                    .secureOrFlexibleOtherGroundDescription("Other ground description")
+                    .build()
+            )
+            .secureOrFlexibleGroundsReasons(SecureOrFlexibleGroundsReasons.builder()
+                .secureOrFlexibleOtherGroundReason("Other ground reason")
+                .build())
+            .build();
+
+        // When
+        List<ClaimGroundEntity> result = underTest.createClaimGroundEntities(caseData);
+
+        // Then
+        assertThat(result)
+            .usingRecursiveFieldByFieldElementComparator()
+            .containsExactly(
+                ClaimGroundEntity.builder()
+                    .category(ClaimGroundCategory.SECURE_OR_FLEXIBLE_OTHER)
+                    .code("OTHER")
+                    .description("Other ground description")
+                    .reason("Other ground reason")
+                    .isRentArrears(false)
+                    .build()
+            );
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = TenancyLicenceType.class, names = {"SECURE_TENANCY", "FLEXIBLE_TENANCY"})
     void shouldSetRentArrearsFlagAndNoReasonOnGround_WhenSecureOrFlexibleTenancy(TenancyLicenceType tenancyType) {
         // Given
         Set<SecureOrFlexibleDiscretionaryGrounds> discretionaryGrounds = Set.of(RENT_ARREARS_OR_BREACH_OF_TENANCY);

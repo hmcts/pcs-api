@@ -1,12 +1,17 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureAntisocialAdditionalGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGroundsAlternativeAccomm;
@@ -15,19 +20,112 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleMandatoryGroun
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexiblePossessionGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.util.PossessionGroundsValidationUtil;
 
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGrounds.RENT_ARREARS_OR_BREACH_OF_TENANCY;
 
+@ExtendWith(MockitoExtension.class)
 public class SecureOrFlexibleGroundsForPossessionTest extends BasePageTest {
+
+    private static final String OTHER_GROUND_DESCRIPTION = "Other ground description";
+
+    @Mock
+    private PossessionGroundsValidationUtil possessionGroundsValidationUtil;
 
     @BeforeEach
     void setUp() {
-        setPageUnderTest(new SecureOrFlexibleGroundsForPossession());
+        lenient().when(possessionGroundsValidationUtil.validateOtherGroundDescription(any(), any()))
+            .thenAnswer(invocation -> AboutToStartOrSubmitResponse.<PCSCase, State>builder()
+                .data(invocation.getArgument(0))
+                .build());
+        setPageUnderTest(new SecureOrFlexibleGroundsForPossession(possessionGroundsValidationUtil));
+    }
+
+    @Test
+    void shouldShowReasonsPageWhenOnlyOtherGroundSelected() {
+        // Given
+        PCSCase caseData = caseDataWithOtherGround(Set.of());
+
+        // When
+        AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
+
+        // Then
+        assertThat(response.getErrorMessageOverride()).isNull();
+        assertThat(response.getData().getShowReasonsForGroundsPage()).isEqualTo(YesOrNo.YES);
+        assertThat(response.getData().getRentArrearsOrBreachOfTenancy()).isEmpty();
+    }
+
+    @Test
+    void shouldShowReasonsPageWhenRentArrearsGroundAndOtherGroundSelected() {
+        // Given
+        PCSCase caseData = caseDataWithOtherGround(Set.of(RENT_ARREARS_OR_BREACH_OF_TENANCY));
+
+        // When
+        AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
+
+        // Then
+        assertThat(response.getData().getShowReasonsForGroundsPage()).isEqualTo(YesOrNo.YES);
+    }
+
+    @Test
+    void shouldNotErrorWhenOtherGroundSelectedAndOtherGroundSetsAreNull() {
+        // Given
+        PCSCase caseData = PCSCase.builder()
+            .secureOrFlexiblePossessionGrounds(SecureOrFlexiblePossessionGrounds.builder()
+                .secureOrFlexibleOtherGround(Set.of(AssuredAdditionalOtherGround.OTHER))
+                .secureOrFlexibleOtherGroundDescription(OTHER_GROUND_DESCRIPTION)
+                .build())
+            .build();
+
+        // When
+        AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
+
+        // Then
+        assertThat(response.getErrorMessageOverride()).isNull();
+        assertThat(response.getData().getShowReasonsForGroundsPage()).isEqualTo(YesOrNo.YES);
+    }
+
+    @Test
+    void shouldReturnOtherGroundDescriptionValidationResponse() {
+        // Given
+        PCSCase caseData = caseDataWithOtherGround(Set.of());
+        AboutToStartOrSubmitResponse<PCSCase, State> validationResponse =
+            AboutToStartOrSubmitResponse.<PCSCase, State>builder()
+                .errors(List.of("too long"))
+                .build();
+        when(possessionGroundsValidationUtil.validateOtherGroundDescription(caseData, OTHER_GROUND_DESCRIPTION))
+            .thenReturn(validationResponse);
+
+        // When
+        AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
+
+        // Then
+        verify(possessionGroundsValidationUtil).validateOtherGroundDescription(caseData, OTHER_GROUND_DESCRIPTION);
+        assertThat(response.getErrors()).containsExactly("too long");
+    }
+
+    private static PCSCase caseDataWithOtherGround(Set<SecureOrFlexibleDiscretionaryGrounds> discretionaryGrounds) {
+        return PCSCase.builder()
+            .secureOrFlexiblePossessionGrounds(SecureOrFlexiblePossessionGrounds.builder()
+                .secureOrFlexibleDiscretionaryGrounds(discretionaryGrounds)
+                .secureOrFlexibleDiscretionaryGroundsAlt(Set.of())
+                .secureOrFlexibleMandatoryGrounds(Set.of())
+                .secureOrFlexibleMandatoryGroundsAlt(Set.of())
+                .secureAntisocialAdditionalGrounds(Set.of())
+                .secureOrFlexibleOtherGround(Set.of(AssuredAdditionalOtherGround.OTHER))
+                .secureOrFlexibleOtherGroundDescription(OTHER_GROUND_DESCRIPTION)
+                .build())
+            .build();
     }
 
     @ParameterizedTest

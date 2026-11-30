@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -781,6 +782,44 @@ class ClaimGroundSummaryBuilderTest {
         assertThat(summaries.size()).isEqualTo(1);
         ClaimGroundSummary claimGroundSummary = summaries.getFirst().getValue();
         assertThat(claimGroundSummary.getDescription()).isEqualTo(description);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = TenancyLicenceType.class, names = {"SECURE_TENANCY", "FLEXIBLE_TENANCY"})
+    void shouldAddDescriptionAndReasonForSecureOrFlexibleOtherGround(TenancyLicenceType tenancyType) {
+        // Given
+        PCSCase draftCaseData = PCSCase.builder()
+            .tenancyLicenceDetails(
+                TenancyLicenceDetails.builder()
+                    .typeOfTenancyLicence(tenancyType)
+                    .build())
+            .secureOrFlexiblePossessionGrounds(SecureOrFlexiblePossessionGrounds.builder()
+                .secureOrFlexibleOtherGround(Set.of(AssuredAdditionalOtherGround.OTHER))
+                .secureOrFlexibleOtherGroundDescription("Secure or flexible description")
+                .build())
+            .secureOrFlexibleGroundsReasons(SecureOrFlexibleGroundsReasons.builder()
+                .secureOrFlexibleOtherGroundReason("Secure or flexible reason")
+                .build())
+            .noRentArrearsGroundsOptions(AssuredNoArrearsPossessionGrounds.builder()
+                .otherGroundDescription("Assured description")
+                .build())
+            .noRentArrearsGroundsReasons(NoRentArrearsGroundsReasons.builder()
+                .otherGround("Assured reason")
+                .build())
+            .build();
+
+        // When
+        List<ListValue<ClaimGroundSummary>> summaries =
+            claimGroundSummaryBuilder.buildClaimGroundSummariesFromDraft(draftCaseData);
+
+        // Then
+        assertThat(summaries).hasSize(1);
+        ClaimGroundSummary claimGroundSummary = summaries.getFirst().getValue();
+        assertThat(claimGroundSummary.getCode()).isEqualTo(AssuredAdditionalOtherGround.OTHER.name());
+        assertThat(claimGroundSummary.getLabel()).isEqualTo(AssuredAdditionalOtherGround.OTHER.getLabel());
+        assertThat(claimGroundSummary.getDescription()).isEqualTo("Secure or flexible description");
+        assertThat(claimGroundSummary.getReason()).isEqualTo("Secure or flexible reason");
+        assertThat(claimGroundSummary.getIsRentArrears()).isEqualTo(YesOrNo.NO);
     }
 
     @Test

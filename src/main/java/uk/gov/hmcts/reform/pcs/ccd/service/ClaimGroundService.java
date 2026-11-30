@@ -417,6 +417,17 @@ public class ClaimGroundService {
             }
         );
 
+        if (!CollectionUtils.isEmpty(possessionGrounds.getSecureOrFlexibleOtherGround())) {
+            claimGroundEntities.add(
+                ClaimGroundEntity.builder()
+                    .category(ClaimGroundCategory.SECURE_OR_FLEXIBLE_OTHER)
+                    .code(AssuredAdditionalOtherGround.OTHER.name())
+                    .description(possessionGrounds.getSecureOrFlexibleOtherGroundDescription())
+                    .reason(reasons.getSecureOrFlexibleOtherGroundReason())
+                    .isRentArrears(false)
+                    .build());
+        }
+
         return claimGroundEntities;
     }
 
