@@ -411,7 +411,7 @@ export class CaseManagementAction implements IAction {
   }
 
   private async enterApplicationDetails(appDetails: actionRecord) {
-    await this.validateCaseDetails(appDetails.submitPayload);
+    await this.validateCaseDetails(appDetails.submitPayLoad);
     let date = CaseManagementCommonUtils.getRandomDate(appDetails.dateType as string);
     await performAction('clickRadioButton', { question: appDetails.question1, option: appDetails.option1 });
     await performAction('inputDate', appDetails.label1 as string, appDetails.date);
@@ -903,7 +903,7 @@ export class CaseManagementAction implements IAction {
   }
 
   private async addJudicialNotes(judicialNotes: actionRecord): Promise<void> {
-    await this.validateCaseDetails(judicialNotes.submitPayload)
+    await this.validateCaseDetails(judicialNotes.submitPayLoad);
     await performAction('inputText', judicialNotes.label, judicialNotes.noteTextInput);
     await performAction('reTryOnCallBackError', addJudicialNotes.continueButton, judicialNotes.nextPage as string);
   }
@@ -917,7 +917,7 @@ export class CaseManagementAction implements IAction {
   }
 
   private async validateJudgeNotesTab(page: Page, judicialNotes: actionRecord): Promise<void> {
-    await this.validateCaseDetails(judicialNotes.submitPayload)
+    await this.validateCaseDetails(judicialNotes.submitPayload);
     const judicialNote = new Map<string, string>();
 
     judicialNote.set('Note', judicialNotes.userInput as string);
@@ -1463,6 +1463,7 @@ export class CaseManagementAction implements IAction {
         elementType: 'paragraph',
         text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
       });
+      
       if (featureFlag) {
         await performValidation('text', { elementType: 'paragraph', text: `${payLoad.claimantName} vs ${await this.getDefendantClaimDetails(payLoad)}` });
       }

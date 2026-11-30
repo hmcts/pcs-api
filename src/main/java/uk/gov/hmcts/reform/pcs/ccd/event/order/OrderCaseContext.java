@@ -2,12 +2,11 @@ package uk.gov.hmcts.reform.pcs.ccd.event.order;
 
 import lombok.AllArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
-import uk.gov.hmcts.ccd.sdk.bundling.managed.CaseBundles;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
+import uk.gov.hmcts.reform.pcs.ccd.repository.CaseBundleRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.SubmittedDraftOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.order.CaseCourts;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
@@ -18,10 +17,9 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
-import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
-import uk.gov.hmcts.reform.pcs.ccd.service.bundling.CaseBundleDefinition;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
+import uk.gov.hmcts.reform.pcs.ccd.view.CaseBundlesView;
 
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -36,8 +34,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterC
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.toDomainParties;
 
 /**
- * The case as the order journeys show it: its property, its main claim's parties, its open applications, the
- * hearings an order can be made at and the court managing it.
+ * The case as the order journeys show it: its property, its main claim's parties, its open applications, the drafts
+ * the parties have filed, the hearings an order can be made at and the court managing it.
  */
 @Component
 @AllArgsConstructor
@@ -47,9 +45,10 @@ class OrderCaseContext {
     private final PartyService partyService;
     private final CaseNameFormatter caseNameFormatter;
     private final OrderTasks orderTasks;
-    private final ObjectProvider<CaseBundles> bundles;
-    private final UserRoleService roles;
+    private final CaseBundleRepository bundles;
+    private final CaseBundlesView bundleView;
     private final CaseCourts caseCourts;
+    private final SubmittedDraftOrderRepository submittedDraftOrders;
 
     /** The case for the order, which offers the applications no issued order has decided. */
     public OrderStart.CaseContext of(PcsCaseEntity pcsCase) {
@@ -66,6 +65,10 @@ class OrderCaseContext {
                 .filter(orderTasks::canDecide)
                 .sorted(Comparator.comparing(GenAppEntity::getRank, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(genApp -> application(genApp, claim.orElse(null)))
+                .toList(),
+            submittedDraftOrders.findByPartyPcsCaseIdOrderBySubmittedAtDescIdDesc(pcsCase.getId()).stream()
+                .map(draft -> new OrderStart.SubmittedDraft(draft.getId(),
+                    partyName(draft.getParty(), claim.orElse(null)), draft.getSubmittedAt(), draft.getWording()))
                 .toList(),
             caseBundle(pcsCase),
             pcsCase.getHearings().stream()
@@ -91,15 +94,14 @@ class OrderCaseContext {
             .orElse("[court]");
     }
 
-    /** The case's current bundle, which only judges see, as the Bundle tab shows it to them. */
+    /** The case's current bundle, for those given the case's bundles. */
     private OrderStart.CaseBundle caseBundle(PcsCaseEntity pcsCase) {
-        CaseBundles managed = bundles.getIfAvailable();
-        if (managed == null || !JudicialReadAccess.isJudge(roles.getCurrentUserOrganisationalRoles().roles())) {
+        if (!bundleView.shownInMakeOrder()) {
             return null;
         }
-        return managed.view(CaseBundleDefinition.NAME, pcsCase.getId().toString()).current()
-            .flatMap(bundle -> bundle.stored().map(stored ->
-                new OrderStart.CaseBundle(stored.id(), bundle.fileName(), bundle.recordedAt())))
+        return bundles.findFirstByCaseIdOrderByCaseRevisionDesc(pcsCase.getId())
+            .map(bundle -> new OrderStart.CaseBundle(bundle.getDocumentId(), bundle.getFileName(),
+                                                     bundle.getCreatedAt()))
             .orElse(null);
     }
 
@@ -112,7 +114,7 @@ class OrderCaseContext {
             "GA" + genApp.getRank(),
             genApp.getType().getShortName(),
             genApp.getSomethingElseDetails(),
-            applicant(genApp, claim),
+            partyName(genApp.getParty(), claim),
             // A paper application court staff entered is dated when the court received it, not when they entered it.
             genApp.getApplicationReceivedDate() != null
                 ? genApp.getApplicationReceivedDate() : genApp.getApplicationSubmittedDate().toLocalDate(),
@@ -126,12 +128,12 @@ class OrderCaseContext {
         );
     }
 
-    /** The applicant by name, with their role on the claim: "Jane Doe (Defendant 1)". */
-    private String applicant(GenAppEntity genApp, ClaimEntity claim) {
-        String name = partyService.getPartyName(genApp.getParty());
+    /** The party by name, with their role on the claim: "Jane Doe (Defendant 1)". */
+    private String partyName(PartyEntity party, ClaimEntity claim) {
+        String name = partyService.getPartyName(party);
         return Optional.ofNullable(claim).stream()
             .flatMap(c -> c.getClaimParties().stream())
-            .filter(claimParty -> claimParty.getParty().getId().equals(genApp.getParty().getId()))
+            .filter(claimParty -> claimParty.getParty().getId().equals(party.getId()))
             .findFirst()
             .map(claimParty -> "%s (%s %d)".formatted(name,
                 StringUtils.capitalize(claimParty.getRole().name().toLowerCase()), claimParty.getRank()))

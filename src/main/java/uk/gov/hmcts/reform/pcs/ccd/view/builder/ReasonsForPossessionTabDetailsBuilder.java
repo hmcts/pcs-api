@@ -8,8 +8,11 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.ClaimGroundSummary;
+import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.GroundReasonTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.ReasonsForPossessionTabDetails;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -130,26 +133,26 @@ public class ReasonsForPossessionTabDetailsBuilder {
                 continue;
             }
 
-            setGroundReason(reasonsForPossession, summary.getLabel(), summary.getReason());
+            if (!setGroundReason(reasonsForPossession, summary.getLabel(), summary.getReason())) {
+                addGroundReason(reasonsForPossession, listValue.getId(), summary);
+            }
             hasReason = true;
         }
 
         return hasReason ? reasonsForPossession : null;
     }
 
-    private void setGroundReason(ReasonsForPossessionTabDetails reasonsForPossession,
-                                 String groundLabel,
-                                 String reason) {
+    private boolean setGroundReason(ReasonsForPossessionTabDetails reasonsForPossession,
+                                    String groundLabel,
+                                    String reason) {
         Matcher groundMatcher = GROUND_REFERENCE_PATTERN.matcher(groundLabel);
         if (groundMatcher.find()) {
-            setGroundNumberReason(reasonsForPossession, groundMatcher.group(1), reason);
-            return;
+            return setGroundNumberReason(reasonsForPossession, groundMatcher.group(1), reason);
         }
 
         Matcher sectionMatcher = SECTION_REFERENCE_PATTERN.matcher(groundLabel);
         if (sectionMatcher.find()) {
-            setSectionReason(reasonsForPossession, sectionMatcher.group(1), reason);
-            return;
+            return setSectionReason(reasonsForPossession, sectionMatcher.group(1), reason);
         }
 
         if (groundLabel.startsWith(SECTION_84A_CONDITION_1_PREFIX)) {
@@ -174,12 +177,33 @@ public class ReasonsForPossessionTabDetailsBuilder {
             reasonsForPossession.setNoGrounds(reason);
         } else if (groundLabel.contains(PARAGRAPH_25B_2_SCHEDULE_12)) {
             reasonsForPossession.setParagraph25B2Schedule12(reason);
+        } else {
+            return false;
         }
+        return true;
     }
 
-    private void setGroundNumberReason(ReasonsForPossessionTabDetails reasonsForPossession,
-                                       String ground,
-                                       String reason) {
+    private void addGroundReason(ReasonsForPossessionTabDetails reasonsForPossession,
+                                 String sourceId,
+                                 ClaimGroundSummary summary) {
+        List<ListValue<GroundReasonTabDetails>> groundReasons = reasonsForPossession.getGroundReasons();
+        if (groundReasons == null) {
+            groundReasons = new ArrayList<>();
+            reasonsForPossession.setGroundReasons(groundReasons);
+        }
+        String id = StringUtils.hasText(sourceId) ? sourceId : String.valueOf(groundReasons.size() + 1);
+        groundReasons.add(ListValue.<GroundReasonTabDetails>builder()
+            .id(id)
+            .value(GroundReasonTabDetails.builder()
+                       .ground(summary.getLabel())
+                       .reason(summary.getReason())
+                       .build())
+            .build());
+    }
+
+    private boolean setGroundNumberReason(ReasonsForPossessionTabDetails reasonsForPossession,
+                                          String ground,
+                                          String reason) {
         switch (ground) {
             case GROUND_1 -> reasonsForPossession.setGround1(reason);
             case GROUND_2 -> reasonsForPossession.setGround2(reason);
@@ -216,13 +240,15 @@ public class ReasonsForPossessionTabDetailsBuilder {
             case GROUND_H -> reasonsForPossession.setGroundH(reason);
             case GROUND_I -> reasonsForPossession.setGroundI(reason);
             default -> {
+                return false;
             }
         }
+        return true;
     }
 
-    private void setSectionReason(ReasonsForPossessionTabDetails reasonsForPossession,
-                                  String section,
-                                  String reason) {
+    private boolean setSectionReason(ReasonsForPossessionTabDetails reasonsForPossession,
+                                     String section,
+                                     String reason) {
         switch (section) {
             case SECTION_157 -> reasonsForPossession.setSection157(reason);
             case SECTION_170 -> reasonsForPossession.setSection170(reason);
@@ -233,7 +259,9 @@ public class ReasonsForPossessionTabDetailsBuilder {
             case SECTION_191 -> reasonsForPossession.setSection191(reason);
             case SECTION_199 -> reasonsForPossession.setSection199(reason);
             default -> {
+                return false;
             }
         }
+        return true;
     }
 }
