@@ -12,29 +12,26 @@ import uk.gov.hmcts.reform.pcs.feesandpay.config.FeesConfiguration;
 import uk.gov.hmcts.reform.pcs.feesandpay.exception.FeeNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.math.BigDecimal;
-import java.util.EnumSet;
-import java.util.Set;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class FeeService {
 
-    private static final Set<FeeType> RANGED_FEE_TYPES = EnumSet.of(
-        FeeType.COUNTER_CLAIM,
-        FeeType.COUNTER_CLAIM_RANGED
-    );
-
     private final PCSFeesClient pcsFeesClient;
     private final FeeRegisterCacheRepository feeRegisterCacheRepository;
     private final FeeRegisterCacheRefreshService feeRegisterCacheRefreshService;
+    private final FeatureToggleService featureToggleService;
 
     /**
-     * Retrieves fee information from the local fee cache, falling back to the Fees Register when the cache
-     * has no row for the fee type. The key must exist in {@link FeesConfiguration}; otherwise a
-     * {@link FeeNotFoundException} is thrown. Ranged counterclaim fees are always read from the Fees Register.
+     * Retrieves fee information from the local fee cache when release 1.4 is enabled, falling back to the Fees
+     * Register when the cache has no row. With the flag off, and for ranged counterclaim fees, the fee is always
+     * read from the Fees Register and is not cached. The key must exist in {@link FeesConfiguration}; otherwise a
+     * {@link FeeNotFoundException} is thrown.
      *
      * @param feeType the logical fee type key (e.g., "caseIssued")
      * @return a {@link FeeDetails} representing the fee details
@@ -46,7 +43,7 @@ public class FeeService {
 
     public FeeDetails getFee(FeeType feeType, BigDecimal amountOrVolume) {
         log.debug("Requesting fee of type: {} amountOrVolume={}", feeType, amountOrVolume);
-        if (RANGED_FEE_TYPES.contains(feeType)) {
+        if (feeType.isRanged() || !featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)) {
             return FeeDetails.fromFeeLookupResponse(lookupLive(feeType, amountOrVolume));
         }
         return feeRegisterCacheRepository.findByFeeType(feeType.getCode())

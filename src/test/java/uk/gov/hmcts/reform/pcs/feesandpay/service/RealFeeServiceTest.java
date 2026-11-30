@@ -18,6 +18,8 @@ import uk.gov.hmcts.reform.pcs.feesandpay.client.PCSFeesClient;
 import uk.gov.hmcts.reform.pcs.feesandpay.exception.FeeNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -41,6 +43,8 @@ class RealFeeServiceTest {
     private FeeRegisterCacheRepository feeRegisterCacheRepository;
     @Mock
     private FeeRegisterCacheRefreshService feeRegisterCacheRefreshService;
+    @Mock
+    private FeatureToggleService featureToggleService;
 
     @InjectMocks
     private FeeService underTest;
@@ -62,6 +66,7 @@ class RealFeeServiceTest {
     @Test
     @DisplayName("A cached fee is returned without calling the Fees Register")
     void shouldReturnCachedFeeWithoutCallingFeesRegister() {
+        release14Enabled();
         when(feeRegisterCacheRepository.findByFeeType(FEE_TYPE.getCode())).thenReturn(Optional.of(cachedFee()));
 
         FeeDetails feeDetails = underTest.getFee(FEE_TYPE);
@@ -77,6 +82,7 @@ class RealFeeServiceTest {
     @Test
     @DisplayName("When the cache is empty, the fee is looked up live and saved")
     void shouldLookupLiveAndSaveWhenCacheIsEmpty() {
+        release14Enabled();
         when(feeRegisterCacheRepository.findByFeeType(FEE_TYPE.getCode())).thenReturn(Optional.empty());
         when(pcsFeesClient.lookupFee(eq(FEE_TYPE), isNull())).thenReturn(feeLookupResponseDto);
 
@@ -86,6 +92,20 @@ class RealFeeServiceTest {
         assertThat(feeDetails.getFeeAmount()).isEqualTo(BigDecimal.valueOf(404.00));
         verify(pcsFeesClient).lookupFee(eq(FEE_TYPE), isNull());
         verify(feeRegisterCacheRefreshService).saveLookup(FEE_TYPE, feeLookupResponseDto);
+    }
+
+    @Test
+    @DisplayName("The Fees Register is used when release 1.4 is off")
+    void shouldLookupLiveWhenRelease14Off() {
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
+        when(pcsFeesClient.lookupFee(eq(FEE_TYPE), isNull())).thenReturn(feeLookupResponseDto);
+
+        FeeDetails feeDetails = underTest.getFee(FEE_TYPE);
+
+        assertThat(feeDetails.getCode()).isEqualTo("FEE0412");
+        verify(pcsFeesClient).lookupFee(eq(FEE_TYPE), isNull());
+        verify(feeRegisterCacheRepository, never()).findByFeeType(any());
+        verify(feeRegisterCacheRefreshService, never()).saveLookup(any(), any());
     }
 
     @Test
@@ -104,6 +124,7 @@ class RealFeeServiceTest {
 
     @Test
     void shouldThrowFeeNotFoundExceptionWhenFeignCallFails() {
+        release14Enabled();
         when(feeRegisterCacheRepository.findByFeeType(FEE_TYPE.getCode())).thenReturn(Optional.empty());
         Request request = Request.create(
             Request.HttpMethod.GET,
@@ -125,6 +146,7 @@ class RealFeeServiceTest {
 
     @Test
     void shouldPassAmountOrVolumeToFeesClientWhenProvided() {
+        release14Enabled();
         when(feeRegisterCacheRepository.findByFeeType(FEE_TYPE.getCode())).thenReturn(Optional.empty());
         BigDecimal claimAmountInPounds = new BigDecimal("2500.00");
         when(pcsFeesClient.lookupFee(FEE_TYPE, claimAmountInPounds)).thenReturn(feeLookupResponseDto);
@@ -138,6 +160,7 @@ class RealFeeServiceTest {
 
     @Test
     void shouldThrowFeeNotFoundExceptionWhenFeignReturnsServerError() {
+        release14Enabled();
         when(feeRegisterCacheRepository.findByFeeType(FEE_TYPE.getCode())).thenReturn(Optional.empty());
         Request request = Request.create(
             Request.HttpMethod.GET,
@@ -156,6 +179,10 @@ class RealFeeServiceTest {
             .hasMessageContaining("Unable to retrieve fee: " + FEE_TYPE)
             .hasCauseInstanceOf(InternalServerError.class);
         verify(feeRegisterCacheRefreshService, never()).saveLookup(any(), any());
+    }
+
+    private void release14Enabled() {
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
     }
 
     private static FeeRegisterCacheEntity cachedFee() {

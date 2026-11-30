@@ -20,4 +20,8 @@ public enum FeeType {
     FeeType(String code) {
         this.code = code;
     }
+
+    public boolean isRanged() {
+        return this == COUNTER_CLAIM || this == COUNTER_CLAIM_RANGED;
+    }
 }

@@ -12,18 +12,11 @@ import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.EnumSet;
-import java.util.Set;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class FeeRegisterCacheRefreshService {
-
-    private static final Set<FeeType> RANGED_FEE_TYPES = EnumSet.of(
-        FeeType.COUNTER_CLAIM,
-        FeeType.COUNTER_CLAIM_RANGED
-    );
 
     private final FeesConfiguration feesConfiguration;
     private final PCSFeesClient pcsFeesClient;
@@ -31,7 +24,7 @@ public class FeeRegisterCacheRefreshService {
 
     public void refresh() {
         for (FeeType feeType : FeeType.values()) {
-            if (feesConfiguration.getLookup(feeType) == null || RANGED_FEE_TYPES.contains(feeType)) {
+            if (feesConfiguration.getLookup(feeType) == null || feeType.isRanged()) {
                 continue;
             }
             try {
