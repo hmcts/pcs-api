@@ -265,6 +265,7 @@ export class EnforcementAction implements IAction{
     await this.addFieldsToMap(nameAndAddress);
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
+    // HDPI-9502, Defendant name and address are not showing up on Welsh page
     if (nameAndAddress.defendant1NameKnown === 'YES' && defendantDetails.length) {
       const defendantField = page.locator(
         nameAndAddress.journey === enforcementApplication.writOfPossessionRadioOption
