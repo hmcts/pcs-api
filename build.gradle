@@ -231,10 +231,9 @@ tasks.register('integration', Test) {
   environment 'LAUNCHDARKLY_OFFLINE', 'true'
   testClassesDirs = sourceSets.integrationTest.output.classesDirs
   classpath = sourceSets.integrationTest.runtimeClasspath
-  maxHeapSize = '1g'
   failFast = true
   // Spring caches each distinct test context; the default 512m runs out once they all load.
-  maxHeapSize = '1g'
+  maxHeapSize = '1536m'
 }
 
 tasks.register('smoke', Test) {
