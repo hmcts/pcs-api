@@ -35,11 +35,9 @@ public class NoticeDetailsBuilder {
     private final CitizenClaimTabDetailsBuilder citizenClaimTabDetailsBuilder;
 
     public NoticeTabDetails buildNoticeTabDetails(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
-        if (pcsCase.getLegislativeCountry() == LegislativeCountry.WALES) {
-            return buildNoticeTabDetailsWales(pcsCase, pcsCaseEntity);
-        }
-
-        NoticeTabDetails noticeTabDetails = buildNoticeTabDetailsEngland(pcsCase, pcsCaseEntity);
+        NoticeTabDetails noticeTabDetails = pcsCase.getLegislativeCountry() == LegislativeCountry.WALES
+            ? buildNoticeTabDetailsWales(pcsCase, pcsCaseEntity)
+            : buildNoticeTabDetailsEngland(pcsCase, pcsCaseEntity);
         citizenClaimTabDetailsBuilder.addNoticeDetails(noticeTabDetails, pcsCaseEntity);
         return noticeTabDetails;
     }

@@ -14,4 +14,7 @@ public class ClaimantInformationTabDetails {
 
     @CCD(label = "Claimant name")
     private String claimantName;
+
+    @CCD(label = "Other claimants")
+    private String otherClaimantNames;
 }

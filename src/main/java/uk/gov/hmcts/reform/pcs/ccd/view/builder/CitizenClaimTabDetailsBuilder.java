@@ -6,16 +6,24 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.CaseDetailsTab;
+import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.ClaimantContactTabDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.StatementOfTruthTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.NoticeServiceMethodTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.NoticeTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.RentArrearsTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.SummaryTab;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
@@ -32,7 +40,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER
 /**
  * Adds to the tabs the citizen claim answers that the ExUI claim does not record: every method a notice
  * was served by, an England notice type or reason for not serving notice, the date of a notice served by a
- * method ExUI records a time for, the rent due day, the arrears on the date notice was served and how the
+ * method ExUI records a time for, the arrears on the date notice was served and how the
  * arrears are proved. Behind the private landlord make a claim flag. A claim for a property in Wales gets them
  * only when a private landlord made it.
  */
@@ -88,10 +96,6 @@ public class CitizenClaimTabDetailsBuilder {
         if (rentArrearsTabDetails == null || !applies(pcsCaseEntity)) {
             return;
         }
-        TenancyLicenceEntity tenancyLicence = pcsCaseEntity.getTenancyLicence();
-        if (tenancyLicence != null && tenancyLicence.getRentDueDay() != null) {
-            rentArrearsTabDetails.setRentDueDay(tenancyLicence.getRentDueDay().toString());
-        }
         addArrearsFigures(rentArrearsTabDetails, pcsCaseEntity, DATE_FORMATTER);
         mainClaim(pcsCaseEntity)
             .map(ClaimEntity::getRentArrears)
@@ -106,6 +110,9 @@ public class CitizenClaimTabDetailsBuilder {
         }
         if (summaryTab.getRentArrearsDetails() != null) {
             addArrearsFigures(summaryTab.getRentArrearsDetails(), pcsCaseEntity, SUMMARY_DATE_FORMATTER);
+        }
+        if (isCitizenClaim(pcsCaseEntity) && summaryTab.getClaimantDetails() != null) {
+            summaryTab.getClaimantDetails().setOtherClaimantNames(otherClaimantNames(pcsCaseEntity));
         }
 
         Optional<NoticeOfPossessionEntity> notice = mainClaim(pcsCaseEntity)
@@ -137,6 +144,38 @@ public class CitizenClaimTabDetailsBuilder {
     }
 
     /**
+     * Adds what only a citizen claim records to the Case Details tab: every claimant, the first claimant's contact
+     * preferences, the statement of truth and the language the claim was made in. Legal representative claims keep
+     * the tab they had.
+     */
+    public void addCaseDetails(CaseDetailsTab caseDetailsTab, PcsCaseEntity pcsCaseEntity) {
+        if (caseDetailsTab == null || !isCitizenClaim(pcsCaseEntity)) {
+            return;
+        }
+        ClaimEntity claim = mainClaim(pcsCaseEntity).orElseThrow();
+
+        if (caseDetailsTab.getClaimDetails() != null && claim.getLanguageUsed() != null) {
+            caseDetailsTab.getClaimDetails().setLanguageUsed(claim.getLanguageUsed().getLabel());
+        }
+        if (caseDetailsTab.getClaimantInformation() != null) {
+            caseDetailsTab.getClaimantInformation().setOtherClaimantNames(otherClaimantNames(pcsCaseEntity));
+        }
+        if (caseDetailsTab.getClaimantContactDetails() != null) {
+            claimants(claim).stream().findFirst()
+                .ifPresent(claimant -> addContactPreferences(caseDetailsTab.getClaimantContactDetails(), claimant));
+        }
+        StatementOfTruthEntity statementOfTruth = claim.getStatementOfTruth();
+        if (statementOfTruth != null) {
+            caseDetailsTab.setStatementOfTruthDetails(StatementOfTruthTabDetails.builder()
+                .fullName(statementOfTruth.getFullName())
+                .positionHeld(statementOfTruth.getPositionHeld())
+                .dateSigned(statementOfTruth.getCompletedDate() != null
+                                ? statementOfTruth.getCompletedDate().format(DATE_FORMATTER) : null)
+                .build());
+        }
+    }
+
+    /**
      * Whether the citizen claim answers are added: the flag is on and, for a case in Wales, whose tabs are built
      * by the Wales builders from what a legal representative records, the claim is a private landlord's.
      */
@@ -145,6 +184,12 @@ public class CitizenClaimTabDetailsBuilder {
             && pcsCaseEntity != null
             && (pcsCaseEntity.getLegislativeCountry() != LegislativeCountry.WALES
                 || isPrivateLandlordClaim(pcsCaseEntity));
+    }
+
+    private boolean isCitizenClaim(PcsCaseEntity pcsCaseEntity) {
+        return featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)
+            && pcsCaseEntity != null
+            && isPrivateLandlordClaim(pcsCaseEntity);
     }
 
     private static boolean isPrivateLandlordClaim(PcsCaseEntity pcsCaseEntity) {
@@ -172,6 +217,43 @@ public class CitizenClaimTabDetailsBuilder {
                 .map(NoticeOfPossessionEntity::getNoticeDate)
                 .ifPresent(date -> rentArrearsTabDetails.setArrearsAtNoticeServedDate(format(date, dateFormatter)));
         }
+    }
+
+    private static List<PartyEntity> claimants(ClaimEntity claim) {
+        if (claim.getClaimParties() == null) {
+            return List.of();
+        }
+        return claim.getClaimParties().stream()
+            .filter(claimParty -> claimParty.getRole() == PartyRole.CLAIMANT)
+            .map(ClaimPartyEntity::getParty)
+            .filter(party -> !party.isRemoved())
+            .toList();
+    }
+
+    private static String otherClaimantNames(PcsCaseEntity pcsCaseEntity) {
+        String names = mainClaim(pcsCaseEntity).stream()
+            .flatMap(claim -> claimants(claim).stream().skip(1))
+            .map(PartyEntity::getOrgName)
+            .filter(StringUtils::isNotBlank)
+            .collect(Collectors.joining(", "));
+        return names.isEmpty() ? null : names;
+    }
+
+    private static void addContactPreferences(ClaimantContactTabDetails contactDetails, PartyEntity claimant) {
+        ContactPreferencesEntity preferences = claimant.getContactPreferences();
+        if (preferences == null) {
+            return;
+        }
+        contactDetails.setContactByEmail(label(preferences.getContactByEmail()));
+        contactDetails.setContactByPost(label(preferences.getContactByPost()));
+        contactDetails.setContactByText(label(preferences.getContactByText()));
+        if (preferences.getContactByText() == VerticalYesNo.YES) {
+            contactDetails.setTextMessageNumber(claimant.getTextMessageNumber());
+        }
+    }
+
+    private static String label(VerticalYesNo answer) {
+        return answer != null ? answer.getLabel() : null;
     }
 
     private static List<NoticeServiceMethodEntity> serviceMethods(NoticeOfPossessionEntity notice) {

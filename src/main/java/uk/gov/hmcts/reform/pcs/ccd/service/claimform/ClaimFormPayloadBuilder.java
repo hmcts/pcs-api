@@ -559,9 +559,6 @@ public class ClaimFormPayloadBuilder {
         payloadBuilder.tenancyNotUploadedReason(tenancy.getReasonsForNoTenancyLicence());
         payloadBuilder.rentAmount(formatGbp(tenancy.getRentAmount()));
         payloadBuilder.rentCalculatedDescription(formatRentFrequency(tenancy));
-        Integer rentDueDay = tenancy.getRentDueDay();
-        payloadBuilder.rentDueDay(rentDueDay != null ? rentDueDay.toString() : null);
-        payloadBuilder.showRentDueDay(rentDueDay != null);
     }
 
     // Wales-only required documents (EPC, gas safety, EICR). The section itself is gated on isWales

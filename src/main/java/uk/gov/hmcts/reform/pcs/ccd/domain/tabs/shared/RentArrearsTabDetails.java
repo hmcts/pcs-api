@@ -31,8 +31,6 @@ public class RentArrearsTabDetails {
     @CCD(label = "Daily rate")
     private String dailyRate;
 
-    @CCD(label = "Day of the month the rent is due")
-    private String rentDueDay;
 
     @CCD(label = "Previous steps taken to recover rent arrears?")
     private String stepsToRecoverArrears;

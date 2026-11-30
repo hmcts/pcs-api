@@ -23,6 +23,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.ClaimGroundSummary;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.ActionsTakenTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.AntisocialAndConductTabDetails;
@@ -169,6 +171,7 @@ public class CaseDetailsTabView {
             caseDetailsTab.setMortgageDetails(underlesseeMortgageTabDetailsList);
         }
 
+        citizenClaimTabDetailsBuilder.addCaseDetails(caseDetailsTab, pcsCaseEntity);
         return caseDetailsTab;
     }
 
@@ -213,6 +216,14 @@ public class CaseDetailsTabView {
                         return claimGroundSummary.getCode().equals(AssuredAdditionalOtherGround.OTHER.name());
                     })
                 .map(ListValue::getValue)
+                .map(ClaimGroundSummary::getDescription)
+                .findFirst()
+                .orElse("");
+        } else if (pcsCase.getLegislativeCountry() == LegislativeCountry.WALES) {
+            otherGroundsDescription = groundSummaries.stream()
+                .map(ListValue::getValue)
+                .filter(summary -> summary.getCategory() == ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_OTHER
+                    && PrivateLandlordAssuredGround.OTHER.name().equals(summary.getCode()))
                 .map(ClaimGroundSummary::getDescription)
                 .findFirst()
                 .orElse("");

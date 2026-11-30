@@ -32,7 +32,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalCla
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
@@ -50,7 +49,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.citizenclaim.CitizenClaimSubmissionEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.citizenclaim.RentHistoryPeriodEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
@@ -61,7 +59,6 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
-import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.RentHistoryPeriodRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
@@ -94,7 +91,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -124,8 +120,6 @@ class CitizenPossessionClaimSubmitServiceTest {
     @Mock
     private AddressMapper addressMapper;
     @Mock
-    private RentHistoryPeriodRepository periodRepository;
-    @Mock
     private CitizenClaimSubmissionRepository submissionRepository;
     @Mock
     private FeeService feeService;
@@ -134,8 +128,6 @@ class CitizenPossessionClaimSubmitServiceTest {
 
     @Captor
     private ArgumentCaptor<ClaimEntity> claimCaptor;
-    @Captor
-    private ArgumentCaptor<List<RentHistoryPeriodEntity>> periodCaptor;
     @Captor
     private ArgumentCaptor<CitizenClaimSubmissionEntity> submissionCaptor;
     @Captor
@@ -190,7 +182,7 @@ class CitizenPossessionClaimSubmitServiceTest {
         Clock clock = Clock.fixed(Instant.parse("2026-11-06T10:00:00Z"), ZoneOffset.UTC);
         underTest = new CitizenPossessionClaimSubmitService(
             pcsCaseService, pcsCaseRepository, claimRepository, partyRepository, partyService, caseFlagService,
-            documentService, addressMapper, periodRepository, submissionRepository, feeService,
+            documentService, addressMapper, submissionRepository, feeService,
             paymentService, objectMapper, clock);
     }
 
@@ -690,7 +682,6 @@ class CitizenPossessionClaimSubmitServiceTest {
 
         submit(claim);
 
-        verify(periodRepository, never()).saveAll(any());
         verify(documentService).createAllDocuments(documentCaseCaptor.capture());
         assertThat(documentCaseCaptor.getValue().getRentArrears().getStatementDocuments()).hasSize(1);
     }
@@ -739,7 +730,6 @@ class CitizenPossessionClaimSubmitServiceTest {
         verify(claimRepository).save(claimCaptor.capture());
         assertThat(claimCaptor.getValue().getRentArrears()).isNull();
         assertThat(claimCaptor.getValue().getDueToRentArrears()).isEqualTo(YesOrNo.NO);
-        verify(periodRepository, never()).saveAll(any());
         assertThat(pcsCaseEntity.getTenancyLicence().getRentAmount()).isNull();
         assertThat(pcsCaseEntity.getTenancyLicence().getRentFrequency()).isNull();
         verify(documentService).createAllDocuments(documentCaseCaptor.capture());
@@ -846,51 +836,6 @@ class CitizenPossessionClaimSubmitServiceTest {
         PCSCase documentCase = documentCaseCaptor.getValue();
         assertThat(documentCase.getTenancyLicenceDetails()).isNull();
         assertThat(documentCase.getOccupationLicenceDetailsWales().getLicenceDocuments()).hasSize(1);
-    }
-
-    @Test
-    void shouldPersistACreatedRentStatementWithEveryPaymentInItsPeriod() {
-        submit(CitizenPossessionClaimFixtures.completeClaim());
-
-        verify(periodRepository).saveAll(periodCaptor.capture());
-        List<RentHistoryPeriodEntity> periods = periodCaptor.getValue();
-        assertThat(periods).extracting(RentHistoryPeriodEntity::getRank).containsExactly(1, 2, 3);
-        assertThat(periods).extracting(RentHistoryPeriodEntity::getPeriodStart).containsExactly(
-            LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 1), LocalDate.of(2026, 10, 1));
-        assertThat(periods.getFirst().getAmountDue()).isEqualByComparingTo("1250.00");
-        assertThat(periods.getFirst().getAmountPaid()).isEqualByComparingTo("250.00");
-        assertThat(periods.get(1).getAmountDue()).isNull();
-        assertThat(periods.get(1).getDatePaid()).isEqualTo(LocalDate.of(2026, 9, 20));
-        assertThat(periods.get(1).getAmountPaid()).isEqualByComparingTo("100.00");
-        assertThat(periods.get(2).getDatePaid()).isNull();
-        assertThat(periods).allSatisfy(period -> assertThat(period.getClaim()).isNotNull());
-    }
-
-    @Test
-    void shouldPersistTheTableRentHistory() {
-        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getRentArrears().setProofType(CitizenClaimRentProofType.TABLE);
-        claim.getRentArrears().setRentHistoryTable(List.of(ListValue.<CitizenClaimRentPeriodEntry>builder()
-            .value(CitizenClaimRentPeriodEntry.builder()
-                       .periodStart(LocalDate.of(2026, 10, 1))
-                       .dateDue(LocalDate.of(2026, 10, 1))
-                       .amountDue(new BigDecimal("1250.00"))
-                       .datePaid(LocalDate.of(2026, 10, 20))
-                       .amountPaid(new BigDecimal("500.00"))
-                       .build())
-            .build()));
-
-        submit(claim);
-
-
-        verify(periodRepository).saveAll(periodCaptor.capture());
-        assertThat(periodCaptor.getValue()).singleElement().satisfies(period -> {
-            assertThat(period.getRank()).isEqualTo(1);
-            assertThat(period.getPeriodStart()).isEqualTo(LocalDate.of(2026, 10, 1));
-            assertThat(period.getAmountDue()).isEqualByComparingTo("1250.00");
-            assertThat(period.getDatePaid()).isEqualTo(LocalDate.of(2026, 10, 20));
-            assertThat(period.getAmountPaid()).isEqualByComparingTo("500.00");
-        });
     }
 
     @Test
@@ -1018,29 +963,19 @@ class CitizenPossessionClaimSubmitServiceTest {
         assertThat(rentArrears.getArrearsAtNoticeDate()).isEqualByComparingTo("3750.00");
         assertThat(rentArrears.getTotalRentArrearsDate()).isEqualTo(LocalDate.of(2026, 11, 1));
         assertThat(rentArrears.getProofType()).isEqualTo(CitizenClaimRentProofType.TABLE);
-        assertThat(pcsCaseEntity.getTenancyLicence().getRentDueDay()).isEqualTo(1);
     }
 
     @Test
-    void shouldRecordTheRentDueDayForMonthlyRentInATable() {
+    void shouldKeepTheRentStatementTableAndDueDayInTheSubmittedAnswers() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getRentArrears().setProofType(CitizenClaimRentProofType.TABLE);
         claim.getRentArrears().setRentDueDay(15);
 
         submit(claim);
 
-        assertThat(pcsCaseEntity.getTenancyLicence().getRentDueDay()).isEqualTo(15);
+        verify(submissionRepository).save(submissionCaptor.capture());
+        assertThat(submissionCaptor.getValue().getSubmittedClaim())
+            .contains("rentHistoryTable")
+            .contains("\"rentDueDay\":15");
     }
-
-    @Test
-    void shouldRecordNoRentDueDayOrPeriodsForAnUploadedRentStatement() {
-        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getRentArrears().setProofType(CitizenClaimRentProofType.UPLOAD_STATEMENT);
-
-        submit(claim);
-
-        assertThat(pcsCaseEntity.getTenancyLicence().getRentDueDay()).isNull();
-        verify(periodRepository, never()).saveAll(any());
-    }
-
 }

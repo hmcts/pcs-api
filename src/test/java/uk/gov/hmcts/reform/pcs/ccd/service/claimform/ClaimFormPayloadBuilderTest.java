@@ -2240,9 +2240,6 @@ class ClaimFormPayloadBuilderTest {
                 .arrearsAtNoticeDate(new BigDecimal("3750.00"))
                 .proofType(CitizenClaimRentProofType.TABLE)
                 .build());
-            TenancyLicenceEntity tenancy = new TenancyLicenceEntity();
-            tenancy.setRentDueDay(15);
-            pcsCase.setTenancyLicence(tenancy);
 
             ClaimFormPayload payload = builder.build(pcsCase);
 
@@ -2260,8 +2257,6 @@ class ClaimFormPayloadBuilderTest {
             assertThat(payload.isNoticeUploadedYes()).isFalse();
             assertThat(payload.getNoticeNotUploadedReason()).isEqualTo("The tenant kept the only copy");
 
-            assertThat(payload.isShowRentDueDay()).isTrue();
-            assertThat(payload.getRentDueDay()).isEqualTo("15");
             assertThat(payload.isShowArrearsAtNoticeDate()).isTrue();
             assertThat(payload.getArrearsAtNoticeDate()).isEqualTo(FormFieldFormatter.formatGbp(
                 new BigDecimal("3750.00")));
@@ -2318,8 +2313,6 @@ class ClaimFormPayloadBuilderTest {
             assertThat(payload.isShowNoticeUploadQuestion()).isFalse();
             assertThat(payload.getNoticeUploadedYesNo()).isNull();
             assertThat(payload.getNoticeNotUploadedReason()).isNull();
-            assertThat(payload.getRentDueDay()).isNull();
-            assertThat(payload.isShowRentDueDay()).isFalse();
             assertThat(payload.getArrearsAtNoticeDate()).isNull();
             assertThat(payload.isShowArrearsAtNoticeDate()).isFalse();
             assertThat(payload.getCurrentArrearsDate()).isNull();

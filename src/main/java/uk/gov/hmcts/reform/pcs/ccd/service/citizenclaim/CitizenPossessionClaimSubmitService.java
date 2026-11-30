@@ -34,7 +34,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
@@ -56,7 +55,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.citizenclaim.CitizenClaimSubmissionEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.citizenclaim.RentHistoryPeriodEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
@@ -68,7 +66,6 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
-import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.RentHistoryPeriodRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
@@ -115,7 +112,6 @@ public class CitizenPossessionClaimSubmitService {
     private final CaseFlagService caseFlagService;
     private final DocumentService documentService;
     private final AddressMapper addressMapper;
-    private final RentHistoryPeriodRepository periodRepository;
     private final CitizenClaimSubmissionRepository submissionRepository;
     private final FeeService feeService;
     private final PaymentService paymentService;
@@ -130,7 +126,6 @@ public class CitizenPossessionClaimSubmitService {
                                                CaseFlagService caseFlagService,
                                                DocumentService documentService,
                                                AddressMapper addressMapper,
-                                               RentHistoryPeriodRepository periodRepository,
                                                CitizenClaimSubmissionRepository submissionRepository,
                                                FeeService feeService,
                                                PaymentService paymentService,
@@ -144,7 +139,6 @@ public class CitizenPossessionClaimSubmitService {
         this.caseFlagService = caseFlagService;
         this.documentService = documentService;
         this.addressMapper = addressMapper;
-        this.periodRepository = periodRepository;
         this.submissionRepository = submissionRepository;
         this.feeService = feeService;
         this.paymentService = paymentService;
@@ -203,7 +197,6 @@ public class CitizenPossessionClaimSubmitService {
         allocateLocation(pcsCaseEntity);
         pcsCaseRepository.save(pcsCaseEntity);
 
-        saveRentHistory(claimEntity, applicable.getRentArrears());
         submissionRepository.save(CitizenClaimSubmissionEntity.builder()
                                       .claim(claimEntity)
                                       .submittedClaim(submittedAnswers)
@@ -694,7 +687,6 @@ public class CitizenPossessionClaimSubmitService {
         if (rentArrears != null && rentArrears.getRentFrequency() != null) {
             entity.setRentAmount(rentArrears.getRentAmount());
             entity.setRentFrequency(rentArrears.getRentFrequency());
-            entity.setRentDueDay(rentArrears.getRentDueDay());
             if (rentArrears.getRentFrequency() == RentPaymentFrequency.OTHER) {
                 entity.setOtherRentFrequency(rentArrears.getOtherFrequencyDetails());
             }
@@ -711,29 +703,6 @@ public class CitizenPossessionClaimSubmitService {
         pcsCaseEntity.setRegionId(locationCase.getRegionId());
         pcsCaseEntity.setBaseLocation(locationCase.getCaseManagementLocationNumber());
         pcsCaseEntity.setCaseManagementLocation(locationCase.getCaseManagementLocationNumber());
-    }
-
-    private void saveRentHistory(ClaimEntity claimEntity, CitizenClaimRentArrears rentArrears) {
-        if (rentArrears == null) {
-            return;
-        }
-        List<CitizenClaimRentPeriodEntry> table = values(rentArrears.getRentHistoryTable());
-        List<RentHistoryPeriodEntity> periodEntities = new ArrayList<>();
-        for (int i = 0; i < table.size(); i++) {
-            CitizenClaimRentPeriodEntry entry = table.get(i);
-            periodEntities.add(RentHistoryPeriodEntity.builder()
-                                   .claim(claimEntity)
-                                   .rank(i + 1)
-                                   .periodStart(entry.getPeriodStart())
-                                   .dateDue(entry.getDateDue())
-                                   .amountDue(entry.getAmountDue())
-                                   .datePaid(entry.getDatePaid())
-                                   .amountPaid(entry.getAmountPaid())
-                                   .build());
-        }
-        if (!periodEntities.isEmpty()) {
-            periodRepository.saveAll(periodEntities);
-        }
     }
 
     private String writeSubmittedAnswers(CitizenPossessionClaim claim) {

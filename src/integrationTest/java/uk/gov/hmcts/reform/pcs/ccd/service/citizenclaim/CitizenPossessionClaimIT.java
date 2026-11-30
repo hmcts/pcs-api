@@ -60,7 +60,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.citizenclaim.RentHistoryPeriodEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
@@ -71,7 +70,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
-import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.RentHistoryPeriodRepository;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseListView;
 import uk.gov.hmcts.reform.pcs.ccd.view.PartiesView;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.ClaimantInformationTabDetailsBuilder;
@@ -129,8 +127,6 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     private PcsCaseRepository pcsCaseRepository;
     @Autowired
     private DraftCaseDataService draftCaseDataService;
-    @Autowired
-    private RentHistoryPeriodRepository periodRepository;
     @Autowired
     private CitizenClaimSubmissionRepository submissionRepository;
     @Autowired
@@ -395,16 +391,9 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
             .extracting(ListValue::getValue)
             .containsExactly("Jane Landlord");
 
-        assertThat(periodRepository.findByClaimId(claim.getId()))
-            .extracting(RentHistoryPeriodEntity::getRank, RentHistoryPeriodEntity::getPeriodStart)
-            .containsExactlyInAnyOrder(
-                tuple(1, LocalDate.of(2026, 9, 1)),
-                tuple(2, LocalDate.of(2026, 9, 1)),
-                tuple(3, LocalDate.of(2026, 10, 1)));
-        assertThat(pcsCase.getTenancyLicence().getRentDueDay()).isEqualTo(1);
         assertThat(submissionRepository.findByClaimId(claim.getId())).singleElement()
             .satisfies(row -> assertThat(row.getSubmittedClaim())
-                .contains("tom.tenant@example.com")
+                .contains("tom.tenant@example.com", "rentHistoryTable", "\"rentDueDay\": 1")
                 .doesNotContain("confirmedSections"));
     }
 
@@ -513,16 +502,11 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         assertThat(rentArrears.get("total_rent_arrears_date")).hasToString("2026-11-01");
         assertThat(rentArrears.get("proof_type")).isEqualTo("TABLE");
 
-        Integer rentDueDay = jdbcTemplate.queryForObject(
-            "SELECT t.rent_due_day FROM tenancy_licence t JOIN pcs_case c ON c.id = t.case_id "
-                + "WHERE c.case_reference = ?", Integer.class, caseReference);
-        assertThat(rentDueDay).isEqualTo(15);
 
         PcsCaseEntity reloaded = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow();
         assertThat(reloaded.getClaims().getFirst().getNoticeOfPossession().getServiceMethods())
             .extracting(NoticeServiceMethodEntity::getMethod)
             .containsExactly(NoticeServiceMethod.PERSONALLY_HANDED, NoticeServiceMethod.EMAIL);
-        assertThat(reloaded.getTenancyLicence().getRentDueDay()).isEqualTo(15);
     }
 
 

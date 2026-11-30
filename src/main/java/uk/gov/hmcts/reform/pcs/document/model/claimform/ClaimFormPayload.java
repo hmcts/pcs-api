@@ -96,8 +96,6 @@ public class ClaimFormPayload implements FormPayload {
     private boolean showPreviousStepsFreeText;
     private String previousStepsFreeText;
     private String judgmentRequestedYesNo;
-    private String rentDueDay;
-    private boolean showRentDueDay;
     private String arrearsAtNoticeDate;
     private boolean showArrearsAtNoticeDate;
     private String currentArrearsDate;

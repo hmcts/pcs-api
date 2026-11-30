@@ -60,8 +60,6 @@ public class TenancyLicenceEntity {
 
     private String otherRentFrequency;
 
-    @JdbcTypeCode(SqlTypes.SMALLINT)
-    private Integer rentDueDay;
 
     private BigDecimal rentPerDay;
 

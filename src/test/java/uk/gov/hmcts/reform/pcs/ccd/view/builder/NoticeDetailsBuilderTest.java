@@ -29,7 +29,6 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -421,12 +420,12 @@ class NoticeDetailsBuilderTest {
     }
 
     @Test
-    void shouldNotAddTheCitizenClaimAnswersToAWalesNotice() {
+    void shouldAddTheCitizenClaimAnswersToAWalesNotice() {
         PCSCase pcsCase = PCSCase.builder().legislativeCountry(LegislativeCountry.WALES).build();
 
-        noticeDetailsBuilder.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
+        NoticeTabDetails noticeTabDetails = noticeDetailsBuilder.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
 
-        verifyNoInteractions(citizenClaimTabDetailsBuilder);
+        verify(citizenClaimTabDetailsBuilder).addNoticeDetails(noticeTabDetails, pcsCaseEntity);
     }
 
 }
