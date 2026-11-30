@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.DocFailure;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocSource;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocToolkit;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocToolkitException;
@@ -8,12 +9,14 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.PdfPart;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PdfRequest;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PdfResult;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintOptions;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.FailureReason;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PrintReadyBlankForms.BlankForm;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Builds the single PDF a pack is posted as: the coversheet exactly as rendered, then each document converted to
@@ -22,10 +25,13 @@ import java.util.Objects;
  * sheet rather than on the back of the coversheet or the document before. Documents may be any type Possessions
  * accepts as evidence (Word, Excel, PowerPoint, images, text, PDF); office formats go through Docmosis.
  *
+ * <p>Stored documents are streamed from CDAM to local disk and the letter is written to local disk, so a large
+ * pack is not held in memory. The caller closes the result to delete it.
+ *
  * <p>One even-page document is what Send Letter forwards to Xerox untouched; it re-saves anything else as PDF 1.6,
- * which would undo the print standard. One document also means Send Letter's duplicate check covers the whole
- * letter, so genuinely different packs to the same recipient (claim / defence / counter-claim) never collide on
- * the identical coversheet, while an exact retry still matches and is de-duplicated.
+ * which would undo the print standard. Send Letter's duplicate check hashes each page's content stream, not the
+ * file, so a letter built again from the same pack matches the first even though its file identifier and
+ * timestamps differ; genuinely different packs to the same recipient differ in their pages.
  */
 @Service
 public class BulkPrintLetterAssembler {
@@ -43,68 +49,107 @@ public class BulkPrintLetterAssembler {
      */
     static final int LETTER_DPI = 200;
 
-    private final DocToolkit docToolkit;
-    private final PrintOptions printOptions = PrintOptions.bulkPrint().toBuilder()
+    static final PrintOptions PRINT_OPTIONS = PrintOptions.bulkPrint().toBuilder()
         .maxOutputBytes(MAX_LETTER_BYTES)
         .resolutionDpi(LETTER_DPI)
         .build();
 
-    public BulkPrintLetterAssembler(DocToolkit docToolkit) {
+    private static final String APPLICATION_PDF = "application/pdf";
+    /** A document with one of these problems cannot be converted however often it is tried. */
+    private static final Set<DocFailure.Reason> UNCONVERTIBLE = Set.of(DocFailure.Reason.UNSUPPORTED_FORMAT,
+        DocFailure.Reason.CONVERSION_FAILED, DocFailure.Reason.UNREADABLE, DocFailure.Reason.TOO_LARGE);
+
+    private final DocToolkit docToolkit;
+    private final PrintReadyBlankForms blankForms;
+
+    public BulkPrintLetterAssembler(DocToolkit docToolkit, PrintReadyBlankForms blankForms) {
         this.docToolkit = docToolkit;
-    }
-
-    public byte[] assemble(String title, byte[] coversheet, List<LetterDocument> documents) {
-        PdfRequest.Builder request = PdfRequest.builder(title)
-            .document(PdfPart.builder(DocSource.bytes(coversheet, "coversheet.pdf")).unchanged().build())
-            .print(printOptions);
-        for (int i = 0; i < documents.size(); i++) {
-            LetterDocument document = documents.get(i);
-            request.document(DocSource.bytes(document.content(), nameOf(document, i), document.contentType()));
-        }
-        try (PdfResult letter = docToolkit.render(request.build())) {
-            return Files.readAllBytes(letter.file());
-        } catch (DocToolkitException e) {
-            throw new BulkPrintMergeException(
-                "Failed to convert bulk-print letter " + title + ": " + e.getMessage(), e);
-        } catch (IOException e) {
-            throw new BulkPrintMergeException("Failed to assemble bulk-print letter " + title, e);
-        }
+        this.blankForms = blankForms;
     }
 
     /**
-     * The name the converter reports the document by. Documents PCS generates itself, such as the defendant access
-     * code letter, can be stored without one; their type is then detected from the content.
-     */
-    private static String nameOf(LetterDocument document, int index) {
-        String fileName = document.fileName();
-        return fileName == null || fileName.isBlank() ? "document-" + (index + 1) : fileName;
-    }
-
-    /**
-     * One document of a pack, as fetched from the document store.
+     * Renders the letter to a temporary file.
      *
-     * @param fileName the stored file name; may be missing for documents PCS generated
-     * @param contentType the stored media type; null or wrong is tolerated, the content decides
+     * @throws BulkPrintMergeException if it cannot be built; its reason says whether retrying can succeed
      */
-    public record LetterDocument(String fileName, String contentType, byte[] content) {
+    public PdfResult assemble(String title, byte[] coversheet, List<LetterPart> parts) {
+        PdfRequest.Builder request = PdfRequest.builder(title)
+            .document(PdfPart.builder(DocSource.bytes(coversheet, "coversheet.pdf", APPLICATION_PDF))
+                          .unchanged().build())
+            .print(PRINT_OPTIONS);
+        parts.forEach(part -> request.document(toPdfPart(part)));
+        try {
+            return docToolkit.render(request.build());
+        } catch (DocToolkitException e) {
+            throw new BulkPrintMergeException(reasonFor(e),
+                "Failed to convert bulk-print letter " + title + ": " + e.getMessage(), e);
+        }
+    }
 
-        @Override
-        public boolean equals(Object other) {
-            return other instanceof LetterDocument(String otherName, String otherType, byte[] otherContent)
-                && Objects.equals(fileName, otherName)
-                && Objects.equals(contentType, otherType)
-                && Arrays.equals(content, otherContent);
+    private PdfPart toPdfPart(LetterPart part) {
+        return switch (part) {
+            case LetterPart.Stored stored -> PdfPart.of(stored.fileName() == null || stored.fileName().isBlank()
+                // Documents PCS generates itself, such as the defendant access code letter, can be stored without a
+                // name; CDAM's record and the content then decide the type.
+                ? DocSource.cdam(stored.documentId())
+                : DocSource.cdam(stored.documentId(), stored.fileName()));
+            case LetterPart.Generated generated ->
+                PdfPart.of(DocSource.bytes(generated.content(), generated.fileName(), APPLICATION_PDF));
+            case LetterPart.Blank blank -> blankForms.part(blank.form());
+        };
+    }
+
+    static FailureReason reasonFor(DocToolkitException e) {
+        return switch (e.reason()) {
+            case NOT_CONFIGURED -> FailureReason.CONVERSION_NOT_CONFIGURED;
+            case OUTPUT_TOO_LARGE -> FailureReason.LETTER_TOO_LARGE;
+            case DOCUMENTS_FAILED -> {
+                if (e.isTransient()) {
+                    yield FailureReason.CONVERSION_UNAVAILABLE;
+                }
+                boolean unconvertible = e.failures().stream()
+                    .anyMatch(failure -> UNCONVERTIBLE.contains(failure.reason()));
+                // Otherwise CDAM could not find a document or refused the system user.
+                yield unconvertible ? FailureReason.DOCUMENT_UNCONVERTIBLE : FailureReason.DOCUMENT_FETCH_FAILED;
+            }
+            default -> e.isTransient() ? FailureReason.CONVERSION_UNAVAILABLE : FailureReason.MERGE_FAILED;
+        };
+    }
+
+    /** One part of a pack after the coversheet. */
+    public sealed interface LetterPart {
+
+        /**
+         * A document stored in CDAM, streamed from there when the letter is built.
+         *
+         * @param fileName the stored file name; may be missing for documents PCS generated
+         */
+        record Stored(UUID documentId, String fileName) implements LetterPart {
         }
 
-        @Override
-        public int hashCode() {
-            return 31 * Objects.hash(fileName, contentType) + Arrays.hashCode(content);
+        /** A PDF PCS has just generated, such as the covering letter. */
+        record Generated(String fileName, byte[] content) implements LetterPart {
+
+            @Override
+            public boolean equals(Object other) {
+                return other instanceof Generated(String otherName, byte[] otherContent)
+                    && Objects.equals(fileName, otherName)
+                    && Arrays.equals(content, otherContent);
+            }
+
+            @Override
+            public int hashCode() {
+                return 31 * Objects.hashCode(fileName) + Arrays.hashCode(content);
+            }
+
+            @Override
+            public String toString() {
+                return "Generated[fileName=" + fileName + ", " + (content == null ? 0 : content.length) + " bytes]";
+            }
         }
 
-        @Override
-        public String toString() {
-            return "LetterDocument[fileName=" + fileName + ", contentType=" + contentType + ", "
-                + (content == null ? 0 : content.length) + " bytes]";
+        /** One of the static blank forms, converted once and added unchanged. */
+        record Blank(BlankForm form) implements LetterPart {
         }
     }
 }

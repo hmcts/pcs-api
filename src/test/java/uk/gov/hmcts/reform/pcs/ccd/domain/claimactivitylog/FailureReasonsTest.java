@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog;
 import feign.FeignException;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.BulkPrintMergeException;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.SendLetterUnavailableException;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.MissingPostalAddressException;
 import uk.gov.hmcts.reform.pcs.document.service.exception.DocAssemblyException;
 import uk.gov.hmcts.reform.pcs.document.service.exception.DocumentStoreException;
@@ -29,6 +30,11 @@ class FailureReasonsTest {
     void mapsMergeFailed() {
         assertThat(FailureReasons.from(new BulkPrintMergeException("merge", new RuntimeException())))
             .isEqualTo(FailureReason.MERGE_FAILED);
+        assertThat(FailureReasons.from(new BulkPrintMergeException(
+            FailureReason.DOCUMENT_UNCONVERTIBLE, "corrupt", new RuntimeException())))
+            .isEqualTo(FailureReason.DOCUMENT_UNCONVERTIBLE);
+        assertThat(FailureReasons.from(new SendLetterUnavailableException("down")))
+            .isEqualTo(FailureReason.SEND_LETTER_UNAVAILABLE);
     }
 
     @Test

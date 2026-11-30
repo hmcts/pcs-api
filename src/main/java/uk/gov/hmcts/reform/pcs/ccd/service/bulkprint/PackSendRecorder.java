@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.FailureReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDocumentRef;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -21,9 +22,10 @@ import java.util.function.Supplier;
 /**
  * Runs one recipient's send and records the outcome, shared by both pack senders. Sets the MDC context,
  * invokes the send, and writes one pack-grained {@code PACK_SENT}/{@code PACK_FAILED} row per dispatch —
- * SUCCESS with the documents it carried (the bulk-print dedup source), or FAILURE (terminal for a missing
- * address, retryable otherwise, so it self-heals on the next sweep). Per-document detail goes to the app
- * log / App Insights only.
+ * SUCCESS with the documents it carried (the bulk-print dedup source), or FAILURE, terminal when its
+ * {@link uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.FailureReason} says retrying cannot succeed without
+ * intervention (a missing address, a document that cannot be converted), retryable otherwise. Per-document detail
+ * goes to the app log / App Insights only.
  */
 @Service
 @Slf4j
@@ -56,10 +58,8 @@ public class PackSendRecorder {
                 pcsCase.getCaseReference(), recipient.getId(), letterType.getCode(), letterId,
                 documentSummary(documents));
             documents.forEach(document -> logDocumentSent(pcsCase, recipient, document, letterType, letterId));
-        } catch (MissingPostalAddressException e) {
-            recordFailure(pcsCase, recipient, letterType, documents, e, true);
         } catch (Exception e) {
-            recordFailure(pcsCase, recipient, letterType, documents, e, false);
+            recordFailure(pcsCase, recipient, letterType, documents, e, FailureReasons.from(e).isTerminal());
         } finally {
             MDC.remove(MDC_CASE_REFERENCE);
             MDC.remove(MDC_PARTY_ID);

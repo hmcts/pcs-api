@@ -15,8 +15,8 @@ import java.util.UUID;
 
 /**
  * Fetches a stored document's bytes from CDAM. Authenticates as the system user (CDAM needs a user token)
- * plus S2S, so it is safe to call from the scheduled sweep. The bytes are merged into the letter PDF by
- * {@link BulkPrintLetterAssembler} rather than sent as a separate Send Letter document.
+ * plus S2S, so it is safe to call from the scheduled sweep. Used for the small PDFs PCS generates for a pack, the
+ * coversheet and covering letter; the pack's stored documents are streamed by {@link BulkPrintLetterAssembler}.
  */
 @Service
 public class LetterDocumentFetcher {
