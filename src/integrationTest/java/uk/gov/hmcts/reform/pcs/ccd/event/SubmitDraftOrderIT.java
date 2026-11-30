@@ -91,7 +91,7 @@ class SubmitDraftOrderIT extends AbstractPostgresContainerIT {
         Map<String, UUID> parties = represent(IssuedCases.CLAIMANT, IssuedCases.DEFENDANT);
         submit("<p>1. Possession in 14 days.</p>", parties.get(IssuedCases.CLAIMANT)).submitExpectingSuccess();
         submit("<p>1. The claim is adjourned.</p>", parties.get(IssuedCases.DEFENDANT)).submitExpectingSuccess();
-        Actor judge = events.registerActor("A", "Judge", "caseworker-pcs");
+        Actor judge = events.registerActor("A", "Judge", "caseworker-pcs", "judge");
 
         List<SubmittedDraft> drafts = events.external(caseReference, MAKE_ORDER).as(judge).start()
             .caseContext().drafts();
