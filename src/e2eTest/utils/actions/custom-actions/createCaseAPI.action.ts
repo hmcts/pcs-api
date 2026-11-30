@@ -601,7 +601,6 @@ export class CreateCaseAPIAction implements IAction {
         if (!paymentConfirmed) throw new Error(`Payment status was not updated to PAID for ${requestReference}.`);
         this.feePaymentReferencesByCase.set(caseNumber, new Set(uniqueFeeRequests.map(fee => fee.serviceRequestReference)));
         console.log(`\n✅ PAYMENT SUCCESSFUL AND THE RESPONSE IS : ${updateResponse.status}\n`);
-        await this.sleep(5000);
         return;
       } catch (error: any) {
         const status = error?.response?.status;
