@@ -14,7 +14,6 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -31,7 +30,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.DefendantResponseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.listener.DocumentEntityListener;
-import uk.gov.hmcts.reform.pcs.ccd.service.bundling.CaseBundleChangeListener;
+import uk.gov.hmcts.reform.pcs.ccd.service.accesscode.AccessCodeLetterLanguage;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -53,7 +52,7 @@ import static jakarta.persistence.FetchType.LAZY;
 // Removing a document sets removed = true, and Hibernate leaves such rows out of every load: by id,
 // by query and through the collections that hold them. The row stays for removal_reason and removed_at.
 @SoftDelete(columnName = "removed")
-@EntityListeners({DocumentEntityListener.class, CaseBundleChangeListener.class})
+@EntityListeners(DocumentEntityListener.class)
 public class DocumentEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -89,6 +88,10 @@ public class DocumentEntity {
 
     @Enumerated(EnumType.STRING)
     private DocumentType type;
+
+    // Set only where the language is known for certain (access-code letters); null on older rows and uploads.
+    @Enumerated(EnumType.STRING)
+    private AccessCodeLetterLanguage language;
 
     private String contentType;
 
@@ -126,10 +129,6 @@ public class DocumentEntity {
     private String removalReason;
 
     private LocalDateTime removedAt;
-
-    // Whether it may have been in the case bundle when loaded; CaseBundleChangeListener compares on update.
-    @Transient
-    private Boolean inBundleWhenLoaded;
 
     @PrePersist
     void prePersist() {

@@ -1,6 +1,5 @@
 package uk.gov.hmcts.reform.pcs.ccd.domain;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
@@ -24,6 +23,7 @@ import uk.gov.hmcts.ccd.sdk.type.SearchCriteria;
 import uk.gov.hmcts.ccd.sdk.type.WaysToPay;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AcaSystemUserAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BundleReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseLinkingAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseNoteAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseRoleID;
@@ -33,6 +33,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantSolicitorAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DocumentAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DraftUploadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ExternalCaseFlagAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.GlobalSearchAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalCaseFlagAccess;
@@ -76,7 +77,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.LegalRepDocumen
 import uk.gov.hmcts.reform.pcs.ccd.domain.maintenance.ReindexCasesDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.bundle.BundleTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.CaseDetailsTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.parties.CasePartiesTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.SummaryTab;
@@ -412,9 +412,16 @@ public class PCSCase {
     )
     private String summaryLegalRepresentativeMarkdownLabel;
 
-    @CCD(ignore = true)
-    @JsonIgnore
-    private String ordersMarkdown;
+    @CCD(searchable = false, access = {InternalTabAccess.class})
+    private String orderListMarkdown;
+
+    @CCD(
+        label = "${orderListMarkdown}",
+        typeOverride = Label,
+        searchable = false,
+        access = {InternalTabAccess.class}
+    )
+    private String orderListMarkdownLabel;
 
     @JsonUnwrapped(prefix = "rentArrears_")
     @CCD
@@ -692,6 +699,13 @@ public class PCSCase {
 
     @CCD(access = SystemDocumentAccess.class)
     private List<ListValue<Document>> systemDocuments;
+
+    /**
+     * The files in the drafts the user, or their organisation, owns on this case. CDAM serves an attached document
+     * only to a user who can see it in the case, so the case view returns them. Not shown in any tab.
+     */
+    @CCD(access = DraftUploadAccess.class)
+    private List<ListValue<DraftUpload>> draftUploads;
 
     @CCD(
         label = "Case file view",
@@ -1015,9 +1029,12 @@ public class PCSCase {
     @CCD(access = {PartyVisibleTabAccess.class})
     private CaseDetailsTab caseDetailsTab;
 
-    @JsonUnwrapped(prefix = "bundleTab_")
-    @CCD(searchable = false, access = {JudicialReadAccess.class})
-    private BundleTab bundleTab;
+    /**
+     * Every version of the case bundle, newest first. In no tab: it is here so CDAM serves each version to whoever
+     * can read it, and the case title links the newest.
+     */
+    @CCD(label = "Case bundles", searchable = false, access = {BundleReadAccess.class})
+    private List<ListValue<Document>> caseBundles;
 
     @CCD(
         label = NOTE_LABEL,
