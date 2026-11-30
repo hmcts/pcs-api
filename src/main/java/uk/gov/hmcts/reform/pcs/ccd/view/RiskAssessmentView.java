@@ -24,14 +24,13 @@ import uk.gov.hmcts.reform.pcs.ccd.renderer.tabs.RiskAssessmentRenderer;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 
+import java.time.Instant;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -42,13 +41,11 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarr
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDetails.VULNERABLE_PEOPLE_LABEL;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails.DEFENDANTS_DOB_KNOWN_LABEL;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails.RISK_TO_BAILIFF_LABEL;
-import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
 @Component
 @RequiredArgsConstructor
 public class RiskAssessmentView {
 
-    private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK);
     private final RiskAssessmentRenderer renderer;
     private final EnforcementShowConditionsView enforcementShowConditionsView;
     private final UserRoleService userRoleService;
@@ -65,8 +62,7 @@ public class RiskAssessmentView {
     }
 
     private void setRiskAssessment(PCSCase pcsCase, EnforcementOrderEntity application, boolean claimantView) {
-        String submittedDate = application.getStatementOfTruth().getCompletedDate()
-            .atZone(ZoneOffset.UTC).withZoneSameInstant(UK_ZONE_ID).toLocalDate().format(DATE_FORMAT);
+        Instant submittedDate = application.getStatementOfTruth().getCompletedDate().toInstant(ZoneOffset.UTC);
         List<RiskAssessmentRow> rows = buildRows(application.getEnforcementOrder());
 
         List<BailiffNote> bailiffNotes = getBailiffNotes(application, claimantView);
