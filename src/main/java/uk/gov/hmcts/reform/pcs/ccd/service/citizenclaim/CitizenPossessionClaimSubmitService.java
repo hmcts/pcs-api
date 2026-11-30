@@ -76,7 +76,6 @@ import uk.gov.hmcts.reform.pcs.feesandpay.exception.FeeNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeesAndPayTaskData;
-import uk.gov.hmcts.reform.pcs.feesandpay.service.ClaimIssueFeeRequest;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeService;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
@@ -97,6 +96,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType.CLAIM;
 
 /**
  * Maps a citizen private-landlord claim onto the claim domain the ExUI claim uses, and raises the
@@ -215,8 +215,14 @@ public class CitizenPossessionClaimSubmitService {
         } catch (FeeNotFoundException e) {
             throw new CitizenClaimPaymentUnavailableException(caseReference, e);
         }
-        FeesAndPayTaskData taskData = ClaimIssueFeeRequest.taskData(
-            feeDetails, caseReference, claimant.getId(), partyService.getPartyName(claimant));
+        FeesAndPayTaskData taskData = FeesAndPayTaskData.builder()
+            .feeDetails(feeDetails)
+            .ccdCaseNumber(String.valueOf(caseReference))
+            .caseReference(caseReference)
+            .responsiblePartyId(claimant.getId())
+            .responsiblePartyName(partyService.getPartyName(claimant))
+            .paymentCallbackHandlerType(CLAIM)
+            .build();
         try {
             // Payments has no lookup by case, so if the submit rolls back after this call succeeds the
             // service request it created is orphaned in Payments, and a retry raises a second one.
