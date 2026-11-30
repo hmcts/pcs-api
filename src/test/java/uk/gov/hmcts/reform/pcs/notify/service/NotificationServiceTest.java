@@ -288,7 +288,6 @@ class NotificationServiceTest {
             verify(notificationRepository, never()).save(any(CaseNotification.class));
         }
 
-        // Notify's response to a send, built from the JSON it returns.
         private SendEmailResponse sentEmail() {
             return new SendEmailResponse("""
                 {

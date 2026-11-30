@@ -71,9 +71,11 @@ public class CaseNotification {
     @Column(name = "recipient", nullable = false)
     private String recipient;
 
+    @ToString.Exclude
     @Column(name = "subject")
     private String subject;
 
+    @ToString.Exclude
     @Column(name = "body")
     private String body;
 

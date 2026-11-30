@@ -442,7 +442,7 @@ public class NotificationService {
      * with a provider notification identifier and updating its status to SUBMITTED.
      *
      * @param dbNotificationId the unique identifier of the notification stored in the database
-     * @param sent the provider's response to the send, carrying its notification identifier and the email as sent
+     * @param sent Notify's response to the send
      */
     public void updateNotificationAfterSending(Integer dbNotificationId, SendEmailResponse sent) {
         Optional<CaseNotification> notificationOpt = notificationRepository.findById(dbNotificationId);

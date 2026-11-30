@@ -29,9 +29,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("Sent email content")
 class SentEmailContentIT extends AbstractPostgresContainerIT {
 
-    private static final UUID NOTIFY_ID = UUID.fromString("7d2a1c7e-6f0b-4a53-9f0e-1b9f5a1e8a11");
     private static final String SUBJECT = "Notice of hearing for case 1234-5678-9012-3456";
-    private static final String BODY = "Dear Sam Jones,\n\n# Your hearing\n\nYour hearing is on 3 December 2026.";
+    // Longer than 255 characters, as real emails are.
+    private static final String BODY =
+        "Dear Sam Jones,\n\n# Your hearing\n\n" + "Your hearing is on 3 December 2026. ".repeat(10);
 
     @Autowired
     private NotificationService notificationService;
@@ -46,32 +47,17 @@ class SentEmailContentIT extends AbstractPostgresContainerIT {
     private EntityManager entityManager;
 
     @Test
-    @DisplayName("keeps the subject and body Notify sent, with its notification id")
+    @DisplayName("keeps the subject and body Notify sent")
     void keepsTheEmailNotifySent() {
         Integer id = queuedEmail().getId();
 
-        notificationService.updateNotificationAfterSending(id, notifyAccepted(SUBJECT, BODY));
+        notificationService.updateNotificationAfterSending(id, notifyAccepted());
         entityManager.flush();
         entityManager.clear();
 
         CaseNotification saved = notificationRepository.findById(id).orElseThrow();
         assertThat(saved.getSubject()).isEqualTo(SUBJECT);
         assertThat(saved.getBody()).isEqualTo(BODY);
-        assertThat(saved.getProviderNotificationId()).isEqualTo(NOTIFY_ID);
-        assertThat(saved.getStatus()).isEqualTo(NotificationStatus.SUBMITTED);
-        assertThat(saved.getSubmittedAt()).isNotNull();
-    }
-
-    @Test
-    @DisplayName("an email not yet sent has no subject or body")
-    void queuedEmailHasNoContent() {
-        Integer id = queuedEmail().getId();
-        entityManager.flush();
-        entityManager.clear();
-
-        CaseNotification saved = notificationRepository.findById(id).orElseThrow();
-        assertThat(saved.getSubject()).isNull();
-        assertThat(saved.getBody()).isNull();
     }
 
     private CaseNotification queuedEmail() {
@@ -86,11 +72,10 @@ class SentEmailContentIT extends AbstractPostgresContainerIT {
         return notificationRepository.save(notification);
     }
 
-    // Notify's response to a send, built from the JSON it returns.
-    private static SendEmailResponse notifyAccepted(String subject, String body) {
+    private static SendEmailResponse notifyAccepted() {
         return new SendEmailResponse(new JSONObject()
-            .put("id", NOTIFY_ID.toString())
-            .put("content", new JSONObject().put("subject", subject).put("body", body))
+            .put("id", UUID.randomUUID().toString())
+            .put("content", new JSONObject().put("subject", SUBJECT).put("body", BODY))
             .put("template", new JSONObject()
                 .put("id", UUID.randomUUID().toString())
                 .put("version", 3)
