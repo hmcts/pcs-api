@@ -232,7 +232,6 @@ export class EnforcementAction implements IAction{
     }
 
     if (defendantsDetails.additionalDefendants === 'YES') {
-
       for (const defendant of payLoad.additionalDefendants) {
         if (defendant.value.nameKnown === 'YES') {
           originalDefendantDetails.push(`${defendant.value.firstName} ${defendant.value.lastName}`);
@@ -243,10 +242,7 @@ export class EnforcementAction implements IAction{
         };
       };
     }
-    defendantDetails = [...new Set(originalDefendantDetails.filter(n => n.trim() !== "Person unknown")),
-    ...originalDefendantDetails.filter(n => n.trim() === "Person unknown")
-    ];
-
+    defendantDetails = [...new Set(originalDefendantDetails)];
   }
 
   private async selectHaveHiredHCEO(haveYouHired: actionRecord, page: Page) {
@@ -270,17 +266,32 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     if (nameAndAddress.defendant1NameKnown === 'YES' && defendantDetails.length) {
-      // HDPI-9502, Defendant name and address are not showing up on Welsh page
-      const defendantField = page.locator('#nameAndAddressForEviction-defendants-value');
+      const defendantField = page.locator(
+        nameAndAddress.journey === enforcementApplication.writOfPossessionRadioOption
+          ? '#nameAndAddressForEvictionWrit-defendants-value'
+          : '#nameAndAddressForEviction-defendants-value'
+      );
+      const unknownDefendantField = page.locator(
+        nameAndAddress.journey === enforcementApplication.writOfPossessionRadioOption
+          ? '#nameAndAddressForEvictionWrit-defendants-unknown'
+          : '#nameAndAddressForEviction-defendants-unknown'
+      );
       for (const defendant of defendantDetails) {
-        await expect(defendantField).toContainText(defendant);
+        if (defendant.trim() === 'Person unknown') {
+          await expect(unknownDefendantField).toContainText('Person(s) unknown');
+        } else {
+          await expect(defendantField).toContainText(defendant);
+        }
       }
     }
     defendantDetails = defendantDetails.map(fullName =>
       fullName?.trim() === 'Person unknown' ? 'Name not known' : fullName
     );
-
-    const addressField = page.locator('#nameAndAddressForEviction-address-value');
+    const addressField = page.locator(
+      nameAndAddress.journey === enforcementApplication.writOfPossessionRadioOption
+        ? '#nameAndAddressForEvictionWrit-address-value'
+        : '#nameAndAddressForEviction-address-value'
+    );
     await expect(addressField).toContainText(addressInfo.buildingStreet);
     await expect(addressField).toContainText(addressInfo.addressLine2);
     await expect(addressField).toContainText(addressInfo.townCity);
