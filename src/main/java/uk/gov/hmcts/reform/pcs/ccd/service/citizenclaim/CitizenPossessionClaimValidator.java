@@ -4,6 +4,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -459,7 +460,13 @@ public class CitizenPossessionClaimValidator {
         if (rentArrears == null || rentArrears.getRentFrequency() == null) {
             errors.add(required("rentArrears.rentFrequency"));
         } else if (rentArrears.getRentFrequency() == RentPaymentFrequency.OTHER) {
-            requirePresent(errors, "rentArrears.otherFrequencyDetails", rentArrears.getOtherFrequencyDetails());
+            if (rentArrears.getRentPaymentPattern() == null) {
+                errors.add(required("rentArrears.rentPaymentPattern"));
+            }
+        } else if (rentArrears.getRentFrequency() == RentPaymentFrequency.WEEKLY
+            && rentArrears.getProofType() == CitizenClaimRentProofType.TABLE
+            && rentArrears.getRentDueWeekday() == null) {
+            errors.add(required("rentArrears.rentDueWeekday"));
         }
     }
 

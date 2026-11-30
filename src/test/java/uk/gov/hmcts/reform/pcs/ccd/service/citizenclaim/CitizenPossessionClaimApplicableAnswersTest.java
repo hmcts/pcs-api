@@ -11,11 +11,13 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWeekday;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFixtures;
@@ -272,6 +274,37 @@ class CitizenPossessionClaimApplicableAnswersTest {
         claim.getRentArrears().setRentFrequency(RentPaymentFrequency.OTHER);
         assertThat(underTest.of(claim).getRentArrears().getOtherFrequencyDetails())
             .isEqualTo("Every 3 weeks");
+    }
+
+    @Test
+    void shouldIgnoreTheRentPaymentPatternUnlessTheFrequencyIsOther() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getRentArrears().setRentPaymentPattern(CitizenClaimRentPaymentPattern.INFORMAL);
+
+        assertThat(underTest.of(claim).getRentArrears().getRentPaymentPattern()).isNull();
+
+        claim.getRentArrears().setRentFrequency(RentPaymentFrequency.OTHER);
+        assertThat(underTest.of(claim).getRentArrears().getRentPaymentPattern())
+            .isEqualTo(CitizenClaimRentPaymentPattern.INFORMAL);
+    }
+
+    @Test
+    void shouldKeepTheRentDueWeekdayOnlyForACreatedStatementOfWeeklyRent() {
+        CitizenPossessionClaim weekly = CitizenPossessionClaimFixtures.completeClaim();
+        weekly.getRentArrears().setRentFrequency(RentPaymentFrequency.WEEKLY);
+        weekly.getRentArrears().setProofType(CitizenClaimRentProofType.TABLE);
+        weekly.getRentArrears().setRentDueWeekday(CitizenClaimWeekday.TUESDAY);
+        CitizenPossessionClaim upload = weekly.toBuilder().build();
+        upload.setRentArrears(weekly.getRentArrears().toBuilder()
+                                  .proofType(CitizenClaimRentProofType.UPLOAD_STATEMENT).build());
+        CitizenPossessionClaim monthly = weekly.toBuilder().build();
+        monthly.setRentArrears(weekly.getRentArrears().toBuilder()
+                                   .rentFrequency(RentPaymentFrequency.MONTHLY).build());
+
+        assertThat(underTest.of(weekly).getRentArrears().getRentDueWeekday())
+            .isEqualTo(CitizenClaimWeekday.TUESDAY);
+        assertThat(underTest.of(upload).getRentArrears().getRentDueWeekday()).isNull();
+        assertThat(underTest.of(monthly).getRentArrears().getRentDueWeekday()).isNull();
     }
 
     @Test

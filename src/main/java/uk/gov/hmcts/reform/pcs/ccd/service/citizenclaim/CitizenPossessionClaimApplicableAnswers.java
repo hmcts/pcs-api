@@ -267,12 +267,17 @@ public class CitizenPossessionClaimApplicableAnswers {
         }
         if (rentArrears.getRentFrequency() != RentPaymentFrequency.OTHER) {
             rentArrears.setOtherFrequencyDetails(null);
+            rentArrears.setRentPaymentPattern(null);
         }
         CitizenClaimRentProofType proofType = rentArrears.getProofType();
         // Asked only to lay out a created rent statement in months
         if (rentArrears.getRentFrequency() != RentPaymentFrequency.MONTHLY
             || proofType != CitizenClaimRentProofType.TABLE) {
             rentArrears.setRentDueDay(null);
+        }
+        if (rentArrears.getRentFrequency() != RentPaymentFrequency.WEEKLY
+            || proofType != CitizenClaimRentProofType.TABLE) {
+            rentArrears.setRentDueWeekday(null);
         }
         if (proofType != CitizenClaimRentProofType.UPLOAD_STATEMENT) {
             rentArrears.setRentStatementDocuments(null);

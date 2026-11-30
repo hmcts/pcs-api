@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -12,7 +13,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWeekday;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
@@ -228,12 +231,59 @@ class CitizenPossessionClaimValidatorTest {
     }
 
     @Test
-    void shouldNeedTheOtherFrequencyDetailsWhenTheRentFrequencyIsOther() {
+    void shouldNeedTheRentPaymentPatternWhenTheRentFrequencyIsOther() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getRentArrears().setRentFrequency(RentPaymentFrequency.OTHER);
-        claim.getRentArrears().setOtherFrequencyDetails(" ");
+        claim.getRentArrears().setRentPaymentPattern(null);
 
-        assertThat(validate(claim)).containsExactly("REQUIRED:rentArrears.otherFrequencyDetails");
+        assertThat(validate(claim)).containsExactly("REQUIRED:rentArrears.rentPaymentPattern");
+
+        claim.getRentArrears().setRentPaymentPattern(CitizenClaimRentPaymentPattern.INFORMAL);
+        assertThat(validate(claim)).isEmpty();
+    }
+
+    @Test
+    void shouldNotNeedTheOtherFrequencyDetails() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getRentArrears().setRentFrequency(RentPaymentFrequency.OTHER);
+        claim.getRentArrears().setRentPaymentPattern(CitizenClaimRentPaymentPattern.FIXED_INTERVALS);
+        claim.getRentArrears().setOtherFrequencyDetails(null);
+
+        assertThat(validate(claim)).isEmpty();
+    }
+
+    @Test
+    void shouldNeedTheRentDueWeekdayForWeeklyRentWithACreatedStatement() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getRentArrears().setRentFrequency(RentPaymentFrequency.WEEKLY);
+        claim.getRentArrears().setProofType(CitizenClaimRentProofType.TABLE);
+        claim.getRentArrears().setRentDueWeekday(null);
+
+        assertThat(validate(claim)).containsExactly("REQUIRED:rentArrears.rentDueWeekday");
+
+        claim.getRentArrears().setRentDueWeekday(CitizenClaimWeekday.FRIDAY);
+        assertThat(validate(claim)).isEmpty();
+    }
+
+    @Test
+    void shouldNotNeedTheRentDueWeekdayUnlessWeeklyWithACreatedStatement() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getRentArrears().setRentFrequency(RentPaymentFrequency.WEEKLY);
+        claim.getRentArrears().setProofType(CitizenClaimRentProofType.UPLOAD_STATEMENT);
+
+        assertThat(validate(claim)).isEmpty();
+
+        claim.getRentArrears().setProofType(CitizenClaimRentProofType.TABLE);
+        claim.getRentArrears().setRentFrequency(RentPaymentFrequency.MONTHLY);
+        assertThat(validate(claim)).isEmpty();
+    }
+
+    @Test
+    void shouldStillAcceptFortnightlyRent() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getRentArrears().setRentFrequency(RentPaymentFrequency.FORTNIGHTLY);
+
+        assertThat(validate(claim)).isEmpty();
     }
 
     @Test
@@ -472,6 +522,7 @@ class CitizenPossessionClaimValidatorTest {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getRentArrears().setRecoverySteps("x".repeat(501));
         claim.getRentArrears().setRentFrequency(RentPaymentFrequency.OTHER);
+        claim.getRentArrears().setRentPaymentPattern(CitizenClaimRentPaymentPattern.FIXED_INTERVALS);
         claim.getRentArrears().setOtherFrequencyDetails("x".repeat(61));
 
         assertThat(validate(claim)).containsExactly(

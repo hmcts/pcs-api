@@ -31,9 +31,14 @@ public class CitizenClaimRentArrears {
 
     private RentPaymentFrequency rentFrequency;
 
+    private CitizenClaimRentPaymentPattern rentPaymentPattern;
+
+    // No longer asked; kept so drafts saved before rentPaymentPattern still deserialise
     private String otherFrequencyDetails;
 
     private Integer rentDueDay;
+
+    private CitizenClaimWeekday rentDueWeekday;
 
     @CCD(typeOverride = MoneyGBP)
     @JacksonMoneyGBP

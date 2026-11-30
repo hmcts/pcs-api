@@ -32,8 +32,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalCla
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWeekday;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFixtures;
@@ -808,14 +810,26 @@ class CitizenPossessionClaimSubmitServiceTest {
     void shouldLeaveTheDailyRentUnsetWhenTheRentFrequencyIsOther() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getRentArrears().setRentFrequency(RentPaymentFrequency.OTHER);
-        claim.getRentArrears().setOtherFrequencyDetails("Every 6 weeks");
+        claim.getRentArrears().setRentPaymentPattern(CitizenClaimRentPaymentPattern.FIXED_INTERVALS);
+        claim.getRentArrears().setRentDueWeekday(CitizenClaimWeekday.MONDAY);
 
         submit(claim);
 
         TenancyLicenceEntity tenancy = pcsCaseEntity.getTenancyLicence();
         assertThat(tenancy.getRentAmount()).isEqualByComparingTo("1250.00");
-        assertThat(tenancy.getOtherRentFrequency()).isEqualTo("Every 6 weeks");
+        assertThat(tenancy.getOtherRentFrequency()).isEqualTo("Fixed intervals");
         assertThat(tenancy.getRentPerDay()).isNull();
+    }
+
+    @Test
+    void shouldLabelAnInformalRentPaymentPatternOnTheTenancy() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getRentArrears().setRentFrequency(RentPaymentFrequency.OTHER);
+        claim.getRentArrears().setRentPaymentPattern(CitizenClaimRentPaymentPattern.INFORMAL);
+
+        submit(claim);
+
+        assertThat(pcsCaseEntity.getTenancyLicence().getOtherRentFrequency()).isEqualTo("Informal arrangement");
     }
 
     @Test

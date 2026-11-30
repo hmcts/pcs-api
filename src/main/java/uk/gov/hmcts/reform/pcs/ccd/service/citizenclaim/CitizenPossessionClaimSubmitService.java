@@ -698,7 +698,8 @@ public class CitizenPossessionClaimSubmitService {
         entity.setRentAmount(rentAmount);
         entity.setRentFrequency(frequency);
         if (frequency == RentPaymentFrequency.OTHER) {
-            entity.setOtherRentFrequency(rentArrears.getOtherFrequencyDetails());
+            entity.setOtherRentFrequency(rentArrears.getRentPaymentPattern() == null
+                                             ? null : rentArrears.getRentPaymentPattern().getTenancyLabel());
         } else if (frequency != null && rentAmount != null) {
             entity.setRentPerDay(DailyRentCalculator.calculate(rentAmount, frequency));
         }
