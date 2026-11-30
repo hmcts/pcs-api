@@ -980,4 +980,8 @@ export class CreateCaseAPIAction implements IAction {
       return this.apiRetry(fn, retries - 1, delay * 2);
     }
   }
+
+  private async sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
 }
