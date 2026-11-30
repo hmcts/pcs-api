@@ -174,7 +174,7 @@ public class ReasonsForPossessionTabDetails {
     @CCD(label = "Reasons for claiming possession under No grounds")
     private String noGrounds;
 
-    @CCD(label = "Reasons for claiming possession under other grounds")
+    @CCD(label = "Reasons for the remaining grounds")
     private List<ListValue<GroundReasonTabDetails>> groundReasons;
 
     @CCD(label = "Do you have any additional reasons for possession?")
