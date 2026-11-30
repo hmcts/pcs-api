@@ -9,6 +9,7 @@ import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
@@ -23,8 +24,10 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.docmosis.DocmosisRenderService;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -49,25 +52,24 @@ class BulkPrintLetterAssemblerTest {
     private final List<String> docmosisCalls = new CopyOnWriteArrayList<>();
 
     @Test
-    @DisplayName("Keeps the coversheet as rendered and makes every document print-ready in one even-page PDF")
+    @DisplayName("Preserves PDFs and converts other inputs in one duplex letter")
     void shouldBuildOnePrintReadyLetterBehindTheCoversheet() throws IOException {
         byte[] coversheet = pdfSaying("Jane Doe, 1 High Street, London W1 1AA");
         BulkPrintLetterAssembler underTest = new BulkPrintLetterAssembler(toolkitWithDocmosis());
 
         byte[] letter = underTest.assemble("CPC-01-IN0 1234-5678-9012-3456", coversheet, List.of(
-            new BulkPrintLetterAssembler.LetterDocument("photo.png", "image/png", png()),
+            new BulkPrintLetterAssembler.LetterDocument("photo.pdf", "application/pdf", png()),
             new BulkPrintLetterAssembler.LetterDocument("witness-statement.docx", DOCX, "docx".getBytes()),
             new BulkPrintLetterAssembler.LetterDocument("rent-schedule.pdf", "application/pdf",
                 pdfSaying("Rent schedule right at the edge"))));
 
-        // The coversheet is posted as rendered and need not meet the print standard, so only the documents'
-        // pages are checked against it.
         try (PDDocument document = Loader.loadPDF(letter)) {
             // Coversheet, photo, statement and schedule are one page each, and each is followed by a blank page so
             // that the next starts on a new sheet when printed duplex.
             assertThat(document.getNumberOfPages()).isEqualTo(8);
             assertThat(textOf(document, 1)).contains("Jane Doe, 1 High Street, London W1 1AA");
-            for (int page = 3; page <= 7; page += 2) {
+            assertThat(textOf(document, 7)).contains("Rent schedule right at the edge");
+            for (int page = 3; page <= 5; page += 2) {
                 // Converted pages are CMYK images: no live text, nothing inside the 20 mm margin.
                 assertThat(textOf(document, page)).isBlank();
                 assertCmykImagesOnly(document, page - 1);
@@ -78,6 +80,37 @@ class BulkPrintLetterAssemblerTest {
             }
         }
         assertThat(docmosisCalls).containsExactly("witness-statement.docx " + DOCX);
+    }
+
+    @Test
+    void shouldKeepTheOriginalCompressedPhotoInAScannedPdf() throws IOException {
+        var jpeg = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(400, 300, BufferedImage.TYPE_INT_RGB), "jpeg", jpeg);
+        var scan = new ByteArrayOutputStream();
+        try (PDDocument pdf = new PDDocument()) {
+            var page = new PDPage(PDRectangle.A4);
+            pdf.addPage(page);
+            try (var contents = new PDPageContentStream(pdf, page)) {
+                contents.drawImage(JPEGFactory.createFromStream(pdf, new ByteArrayInputStream(jpeg.toByteArray())),
+                    60, 60, 400, 300);
+            }
+            pdf.save(scan);
+        }
+        var upload = new ByteArrayOutputStream();
+        upload.write("scanner preamble\n".getBytes(StandardCharsets.US_ASCII));
+        scan.writeTo(upload);
+        var assembler = new BulkPrintLetterAssembler(toolkitWithDocmosis());
+        byte[] letter = assembler.assemble("Claim pack", pdfSaying("Cover"), List.of(
+            new BulkPrintLetterAssembler.LetterDocument(null, null, upload.toByteArray())));
+
+        try (PDDocument pdf = Loader.loadPDF(letter)) {
+            assertThat(pdf.getNumberOfPages()).isEqualTo(4);
+            PDResources resources = pdf.getPage(2).getResources();
+            var photo = (PDImageXObject) resources.getXObject(resources.getXObjectNames().iterator().next());
+            try (var raw = photo.getCOSObject().createRawInputStream()) {
+                assertThat(raw.readAllBytes()).isEqualTo(jpeg.toByteArray());
+            }
+        }
     }
 
     @Test
@@ -111,19 +144,19 @@ class BulkPrintLetterAssemblerTest {
     }
 
     @Test
-    @DisplayName("Converts a document stored without a file name, as the defendant access code letter is")
-    void shouldConvertADocumentWithNoFileName() throws IOException {
+    @DisplayName("Preserves PDFs with missing or incorrect upload metadata")
+    void shouldPreservePdfsWithMissingOrIncorrectMetadata() throws IOException {
         BulkPrintLetterAssembler underTest = new BulkPrintLetterAssembler(toolkitWithDocmosis());
 
         byte[] letter = underTest.assemble("CPD-01-IN1 1234-5678-9012-3456", pdfSaying("Coversheet"), List.of(
-            new BulkPrintLetterAssembler.LetterDocument(null, "application/pdf", pdfSaying("Your access code")),
+            new BulkPrintLetterAssembler.LetterDocument(null, "image/jpeg", pdfSaying("Your access code")),
             new BulkPrintLetterAssembler.LetterDocument(" ", null, pdfSaying("Claim form"))));
 
         try (PDDocument document = Loader.loadPDF(letter)) {
             // Coversheet, access code and claim, each one page and a blank.
             assertThat(document.getNumberOfPages()).isEqualTo(6);
-            assertCmykImagesOnly(document, 2);
-            assertCmykImagesOnly(document, 4);
+            assertThat(textOf(document, 3)).contains("Your access code");
+            assertThat(textOf(document, 5)).contains("Claim form");
         }
     }
 
