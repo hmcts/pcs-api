@@ -50,7 +50,7 @@ import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 @AllArgsConstructor
 public class OrderDocumentService {
 
-    static final String TEMPLATE_ID = "CV-PCS-ORD-ENG-Order.docx";
+    static final String TEMPLATE_ID = "CV-PCS-GOR-ENG-Order.docx";
 
     private static final DateTimeFormatter ORDER_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK);
 

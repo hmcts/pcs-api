@@ -13,9 +13,12 @@ import uk.gov.hmcts.ccd.sdk.type.FlagDetail;
 import uk.gov.hmcts.ccd.sdk.type.Flags;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.service.LanguageFlagDuplicateValidator;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.view.CaseFlagsView;
 
 import java.util.List;
 import java.util.UUID;
@@ -34,6 +37,8 @@ class CreateFlagsTest extends  BaseEventTest {
     private PcsCaseService pcsCaseService;
     @Mock
     private LanguageFlagDuplicateValidator languageFlagDuplicateValidator;
+    @Mock
+    private CaseFlagsView caseFlagsView;
 
     @InjectMocks
     private CreateFlags underTest;
@@ -50,6 +55,20 @@ class CreateFlagsTest extends  BaseEventTest {
     }
 
     @Test
+    void shouldPopulateCaseFlagsInAllDefendantsList() {
+        // Given
+        PCSCase pcsCase = PCSCase.builder().build();
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().build();
+        when(pcsCaseService.loadCase(TEST_CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+
+        // When
+        callStartHandler(pcsCase);
+
+        // Then
+        verify(caseFlagsView).setDefendantsCaseFlags(pcsCase, pcsCaseEntity);
+    }
+
+    @Test
     void shouldCreateFlagsInSubmitCallback() {
         // Given
         List<ListValue<FlagDetail>> flagDetails = createFlagDetails();
@@ -57,13 +76,15 @@ class CreateFlagsTest extends  BaseEventTest {
             .details(flagDetails)
             .build();
 
-        PCSCase pcsCase = PCSCase.builder().caseFlags(flags).build();
+        List<ListValue<Party>> parties = List.of();
+
+        PCSCase pcsCase = PCSCase.builder().caseFlags(flags).allDefendants(parties).build();
 
         // When
         callSubmitHandler(pcsCase);
 
         // Then
-        verify(pcsCaseService).patchCaseFlags(TEST_CASE_REFERENCE, pcsCase);
+        verify(pcsCaseService).patchCaseFlags(TEST_CASE_REFERENCE, pcsCase, parties);
     }
 
     @Test
@@ -94,7 +115,7 @@ class CreateFlagsTest extends  BaseEventTest {
 
         // Then
         assertThat(response.getErrors()).isNullOrEmpty();
-        verify(pcsCaseService).patchCaseFlags(TEST_CASE_REFERENCE, pcsCase);
+        verify(pcsCaseService, never()).patchCaseFlags(TEST_CASE_REFERENCE, pcsCase);
     }
 
     @Test
