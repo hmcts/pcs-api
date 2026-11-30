@@ -14,7 +14,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
-import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
@@ -60,7 +59,10 @@ class OrderCaseContext {
             claim.map(c -> parties(c, PartyRole.CLAIMANT)).orElse(List.of()),
             claim.map(c -> parties(c, PartyRole.DEFENDANT)).orElse(List.of()),
             pcsCase.getCounterClaims().stream()
-                .map(CounterClaimEntity::getStatus).anyMatch(COUNTER_CLAIM_ISSUED::equals),
+                .filter(counterClaim -> counterClaim.getStatus() == COUNTER_CLAIM_ISSUED)
+                .map(counterClaim -> counterClaim.getParty().getId())
+                .distinct()
+                .toList(),
             pcsCase.getGenApps().stream()
                 .filter(orderTasks::canDecide)
                 .sorted(Comparator.comparing(GenAppEntity::getRank, Comparator.nullsLast(Comparator.naturalOrder())))

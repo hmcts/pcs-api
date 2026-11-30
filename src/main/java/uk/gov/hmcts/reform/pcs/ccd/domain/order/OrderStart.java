@@ -82,7 +82,8 @@ public record OrderStart(Order order, CaseContext caseContext, Hearing hearing, 
     }
 
     /**
-     * Open means issued: nothing yet closes a counterclaim. The applications are every one the order can decide,
+     * The counterclaimants are the parties, by id, whose counterclaims are open, which means issued: nothing yet
+     * closes a counterclaim. The applications are every one the order can decide,
      * in the order they were made. The drafts are the orders the parties' solicitors have filed, newest first. The
      * hearings are the case's that have not been cancelled, earliest first, any of which a judge can choose to make the
      * order at.
@@ -92,7 +93,7 @@ public record OrderStart(Order order, CaseContext caseContext, Hearing hearing, 
                               String caseName,
                               List<Party> claimants,
                               List<Party> defendants,
-                              boolean openCounterclaim,
+                              List<UUID> counterclaimants,
                               List<Application> applications,
                               List<SubmittedDraft> drafts,
                               CaseBundle caseBundle,
