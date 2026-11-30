@@ -67,7 +67,7 @@ public class PartyEntity {
     @JsonManagedReference
     private Set<ClaimPartyEntity> claimParties = new HashSet<>();
 
-    private UUID idamId;
+    private String idamId;
 
     private String firstName;
 
@@ -115,12 +115,15 @@ public class PartyEntity {
 
     private String pcqId;
 
+    private boolean removed;
+
     @Column(name = "dob")
     private LocalDate dateOfBirth;
 
     @OneToMany(fetch = LAZY, mappedBy = "party")
     @Builder.Default
     @JsonManagedReference
+    @Fetch(FetchMode.SUBSELECT)
     private List<ClaimPartyOrganisationEntity> claimPartyOrganisationList = new ArrayList<>();
 
     @OneToMany(mappedBy = "party",

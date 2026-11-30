@@ -1,10 +1,10 @@
 ### Jira link
 
-<!-- 
-Replace PROJ-XXXXXX with your Jira key
+<!--
+Replace HDPI-XXXXXX with your Jira key
 Remove this section if its not applicable, or replace it with another reference link
 -->
-See [PROJ-XXXXXX](https://tools.hmcts.net/jira/browse/PROJ-XXXXXX)
+See [HDPI-XXXXXX](https://hmcts.atlassian.net/browse/HDPI-XXXXXX)
 
 ### Change description
 
@@ -37,6 +37,26 @@ Mitigating Factors/Compensating Controls: Describe any measures taken to reduce 
 **CVE Suppression:** Are there any CVEs present in the codebase (either newly introduced or pre-existing) that are being intentionally suppressed or ignored by this commit?
   * [ ] Yes
   * [ ] No
+
+### Feature flag assessment
+
+<!-- Comment:
+If Yes, name the flag(s) (FeatureFlag enum) and what users see with the flag OFF (normally "no change").
+If No, give a short reason (e.g. infra-only, already gated, no user-facing behaviour).
+A CCD showCondition only hides the UI: the event's start, mid-event and submit handlers must also check featureToggleService.
+-->
+
+**Feature flag:** Does this PR introduce or change behaviour that should be behind feature flag(s)?
+
+- [ ] Yes — flag(s):
+- [ ] No — reason:
+
+**If Yes:**
+
+- [ ] What users see with the flag OFF is stated above (normally "no change")
+- [ ] Tested with the flag OFF: existing events, page labels, show conditions, states and tabs are unchanged
+- [ ] No unflagged changes to live data (migrations, backfills, scheduled jobs, notifications, WA tasks)
+- [ ] Unit tests cover both flag states
 
 ### Checklist
 

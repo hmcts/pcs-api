@@ -9,12 +9,17 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionTemplate;
+import uk.gov.hmcts.ccd.sdk.SystemEventAction;
+import uk.gov.hmcts.ccd.sdk.SystemEventExecutionContext;
+import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
 import uk.gov.hmcts.reform.payments.client.PaymentsClient;
 import uk.gov.hmcts.reform.payments.client.models.CasePaymentRequestDto;
 import uk.gov.hmcts.reform.payments.client.models.FeeDto;
@@ -50,7 +55,7 @@ import uk.gov.hmcts.reform.pcs.feesandpay.model.PbaPaymentResponse;
 import uk.gov.hmcts.reform.pcs.idam.IdamAuthenticator;
 import uk.gov.hmcts.reform.pcs.idam.User;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
-import uk.gov.hmcts.reform.pcs.reference.service.OrganisationDetailsService;
+import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.IdamTokenProvider;
 
 import java.io.IOException;
@@ -58,6 +63,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -103,7 +109,11 @@ class PaymentServiceTest {
     @Mock
     private IdamAuthenticator idamAuthenticator;
     @Mock
-    private OrganisationDetailsService organisationDetailsService;
+    private OrganisationService organisationService;
+    @Mock
+    private SystemEventExecutor systemEventExecutor;
+    @Mock
+    private TransactionTemplate transactionTemplate;
     @Mock
     private User user;
     @Mock
@@ -124,6 +134,17 @@ class PaymentServiceTest {
     @BeforeEach
     void setUp() {
         lenient().when(systemUpdateUserTokenProvider.getAuthToken()).thenReturn(SYSTEM_USER_BEARER);
+        lenient().when(feePaymentRepository.findCaseReference(anyString())).thenReturn(Optional.of(1234L));
+        lenient().when(systemEventExecutor.execute(anyLong(), any(UUID.class), any(SystemEventAction.class)))
+            .thenAnswer(invocation -> {
+                invocation.getArgument(2, SystemEventAction.class).execute(
+                    new SystemEventExecutionContext(1234L, UUID.randomUUID(), "PCS", "PENDING_CASE_ISSUED"));
+                return null;
+            });
+        lenient().doAnswer(invocation -> {
+            invocation.<Consumer<Object>>getArgument(0).accept(null);
+            return null;
+        }).when(transactionTemplate).executeWithoutResult(any());
 
         setPrivateField(underTest, "callbackUrl", CALLBACK_URL);
         setPrivateField(underTest, "hmctsOrgId", HMCTS_ORG_ID);
@@ -156,7 +177,7 @@ class PaymentServiceTest {
         void shouldCreateServiceRequest_NoPCSCase() {
             // Given
             FeeDetails feeDetails = Instancio.create(FeeDetails.class);
-            when(pcsCaseService.loadCase(anyLong())).thenThrow(new CaseNotFoundException(222L));
+            when(pcsCaseService.retrieveClaimEntity(anyLong())).thenThrow(new CaseNotFoundException(222L));
 
             // When
             assertThatThrownBy(() -> underTest.createServiceRequest(createFeesAndPayTaskData(feeDetails)))
@@ -168,11 +189,10 @@ class PaymentServiceTest {
             // Given
             FeeDetails feeDetails = createFeeDetails();
             paymentsClientDependencies(feeDetails);
-            PcsCaseEntity pcsCaseEntity = setupPcsCase(claimPartyEntity());
-            when(pcsCaseService.loadCase(anyLong())).thenReturn(pcsCaseEntity);
             when(paymentsClient.createServiceRequest(any(), any(CreateServiceRequestDTO.class)))
                 .thenReturn(createPaymentServiceResponse());
             FeesAndPayTaskData feesAndPayTaskData = createFeesAndPayTaskData(feeDetails);
+            PcsCaseEntity pcsCaseEntity = setupPcsCase(claimPartyEntity());
 
             // When
             underTest.createServiceRequest(feesAndPayTaskData);
@@ -182,9 +202,10 @@ class PaymentServiceTest {
             verify(feePaymentRepository).save(captor.capture());
             FeePaymentEntity saved = captor.getValue();
 
+            assertThat(saved.getClaim()).isSameAs(pcsCaseEntity.getClaims().getFirst());
             assertThat(saved.getServiceRequestReference()).isEqualTo(SERVICE_REQUEST_REFERENCE);
             assertThat(saved.getAmount()).isEqualByComparingTo(CALCULATED_AMOUNT);
-            assertThat(saved.getClaim()).isSameAs(pcsCaseEntity.getClaims().getFirst());
+            assertThat(saved.getClaim().getLastModified()).isNull();
         }
 
         @Test
@@ -219,14 +240,16 @@ class PaymentServiceTest {
                 .serviceRequestReference(requestReference).serviceRequestStatus(status.getValue())
                 .payment(payment).build();
 
+            ClaimEntity claimEntity = new ClaimEntity();
             FeePaymentEntity feePaymentEntity = FeePaymentEntity.builder()
+                .claim(claimEntity)
                 .paymentStatus(status)
                 .serviceRequestReference(requestReference)
                 .externalReference(paymentReference)
                 .paymentCallbackHandlerType(CLAIM)
                 .build();
 
-            when(feePaymentRepository.findByServiceRequestReference(requestReference))
+            when(feePaymentRepository.findByServiceRequestReferenceForUpdate(requestReference))
                 .thenReturn(Optional.of(feePaymentEntity));
             when(paymentCallbackStrategyFactory.getStrategy(any(PaymentCallbackHandlerType.class)))
                 .thenReturn(mock(MakeAClaimPaymentCallbackHandler.class));
@@ -235,7 +258,7 @@ class PaymentServiceTest {
             underTest.processPaymentResponse(paymentStatusCallback);
 
             // Then
-            verify(feePaymentRepository).findByServiceRequestReference(requestReference);
+            verify(feePaymentRepository).findByServiceRequestReferenceForUpdate(requestReference);
             ArgumentCaptor<FeePaymentEntity> feePaymentCaptor = ArgumentCaptor.forClass(FeePaymentEntity.class);
             verify(feePaymentRepository).save(feePaymentCaptor.capture());
             FeePaymentEntity paymentEntity = feePaymentCaptor.getValue();
@@ -243,6 +266,7 @@ class PaymentServiceTest {
             assertThat(paymentEntity.getServiceRequestReference()).isEqualTo(requestReference);
             assertThat(paymentEntity.getPaymentStatus()).isEqualTo(status);
             assertThat(paymentEntity.getExternalReference()).isEqualTo(paymentReference);
+            assertThat(claimEntity.getLastModified()).isNull();
         }
 
         @Test
@@ -254,13 +278,13 @@ class PaymentServiceTest {
                 .serviceRequestStatus(PaymentStatus.PAID.getValue())
                 .payment(Payment.builder().paymentReference(UUID.randomUUID().toString()).build())
                 .build();
-            when(feePaymentRepository.findByServiceRequestReference(requestReference)).thenReturn(Optional.empty());
+            when(feePaymentRepository.findCaseReference(requestReference)).thenReturn(Optional.empty());
 
             // When
             underTest.processPaymentResponse(paymentStatusCallback);
 
             // Then
-            verify(feePaymentRepository).findByServiceRequestReference(requestReference);
+            verify(systemEventExecutor, never()).execute(anyLong(), any(UUID.class), any(SystemEventAction.class));
             verify(feePaymentRepository, never()).save(any(FeePaymentEntity.class));
         }
 
@@ -273,9 +297,13 @@ class PaymentServiceTest {
             PaymentStatusCallback paymentStatusCallback = PaymentStatusCallback.builder()
                 .serviceRequestReference(requestReference).serviceRequestStatus(PaymentStatus.PAID.getValue())
                 .payment(payment).build();
-            FeePaymentEntity feePaymentEntity = FeePaymentEntity.builder().paymentStatus(PaymentStatus.PAID)
-                .serviceRequestReference(requestReference).paymentCallbackHandlerType(CLAIM).build();
-            when(feePaymentRepository.findByServiceRequestReference(requestReference))
+            FeePaymentEntity feePaymentEntity = FeePaymentEntity.builder()
+                .claim(new ClaimEntity())
+                .paymentStatus(PaymentStatus.PAID)
+                .serviceRequestReference(requestReference)
+                .paymentCallbackHandlerType(CLAIM)
+                .build();
+            when(feePaymentRepository.findByServiceRequestReferenceForUpdate(requestReference))
                 .thenReturn(Optional.of(feePaymentEntity));
             PaymentCallbackStrategy strategy = mock(PaymentCallbackStrategy.class);
             when(paymentCallbackStrategyFactory.getStrategy(CLAIM)).thenReturn(strategy);
@@ -284,7 +312,7 @@ class PaymentServiceTest {
             underTest.processPaymentResponse(paymentStatusCallback);
 
             // Then
-            verify(strategy).handle(paymentStatusCallback, feePaymentEntity);
+            verify(strategy).handle(paymentStatusCallback, feePaymentEntity, "PENDING_CASE_ISSUED");
             verify(feePaymentRepository).save(feePaymentEntity);
         }
 
@@ -297,9 +325,12 @@ class PaymentServiceTest {
                 .serviceRequestReference(requestReference).serviceRequestStatus(PaymentStatus.PAID.getValue())
                 .payment(payment).build();
             FeePaymentEntity feePaymentEntity = FeePaymentEntity.builder()
-                .paymentStatus(PaymentStatus.PAID).serviceRequestReference(requestReference)
-                .paymentCallbackHandlerType(CLAIM).build();
-            when(feePaymentRepository.findByServiceRequestReference(requestReference))
+                .claim(new ClaimEntity())
+                .paymentStatus(PaymentStatus.PAID)
+                .serviceRequestReference(requestReference)
+                .paymentCallbackHandlerType(CLAIM)
+                .build();
+            when(feePaymentRepository.findByServiceRequestReferenceForUpdate(requestReference))
                 .thenReturn(Optional.of(feePaymentEntity));
             when(paymentCallbackStrategyFactory.getStrategy(CLAIM)).thenReturn(null);
 
@@ -332,6 +363,7 @@ class PaymentServiceTest {
             FeePaymentEntity saved = captor.getValue();
 
             assertThat(saved.getClaim()).isSameAs(claimEntity);
+            assertThat(claimEntity.getLastModified()).isNull();
             assertThat(saved.getServiceRequestReference()).isEqualTo(SERVICE_REQUEST_REFERENCE);
             assertThat(saved.getAmount()).isEqualByComparingTo(CALCULATED_AMOUNT);
         }
@@ -368,7 +400,7 @@ class PaymentServiceTest {
             final String serviceRequestReference = "SR-1234";
 
             final BigDecimal expectedAmount = new BigDecimal("10.99");
-            final String expectedLanguage = "some language";
+            final String expectedLanguage = "en";
             final String expectedReturnUrl = "some return URL";
 
             final String expectedPaymentReference = "some payment reference";
@@ -415,6 +447,39 @@ class PaymentServiceTest {
             assertThat(cardPaymentResponse.getPaymentReference()).isEqualTo(expectedPaymentReference);
             assertThat(cardPaymentResponse.getStatus()).isEqualTo(expectedPaymentStatus);
             assertThat(cardPaymentResponse.getNextUrl()).isEqualTo(expectedNextUrl);
+        }
+
+        @ParameterizedTest
+        @CsvSource(nullValues = "null", value = {
+            "cy, cy", "CY, cy", "Welsh, cy", "welsh, cy",
+            "en, en", "English, en", "some language, en", "null, en"
+        })
+        void shouldSendGovPayLanguageCode(String requestLanguage, String expectedLanguage) {
+            // Given
+            final String serviceRequestReference = "SR-1234";
+
+            CreateCardPaymentRequest cardPaymentRequest = CreateCardPaymentRequest.builder()
+                .amount(new BigDecimal("10.99"))
+                .language(requestLanguage)
+                .returnUrl("some return URL")
+                .build();
+
+            when(paymentsClient.createGovPayCardPaymentRequest(anyString(),
+                                                               anyString(),
+                                                               any(CardPaymentServiceRequestDTO.class)))
+                .thenReturn(CardPaymentServiceRequestResponse.builder().build());
+
+            when(feePaymentRepository.findByServiceRequestReference(serviceRequestReference))
+                .thenReturn(Optional.of(mock(FeePaymentEntity.class)));
+
+            // When
+            underTest.createPaymentRequest(serviceRequestReference, cardPaymentRequest);
+
+            // Then
+            verify(paymentsClient).createGovPayCardPaymentRequest(eq(serviceRequestReference),
+                                                                  eq(SYSTEM_USER_BEARER),
+                                                                  cardPaymentRequestCaptor.capture());
+            assertThat(cardPaymentRequestCaptor.getValue().getLanguage()).isEqualTo(expectedLanguage);
         }
 
         @Test
@@ -545,7 +610,7 @@ class PaymentServiceTest {
             when(idamAuthenticator.validateAuthToken(authToken)).thenReturn(user);
             when(user.getUserDetails()).thenReturn(userDetails);
             when(userDetails.getUid()).thenReturn(uid);
-            when(organisationDetailsService.getOrganisationPaymentAccount(uid)).thenReturn(pbaAccounts);
+            when(organisationService.getOrganisationPaymentAccount(uid)).thenReturn(pbaAccounts);
 
             // When
             PbaAccountsResponse response = underTest.getPbaAccounts(authToken);
@@ -617,7 +682,7 @@ class PaymentServiceTest {
             );
 
             // Then
-            verify(organisationDetailsService).getOrganisationName(uid);
+            verify(organisationService).getOrganisationName(uid);
             verify(paymentsClient).createPbaPayment(eq(serviceRequestReference),
                                                                   eq(SYSTEM_USER_BEARER),
                                                                   pbaPaymentRequestCaptor.capture());
@@ -658,7 +723,7 @@ class PaymentServiceTest {
             ));
 
             // Then
-            verify(organisationDetailsService, never()).getOrganisationName(anyString());
+            verify(organisationService, never()).getOrganisationName(anyString());
             assertThat(throwable).isInstanceOf(IllegalStateException.class);
             assertThat(throwable).hasMessage(
                 "Service request " + serviceRequestReference + " already has a completed status"
@@ -687,7 +752,7 @@ class PaymentServiceTest {
 
             // Then
             verify(paymentsClient, never()).createPbaPayment(any(), anyString(), any());
-            verify(organisationDetailsService, never()).getOrganisationName(anyString());
+            verify(organisationService, never()).getOrganisationName(anyString());
             assertThat(throwable).isInstanceOf(FeePaymentNotFoundException.class);
         }
 
@@ -695,8 +760,7 @@ class PaymentServiceTest {
 
     private void stubPcsCaseEntity() {
         ClaimPartyEntity claimPartyEntity = claimPartyEntity();
-        PcsCaseEntity pcsCaseEntity = setupPcsCase(claimPartyEntity);
-        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+        setupPcsCase(claimPartyEntity);
     }
 
     private void paymentsClientDependencies(FeeDetails feeDetails) {
@@ -710,6 +774,7 @@ class PaymentServiceTest {
     private PcsCaseEntity setupPcsCase(ClaimPartyEntity claimPartyEntity) {
         ClaimEntity claimEntity = ClaimEntity.builder()
                 .claimParties(List.of(claimPartyEntity)).build();
+        when(pcsCaseService.retrieveClaimEntity(CASE_REFERENCE)).thenReturn(claimEntity);
         return PcsCaseEntity.builder()
             .claims(List.of(claimEntity)).build();
     }

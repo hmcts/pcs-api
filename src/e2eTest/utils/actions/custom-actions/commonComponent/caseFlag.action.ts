@@ -14,11 +14,13 @@ import {
   manageCaseFlags,
   updateFlagComments,
   confirmStatusForFlag,
+  whyDoYouNeedToAccessThisCase,
 
 } from '@data/page-data-figma';
 import { completeJudgeBooking } from '@utils/common/judgeBooking.utils';
 import { createCaseApiData } from "@data/api-data";
 import { formatTheCaseNumber } from "@utils/common/string.utils";
+import { LONG_TIMEOUT } from 'playwright.config';
 
 export class CaseFlagAction implements IAction {
   async execute(page: Page, action: string, fieldName: actionData | actionRecord, data?: actionData): Promise<void> {
@@ -39,7 +41,8 @@ export class CaseFlagAction implements IAction {
       ['canManageCaseLevelFlag', () => this.canManageCaseLevelFlag(fieldName as actionRecord, page)],
       ['canManagePartyLevelFlag', () => this.canManagePartyLevelFlag(fieldName as actionRecord, page)],
       ['canViewCaseAndPartyFlag', () => this.canViewCaseAndPartyFlag(fieldName as actionData, page)],
-      ['handleJudgeBookingPageForCaseFlags', () => this.handleJudgeBookingPageForCaseFlags(page)],
+      ['handleJudgeBookingPageForCaseFlags', () => this.handleJudgeBookingPageForCaseFlags(page)], 
+      ['handleChallengedAccess', () => this.handleChallengedAccess(fieldName as actionRecord, page)],
     ]);
 
     const actionToPerform = actionsMap.get(action);
@@ -209,13 +212,14 @@ export class CaseFlagAction implements IAction {
     }
   }
 
-  private async canCreatePartyLevelFlag(option: actionData, page: Page): Promise<void> {
-    if (option == 'yes') {
+  private async canCreatePartyLevelFlag(option: actionRecord, page: Page): Promise<void> {
+    let partyName = option.name as string
+    if (option.condition == 'yes') {
       await performAction('select', caseSummary.nextStepEventList, caseSummary.createFlagsEvent);
       await performAction('clickButton', caseSummary.go);
       await performAction('whereShouldThisFlagBeAdded', {
         flagLevelQuestion: whereShouldThisFlagBeAdded.whereShouldThisFlagBeAddedQuestion,
-        flagLevelOption: whereShouldThisFlagBeAdded.respondentRadioOption,
+        flagLevelOption: `${partyName} ${whereShouldThisFlagBeAdded.respondentHiddenRadioOption}`,
         continueButton: whereShouldThisFlagBeAdded.continueButton
       });
       await performAction('selectFlagType', {
@@ -273,7 +277,7 @@ export class CaseFlagAction implements IAction {
       await performAction('select', manageCaseFlags.nextStepEventList, manageCaseFlags.manageCaseFlagsEvent);
       await performAction('clickButton', manageCaseFlags.goButton);
       await performAction('manageCaseFlags', {
-        flagOption: manageCaseFlags.respondentRadioOption,
+        flagOption: manageCaseFlags.respondentHiddenRadioOption,
         continueButton: manageCaseFlags.continueButton
       });
       await performAction('makeFlagInactive', {
@@ -290,8 +294,8 @@ export class CaseFlagAction implements IAction {
   }
 
   private caseFlagsTabLocator(page: Page) {
-    return page.locator('div.mat-tab-label-content', { hasText: viewCaseFlag.caseFlagsTab });
-  }
+    return page.getByRole('tab', { name: 'Case flags' });
+ }
 
   private async canViewCaseAndPartyFlag(option: actionData, page: Page): Promise<void> {
     const caseFlagsTab = this.caseFlagsTabLocator(page);
@@ -308,4 +312,16 @@ export class CaseFlagAction implements IAction {
   private async handleJudgeBookingPageForCaseFlags(page: Page): Promise<void> {
     await completeJudgeBooking(page);
   }
+
+  private async handleChallengedAccess(challengeData: actionRecord, page: Page): Promise<void> {
+    await performAction('clickButton', challengeData.button);
+    await performAction('clickRadioButton', {
+          question: whyDoYouNeedToAccessThisCase.whyDoYouNeedToAccessThisCaseQuestion,
+          option: challengeData.reason,
+        });
+    await performAction('clickButton', whyDoYouNeedToAccessThisCase.submitButton);
+    await page.waitForURL(/challenged-access-request\/success/, { timeout: LONG_TIMEOUT });
+    await performAction('clickLink', challengeData.link);
+  }
+  
 }

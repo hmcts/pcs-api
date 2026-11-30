@@ -71,13 +71,18 @@ public class DefenceFormPersistenceService {
         claimActivityLogService.logGenerationSuccess(pcsCase, response.getParty());
     }
 
+    @Transactional(readOnly = true)
+    public long caseReference(Integer defendantResponseId) {
+        return loadResponse(defendantResponseId).getPcsCase().getCaseReference();
+    }
+
     private DefendantResponseEntity loadResponse(Integer defendantResponseId) {
         return defendantResponseRepository.findById(defendantResponseId)
             .orElseThrow(() -> new IllegalStateException(
                 "No defendant response found for id: " + defendantResponseId));
     }
 
-    private static int defendantNumber(DefendantResponseEntity response) {
+    public static int defendantNumber(DefendantResponseEntity response) {
         ClaimEntity claim = response.getClaim();
         UUID defendantPartyId = response.getParty().getId();
         return claim.getClaimParties().stream()

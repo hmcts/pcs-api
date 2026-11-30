@@ -9,7 +9,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
@@ -22,16 +21,25 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.DocumentUploadCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.LegalRepDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.LegalRepDocumentUploadDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
+import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.LegalRepPartySelectionService;
+import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.PossessionClaimMerger;
 import uk.gov.hmcts.reform.pcs.ccd.page.legalrepdocumentupload.LegalRepDocumentUploadConfigurer;
+import uk.gov.hmcts.reform.pcs.ccd.repository.DefendantResponseRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppVisibilityService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.LegalRepForDefendantAccessValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.PossessionClaimResponseMapper;
+import uk.gov.hmcts.reform.pcs.ccd.util.SelectedPartyRetriever;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
@@ -80,14 +88,36 @@ class LegalRepDocumentUploadTest extends BaseEventTest {
     private PartyService partyService;
     @Mock
     private PartyEntity primaryClaimantParty;
+    @Mock(strictness = LENIENT)
+    private DefendantResponseRepository defendantResponseRepository;
 
-    @InjectMocks
     private LegalRepDocumentUpload legalRepDocumentUpload;
 
     @BeforeEach
     void setUp() {
         when(pcsCaseService.loadCase(TEST_CASE_REFERENCE)).thenReturn(pcsCaseEntity);
         when(partyService.getPrimaryClaimantPartyEntity(pcsCaseEntity)).thenReturn(primaryClaimantParty);
+
+        LegalRepPartySelectionService legalRepPartySelectionService = new LegalRepPartySelectionService(
+            mock(SelectedPartyRetriever.class),
+            defendantResponseRepository,
+            mock(DraftCaseDataService.class),
+            mock(PossessionClaimResponseMapper.class),
+            mock(PossessionClaimMerger.class),
+            legalRepForDefendantAccessValidator,
+            pcsCaseService);
+
+        legalRepDocumentUpload = new LegalRepDocumentUpload(
+            legalRepDocumentUploadConfigurer,
+            pcsCaseService,
+            documentService,
+            securityContextService,
+            genAppVisibilityService,
+            organisationService,
+            legalRepPartySelectionService,
+            partyService,
+            new ExistingApplicationDocumentLinkBuilder(partyService),
+            new CounterClaimDetailsHydrator(partyService));
 
         setEventUnderTest(legalRepDocumentUpload);
     }
@@ -162,15 +192,15 @@ class LegalRepDocumentUploadTest extends BaseEventTest {
                 .filteredOn(item -> item.getLabel().contains("adjourn the hearing"))
                 .extracting(DynamicStringListElement::getLabel)
                 .containsExactlyInAnyOrder(
-                    "Yes, the documents I’m uploading relate to the application to adjourn the "
+                    "Yes, the documents I’m uploading relate to General app (GA): the application to adjourn the "
                         + "hearing - submitted on Monday 20 April 2026",
-                    "Yes, the documents I’m uploading relate to the application to adjourn the "
+                    "Yes, the documents I’m uploading relate to General app (GA): the application to adjourn the "
                         + "hearing - submitted on Saturday 25 April 2026"
                 );
 
             assertThat(categories.getListItems())
                 .filteredOn(item -> item.getLabel().equals(
-                    "Yes, the documents I’m uploading relate to an application submitted on "
+                    "Yes, the documents I’m uploading relate to General app (GA): an application submitted on "
                         + "Saturday 25 April 2026"))
                 .extracting(DynamicStringListElement::getCode)
                 .containsExactly(generalId.toString());
@@ -187,6 +217,75 @@ class LegalRepDocumentUploadTest extends BaseEventTest {
             assertThat(result.getLegalRepDocumentUploadDetails().getShowExistingApplicationPage())
                 .isEqualTo(VerticalYesNo.YES);
 
+        }
+
+        @Test
+        void shouldBuildApplicationDocumentLinksThatDistinguishGenAppsForMultipleDefendants() {
+            LocalDateTime submittedDate = LocalDateTime.of(2026, 2, 1, 10, 0);
+            UUID defendant1Id = UUID.fromString("11111111-1111-1111-1111-111111111111");
+            UUID defendant2Id = UUID.fromString("22222222-2222-2222-2222-222222222222");
+            ClaimEntity mainClaim = mock(ClaimEntity.class);
+            UUID defendant1DocumentId = UUID.fromString("55555555-5555-5555-5555-555555555555");
+            UUID defendant2DocumentId = UUID.fromString("66666666-6666-6666-6666-666666666666");
+
+            PartyEntity defendant1 = PartyEntity.builder().id(defendant1Id).build();
+            PartyEntity defendant2 = PartyEntity.builder().id(defendant2Id).build();
+
+            GenAppEntity defendant1GenApp = GenAppEntity.builder()
+                .id(UUID.fromString("33333333-3333-3333-3333-333333333333"))
+                .rank(1)
+                .type(GenAppType.ADJOURN)
+                .party(defendant1)
+                .applicationSubmittedDate(submittedDate)
+                .submissionDocument(DocumentEntity.builder()
+                                        .url("http://dm-store/documents/defendant-1-summary")
+                                        .binaryUrl("http://dm-store/documents/defendant-1-summary/binary")
+                                        .documentId(defendant1DocumentId)
+                                        .build())
+                .build();
+
+            GenAppEntity defendant2GenApp = GenAppEntity.builder()
+                .id(UUID.fromString("44444444-4444-4444-4444-444444444444"))
+                .rank(2)
+                .type(GenAppType.ADJOURN)
+                .party(defendant2)
+                .applicationSubmittedDate(submittedDate)
+                .submissionDocument(DocumentEntity.builder()
+                                        .url("http://dm-store/documents/defendant-2-summary")
+                                        .binaryUrl("http://dm-store/documents/defendant-2-summary/binary")
+                                        .documentId(defendant2DocumentId)
+                                        .build())
+                .build();
+
+            when(pcsCaseEntity.getMainClaim()).thenReturn(mainClaim);
+            when(partyService.getPartyLabel(mainClaim, defendant1Id)).thenReturn("Defendant 1");
+            when(partyService.getPartyLabel(mainClaim, defendant2Id)).thenReturn("Defendant 2");
+            when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(ORGANISATION_ID);
+            when(genAppVisibilityService.getVisibleGenAppsToUser(any(), any(), any()))
+                .thenReturn(List.of(defendant1GenApp, defendant2GenApp));
+
+            PCSCase result = callStartHandler(PCSCase.builder().build());
+
+            String documentLinks = result.getLegalRepDocumentUploadDetails().getExistingApplicationDocumentLinks();
+
+            assertThat(documentLinks).contains(
+                "href=\"/documents/55555555-5555-5555-5555-555555555555/binary\"",
+                "General app (GA1) - Defendant 1 (opens in new tab)",
+                "href=\"/documents/66666666-6666-6666-6666-666666666666/binary\"",
+                "General app (GA2) - Defendant 2 (opens in new tab)",
+                "target=\"_blank\"",
+                "rel=\"noopener noreferrer\"",
+                "class=\"govuk-link\""
+            );
+
+            assertThat(result.getLegalRepDocumentUploadDetails().getValidCategories().getListItems())
+                .extracting(DynamicStringListElement::getLabel)
+                .contains(
+                    "Yes, the documents I’m uploading relate to General app (GA1) - Defendant 1: "
+                        + "the application to adjourn the hearing - submitted on Sunday 1 February 2026",
+                    "Yes, the documents I’m uploading relate to General app (GA2) - Defendant 2: "
+                        + "the application to adjourn the hearing - submitted on Sunday 1 February 2026"
+                );
         }
 
         @Test
@@ -227,6 +326,219 @@ class LegalRepDocumentUploadTest extends BaseEventTest {
         }
 
         @Test
+        void shouldSetNoCounterclaimPageWhenNoCounterclaims() {
+            // Given
+            when(pcsCaseEntity.getCounterClaims()).thenReturn(List.of());
+
+            // When
+            PCSCase result = callStartHandler(PCSCase.builder().build());
+
+            // Then
+            assertThat(result.getLegalRepDocumentUploadDetails().getShowCounterclaimPage())
+                .isEqualTo(VerticalYesNo.NO);
+        }
+
+        @Test
+        void shouldUseOrgNameAsCounterclaimPartyDisplayName() {
+            // Given
+            UUID ccId = UUID.randomUUID();
+            PartyEntity org = PartyEntity.builder().orgName("Acme Corp").build();
+            uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity counterClaim =
+                uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity.builder()
+                    .status(CounterClaimState.COUNTER_CLAIM_ISSUED)
+                    .id(ccId)
+                    .party(org)
+                    .build();
+            when(pcsCaseEntity.getCounterClaims()).thenReturn(List.of(counterClaim));
+
+            // When
+            PCSCase result = callStartHandler(PCSCase.builder().build());
+
+            // Then
+            assertThat(result.getLegalRepDocumentUploadDetails().getCounterclaimDocumentLinks())
+                .contains("Counterclaim CC1 - Defendant 1.pdf");
+            assertThat(result.getLegalRepDocumentUploadDetails().getValidCounterclaims()
+                .getListItems().get(0).getLabel())
+                .contains("Acme Corp");
+        }
+
+        @Test
+        void shouldUseFullNameAsCounterclaimPartyDisplayName() {
+            // Given
+            UUID ccId = UUID.randomUUID();
+            PartyEntity person = PartyEntity.builder().firstName("Jane").lastName("Smith").build();
+            uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity counterClaim =
+                uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity.builder()
+                    .status(CounterClaimState.COUNTER_CLAIM_ISSUED)
+                    .id(ccId)
+                    .party(person)
+                    .build();
+            when(pcsCaseEntity.getCounterClaims()).thenReturn(List.of(counterClaim));
+
+            // When
+            PCSCase result = callStartHandler(PCSCase.builder().build());
+
+            // Then
+            assertThat(result.getLegalRepDocumentUploadDetails().getCounterclaimDocumentLinks())
+                .contains("Counterclaim CC1 - Defendant 1.pdf");
+            assertThat(result.getLegalRepDocumentUploadDetails().getValidCounterclaims()
+                .getListItems().get(0).getLabel())
+                .contains("Jane Smith");
+        }
+
+        @Test
+        void shouldUseFallbackIndexWhenPartyIsNull() {
+            // Given
+            uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity counterClaim =
+                uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity.builder()
+                    .status(CounterClaimState.COUNTER_CLAIM_ISSUED)
+                    .id(UUID.randomUUID())
+                    .party(null)
+                    .build();
+            when(pcsCaseEntity.getCounterClaims()).thenReturn(List.of(counterClaim));
+
+            // When
+            PCSCase result = callStartHandler(PCSCase.builder().build());
+
+            // Then
+            assertThat(result.getLegalRepDocumentUploadDetails().getCounterclaimDocumentLinks())
+                .contains("Counterclaim CC1 - Defendant 1.pdf");
+        }
+
+        @Test
+        void shouldUseBinaryUrlForCounterclaimDocumentLink() {
+            // Given
+            UUID ccId = UUID.randomUUID();
+            uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity counterClaim =
+                uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity.builder()
+                    .status(CounterClaimState.COUNTER_CLAIM_ISSUED)
+                    .id(ccId)
+                    .party(null)
+                    .build();
+
+            uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity doc =
+                uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity.builder()
+                    .counterClaim(counterClaim)
+                    .binaryUrl("https://dm-store/binary/abc")
+                    .url("https://dm-store/abc")
+                    .build();
+
+            when(pcsCaseEntity.getCounterClaims()).thenReturn(List.of(counterClaim));
+            when(pcsCaseEntity.getDocuments()).thenReturn(List.of(doc));
+
+            // When
+            PCSCase result = callStartHandler(PCSCase.builder().build());
+
+            // Then
+            assertThat(result.getLegalRepDocumentUploadDetails().getCounterclaimDocumentLinks())
+                .contains("https://dm-store/binary/abc");
+        }
+
+        @Test
+        void shouldFallBackToUrlWhenBinaryUrlMissingForCounterclaimDocument() {
+            // Given
+            UUID ccId = UUID.randomUUID();
+            uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity counterClaim =
+                uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity.builder()
+                    .status(CounterClaimState.COUNTER_CLAIM_ISSUED)
+                    .id(ccId)
+                    .party(null)
+                    .build();
+
+            uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity doc =
+                uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity.builder()
+                    .counterClaim(counterClaim)
+                    .binaryUrl(null)
+                    .url("https://dm-store/abc")
+                    .build();
+
+            when(pcsCaseEntity.getCounterClaims()).thenReturn(List.of(counterClaim));
+            when(pcsCaseEntity.getDocuments()).thenReturn(List.of(doc));
+
+            // When
+            PCSCase result = callStartHandler(PCSCase.builder().build());
+
+            // Then
+            assertThat(result.getLegalRepDocumentUploadDetails().getCounterclaimDocumentLinks())
+                .contains("https://dm-store/abc");
+        }
+
+        @Test
+        void shouldUseFallbackHashUrlWhenNoDocumentMatchesCounterclaim() {
+            // Given
+            UUID ccId = UUID.randomUUID();
+            UUID otherId = UUID.randomUUID();
+            uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity counterClaim =
+                uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity.builder()
+                    .status(CounterClaimState.COUNTER_CLAIM_ISSUED)
+                    .id(ccId)
+                    .party(null)
+                    .build();
+
+            uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity otherCc =
+                uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity.builder()
+                    .status(CounterClaimState.COUNTER_CLAIM_ISSUED)
+                    .id(otherId)
+                    .build();
+
+            uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity doc =
+                uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity.builder()
+                    .counterClaim(otherCc)
+                    .binaryUrl("https://dm-store/other")
+                    .build();
+
+            when(pcsCaseEntity.getCounterClaims()).thenReturn(List.of(counterClaim));
+            when(pcsCaseEntity.getDocuments()).thenReturn(List.of(doc));
+
+            // When
+            PCSCase result = callStartHandler(PCSCase.builder().build());
+
+            // Then
+            assertThat(result.getLegalRepDocumentUploadDetails().getCounterclaimDocumentLinks())
+                .contains("href=\"#\"");
+        }
+
+        @Test
+        void shouldPopulateCounterclaimDetailsWhenCounterclaimsExist() {
+            // Given
+            UUID ccId = UUID.randomUUID();
+            PartyEntity defendant = PartyEntity.builder()
+                .firstName("John")
+                .lastName("Doe")
+                .build();
+
+            uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity counterClaim =
+                uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity.builder()
+                    .status(CounterClaimState.COUNTER_CLAIM_ISSUED)
+                    .id(ccId)
+                    .party(defendant)
+                    .claimSubmittedDate(LocalDateTime.of(2026, 4, 2, 12, 0))
+                    .build();
+
+            when(pcsCaseEntity.getCounterClaims()).thenReturn(List.of(counterClaim));
+
+            // When
+            PCSCase result = callStartHandler(PCSCase.builder().build());
+
+            // Then
+            LegalRepDocumentUploadDetails details = result.getLegalRepDocumentUploadDetails();
+            assertThat(details).isNotNull();
+            assertThat(details.getShowCounterclaimPage()).isEqualTo(VerticalYesNo.YES);
+            assertThat(details.getCounterclaimDocumentLinks()).contains("govuk-inset-text");
+            assertThat(details.getCounterclaimDocumentLinks()).contains("Counterclaim CC1 - Defendant 1.pdf");
+
+            DynamicStringList validCCs = details.getValidCounterclaims();
+            assertThat(validCCs).isNotNull();
+            assertThat(validCCs.getListItems()).hasSize(2);
+            assertThat(validCCs.getListItems().get(0).getLabel())
+                .contains("Yes, the documents I’m uploading relate to the counterclaim made by John Doe"
+                    + " on Thursday 2 April 2026");
+            assertThat(validCCs.getListItems().get(1).getLabel())
+                .contains("No, the documents I’m uploading do not relate to a counterclaim");
+        }
+
+
+        @Test
         void shouldSetPartyTypeFieldForClaimant() {
             // Given
             when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(ORGANISATION_ID);
@@ -261,7 +573,7 @@ class LegalRepDocumentUploadTest extends BaseEventTest {
     void shouldReturnEmptyForUnmappedCategory() {
         assertThat(legalRepDocumentUpload.findGenAppsForCategory(
             PcsCaseEntity.builder().build(),
-            UUID.randomUUID(),
+            UUID.randomUUID().toString(),
             ORGANISATION_ID,
             DocumentUploadCategory.MAIN_CLAIM_OR_COUNTERCLAIM))
             .isEmpty();
@@ -297,20 +609,93 @@ class LegalRepDocumentUploadTest extends BaseEventTest {
         }
 
         @Test
-        void shouldReturnErrorIfLrRepresentsMultipleDefendants() {
+        void shouldResolveDefendantAwaitingResponseWhenAnotherRepresentedDefendantHasSubmitted() {
             // Given
+            UUID respondedPartyId = UUID.randomUUID();
+            UUID awaitingPartyId = UUID.randomUUID();
+            PartyEntity respondedDefendant = PartyEntity.builder().id(respondedPartyId).build();
+            PartyEntity awaitingDefendant = PartyEntity.builder().id(awaitingPartyId).build();
+
+            when(pcsCaseEntity.getCaseReference()).thenReturn(TEST_CASE_REFERENCE);
             when(legalRepForDefendantAccessValidator.validateAndGetDefendants(pcsCaseEntity, ORGANISATION_ID))
-                .thenReturn(List.of(defendantParty, mock(PartyEntity.class)));
+                .thenReturn(List.of(respondedDefendant, awaitingDefendant));
+            when(defendantResponseRepository.existsByClaimPcsCaseCaseReferenceAndPartyId(
+                TEST_CASE_REFERENCE, respondedPartyId)).thenReturn(true);
+            when(defendantResponseRepository.existsByClaimPcsCaseCaseReferenceAndPartyId(
+                TEST_CASE_REFERENCE, awaitingPartyId)).thenReturn(false);
             when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(ORGANISATION_ID);
 
-            PCSCase pcsCase = PCSCase.builder().build();
+            LegalRepDocument legalRepDocument = LegalRepDocument.builder()
+                .document(mock(Document.class))
+                .build();
+
+            PCSCase pcsCase = PCSCase.builder()
+                .legalRepDocumentUploadDetails(LegalRepDocumentUploadDetails.builder()
+                                                   .legalRepDocuments(wrapListItems(List.of(legalRepDocument)))
+                                                   .build())
+                .build();
 
             // When
             SubmitResponse<State> submitResponse = callSubmitHandler(pcsCase);
 
             // Then
-            assertThat(submitResponse.getErrors())
-                .contains("Uploading documents for multiple parties is not supported");
+            assertThat(submitResponse.getErrors()).isNullOrEmpty();
+            verify(documentService).createDocumentEntitiesFromLegalRepDocuments(
+                List.of(legalRepDocument), pcsCaseEntity, awaitingDefendant, null, null);
+        }
+
+        @Test
+        void shouldAllowDocumentUploadWhenSingleRepresentedDefendantHasAlreadySubmittedResponse() {
+            // Given
+            UUID respondedPartyId = UUID.randomUUID();
+            PartyEntity respondedDefendant = PartyEntity.builder().id(respondedPartyId).build();
+
+            when(legalRepForDefendantAccessValidator.validateAndGetDefendants(pcsCaseEntity, ORGANISATION_ID))
+                .thenReturn(List.of(respondedDefendant));
+            when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(ORGANISATION_ID);
+
+            LegalRepDocument legalRepDocument = LegalRepDocument.builder()
+                .document(mock(Document.class))
+                .build();
+
+            PCSCase pcsCase = PCSCase.builder()
+                .legalRepDocumentUploadDetails(LegalRepDocumentUploadDetails.builder()
+                                                   .legalRepDocuments(wrapListItems(List.of(legalRepDocument)))
+                                                   .build())
+                .build();
+
+            // When
+            SubmitResponse<State> submitResponse = callSubmitHandler(pcsCase);
+
+            // Then
+            assertThat(submitResponse.getErrors()).isNullOrEmpty();
+            verify(documentService).createDocumentEntitiesFromLegalRepDocuments(
+                List.of(legalRepDocument), pcsCaseEntity, respondedDefendant, null, null);
+        }
+
+        @Test
+        void shouldDefaultToFirstRepresentedDefendantWhenLrRepresentsMultipleDefendants() {
+            // Given
+            LegalRepDocument legalRepDocument = LegalRepDocument.builder()
+                .document(mock(Document.class))
+                .build();
+            when(legalRepForDefendantAccessValidator.validateAndGetDefendants(pcsCaseEntity, ORGANISATION_ID))
+                .thenReturn(List.of(defendantParty, mock(PartyEntity.class)));
+            when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(ORGANISATION_ID);
+
+            PCSCase pcsCase = PCSCase.builder()
+                .legalRepDocumentUploadDetails(LegalRepDocumentUploadDetails.builder()
+                                                   .legalRepDocuments(wrapListItems(List.of(legalRepDocument)))
+                                                   .build())
+                .build();
+
+            // When
+            SubmitResponse<State> submitResponse = callSubmitHandler(pcsCase);
+
+            // Then
+            assertThat(submitResponse.getErrors()).isNullOrEmpty();
+            verify(documentService).createDocumentEntitiesFromLegalRepDocuments(
+                List.of(legalRepDocument), pcsCaseEntity, defendantParty, null, null);
         }
 
         @ParameterizedTest
@@ -346,7 +731,7 @@ class LegalRepDocumentUploadTest extends BaseEventTest {
             Set<GenAppEntity> allGenApps = Set.of(mock(GenAppEntity.class), mock(GenAppEntity.class));
             List<GenAppEntity> visibleGenApps = List.of(visibleGenApp1, visibleGenApp2);
 
-            UUID currentUserId = UUID.randomUUID();
+            String currentUserId = UUID.randomUUID().toString();
             when(securityContextService.getCurrentUserId()).thenReturn(currentUserId);
 
             when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(ORGANISATION_ID);
@@ -372,7 +757,8 @@ class LegalRepDocumentUploadTest extends BaseEventTest {
                 .createDocumentEntitiesFromLegalRepDocuments(legalRepDocList,
                                                              pcsCaseEntity,
                                                              expectedUploadingParty,
-                                                             expectedSelectedGenAppEntity);
+                                                             expectedSelectedGenAppEntity,
+                                                             null);
         }
 
         private static Stream<Arguments> documentUploadScenarios() {
@@ -435,6 +821,24 @@ class LegalRepDocumentUploadTest extends BaseEventTest {
             PCSCase pcsCase = PCSCase.builder()
                 .legalRepDocumentUploadDetails(LegalRepDocumentUploadDetails.builder()
                                                    .legalRepDocuments(wrapListItems(legalRepDocList))
+                                                   .build())
+                .build();
+
+            SubmitResponse<State> submitResponse = callSubmitHandler(pcsCase);
+
+            assertThat(submitResponse.getErrors()).contains("Your files were not submitted. Try again.");
+        }
+
+        @Test
+        void shouldReturnErrorWhenAtLeastOneLegalRepDocumentHasNoDocument() {
+            when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(ORGANISATION_ID);
+
+            LegalRepDocument legalRepDocumentWithoutDocument = LegalRepDocument.builder().build();
+
+            PCSCase pcsCase = PCSCase.builder()
+                .legalRepDocumentUploadDetails(LegalRepDocumentUploadDetails.builder()
+                                                   .legalRepDocuments(wrapListItems(List.of(
+                                                       legalRepDocumentWithoutDocument)))
                                                    .build())
                 .build();
 

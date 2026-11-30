@@ -40,11 +40,12 @@ export class SelectAction implements IAction {
 
     if (index !== undefined && !Number.isNaN(index)) {
       for (const strategy of strategies) {
-        if ((await strategy.count()) > index) {
-          return strategy.nth(index);
+        const visible = strategy.filter({ visible: true });
+        if ((await visible.count()) > index) {
+          return visible.nth(index);
         }
       }
-      return strategies[1].nth(index);
+      return strategies[1].filter({ visible: true }).nth(index);
     }
 
     for (const strategy of strategies) {

@@ -14,7 +14,6 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.PartyType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.DocumentUploadCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.LegalRepDocument;
@@ -22,30 +21,36 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.LegalRepDocumen
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventStates;
+import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.LegalRepPartySelectionService;
 import uk.gov.hmcts.reform.pcs.ccd.page.legalrepdocumentupload.LegalRepDocumentUploadConfigurer;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppVisibilityService;
-import uk.gov.hmcts.reform.pcs.ccd.service.party.LegalRepForDefendantAccessValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.exception.MultiplePartiesException;
 import uk.gov.hmcts.reform.pcs.exception.PartyNotFoundException;
-import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
-import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import static uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.PartyType.CLAIMANT;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.PartyType.DEFENDANT;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType.ADJOURN;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType.SET_ASIDE;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType.SOMETHING_ELSE;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.DocumentUploadCategory.MAIN_CLAIM_OR_COUNTERCLAIM;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.legalRepDocumentUpload;
 import static uk.gov.hmcts.reform.pcs.ccd.util.ListValueUtils.unwrapListItems;
+import static uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry.WALES;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
 
@@ -59,8 +64,10 @@ public class LegalRepDocumentUpload implements CCDConfig<PCSCase, State, UserRol
     private final SecurityContextService securityContextService;
     private final GenAppVisibilityService genAppVisibilityService;
     private final OrganisationService organisationService;
-    private final LegalRepForDefendantAccessValidator legalRepForDefendantAccessValidator;
+    private final LegalRepPartySelectionService legalRepPartySelectionService;
     private final PartyService partyService;
+    private final ExistingApplicationDocumentLinkBuilder existingApplicationDocumentLinkBuilder;
+    private final CounterClaimDetailsHydrator counterClaimDetailsHydrator;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -90,58 +97,73 @@ public class LegalRepDocumentUpload implements CCDConfig<PCSCase, State, UserRol
         }
 
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        UUID currentUserId = securityContextService.getCurrentUserId();
+        String currentUserId = securityContextService.getCurrentUserId();
         String organisationId = organisationService.getOrganisationIdForCurrentUser();
+        List<GenAppEntity> existingApplications = existingApplications(pcsCaseEntity, currentUserId, organisationId);
 
         List<DynamicStringListElement> validCategoryItems =
             Arrays.stream(DocumentUploadCategory.values())
                 .flatMap(category -> {
-                    if (category == DocumentUploadCategory.MAIN_CLAIM_OR_COUNTERCLAIM) {
-                        return Stream.of(buildCategoryItem(category, category.name(), null));
+                    if (category == MAIN_CLAIM_OR_COUNTERCLAIM) {
+                        return Stream.of(buildCategoryItemForMainOrCounterclaim());
                     }
 
-                    return findGenAppsForCategory(pcsCaseEntity, currentUserId, organisationId, category)
+                    return filterGenAppsForCategory(existingApplications, category)
                         .stream()
-                        .map(genApp -> buildCategoryItem(
-                            category, genApp.getId().toString(), genApp.getApplicationSubmittedDate()));
+                        .map(genApp -> buildCategoryItemForExistingApplication(pcsCaseEntity, category, genApp));
                 })
                 .toList();
 
         LegalRepDocumentUploadDetails legalRepDocumentUploadDetails = caseData.getLegalRepDocumentUploadDetails();
-        legalRepDocumentUploadDetails.setValidCategories(
-            DynamicStringList.builder()
-                .listItems(validCategoryItems)
-                .build()
+        DynamicStringList.DynamicStringListBuilder categoriesBuilder = DynamicStringList.builder()
+            .listItems(validCategoryItems);
+        if (validCategoryItems.size() == 1) {
+            categoriesBuilder.value(validCategoryItems.getFirst());
+        }
+        legalRepDocumentUploadDetails.setValidCategories(categoriesBuilder.build());
+        legalRepDocumentUploadDetails.setExistingApplicationDocumentLinks(
+            existingApplicationDocumentLinkBuilder.build(pcsCaseEntity, existingApplications)
         );
 
         // By default, Main claim is always added
         legalRepDocumentUploadDetails
             .setShowExistingApplicationPage(VerticalYesNo.from(validCategoryItems.size() >= 2));
 
+        counterClaimDetailsHydrator.hydrate(pcsCaseEntity, legalRepDocumentUploadDetails, organisationId);
+
         boolean isClaimantSolicitor = isClaimantSolicitor(pcsCaseEntity, organisationId);
 
-        legalRepDocumentUploadDetails.setPartyType(isClaimantSolicitor ? PartyType.CLAIMANT : PartyType.DEFENDANT);
+        legalRepDocumentUploadDetails.setPartyType(isClaimantSolicitor ? CLAIMANT : DEFENDANT);
 
-        boolean isWalesClaim = pcsCaseEntity.getLegislativeCountry() == LegislativeCountry.WALES;
+        boolean isWalesClaim = pcsCaseEntity.getLegislativeCountry() == WALES;
         legalRepDocumentUploadDetails.setIsWales(VerticalYesNo.from(isWalesClaim));
 
         return caseData;
     }
 
-    private DynamicStringListElement buildCategoryItem(
+    private DynamicStringListElement buildCategoryItemForMainOrCounterclaim() {
+        return DynamicStringListElement.builder()
+            .code(MAIN_CLAIM_OR_COUNTERCLAIM.name())
+            .label(MAIN_CLAIM_OR_COUNTERCLAIM.getLabel())
+            .build();
+    }
+
+    private DynamicStringListElement buildCategoryItemForExistingApplication(
+        PcsCaseEntity pcsCaseEntity,
         DocumentUploadCategory category,
-        String code,
-        LocalDateTime genAppDate
+        GenAppEntity genApp
     ) {
         return DynamicStringListElement.builder()
-            .code(code)
-            .label(category.getLabel(genAppDate))
+            .code(genApp.getId().toString())
+            .label(category.getLabel(
+                genApp.getApplicationSubmittedDate(),
+                existingApplicationDocumentLinkBuilder.applicationLabel(pcsCaseEntity, genApp)))
             .build();
     }
 
     List<GenAppEntity> findGenAppsForCategory(
         PcsCaseEntity pcsCaseEntity,
-        UUID currentUserId,
+        String currentUserId,
         String organisationId,
         DocumentUploadCategory category
     ) {
@@ -157,17 +179,38 @@ public class LegalRepDocumentUpload implements CCDConfig<PCSCase, State, UserRol
             .toList();
     }
 
+    private List<GenAppEntity> existingApplications(PcsCaseEntity pcsCaseEntity,
+                                                    String currentUserId,
+                                                    String organisationId) {
+        return Arrays.stream(DocumentUploadCategory.values())
+            .filter(category -> category != MAIN_CLAIM_OR_COUNTERCLAIM)
+            .flatMap(category -> findGenAppsForCategory(pcsCaseEntity, currentUserId, organisationId, category)
+                .stream())
+            .toList();
+    }
+
+    private List<GenAppEntity> filterGenAppsForCategory(List<GenAppEntity> genApps, DocumentUploadCategory category) {
+        return genApps.stream()
+            .filter(genApp -> isGenAppForCategory(genApp, category))
+            .toList();
+    }
+
+    private boolean isGenAppForCategory(GenAppEntity genApp, DocumentUploadCategory category) {
+        GenAppType mapped = mapCategoryToGenAppType(category);
+        return mapped != null && genApp.getType() == mapped;
+    }
+
     GenAppType mapCategoryToGenAppType(DocumentUploadCategory category) {
         return switch (category) {
-            case ADJOURN_HEARING_APPLICATION -> GenAppType.ADJOURN;
-            case SET_ASIDE_ORDER_APPLICATION -> GenAppType.SET_ASIDE;
-            case GENERAL_APPLICATION -> GenAppType.SOMETHING_ELSE;
+            case ADJOURN_HEARING_APPLICATION -> ADJOURN;
+            case SET_ASIDE_ORDER_APPLICATION -> SET_ASIDE;
+            case GENERAL_APPLICATION -> SOMETHING_ELSE;
             default -> null;
         };
     }
 
     private List<GenAppEntity> visibleGenAppsForUser(PcsCaseEntity pcsCaseEntity,
-                                                     UUID currentUserId,
+                                                     String currentUserId,
                                                      String organisationId) {
         return genAppVisibilityService.getVisibleGenAppsToUser(
             pcsCaseEntity.getGenApps(),
@@ -178,7 +221,7 @@ public class LegalRepDocumentUpload implements CCDConfig<PCSCase, State, UserRol
 
     private GenAppEntity resolveSelectedGenApp(PCSCase caseData,
                                                PcsCaseEntity pcsCaseEntity,
-                                               UUID currentUserId,
+                                               String currentUserId,
                                                String organisationId) {
 
         LegalRepDocumentUploadDetails details = caseData.getLegalRepDocumentUploadDetails();
@@ -187,7 +230,7 @@ public class LegalRepDocumentUpload implements CCDConfig<PCSCase, State, UserRol
             return null;
         }
         String selectedCode = details.getValidCategories().getValueCode();
-        if (selectedCode == null || selectedCode.equals(DocumentUploadCategory.MAIN_CLAIM_OR_COUNTERCLAIM.name())) {
+        if (selectedCode == null || selectedCode.equals(MAIN_CLAIM_OR_COUNTERCLAIM.name())) {
             return null;
         }
 
@@ -199,23 +242,49 @@ public class LegalRepDocumentUpload implements CCDConfig<PCSCase, State, UserRol
             .orElse(null);
     }
 
-    private List<PartyEntity> loadAndValidateDefendants(PcsCaseEntity pcsCaseEntity, String organisationId) {
+    private CounterClaimEntity resolveSelectedCounterClaim(PCSCase caseData, PcsCaseEntity pcsCaseEntity) {
+        LegalRepDocumentUploadDetails details = caseData.getLegalRepDocumentUploadDetails();
 
-        return legalRepForDefendantAccessValidator.validateAndGetDefendants(pcsCaseEntity,
-                                                                            organisationId);
+        if (details == null || details.getValidCounterclaims() == null) {
+            return null;
+        }
+        String selectedCode = details.getValidCounterclaims().getValueCode();
+        if (selectedCode == null || "MAIN_CLAIM".equals(selectedCode) || pcsCaseEntity.getCounterClaims() == null) {
+            return null;
+        }
+
+        return pcsCaseEntity.getCounterClaims().stream()
+            .filter(cc -> cc.getId() != null && cc.getId().toString().equals(selectedCode))
+            .findFirst()
+            .orElse(null);
+    }
+
+    private List<PartyEntity> loadAndValidateDefendants(PcsCaseEntity pcsCaseEntity, String organisationId) {
+        List<PartyEntity> representedDefendants =
+            legalRepPartySelectionService.getRepresentedDefendants(pcsCaseEntity, organisationId);
+
+        if (representedDefendants.size() <= 1) {
+            return representedDefendants;
+        }
+
+        List<PartyEntity> awaitingResponse = legalRepPartySelectionService
+            .filterDefendantsAwaitingResponse(pcsCaseEntity.getCaseReference(), representedDefendants);
+
+        return awaitingResponse.isEmpty() ? representedDefendants : awaitingResponse;
     }
 
     private SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
         long caseReference = eventPayload.caseReference();
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         PCSCase pcsCase = eventPayload.caseData();
-        UUID currentUserId = securityContextService.getCurrentUserId();
+        String currentUserId = securityContextService.getCurrentUserId();
         String organisationId = organisationService.getOrganisationIdForCurrentUser();
         GenAppEntity selectedGenApp = resolveSelectedGenApp(pcsCase, pcsCaseEntity, currentUserId, organisationId);
+        CounterClaimEntity selectedCounterClaim = resolveSelectedCounterClaim(pcsCase, pcsCaseEntity);
 
         PartyEntity uploadingParty;
         try {
-            uploadingParty = getUploadingParty(pcsCaseEntity, organisationId);
+            uploadingParty = getUploadingParty(pcsCaseEntity, organisationId, selectedCounterClaim);
         } catch (MultiplePartiesException | PartyNotFoundException partyException) {
             return errorResponse(partyException.getMessage());
         }
@@ -230,7 +299,8 @@ public class LegalRepDocumentUpload implements CCDConfig<PCSCase, State, UserRol
             legalRepDocuments,
             pcsCaseEntity,
             uploadingParty,
-            selectedGenApp
+            selectedGenApp,
+            selectedCounterClaim
         );
 
         return SubmitResponse.<State>builder()
@@ -239,7 +309,8 @@ public class LegalRepDocumentUpload implements CCDConfig<PCSCase, State, UserRol
     }
 
     private PartyEntity getUploadingParty(PcsCaseEntity pcsCaseEntity,
-                                          String organisationId) {
+                                          String organisationId,
+                                          CounterClaimEntity selectedCounterClaim) {
 
         boolean isClaimantSolicitor = isClaimantSolicitor(pcsCaseEntity, organisationId);
 
@@ -247,12 +318,13 @@ public class LegalRepDocumentUpload implements CCDConfig<PCSCase, State, UserRol
             return partyService.getPrimaryClaimantPartyEntity(pcsCaseEntity);
         } else {
             List<PartyEntity> partyEntities = loadAndValidateDefendants(pcsCaseEntity, organisationId);
-            if (partyEntities.size() == 1) {
-                return partyEntities.getFirst();
-            } else if (partyEntities.isEmpty()) {
+            if (partyEntities.isEmpty()) {
                 throw new PartyNotFoundException("No represented party found");
+            } else if (selectedCounterClaim != null && selectedCounterClaim.getParty() != null
+                && partyEntities.contains(selectedCounterClaim.getParty())) {
+                return selectedCounterClaim.getParty();
             } else {
-                throw new MultiplePartiesException("Uploading documents for multiple parties is not supported");
+                return partyEntities.getFirst();
             }
         }
     }

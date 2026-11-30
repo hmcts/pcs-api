@@ -30,7 +30,11 @@ export class InputErrorValidation implements IValidation {
       // Date fields
       page.locator(
         `//legend//span[normalize-space()="${fieldName}"]/following::span[contains(@class,'error-message')][1]`
-      )
+      ),
+
+      page.locator(
+        `//label[normalize-space()="${fieldName}"]/ancestor::fieldset[1]//span[contains(@class,'error-message')]`
+      ),
     ];
 
 
@@ -49,13 +53,14 @@ export class InputErrorValidation implements IValidation {
 
       for (let i = 0; i < count; i++) {
         const item = locator.nth(i);
+
         if (await item.isVisible()) {
           return item;
         }
       }
       attempts.push(`${count} match(es), none visible`);
     }
-    throw new Error(`The error message "${data}" is not triggered for "${fieldName}" `
+    throw new Error(`The error message "${JSON.stringify(data)}" is not triggered for "${fieldName}" `
       + `(strategies tried: ${attempts.join('; ')})`);
   }
 }

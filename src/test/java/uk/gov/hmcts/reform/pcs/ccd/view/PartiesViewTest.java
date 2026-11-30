@@ -80,7 +80,7 @@ class PartiesViewTest {
 
     @Test
     void shouldMapPartyForCitizenOwnParty()  {
-        UUID currentUserId = UUID.randomUUID();
+        String currentUserId = UUID.randomUUID().toString();
         stubCitizenUser(currentUserId);
 
         PartyEntity currentUserParty = buildParty(currentUserId, "Jane", "Doe", "Org A",
@@ -93,6 +93,7 @@ class PartiesViewTest {
         List<ListValue<Party>> claimants = pcsCase.getAllClaimants();
         assertThat(claimants).hasSize(1);
         Party party = claimants.getFirst().getValue();
+        assertThat(party.getId()).isEqualTo(currentUserParty.getId().toString());
         assertThat(party.getFirstName()).isEqualTo("Jane");
         assertThat(party.getLastName()).isEqualTo("Doe");
         assertThat(party.getOrgName()).isEqualTo("Org A");
@@ -102,10 +103,10 @@ class PartiesViewTest {
 
     @Test
     void shouldMapPartialPartyOfOtherCitizenUsers() {
-        UUID currentUserId = UUID.randomUUID();
+        String currentUserId = UUID.randomUUID().toString();
         stubCitizenUser(currentUserId);
 
-        PartyEntity otherParty = buildParty(UUID.randomUUID(), "John", "Smith", "Org B",
+        PartyEntity otherParty = buildParty(UUID.randomUUID().toString(), "John", "Smith", "Org B",
                                             "john@example.com", "07700000002");
         otherParty.setDateOfBirth(LocalDate.of(1985, 7, 20));
         AddressEntity addressEntity = AddressEntity.builder().addressLine1("1 Other Street").build();
@@ -139,12 +140,12 @@ class PartiesViewTest {
         when(securityContextService.getCurrentUserDetails()).thenReturn(userInfo);
         when(userInfo.getRoles()).thenReturn(List.of("caseworker-pcs"));
 
-        PartyEntity claimant = buildParty(UUID.randomUUID(), "Alice", "A", null, null, null);
-        PartyEntity defendant1 = buildParty(UUID.randomUUID(), "Bob", "B", null, null, null);
-        PartyEntity defendant2 = buildParty(UUID.randomUUID(), "Carol", "C", null, null, null);
-        PartyEntity underlessee1 = buildParty(UUID.randomUUID(), "Dave", "D", null, null, null);
-        PartyEntity underlessee2 = buildParty(UUID.randomUUID(), "Eve", "E", null, null, null);
-        PartyEntity litigationFriend = buildParty(UUID.randomUUID(), "Frank", "F", null, null, null);
+        PartyEntity claimant = buildParty(UUID.randomUUID().toString(), "Alice", "A", null, null, null);
+        PartyEntity defendant1 = buildParty(UUID.randomUUID().toString(), "Bob", "B", null, null, null);
+        PartyEntity defendant2 = buildParty(UUID.randomUUID().toString(), "Carol", "C", null, null, null);
+        PartyEntity underlessee1 = buildParty(UUID.randomUUID().toString(), "Dave", "D", null, null, null);
+        PartyEntity underlessee2 = buildParty(UUID.randomUUID().toString(), "Eve", "E", null, null, null);
+        PartyEntity litigationFriend = buildParty(UUID.randomUUID().toString(), "Frank", "F", null, null, null);
 
         when(claimEntity.getClaimParties()).thenReturn(List.of(
             buildClaimPartyEntity(claimant, PartyRole.CLAIMANT),
@@ -152,19 +153,23 @@ class PartiesViewTest {
             buildClaimPartyEntity(defendant2, PartyRole.DEFENDANT),
             buildClaimPartyEntity(underlessee1, PartyRole.UNDERLESSEE_OR_MORTGAGEE),
             buildClaimPartyEntity(underlessee2, PartyRole.UNDERLESSEE_OR_MORTGAGEE),
-            buildClaimPartyEntity(litigationFriend, PartyRole.LITIGATION_FRIEND, claimant)
+            buildClaimPartyEntity(litigationFriend, PartyRole.LITIGATION_FRIEND, null, claimant)
         ));
 
         underTest.setCaseFields(pcsCase, pcsCaseEntity);
 
         assertThat(pcsCase.getAllClaimants()).hasSize(1);
         assertThat(pcsCase.getAllClaimants().getFirst().getId()).isEqualTo(claimant.getId().toString());
+        assertThat(pcsCase.getAllClaimants().getFirst().getValue().getId()).isEqualTo(claimant.getId().toString());
         assertThat(pcsCase.getAllClaimants().getFirst().getValue().getFirstName()).isEqualTo("Alice");
 
         assertThat(pcsCase.getAllDefendants()).hasSize(2);
         assertThat(pcsCase.getAllDefendants())
             .extracting(lv -> lv.getValue().getFirstName())
             .containsExactly("Bob", "Carol");
+        assertThat(pcsCase.getAllDefendants())
+            .extracting(lv -> lv.getValue().getId())
+            .containsExactly(defendant1.getId().toString(), defendant2.getId().toString());
 
         assertThat(pcsCase.getAllDefendants())
             .extracting(lv -> lv.getValue().getLegalRepresentative())
@@ -174,11 +179,48 @@ class PartiesViewTest {
         assertThat(pcsCase.getAllUnderlesseeOrMortgagees())
             .extracting(lv -> lv.getValue().getFirstName())
             .containsExactly("Dave", "Eve");
+        assertThat(pcsCase.getAllUnderlesseeOrMortgagees())
+            .extracting(lv -> lv.getValue().getId())
+            .containsExactly(underlessee1.getId().toString(), underlessee2.getId().toString());
 
         assertThat(pcsCase.getAllLitigationFriends()).hasSize(1);
         assertThat(pcsCase.getAllLitigationFriends().getFirst().getValue().getFirstName()).isEqualTo("Frank");
+        assertThat(pcsCase.getAllLitigationFriends().getFirst().getValue().getId())
+            .isEqualTo(litigationFriend.getId().toString());
         assertThat(pcsCase.getAllLitigationFriends().getFirst().getValue().getActingForPartyId())
             .isEqualTo(claimant.getId().toString());
+    }
+
+    @Test
+    void shouldMapRankForAllPartyRoles() {
+        when(securityContextService.getCurrentUserDetails()).thenReturn(userInfo);
+        when(userInfo.getRoles()).thenReturn(List.of("caseworker-pcs"));
+
+        PartyEntity claimant = buildParty(UUID.randomUUID().toString(), "Alice", "A", null, null, null);
+        PartyEntity defendant1 = buildParty(UUID.randomUUID().toString(), "Bob", "B", null, null, null);
+        PartyEntity defendant2 = buildParty(UUID.randomUUID().toString(), "Carol", "C", null, null, null);
+        PartyEntity underlessee = buildParty(UUID.randomUUID().toString(), "Dave", "D", null, null, null);
+
+        when(claimEntity.getClaimParties()).thenReturn(List.of(
+            buildClaimPartyEntity(claimant, PartyRole.CLAIMANT, 1, null),
+            buildClaimPartyEntity(defendant1, PartyRole.DEFENDANT, 1, null),
+            buildClaimPartyEntity(defendant2, PartyRole.DEFENDANT, 2, null),
+            buildClaimPartyEntity(underlessee, PartyRole.UNDERLESSEE_OR_MORTGAGEE, 1, null)
+        ));
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        assertThat(pcsCase.getAllClaimants())
+            .extracting(lv -> lv.getValue().getRank())
+            .containsExactly(1);
+
+        assertThat(pcsCase.getAllDefendants())
+            .extracting(lv -> lv.getValue().getRank())
+            .containsExactly(1, 2);
+
+        assertThat(pcsCase.getAllUnderlesseeOrMortgagees())
+            .extracting(lv -> lv.getValue().getRank())
+            .containsExactly(1);
     }
 
     @Test
@@ -206,7 +248,7 @@ class PartiesViewTest {
                 .organisation(organisationEntity)
                 .active(YesOrNo.YES)
                 .build();
-        PartyEntity defendant = buildParty(UUID.randomUUID(), "Bob", "B", null, null, null);
+        PartyEntity defendant = buildParty(UUID.randomUUID().toString(), "Bob", "B", null, null, null);
         defendant.setClaimPartyOrganisationList(List.of(claimPartyOrganisationEntity));
         when(claimEntity.getClaimParties()).thenReturn(List.of(
             buildClaimPartyEntity(defendant, PartyRole.DEFENDANT)
@@ -231,7 +273,7 @@ class PartiesViewTest {
         when(securityContextService.getCurrentUserDetails()).thenReturn(userInfo);
         when(userInfo.getRoles()).thenReturn(List.of("caseworker-pcs"));
 
-        PartyEntity defendant = buildParty(UUID.randomUUID(), "Bob", "B", null, null, null);
+        PartyEntity defendant = buildParty(UUID.randomUUID().toString(), "Bob", "B", null, null, null);
         when(claimEntity.getClaimParties()).thenReturn(List.of(
             buildClaimPartyEntity(defendant, PartyRole.DEFENDANT)
         ));
@@ -264,7 +306,7 @@ class PartiesViewTest {
                 .organisation(organisationEntity)
                 .active(YesOrNo.YES)
                 .build();
-        PartyEntity defendant = buildParty(UUID.randomUUID(), "Bob", "B", null, null, null);
+        PartyEntity defendant = buildParty(UUID.randomUUID().toString(), "Bob", "B", null, null, null);
         defendant.setClaimPartyOrganisationList(List.of(claimPartyOrganisationEntity));
         when(claimEntity.getClaimParties()).thenReturn(List.of(
             buildClaimPartyEntity(defendant, PartyRole.DEFENDANT)
@@ -299,7 +341,7 @@ class PartiesViewTest {
                 .organisation(organisationEntity)
                 .active(YesOrNo.YES)
                 .build();
-        PartyEntity defendant = buildParty(UUID.randomUUID(), "Bob", "B", null, null, null);
+        PartyEntity defendant = buildParty(UUID.randomUUID().toString(), "Bob", "B", null, null, null);
         defendant.setPcsCase(PcsCaseEntity.builder().build());
         defendant.setClaimPartyOrganisationList(List.of(claimPartyOrganisationEntity));
         when(claimEntity.getClaimParties()).thenReturn(List.of(
@@ -331,7 +373,7 @@ class PartiesViewTest {
                 .organisation(organisationEntity)
                 .active(YesOrNo.YES)
                 .build();
-        PartyEntity defendant = buildParty(UUID.randomUUID(), "Bob", "B", null, null, null);
+        PartyEntity defendant = buildParty(UUID.randomUUID().toString(), "Bob", "B", null, null, null);
         defendant.setClaimPartyOrganisationList(List.of(claimPartyOrganisationEntity));
         when(claimEntity.getClaimParties()).thenReturn(List.of(
             buildClaimPartyEntity(defendant, PartyRole.DEFENDANT)
@@ -365,7 +407,7 @@ class PartiesViewTest {
                 .organisation(organisationEntity)
                 .active(YesOrNo.NO)
                 .build();
-        PartyEntity defendant = buildParty(UUID.randomUUID(), "Bob", "B", null, null, null);
+        PartyEntity defendant = buildParty(UUID.randomUUID().toString(), "Bob", "B", null, null, null);
         defendant.setClaimPartyOrganisationList(List.of(claimPartyOrganisationEntity));
         when(claimEntity.getClaimParties()).thenReturn(List.of(
             buildClaimPartyEntity(defendant, PartyRole.DEFENDANT)
@@ -417,7 +459,7 @@ class PartiesViewTest {
                 .active(YesOrNo.YES)
                 .build();
 
-        PartyEntity defendant = buildParty(UUID.randomUUID(), "Bob", "B", null, null, null);
+        PartyEntity defendant = buildParty(UUID.randomUUID().toString(), "Bob", "B", null, null, null);
         defendant.setClaimPartyOrganisationList(
             List.of(claimPartyOrganisationEntity, claimPartyOrganisationEntity2)
         );
@@ -444,8 +486,10 @@ class PartiesViewTest {
         when(securityContextService.getCurrentUserDetails()).thenReturn(userInfo);
         when(userInfo.getRoles()).thenReturn(List.of("caseworker-pcs"));
 
-        PartyEntity claimant = buildParty(UUID.randomUUID(), "Alice", "A", null, "alice@example.com", "07700000001");
-        PartyEntity defendant = buildParty(UUID.randomUUID(), "Bob", "B", null, "bob@example.com", "07700000002");
+        PartyEntity claimant = buildParty(UUID.randomUUID().toString(),
+                                         "Alice", "A", null, "alice@example.com", "07700000001");
+        PartyEntity defendant = buildParty(UUID.randomUUID().toString(),
+                                         "Bob", "B", null, "bob@example.com", "07700000002");
 
         when(claimEntity.getClaimParties()).thenReturn(List.of(
             buildClaimPartyEntity(claimant, PartyRole.CLAIMANT),
@@ -468,11 +512,11 @@ class PartiesViewTest {
         when(securityContextService.getCurrentUserDetails()).thenReturn(userInfo);
         when(userInfo.getRoles()).thenReturn(List.of("caseworker-pcs"));
 
-        PartyEntity claimant = buildParty(UUID.randomUUID(), "Alice", "A", null, null, null);
-        PartyEntity defendant1 = buildParty(UUID.randomUUID(), "Bob", "B", null, null, null);
-        PartyEntity defendant2 = buildParty(UUID.randomUUID(), "Carol", "C", null, null, null);
-        PartyEntity underlessee1 = buildParty(UUID.randomUUID(), "Dave", "D", null, null, null);
-        PartyEntity underlessee2 = buildParty(UUID.randomUUID(), "Eve", "E", null, null, null);
+        PartyEntity claimant = buildParty(UUID.randomUUID().toString(), "Alice", "A", null, null, null);
+        PartyEntity defendant1 = buildParty(UUID.randomUUID().toString(), "Bob", "B", null, null, null);
+        PartyEntity defendant2 = buildParty(UUID.randomUUID().toString(), "Carol", "C", null, null, null);
+        PartyEntity underlessee1 = buildParty(UUID.randomUUID().toString(), "Dave", "D", null, null, null);
+        PartyEntity underlessee2 = buildParty(UUID.randomUUID().toString(), "Eve", "E", null, null, null);
 
         when(claimEntity.getClaimParties()).thenReturn(List.of(
             buildClaimPartyEntity(claimant, PartyRole.CLAIMANT),
@@ -494,13 +538,13 @@ class PartiesViewTest {
             .containsOnlyNulls();
     }
 
-    private void stubCitizenUser(UUID userId) {
+    private void stubCitizenUser(String userId) {
         when(securityContextService.getCurrentUserDetails()).thenReturn(userInfo);
         when(userInfo.getRoles()).thenReturn(List.of(UserRole.CITIZEN.getRole()));
         when(securityContextService.getCurrentUserId()).thenReturn(userId);
     }
 
-    private PartyEntity buildParty(UUID idamId, String firstName, String lastName,
+    private PartyEntity buildParty(String idamId, String firstName, String lastName,
                                    String orgName, String email, String phone) {
         return PartyEntity.builder()
             .id(UUID.randomUUID())
@@ -516,10 +560,10 @@ class PartiesViewTest {
     }
 
     private ClaimPartyEntity buildClaimPartyEntity(PartyEntity partyEntity, PartyRole role) {
-        return buildClaimPartyEntity(partyEntity, role, null);
+        return buildClaimPartyEntity(partyEntity, role, null, null);
     }
 
-    private ClaimPartyEntity buildClaimPartyEntity(PartyEntity partyEntity, PartyRole role,
+    private ClaimPartyEntity buildClaimPartyEntity(PartyEntity partyEntity, PartyRole role, Integer rank,
                                                     PartyEntity actingForParty) {
         ClaimPartyId id = new ClaimPartyId();
         id.setPartyId(partyEntity.getId());
@@ -527,6 +571,7 @@ class PartiesViewTest {
             .id(id)
             .party(partyEntity)
             .role(role)
+            .rank(rank)
             .actingForParty(actingForParty)
             .build();
     }

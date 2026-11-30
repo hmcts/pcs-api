@@ -13,6 +13,7 @@ To build the project execute the following command:
   ./gradlew build
 ```
 
+
 ### Running pcs-api with local CCD
 
 ```bash
@@ -104,8 +105,25 @@ To access the swagger documentation for the API, go to http://localhost:3206/swa
 
 #### Document Management
 
-- To get document upload working locally, it's easier to connect to AAT dependencies using a VPN.
-- Set the authentication mode to `AuthMode.AAT` as described above.
+To get document upload working locally, set the environment variable `LOCAL_DOC_SERVICES=true` in your Run config or before
+running `bootWithCCD` in a shell. This will start a docker container with dm-store and its dependencies and
+also override the necessary environment variables in `build.gradle` so that CDAM and ExUI will talk
+to the local dm-store.
+
+The first time this is run locally there will be a small additional delay at startup while the dm-store container
+spins up. However, it will remain up even when `bootWithCCD` is stopped so restarting pcs-api will not incur that
+additional delay each time.
+
+In order for document generation and viewing of documents in Case File View to work, it is currently necessary
+to be on the VPN as the AAT version of Docmosis is still used. (This does not need `AuthMode.AAT`).
+
+NOTE: This is a new configuration for running the dm-store locally. If it proves to be practical for developers
+then it may be updated to alwys run when `AuthMode.Local` is set.
+
+If the above fails, then it may be easier to connect
+to AAT dependencies using a VPN, by setting the authentication mode to `AuthMode.AAT` as described above and ensuring
+that `LOCAL_DOC_SERVICES` is not set to `true`.
+
 
 #### Generating the CCD definition XLS
 
@@ -150,37 +168,19 @@ az acr login -n hmctssandbox
 az acr login -n hmctsprod
 ```
 
-This will start a local Camunda instance, wa-workflow-api and wa-task-monitor.
+This will start a local Camunda instance and wa-workflow-api. The camunda-local instance
+will call the wa-workflow-api to initiate tasks shortly after the task is created in Camunda.
 
-IMPORTANT: The Camunda container only uses an in-memory H2 DB for simplicity, so after (re-)starting
-it, it is necessary to upload the DMNs again:
+The Camunda container only uses an in-memory H2 DB for simplicity so any changes are lost on restart.
+However it will automatically load any DMNs in /src/main/resources/dmn at startup so will reset to
+whatever is in the local workspace. If you make changes to the DMNs and wish to update them in
+Camunda without restarting the container then run this script to re-import them:
 
 ```
 cd /bin/wa
 ./local-import-dmn-diagrams.sh
 ```
 
-To trigger the task
-monitor to check for and configure any unconfigured Camunda tasks, make this request in your Rest
-client or with curl:
-
-```
-POST http://localhost:8077/monitor/tasks/jobs
-Headers:
-  ServiceAuthorization:Bearer {{s2s token for 'pcs_api'}}
-
-Payload:
-
-{
-    "job_details": {
-        "name": "INITIATION"
-    }
-}
-```
-
-Note that there seems to be a delay of a couple of seconds before a freshly submitted Camunda task
-is detected by the task monitor, so you may need to trigger the poll a second time if no Camunda tasks were picked
-up and configured as WA tasks.
 
 ### Running the tests
 
@@ -350,6 +350,26 @@ response for the possession claim fee:
 }
 ```
 
+### Running with Access Management (RAS/ORM) in Preview environment
+
+To enable RAS (am-role-assignment-service) and ORM (am-org-role-mapping-service) pods in the Preview
+environment for a PR, add the label `pr-values:ccd-am` to the PR. This is a **standalone alternative
+to** `pr-values:ccd` — it deploys its own full CCD stack (ccd, xui-webapp, xui-mo-webapp,
+ccd-case-document-am-api, aac-manage-case-assignment) plus the RAS and ORM pods, with
+AAC/XUI/XUI-MO/CCD pointed at those preview RAS/ORM pods instead of AAT, allowing role/case
+assignment to be tested end-to-end against preview data. Apply only one of `pr-values:ccd` or
+`pr-values:ccd-am` to a PR — never both — since they would otherwise deploy conflicting, overlapping
+CCD stacks.
+
+A standalone `values.ccd-am.preview.template.yaml` file is used instead of a `pr-values:ccd` overlay
+because of the risk of variable conflicts. The CNP Jenkins pipeline merges label templates in
+whatever order GitHub happens to return that PR's label list — not a guaranteed or alphabetical
+order. An overlay file depends on loading *after* the file(s) it overrides; with no deterministic
+ordering guarantee, `values.ccd-am.preview.template.yaml` could merge before
+`values.ccd.preview.template.yaml` and have its RAS/ORM URL overrides silently overwritten by CCD's
+AAT defaults. Making `values.ccd-am.preview.template.yaml` fully self-contained (its own copy of the
+CCD stack, not a diff against it) avoids the issue.
+
 ## Feature flags
 
 We use [LaunchDarkly](https://launchdarkly.com) for feature flags, so behaviour can be turned on or
@@ -370,13 +390,37 @@ one, delete the constant and the compiler points you at every use.
 The SDK key comes from the key vault (`LAUNCHDARKLY_SDK_KEY`) and `LAUNCHDARKLY_ENV` sets the
 environment used for targeting.
 
+`case-bundle-view-enabled` controls who is given the case bundle (the hidden `caseBundles` field
+behind Case File View, the case title's download link and the Make Order link) separately from
+background generation.
+It defaults to false, including when the flag is missing or LaunchDarkly is unavailable without a
+cached value. Keep it off in prod while enabling `CASE_BUNDLE_ENABLED` on API and worker pods.
+To preview it, target individual IDAM IDs as LaunchDarkly `user` context keys. Judges, Hearing Centre Admins and
+Hearing Centre Team Leaders can access the bundle in Case File View. Only judges see it in Make Order.
+`isEnabledFor(flag, userId)` includes the environment attribute and sends no name or email. The separately flagged make-order journey is unaffected.
+
 ### Local Dev
 
-When running the pcs-api locally, set `LAUNCHDARKLY_OFFLINE` to `true` and optionally specify one or more files
-containing flags values to be used. This is set up by default for cftLibTest and bootWithCcd
+When running the pcs-api locally, set `LAUNCHDARKLY_OFFLINE` to `true` which will mean that the feature flag
+settings from `gradle.properties` will be used as the fallback. This is set up by default for cftLibTest and bootWithCcd.
 
-With no key the client runs offline and every flag uses its default,
-so it still runs locally; local and `cftlibTest` set `LAUNCHDARKLY_OFFLINE=true`.
+To override a flag when running locally, set the corresponding **Gradle** property on the command line,
+for example:
+
+```
+./gradlew bootWithCcd -Pfeature.bulk-print-enabled=true
+```
+
+To override a flag in CftLib tests only, set the **system** property for that task type, for example:
+```
+  cftlibTest {
+    ...
+
+    // Override feature flags for tests
+    systemProperty 'feature.bulk-print-enabled', 'true'
+
+  }
+```
 
 ## License
 

@@ -15,7 +15,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -32,11 +31,9 @@ public class GenAppVisibilityService {
         Arrays.stream(CASEWORKER_ROLES),
         Arrays.stream(JUDICIAL_HISTORY_ROLES)
     ).map(UserRole::getRole).collect(Collectors.toUnmodifiableSet());
-    private static final String PCS_CASEWORKER_ROLE = UserRole.PCS_CASE_WORKER.getRole();
-    private static final String PCS_SOLICITOR_ROLE = UserRole.PCS_SOLICITOR.getRole();
 
     public boolean isGenAppVisibleToUser(GenAppEntity genAppEntity,
-                                         UUID userId,
+                                         String userId,
                                          String organisationId,
                                          Collection<String> currentUserRoles) {
         if (genAppEntity == null) {
@@ -55,7 +52,7 @@ public class GenAppVisibilityService {
     }
 
     public boolean isWithoutNoticeVisibleToUser(PartyEntity party,
-                                                UUID userId,
+                                                String userId,
                                                 String organisationId,
                                                 Collection<String> currentUserRoles) {
 
@@ -84,11 +81,15 @@ public class GenAppVisibilityService {
     }
 
     public boolean isGenAppDocumentVisibleToUser(GenAppEntity genAppEntity,
-                                                 UUID userId,
+                                                 String userId,
                                                  String organisationId,
                                                  Collection<String> currentUserRoles) {
         if (genAppEntity == null) {
             return false;
+        }
+
+        if (isInternalUser(currentUserRoles)) {
+            return isGenAppDocumentVisibleToInternalUsers(genAppEntity);
         }
 
         if (genAppEntity.getWithoutNotice() == VerticalYesNo.YES) {
@@ -98,14 +99,20 @@ public class GenAppVisibilityService {
         return isGenAppVisibleToUser(genAppEntity, userId, organisationId, currentUserRoles);
     }
 
+    /** Case file view, the case bundle and the system user's documents all follow this rule. */
+    public static boolean isGenAppDocumentVisibleToInternalUsers(GenAppEntity genAppEntity) {
+        return genAppEntity.getWithoutNotice() == VerticalYesNo.YES
+            || genAppEntity.getState() == GenAppState.GEN_APP_ISSUED;
+    }
+
     public List<GenAppEntity> getVisibleGenAppsToUser(Collection<GenAppEntity> genApps,
-                                                      UUID userId,
+                                                      String userId,
                                                       String organisationId) {
         return getVisibleGenAppsToUser(genApps, userId, organisationId, List.of());
     }
 
     public List<GenAppEntity> getVisibleGenAppsToUser(Collection<GenAppEntity> genApps,
-                                                      UUID userId,
+                                                      String userId,
                                                       String organisationId,
                                                       Collection<String> currentUserRoles) {
         if (genApps == null || genApps.isEmpty()) {
@@ -122,17 +129,11 @@ public class GenAppVisibilityService {
             .toList();
     }
 
-    private boolean isInternalUser(Collection<String> currentUserRoles) {
+    public static boolean isInternalUser(Collection<String> currentUserRoles) {
         if (currentUserRoles == null || currentUserRoles.isEmpty()) {
             return false;
         }
 
-        return currentUserRoles.stream().anyMatch(INTERNAL_ROLES::contains)
-            || isPcsCaseworkerWithoutSolicitorRole(currentUserRoles);
-    }
-
-    private boolean isPcsCaseworkerWithoutSolicitorRole(Collection<String> currentUserRoles) {
-        return currentUserRoles.contains(PCS_CASEWORKER_ROLE)
-            && !currentUserRoles.contains(PCS_SOLICITOR_ROLE);
+        return currentUserRoles.stream().anyMatch(INTERNAL_ROLES::contains);
     }
 }

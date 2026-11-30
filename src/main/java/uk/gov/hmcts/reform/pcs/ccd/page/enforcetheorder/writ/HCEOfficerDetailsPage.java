@@ -19,13 +19,13 @@ public class HCEOfficerDetailsPage implements CcdPageConfiguration {
     public void addTo(PageBuilder pageBuilder) {
         pageBuilder
             .page("hCEOfficerDetails")
-            .pageLabel("Your High Court enforcement officer")
+            .pageLabel("Your High Court Enforcement Officer")
             .showCondition(ShowConditionsEnforcementType.WRIT_FLOW
                                + " AND writHasHiredHighCourtEnforcementOfficer=\"YES\"")
             .label("hCEOfficerDetails-line-separator", "---")
             .label(
                 "hCEOfficerDetails-information-text", """
-                    <p class="govuk-body govuk-!-font-weight-bold govuk-!-font-size-24">Who have you hired to carry out
+                    <h2 class="govuk-heading-l">Who have you hired to carry out
                     your eviction?</p>
                     """
             )

@@ -3,21 +3,28 @@ import { MEDIUM_TIMEOUT, SHORT_TIMEOUT } from '../playwright.config';
 
 export type CookieBannerType = 'additional' | 'analytics' | 'hide-success';
 
-const BANNER_PRESENCE_TIMEOUT = SHORT_TIMEOUT;
-
-// XUI renders only one of the two banners, so probing each in turn pays the timeout for the absent
-// one. Promise.any rather than race: one probe failing must not cancel the other.
-async function bannerPresent(page: Page): Promise<CookieBannerType | null> {
+async function bannerPresent( page: Page): Promise<CookieBannerType | null> {
   const additional = page.locator('#accept-additional-cookies');
+
   const analytics = page
     .getByRole('region', { name: /Cookies on this service/i })
     .getByRole('button', { name: /Accept analytics cookies/i });
-  return Promise.any([
-    additional.waitFor({ state: 'visible', timeout: BANNER_PRESENCE_TIMEOUT })
-      .then((): CookieBannerType => 'additional'),
-    analytics.waitFor({ state: 'visible', timeout: BANNER_PRESENCE_TIMEOUT })
-      .then((): CookieBannerType => 'analytics'),
-  ]).catch(() => null);
+
+  const banner = additional.or(analytics);
+
+  const bannerVisible = await banner.waitFor({ state: 'visible', timeout: SHORT_TIMEOUT,})
+    .then(() => true)
+    .catch(() => false);
+
+  if (!bannerVisible) {
+    return null;
+  }
+
+  if (await additional.isVisible().catch(() => false)) {
+    return 'additional';
+  }
+
+  return 'analytics';
 }
 
 export async function dismissCookieBanner(page: Page, type: CookieBannerType): Promise<void> {

@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
@@ -76,7 +77,8 @@ public class PackRecipientResolver {
     private ResolvedRecipient resolveClaimRecipient(PcsCaseEntity pcsCase, ClaimPackCandidate candidate) {
         PartyEntity recipient = candidate.party();
         PartyRole role = candidate.recipientType();
-        return new ResolvedRecipient(pcsCase, recipient, claimLetterType(role), candidate.documents(),
+        LetterType letterType = claimLetterType(role, candidate.bilingual());
+        return new ResolvedRecipient(pcsCase, recipient, letterType, candidate.documents(),
             recipientAddressResolver.resolveDisplayName(recipient),
             postalAddress(recipient, role, pcsCase.getPropertyAddress()));
     }
@@ -84,9 +86,17 @@ public class PackRecipientResolver {
     private ResolvedRecipient resolveDefenceRecipient(PcsCaseEntity pcsCase, DefencePackCandidate candidate) {
         PartyEntity recipient = candidate.recipient();
         PartyRole role = candidate.role();
-        return new ResolvedRecipient(pcsCase, recipient, LetterType.DEFENCE_PACK, candidate.documents(),
+        List<DocumentEntity> documents = candidate.documents();
+        return new ResolvedRecipient(pcsCase, recipient, defenceLetterType(documents), documents,
             recipientAddressResolver.resolveDisplayName(recipient),
             correspondenceAddress(recipient, role, pcsCase.getPropertyAddress()));
+    }
+
+    // DEF-01-IN1 when any form comes from a legal representative's response.
+    private LetterType defenceLetterType(List<DocumentEntity> documents) {
+        return documents.stream().anyMatch(LegalRepResponseDocuments::isFromLegalRepResponse)
+            ? LetterType.DEFENCE_PACK_LEGAL_REP
+            : LetterType.DEFENCE_PACK;
     }
 
     private ResolvedRecipient resolveGenAppRecipient(PcsCaseEntity pcsCase, GenAppPackCandidate candidate) {
@@ -109,7 +119,10 @@ public class PackRecipientResolver {
         return resolved == null ? null : addressMapper.toAddressUK(resolved);
     }
 
-    private LetterType claimLetterType(PartyRole role) {
-        return role == PartyRole.CLAIMANT ? LetterType.CLAIMANT_CLAIM_PACK : LetterType.DEFENDANT_CLAIM_PACK;
+    private LetterType claimLetterType(PartyRole role, boolean bilingual) {
+        if (role == PartyRole.CLAIMANT) {
+            return LetterType.CLAIMANT_CLAIM_PACK;
+        }
+        return bilingual ? LetterType.DEFENDANT_CLAIM_PACK_WELSH : LetterType.DEFENDANT_CLAIM_PACK;
     }
 }

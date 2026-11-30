@@ -9,9 +9,10 @@ export class RemoveFileAction implements IAction {
     // count() does not poll: an unrendered row reads as 0 and the loop below silently does nothing.
     await waitForInteractive(button);
     const count = await button.count();
-    for (let i = 0; i < count; i++) {
-      await this.removeFile(page, button.first());
-
+    if (count > 0) {
+      for (let i = 0; i < count; i++) {
+        await this.removeFile(page, button.first());
+      }
     }
   }
 

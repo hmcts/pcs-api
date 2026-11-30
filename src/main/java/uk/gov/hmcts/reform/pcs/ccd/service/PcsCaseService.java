@@ -8,6 +8,7 @@ import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PartySupport;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
@@ -68,7 +69,7 @@ public class PcsCaseService {
     public void createMainClaimOnCase(long caseReference, PCSCase pcsCase) {
         PcsCaseEntity pcsCaseEntity = loadCase(caseReference);
         ClaimEntity claimEntity = claimService.createMainClaimEntity(pcsCase);
-        List<DocumentEntity> documentEntities = documentService.buildDocumentEntitiesForCase(pcsCase);
+        List<DocumentEntity> documentEntities = documentService.createAllDocuments(pcsCase);
         documentEntities.forEach(doc -> doc.setClaim(claimEntity));
         pcsCaseEntity.addDocuments(documentEntities);
         claimEntity.addClaimDocuments(documentEntities);
@@ -81,8 +82,16 @@ public class PcsCaseService {
 
         pcsCaseRepository.save(pcsCaseEntity);
     }
-
+    
     public void patchCaseFlags(long caseReference, PCSCase pcsCase) {
+        if (pcsCase == null) {
+            throw new IllegalArgumentException("PCSCase cannot be null");
+        }
+
+        patchCaseFlags(caseReference, pcsCase, pcsCase.getParties());
+    }
+
+    public void patchCaseFlags(long caseReference, PCSCase pcsCase, List<ListValue<Party>> parties) {
         if (pcsCase == null) {
             throw new IllegalArgumentException("PCSCase cannot be null");
         }
@@ -90,14 +99,14 @@ public class PcsCaseService {
 
         if (pcsCase.getCaseFlags() != null && pcsCase.getCaseFlags().getDetails() != null) {
             List<CaseFlagEntity> mergedFlagDetails = caseFlagService.mergeCaseFlags(pcsCase.getCaseFlags(),
-                pcsCaseEntity);
+                                                                                    pcsCaseEntity);
 
             pcsCaseEntity.getCaseFlags().clear();
             pcsCaseEntity.getCaseFlags().addAll(mergedFlagDetails);
         }
 
-        if (pcsCase.getParties() != null) {
-            caseFlagService.mergePartyFlags(pcsCase.getParties(), pcsCaseEntity.getParties());
+        if (parties != null) {
+            caseFlagService.mergePartyFlags(parties, pcsCaseEntity.getParties());
         }
     }
 
@@ -108,7 +117,7 @@ public class PcsCaseService {
         PcsCaseEntity pcsCaseEntity = loadCase(caseReference);
 
         if (pcsCase.getPartySupport() != null) {
-            UUID authenticatedUserId = securityContextService.getCurrentUserId();
+            String authenticatedUserId = securityContextService.getCurrentUserId();
             caseFlagService.mergePartySupportFlags(
                 pcsCase.getPartySupport(),
                 pcsCaseEntity.getParties(),
@@ -207,5 +216,11 @@ public class PcsCaseService {
     public void setCaseIssuedDate(long caseReference) {
         PcsCaseEntity pcsCaseEntity = loadCase(caseReference);
         claimService.setClaimIssuedDate(pcsCaseEntity.getClaims().getFirst());
+    }
+
+    public ClaimEntity retrieveClaimEntity(Long caseReference) {
+        PcsCaseEntity pcsCaseEntity = this.loadCase(caseReference);
+        // Assuming 1 claim per PcsCase
+        return pcsCaseEntity.getClaims().getFirst();
     }
 }

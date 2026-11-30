@@ -41,11 +41,11 @@ async function clearBrowserSession(page: Page, context: BrowserContext): Promise
 test.beforeEach(async ({ page, context }) => {
   initializeExecutor(page);
   await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
-  await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayloadNoDefendants });
+  await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayloadNoDefendants() });
   await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
   await clearBrowserSession(page, context);
   await dismissCookieBanner(page, 'additional');
-  await performAction('login', user.claimantSolicitor);
+  await performAction('login', user.localAuthorityOrg1Usr1);
   await dismissCookieBanner(page, 'analytics');
   const url = `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Service%20Request`;
   await performAction('navigateToUrl', url );
@@ -89,14 +89,19 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
     });
   });
 
-  test('Fee And Pay - Pay by Card', async ({ page, context }) => {
+  test('Fee And Pay - Pay by Card', async ({ page, context, browser }) => {
     await performAction('clickPayNowLink', serviceRequest.payNowLink);
     await performAction('selectPaymentByCard', {
       amountLabel: serviceRequest.amountToPayLabel,
       payByOption: serviceRequest.payByCardRadioOption,
       continueButton: serviceRequest.continueButton
     });
-    await performValidation('mainHeader', enterPaymentDetails.mainHeader);
+    const browserName = browser.browserType().name();
+    if (browserName === 'chromium') {
+      await performValidation('mainHeader', enterPaymentDetails.mainHeader);
+    } else {
+      await performValidation('mainHeader', enterPaymentDetails.cardDetailsMainHeader);
+    }
     await performAction('enterPaymentDetails', {
       cardInput: enterPaymentDetails.cardNoInputText,
       monthInput: enterPaymentDetails.monthTextInput,
@@ -128,14 +133,19 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
     });
   });
 
-  test('Fee And Pay - Cancel Payment from You Card Details Page', async ({ page, context }) => {
+  test('Fee And Pay - Cancel Payment from You Card Details Page', async ({ page, context, browser }) => {
     await performAction('clickPayNowLink', serviceRequest.payNowLink);
     await performAction('selectPaymentByCard', {
       amountLabel: serviceRequest.amountToPayLabel,
       payByOption: serviceRequest.payByCardRadioOption,
       continueButton: serviceRequest.continueButton
     });
-    await performValidation('mainHeader', enterPaymentDetails.mainHeader);
+    const browserName = browser.browserType().name();
+    if (browserName === 'chromium') {
+      await performValidation('mainHeader', enterPaymentDetails.mainHeader);
+    } else {
+      await performValidation('mainHeader', enterPaymentDetails.cardDetailsMainHeader);
+    }
     await performAction('clickButton', enterPaymentDetails.cancelPaymentButton);
     await performValidation('mainHeader', cancelPayment.mainHeader);
     await performAction('clickButton', cancelPayment.continueButton);
@@ -155,14 +165,19 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
     });
   });
 
-  test('Fee And Pay - Cancel Payment from Confirm Card Details Page', async ({ page, context }) => {
+  test('Fee And Pay - Cancel Payment from Confirm Card Details Page', async ({ page, context, browser }) => {
     await performAction('clickPayNowLink', serviceRequest.payNowLink);
     await performAction('selectPaymentByCard', {
       amountLabel: serviceRequest.amountToPayLabel,
       payByOption: serviceRequest.payByCardRadioOption,
       continueButton: serviceRequest.continueButton
     });
-    await performValidation('mainHeader', enterPaymentDetails.mainHeader);
+    const browserName = browser.browserType().name();
+    if (browserName === 'chromium') {
+      await performValidation('mainHeader', enterPaymentDetails.mainHeader);
+    } else {
+      await performValidation('mainHeader', enterPaymentDetails.cardDetailsMainHeader);
+    }
     await performAction('enterPaymentDetails', {
       cardInput: enterPaymentDetails.cardNoInputText,
       monthInput: enterPaymentDetails.monthTextInput,
@@ -211,7 +226,7 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
       confirmButton: serviceRequest.confirmPaymentButton,
     });
     await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
-    await clearBrowserSession(page, context);
+    await performAction('signOut');
     //The Refund button is enabled only when the payment is at least 6 days old.
     //Therefore, the following API is used to backdate a payment made today.
     await performAction('backDateTheCasePaymentAPI');
@@ -241,7 +256,7 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
       confirmButton: serviceRequest.confirmPaymentButton,
     });
     await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
-    await clearBrowserSession(page, context);
+    await performAction('signOut');
     //The Refund button is enabled only when the payment is at least 6 days old.
     //Therefore, the following API is used to backdate a payment made today.
     await performAction('backDateTheCasePaymentAPI');
@@ -271,7 +286,7 @@ test.describe('[Common Component Fee And Pay Refund and Remission] @release @CC 
       confirmButton: serviceRequest.confirmPaymentButton,
     });
     await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
-    await clearBrowserSession(page, context);
+    await performAction('signOut');
     //The Refund button is enabled only when the payment is at least 6 days old.
     //Therefore, the following API is used to backdate a payment made today.
     await performAction('backDateTheCasePaymentAPI');

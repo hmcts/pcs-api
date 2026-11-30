@@ -4,21 +4,29 @@ import com.github.kagkarlsson.scheduler.SchedulerClient;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.ccd.sdk.SystemEventResult;
 import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
-import uk.gov.hmcts.ccd.sdk.api.DecentralisedConfigBuilder;
-import uk.gov.hmcts.ccd.sdk.api.EventPayload;
+import uk.gov.hmcts.ccd.sdk.api.ConfigBuilder;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
-import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.event.claim.ClaimWaTaskService;
 import uk.gov.hmcts.reform.pcs.ccd.model.AccessCodeTaskData;
+import uk.gov.hmcts.reform.pcs.ccd.model.FeePaymentStatusChangeTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.service.DefendantAccessCodeService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimFormScheduler;
+import uk.gov.hmcts.reform.pcs.ccd.task.FeePaymentPaidNotificationTaskComponent;
+import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType;
 
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.Optional;
 import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
@@ -34,11 +42,12 @@ public class ClaimIssuePayment implements CCDConfig<PCSCase, State, UserRole> {
     private final PcsCaseService pcsCaseService;
     private final DefendantAccessCodeService defendantAccessCodeService;
     private final ClaimFormScheduler claimFormScheduler;
+    private final ClaimWaTaskService claimWaTaskService;
 
     @Override
-    public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
+    public void configure(ConfigBuilder<PCSCase, State, UserRole> configBuilder) {
         configBuilder
-            .decentralisedEvent(claimIssuePayment.name(), this::submit)
+            .event(claimIssuePayment.name())
             .forStates(State.PENDING_CASE_ISSUED, State.CASE_ISSUED)
             .name("Payment Confirmation")
             .showCondition(ShowConditions.NEVER_SHOW)
@@ -62,18 +71,71 @@ public class ClaimIssuePayment implements CCDConfig<PCSCase, State, UserRole> {
             .grantHistoryOnly(JUDICIAL_HISTORY_ROLES);
     }
 
-    private SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
-        PCSCase caseData = eventPayload.caseData();
-        long caseReference = eventPayload.caseReference();
-        if (caseData.getDateIssued() == null) {
-            log.info("Payment confirmed for case {} - issuing case and scheduling claim-form and "
-                     + "access-code letter generation", caseReference);
-            pcsCaseService.setCaseIssuedDate(caseReference);
-            claimFormScheduler.scheduleClaimFormGeneration(caseReference);
-            // Case issued (status -> CASE_ISSUED): generate the defendant access-code letters.
-            scheduleAccessCodeFormGeneration(caseReference);
+    public SystemEventResult issue(long caseReference, String currentState) {
+        if (!State.PENDING_CASE_ISSUED.name().equals(currentState) && !State.CASE_ISSUED.name().equals(currentState)) {
+            throw new IllegalStateException("Cannot confirm claim issue payment for case " + caseReference
+                                            + " in state " + currentState);
         }
-        return SubmitResponse.<State>builder().state(State.CASE_ISSUED).build();
+        if (pcsCaseService.retrieveClaimEntity(caseReference).getClaimIssuedDate() == null) {
+            issueClaim(caseReference);
+        }
+        return SystemEventResult.withStateTransition(claimIssuePayment.name(), "Payment Confirmation",
+                                                     State.CASE_ISSUED);
+    }
+
+    private void issueClaim(long caseReference) {
+        log.info("Payment confirmed for case {} - issuing case and scheduling claim-form, "
+                 + "access-code letter generation, claim-issued notification and WA tasks", caseReference);
+        pcsCaseService.setCaseIssuedDate(caseReference);
+        claimFormScheduler.scheduleClaimFormGeneration(caseReference);
+        // Case issued (status -> CASE_ISSUED): generate the defendant access-code letters.
+        scheduleAccessCodeFormGeneration(caseReference);
+        scheduleClaimIssuedNotification(caseReference);
+        claimWaTaskService.createTasksForIssuedClaim(caseReference);
+    }
+
+    private void scheduleClaimIssuedNotification(long caseReference) {
+        Optional<Integer> feePaymentId = findClaimIssueFeePaymentId(caseReference);
+        if (feePaymentId.isEmpty()) {
+            log.warn(
+                "No CLAIM fee payment found for case {}; skipping claim-issued email scheduling",
+                caseReference
+            );
+            return;
+        }
+
+        String taskId = UUID.randomUUID().toString();
+        log.info(
+            "Scheduling fee payment paid notification for: {}, with task id: {}",
+            feePaymentId.get(),
+            taskId
+        );
+
+        schedulerClient.scheduleIfNotExists(
+            FeePaymentPaidNotificationTaskComponent.FEE_PAYMENT_PAID_TASK_DESCRIPTOR
+                .instance(taskId)
+                .data(FeePaymentStatusChangeTaskData.builder()
+                          .feePaymentId(feePaymentId.get())
+                          .build())
+                .scheduledTo(Instant.now())
+        );
+    }
+
+    private Optional<Integer> findClaimIssueFeePaymentId(long caseReference) {
+        PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
+        if (pcsCaseEntity.getClaims() == null || pcsCaseEntity.getClaims().isEmpty()) {
+            return Optional.empty();
+        }
+
+        ClaimEntity claimEntity = pcsCaseEntity.getClaims().getFirst();
+        if (claimEntity.getFeePayments() == null || claimEntity.getFeePayments().isEmpty()) {
+            return Optional.empty();
+        }
+
+        return claimEntity.getFeePayments().stream()
+            .filter(feePayment -> feePayment.getPaymentCallbackHandlerType() == PaymentCallbackHandlerType.CLAIM)
+            .max(Comparator.comparing(FeePaymentEntity::getId, Comparator.nullsLast(Integer::compareTo)))
+            .map(FeePaymentEntity::getId);
     }
 
     // One task per defendant (instance = caseRef:partyId), so each defendant generates and retries

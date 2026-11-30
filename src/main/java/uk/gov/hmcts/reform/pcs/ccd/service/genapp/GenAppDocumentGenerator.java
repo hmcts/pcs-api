@@ -43,7 +43,6 @@ import java.util.stream.Collectors;
 public class GenAppDocumentGenerator {
 
     private static final String TEMPLATE_ID = "CV-PCS-GAP-ENG-Application-Summary.docx";
-    private static final String OUTPUT_FILENAME_PREFIX = "General Application";
 
     private final PcsCaseService pcsCaseService;
     private final PartyService partyService;
@@ -89,12 +88,16 @@ public class GenAppDocumentGenerator {
 
         PartyEntity applicantParty = genAppEntity.getParty();
 
-        String documentUrl = generateSubmissionDocument(
+        String documentUrl = renderSubmissionDocument(
             caseReference,
             genAppEntity,
             applicantParty
         );
 
+        attachSubmissionDocument(caseReference, genAppEntity, documentUrl);
+    }
+
+    public void attachSubmissionDocument(long caseReference, GenAppEntity genAppEntity, String documentUrl) {
         DocumentEntity importedDocumentEntity = documentImportService.addDocumentToCase(
             caseReference,
             documentUrl,
@@ -104,18 +107,17 @@ public class GenAppDocumentGenerator {
         importedDocumentEntity.setType(DocumentType.GENERAL_APPLICATION);
         importedDocumentEntity.setGeneralApplication(genAppEntity);
         genAppEntity.setSubmissionDocument(importedDocumentEntity);
-        claimActivityLogService.logGenerationSuccess(pcsCaseService.loadCase(caseReference), applicantParty);
+        claimActivityLogService.logGenerationSuccess(pcsCaseService.loadCase(caseReference), genAppEntity.getParty());
     }
 
-    private String generateSubmissionDocument(long caseReference,
-                                              GenAppEntity genAppEntity,
-                                              PartyEntity applicantParty) {
+    public String renderSubmissionDocument(long caseReference,
+                                           GenAppEntity genAppEntity,
+                                           PartyEntity applicantParty) {
 
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         ClaimEntity mainClaim = pcsCaseEntity.getClaims().getFirst();
         UUID applicantPartyId = applicantParty.getId();
-        String outputFilename = documentNameService
-            .appendGenAppPostfix(OUTPUT_FILENAME_PREFIX, genAppEntity, mainClaim, applicantPartyId);
+        String outputFilename = documentNameService.expectedGenAppFilename(genAppEntity, mainClaim);
 
         GenAppFormPayload genAppFormPayload = createGenAppFormPayload(caseReference,
                                                                       pcsCaseEntity,
@@ -159,6 +161,7 @@ public class GenAppDocumentGenerator {
             .applicationType(genAppEntity.getType())
             .within14Days(genAppEntity.getWithin14Days())
             .whatOrderWanted(genAppEntity.getWhatOrderWanted())
+            .draftOrderWording(DraftOrderWordingHtml.forPdf(genAppEntity.getDraftOrderWording()))
             .otherPartiesAgreed(genAppEntity.getOtherPartiesAgreed())
             .withoutNotice(genAppEntity.getWithoutNotice())
             .withoutNoticeReason(genAppEntity.getWithoutNoticeReason())
@@ -206,13 +209,14 @@ public class GenAppDocumentGenerator {
         return formattedPartyAddress;
     }
 
-    private String formatAddress(AddressEntity propertyAddress) {
-        AddressUK addressUK = addressMapper.toAddressUK(propertyAddress);
+    private String formatAddress(AddressEntity addressEntity) {
+        AddressUK addressUK = addressMapper.toAddressUK(addressEntity);
         return addressFormatter.formatFullAddress(addressUK, AddressFormatter.NEWLINE_DELIMITER);
     }
 
     private Map<PartyRole, List<Party>> getPartyMap(ClaimEntity claim) {
         return claim.getClaimParties().stream()
+            .filter(claimParty -> !claimParty.getParty().isRemoved())
             .collect(Collectors.groupingBy(
                 ClaimPartyEntity::getRole,
                 Collectors.mapping(this::toParty, Collectors.toList())

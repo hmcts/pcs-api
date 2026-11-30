@@ -48,9 +48,13 @@ public class CaseFlagsView {
 
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
-
         mapBasicCaseFlagFields(pcsCase, pcsCaseEntity);
-        mapComplexPartyFlagFields(pcsCase, pcsCaseEntity);
+        mapPartiesFlagFields(pcsCase, pcsCaseEntity);
+    }
+
+    public void setDefendantsCaseFlags(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
+        Map<UUID, PartyRole> supportedPartyRoles = getSupportedPartyRoles(pcsCaseEntity);
+        setComplexFlagsToParty(pcsCase.getAllDefendants(), pcsCaseEntity, supportedPartyRoles);
     }
 
     private void mapBasicCaseFlagFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
@@ -89,14 +93,20 @@ public class CaseFlagsView {
                        caseFlagEntity.getFlagRefData().getHearingRelevant()))
                    .availableExternally(YesOrNoConverter.toYesOrNo(
                        caseFlagEntity.getFlagRefData().getAvailableExternally()))
-                   .path(getPaths(caseFlagEntity.getPaths()))
+                   .path(parsePaths(caseFlagEntity.getPaths()))
                    .build())
                 .build())
             .toList();
     }
 
-    // The limit of 2 keeps a value containing the path delimiter intact
-    private List<ListValue<String>> getPaths(String entityPaths) {
+    /**
+     * Parses the delimited {@code paths} column of a stored flag back into the CCD path list.
+     * The limit of 2 keeps a value containing the path delimiter intact.
+     */
+    public static List<ListValue<String>> parsePaths(String entityPaths) {
+        if (entityPaths == null) {
+            return List.of();
+        }
 
         return Arrays.stream(entityPaths.split(PATHS_DELIMITER))
                 .map(pathPairs -> pathPairs.split(PATH_DELIMITER, 2))
@@ -108,13 +118,19 @@ public class CaseFlagsView {
                 .toList();
     }
 
-    private void mapComplexPartyFlagFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
+    private void mapPartiesFlagFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         Map<UUID, PartyRole> supportedPartyRoles = getSupportedPartyRoles(pcsCaseEntity);
-
         pcsCase.setPartySupport(
             mapPartySupport(pcsCaseEntity, supportedPartyRoles, resolveRepresentedPartyIds(pcsCaseEntity)));
 
-        List<ListValue<Party>> partyListValues = pcsCase.getParties();
+        setComplexFlagsToParty(pcsCase.getParties(), pcsCaseEntity, supportedPartyRoles);
+    }
+
+    private void setComplexFlagsToParty(
+        List<ListValue<Party>> partyListValues,
+        PcsCaseEntity pcsCaseEntity,
+        Map<UUID, PartyRole> supportedPartyRoles
+    ) {
         if (CollectionUtils.isEmpty(partyListValues)) {
             return;
         }
@@ -133,7 +149,7 @@ public class CaseFlagsView {
             partyListValue.setId(partyEntity.getId().toString());
 
             PartyRole partyRole = supportedPartyRoles.get(partyEntity.getId());
-            if (partyRole == null) {
+            if (partyRole == null || partyRole.equals(PartyRole.CLAIMANT)) {
                 continue;
             }
 
@@ -178,7 +194,7 @@ public class CaseFlagsView {
     }
 
     private Set<UUID> resolveRepresentedPartyIds(PcsCaseEntity pcsCaseEntity) {
-        UUID authenticatedUserId = authenticatedUserIdOrNoneRepresented();
+        String authenticatedUserId = authenticatedUserIdOrNoneRepresented();
         if (authenticatedUserId == null) {
             return Set.of();
         }
@@ -187,7 +203,7 @@ public class CaseFlagsView {
                                                                        authenticatedUserId);
     }
 
-    private UUID authenticatedUserIdOrNoneRepresented() {
+    private String authenticatedUserIdOrNoneRepresented() {
         try {
             return securityContextService.getCurrentUserId();
         } catch (SecurityContextException ex) {

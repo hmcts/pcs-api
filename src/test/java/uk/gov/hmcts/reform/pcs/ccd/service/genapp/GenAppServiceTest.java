@@ -10,11 +10,15 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -32,19 +36,25 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.AgreementDefendantLegalRep;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.AgreementClaimantLegalRep;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.event.genapp.GenAppWaTaskService;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.GenAppRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.ImmediateSystemEventExecutor;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentIdExtractor;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentNameService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentTypeMapper;
 import uk.gov.hmcts.reform.pcs.exception.GenAppException;
 import uk.gov.hmcts.reform.pcs.exception.GenAppNotFoundException;
+import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -70,12 +80,20 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState.GEN_APP_ISSUED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState.PENDING_GEN_APP_ISSUED;
 
 @ExtendWith(MockitoExtension.class)
 class GenAppServiceTest {
+
+    private static final TransactionTemplate NO_TRANSACTION = new TransactionTemplate() {
+        @Override
+        public <T> T execute(TransactionCallback<T> action) {
+            return action.doInTransaction(null);
+        }
+    };
 
     private static final LocalDateTime TEST_UTC_DATE_TIME = LocalDate.of(2025, 8, 27)
         .atTime(12, 51, 19);
@@ -90,6 +108,16 @@ class GenAppServiceTest {
     private DocumentRepository documentRepository;
     @Mock
     private ClaimActivityLogService claimActivityLogService;
+    @Mock
+    private DocumentIdExtractor documentIdExtractor;
+    @Mock
+    private GenAppDocumentGenerator genAppDocumentGenerator;
+    @Mock
+    private DocumentImportService documentImportService;
+    @Mock
+    private NotificationService notificationService;
+    @Mock
+    private GenAppWaTaskService genAppWaTaskService;
     @Mock(strictness = LENIENT)
     private Clock utcClock;
     @Mock(strictness = LENIENT)
@@ -113,7 +141,11 @@ class GenAppServiceTest {
         when(pcsCaseEntity.getClaims()).thenReturn(List.of(mainClaim));
 
         underTest = new GenAppService(genAppRepository, documentNameService, documentTypeMapper,
-                                      documentRepository, claimActivityLogService, utcClock
+                                      documentRepository, claimActivityLogService, documentIdExtractor,
+                                      genAppDocumentGenerator,
+                                      notificationService, genAppWaTaskService,
+                                      new ImmediateSystemEventExecutor(), NO_TRANSACTION,
+                                      documentImportService, utcClock
         );
     }
 
@@ -333,6 +365,56 @@ class GenAppServiceTest {
             assertThat(genAppEntityCaptor.getValue().getWhatOrderWanted()).isEqualTo(expectedOrder);
         }
 
+        @Test
+        void shouldSaveSanitisedDraftOrderSeparateFromTheExplanation() {
+            String explanation = "Please adjourn because the claimant has a medical appointment.";
+            String formattedList = "<ol start=\"2\" type=\"a\" data-indent=\"1\">"
+                + "<li>The hearing is adjourned.</li><li><strong>Costs reserved.</strong></li></ol>";
+            String draft = "<h2 title=\"Draft\">Draft order</h2>" + formattedList
+                + "<img src=\"https://example.com/image.png\">";
+            String expectedDraft = "<h2>Draft order</h2>" + formattedList;
+            XuiGenAppRequest request = XuiGenAppRequest.builder()
+                .whatOrderWanted(explanation)
+                .draftOrderWording(draft)
+                .agreementClaimantLegalRep(List.of(
+                    AgreementClaimantLegalRep.AGREED))
+                .build();
+
+            underTest.createGenAppEntity(request, pcsCaseEntity, applicantParty, PENDING_GEN_APP_ISSUED);
+
+            GenAppEntity saved = getSavedGenAppEntity();
+            assertThat(saved.getWhatOrderWanted()).isEqualTo(explanation);
+            assertThat(saved.getDraftOrderWording()).isEqualTo(expectedDraft);
+        }
+
+        @ParameterizedTest
+        @NullAndEmptySource
+        @ValueSource(strings = {" ", "\t\n", "<p>&nbsp;</p>", "<img alt=\"No wording\">"})
+        void shouldLeaveDraftOrderNullWhenSolicitorDoesNotSupplyWording(String draft) {
+            XuiGenAppRequest request = XuiGenAppRequest.builder()
+                .whatOrderWanted("The explanation must not become the draft order")
+                .draftOrderWording(draft)
+                .agreementClaimantLegalRep(List.of(
+                    AgreementClaimantLegalRep.AGREED))
+                .build();
+
+            underTest.createGenAppEntity(request, pcsCaseEntity, applicantParty, PENDING_GEN_APP_ISSUED);
+
+            assertThat(getSavedGenAppEntity().getDraftOrderWording()).isNull();
+        }
+
+        @Test
+        void shouldLeaveDraftOrderNullForCitizenApplication() {
+            CitizenGenAppRequest request = CitizenGenAppRequest.builder()
+                .whatOrderWanted("Please adjourn the hearing")
+                .sotAccepted(VerticalYesNo.YES)
+                .build();
+
+            underTest.createGenAppEntity(request, pcsCaseEntity, applicantParty, PENDING_GEN_APP_ISSUED);
+
+            assertThat(getSavedGenAppEntity().getDraftOrderWording()).isNull();
+        }
+
         @ParameterizedTest
         @EnumSource(VerticalYesNo.class)
         void shouldSetSupportingDocumentsFlag(VerticalYesNo hasSupportingDocuments) {
@@ -361,6 +443,8 @@ class GenAppServiceTest {
                 .url("test url")
                 .binaryUrl("test binary url")
                 .build();
+            UUID documentId = UUID.fromString("11111111-1111-1111-1111-111111111111");
+            when(documentIdExtractor.extractDocumentId("test url")).thenReturn(documentId);
 
             UUID applicantPartyId = UUID.randomUUID();
             when(applicantParty.getId()).thenReturn(applicantPartyId);
@@ -402,6 +486,7 @@ class GenAppServiceTest {
             DocumentEntity documentEntity = documentEntityListCaptor.getValue().getFirst();
             assertThat(documentEntity.getFileName()).isEqualTo(modifiedFilename);
             assertThat(documentEntity.getUrl()).isEqualTo("test url");
+            assertThat(documentEntity.getDocumentId()).isEqualTo(documentId);
             assertThat(documentEntity.getBinaryUrl()).isEqualTo("test binary url");
             assertThat(documentEntity.getType()).isEqualTo(expectedDocumentType);
             assertThat(documentEntity.getCategoryId()).isEqualTo(CaseFileCategory.APPLICATIONS.getId());
@@ -982,6 +1067,28 @@ class GenAppServiceTest {
         }
 
         @Test
+        void shouldNotPersistConsentAndNoticeAnswersForSuspendApplications() {
+            // Given
+            EnterGenAppRequest enterGenAppRequest = EnterGenAppRequest.builder()
+                .applicationTypeOption(EnterGenAppType.SUSPEND)
+                .allPartiesAgree(VerticalYesNo.NO)
+                .withoutNotice(VerticalYesNo.YES)
+                .build();
+
+            PCSCase caseData = PCSCase.builder()
+                .enterGenAppRequest(enterGenAppRequest)
+                .build();
+
+            // When
+            underTest.createGenAppEntity(caseData, pcsCaseEntity, applicantParty, GEN_APP_ISSUED);
+
+            // Then
+            GenAppEntity genAppEntity = getSavedGenAppEntity();
+            assertThat(genAppEntity.getOtherPartiesAgreed()).isNull();
+            assertThat(genAppEntity.getWithoutNotice()).isNull();
+        }
+
+        @Test
         void shouldSaveUploadedGenAppAsSubmissionDocument() {
             // Given
             UUID applicantPartyId = UUID.randomUUID();
@@ -1005,6 +1112,8 @@ class GenAppServiceTest {
                 .url("test url")
                 .binaryUrl("test binary url")
                 .build();
+            UUID documentId = UUID.fromString("22222222-2222-2222-2222-222222222222");
+            when(documentIdExtractor.extractDocumentId("test url")).thenReturn(documentId);
 
             // When
             underTest.createGenAppEntity(
@@ -1019,6 +1128,7 @@ class GenAppServiceTest {
             DocumentEntity documentEntity = documentEntityCaptor.getValue();
             assertThat(documentEntity.getFileName()).isEqualTo(renamedFilename);
             assertThat(documentEntity.getUrl()).isEqualTo("test url");
+            assertThat(documentEntity.getDocumentId()).isEqualTo(documentId);
             assertThat(documentEntity.getBinaryUrl()).isEqualTo("test binary url");
             assertThat(documentEntity.getType()).isEqualTo(DocumentType.GENERAL_APPLICATION);
             assertThat(documentEntity.getCategoryId()).isEqualTo(CaseFileCategory.APPLICATIONS.getId());
@@ -1061,6 +1171,8 @@ class GenAppServiceTest {
                                                          eq(mainClaim), eq(applicantPartyId)
             ))
                 .thenReturn(renamedFilename);
+            UUID documentId = UUID.fromString("33333333-3333-3333-3333-333333333333");
+            when(documentIdExtractor.extractDocumentId("evidence url")).thenReturn(documentId);
 
             List<DocumentEntity> savedDocumentEntities = List.of(mock(DocumentEntity.class));
             when(documentRepository.saveAll(anyList())).thenReturn(savedDocumentEntities);
@@ -1084,6 +1196,7 @@ class GenAppServiceTest {
             DocumentEntity documentEntity = documentEntityListCaptor.getValue().getFirst();
             assertThat(documentEntity.getFileName()).isEqualTo(renamedFilename);
             assertThat(documentEntity.getUrl()).isEqualTo("evidence url");
+            assertThat(documentEntity.getDocumentId()).isEqualTo(documentId);
             assertThat(documentEntity.getBinaryUrl()).isEqualTo("evidence binary url");
             assertThat(documentEntity.getType()).isNull();
             assertThat(documentEntity.getCategoryId()).isEqualTo(CaseFileCategory.UNCATEGORISED_DOCUMENTS.getId());
@@ -1108,6 +1221,87 @@ class GenAppServiceTest {
             verify(documentRepository, never()).saveAll(anyList());
         }
 
+    }
+
+    @Nested
+    @DisplayName("Generate submission document")
+    class GenerateSubmissionDocumentTests {
+
+        private static final long CASE_REFERENCE = 1234567812345678L;
+        private static final String DOCUMENT_URL = "http://dm-store/documents/genapp";
+
+        @Test
+        void shouldGenerateWhenNoSubmissionDocumentAttached() {
+            // Given
+            UUID genAppId = UUID.randomUUID();
+            GenAppEntity genAppEntity = mock(GenAppEntity.class);
+            when(genAppEntity.getSubmissionDocument()).thenReturn(null);
+            when(genAppEntity.getPcsCase()).thenReturn(pcsCaseEntity);
+            when(pcsCaseEntity.getCaseReference()).thenReturn(CASE_REFERENCE);
+            when(genAppRepository.findById(genAppId)).thenReturn(Optional.of(genAppEntity));
+            when(genAppDocumentGenerator.renderSubmissionDocument(eq(CASE_REFERENCE), eq(genAppEntity), any()))
+                .thenReturn(DOCUMENT_URL);
+
+            // When
+            underTest.generateSubmissionDocument(genAppId);
+
+            // Then
+            verify(genAppDocumentGenerator).attachSubmissionDocument(CASE_REFERENCE, genAppEntity, DOCUMENT_URL);
+            verify(notificationService).sendGenAppReceivedEmail(genAppEntity);
+            verify(genAppWaTaskService).createReviewGenAppTask(CASE_REFERENCE, genAppEntity);
+            verify(genAppWaTaskService).createTranslationTaskForGenApp(genAppEntity);
+        }
+
+        @Test
+        void shouldCreateWorkAllocationTaskOnlyAfterDocumentGenerated() {
+            // Given
+            UUID genAppId = UUID.randomUUID();
+            GenAppEntity genAppEntity = mock(GenAppEntity.class);
+            when(genAppEntity.getSubmissionDocument()).thenReturn(null);
+            when(genAppEntity.getPcsCase()).thenReturn(pcsCaseEntity);
+            when(pcsCaseEntity.getCaseReference()).thenReturn(CASE_REFERENCE);
+            when(genAppRepository.findById(genAppId)).thenReturn(Optional.of(genAppEntity));
+            when(genAppDocumentGenerator.renderSubmissionDocument(eq(CASE_REFERENCE), eq(genAppEntity), any()))
+                .thenReturn(DOCUMENT_URL);
+
+            // When
+            underTest.generateSubmissionDocument(genAppId);
+
+            // Then
+            InOrder inOrder = inOrder(genAppDocumentGenerator, genAppWaTaskService);
+            inOrder.verify(genAppDocumentGenerator)
+                .attachSubmissionDocument(CASE_REFERENCE, genAppEntity, DOCUMENT_URL);
+            inOrder.verify(genAppWaTaskService).createReviewGenAppTask(CASE_REFERENCE, genAppEntity);
+        }
+
+        @Test
+        void shouldNotGenerateWhenSubmissionDocumentAlreadyAttached() {
+            // Given
+            UUID genAppId = UUID.randomUUID();
+            GenAppEntity genAppEntity = mock(GenAppEntity.class);
+            when(genAppEntity.getSubmissionDocument()).thenReturn(mock(DocumentEntity.class));
+            when(genAppRepository.findById(genAppId)).thenReturn(Optional.of(genAppEntity));
+
+            // When
+            underTest.generateSubmissionDocument(genAppId);
+
+            // Then
+            verifyNoInteractions(genAppDocumentGenerator, notificationService, genAppWaTaskService);
+        }
+
+        @Test
+        void shouldThrowExceptionForUnknownGenAppId() {
+            // Given
+            UUID genAppId = UUID.randomUUID();
+            when(genAppRepository.findById(genAppId)).thenReturn(Optional.empty());
+
+            // When
+            Throwable throwable = catchThrowable(() -> underTest.generateSubmissionDocument(genAppId));
+
+            // Then
+            assertThat(throwable).isInstanceOf(GenAppNotFoundException.class);
+            verifyNoInteractions(genAppDocumentGenerator, notificationService, genAppWaTaskService);
+        }
     }
 
     private GenAppEntity getSavedGenAppEntity() {

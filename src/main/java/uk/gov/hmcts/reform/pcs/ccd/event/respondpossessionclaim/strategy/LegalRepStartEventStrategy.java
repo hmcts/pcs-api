@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.CaseDetailsTab;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.LegalRepPartySelectionService;
@@ -13,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.party.LegalRepForDefendantAccessValid
 import uk.gov.hmcts.reform.pcs.ccd.view.NoticeOfPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.RentArrearsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
+import uk.gov.hmcts.reform.pcs.ccd.view.builder.NoticeDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 
 import java.util.List;
@@ -29,6 +31,7 @@ public class LegalRepStartEventStrategy implements RespondPossessionClaimStartEv
     private final TenancyLicenceView tenancyLicenceView;
     private final NoticeOfPossessionView noticeOfPossessionView;
     private final RentArrearsView rentArrearsView;
+    private final NoticeDetailsBuilder noticeDetailsBuilder;
 
     @Override
     public boolean supports(List<String> roles) {
@@ -39,24 +42,25 @@ public class LegalRepStartEventStrategy implements RespondPossessionClaimStartEv
     public PCSCase loadDraft(long caseReference, PCSCase pcsCase) {
         String organisationId = organisationService.getOrganisationIdForCurrentUser();
         PcsCaseEntity caseEntity = pcsCaseService.loadCase(caseReference);
+
+        List<PartyEntity> representedDefendants =
+            legalRepForDefendantAccessValidator.validateAndGetDefendants(caseEntity, organisationId);
+        List<PartyEntity> defendantsAwaitingResponse =
+            legalRepPartySelectionService.filterDefendantsAwaitingResponse(caseReference, representedDefendants);
+
         PCSCase responseCase;
 
-        if (legalRepPartySelectionService.hasSubmittedResponseForCurrentlySelectedParty(caseReference)) {
-            List<PartyEntity> defendantPartiesLinkedAndActive = loadAndValidateDefendants(
-                caseEntity, organisationId, false);
+        if (defendantsAwaitingResponse.isEmpty()
+            || legalRepPartySelectionService.hasSubmittedResponseForCurrentlySelectedParty(caseReference)) {
             responseCase = legalRepPartySelectionService.buildSubmittedResponseCase(
-                pcsCase, defendantPartiesLinkedAndActive);
+                pcsCase, representedDefendants);
+        } else if (defendantsAwaitingResponse.size() == 1) {
+            PartyEntity defendant = defendantsAwaitingResponse.getFirst();
+            responseCase = legalRepPartySelectionService.getDraftCaseData(
+                caseReference, pcsCase, defendant, defendantsAwaitingResponse, organisationId);
         } else {
-            List<PartyEntity> defendantPartiesLinkedAndActive = loadAndValidateDefendants(
-                caseEntity, organisationId, true);
-            if (defendantPartiesLinkedAndActive.size() == 1) {
-                PartyEntity defendant = defendantPartiesLinkedAndActive.getFirst();
-                responseCase = legalRepPartySelectionService.getDraftCaseData(
-                    caseReference, pcsCase, defendant, defendantPartiesLinkedAndActive, organisationId);
-            } else {
-                responseCase = legalRepPartySelectionService.getDraft(
-                    pcsCase, defendantPartiesLinkedAndActive, caseReference, organisationId);
-            }
+            responseCase = legalRepPartySelectionService.getDraft(
+                pcsCase, defendantsAwaitingResponse, caseReference, organisationId);
         }
 
         return hydrateClaimantProvidedCaseFields(caseEntity, responseCase);
@@ -67,12 +71,15 @@ public class LegalRepStartEventStrategy implements RespondPossessionClaimStartEv
         noticeOfPossessionView.setCaseFields(pcsCase, caseEntity);
         rentArrearsView.setCaseFields(pcsCase, caseEntity);
         pcsCase.setLegislativeCountry(caseEntity.getLegislativeCountry());
-        return pcsCase;
-    }
 
-    private List<PartyEntity> loadAndValidateDefendants(
-        PcsCaseEntity caseEntity, String organisationId, boolean validate) {
-        return legalRepForDefendantAccessValidator.validateAndGetDefendants(caseEntity, organisationId, validate);
+        CaseDetailsTab existingCaseDetailsTab = pcsCase.getCaseDetailsTab();
+        CaseDetailsTab caseDetailsTab = existingCaseDetailsTab == null ? new CaseDetailsTab() : existingCaseDetailsTab;
+
+        caseDetailsTab.setNoticeDetails(noticeDetailsBuilder.buildNoticeTabDetails(pcsCase, caseEntity));
+
+        pcsCase.setCaseDetailsTab(caseDetailsTab);
+
+        return pcsCase;
     }
 
 }

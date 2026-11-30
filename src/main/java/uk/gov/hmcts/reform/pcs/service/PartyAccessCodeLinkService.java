@@ -3,7 +3,9 @@ package uk.gov.hmcts.reform.pcs.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
+import uk.gov.hmcts.ccd.sdk.SystemEventResult;
+import uk.gov.hmcts.reform.pcs.idam.IdamUserIds;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PartyAccessCodeEntity;
@@ -25,15 +27,23 @@ public class PartyAccessCodeLinkService {
     private final PcsCaseService pcsCaseService;
     private final PartyAccessCodeLinkValidator validator;
     private final CaseRoleAssignmentService caseRoleAssignmentService;
+    private final SystemEventExecutor systemEventExecutor;
 
-    @Transactional
     public void linkPartyByAccessCode(
             long caseReference,
             String accessCode,
             UserInfo userInfo
     ) {
-        UUID idamUserId = UUID.fromString(userInfo.getUid());
+        String idamUserId = IdamUserIds.normalise(userInfo.getUid());
 
+        systemEventExecutor.execute(
+            caseReference,
+            UUID.randomUUID(),
+            context -> linkParty(caseReference, accessCode, idamUserId)
+        );
+    }
+
+    private SystemEventResult linkParty(long caseReference, String accessCode, String idamUserId) {
         PcsCaseEntity caseEntity = pcsCaseService.loadCase(caseReference);
 
         PartyAccessCodeEntity pac = validator.validateAccessCode(
@@ -47,6 +57,7 @@ public class PartyAccessCodeLinkService {
             .getClaimParties().stream()
             .filter(claimParty -> claimParty.getRole() == PartyRole.DEFENDANT)
             .map(ClaimPartyEntity::getParty)
+            .filter(party -> !party.isRemoved())
             .toList();
 
         PartyEntity partyEntity = validator.validatePartyIsADefendant(defendantPartyEntities,partyId);
@@ -61,7 +72,9 @@ public class PartyAccessCodeLinkService {
 
         partyEntity.setIdamId(idamUserId);
 
-        caseRoleAssignmentService.assignRasRole(caseReference, idamUserId.toString(), UserRole.DEFENDANT);
+        caseRoleAssignmentService.assignRasRole(caseReference, idamUserId, UserRole.DEFENDANT);
+
+        return SystemEventResult.withoutStateTransition("defendantLinkedToCase", "Defendant linked to case");
     }
 
 }

@@ -15,7 +15,7 @@ test.beforeEach(async ({ page, context }) => {
   initializeExecutor(page);
   initializeCMExecutor(page);
   await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
-  await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayloadCaseFileView });
+  await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayloadCaseFileView() });
   await performAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
   await performAction('updatePaymentAPI');
   await performAction('getCaseAPI', 'Link Solicitor');
@@ -50,6 +50,7 @@ test.describe('Case management - Case Worker change case state @nightly', async 
     await performAction('errorValidationChangeCaseStatePage', changeCaseState.errorValidation);
     await performAction('changeCaseState', {
       question: changeCaseState.whichStateYouMovingCaseToQuestion, option: changeCaseState.caseStateHiddenOption,
+      submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
       nextPage: checkYourAnswersChangeState.mainHeader
     });
     await performAction('clickButton', checkYourAnswersChangeState.submitButton);

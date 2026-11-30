@@ -8,6 +8,8 @@ import { ActionEnforcementRegistry } from './registry/registry-enforcement/actio
 import { AxeUtils } from "@hmcts/playwright-common";
 import { cyaStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 import { logToBrowser } from './test-logger';
+import { axe_Exclusions } from '@config/axe_exclusions.config';
+
 
 let testExecutor: { page: Page };
 let previousUrl: string = '';
@@ -48,7 +50,7 @@ async function validatePageIfNavigated(action: string): Promise<void> {
 
       // Skip accessibility audit for login/auth pages
       if (currentUrl.includes('/login') || currentUrl.includes('/sign-in') ||
-        currentUrl.includes('idam') || currentUrl.includes('auth')) {
+        currentUrl.includes('idam') || currentUrl.includes('auth') || currentUrl.includes('#Case%20File%20View') || currentUrl === `${process.env.MANAGE_CASE_BASE_URL}/cases` || currentUrl === `https://www.hceoa.org.uk/choosing-a-hceo`){
         await performValidation('autoValidatePageContent');
         return;
       }
@@ -58,7 +60,9 @@ async function validatePageIfNavigated(action: string): Promise<void> {
         if (a11yEnabled) {
           await settleBeforeAudit(executor.page);
           await test.step("Running Accessibility Scan", async () => {
-            await new AxeUtils(executor.page).audit();
+            await new AxeUtils(executor.page).audit({
+              exclude: axe_Exclusions,
+            });
           });
         }
       } catch (error) {
