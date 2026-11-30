@@ -110,9 +110,9 @@ public record OrderStart(Order order, CaseContext caseContext, Hearing hearing, 
 
     /**
      * The general application an order decides, as the judge deciding it reads it: what was applied for,
-     * by whom, the applicant's answers, the order they asked for, and their documents. The id names its answers on
-     * the make order form. An order can suspend enforcement on conditions on an application to suspend it, and adjourn
-     * the hearing on an application to adjourn it. Listed
+     * by whom, as the id of one of the claim's parties and their name, the applicant's answers, the order they asked
+     * for, and their documents. The id names its answers on the make order form. An order can suspend enforcement on
+     * conditions on an application to suspend it, and adjourn the hearing on an application to adjourn it. Listed
      * says an issued order has listed it for a hearing, where it is still to be decided. The draft
      * order wording is the applicant's draft order as rich text (HTML), cleaned when stored, or null if they gave none;
      * whatOrderWanted is their explanation, which held the order they asked for before they could give it as a draft.
@@ -124,6 +124,7 @@ public record OrderStart(Order order, CaseContext caseContext, Hearing hearing, 
                               String reference,
                               String type,
                               String somethingElseDetails,
+                              UUID applicantPartyId,
                               String applicant,
                               LocalDate submittedOn,
                               VerticalYesNo within14Days,
@@ -136,10 +137,10 @@ public record OrderStart(Order order, CaseContext caseContext, Hearing hearing, 
     }
 
     /**
-     * An order a party's solicitor filed as the one it proposes: the party by name and role on the claim, when it was
-     * filed, and its wording as rich text (HTML), cleaned when stored.
+     * An order a party's solicitor filed as the one it proposes: the party, as the id of one of the claim's parties and
+     * their name, when it was filed, and its wording as rich text (HTML), cleaned when stored.
      */
-    public record SubmittedDraft(UUID id, String party, Instant submittedAt, String wording) {
+    public record SubmittedDraft(UUID id, UUID partyId, String party, Instant submittedAt, String wording) {
     }
 
     /** A document filed with an application; the id is the document's id in the document store. */
