@@ -22,6 +22,10 @@ import {
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { BrowserContext, Page } from '@playwright/test';
 import { logUserTestResultsAndAssert, recordUserTestFailure, UserTestResult } from '@utils/common/userTestResults.utils';
+import { languageInterpreterForFlag } from '@data/page-data-figma/page-data-common-component/languageInterpreterForFlag.page.data';
+import { reasonableAdjustmentForFlag } from '@data/page-data-figma/page-data-common-component/reasonableAdjustmentForFlag.page.data';
+import { communicatingAndUnderstandingForFlag } from '@data/page-data-figma/page-data-common-component/communicatingAndUnderstandingForFlag.page.data';
+import { signLanguageInterpreterForFlag } from '@data/page-data-figma/page-data-common-component/signLanguageInterpreterForFlag.page.data';
 
 const ACCESS_CONTROL_TEST_TIMEOUT = 30 * 60 * 1000;
 
@@ -272,7 +276,170 @@ test.describe('[Common Component Case Flags] @nightly @CC @caseFlags', async () 
     });
     await performValidation('bannerAlert', 'Case #.* has been updated with event: Manage case flags');
   });
+
+  test('Case Flags - Multiple of same language flags to an individual cannot be added', async ({ page }) => {
+    await performAction('login', { email: user.hearingCenterAdmin.email, password: process.env.IDAM_PCS_USER_PASSWORD });
+    await dismissCookieBanner(page, 'analytics');
+    await performAction('navigateToCaseSummary');
+    await performAction('select', caseSummary.nextStepEventList, caseSummary.createFlagsEvent);
+    await performAction('clickButton', caseSummary.go);
+    await performValidation('mainHeader', whereShouldThisFlagBeAdded.mainHeader);
+    await performAction('whereShouldThisFlagBeAdded', {
+      flagLevelQuestion: whereShouldThisFlagBeAdded.whereShouldThisFlagBeAddedQuestion,
+      flagLevelOption: `${partyNames[0].firstName} ${partyNames[0].lastName} ${whereShouldThisFlagBeAdded.respondentHiddenRadioOption}`,
+      continueButton: whereShouldThisFlagBeAdded.continueButton
+    });
+    await performValidation('mainHeader', selectFlagType.mainHeader);
+    await performAction('selectFlagType', {
+      selectFlaglabel: selectFlagType.selectFlagTypeLabel,
+      selectFlagOption: selectFlagType.languageInterpreterOption,
+      continueButton: selectFlagType.continueButton
+    });
+    await performValidation('mainHeader', languageInterpreterForFlag.mainHeader);
+    await performAction('selectLanguageForFlag', {
+      languagelabel: languageInterpreterForFlag.languageInterpreterLabel,
+      input: languageInterpreterForFlag.searchTextInput,
+      continueButton: languageInterpreterForFlag.continueButton
+    });
+    await performValidation('mainHeader', addCommentsForFlag.mainHeader);
+    await performAction('clickButton', addCommentsForFlag.continueButton);
+    await performValidation('mainHeader', confirmStatusForFlag.mainHeader);
+    await performAction('confirmStatusForFlag', {
+      statusQuestion: confirmStatusForFlag.confirmTheStatusOfTheFlagQuestion,
+      statusOption: confirmStatusForFlag.activeStatusRadioOption,
+      continueButton: confirmStatusForFlag.continueButton
+    });
+    await performValidation('mainHeader', reviewFlagDetails.mainHeader);
+    await performAction('clickButton', reviewFlagDetails.submitButton);
+    await performAction('select', caseSummary.nextStepEventList, caseSummary.createFlagsEvent);
+    await performAction('clickButton', caseSummary.go);
+    await performValidation('mainHeader', whereShouldThisFlagBeAdded.mainHeader);
+    await performAction('whereShouldThisFlagBeAdded', {
+      flagLevelQuestion: whereShouldThisFlagBeAdded.whereShouldThisFlagBeAddedQuestion,
+      flagLevelOption: `${partyNames[0].firstName} ${partyNames[0].lastName} ${whereShouldThisFlagBeAdded.respondentHiddenRadioOption}`,
+      continueButton: whereShouldThisFlagBeAdded.continueButton
+    });
+    await performValidation('mainHeader', selectFlagType.mainHeader);
+    await performAction('selectFlagType', {
+      selectFlaglabel: selectFlagType.selectFlagTypeLabel,
+      selectFlagOption: selectFlagType.languageInterpreterOption,
+      continueButton: selectFlagType.continueButton
+    });
+    await performValidation('mainHeader', languageInterpreterForFlag.mainHeader);
+    await performAction('selectLanguageForFlag', {
+      languagelabel: languageInterpreterForFlag.languageInterpreterLabel,
+      input: languageInterpreterForFlag.searchTextInput,
+      continueButton: languageInterpreterForFlag.continueButton
+    });
+    await performValidation('mainHeader', addCommentsForFlag.mainHeader);
+    await performAction('clickButton', addCommentsForFlag.continueButton);
+    await performValidation('mainHeader', confirmStatusForFlag.mainHeader);
+    await performAction('confirmStatusForFlag', {
+      statusQuestion: confirmStatusForFlag.confirmTheStatusOfTheFlagQuestion,
+      statusOption: confirmStatusForFlag.activeStatusRadioOption,
+      continueButton: confirmStatusForFlag.continueButton
+    });
+    await performValidation('mainHeader', reviewFlagDetails.mainHeader);
+    await performAction('clickButton', reviewFlagDetails.submitButton);
+    await performAction('errorVerificationForLanguageFlag', reviewFlagDetails.errorText);
+    await performAction('clickButton', reviewFlagDetails.cancelButton);
+
+    await performAction('select', caseSummary.nextStepEventList, caseSummary.createFlagsEvent);
+    await performAction('clickButton', caseSummary.go);
+    await performValidation('mainHeader', whereShouldThisFlagBeAdded.mainHeader);
+    await performAction('whereShouldThisFlagBeAdded', {
+      flagLevelQuestion: whereShouldThisFlagBeAdded.whereShouldThisFlagBeAddedQuestion,
+      flagLevelOption: `${partyNames[0].firstName} ${partyNames[0].lastName} ${whereShouldThisFlagBeAdded.respondentHiddenRadioOption}`,
+      continueButton: whereShouldThisFlagBeAdded.continueButton
+    });
+    await performValidation('mainHeader', selectFlagType.mainHeader);
+    await performAction('selectFlagType', {
+      selectFlaglabel: selectFlagType.selectFlagTypeLabel,
+      selectFlagOption: selectFlagType.reasonableAdjustmentOption,
+      continueButton: selectFlagType.continueButton
+    });
+    await performValidation('mainHeader', reasonableAdjustmentForFlag.mainHeader);
+    await performAction('selectFlagType', {
+      selectFlaglabel: reasonableAdjustmentForFlag.reasonableAdjustmentLabel,
+      selectFlagOption: reasonableAdjustmentForFlag.communicationSupportRadioOption,
+      continueButton: reasonableAdjustmentForFlag.continueButton
+    });
+    await performValidation('mainHeader', communicatingAndUnderstandingForFlag.mainHeader);
+    await performAction('selectFlagType', {
+      selectFlaglabel: communicatingAndUnderstandingForFlag.communicatingAndUnderstandingLabel,
+      selectFlagOption: communicatingAndUnderstandingForFlag.signLanguageInterpreterRadioOption,
+      continueButton: communicatingAndUnderstandingForFlag.continueButton
+    });
+    await performValidation('mainHeader', signLanguageInterpreterForFlag.mainHeader);
+    await performAction('selectLanguageForFlag', {
+      languagelabel: signLanguageInterpreterForFlag.signLanguageInterpreterLabel,
+      input: signLanguageInterpreterForFlag.searchTextInput,
+      continueButton: signLanguageInterpreterForFlag.continueButton
+    });
+    await performValidation('mainHeader', addCommentsForFlag.mainHeader);
+    await performAction('addCommentsForFlag', {
+      label: addCommentsForFlag.addCommentsLabel,
+      input: addCommentsForFlag.addCommentTextInput,
+      continueButton: addCommentsForFlag.continueButton
+    });
+    await performValidation('mainHeader', confirmStatusForFlag.mainHeader);
+    await performAction('confirmStatusForFlag', {
+      statusQuestion: confirmStatusForFlag.confirmTheStatusOfTheFlagQuestion,
+      statusOption: confirmStatusForFlag.activeStatusRadioOption,
+      continueButton: confirmStatusForFlag.continueButton
+    });
+    await performValidation('mainHeader', reviewFlagDetails.mainHeader);
+    await performAction('clickButton', reviewFlagDetails.submitButton);
+     await performAction('select', caseSummary.nextStepEventList, caseSummary.createFlagsEvent);
+    await performAction('clickButton', caseSummary.go);
+    await performValidation('mainHeader', whereShouldThisFlagBeAdded.mainHeader);
+    await performAction('whereShouldThisFlagBeAdded', {
+      flagLevelQuestion: whereShouldThisFlagBeAdded.whereShouldThisFlagBeAddedQuestion,
+      flagLevelOption: `${partyNames[0].firstName} ${partyNames[0].lastName} ${whereShouldThisFlagBeAdded.respondentHiddenRadioOption}`,
+      continueButton: whereShouldThisFlagBeAdded.continueButton
+    });
+    await performValidation('mainHeader', selectFlagType.mainHeader);
+    await performAction('selectFlagType', {
+      selectFlaglabel: selectFlagType.selectFlagTypeLabel,
+      selectFlagOption: selectFlagType.reasonableAdjustmentOption,
+      continueButton: selectFlagType.continueButton
+    });
+    await performValidation('mainHeader', reasonableAdjustmentForFlag.mainHeader);
+    await performAction('selectFlagType', {
+      selectFlaglabel: reasonableAdjustmentForFlag.reasonableAdjustmentLabel,
+      selectFlagOption: reasonableAdjustmentForFlag.communicationSupportRadioOption,
+      continueButton: reasonableAdjustmentForFlag.continueButton
+    });
+    await performValidation('mainHeader', communicatingAndUnderstandingForFlag.mainHeader);
+    await performAction('selectFlagType', {
+      selectFlaglabel: communicatingAndUnderstandingForFlag.communicatingAndUnderstandingLabel,
+      selectFlagOption: communicatingAndUnderstandingForFlag.signLanguageInterpreterRadioOption,
+      continueButton: communicatingAndUnderstandingForFlag.continueButton
+    });
+    await performValidation('mainHeader', signLanguageInterpreterForFlag.mainHeader);
+    await performAction('selectLanguageForFlag', {
+      languagelabel: signLanguageInterpreterForFlag.signLanguageInterpreterLabel,
+      input: signLanguageInterpreterForFlag.searchTextInput,
+      continueButton: signLanguageInterpreterForFlag.continueButton
+    });
+    await performValidation('mainHeader', addCommentsForFlag.mainHeader);
+    await performAction('addCommentsForFlag', {
+      label: addCommentsForFlag.addCommentsLabel,
+      input: addCommentsForFlag.addCommentTextInput,
+      continueButton: addCommentsForFlag.continueButton
+    });
+    await performValidation('mainHeader', confirmStatusForFlag.mainHeader);
+    await performAction('confirmStatusForFlag', {
+      statusQuestion: confirmStatusForFlag.confirmTheStatusOfTheFlagQuestion,
+      statusOption: confirmStatusForFlag.activeStatusRadioOption,
+      continueButton: confirmStatusForFlag.continueButton
+    });
+    await performValidation('mainHeader', reviewFlagDetails.mainHeader);
+    await performAction('clickButton', reviewFlagDetails.submitButton);
+    await performAction('errorVerificationForLanguageFlag', reviewFlagDetails.errorText);
 });
+
+})
 
 test.describe('[Common Component Case Flags - Access Management] @CC @caseFlags', async () => {
   test.describe.configure({ retries: 0 });

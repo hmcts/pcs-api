@@ -7,4 +7,5 @@ export const reviewFlagDetails = {
     submitButton: `Submit`,
     previousButton: `Previous`,
     cancelButton: `Cancel`,
+    errorText: `More than one spoken language cannot be added`,
 };

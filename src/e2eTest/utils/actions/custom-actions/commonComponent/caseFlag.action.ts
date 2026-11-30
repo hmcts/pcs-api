@@ -42,7 +42,9 @@ export class CaseFlagAction implements IAction {
       ['canManagePartyLevelFlag', () => this.canManagePartyLevelFlag(fieldName as actionRecord, page)],
       ['canViewCaseAndPartyFlag', () => this.canViewCaseAndPartyFlag(fieldName as actionData, page)],
       ['handleJudgeBookingPageForCaseFlags', () => this.handleJudgeBookingPageForCaseFlags(page)], 
-      ['handleChallengedAccess', () => this.handleChallengedAccess(fieldName as actionRecord, page)],
+      ['handleChallengedAccess', () => this.handleChallengedAccess(fieldName as actionRecord, page)], 
+      ['selectLanguageForFlag', () => this.selectLanguageForFlag(fieldName as actionRecord, page)], 
+      ['errorVerificationForLanguageFlag', () => this.canViewCaseAndPartyFlag(fieldName as actionData, page)],
     ]);
 
     const actionToPerform = actionsMap.get(action);
@@ -108,6 +110,7 @@ export class CaseFlagAction implements IAction {
       await reasonInput.fill(String(confirmOptions.inputDescription));
     }
 
+    await performAction('clickRadioButton', { question: confirmOptions.statusQuestion, option: confirmOptions.statusOption });
     await performAction('clickButton', confirmOptions.continueButton);
   }
 
@@ -334,5 +337,16 @@ export class CaseFlagAction implements IAction {
     await page.waitForURL(/challenged-access-request\/success/, { timeout: LONG_TIMEOUT });
     await performAction('clickLink', challengeData.link);
   }
-  
+
+  private async selectLanguageForFlag(Options: actionRecord, page: Page) {
+    await this.validateCaseContext();
+    const radio = page.locator(`label >> text=${Options.languagelabel}`);
+    await radio.waitFor({ state: 'visible' });await page.getByRole('combobox', { name: 'Language search box' }).fill(String(Options.input));
+    await page.keyboard.press('Tab');
+     await performAction('clickButton', Options.continueButton);
+  }
+
+  private async errorVerificationForLanguageFlag(error: actionData, page: Page) {
+    await expect(page.locator('.error-summary')).toContainText(String(error));
+  }
 }
