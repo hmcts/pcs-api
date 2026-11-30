@@ -370,9 +370,11 @@ public class SecureOrFlexibleGroundsForPossessionReasons implements CcdPageConfi
             // Other grounds
             .label("possessionReasons-otherGround-label",
                    """
-                 <h2 class="govuk-heading-l" tabindex="0">Other grounds</h2>
+                 <h2 class="govuk-heading-l" tabindex="0">
+                     Other grounds
+                 </h2>
                  <h3 class="govuk-heading-m" tabindex="0">
-                    Why are you making a claim for possession under this ground?
+                     Why are you making a claim for possession under this ground?
                  </h3>
                  """,
                    ShowConditions.fieldContains(OTHER_GROUND, AssuredAdditionalOtherGround.OTHER))
