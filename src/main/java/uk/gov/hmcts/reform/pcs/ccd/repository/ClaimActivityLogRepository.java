@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -32,5 +33,22 @@ public interface ClaimActivityLogRepository extends JpaRepository<ClaimActivityL
                                                               @Param("status") ClaimActivityStatus status,
                                                               @Param("createdAfter") LocalDateTime createdAfter);
 
-}
 
+    /**
+     * Lists a PACK_SENT row in {@code post_notification}, as the V062 backfill does for earlier rows. Does nothing
+     * if the row is already listed.
+     */
+    @Modifying
+    @Query(nativeQuery = true, value = """
+        INSERT INTO post_notification (activity_log_id, case_id, party_id, letter_type, send_letter_id, sent_at)
+        SELECT id, case_id, party_id, details ->> 'packType', (details ->> 'letterId')::uuid, created_at
+        FROM claim_activity_log
+        WHERE id = :packSentId
+          AND activity_type = 'PACK_SENT'
+          AND status = 'SUCCESS'
+          AND details ->> 'packType' IS NOT NULL
+          AND details ->> 'letterId' IS NOT NULL
+        ON CONFLICT (activity_log_id) DO NOTHING
+        """)
+    void listInPostNotification(@Param("packSentId") Integer packSentId);
+}

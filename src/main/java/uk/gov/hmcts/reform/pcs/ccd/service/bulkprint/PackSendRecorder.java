@@ -50,8 +50,9 @@ public class PackSendRecorder {
         try {
             UUID letterId = sendAction.get();
             MDC.put(MDC_LETTER_ID, String.valueOf(letterId));
-            accessCodeActivityLogService.recordPackSent(pcsCase, recipient,
+            Integer packSentId = accessCodeActivityLogService.recordPackSent(pcsCase, recipient,
                 PackDetails.sent(letterType, packDocumentRefs(pcsCase, recipient, documents), letterId));
+            listInPostNotification(packSentId);
             log.info("Pack sent - case: {}, party: {}, letterType: {}, letterId: {}, documents: {}",
                 pcsCase.getCaseReference(), recipient.getId(), letterType.getCode(), letterId,
                 documentSummary(documents));
@@ -67,6 +68,16 @@ public class PackSendRecorder {
             MDC.remove(MDC_LETTER_ID);
             MDC.remove(MDC_TERMINAL_FAILURE);
             MDC.remove(MDC_FAILURE_REASON);
+        }
+    }
+
+    // The letter has gone and its PACK_SENT row is committed. A failure here must not reach sendAndRecord's
+    // catch: that would record PACK_FAILED and the next sweep would post the letter again.
+    private void listInPostNotification(Integer packSentId) {
+        try {
+            accessCodeActivityLogService.listInPostNotification(packSentId);
+        } catch (Exception e) {
+            log.error("Pack {} was sent but could not be listed in post_notification", packSentId, e);
         }
     }
 
