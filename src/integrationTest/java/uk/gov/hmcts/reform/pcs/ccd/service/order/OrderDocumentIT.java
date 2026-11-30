@@ -126,7 +126,7 @@ class OrderDocumentIT extends OrderEventIT {
         orderDocumentService.generateAndAttach(job);
 
         verify(docAssemblyService).generateDocument(
-            issued, "CV-PCS-ORD-ENG-Order.docx", OutputType.PDF, "Order for possession");
+            issued, "CV-PCS-GOR-ENG-Order.docx", OutputType.PDF, "Order for possession");
         assertThat(documents(caseReference, caseworker))
             .extracting(Document::getUrl, Document::getFilename, Document::getCategoryId)
             .containsExactly(tuple(order.getUrl(), "Order for possession.pdf", "ordersAndNoticeOfHearings"));
