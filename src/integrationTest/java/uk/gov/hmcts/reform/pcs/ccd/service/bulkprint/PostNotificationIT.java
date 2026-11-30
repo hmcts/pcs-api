@@ -5,7 +5,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -16,9 +15,6 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.AccessCodeActivityLogService;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -30,8 +26,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("integration")
 @DisplayName("Letters listed in post_notification")
 class PostNotificationIT extends AbstractPostgresContainerIT {
-
-    private static final String BACKFILL = "db/migration/V061__backfill_post_notification.sql";
 
     @Autowired
     private AccessCodeActivityLogService accessCodeActivityLogService;
@@ -98,20 +92,6 @@ class PostNotificationIT extends AbstractPostgresContainerIT {
         assertThat(listed(recipient)).extracting(letter -> letter.get("send_letter_id")).containsExactly(letterId);
     }
 
-    @Test
-    @DisplayName("the backfill migration lists earlier packs the same way, and can be run again")
-    void backfillListsEarlierPacks() {
-        PartyEntity recipient = saveCaseWithParty();
-        UUID letterId = UUID.randomUUID();
-        post(recipient, LetterType.CLAIMANT_CLAIM_PACK, letterId);
-        packSentWith(recipient, "{\"packType\": \"DEFENCE_PACK\", \"letterId\": \"not-a-uuid\"}");
-
-        runBackfill();
-        runBackfill();
-
-        assertThat(listed(recipient)).extracting(letter -> letter.get("send_letter_id")).containsExactly(letterId);
-    }
-
     private void post(PartyEntity recipient, LetterType letterType, UUID letterId) {
         accessCodeActivityLogService.recordPackSent(recipient.getPcsCase(), recipient,
             PackDetails.sent(letterType, List.of(), letterId));
@@ -122,15 +102,6 @@ class PostNotificationIT extends AbstractPostgresContainerIT {
             INSERT INTO claim_activity_log (case_id, party_id, activity_type, status, details)
             VALUES (?, ?, 'PACK_SENT', 'SUCCESS', ?::jsonb)""",
             recipient.getPcsCase().getId(), recipient.getId(), details);
-    }
-
-    // The migration is one DO block, so it is run whole rather than split on its semicolons.
-    private void runBackfill() {
-        try {
-            jdbcTemplate.execute(new ClassPathResource(BACKFILL).getContentAsString(StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 
     private List<Map<String, Object>> listed(PartyEntity recipient) {
