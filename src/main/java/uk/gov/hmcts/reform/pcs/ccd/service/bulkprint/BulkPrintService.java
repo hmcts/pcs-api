@@ -2,20 +2,22 @@ package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
-import uk.gov.hmcts.ccd.sdk.doctoolkit.PdfResult;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.service.coverletter.CoveringLetterProvider;
 import uk.gov.hmcts.reform.pcs.ccd.service.coversheet.CoversheetProvider;
+import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
-import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.BulkPrintLetterAssembler.LetterPart;
-import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PrintReadyBlankForms.BlankForm;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
+import uk.gov.hmcts.reform.sendletter.api.SendLetterApi;
+import uk.gov.hmcts.reform.sendletter.api.model.v3.Document;
+import uk.gov.hmcts.reform.sendletter.api.model.v3.LetterV3;
 
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,34 +27,48 @@ import java.util.UUID;
  * Assembles one pack — coversheet then documents, made into a single print-ready PDF by
  * {@link BulkPrintLetterAssembler} — into a Send Letter letter and posts it. Recording the outcome is the caller's job.
  * Defendant claim packs also append the static blank defence and counterclaim forms after the case documents.
- * The Welsh pack appends each Welsh form after its English one. Stored documents are streamed from CDAM and the
- * letter is streamed to Send Letter, so a pack is not held in memory.
+ * The Welsh pack appends each Welsh form after its English one.
  */
 @Service
 public class BulkPrintService {
 
+    private static final int SINGLE_COPY = 1;
     private static final String RECIPIENTS = "recipients";
     private static final String CASE_REFERENCE = "caseReference";
+    private static final String APPLICATION_PDF = "application/pdf";
+    private static final String BLANK_RESPONSE_FORM_NAME = "ONC-002R-defence-form.pdf";
+    private static final String BLANK_RESPONSE_FORM_WELSH_NAME = "ONC-002RW-defence-form-welsh.pdf";
+    private static final String BLANK_COUNTERCLAIM_FORM_NAME = "ONC-003-counterclaim.pdf";
+    private static final String BLANK_COUNTERCLAIM_FORM_WELSH_NAME = "ONC-003-counterclaim-welsh.pdf";
 
     private final CoversheetProvider coversheetProvider;
     private final CoveringLetterProvider coveringLetterProvider;
+    private final LetterDocumentFetcher letterDocumentFetcher;
     private final BulkPrintLetterAssembler letterAssembler;
-    private final SendLetterUploader sendLetterUploader;
+    private final SendLetterApi sendLetterApi;
+    private final AuthTokenGenerator authTokenGenerator;
     private final CaseReferenceFormatter caseReferenceFormatter;
     private final FeatureToggleService featureToggleService;
+    private final BlankClaimPackFormsProvider blankClaimPackFormsProvider;
 
     public BulkPrintService(CoversheetProvider coversheetProvider,
                             CoveringLetterProvider coveringLetterProvider,
+                            LetterDocumentFetcher letterDocumentFetcher,
                             BulkPrintLetterAssembler letterAssembler,
-                            SendLetterUploader sendLetterUploader,
+                            SendLetterApi sendLetterApi,
+                            AuthTokenGenerator authTokenGenerator,
                             CaseReferenceFormatter caseReferenceFormatter,
-                            FeatureToggleService featureToggleService) {
+                            FeatureToggleService featureToggleService,
+                            BlankClaimPackFormsProvider blankClaimPackFormsProvider) {
         this.coversheetProvider = coversheetProvider;
         this.coveringLetterProvider = coveringLetterProvider;
+        this.letterDocumentFetcher = letterDocumentFetcher;
         this.letterAssembler = letterAssembler;
-        this.sendLetterUploader = sendLetterUploader;
+        this.sendLetterApi = sendLetterApi;
+        this.authTokenGenerator = authTokenGenerator;
         this.caseReferenceFormatter = caseReferenceFormatter;
         this.featureToggleService = featureToggleService;
+        this.blankClaimPackFormsProvider = blankClaimPackFormsProvider;
     }
 
     public UUID sendPack(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
@@ -60,31 +76,48 @@ public class BulkPrintService {
         requirePostalAddress(address, recipient);
         String caseReference = caseReferenceFormatter.formatCaseReferenceWithDashes(pcsCase.getCaseReference());
         final byte[] coversheet = coversheetProvider.render(recipientName, address, caseReference);
-        List<LetterPart> parts = new ArrayList<>();
+        List<BulkPrintLetterAssembler.LetterDocument> letterDocuments = new ArrayList<>();
         if (letterType.includesCoveringLetter()
             && featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)) {
-            parts.add(new LetterPart.Generated("covering-letter.pdf",
+            letterDocuments.add(new BulkPrintLetterAssembler.LetterDocument(
+                "covering-letter.pdf", APPLICATION_PDF,
                 coveringLetterProvider.render(pcsCase, recipient, recipientName, address, caseReference)));
         }
-        documents.forEach(document -> parts.add(
-            new LetterPart.Stored(document.getDocumentId(), document.getFileName())));
-        addBlankForms(parts, letterType);
-        try (PdfResult letter = letterAssembler.assemble(
-            letterType.getCode() + " " + caseReference, coversheet, parts)) {
-            return sendLetterUploader.send(letterType.getCode(), letter.file(),
-                additionalData(caseReference, recipientName, address));
-        }
+        documents.forEach(document -> letterDocuments.add(new BulkPrintLetterAssembler.LetterDocument(
+            document.getFileName(), document.getContentType(),
+            letterDocumentFetcher.fetchBytes(document.getDocumentId()))));
+        addBlankForms(letterDocuments, letterType);
+        byte[] letterPdf = letterAssembler.assemble(
+            letterType.getCode() + " " + caseReference, coversheet, letterDocuments);
+        Document mergedLetter = new Document(Base64.getEncoder().encodeToString(letterPdf), SINGLE_COPY);
+
+        LetterV3 letter = new LetterV3(letterType.getCode(), List.of(mergedLetter),
+            additionalData(caseReference, recipientName, address));
+        return sendLetterApi.sendLetter(authTokenGenerator.generate(), letter).letterId;
     }
 
     // Blank forms always go last, however many documents come before them; each Welsh form follows its English one.
-    private static void addBlankForms(List<LetterPart> parts, LetterType letterType) {
-        List<BlankForm> forms = switch (letterType) {
-            case DEFENDANT_CLAIM_PACK -> List.of(BlankForm.DEFENCE, BlankForm.COUNTERCLAIM);
-            case DEFENDANT_CLAIM_PACK_WELSH -> List.of(BlankForm.DEFENCE, BlankForm.DEFENCE_WELSH,
-                BlankForm.COUNTERCLAIM, BlankForm.COUNTERCLAIM_WELSH);
-            default -> List.of();
-        };
-        forms.forEach(form -> parts.add(new LetterPart.Blank(form)));
+    private void addBlankForms(List<BulkPrintLetterAssembler.LetterDocument> letterDocuments, LetterType letterType) {
+        if (letterType == LetterType.DEFENDANT_CLAIM_PACK) {
+            addBlankForm(letterDocuments, BLANK_RESPONSE_FORM_NAME,
+                blankClaimPackFormsProvider.getBlankResponseForm());
+            addBlankForm(letterDocuments, BLANK_COUNTERCLAIM_FORM_NAME,
+                blankClaimPackFormsProvider.getBlankCounterclaimForm());
+        } else if (letterType == LetterType.DEFENDANT_CLAIM_PACK_WELSH) {
+            addBlankForm(letterDocuments, BLANK_RESPONSE_FORM_NAME,
+                blankClaimPackFormsProvider.getBlankResponseForm());
+            addBlankForm(letterDocuments, BLANK_RESPONSE_FORM_WELSH_NAME,
+                blankClaimPackFormsProvider.getBlankResponseFormWelsh());
+            addBlankForm(letterDocuments, BLANK_COUNTERCLAIM_FORM_NAME,
+                blankClaimPackFormsProvider.getBlankCounterclaimForm());
+            addBlankForm(letterDocuments, BLANK_COUNTERCLAIM_FORM_WELSH_NAME,
+                blankClaimPackFormsProvider.getBlankCounterclaimFormWelsh());
+        }
+    }
+
+    private void addBlankForm(List<BulkPrintLetterAssembler.LetterDocument> letterDocuments,
+                              String fileName, byte[] content) {
+        letterDocuments.add(new BulkPrintLetterAssembler.LetterDocument(fileName, APPLICATION_PDF, content));
     }
 
     private void requirePostalAddress(AddressUK address, PartyEntity recipient) {

@@ -1,9 +1,7 @@
 package uk.gov.hmcts.reform.pcs;
 
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
 import org.apache.commons.io.IOUtils;
 import org.apache.pdfbox.Loader;
@@ -34,8 +32,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.DefendantRespon
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.page.respondpossessionclaim.page.RespondToPossessionDraftSavePage;
-import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
-import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterType;
 import uk.gov.hmcts.reform.pcs.client.CcdClient;
 import uk.gov.hmcts.reform.pcs.client.TestingSupportClient;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType;
@@ -51,22 +47,14 @@ import uk.gov.hmcts.rse.ccd.lib.test.CftlibTest;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
-import static com.github.tomakehurst.wiremock.client.WireMock.matching;
-import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
-import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
-import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimType.PAYMENT_OR_COMPENSATION;
@@ -101,10 +89,6 @@ class BulkPrintPacksTest extends CftlibTest {
     @Autowired
     private ObjectMapper objectMapper;
     @Autowired
-    private WireMockServer wireMockServer;
-    @Autowired
-    private CaseReferenceFormatter caseReferenceFormatter;
-    @Autowired
     private DocumentServiceStubs documentServiceStubs;
 
     private String solicitorToken;
@@ -136,7 +120,12 @@ class BulkPrintPacksTest extends CftlibTest {
             .map(documentId -> documentServiceStubs.attachToCase(documentId, caseReference))
             .toList();
         try {
-            List<Letter> defendantLetters = waitForPacks(caseReference, DEFENDANT_CLAIM_PACK, testStart, 2);
+            testingSupportClient.executeFutureDbSchedulerTasks(BULK_PRINT_TASK_NAME, Duration.ofDays(2));
+
+            List<Letter> defendantLetters = mockSendLetterServer.getSentLetters(caseReference, DEFENDANT_CLAIM_PACK,
+                                                                                testStart,
+                                                                                2
+            );
             assertThat(defendantLetters)
                 .map(BulkPrintPacksTest::getRecipientName)
                 .containsExactlyInAnyOrder("Danny Defendant", "Delia Defendant");
@@ -240,87 +229,34 @@ class BulkPrintPacksTest extends CftlibTest {
         caseDocumentService.waitForDocumentsOfType(walesRef, DocumentType.CLAIM, testStart, 1);
         caseDocumentService.waitForDocumentsOfType(walesRef, DocumentType.DEFENDANT_ACCESS_CODE, testStart, 4);
 
-        List<Letter> letters = waitForPacks(walesRef, DEFENDANT_CLAIM_PACK_WELSH, testStart, 2);
+        testingSupportClient.executeFutureDbSchedulerTasks(BULK_PRINT_TASK_NAME, Duration.ofDays(2));
+
+        List<Letter> letters = mockSendLetterServer.getSentLetters(walesRef, DEFENDANT_CLAIM_PACK_WELSH, testStart, 2);
         assertThat(letters)
             .map(BulkPrintPacksTest::getRecipientName)
             .containsExactlyInAnyOrder("Danny Defendant", "Delia Defendant");
 
-        // Coversheet, the English and Welsh access code letters and the claim form are one page each, then the real
-        // English and Welsh blank forms; every part is padded to an even page count so it starts on a new sheet.
-        int expectedPages = 4 * 2 + evenPages("forms/ONC-002R-defence-form.pdf")
-            + evenPages("forms/ONC-002RW-defence-form-welsh.pdf") + evenPages("forms/ONC-003-counterclaim.pdf")
-            + evenPages("forms/ONC-003-counterclaim-welsh.pdf");
         for (String recipientName : List.of("Danny Defendant", "Delia Defendant")) {
             try (PDDocument pack = findPackPdf(recipientName, letters)) {
-                assertThat(pack.getNumberOfPages()).isEqualTo(expectedPages);
                 assertThat(getPageContents(pack, 0)).contains("Template: CV-PCS-LET-ENG-Coversheet.docx");
-                for (int page = 2; page < pack.getNumberOfPages(); page++) {
+                assertThat(pack.getNumberOfPages()).isGreaterThan(1);
+                for (int page = 1; page < pack.getNumberOfPages(); page++) {
                     assertConvertedPage(pack, page);
                 }
-            }
-        }
-
-        // The letters' pages are images, so the codes are read from what each letter was rendered with.
-        String walesReference = caseReferenceFormatter.formatCaseReferenceWithDashes(walesRef);
-        Map<String, String> englishCodes =
-            accessCodesRendered(walesReference, "CV-PCS-LET-ENG-Defendant-Access-Code.*");
-        assertThat(englishCodes).containsOnlyKeys("Danny Defendant", "Delia Defendant");
-        assertThat(accessCodesRendered(walesReference, "CV-PCS-LET-WEL-Defendant-Access-Code.*"))
-            .as("each defendant's Welsh letter gives the same access code as their English letter")
-            .isEqualTo(englishCodes);
-    }
-
-    /**
-     * Triggers the bulk print sweep until {@code count} packs of {@code letterType} have been sent. The trigger
-     * skips a sweep that is already running, so it is repeated rather than called once.
-     */
-    private List<Letter> waitForPacks(long reference, LetterType letterType, Instant testStart, int count) {
-        await("%d %s pack(s) sent for case %d".formatted(count, letterType, reference))
-            .atMost(Duration.ofMinutes(3))
-            .pollInterval(Duration.ofSeconds(2))
-            .ignoreExceptions()
-            .until(() -> {
-                testingSupportClient.executeFutureDbSchedulerTasks(BULK_PRINT_TASK_NAME, Duration.ofDays(2));
-                return mockSendLetterServer.countSentLetters(reference, letterType, testStart) >= count;
-            });
-        return mockSendLetterServer.getSentLetters(reference, letterType, testStart, count);
-    }
-
-    /**
-     * The access code each defendant's letter from {@code templatePattern} was rendered with, by defendant.
-     */
-    private Map<String, String> accessCodesRendered(String caseReferenceWithDashes, String templatePattern) {
-        return wireMockServer.findAll(
-                postRequestedFor(urlPathEqualTo("/api/render"))
-                    .withRequestBody(matchingJsonPath("$.templateName", matching(templatePattern)))
-                    .withRequestBody(matchingJsonPath("$.data.caseReference", equalTo(caseReferenceWithDashes))))
-            .stream()
-            .map(request -> readJson(request.getBodyAsString()).path("data"))
-            .collect(Collectors.toMap(data -> data.path("defendantName").asText(),
-                                      data -> data.path("accessCode").asText(), (first, second) -> second));
-    }
-
-    private JsonNode readJson(String json) {
-        try {
-            return objectMapper.readTree(json);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    /** A blank form's page count once padded to start the next part on a new sheet. */
-    private static int evenPages(String resource) throws IOException {
-        try (InputStream form = BulkPrintPacksTest.class.getClassLoader().getResourceAsStream(resource)) {
-            assertThat(form).as(resource).isNotNull();
-            try (PDDocument document = Loader.loadPDF(form.readAllBytes())) {
-                int pages = document.getNumberOfPages();
-                return pages + pages % 2;
             }
         }
     }
 
     private List<Letter> waitForDefencePacks(Instant testStart, int minLetterCount) {
-        return waitForPacks(caseReference, DEFENCE_PACK, testStart, minLetterCount);
+        await("Defence packs available for case " + caseReference)
+            .atMost(Duration.ofSeconds(90))
+            .pollInterval(Duration.ofSeconds(2))
+            .ignoreExceptions()
+            .until(() -> {
+                testingSupportClient.executeFutureDbSchedulerTasks(BULK_PRINT_TASK_NAME, Duration.ofDays(2));
+                return mockSendLetterServer.countSentLetters(caseReference, DEFENCE_PACK, testStart) >= minLetterCount;
+            });
+        return mockSendLetterServer.getSentLetters(caseReference, DEFENCE_PACK, testStart, minLetterCount);
     }
 
     private void submitDefendantResponse(String emailAddress, CounterClaim counterClaim, String defendantToken) {

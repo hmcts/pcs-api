@@ -3,7 +3,6 @@ package uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog;
 import feign.FeignException;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.BulkPrintMergeException;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.MissingPostalAddressException;
-import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.SendLetterUnavailableException;
 import uk.gov.hmcts.reform.pcs.document.service.exception.DocAssemblyException;
 import uk.gov.hmcts.reform.pcs.document.service.exception.DocumentStoreException;
 import uk.gov.hmcts.reform.pcs.exception.DocumentDownloadException;
@@ -27,11 +26,8 @@ public final class FailureReasons {
         if (cause instanceof DocAssemblyException) {
             return FailureReason.RENDER_FAILED;
         }
-        if (cause instanceof BulkPrintMergeException mergeException) {
-            return mergeException.getReason();
-        }
-        if (cause instanceof SendLetterUnavailableException) {
-            return FailureReason.SEND_LETTER_UNAVAILABLE;
+        if (cause instanceof BulkPrintMergeException) {
+            return FailureReason.MERGE_FAILED;
         }
         if (cause instanceof DocumentDownloadException) {
             return FailureReason.DOCUMENT_FETCH_FAILED;
