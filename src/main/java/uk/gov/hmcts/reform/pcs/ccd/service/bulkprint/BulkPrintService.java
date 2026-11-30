@@ -115,6 +115,8 @@ public class BulkPrintService {
             throw new IllegalStateException("Document " + document.getId() + " has neither a store ID nor a URL");
         }
         return documentIdExtractor.extractDocumentId(document.getUrl());
+    }
+
     /**
      * The letter as built before the print-ready assembler: every part merged as it is, which only works for PDFs.
      * Used while {@link FeatureFlag#BULK_PRINT_2} is off.

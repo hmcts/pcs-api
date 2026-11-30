@@ -493,7 +493,7 @@ class BulkPrintServiceTest {
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
         byte[] coversheetBytes = "coversheet".getBytes();
         stubSend(coversheetBytes);
-        when(letterAssembler.assemble(any(), eq(coversheetBytes), any())).thenReturn("merged-pdf".getBytes());
+        when(pdfMerger.merge(any())).thenReturn("merged-pdf".getBytes());
         DocumentEntity document = DocumentEntity.builder().id(UUID.randomUUID())
             .url("http://dm-store/documents/" + UUID.randomUUID()).fileName("form.pdf")
             .contentType("application/pdf").build();
