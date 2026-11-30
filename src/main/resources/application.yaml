@@ -305,7 +305,7 @@ fees:
       applicantType: all
       amountOrVolume: 1
       keyword: SealWrit
-    cache-refresh:
+  cache-refresh:
       schedule: ${FEE_REGISTER_CACHE_REFRESH_SCHEDULE:DAILY|03:00}
   request:
     max-retries: ${FEES_AND_PAY_TASK_MAX_RETRIES:5}
