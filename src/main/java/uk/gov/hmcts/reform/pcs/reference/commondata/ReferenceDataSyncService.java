@@ -4,103 +4,111 @@ import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.pcs.reference.api.CommonDataApi;
 import uk.gov.hmcts.reform.pcs.reference.dto.ListOfValues;
 import uk.gov.hmcts.reform.pcs.reference.dto.ListOfValuesResponse;
 import uk.gov.hmcts.reform.pcs.security.IdamTokenProvider;
 
+import java.sql.Types;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
 
-@Service
+/**
+ * Copies each CRD list of values into its reference-data table. Postgres does the comparison:
+ * unchanged rows are not touched, so last_modified_date only moves when a value changed.
+ * Keys that CRD no longer returns are deactivated, never deleted, as domain tables reference them.
+ */
 @Slf4j
+@Service
 public class ReferenceDataSyncService {
 
-    private static final String ACTIVE_FLAG = "Y";
-    private static final char NON_BREAKING_SPACE = '\u00A0';
+    private static final String UPSERT = """
+        INSERT INTO public.%s AS t (key, value_en, value_cy, lov_order, parent_category, parent_key, active)
+        VALUES (?, ?, ?, ?, ?, ?, ?::public.yes_no)
+        ON CONFLICT (key) DO UPDATE
+        SET value_en = EXCLUDED.value_en,
+            value_cy = EXCLUDED.value_cy,
+            lov_order = EXCLUDED.lov_order,
+            parent_category = EXCLUDED.parent_category,
+            parent_key = EXCLUDED.parent_key,
+            active = EXCLUDED.active,
+            last_modified_date = now()
+        WHERE (t.value_en, t.value_cy, t.lov_order, t.parent_category, t.parent_key, t.active)
+              IS DISTINCT FROM
+              (EXCLUDED.value_en, EXCLUDED.value_cy, EXCLUDED.lov_order,
+               EXCLUDED.parent_category, EXCLUDED.parent_key, EXCLUDED.active)
+        """;
+
+    private static final String DEACTIVATE_MISSING = """
+        UPDATE public.%s
+        SET active = 'NO', last_modified_date = now()
+        WHERE active = 'YES' AND key <> ALL (?)
+        """;
 
     private final CommonDataApi commonDataApi;
     private final AuthTokenGenerator authTokenGenerator;
     private final IdamTokenProvider systemUpdateUserTokenProvider;
-    private final ReferenceDataRepository repository;
-    private final ReferenceDataCache cache;
+    private final JdbcTemplate jdbcTemplate;
+    private final TransactionTemplate transactionTemplate;
     private final String serviceId;
 
     public ReferenceDataSyncService(
         CommonDataApi commonDataApi,
         AuthTokenGenerator authTokenGenerator,
         @Qualifier("systemUpdateUserTokenProvider") IdamTokenProvider systemUpdateUserTokenProvider,
-        ReferenceDataRepository repository,
-        ReferenceDataCache cache,
+        JdbcTemplate jdbcTemplate,
+        TransactionTemplate transactionTemplate,
         @Value("${common-data.service-id}") String serviceId
     ) {
         this.commonDataApi = commonDataApi;
         this.authTokenGenerator = authTokenGenerator;
         this.systemUpdateUserTokenProvider = systemUpdateUserTokenProvider;
-        this.repository = repository;
-        this.cache = cache;
+        this.jdbcTemplate = jdbcTemplate;
+        this.transactionTemplate = transactionTemplate;
         this.serviceId = serviceId;
     }
 
+    /** Syncs every table; one failing table doesn't stop the others, but fails the run. */
     public void synchronise() {
-        List<String> failedCategories = new ArrayList<>();
-
+        List<String> failed = new ArrayList<>();
         for (ReferenceDataSource source : ReferenceDataSource.values()) {
             try {
                 synchronise(source);
             } catch (RuntimeException ex) {
-                log.error("Reference data synchronisation failed for category {}", source.getCategoryId(), ex);
-                failedCategories.add(source.getCategoryId());
+                log.error("Reference data sync failed for {}", source.getTableName(), ex);
+                failed.add(source.getCategoryId());
             }
         }
-
-        if (!failedCategories.isEmpty()) {
-            throw new ReferenceDataSyncException(failedCategories);
+        if (!failed.isEmpty()) {
+            throw new ReferenceDataSyncException(failed);
         }
     }
 
     private void synchronise(ReferenceDataSource source) {
-        Optional<List<ReferenceRecord>> incoming = fetch(source);
-        if (incoming.isEmpty()) {
+        Collection<ListOfValues> values = fetch(source);
+        if (values.isEmpty()) {
+            // An empty or missing list is treated as a CRD problem, not as "every key removed".
+            log.warn("No values returned for {}; {} left unchanged", source.getCategoryId(), source.getTableName());
             return;
         }
 
-        ReferenceTable current = cache.reload(source);
-        Set<ReferenceColumn> persistedColumns = current.columns().keySet();
-
-        List<ReferenceRecord> inserts = new ArrayList<>();
-        List<ReferenceRecord> updates = new ArrayList<>();
-        for (ReferenceRecord record : incoming.get()) {
-            ReferenceRecord candidate = record.restrictedTo(persistedColumns);
-            ReferenceRecord existing = current.records().get(candidate.key());
-            if (existing == null) {
-                if (candidate.active()) {
-                    inserts.add(candidate);
-                }
-            } else if (!existing.equals(candidate)) {
-                updates.add(candidate);
-            }
-        }
-
-        if (inserts.isEmpty() && updates.isEmpty()) {
-            log.info("Reference data for {} is up to date", source.getTableName());
-            return;
-        }
-
-        repository.apply(current, inserts, updates);
-        cache.reload(source);
-        log.info("Reference data for {} synchronised: {} inserted, {} updated",
-                 source.getTableName(), inserts.size(), updates.size());
+        transactionTemplate.executeWithoutResult(status -> {
+            int changed = upsert(source.getTableName(), values);
+            int deactivated = deactivateMissing(source.getTableName(), values);
+            log.info("Reference data {}: {} inserted or updated, {} deactivated",
+                     source.getTableName(), changed, deactivated);
+        });
     }
 
-    private Optional<List<ReferenceRecord>> fetch(ReferenceDataSource source) {
+    private Collection<ListOfValues> fetch(ReferenceDataSource source) {
         ListOfValuesResponse response;
         try {
             response = commonDataApi.getListOfValues(
@@ -110,65 +118,64 @@ public class ReferenceDataSyncService {
                 serviceId
             );
         } catch (FeignException.NotFound ex) {
-            log.warn("Category {} is not available for service {}", source.getCategoryId(), serviceId);
-            return Optional.empty();
+            return List.of();
+        }
+        if (response == null || response.listOfValues() == null) {
+            return List.of();
         }
 
-        if (response == null || response.listOfValues() == null || response.listOfValues().isEmpty()) {
-            log.warn("No values returned for category {}; existing data left unchanged", source.getCategoryId());
-            return Optional.empty();
-        }
-
-        return Optional.of(toRecords(source, response.listOfValues()));
-    }
-
-    private List<ReferenceRecord> toRecords(ReferenceDataSource source, List<ListOfValues> values) {
-        Map<String, ReferenceRecord> recordsByKey = new LinkedHashMap<>();
-        values.stream()
+        // CRD can return the same key more than once; keep the active entry.
+        Map<String, ListOfValues> byKey = new LinkedHashMap<>();
+        response.listOfValues().stream()
             .filter(Objects::nonNull)
-            .map(this::toRecord)
-            .forEach(record -> {
-                if (record.key() == null) {
-                    log.warn("Ignoring {} value without a key", source.getCategoryId());
-                } else {
-                    recordsByKey.merge(record.key(), record, this::preferActive);
-                }
-            });
-        return List.copyOf(recordsByKey.values());
+            .map(ReferenceDataSyncService::clean)
+            .filter(value -> value.key() != null)
+            .forEach(value -> byKey.merge(value.key(), value, (a, b) -> isActive(a) ? a : b));
+        return byKey.values();
     }
 
-    private ReferenceRecord preferActive(ReferenceRecord first, ReferenceRecord second) {
-        return !first.active() && second.active() ? second : first;
+    private int upsert(String table, Collection<ListOfValues> values) {
+        int[][] counts = jdbcTemplate.batchUpdate(UPSERT.formatted(table), values, values.size(), (ps, value) -> {
+            ps.setString(1, value.key());
+            ps.setString(2, value.valueEn());
+            ps.setString(3, value.valueCy());
+            ps.setObject(4, value.lovOrder() == null ? null : value.lovOrder().intValue(), Types.INTEGER);
+            ps.setString(5, value.parentCategory());
+            ps.setString(6, value.parentKey());
+            ps.setString(7, isActive(value) ? "YES" : "NO");
+        });
+        int total = 0;
+        for (int[] batch : counts) {
+            for (int count : batch) {
+                total += count;
+            }
+        }
+        return total;
     }
 
-    private ReferenceRecord toRecord(ListOfValues value) {
-        return new ReferenceRecord(
-            clean(value.key()),
-            clean(value.valueEn()),
-            clean(value.valueCy()),
-            value.lovOrder() == null ? null : value.lovOrder().intValue(),
-            clean(value.parentCategory()),
-            clean(value.parentKey()),
-            ACTIVE_FLAG.equalsIgnoreCase(clean(value.activeFlag()))
+    private int deactivateMissing(String table, Collection<ListOfValues> values) {
+        String[] keys = values.stream().map(ListOfValues::key).toArray(String[]::new);
+        return jdbcTemplate.update(DEACTIVATE_MISSING.formatted(table), ps ->
+            ps.setArray(1, ps.getConnection().createArrayOf("varchar", keys)));
+    }
+
+    private static boolean isActive(ListOfValues value) {
+        return "Y".equalsIgnoreCase(value.activeFlag());
+    }
+
+    // CRD values can carry leading/trailing whitespace, including non-breaking spaces.
+    private static ListOfValues clean(ListOfValues value) {
+        return new ListOfValues(
+            trim(value.key()), trim(value.valueEn()), trim(value.valueCy()), value.lovOrder(),
+            trim(value.parentCategory()), trim(value.parentKey()), trim(value.activeFlag())
         );
     }
 
-    private String clean(String value) {
+    private static String trim(String value) {
         if (value == null) {
             return null;
         }
-        int start = 0;
-        int end = value.length();
-        while (start < end && isPadding(value.charAt(start))) {
-            start++;
-        }
-        while (end > start && isPadding(value.charAt(end - 1))) {
-            end--;
-        }
-        return start == end ? null : value.substring(start, end);
-    }
-
-    private boolean isPadding(char character) {
-        return Character.isWhitespace(character) || character == NON_BREAKING_SPACE;
+        String trimmed = value.replaceAll("^[\\s\\u00A0]+|[\\s\\u00A0]+$", "");
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

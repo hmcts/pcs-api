@@ -155,8 +155,6 @@ common-data:
     request:
       max-retries: ${COMMON_DATA_SYNC_MAX_RETRIES:3}
       backoff-delay-seconds: ${COMMON_DATA_SYNC_BACKOFF_DELAY_SECONDS:60s}
-  cache:
-    refresh-interval: ${COMMON_DATA_CACHE_REFRESH_INTERVAL:PT1H}
 
 notify:
   api-url: ${NOTIFY_URL:http://localhost:8083}
