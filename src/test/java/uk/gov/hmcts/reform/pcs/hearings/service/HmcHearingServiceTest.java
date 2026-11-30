@@ -7,7 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.pcs.hearings.model.DeleteHearingRequest;
-import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingsResponse;
+import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingRequest;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.UpdateHearingRequest;
@@ -95,12 +95,12 @@ class HmcHearingServiceTest {
 
     @Test
     void shouldGetHearing() {
-        GetHearingsResponse response = new GetHearingsResponse();
+        GetHearingResponse response = new GetHearingResponse();
 
         when(hmcHearingApi.getHearing(AUTH_HEADER,
                                       SERVICE_AUTH_HEADER, DEPLOYMENT_ID, HEARING_ID, null)).thenReturn(response);
 
-        GetHearingsResponse result = hmcHearingService.getHearing(HEARING_ID);
+        GetHearingResponse result = hmcHearingService.getHearing(HEARING_ID);
 
         assertThat(result).isNotNull().isEqualTo(response);
         verify(hmcHearingApi).getHearing(AUTH_HEADER, SERVICE_AUTH_HEADER, DEPLOYMENT_ID, HEARING_ID, null);

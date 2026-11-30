@@ -6,7 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RequestBody;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.pcs.hearings.model.DeleteHearingRequest;
-import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingsResponse;
+import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingRequest;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.UpdateHearingRequest;
@@ -47,7 +47,7 @@ public class HmcHearingService {
                                            hmctsDeploymentId, id, hearingDeletePayload);
     }
 
-    public GetHearingsResponse getHearing(String id) {
+    public GetHearingResponse getHearing(String id) {
         return hmcHearingApi.getHearing(systemUpdateUserTokenProvider.getAuthToken(), authTokenGenerator.generate(),
                                         hmctsDeploymentId, id, null);
     }
