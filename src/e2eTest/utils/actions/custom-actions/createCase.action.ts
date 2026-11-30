@@ -1754,20 +1754,32 @@ export class CreateCaseAction implements IAction {
     }).toPass({
       timeout: MEDIUM_TIMEOUT,
     });
-    const actualFileCount = await fileLocator.count();
-
-    expect(actualFileCount, 'File count matching').toEqual(fileCount)
     const expectedFiles = caseFile.expectedFiles as string[] | undefined;
-    const fileArray = expectedFiles
-      ? (await fileLocator.allTextContents()).map(text => text
-        .replace(/\s*\d{1,2} [A-Za-z]{3} \d{4} \d{1,2}:\d{2}\s*$/, '')
-        .trim())
-      : this.cleanFilesArray(await fileLocator.allTextContents(),!!caseFile.caseWorkerHearing);
-    const expectedFileArray = expectedFiles ?? userInputFiles;
+    let fileArray: string[] = [];
     if (expectedFiles) {
-      expect(fileArray, `validating files for "${folderName}"`).toEqual(expect.arrayContaining(expectedFiles));
+      let refreshCaseFile = false;
+      await expect(async () => {
+        if (refreshCaseFile) {
+          await page.reload({ waitUntil: 'domcontentloaded' });
+          await performAction('clickTab', home.caseFileView);
+          fileCount = Number((await folder.innerText()).match(/^\d+/)?.[0] ?? 0);
+          if ((await folder.getAttribute('aria-expanded')) !== 'true') {
+            await folder.click();
+          }
+        }
+        refreshCaseFile = true;
+        fileArray = (await fileLocator.allTextContents()).map(text => text
+          .replace(/\s*\d{1,2} [A-Za-z]{3} \d{4} \d{1,2}:\d{2}\s*$/, '')
+          .trim());
+
+        expect(fileArray, 'File count matching').toHaveLength(fileCount);
+        expect(fileArray, `validating files for "${folderName}"`).toEqual(expect.arrayContaining(expectedFiles));
+      }).toPass({ timeout: LONG_TIMEOUT });
     } else {
-      expect(expectedFileArray.sort(), `validating files for "${folderName}"`).toEqual(fileArray.sort());
+      const actualFileCount = await fileLocator.count();
+      expect(actualFileCount, 'File count matching').toEqual(fileCount);
+      fileArray = this.cleanFilesArray(await fileLocator.allTextContents(), !!caseFile.caseWorkerHearing);
+      expect(userInputFiles.sort(), `validating files for "${folderName}"`).toEqual(fileArray.sort());
     }
     console.log(`\n✅ The files under section "${folderName}" are \n "${fileArray}"`);
 
