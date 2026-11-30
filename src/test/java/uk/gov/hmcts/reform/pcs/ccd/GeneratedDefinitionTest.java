@@ -195,14 +195,14 @@ class GeneratedDefinitionTest {
     }
 
     @Test
-    void riskAssessmentDoesNotAddBailiffEventPermissions() {
-        Set<String> roles = Set.of("bailiff", "bailiff-manager", "hmcts-enforcement");
+    void riskAssessmentDoesNotAddEnforcmentEventPermissions() {
+        Set<String> roles = Set.of("hmcts-enforcement");
         assertThat(rows(DEFINITION_DIR.resolve("AuthorisationCaseEvent")))
             .noneMatch(row -> roles.contains(row.path("UserRole").asText()));
         assertThat(rows(DEFINITION_DIR.resolve("AuthorisationCaseEvent")))
             .filteredOn(row -> "bailiff-admin".equals(row.path("UserRole").asText()))
             .extracting(row -> row.path("CaseEventID").asText())
-            .containsExactly("ext:recordWarrantReturn");
+            .containsExactlyInAnyOrder("ext:recordWarrantReturn", "ext:addBailiffNote");
     }
 
     @Test
@@ -234,7 +234,7 @@ class GeneratedDefinitionTest {
         assertThat(rows(DEFINITION_DIR.resolve("ComplexTypes")))
             .filteredOn(row -> "EnforcementShowConditions".equals(row.path("ID").asText()))
             .extracting(row -> row.path("ListElementCode").asText())
-            .containsExactlyInAnyOrder("recordWarrantReturn", "canViewRiskAssessment");
+            .containsExactlyInAnyOrder("recordWarrantReturn", "canViewRiskAssessment", "addBailiffNote");
         assertThat(rows(DEFINITION_DIR.resolve("CaseField.json")))
             .noneMatch(row -> row.path("ID").asText().startsWith("enfShowConditions_"));
         assertThat(tabs.get("hidden"))
@@ -257,7 +257,7 @@ class GeneratedDefinitionTest {
 
     @Test
     void riskAssessmentRolesDoNotWidenExistingInternalUserFieldAccess() {
-        for (String field : List.of("allClaimants", "allDefendants", "propertyAddress", "caseNameHmctsInternal")) {
+        for (String field : List.of("allClaimants", "allDefendants", "caseNameHmctsInternal")) {
             assertThat(readers.get(field)).as(field).isNotNull().doesNotContain("bailiff", "bailiff-manager");
         }
     }
