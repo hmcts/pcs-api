@@ -103,7 +103,7 @@ public class BulkPrintScheduledTask {
             int listed = claimActivityLogRepository.listPostedPacks();
             log.info("Listed {} posted packs in post_notification", listed);
         } catch (Exception e) {
-            log.error("Could not list posted packs in post_notification; the next sweep will", e);
+            log.error("Could not list posted packs in post_notification; the next sweep will: {}", e.toString());
         }
     }
 

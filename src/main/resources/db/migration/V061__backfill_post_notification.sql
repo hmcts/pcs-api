@@ -1,6 +1,8 @@
 -- Letters posted before post_notification existed. This is the statement the bulk print sweep runs after each
 -- run (ClaimActivityLogRepository.listPostedPacks), so anything this misses is listed by the next sweep. For that
--- reason a failure here is reported and passed over rather than stopping the release.
+-- reason it gives up after a minute, and a failure is reported and passed over rather than stopping the release.
+SET LOCAL statement_timeout = '60s';
+
 DO $$
 BEGIN
     INSERT INTO post_notification (activity_log_id, case_id, party_id, letter_type, send_letter_id, sent_at)
@@ -13,7 +15,7 @@ BEGIN
       AND sent.details ->> 'letterId' ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
       AND NOT EXISTS (SELECT 1 FROM post_notification listed WHERE listed.activity_log_id = sent.id)
     ON CONFLICT (activity_log_id) DO NOTHING;
-EXCEPTION WHEN OTHERS THEN
-    RAISE WARNING 'post_notification backfill skipped, the bulk print sweep will list these letters: %', SQLERRM;
+EXCEPTION WHEN query_canceled OR OTHERS THEN
+    RAISE WARNING 'post_notification backfill skipped (%), the bulk print sweep will list these letters', SQLSTATE;
 END
 $$;

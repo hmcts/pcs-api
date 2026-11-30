@@ -37,9 +37,10 @@ public interface ClaimActivityLogRepository extends JpaRepository<ClaimActivityL
 
     /**
      * Lists in {@code post_notification} every posted pack not yet there. A PACK_SENT row without a pack type or
-     * a well-formed Send Letter id is left out. The same statement as the V061 backfill.
+     * a well-formed Send Letter id is left out. The same statement as the V061 backfill. Gives up after a minute
+     * rather than hold up the next sweep.
      */
-    @Transactional
+    @Transactional(timeout = 60)
     @Modifying
     @Query(nativeQuery = true, value = """
         INSERT INTO post_notification (activity_log_id, case_id, party_id, letter_type, send_letter_id, sent_at)
