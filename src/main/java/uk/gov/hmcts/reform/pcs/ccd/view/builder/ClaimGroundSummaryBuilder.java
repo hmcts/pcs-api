@@ -424,20 +424,26 @@ public class ClaimGroundSummaryBuilder {
         }
 
         if (ground == AssuredAdditionalOtherGround.OTHER) {
-            // Secure/flexible reuses the assured "Other" enum, so the tenancy type decides which fields to read
-            if (isSecureOrFlexibleTenancy(getTenancyType(draftCaseData))) {
-                SecureOrFlexiblePossessionGrounds grounds = draftCaseData.getSecureOrFlexiblePossessionGrounds();
-                return grounds != null ? grounds.getSecureOrFlexibleOtherGroundDescription() : null;
-            } else if (draftCaseData.getClaimDueToRentArrears() == YesOrNo.YES) {
-                AssuredRentArrearsPossessionGrounds grounds = draftCaseData.getAssuredRentArrearsPossessionGrounds();
-                return grounds != null ? grounds.getAdditionalOtherGroundDescription() : null;
-            } else {
-                AssuredNoArrearsPossessionGrounds grounds = draftCaseData.getNoRentArrearsGroundsOptions();
-                return grounds != null ? grounds.getOtherGroundDescription() : null;
-            }
+            return getAdditionalOtherGroundDescription(draftCaseData);
         }
 
         return null;
+    }
+
+    private String getAdditionalOtherGroundDescription(PCSCase draftCaseData) {
+        // Secure/flexible reuses the assured "Other" enum, so the tenancy type decides which fields to read
+        if (isSecureOrFlexibleTenancy(getTenancyType(draftCaseData))) {
+            SecureOrFlexiblePossessionGrounds grounds = draftCaseData.getSecureOrFlexiblePossessionGrounds();
+            return grounds != null ? grounds.getSecureOrFlexibleOtherGroundDescription() : null;
+        }
+
+        if (draftCaseData.getClaimDueToRentArrears() == YesOrNo.YES) {
+            AssuredRentArrearsPossessionGrounds grounds = draftCaseData.getAssuredRentArrearsPossessionGrounds();
+            return grounds != null ? grounds.getAdditionalOtherGroundDescription() : null;
+        }
+
+        AssuredNoArrearsPossessionGrounds grounds = draftCaseData.getNoRentArrearsGroundsOptions();
+        return grounds != null ? grounds.getOtherGroundDescription() : null;
     }
 
     private String getDraftReason(PCSCase draftCaseData, PossessionGroundEnum ground) {
