@@ -5,10 +5,8 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderType;
-import uk.gov.hmcts.reform.pcs.ccd.entity.OrderStepEntity;
-import uk.gov.hmcts.reform.pcs.ccd.repository.OrderStepRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.SuspendedOrderService;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -20,7 +18,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.enforceTheOrder;
 public class EnforcementOrderView {
 
     private final DraftCaseDataService draftCaseDataService;
-    private final OrderStepRepository orderStepRepository;
+    private final SuspendedOrderService suspendedOrderService;
 
     public void setCaseFields(PCSCase pcsCase, long caseReference, UUID caseId, State state) {
         if (State.CASE_ISSUED == state) {
@@ -44,18 +42,9 @@ public class EnforcementOrderView {
     }
 
     /**
-     * Enforcement follows the case's most recently issued order: a suspended possession order takes the suspended
-     * journey, and any other order, or none, the not suspended one. It is worked out each time the case is read, so a
-     * draft resumed after a later order is issued follows that order.
+     * Worked out each time the case is read, so a draft resumed after a later order is issued follows that order.
      */
     private void setIsSuspendedOrder(UUID caseId, PCSCase pcsCase) {
-        boolean suspended = latestIssuedOrderType(caseId)
-            .filter(OrderType.SUSPENDED_POSSESSION::equals)
-            .isPresent();
-        pcsCase.setEnforcementIsSuspendedOrder(YesOrNo.from(suspended));
-    }
-
-    private Optional<OrderType> latestIssuedOrderType(UUID caseId) {
-        return orderStepRepository.findLatestIssuedByCaseId(caseId).map(OrderStepEntity::getOrderType);
+        pcsCase.setEnforcementIsSuspendedOrder(YesOrNo.from(suspendedOrderService.isSuspendedOrder(caseId)));
     }
 }

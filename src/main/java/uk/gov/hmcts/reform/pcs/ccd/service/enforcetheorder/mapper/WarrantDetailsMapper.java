@@ -27,7 +27,6 @@ public class WarrantDetailsMapper {
             breathingSpace(warrantEntity, warrantDetails);
             missedPayments(warrantEntity, warrantDetails);
             controlFlags(warrantEntity, warrantDetails);
-            suspendTheOrder(warrantEntity, warrantDetails);
             additionalInformation(warrantDetails, warrantEntity);
             nameAndAddressForEviction(warrantDetails, warrantEntity);
             peopleToEvict(warrantDetails, warrantEntity);
@@ -46,10 +45,6 @@ public class WarrantDetailsMapper {
             convertYesOrNoToVerticalYesNo(warrantDetails.getShowPeopleWhoWillBeEvictedPage()));
         warrantEntity.setShowPeopleYouWantToEvictPage(
             convertYesOrNoToVerticalYesNo(warrantDetails.getShowPeopleYouWantToEvictPage()));
-    }
-
-    private void suspendTheOrder(WarrantEntity warrantEntity, WarrantDetails warrantDetails) {
-        warrantEntity.setIsSuspendedOrder(warrantDetails.getIsSuspendedOrder());
     }
 
     private void breathingSpace(WarrantEntity warrantEntity, WarrantDetails warrantDetails) {

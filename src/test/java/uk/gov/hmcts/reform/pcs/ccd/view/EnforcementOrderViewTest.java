@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -13,10 +12,8 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
-import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderType;
-import uk.gov.hmcts.reform.pcs.ccd.entity.OrderStepEntity;
-import uk.gov.hmcts.reform.pcs.ccd.repository.OrderStepRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.SuspendedOrderService;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -39,7 +36,7 @@ class EnforcementOrderViewTest {
     private DraftCaseDataService draftCaseDataService;
 
     @Mock
-    private OrderStepRepository orderStepRepository;
+    private SuspendedOrderService suspendedOrderService;
 
     @InjectMocks
     private EnforcementOrderView underTest;
@@ -79,15 +76,15 @@ class EnforcementOrderViewTest {
 
         // Then
         verify(draftCaseDataService, never()).hasUnsubmittedCaseData(CASE_REFERENCE, enforceTheOrder);
-        verify(orderStepRepository, never()).findLatestIssuedByCaseId(any());
+        verify(suspendedOrderService, never()).isSuspendedOrder(any());
         assertThat(pcsCase.getEnforcementOrder()).isNull();
         assertThat(pcsCase.getEnforcementIsSuspendedOrder()).isNull();
     }
 
     @Test
-    void shouldTakeTheSuspendedJourneyWhenTheLatestIssuedOrderIsSuspended() {
+    void shouldTakeTheSuspendedJourneyWhenTheOrderIsSuspended() {
         // Given
-        stubLatestIssuedOrder(OrderType.SUSPENDED_POSSESSION);
+        when(suspendedOrderService.isSuspendedOrder(CASE_ID)).thenReturn(true);
         PCSCase pcsCase = PCSCase.builder().build();
 
         // When
@@ -97,24 +94,10 @@ class EnforcementOrderViewTest {
         assertThat(pcsCase.getEnforcementIsSuspendedOrder()).isEqualTo(YesOrNo.YES);
     }
 
-    @ParameterizedTest
-    @EnumSource(value = OrderType.class, names = "SUSPENDED_POSSESSION", mode = EnumSource.Mode.EXCLUDE)
-    void shouldTakeTheNotSuspendedJourneyWhenTheLatestIssuedOrderIsAnyOtherType(OrderType orderType) {
-        // Given
-        stubLatestIssuedOrder(orderType);
-        PCSCase pcsCase = PCSCase.builder().build();
-
-        // When
-        underTest.setCaseFields(pcsCase, CASE_REFERENCE, CASE_ID, State.CASE_ISSUED);
-
-        // Then
-        assertThat(pcsCase.getEnforcementIsSuspendedOrder()).isEqualTo(YesOrNo.NO);
-    }
-
     @Test
-    void shouldTakeTheNotSuspendedJourneyWhenNoOrderHasBeenIssued() {
+    void shouldTakeTheNotSuspendedJourneyWhenTheOrderIsNotSuspended() {
         // Given
-        when(orderStepRepository.findLatestIssuedByCaseId(CASE_ID)).thenReturn(Optional.empty());
+        when(suspendedOrderService.isSuspendedOrder(CASE_ID)).thenReturn(false);
         PCSCase pcsCase = PCSCase.builder().build();
 
         // When
@@ -134,7 +117,7 @@ class EnforcementOrderViewTest {
             .build();
         when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, enforceTheOrder))
             .thenReturn(Optional.of(draft));
-        stubLatestIssuedOrder(OrderType.SUSPENDED_POSSESSION);
+        when(suspendedOrderService.isSuspendedOrder(CASE_ID)).thenReturn(true);
         PCSCase pcsCase = PCSCase.builder().build();
 
         // When
@@ -143,11 +126,6 @@ class EnforcementOrderViewTest {
         // Then
         assertThat(pcsCase.getEnforcementOrder()).isSameAs(draft.getEnforcementOrder());
         assertThat(pcsCase.getEnforcementIsSuspendedOrder()).isEqualTo(YesOrNo.YES);
-    }
-
-    private void stubLatestIssuedOrder(OrderType orderType) {
-        OrderStepEntity step = OrderStepEntity.builder().orderType(orderType).build();
-        when(orderStepRepository.findLatestIssuedByCaseId(CASE_ID)).thenReturn(Optional.of(step));
     }
 
     private static Stream<Arguments> enforcementDraftScenarios() {
