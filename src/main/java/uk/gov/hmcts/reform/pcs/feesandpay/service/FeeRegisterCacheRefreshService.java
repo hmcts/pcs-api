@@ -43,12 +43,14 @@ public class FeeRegisterCacheRefreshService {
     }
 
     private void refreshFee(FeeType feeType) {
-        FeeLookupResponseDto lookedUp = pcsFeesClient.lookupFee(feeType);
+        saveLookup(feeType, pcsFeesClient.lookupFee(feeType));
+    }
+
+    public void saveLookup(FeeType feeType, FeeLookupResponseDto lookedUp) {
         FeeRegisterCacheEntity row = feeRegisterCacheRepository.findByFeeType(feeType.getCode())
             .orElseGet(() -> FeeRegisterCacheEntity.builder()
                 .feeType(feeType.getCode())
                 .build());
-
         row.setFeeCode(lookedUp.getCode());
         row.setDescription(lookedUp.getDescription());
         row.setFeeAmount(lookedUp.getFeeAmount());
