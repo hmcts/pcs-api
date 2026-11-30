@@ -217,6 +217,34 @@ class CitizenPossessionClaimValidatorTest {
     }
 
     @Test
+    void shouldNeedTheRentAmountAndFrequencyForARentArrearsGround() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getRentArrears().setRentAmount(null);
+        claim.getRentArrears().setRentFrequency(null);
+
+        assertThat(validate(claim)).containsExactly(
+            "REQUIRED:rentArrears.rentAmount",
+            "REQUIRED:rentArrears.rentFrequency");
+    }
+
+    @Test
+    void shouldNeedTheOtherFrequencyDetailsWhenTheRentFrequencyIsOther() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getRentArrears().setRentFrequency(RentPaymentFrequency.OTHER);
+        claim.getRentArrears().setOtherFrequencyDetails(" ");
+
+        assertThat(validate(claim)).containsExactly("REQUIRED:rentArrears.otherFrequencyDetails");
+    }
+
+    @Test
+    void shouldNeedTheRentForAWalesRentArrearsGround() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
+        claim.getRentArrears().setRentAmount(null);
+
+        assertThat(validate(claim)).contains("REQUIRED:rentArrears.rentAmount");
+    }
+
+    @Test
     void shouldNeedTheArrearsForARentArrearsGround() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getRentArrears().setCurrentArrears(null);

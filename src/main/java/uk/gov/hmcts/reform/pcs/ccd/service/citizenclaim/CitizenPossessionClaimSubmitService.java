@@ -67,6 +67,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
+import uk.gov.hmcts.reform.pcs.ccd.service.DailyRentCalculator;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
@@ -75,10 +76,12 @@ import uk.gov.hmcts.reform.pcs.feesandpay.exception.FeeNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeesAndPayTaskData;
+import uk.gov.hmcts.reform.pcs.feesandpay.service.ClaimIssueFeeRequest;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeService;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -94,7 +97,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import static uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType.CLAIM;
 
 /**
  * Maps a citizen private-landlord claim onto the claim domain the ExUI claim uses, and raises the
@@ -213,14 +215,8 @@ public class CitizenPossessionClaimSubmitService {
         } catch (FeeNotFoundException e) {
             throw new CitizenClaimPaymentUnavailableException(caseReference, e);
         }
-        FeesAndPayTaskData taskData = FeesAndPayTaskData.builder()
-            .feeDetails(feeDetails)
-            .ccdCaseNumber(String.valueOf(caseReference))
-            .caseReference(caseReference)
-            .responsiblePartyId(claimant.getId())
-            .responsiblePartyName(partyService.getPartyName(claimant))
-            .paymentCallbackHandlerType(CLAIM)
-            .build();
+        FeesAndPayTaskData taskData = ClaimIssueFeeRequest.taskData(
+            feeDetails, caseReference, claimant.getId(), partyService.getPartyName(claimant));
         try {
             // Payments has no lookup by case, so if the submit rolls back after this call succeeds the
             // service request it created is orphaned in Payments, and a retry raises a second one.
@@ -684,14 +680,22 @@ public class CitizenPossessionClaimSubmitService {
         entity.setReasonsForNoTenancyLicence(tenancy.getNoTenancyAgreementReason());
 
         CitizenClaimRentArrears rentArrears = claim.getRentArrears();
-        if (rentArrears != null && rentArrears.getRentFrequency() != null) {
-            entity.setRentAmount(rentArrears.getRentAmount());
-            entity.setRentFrequency(rentArrears.getRentFrequency());
-            if (rentArrears.getRentFrequency() == RentPaymentFrequency.OTHER) {
-                entity.setOtherRentFrequency(rentArrears.getOtherFrequencyDetails());
-            }
+        if (rentArrears != null) {
+            applyRent(entity, rentArrears);
         }
         return entity;
+    }
+
+    private static void applyRent(TenancyLicenceEntity entity, CitizenClaimRentArrears rentArrears) {
+        BigDecimal rentAmount = rentArrears.getRentAmount();
+        RentPaymentFrequency frequency = rentArrears.getRentFrequency();
+        entity.setRentAmount(rentAmount);
+        entity.setRentFrequency(frequency);
+        if (frequency == RentPaymentFrequency.OTHER) {
+            entity.setOtherRentFrequency(rentArrears.getOtherFrequencyDetails());
+        } else if (frequency != null && rentAmount != null) {
+            entity.setRentPerDay(DailyRentCalculator.calculate(rentAmount, frequency));
+        }
     }
 
     private void allocateLocation(PcsCaseEntity pcsCaseEntity) {

@@ -800,7 +800,22 @@ class CitizenPossessionClaimSubmitServiceTest {
         assertThat(tenancy.getStartDate()).isEqualTo(LocalDate.of(2023, 4, 1));
         assertThat(tenancy.getRentAmount()).isEqualByComparingTo("1250.00");
         assertThat(tenancy.getRentFrequency()).isEqualTo(RentPaymentFrequency.MONTHLY);
+        assertThat(tenancy.getRentPerDay()).isEqualByComparingTo("41.06");
         verify(pcsCaseRepository).save(pcsCaseEntity);
+    }
+
+    @Test
+    void shouldLeaveTheDailyRentUnsetWhenTheRentFrequencyIsOther() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getRentArrears().setRentFrequency(RentPaymentFrequency.OTHER);
+        claim.getRentArrears().setOtherFrequencyDetails("Every 6 weeks");
+
+        submit(claim);
+
+        TenancyLicenceEntity tenancy = pcsCaseEntity.getTenancyLicence();
+        assertThat(tenancy.getRentAmount()).isEqualByComparingTo("1250.00");
+        assertThat(tenancy.getOtherRentFrequency()).isEqualTo("Every 6 weeks");
+        assertThat(tenancy.getRentPerDay()).isNull();
     }
 
     @Test

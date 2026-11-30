@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimCircumstances;
@@ -84,7 +85,7 @@ public class CitizenPossessionClaimValidator {
         validateTenancy(claim.getTenancy(), claim.isWales(), errors);
         validateGrounds(claim, errors);
         validateNotice(claim.getNotice(), errors);
-        validateRentArrears(claim.getRentArrears(), errors);
+        validateRentArrears(claim, errors);
         validateCircumstances(claim.getCircumstances(), errors);
         validateOtherInformation(claim.getOtherInformation(), errors);
         validateSubmission(claim.getSubmission(), errors);
@@ -439,12 +440,27 @@ public class CitizenPossessionClaimValidator {
         }
     }
 
-    private static void validateRentArrears(CitizenClaimRentArrears rentArrears, List<String> errors) {
+    private static void validateRentArrears(CitizenPossessionClaim claim, List<String> errors) {
+        CitizenClaimRentArrears rentArrears = claim.getRentArrears();
+        if (claim.hasRentArrearsGround()) {
+            requireRent(rentArrears, errors);
+        }
         if (rentArrears == null) {
             return;
         }
         maxLength(errors, "rentArrears.otherFrequencyDetails", rentArrears.getOtherFrequencyDetails(), NAME_MAX);
         maxLength(errors, "rentArrears.recoverySteps", rentArrears.getRecoverySteps(), REASON_MAX);
+    }
+
+    private static void requireRent(CitizenClaimRentArrears rentArrears, List<String> errors) {
+        if (rentArrears == null || rentArrears.getRentAmount() == null) {
+            errors.add(required("rentArrears.rentAmount"));
+        }
+        if (rentArrears == null || rentArrears.getRentFrequency() == null) {
+            errors.add(required("rentArrears.rentFrequency"));
+        } else if (rentArrears.getRentFrequency() == RentPaymentFrequency.OTHER) {
+            requirePresent(errors, "rentArrears.otherFrequencyDetails", rentArrears.getOtherFrequencyDetails());
+        }
     }
 
     private static void validateCircumstances(CitizenClaimCircumstances circumstances, List<String> errors) {
