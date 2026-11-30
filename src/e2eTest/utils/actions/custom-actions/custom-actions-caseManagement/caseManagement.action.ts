@@ -1558,6 +1558,7 @@ private formatDisplayDate(entered: string): string {
   }
 
   private async decideEnforcementDecision(enfDecision: actionRecord) {
+    await this.validateCaseDetails(enfDecision.submitPayload);
     await performAction('clickRadioButton', { question: enfDecision.acceptOrRejectQn, option: enfDecision.option });   
 
     if (enfDecision.option === 'Reject') {
@@ -1575,6 +1576,7 @@ private formatDisplayDate(entered: string): string {
   private async confirmEnforcementDecision(page: Page, confirmEnf: actionRecord): Promise<void> {
     const confirm = confirmEnf.confirmData as ReturnType<typeof confirmEnforcementDecision>;
     const submitPayLoad = confirmEnf.submitPayload as Record<string, any>;
+    await this.validateCaseDetails(submitPayLoad);
     const text = `Case number #${caseInfo.fid} ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode} ${submitPayLoad.claimantName} vs ${await this.getDefendantClaimDetails(submitPayLoad)}`
     const loc = page.locator(`span:has-Text("${text}")`).filter({ visible: true }).first();
 

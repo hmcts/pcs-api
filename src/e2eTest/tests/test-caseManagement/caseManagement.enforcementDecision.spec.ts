@@ -78,6 +78,7 @@ test.describe('Case management - Case Worker Manage Enforcement @nightly', async
           reasonForRejectQn: decideEnforcement.selectReasonHiddenLabel,
           rejectOption: rejectOption,
           rejectTextInput: rejectNote,
+          submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
           nextPage: checkYourAnswersDecideEnforcement.mainHeader
         });
       });
@@ -107,6 +108,7 @@ test.describe('Case management - Case Worker Manage Enforcement @nightly', async
         await performAction(`decideEnforcementDecision`, {
           acceptOrRejectQn: decideEnforcement.acceptOrRejectQuestion,
           option: decideEnforcement.acceptRadioOption,
+          submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
           nextPage: checkYourAnswersDecideEnforcement.mainHeader
         });
       });
