@@ -74,6 +74,7 @@ public class BulkPrintScheduledTask {
             log.info("Bulk print sweep starting for {} candidate cases (lookbackHours={})",
                 caseIds.size(), lookbackHours);
             caseIds.forEach(this::sendPacksForCase);
+            listPostedPacks();
         } finally {
             MDC.remove(MDC_TASK_NAME);
         }
@@ -93,6 +94,16 @@ public class BulkPrintScheduledTask {
             send.send();
         } catch (Exception e) {
             log.error("Bulk print {} send failed for case {}; continuing", phase, caseId, e);
+        }
+    }
+
+    // After the sends, and never part of one: the letters have gone, so a failure here only delays the list.
+    private void listPostedPacks() {
+        try {
+            int listed = claimActivityLogRepository.listPostedPacks();
+            log.info("Listed {} posted packs in post_notification", listed);
+        } catch (Exception e) {
+            log.error("Could not list posted packs in post_notification; the next sweep will", e);
         }
     }
 

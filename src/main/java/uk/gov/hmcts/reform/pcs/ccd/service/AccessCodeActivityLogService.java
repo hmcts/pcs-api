@@ -59,17 +59,8 @@ public class AccessCodeActivityLogService {
      * and the send runs outside any caller transaction.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public Integer recordPackSent(PcsCaseEntity pcsCase, PartyEntity recipient, PackDetails details) {
-        return save(pcsCase, recipient, ClaimActivityType.PACK_SENT, ClaimActivityStatus.SUCCESS, details);
-    }
-
-    /**
-     * Lists a recorded pack in {@code post_notification}. Its own transaction, after the PACK_SENT row has
-     * committed, so a failure here cannot undo that row and have the letter posted again.
-     */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void listInPostNotification(Integer packSentId) {
-        claimActivityLogRepository.listInPostNotification(packSentId);
+    public void recordPackSent(PcsCaseEntity pcsCase, PartyEntity recipient, PackDetails details) {
+        save(pcsCase, recipient, ClaimActivityType.PACK_SENT, ClaimActivityStatus.SUCCESS, details);
     }
 
     /**
@@ -81,27 +72,27 @@ public class AccessCodeActivityLogService {
         save(pcsCase, recipient, ClaimActivityType.PACK_FAILED, ClaimActivityStatus.FAILURE, details);
     }
 
-    private Integer save(PcsCaseEntity pcsCase,
-                         PartyEntity party,
-                         ClaimActivityType activityType,
-                         ClaimActivityStatus status,
-                         ActivityDetails details) {
+    private void save(PcsCaseEntity pcsCase,
+                      PartyEntity party,
+                      ClaimActivityType activityType,
+                      ClaimActivityStatus status,
+                      ActivityDetails details) {
 
-        ClaimActivityLogEntity row = ClaimActivityLogEntity.builder()
-            .pcsCase(pcsCase)
-            .party(party)
-            .activityType(activityType)
-            .status(status)
-            .details(toJson(details))
-            .build();
-        claimActivityLogRepository.save(row);
+        claimActivityLogRepository.save(
+            ClaimActivityLogEntity.builder()
+                .pcsCase(pcsCase)
+                .party(party)
+                .activityType(activityType)
+                .status(status)
+                .details(toJson(details))
+                .build()
+        );
 
         log.debug("Recorded claim activity {} with status {} for case {}{}",
                   activityType,
                   status,
                   pcsCase.getId(),
                   party != null ? " and party " + party.getId() : "");
-        return row.getId();
     }
 
     private String toJson(ActivityDetails details) {

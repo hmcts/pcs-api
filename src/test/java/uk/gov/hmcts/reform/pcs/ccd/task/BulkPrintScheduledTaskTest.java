@@ -4,6 +4,7 @@ import com.github.kagkarlsson.scheduler.task.helper.RecurringTask;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -26,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -163,6 +165,23 @@ class BulkPrintScheduledTaskTest {
         verify(claimPackSender).sendClaimPacks(failingCase);
         verify(defencePackSender).sendDefencePacks(failingCase);
         verify(genAppPackSender).sendGenAppPacks(failingCase);
+    }
+
+    @Test
+    @DisplayName("Lists posted packs after the sends, and a failure listing them does not fail the sweep")
+    void shouldListPostedPacksAfterSendingWithoutFailingTheSweep() {
+        UUID caseId = UUID.randomUUID();
+        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
+        when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
+            ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseId));
+        when(claimActivityLogRepository.listPostedPacks()).thenThrow(new RuntimeException("boom"));
+
+        assertThatCode(() -> runSweep(null)).doesNotThrowAnyException();
+
+        InOrder order = inOrder(claimPackSender, defencePackSender, claimActivityLogRepository);
+        order.verify(claimPackSender).sendClaimPacks(caseId);
+        order.verify(defencePackSender).sendDefencePacks(caseId);
+        order.verify(claimActivityLogRepository).listPostedPacks();
     }
 
     private void runSweep(Integer lookbackHours) {

@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityStatus;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimActivityLogEntity;
@@ -35,20 +36,23 @@ public interface ClaimActivityLogRepository extends JpaRepository<ClaimActivityL
 
 
     /**
-     * Lists a PACK_SENT row in {@code post_notification}, as the V062 backfill does for earlier rows. Does nothing
-     * if the row is already listed.
+     * Lists in {@code post_notification} every posted pack not yet there. A PACK_SENT row without a pack type or
+     * a well-formed Send Letter id is left out. The same statement as the V061 backfill.
      */
+    @Transactional
     @Modifying
     @Query(nativeQuery = true, value = """
         INSERT INTO post_notification (activity_log_id, case_id, party_id, letter_type, send_letter_id, sent_at)
-        SELECT id, case_id, party_id, details ->> 'packType', (details ->> 'letterId')::uuid, created_at
-        FROM claim_activity_log
-        WHERE id = :packSentId
-          AND activity_type = 'PACK_SENT'
-          AND status = 'SUCCESS'
-          AND details ->> 'packType' IS NOT NULL
-          AND details ->> 'letterId' IS NOT NULL
+        SELECT sent.id, sent.case_id, sent.party_id, sent.details ->> 'packType',
+               (sent.details ->> 'letterId')::uuid, sent.created_at
+        FROM claim_activity_log sent
+        WHERE sent.activity_type = 'PACK_SENT'
+          AND sent.status = 'SUCCESS'
+          AND sent.details ->> 'packType' IS NOT NULL
+          AND sent.details ->> 'letterId'
+              ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+          AND NOT EXISTS (SELECT 1 FROM post_notification listed WHERE listed.activity_log_id = sent.id)
         ON CONFLICT (activity_log_id) DO NOTHING
         """)
-    void listInPostNotification(@Param("packSentId") Integer packSentId);
+    int listPostedPacks();
 }

@@ -7,13 +7,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.AccessCodeActivityLogService;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -26,10 +31,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DisplayName("Letters listed in post_notification")
 class PostNotificationIT extends AbstractPostgresContainerIT {
 
-    private static final String BACKFILL = "db/migration/V062__backfill_post_notification.sql";
+    private static final String BACKFILL = "db/migration/V061__backfill_post_notification.sql";
 
     @Autowired
-    private PackSendRecorder packSendRecorder;
+    private AccessCodeActivityLogService accessCodeActivityLogService;
+    @Autowired
+    private ClaimActivityLogRepository claimActivityLogRepository;
     @Autowired
     private TransactionTemplate transactionTemplate;
     @Autowired
@@ -38,14 +45,17 @@ class PostNotificationIT extends AbstractPostgresContainerIT {
     private EntityManager entityManager;
 
     @Test
-    @DisplayName("a posted pack is listed with its case, recipient, type and Send Letter id")
-    void listsAPostedPack() {
+    @DisplayName("a posted pack is listed once, with its case, recipient, type and Send Letter id")
+    void listsAPostedPackOnce() {
         PartyEntity recipient = saveCaseWithParty();
         UUID letterId = UUID.randomUUID();
-
         post(recipient, LetterType.DEFENCE_PACK, letterId);
 
-        Map<String, Object> packSent = activityRows(recipient, "PACK_SENT").getFirst();
+        claimActivityLogRepository.listPostedPacks();
+        claimActivityLogRepository.listPostedPacks();
+
+        Map<String, Object> packSent = jdbcTemplate.queryForMap(
+            "SELECT * FROM claim_activity_log WHERE party_id = ?", recipient.getId());
         assertThat(listed(recipient)).singleElement().satisfies(letter -> {
             assertThat(letter.get("activity_log_id")).isEqualTo(packSent.get("id"));
             assertThat(letter.get("case_id")).isEqualTo(recipient.getPcsCase().getId());
@@ -61,104 +71,70 @@ class PostNotificationIT extends AbstractPostgresContainerIT {
         PartyEntity first = saveCaseWithParty();
         PartyEntity second = saveParty(first.getPcsCase());
         UUID letterId = UUID.randomUUID();
-
         post(first, LetterType.DEFENDANT_CLAIM_PACK, letterId);
         post(second, LetterType.DEFENDANT_CLAIM_PACK, letterId);
+
+        claimActivityLogRepository.listPostedPacks();
 
         assertThat(listed(first)).hasSize(1);
         assertThat(listed(second)).hasSize(1);
     }
 
     @Test
-    @DisplayName("a pack Send Letter did not accept is not listed")
-    void doesNotListAFailedSend() {
+    @DisplayName("a failed send, and a row that cannot be read, are left out without stopping the rest")
+    void leavesOutWhatWasNotPostedOrCannotBeRead() {
         PartyEntity recipient = saveCaseWithParty();
+        accessCodeActivityLogService.recordPackFailed(recipient.getPcsCase(), recipient,
+            PackDetails.failed(LetterType.DEFENCE_PACK, List.of(), new IllegalStateException("Send Letter is down")));
+        packSentWith(recipient, null);
+        packSentWith(recipient, "{\"packType\": \"DEFENCE_PACK\", \"letterId\": \"not-a-uuid\"}");
+        packSentWith(recipient, "{\"letterId\": \"%s\"}".formatted(UUID.randomUUID()));
+        packSentWith(recipient, "[\"not\", \"an\", \"object\"]");
+        UUID letterId = UUID.randomUUID();
+        post(recipient, LetterType.GEN_APP_PACK, letterId);
 
-        packSendRecorder.sendAndRecord(recipient.getPcsCase(), recipient, LetterType.DEFENCE_PACK, List.of(), () -> {
-            throw new IllegalStateException("Send Letter is down");
-        });
+        claimActivityLogRepository.listPostedPacks();
 
-        assertThat(listed(recipient)).isEmpty();
-        assertThat(activityRows(recipient, "PACK_FAILED")).hasSize(1);
+        assertThat(listed(recipient)).extracting(letter -> letter.get("send_letter_id")).containsExactly(letterId);
     }
 
     @Test
-    @DisplayName("a pack that cannot be listed still counts as sent, so it is not posted again")
-    void listingFailureDoesNotMarkThePackFailed() {
-        PartyEntity recipient = saveCaseWithParty();
-
-        jdbcTemplate.execute("ALTER TABLE post_notification RENAME TO post_notification_away");
-        try {
-            post(recipient, LetterType.DEFENCE_PACK, UUID.randomUUID());
-        } finally {
-            jdbcTemplate.execute("ALTER TABLE post_notification_away RENAME TO post_notification");
-        }
-
-        assertThat(activityRows(recipient, "PACK_SENT")).hasSize(1);
-        assertThat(activityRows(recipient, "PACK_FAILED")).isEmpty();
-        assertThat(listed(recipient)).isEmpty();
-    }
-
-    @Test
-    @DisplayName("the backfill lists earlier posted packs once, and skips rows it cannot read")
+    @DisplayName("the backfill migration lists earlier packs the same way, and can be run again")
     void backfillListsEarlierPacks() {
         PartyEntity recipient = saveCaseWithParty();
         UUID letterId = UUID.randomUUID();
-        final Integer earlier = packSentBeforeTheTable(recipient,
-            "{\"packType\": \"CLAIMANT_CLAIM_PACK\", \"letterId\": \"%s\", \"documents\": []}".formatted(letterId));
-        packSentBeforeTheTable(recipient, null);
-        packSentBeforeTheTable(recipient, "{\"packType\": \"DEFENCE_PACK\", \"letterId\": \"not-a-uuid\"}");
-        packSentBeforeTheTable(recipient, "{\"letterId\": \"%s\"}".formatted(UUID.randomUUID()));
-        packSentBeforeTheTable(recipient, "[\"not\", \"an\", \"object\"]");
-        packSendRecorder.sendAndRecord(recipient.getPcsCase(), recipient, LetterType.DEFENCE_PACK, List.of(), () -> {
-            throw new IllegalStateException("Send Letter is down");
-        });
+        post(recipient, LetterType.CLAIMANT_CLAIM_PACK, letterId);
+        packSentWith(recipient, "{\"packType\": \"DEFENCE_PACK\", \"letterId\": \"not-a-uuid\"}");
 
         runBackfill();
         runBackfill();
 
-        assertThat(listed(recipient)).singleElement().satisfies(letter -> {
-            assertThat(letter.get("activity_log_id")).isEqualTo(earlier);
-            assertThat(letter.get("letter_type")).isEqualTo("CLAIMANT_CLAIM_PACK");
-            assertThat(letter.get("send_letter_id")).isEqualTo(letterId);
-        });
-    }
-
-    @Test
-    @DisplayName("the backfill leaves a pack already listed when it was posted as it is")
-    void backfillSkipsPacksAlreadyListed() {
-        PartyEntity recipient = saveCaseWithParty();
-        post(recipient, LetterType.GEN_APP_PACK, UUID.randomUUID());
-        List<Map<String, Object>> before = listed(recipient);
-
-        runBackfill();
-
-        assertThat(listed(recipient)).isEqualTo(before);
+        assertThat(listed(recipient)).extracting(letter -> letter.get("send_letter_id")).containsExactly(letterId);
     }
 
     private void post(PartyEntity recipient, LetterType letterType, UUID letterId) {
-        packSendRecorder.sendAndRecord(recipient.getPcsCase(), recipient, letterType, List.of(), () -> letterId);
+        accessCodeActivityLogService.recordPackSent(recipient.getPcsCase(), recipient,
+            PackDetails.sent(letterType, List.of(), letterId));
     }
 
-    private void runBackfill() {
-        new ResourceDatabasePopulator(new ClassPathResource(BACKFILL)).execute(jdbcTemplate.getDataSource());
-    }
-
-    private Integer packSentBeforeTheTable(PartyEntity recipient, String details) {
-        return jdbcTemplate.queryForObject("""
+    private void packSentWith(PartyEntity recipient, String details) {
+        jdbcTemplate.update("""
             INSERT INTO claim_activity_log (case_id, party_id, activity_type, status, details)
-            VALUES (?, ?, 'PACK_SENT', 'SUCCESS', ?::jsonb) RETURNING id""",
-            Integer.class, recipient.getPcsCase().getId(), recipient.getId(), details);
+            VALUES (?, ?, 'PACK_SENT', 'SUCCESS', ?::jsonb)""",
+            recipient.getPcsCase().getId(), recipient.getId(), details);
+    }
+
+    // The migration is one DO block, so it is run whole rather than split on its semicolons.
+    private void runBackfill() {
+        try {
+            jdbcTemplate.execute(new ClassPathResource(BACKFILL).getContentAsString(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private List<Map<String, Object>> listed(PartyEntity recipient) {
         return jdbcTemplate.queryForList("SELECT * FROM post_notification WHERE party_id = ?", recipient.getId());
-    }
-
-    private List<Map<String, Object>> activityRows(PartyEntity recipient, String activityType) {
-        return jdbcTemplate.queryForList(
-            "SELECT * FROM claim_activity_log WHERE party_id = ? AND activity_type = ?",
-            recipient.getId(), activityType);
     }
 
     private PartyEntity saveCaseWithParty() {
