@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.InstanceOfAssertFactories.list;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -64,12 +66,22 @@ class BulkPrintServiceTest {
     private BlankClaimPackFormsProvider blankClaimPackFormsProvider;
     @Spy
     private DocumentIdExtractor documentIdExtractor = new DocumentIdExtractor();
+    @Mock
+    private PdfMerger pdfMerger;
 
     @InjectMocks
     private BulkPrintService underTest;
 
+    @BeforeEach
+    void bulkPrint2On() {
+        // The print-ready letter is built only with bulk print 2 on; the tests that turn it off say so.
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)).thenReturn(true);
+    }
+
     @Captor
     private ArgumentCaptor<LetterV3> letterCaptor;
+    @Captor
+    private ArgumentCaptor<List<byte[]>> pdfsCaptor;
     @Captor
     private ArgumentCaptor<List<BulkPrintLetterAssembler.LetterDocument>> documentsCaptor;
 
@@ -366,7 +378,75 @@ class BulkPrintServiceTest {
             .isInstanceOf(MissingPostalAddressException.class);
 
         verifyNoInteractions(coversheetProvider, coveringLetterProvider, letterDocumentFetcher, letterAssembler,
-            sendLetterApi);
+            pdfMerger, sendLetterApi);
+    }
+
+    @Test
+    @DisplayName("With bulk print 2 off, merges the coversheet, documents and blank forms as uploaded, as before")
+    void shouldMergeAsUploadedWhenBulkPrint2IsOff() {
+        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)).thenReturn(false);
+        byte[] coversheetBytes = "coversheet".getBytes();
+        byte[] accessCodeBytes = "access-code".getBytes();
+        byte[] claimFormBytes = "claim-form".getBytes();
+        byte[] blankResponseBytes = "blank-response".getBytes();
+        byte[] blankCounterclaimBytes = "blank-counterclaim".getBytes();
+        byte[] mergedBytes = "merged-pdf".getBytes();
+        UUID accessCodeDocId = UUID.randomUUID();
+        UUID claimFormDocId = UUID.randomUUID();
+        when(authTokenGenerator.generate()).thenReturn("s2s");
+        when(caseReferenceFormatter.formatCaseReferenceWithDashes(any())).thenReturn("1234-5678-9012-3456");
+        when(coversheetProvider.render(any(), any(), any())).thenReturn(coversheetBytes);
+        when(letterDocumentFetcher.fetchBytes(accessCodeDocId)).thenReturn(accessCodeBytes);
+        when(letterDocumentFetcher.fetchBytes(claimFormDocId)).thenReturn(claimFormBytes);
+        when(blankClaimPackFormsProvider.getBlankResponseForm()).thenReturn(blankResponseBytes);
+        when(blankClaimPackFormsProvider.getBlankCounterclaimForm()).thenReturn(blankCounterclaimBytes);
+        when(pdfMerger.merge(any())).thenReturn(mergedBytes);
+        when(sendLetterApi.sendLetter(any(), any(LetterV3.class))).thenReturn(new SendLetterResponse(LETTER_ID));
+        DocumentEntity accessCode = DocumentEntity.builder().id(UUID.randomUUID()).documentId(accessCodeDocId)
+            .fileName("access-code.pdf").build();
+        DocumentEntity claimForm = DocumentEntity.builder().id(UUID.randomUUID()).documentId(claimFormDocId)
+            .fileName("claim-form.pdf").build();
+        AddressUK address = AddressUK.builder()
+            .addressLine1("2 High Street").postTown("London").postCode("W1 2BB").build();
+
+        UUID letterId = underTest.sendPack(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK, "John Doe", address,
+            List.of(accessCode, claimForm));
+
+        assertThat(letterId).isEqualTo(LETTER_ID);
+        verify(pdfMerger).merge(pdfsCaptor.capture());
+        assertThat(pdfsCaptor.getValue()).containsExactly(coversheetBytes, accessCodeBytes, claimFormBytes,
+            blankResponseBytes, blankCounterclaimBytes);
+        verifyNoInteractions(letterAssembler);
+        verify(sendLetterApi).sendLetter(eq("s2s"), letterCaptor.capture());
+        assertThat(letterCaptor.getValue().documents).singleElement()
+            .extracting(document -> document.content)
+            .isEqualTo(Base64.getEncoder().encodeToString(mergedBytes));
+    }
+
+    @Test
+    @DisplayName("With bulk print 2 off, merges the covering letter after the coversheet, as before")
+    void shouldMergeTheCoveringLetterAsUploadedWhenBulkPrint2IsOff() {
+        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)).thenReturn(false);
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
+        byte[] coversheetBytes = "coversheet".getBytes();
+        byte[] letterBytes = "covering-letter".getBytes();
+        byte[] defenceBytes = "defence".getBytes();
+        when(authTokenGenerator.generate()).thenReturn("s2s");
+        when(caseReferenceFormatter.formatCaseReferenceWithDashes(any())).thenReturn("1234-5678-9012-3456");
+        when(coversheetProvider.render(any(), any(), any())).thenReturn(coversheetBytes);
+        when(coveringLetterProvider.render(any(), any(), any(), any(), any())).thenReturn(letterBytes);
+        when(letterDocumentFetcher.fetchBytes(any())).thenReturn(defenceBytes);
+        when(pdfMerger.merge(any())).thenReturn("merged".getBytes());
+        when(sendLetterApi.sendLetter(any(), any(LetterV3.class))).thenReturn(new SendLetterResponse(LETTER_ID));
+        DocumentEntity defence = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID()).build();
+        AddressUK address = AddressUK.builder()
+            .addressLine1("1 High Street").postTown("London").postCode("W1 1AA").build();
+
+        underTest.sendPack(pcsCase, recipient, LetterType.DEFENCE_PACK, "Jane Doe", address, List.of(defence));
+
+        verify(pdfMerger).merge(pdfsCaptor.capture());
+        assertThat(pdfsCaptor.getValue()).containsExactly(coversheetBytes, letterBytes, defenceBytes);
+        verifyNoInteractions(letterAssembler);
     }
 
     @Test

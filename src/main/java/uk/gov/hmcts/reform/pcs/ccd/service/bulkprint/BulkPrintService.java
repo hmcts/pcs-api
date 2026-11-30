@@ -26,7 +26,8 @@ import java.util.UUID;
 
 /**
  * Assembles one pack — coversheet then documents, made into a single print-ready PDF by
- * {@link BulkPrintLetterAssembler} — into a Send Letter letter and posts it. Recording the outcome is the caller's job.
+ * {@link BulkPrintLetterAssembler} when {@link FeatureFlag#BULK_PRINT_2} is on, otherwise merged as uploaded by
+ * {@link PdfMerger} — into a Send Letter letter and posts it. Recording the outcome is the caller's job.
  * Defendant claim packs also append the static blank defence and counterclaim forms after the case documents.
  * The Welsh pack appends each Welsh form after its English one.
  */
@@ -46,6 +47,7 @@ public class BulkPrintService {
     private final CoveringLetterProvider coveringLetterProvider;
     private final LetterDocumentFetcher letterDocumentFetcher;
     private final BulkPrintLetterAssembler letterAssembler;
+    private final PdfMerger pdfMerger;
     private final SendLetterApi sendLetterApi;
     private final AuthTokenGenerator authTokenGenerator;
     private final CaseReferenceFormatter caseReferenceFormatter;
@@ -57,6 +59,7 @@ public class BulkPrintService {
                             CoveringLetterProvider coveringLetterProvider,
                             LetterDocumentFetcher letterDocumentFetcher,
                             BulkPrintLetterAssembler letterAssembler,
+                            PdfMerger pdfMerger,
                             SendLetterApi sendLetterApi,
                             AuthTokenGenerator authTokenGenerator,
                             CaseReferenceFormatter caseReferenceFormatter,
@@ -67,6 +70,7 @@ public class BulkPrintService {
         this.coveringLetterProvider = coveringLetterProvider;
         this.letterDocumentFetcher = letterDocumentFetcher;
         this.letterAssembler = letterAssembler;
+        this.pdfMerger = pdfMerger;
         this.sendLetterApi = sendLetterApi;
         this.authTokenGenerator = authTokenGenerator;
         this.caseReferenceFormatter = caseReferenceFormatter;
@@ -91,8 +95,9 @@ public class BulkPrintService {
             document.getFileName(), document.getContentType(),
             letterDocumentFetcher.fetchBytes(storeDocumentId(document)))));
         addBlankForms(letterDocuments, letterType);
-        byte[] letterPdf = letterAssembler.assemble(
-            letterType.getCode() + " " + caseReference, coversheet, letterDocuments);
+        byte[] letterPdf = featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)
+            ? letterAssembler.assemble(letterType.getCode() + " " + caseReference, coversheet, letterDocuments)
+            : mergeAsUploaded(coversheet, letterDocuments);
         Document mergedLetter = new Document(Base64.getEncoder().encodeToString(letterPdf), SINGLE_COPY);
 
         LetterV3 letter = new LetterV3(letterType.getCode(), List.of(mergedLetter),
@@ -110,6 +115,15 @@ public class BulkPrintService {
             throw new IllegalStateException("Document " + document.getId() + " has neither a store ID nor a URL");
         }
         return documentIdExtractor.extractDocumentId(document.getUrl());
+    /**
+     * The letter as built before the print-ready assembler: every part merged as it is, which only works for PDFs.
+     * Used while {@link FeatureFlag#BULK_PRINT_2} is off.
+     */
+    private byte[] mergeAsUploaded(byte[] coversheet, List<BulkPrintLetterAssembler.LetterDocument> letterDocuments) {
+        List<byte[]> pdfs = new ArrayList<>();
+        pdfs.add(coversheet);
+        letterDocuments.forEach(document -> pdfs.add(document.content()));
+        return pdfMerger.merge(pdfs);
     }
 
     // Blank forms always go last, however many documents come before them; each Welsh form follows its English one.
