@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class HmcHearingTablesIT extends AbstractPostgresContainerIT {
 
     private static final String HMC_HEARING_ID = "2000001234";
+    private static final long CASE_REFERENCE = 1234567890123456L;
 
     @Autowired
     private EntityManager entityManager;
@@ -34,6 +35,9 @@ class HmcHearingTablesIT extends AbstractPostgresContainerIT {
 
     @Autowired
     private PlannedHearingRepository plannedHearingRepository;
+
+    @Autowired
+    private PcsCaseRepository pcsCaseRepository;
 
     @Test
     void shouldSaveAHearingFromHmcWithoutTheFieldsOnlyPcsHearingsHave() {
@@ -96,8 +100,26 @@ class HmcHearingTablesIT extends AbstractPostgresContainerIT {
         });
     }
 
+    @Test
+    void shouldLeaveHmcHearingsOutOfTheCasesHearings() {
+        HearingEntity hmcHearing = saveHmcHearing();
+        HearingEntity pcsHearing = hearingRepository.saveAndFlush(HearingEntity.builder()
+            .pcsCase(hmcHearing.getPcsCase())
+            .hearingDate(LocalDateTime.of(2026, 12, 1, 10, 0))
+            .durationDays(0)
+            .durationHours(1)
+            .durationMinutes(0)
+            .build());
+
+        entityManager.clear();
+
+        PcsCaseEntity reloadedCase = pcsCaseRepository.findByCaseReference(CASE_REFERENCE).orElseThrow();
+        assertThat(reloadedCase.getHearings()).extracting(HearingEntity::getId).containsExactly(pcsHearing.getId());
+        assertThat(hearingRepository.findByHmcHearingId(HMC_HEARING_ID)).isPresent();
+    }
+
     private HearingEntity saveHmcHearing() {
-        PcsCaseEntity pcsCase = PcsCaseEntity.builder().caseReference(1234567890123456L).build();
+        PcsCaseEntity pcsCase = PcsCaseEntity.builder().caseReference(CASE_REFERENCE).build();
         entityManager.persist(pcsCase);
         HearingEntity hearing = HearingEntity.builder()
             .pcsCase(pcsCase)
