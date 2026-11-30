@@ -7,8 +7,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 /**
- * The daily rent charge, shared by the legal representative rent page and the citizen claim submit so both
- * round and divide the same way.
+ * Calculates the daily rent charge from a rent amount and payment frequency.
  */
 public final class DailyRentCalculator {
 

@@ -8,8 +8,7 @@ import java.util.UUID;
 import static uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType.CLAIM;
 
 /**
- * Builds the fee request for the claim-issue fee, shared by the legal representative claim, which schedules it
- * as a task, and the citizen claim, which sends it to Payments directly.
+ * Builds the fees and pay task data for the claim-issue fee.
  */
 public final class ClaimIssueFeeRequest {
 

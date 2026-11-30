@@ -353,6 +353,23 @@ public class ReasonsForPossessionTabDetailsBuilderTest {
         assertThat(reasons.getGroundReasons()).isNull();
     }
 
+    @Test
+    void shouldUseTheSourceIdForGroundReasonsAndFallBackToPosition() {
+        PCSCase pcsCase = PCSCase.builder()
+            .claimGroundSummaries(List.of(
+                ListValue.<ClaimGroundSummary>builder().id("source-id")
+                    .value(ClaimGroundSummary.builder().label("Supported accommodation (Ground 18)")
+                               .reason("Supported").build()).build(),
+                groundSummary("Sale of dwelling house (Ground 1A)", "Selling the house")))
+            .build();
+
+        ReasonsForPossessionTabDetails reasons = reasonsForPossessionTabDetailsBuilder
+            .buildDetailsReasonsForPossession(pcsCase);
+
+        assertThat(reasons.getGroundReasons()).extracting(ListValue::getId)
+            .containsExactly("source-id", "2");
+    }
+
     private static <T> ListValue<T> listValue(T value) {
         return ListValue.<T>builder()
             .value(value)
