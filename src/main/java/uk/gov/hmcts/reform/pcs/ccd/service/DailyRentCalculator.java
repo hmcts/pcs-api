@@ -1,0 +1,45 @@
+package uk.gov.hmcts.reform.pcs.ccd.service;
+
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
+/**
+ * The daily rent charge, shared by the legal representative rent page and the citizen claim submit so both
+ * round and divide the same way.
+ */
+public final class DailyRentCalculator {
+
+    private DailyRentCalculator() {
+    }
+
+    /**
+     * The rent amount per day for a fixed frequency, to two decimal places.
+     *
+     * @throws IllegalArgumentException for {@link RentPaymentFrequency#OTHER}, which has no fixed length
+     */
+    public static BigDecimal calculate(BigDecimal rentAmount, RentPaymentFrequency frequency) {
+        BigDecimal divisor = switch (frequency) {
+            case WEEKLY -> new BigDecimal("7.0");
+            case FORTNIGHTLY -> new BigDecimal("14.0");
+            case MONTHLY -> new BigDecimal("30.44");
+            default ->
+                throw new IllegalArgumentException("Daily rent calculation not supported for frequency: " + frequency);
+        };
+
+        return rentAmount.divide(divisor, 2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * The daily charge to store for rent details: the amount the user entered when the frequency is other,
+     * otherwise the one already calculated from the rent and frequency.
+     */
+    public static BigDecimal dailyCharge(RentDetails rentDetails) {
+        if (rentDetails.getFrequency() == RentPaymentFrequency.OTHER) {
+            return rentDetails.getDailyCharge();
+        }
+        return rentDetails.getCalculatedDailyCharge();
+    }
+}
