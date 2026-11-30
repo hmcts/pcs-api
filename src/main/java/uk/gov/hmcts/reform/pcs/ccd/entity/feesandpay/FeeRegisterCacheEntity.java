@@ -27,8 +27,6 @@ public class FeeRegisterCacheEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
     private String feeType;
-    private BigDecimal rangeFrom;
-    private BigDecimal rangeTo;
     private String feeCode;
     private String description;
     private BigDecimal feeAmount;
