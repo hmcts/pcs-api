@@ -142,6 +142,13 @@ public class HearingEntity {
 
     private Integer hearingVenueId;
 
+    /** HMC's reference for a hearing requested through HMC; empty for a hearing added in PCS. */
+    private String hmcHearingId;
+
+    private String hmcHearingStatus;
+
+    private String pcsHearingStatus;
+
     @CreationTimestamp(source = SourceType.DB)
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdDate;

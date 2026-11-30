@@ -1,0 +1,129 @@
+package uk.gov.hmcts.reform.pcs.ccd.repository;
+
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.annotation.Transactional;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingRequirementsEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.PlannedHearingEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.PlannedHearingScheduleEntity;
+import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@PcsCcdEventTest
+@Transactional
+class HmcHearingTablesIT extends AbstractPostgresContainerIT {
+
+    private static final String HMC_HEARING_ID = "2000001234";
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Autowired
+    private HearingRepository hearingRepository;
+
+    @Autowired
+    private HearingRequirementsRepository hearingRequirementsRepository;
+
+    @Autowired
+    private PlannedHearingRepository plannedHearingRepository;
+
+    @Test
+    void shouldSaveAHearingFromHmcWithoutTheFieldsOnlyPcsHearingsHave() {
+        saveHmcHearing();
+
+        entityManager.clear();
+
+        HearingEntity reloaded = hearingRepository.findByHmcHearingId(HMC_HEARING_ID).orElseThrow();
+        assertThat(reloaded.getHmcHearingStatus()).isEqualTo("AWAITING_LISTING");
+        assertThat(reloaded.getHearingDate()).isNull();
+        assertThat(reloaded.getNoticeWording()).isNull();
+        assertThat(reloaded.getIssueNotice()).isNull();
+    }
+
+    @Test
+    void shouldKeepEachRequestVersionWithItsChannels() {
+        HearingEntity hearing = saveHmcHearing();
+        hearingRequirementsRepository.save(requirements(hearing, 1, List.of("INTER")));
+        hearingRequirementsRepository.save(requirements(hearing, 2, List.of("INTER", "VID")));
+        entityManager.flush();
+
+        entityManager.clear();
+
+        HearingEntity reloadedHearing = hearingRepository.findByHmcHearingId(HMC_HEARING_ID).orElseThrow();
+        HearingRequirementsEntity latest = hearingRequirementsRepository
+            .findFirstByHearingOrderByVersionNumberDesc(reloadedHearing).orElseThrow();
+        assertThat(latest.getVersionNumber()).isEqualTo(2);
+        assertThat(latest.getHearingTypeKey()).isEqualTo("AAA3-AFP");
+        assertThat(latest.getHearingChannelKeys()).containsExactlyInAnyOrder("INTER", "VID");
+        assertThat(hearingRequirementsRepository.count()).isEqualTo(2);
+    }
+
+    @Test
+    void shouldReplaceTheHearingDaysWhenTheListingChanges() {
+        HearingEntity hearing = saveHmcHearing();
+        PlannedHearingEntity plannedHearing = PlannedHearingEntity.builder()
+            .hearing(hearing)
+            .listingStatusKey("PROV")
+            .build();
+        plannedHearing.replaceSchedule(List.of(
+            day(LocalDateTime.of(2026, 12, 1, 10, 0), 60),
+            day(LocalDateTime.of(2026, 12, 2, 10, 0), 120)));
+        plannedHearingRepository.saveAndFlush(plannedHearing);
+
+        PlannedHearingEntity relisted = plannedHearingRepository.findByHearing(hearing).orElseThrow();
+        relisted.setListingStatusKey("FIXED");
+        relisted.replaceSchedule(List.of(day(LocalDateTime.of(2026, 12, 3, 14, 0), 90)));
+        plannedHearingRepository.saveAndFlush(relisted);
+
+        entityManager.clear();
+
+        PlannedHearingEntity reloaded = plannedHearingRepository
+            .findByHearing(hearingRepository.findByHmcHearingId(HMC_HEARING_ID).orElseThrow()).orElseThrow();
+        assertThat(reloaded.getListingStatusKey()).isEqualTo("FIXED");
+        assertThat(reloaded.getSchedule()).singleElement().satisfies(day -> {
+            assertThat(day.getPlannedStartDatetime()).isEqualTo(LocalDateTime.of(2026, 12, 3, 14, 0));
+            assertThat(day.getPlannedEndDatetime()).isEqualTo(LocalDateTime.of(2026, 12, 3, 15, 30));
+            assertThat(day.getPlannedDurationMinutes()).isEqualTo(90);
+            assertThat(day.getPlannedHearingVenueKey()).isEqualTo("231596");
+        });
+    }
+
+    private HearingEntity saveHmcHearing() {
+        PcsCaseEntity pcsCase = PcsCaseEntity.builder().caseReference(1234567890123456L).build();
+        entityManager.persist(pcsCase);
+        HearingEntity hearing = HearingEntity.builder()
+            .pcsCase(pcsCase)
+            .hmcHearingId(HMC_HEARING_ID)
+            .hmcHearingStatus("AWAITING_LISTING")
+            .durationDays(0)
+            .build();
+        return hearingRepository.saveAndFlush(hearing);
+    }
+
+    private static HearingRequirementsEntity requirements(HearingEntity hearing, int version, List<String> channels) {
+        return HearingRequirementsEntity.builder()
+            .hearing(hearing)
+            .versionNumber(version)
+            .hearingTypeKey("AAA3-AFP")
+            .hearingPriorityKey("Standard")
+            .hearingChannelKeys(channels)
+            .build();
+    }
+
+    private static PlannedHearingScheduleEntity day(LocalDateTime start, int minutes) {
+        return PlannedHearingScheduleEntity.builder()
+            .plannedStartDatetime(start)
+            .plannedEndDatetime(start.plusMinutes(minutes))
+            .plannedDurationMinutes(minutes)
+            .plannedHearingVenueKey("231596")
+            .build();
+    }
+}
