@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
@@ -286,6 +287,23 @@ class CitizenPossessionClaimApplicableAnswersTest {
         claim.getRentArrears().setRentFrequency(RentPaymentFrequency.OTHER);
         assertThat(underTest.of(claim).getRentArrears().getRentPaymentPattern())
             .isEqualTo(CitizenClaimRentPaymentPattern.INFORMAL);
+    }
+
+    @Test
+    void shouldKeepTheRentIntervalOnlyForFixedIntervalsOnOtherFrequencyRent() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getRentArrears().setRentFrequency(RentPaymentFrequency.OTHER);
+        claim.getRentArrears().setRentPaymentPattern(CitizenClaimRentPaymentPattern.FIXED_INTERVALS);
+        claim.getRentArrears().setRentIntervalCount(2);
+        claim.getRentArrears().setRentIntervalUnit(CitizenClaimRentIntervalUnit.WEEKS);
+
+        assertThat(underTest.of(claim).getRentArrears().getRentIntervalCount()).isEqualTo(2);
+        assertThat(underTest.of(claim).getRentArrears().getRentIntervalUnit())
+            .isEqualTo(CitizenClaimRentIntervalUnit.WEEKS);
+
+        claim.getRentArrears().setRentPaymentPattern(CitizenClaimRentPaymentPattern.INFORMAL);
+        assertThat(underTest.of(claim).getRentArrears().getRentIntervalCount()).isNull();
+        assertThat(underTest.of(claim).getRentArrears().getRentIntervalUnit()).isNull();
     }
 
     @Test

@@ -62,7 +62,7 @@ class CitizenPropertyEligibilityControllerTest {
         when(caseService.checkPostcode(POSTCODE, null)).thenReturn(CitizenPropertyCheck.accepted(country));
 
         assertThat(responseFor(POSTCODE, null))
-            .isEqualTo(new CitizenPropertyEligibilityResponse(CitizenPropertyEligibility.ELIGIBLE, country));
+            .isEqualTo(new CitizenPropertyEligibilityResponse(CitizenPropertyEligibility.ELIGIBLE, country, null));
     }
 
     @ParameterizedTest
@@ -75,7 +75,19 @@ class CitizenPropertyEligibilityControllerTest {
         signedInWith("citizen");
         when(caseService.checkPostcode(POSTCODE, null)).thenReturn(CitizenPropertyCheck.refused(refusal));
 
-        assertThat(responseFor(POSTCODE, null)).isEqualTo(new CitizenPropertyEligibilityResponse(expected, null));
+        assertThat(responseFor(POSTCODE, null)).isEqualTo(new CitizenPropertyEligibilityResponse(expected, null, null));
+    }
+
+    @Test
+    void shouldListTheCountriesOfACrossBorderPostcodeWithEnglandFirst() {
+        signedInWith("citizen");
+        when(caseService.checkPostcode(POSTCODE, null)).thenReturn(CitizenPropertyCheck.countryRequired(
+            "LEGISLATIVE_COUNTRY_REQUIRED", List.of(LegislativeCountry.WALES, LegislativeCountry.SCOTLAND,
+                                                    LegislativeCountry.ENGLAND)));
+
+        assertThat(responseFor(POSTCODE, null)).isEqualTo(new CitizenPropertyEligibilityResponse(
+            CitizenPropertyEligibility.LEGISLATIVE_COUNTRY_REQUIRED, null,
+            List.of("England", "Scotland", "Wales")));
     }
 
     @ParameterizedTest

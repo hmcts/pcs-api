@@ -13,6 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantDetails;
@@ -268,6 +269,10 @@ public class CitizenPossessionClaimApplicableAnswers {
         if (rentArrears.getRentFrequency() != RentPaymentFrequency.OTHER) {
             rentArrears.setOtherFrequencyDetails(null);
             rentArrears.setRentPaymentPattern(null);
+        }
+        if (rentArrears.getRentPaymentPattern() != CitizenClaimRentPaymentPattern.FIXED_INTERVALS) {
+            rentArrears.setRentIntervalCount(null);
+            rentArrears.setRentIntervalUnit(null);
         }
         CitizenClaimRentProofType proofType = rentArrears.getProofType();
         // Asked only to lay out a created rent statement in months

@@ -1,14 +1,20 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -130,6 +136,42 @@ class CitizenPossessionClaimCaseServiceTest {
         eligibility(null, EligibilityStatus.NO_MATCH_FOUND, null);
 
         assertThat(underTest.checkProperty(ADDRESS, null).refusal()).isEqualTo(POSTCODE_NOT_ASSIGNED_TO_COURT);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EligibilityStatus.class, names = {"NO_MATCH_FOUND", "MULTIPLE_MATCHES_FOUND"})
+    void shouldLogTheOutwardCodeAndStatusOfAPostcodeWithNoCourtButNotTheFullPostcode(EligibilityStatus status) {
+        Logger serviceLogger = (Logger) LoggerFactory.getLogger(CitizenPossessionClaimCaseService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        serviceLogger.addAppender(appender);
+        try {
+            eligibility(null, status, null);
+
+            underTest.checkProperty(ADDRESS, null);
+
+            assertThat(appender.list).singleElement().satisfies(event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.WARN);
+                assertThat(event.getFormattedMessage()).contains("SW1A").contains(status.name())
+                    .doesNotContain(POSTCODE).doesNotContain("1AA");
+            });
+        } finally {
+            serviceLogger.detachAppender(appender);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"SW1A 1AA, SW1A", "sw1a1aa, SW1A", "LE3 0AA, LE3", " le30aa , LE3", "LE3, LE3"})
+    void shouldDeriveTheOutwardCodeWithOrWithoutASpace(String postcode, String expected) {
+        assertThat(CitizenPossessionClaimCaseService.outwardCode(postcode)).isEqualTo(expected);
+    }
+
+    @Test
+    void shouldCarryTheCountriesOfACrossBorderPostcodeWhenOneMustBeChosen() {
+        crossBorder(LegislativeCountry.ENGLAND, LegislativeCountry.WALES);
+
+        assertThat(underTest.checkPostcode(POSTCODE, null).postcodeCountries())
+            .containsExactly(LegislativeCountry.ENGLAND, LegislativeCountry.WALES);
     }
 
     @Test

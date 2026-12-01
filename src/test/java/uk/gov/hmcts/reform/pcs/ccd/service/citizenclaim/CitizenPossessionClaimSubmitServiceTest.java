@@ -32,6 +32,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalCla
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
@@ -821,6 +822,30 @@ class CitizenPossessionClaimSubmitServiceTest {
         assertThat(tenancy.getRentPerDay()).isNull();
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "2, WEEKS, 1250.00, Every 2 weeks, 89.29",
+        "1, MONTHS, 1250.00, Every month, 41.06",
+        "3, MONTHS, 1250.00, Every 3 months, 13.69",
+        "10, DAYS, 1250.00, Every 10 days, 125.00",
+        "1, YEARS, 3650.00, Every year, 10.00"
+    })
+    void shouldDescribeAndPriceRentPaidAtFixedIntervals(int count, CitizenClaimRentIntervalUnit unit,
+                                                         String rent, String description, String perDay) {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getRentArrears().setRentAmount(new BigDecimal(rent));
+        claim.getRentArrears().setRentFrequency(RentPaymentFrequency.OTHER);
+        claim.getRentArrears().setRentPaymentPattern(CitizenClaimRentPaymentPattern.FIXED_INTERVALS);
+        claim.getRentArrears().setRentIntervalCount(count);
+        claim.getRentArrears().setRentIntervalUnit(unit);
+
+        submit(claim);
+
+        TenancyLicenceEntity tenancy = pcsCaseEntity.getTenancyLicence();
+        assertThat(tenancy.getOtherRentFrequency()).isEqualTo(description);
+        assertThat(tenancy.getRentPerDay()).isEqualByComparingTo(perDay);
+    }
+
     @Test
     void shouldLabelAnInformalRentPaymentPatternOnTheTenancy() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
@@ -947,6 +972,27 @@ class CitizenPossessionClaimSubmitServiceTest {
                 tuple(NoticeServiceMethod.OTHER, LocalDate.of(2026, 8, 4), "Left with the neighbour", 4));
         assertThat(notice.getServiceMethods())
             .allSatisfy(method -> assertThat(method.getNoticeOfPossession()).isSameAs(notice));
+    }
+
+    @Test
+    void shouldRecordTheEarliestServedMethodAsThePrimaryOne() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getNotice().setNoticeMethods(Set.of(CitizenClaimNoticeMethod.FIRST_CLASS_POST,
+                                                  CitizenClaimNoticeMethod.EMAIL));
+        claim.getNotice().setPostedDate(LocalDate.of(2026, 8, 5));
+        claim.getNotice().setEmailedTo("tom.tenant@example.com");
+        claim.getNotice().setEmailedDate(LocalDate.of(2026, 8, 3));
+
+        submit(claim);
+
+        verify(claimRepository).save(claimCaptor.capture());
+        NoticeOfPossessionEntity notice = claimCaptor.getValue().getNoticeOfPossession();
+        assertThat(notice.getServingMethod()).isEqualTo(NoticeServiceMethod.EMAIL);
+        assertThat(notice.getNoticeDate()).isEqualTo(LocalDate.of(2026, 8, 3));
+        assertThat(notice.getNoticeDetails()).isEqualTo("tom.tenant@example.com");
+        assertThat(notice.getServiceMethods())
+            .extracting(NoticeServiceMethodEntity::getMethod, NoticeServiceMethodEntity::getDisplayOrder)
+            .containsExactly(tuple(NoticeServiceMethod.FIRST_CLASS_POST, 1), tuple(NoticeServiceMethod.EMAIL, 2));
     }
 
     @Test

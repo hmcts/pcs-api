@@ -33,6 +33,10 @@ public class CitizenClaimRentArrears {
 
     private CitizenClaimRentPaymentPattern rentPaymentPattern;
 
+    private Integer rentIntervalCount;
+
+    private CitizenClaimRentIntervalUnit rentIntervalUnit;
+
     // No longer asked; kept so drafts saved before rentPaymentPattern still deserialise
     private String otherFrequencyDetails;
 

@@ -27,6 +27,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -48,7 +49,9 @@ public class CitizenPropertyEligibilityController {
     @GetMapping(value = "/property-eligibility", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(
         summary = "Check whether a property can be claimed for by a citizen private landlord",
-        description = "Applies the same England or Wales check as creating the citizen claim, and gives the country",
+        description = "Applies the same England or Wales check as creating the citizen claim, and gives the country. "
+            + "When the postcode is cross-border and a country must be chosen, status is "
+            + "LEGISLATIVE_COUNTRY_REQUIRED and legislativeCountries lists the countries the postcode covers",
         security = {
             @SecurityRequirement(name = "AuthorizationToken"),
             @SecurityRequirement(name = "ServiceAuthorization")
@@ -90,10 +93,24 @@ public class CitizenPropertyEligibilityController {
         CitizenPropertyCheck check = citizenPossessionClaimCaseService
             .checkPostcode(postcode, chosenCountry.orElse(null));
         CitizenPropertyEligibilityResponse response = check.isRefused()
-            ? new CitizenPropertyEligibilityResponse(toEligibility(check.refusal()), null)
-            : new CitizenPropertyEligibilityResponse(CitizenPropertyEligibility.ELIGIBLE, check.legislativeCountry());
+            ? new CitizenPropertyEligibilityResponse(toEligibility(check.refusal()), null,
+                                                     countryLabels(check.postcodeCountries()))
+            : new CitizenPropertyEligibilityResponse(CitizenPropertyEligibility.ELIGIBLE,
+                                                     check.legislativeCountry(), null);
 
         return ResponseEntity.ok(response);
+    }
+
+    private static List<String> countryLabels(List<LegislativeCountry> countries) {
+        if (countries == null) {
+            return null;
+        }
+        return countries.stream()
+            .distinct()
+            .sorted(Comparator.comparing((LegislativeCountry country) -> country != LegislativeCountry.ENGLAND)
+                        .thenComparing(LegislativeCountry::getLabel))
+            .map(LegislativeCountry::getLabel)
+            .toList();
     }
 
     private static CitizenPropertyEligibility toEligibility(String refusal) {

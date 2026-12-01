@@ -34,6 +34,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
@@ -435,9 +437,10 @@ public class CitizenPossessionClaimSubmitService {
             return entity;
         }
 
-        CitizenClaimNoticeMethod primary = methods.getFirst();
+        CitizenClaimNoticeMethod primary = earliestServedMethod(notice, methods);
         entity.setServingMethod(primary.getNoticeServiceMethod());
-        // The served date is the one given under the primary method; each method keeps its own below
+        // The notice period runs from the first service, so the served date is the earliest given;
+        // each method keeps its own below
         entity.setNoticeDate(noticeMethodDate(notice, primary));
         entity.setNoticeDetails(noticeMethodDetails(notice, primary));
 
@@ -452,6 +455,14 @@ public class CitizenPossessionClaimSubmitService {
         }
 
         return entity;
+    }
+
+    private static CitizenClaimNoticeMethod earliestServedMethod(CitizenClaimNotice notice,
+                                                                 List<CitizenClaimNoticeMethod> methods) {
+        return methods.stream()
+            .filter(method -> noticeMethodDate(notice, method) != null)
+            .min(Comparator.comparing(method -> noticeMethodDate(notice, method)))
+            .orElse(methods.getFirst());
     }
 
     private static LocalDate noticeMethodDate(CitizenClaimNotice notice, CitizenClaimNoticeMethod method) {
@@ -698,10 +709,27 @@ public class CitizenPossessionClaimSubmitService {
         entity.setRentAmount(rentAmount);
         entity.setRentFrequency(frequency);
         if (frequency == RentPaymentFrequency.OTHER) {
-            entity.setOtherRentFrequency(rentArrears.getRentPaymentPattern() == null
-                                             ? null : rentArrears.getRentPaymentPattern().getTenancyLabel());
+            applyOtherFrequencyRent(entity, rentArrears);
         } else if (frequency != null && rentAmount != null) {
             entity.setRentPerDay(DailyRentCalculator.calculate(rentAmount, frequency));
+        }
+    }
+
+    private static void applyOtherFrequencyRent(TenancyLicenceEntity entity, CitizenClaimRentArrears rentArrears) {
+        CitizenClaimRentPaymentPattern pattern = rentArrears.getRentPaymentPattern();
+        if (pattern == null) {
+            return;
+        }
+        Integer count = rentArrears.getRentIntervalCount();
+        CitizenClaimRentIntervalUnit unit = rentArrears.getRentIntervalUnit();
+        if (pattern != CitizenClaimRentPaymentPattern.FIXED_INTERVALS || count == null || unit == null) {
+            entity.setOtherRentFrequency(pattern.getTenancyLabel());
+            return;
+        }
+        entity.setOtherRentFrequency(count == 1 ? "Every " + unit.getSingular()
+                                         : "Every " + count + " " + unit.plural());
+        if (rentArrears.getRentAmount() != null) {
+            entity.setRentPerDay(DailyRentCalculator.calculate(rentArrears.getRentAmount(), count, unit));
         }
     }
 

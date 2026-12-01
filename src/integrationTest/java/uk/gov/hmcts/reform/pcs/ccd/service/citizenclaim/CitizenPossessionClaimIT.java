@@ -482,9 +482,9 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         Map<String, Object> notice = jdbcTemplate.queryForMap(
             "SELECT id, serving_method, notice_date, notice_details FROM notice_of_possession WHERE claim_id = ?",
             claimId);
-        assertThat(notice.get("serving_method")).isEqualTo("PERSONALLY_HANDED");
-        assertThat(notice.get("notice_date")).hasToString("2026-08-02");
-        assertThat(notice.get("notice_details")).isEqualTo("Tom Tenant");
+        assertThat(notice.get("serving_method")).isEqualTo("EMAIL");
+        assertThat(notice.get("notice_date")).hasToString("2026-08-01");
+        assertThat(notice.get("notice_details")).isEqualTo("tom.tenant@example.com");
 
         List<Map<String, Object>> methods = jdbcTemplate.queryForList(
             "SELECT method, served_date, details, display_order FROM notice_service_method "

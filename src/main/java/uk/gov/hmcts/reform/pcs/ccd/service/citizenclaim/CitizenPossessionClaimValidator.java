@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformat
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
@@ -460,13 +461,24 @@ public class CitizenPossessionClaimValidator {
         if (rentArrears == null || rentArrears.getRentFrequency() == null) {
             errors.add(required("rentArrears.rentFrequency"));
         } else if (rentArrears.getRentFrequency() == RentPaymentFrequency.OTHER) {
-            if (rentArrears.getRentPaymentPattern() == null) {
-                errors.add(required("rentArrears.rentPaymentPattern"));
-            }
+            requireRentInterval(rentArrears, errors);
         } else if (rentArrears.getRentFrequency() == RentPaymentFrequency.WEEKLY
             && rentArrears.getProofType() == CitizenClaimRentProofType.TABLE
             && rentArrears.getRentDueWeekday() == null) {
             errors.add(required("rentArrears.rentDueWeekday"));
+        }
+    }
+
+    private static void requireRentInterval(CitizenClaimRentArrears rentArrears, List<String> errors) {
+        if (rentArrears.getRentPaymentPattern() == null) {
+            errors.add(required("rentArrears.rentPaymentPattern"));
+        } else if (rentArrears.getRentPaymentPattern() == CitizenClaimRentPaymentPattern.FIXED_INTERVALS) {
+            if (rentArrears.getRentIntervalCount() == null || rentArrears.getRentIntervalCount() < 1) {
+                errors.add(required("rentArrears.rentIntervalCount"));
+            }
+            if (rentArrears.getRentIntervalUnit() == null) {
+                errors.add(required("rentArrears.rentIntervalUnit"));
+            }
         }
     }
 
