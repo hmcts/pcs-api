@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder;
 
 import lombok.AllArgsConstructor;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalRejection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.scheduleeviction.ScheduleEvictionRequest;
@@ -21,6 +22,8 @@ import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_PROPERTY_VISIT;
@@ -36,8 +39,11 @@ public class ScheduleEvictionService {
     private static final String NO_WARRANT_AWAITING_SCHEDULING = "There is no warrant awaiting scheduling on this case";
     private static final String WARRANT_NO_LONGER_AWAITING_SCHEDULING = "This warrant is no longer awaiting scheduling";
     private static final String DATE_REQUIRED = "Enter the date and time of the eviction";
+    private static final String DATE_IN_PAST = "Date and time must be in the future.";
     private static final String DISPENSE_WITH_SERVICE_REQUIRED =
         "Select whether the court has given permission to dispense with service";
+    @Qualifier("ukClock")
+    private final Clock ukClock;
 
     private final PcsCaseService pcsCaseService;
     private final ScheduleEvictionRepository scheduleEvictionRepository;
@@ -82,6 +88,9 @@ public class ScheduleEvictionService {
         }
         if (request.scheduledEvictionDate() == null) {
             throw ExternalRejection.because(DATE_REQUIRED);
+        }
+        if (request.scheduledEvictionDate().isBefore(LocalDateTime.now(ukClock))) {
+            throw ExternalRejection.because(DATE_IN_PAST);
         }
         if (request.courtGivenPermissionToDispenseWithService() == null) {
             throw ExternalRejection.because(DISPENSE_WITH_SERVICE_REQUIRED);
