@@ -1,0 +1,11 @@
+ALTER TABLE public.claim
+  ADD COLUMN claim_outcome_type_key VARCHAR(64)
+    CONSTRAINT claim_claim_outcome_type_key_fk REFERENCES public.claim_outcome_type (key);
+
+ALTER TABLE public.general_application
+  ADD COLUMN general_application_type_key VARCHAR(64)
+    CONSTRAINT general_application_general_application_type_key_fk REFERENCES public.general_application_type (key);
+
+ALTER TABLE public.enf_case
+  ADD COLUMN enforcement_type_key VARCHAR(64)
+    CONSTRAINT enf_case_enforcement_type_key_fk REFERENCES public.enforcement_type (key);
