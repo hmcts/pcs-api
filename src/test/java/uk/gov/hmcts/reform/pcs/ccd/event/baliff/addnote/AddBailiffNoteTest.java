@@ -5,6 +5,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
@@ -37,8 +40,9 @@ class AddBailiffNoteTest extends BaseEventTest {
 
     @BeforeEach
     void setUp() {
-        AddBailiffNote underTest = new AddBailiffNote(bailiffNoteService, featureToggleService);
+        stubFeatureEnabled(true);
 
+        AddBailiffNote underTest = new AddBailiffNote(bailiffNoteService, featureToggleService);
         setEventUnderTest(underTest);
     }
 
@@ -61,9 +65,6 @@ class AddBailiffNoteTest extends BaseEventTest {
 
         @Test
         void shouldNotReturnErrorWhenFeatureEnabled() {
-            // Given
-            stubFeatureEnabled(true);
-
             // When
             Started<?> response = (Started<?>) callExternalStartHandler(caseData);
 
@@ -95,11 +96,9 @@ class AddBailiffNoteTest extends BaseEventTest {
 
         @Test
         void shouldAddBailiffNote() {
-            // Given
-            stubFeatureEnabled(true);
-
+            String maximumNote = "a".repeat(6800);
             AddBailiffNoteRequest addBailiffNoteRequest = AddBailiffNoteRequest.builder()
-                .noteContent("test note")
+                .noteContent(maximumNote)
                 .build();
 
             // When
@@ -108,6 +107,38 @@ class AddBailiffNoteTest extends BaseEventTest {
             // Then
             verify(bailiffNoteService).addBailiffNote(TEST_CASE_REFERENCE, addBailiffNoteRequest);
             assertThat(submitResponse.getErrors()).isNullOrEmpty();
+        }
+
+        @ParameterizedTest
+        @NullSource
+        @ValueSource(strings = {"", " "})
+        void shouldReturnErrorWhenNoteContentIsMissing(String noteContent) {
+            AddBailiffNoteRequest addBailiffNoteRequest = AddBailiffNoteRequest.builder()
+                .noteContent(noteContent)
+                .build();
+
+            // When
+            SubmitResponse<State> submitResponse = callExternalSubmitHandler(caseData, addBailiffNoteRequest);
+
+            // Then
+            assertThat(submitResponse.getErrors()).containsExactly("Note content must not be null or blank");
+            verify(bailiffNoteService, never()).addBailiffNote(anyLong(), any());
+        }
+
+        @Test
+        void shouldReturnErrorWhenNoteContentIsTooLong() {
+            String tooLongNote = "a".repeat(6801);
+
+            AddBailiffNoteRequest addBailiffNoteRequest = AddBailiffNoteRequest.builder()
+                .noteContent(tooLongNote)
+                .build();
+
+            // When
+            SubmitResponse<State> submitResponse = callExternalSubmitHandler(caseData, addBailiffNoteRequest);
+
+            // Then
+            assertThat(submitResponse.getErrors()).containsExactly("Note content must not be longer than 6800 characters");
+            verify(bailiffNoteService, never()).addBailiffNote(anyLong(), any());
         }
 
     }

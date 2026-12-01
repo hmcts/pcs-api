@@ -3,29 +3,45 @@ package uk.gov.hmcts.reform.pcs.ccd.renderer.tabs;
 import io.pebbletemplates.pebble.PebbleEngine;
 import io.pebbletemplates.pebble.template.PebbleTemplate;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.quality.Strictness;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.riskassessment.RiskAssessmentRow;
+import uk.gov.hmcts.reform.pcs.ccd.renderer.model.BailiffNote;
 import uk.gov.hmcts.reform.pcs.config.PebbleConfiguration;
 import uk.gov.hmcts.reform.pcs.exception.TemplateRenderingException;
 
 import java.io.IOException;
+import java.io.StringWriter;
 import java.io.Writer;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isA;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
+@ExtendWith(MockitoExtension.class)
 class RiskAssessmentRendererTest {
+
+    @Captor
+    private ArgumentCaptor<Map<String, Object>> contextMapCaptor;
 
     private final RiskAssessmentRenderer renderer =
         new RiskAssessmentRenderer(new PebbleConfiguration().pebbleEngine());
@@ -105,5 +121,39 @@ class RiskAssessmentRendererTest {
         assertThatThrownBy(() -> failingRenderer.render(testInstant, List.of(), List.of(), false))
             .isInstanceOf(TemplateRenderingException.class)
             .hasCause(cause);
+    }
+
+    @Test
+    void shouldRenderBailiffNotesForInternalUsers() throws IOException {
+        // Given
+        List<BailiffNote> bailiffNotes = List.of(mock(BailiffNote.class), mock(BailiffNote.class));
+
+        PebbleEngine pebbleEngine = mock(PebbleEngine.class);
+        PebbleTemplate pebbleTemplate = stubPebbleTemplate(pebbleEngine, "rendered template");
+
+        RiskAssessmentRenderer testableRenderer = new RiskAssessmentRenderer(pebbleEngine);
+
+        // When
+        String html = testableRenderer.render(Instant.now(), List.of(), bailiffNotes, false);
+
+        // Then
+        assertThat(html).isEqualTo("rendered template");
+        verify(pebbleTemplate).evaluate(isA(StringWriter.class), contextMapCaptor.capture(), eq(Locale.UK));
+        Map<String, Object> contextMap = contextMapCaptor.getValue();
+        assertThat(contextMap).containsEntry("bailiffNotes", bailiffNotes);
+    }
+
+    @SuppressWarnings("SameParameterValue")
+    private PebbleTemplate stubPebbleTemplate(PebbleEngine pebbleEngine,
+                                              String renderedContent) throws IOException {
+        PebbleTemplate pebbleTemplate = mock(PebbleTemplate.class, withSettings().strictness(Strictness.LENIENT));
+        when(pebbleEngine.getTemplate("tabs/risk-assessment")).thenReturn(pebbleTemplate);
+        doAnswer(invocationOnMock -> {
+            StringWriter stringWriter = invocationOnMock.getArgument(0);
+            stringWriter.write(renderedContent);
+            return null;
+        }).when(pebbleTemplate).evaluate(isA(StringWriter.class), anyMap(), eq(Locale.UK));
+
+        return pebbleTemplate;
     }
 }

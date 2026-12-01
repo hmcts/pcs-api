@@ -34,6 +34,7 @@ public class AddBailiffNote implements CCDConfig<PCSCase, State, UserRole> {
 
     private static final ExternalEventId<Void, AddBailiffNoteRequest> ADD_BAILIFF_NOTE =
         ExternalEventId.of("ext:addBailiffNote", Void.class, AddBailiffNoteRequest.class);
+    private static final int MAX_NOTE_LENGTH = 6800;
 
     private final BailiffNoteService bailiffNoteService;
     private final FeatureToggleService featureToggleService;
@@ -67,6 +68,8 @@ public class AddBailiffNote implements CCDConfig<PCSCase, State, UserRole> {
         long caseReference = submitRequest.caseReference();
         AddBailiffNoteRequest addBailiffNoteRequest = submitRequest.payload();
 
+        validateRequest(addBailiffNoteRequest);
+
         bailiffNoteService.addBailiffNote(caseReference, addBailiffNoteRequest);
 
         return ExternalSubmitResponse.accepted(
@@ -76,6 +79,16 @@ public class AddBailiffNote implements CCDConfig<PCSCase, State, UserRole> {
     void requireAddBailiffNote() {
         if (!featureToggleService.isEnabled(FeatureFlag.ASSESS_RISK_LEVEL)) {
             throw ExternalRejection.because("Adding a bailiff note is not available");
+        }
+    }
+
+    private static void validateRequest(AddBailiffNoteRequest addBailiffNoteRequest) {
+        String noteContent = addBailiffNoteRequest.getNoteContent();
+        if (noteContent == null || noteContent.isBlank()) {
+            throw ExternalRejection.because("Note content must not be null or blank");
+        } else if (noteContent.length() > MAX_NOTE_LENGTH) {
+            throw ExternalRejection
+                .because("Note content must not be longer than %d characters".formatted(MAX_NOTE_LENGTH));
         }
     }
 
