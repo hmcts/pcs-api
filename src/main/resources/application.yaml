@@ -334,6 +334,8 @@ bulk-print:
     schedule: ${LETTER_STATUS_SYNC_SCHEDULE:FIXED_DELAY|3600s}
     batch-size: ${LETTER_STATUS_SYNC_BATCH_SIZE:5000}
     max-age-days: ${LETTER_STATUS_SYNC_MAX_AGE_DAYS:90}
+    # Letters sent before PCS recorded recipients get them from Send Letter, which deletes PCS letters at 6 months.
+    recipient-max-age-days: ${LETTER_STATUS_SYNC_RECIPIENT_MAX_AGE_DAYS:180}
 
 respond-to-claim-draft-deletion:
   schedule: ${RESPOND_TO_CLAIM_DRAFT_DELETION_SCHEDULE:DAILY|01:00}

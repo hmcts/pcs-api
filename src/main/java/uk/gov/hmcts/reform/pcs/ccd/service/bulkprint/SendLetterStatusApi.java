@@ -6,8 +6,10 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.time.OffsetDateTime;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -20,12 +22,15 @@ public interface SendLetterStatusApi {
 
     @GetMapping("/letters/{id}")
     LetterStatusResponse getLetterStatus(@RequestHeader(SERVICE_AUTHORIZATION) String serviceAuthorization,
-                                         @PathVariable("id") UUID letterId);
+                                         @PathVariable("id") UUID letterId,
+                                         @RequestParam("include-additional-info") boolean includeAdditionalInfo);
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record LetterStatusResponse(UUID id,
                                 String status,
                                 @JsonProperty("sent_to_print_at") OffsetDateTime sentToPrintAt,
-                                @JsonProperty("printed_at") OffsetDateTime printedAt) {
+                                @JsonProperty("printed_at") OffsetDateTime printedAt,
+                                // Only with include-additional-info: what PCS sent, including "recipients".
+                                @JsonProperty("additional_data") Map<String, Object> additionalData) {
     }
 }

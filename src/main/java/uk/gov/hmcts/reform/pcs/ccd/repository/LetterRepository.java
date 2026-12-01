@@ -18,17 +18,20 @@ import java.util.UUID;
 public interface LetterRepository extends JpaRepository<LetterEntity, UUID> {
 
     /**
-     * Letters in one of {@code statuses} with a send after {@code sentAfter}: those in {@code awaitingOutcome}
+     * Letters to ask Send Letter about: those in one of {@code statuses} sent after {@code sentAfter}, and
+     * those with no recipient yet sent after {@code recipientSentAfter}. Those in {@code awaitingOutcome} come
      * first, then least recently checked first, so each run carries on from where the last one stopped.
      */
     @Query("select letter from LetterEntity letter "
-        + "where letter.status in :statuses "
-        + "and letter.claimActivity.createdAt >= :sentAfter "
+        + "where letter.claimActivity.createdAt >= :recipientSentAfter "
+        + "and ((letter.status in :statuses and letter.claimActivity.createdAt >= :sentAfter) "
+        + "or letter.recipientName is null) "
         + "order by case when letter.status in :awaitingOutcome then 0 else 1 end, "
         + "letter.lastCheckedAt nulls first")
     List<LetterEntity> findToSync(@Param("statuses") Collection<LetterStatus> statuses,
                                   @Param("awaitingOutcome") Collection<LetterStatus> awaitingOutcome,
                                   @Param("sentAfter") LocalDateTime sentAfter,
+                                  @Param("recipientSentAfter") LocalDateTime recipientSentAfter,
                                   Pageable pageable);
 
     /**

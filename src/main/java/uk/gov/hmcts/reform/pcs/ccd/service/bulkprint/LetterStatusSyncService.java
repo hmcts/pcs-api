@@ -20,37 +20,44 @@ import java.util.Optional;
 /**
  * Asks Send Letter where each letter has got to and records the answer on the letter. Every status but
  * {@code PostedLocally} is checked again, because Send Letter staff can correct it, such as marking a
- * {@code NoReportAborted} letter {@code Posted}. Letters older than the max age are left alone: Send Letter
- * deletes PCS letters after six months.
+ * {@code NoReportAborted} letter {@code Posted}. Letters older than the max age are left alone. Letters with no
+ * recipient, sent before PCS recorded one, are asked about for longer to fill it in from what PCS sent, until
+ * Send Letter deletes them after six months.
  */
 @Service
 @Slf4j
 public class LetterStatusSyncService {
 
     private static final String MDC_LETTER_ID = "letterId";
+    private static final String RECIPIENTS = "recipients";
 
     private final LetterRepository letterRepository;
     private final SendLetterStatusApi sendLetterStatusApi;
     private final AuthTokenGenerator authTokenGenerator;
     private final int batchSize;
     private final int maxAgeDays;
+    private final int recipientMaxAgeDays;
 
     public LetterStatusSyncService(LetterRepository letterRepository,
                                    SendLetterStatusApi sendLetterStatusApi,
                                    AuthTokenGenerator authTokenGenerator,
                                    @Value("${bulk-print.status-sync.batch-size}") int batchSize,
-                                   @Value("${bulk-print.status-sync.max-age-days}") int maxAgeDays) {
+                                   @Value("${bulk-print.status-sync.max-age-days}") int maxAgeDays,
+                                   @Value("${bulk-print.status-sync.recipient-max-age-days}")
+                                   int recipientMaxAgeDays) {
         this.letterRepository = letterRepository;
         this.sendLetterStatusApi = sendLetterStatusApi;
         this.authTokenGenerator = authTokenGenerator;
         this.batchSize = batchSize;
         this.maxAgeDays = maxAgeDays;
+        this.recipientMaxAgeDays = recipientMaxAgeDays;
     }
 
     public void syncLetters() {
         LocalDateTime sentAfter = now().minusDays(maxAgeDays);
+        LocalDateTime recipientSentAfter = now().minusDays(recipientMaxAgeDays);
         List<LetterEntity> letters = letterRepository.findToSync(LetterStatus.changeable(),
-            LetterStatus.awaitingOutcome(), sentAfter, PageRequest.of(0, batchSize));
+            LetterStatus.awaitingOutcome(), sentAfter, recipientSentAfter, PageRequest.of(0, batchSize));
         log.info("Letter status sync starting for {} letters", letters.size());
         letters.forEach(this::syncLetter);
     }
@@ -69,8 +76,12 @@ public class LetterStatusSyncService {
     // A letter Send Letter cannot answer for keeps its status, so the next run asks again.
     private void askSendLetter(LetterEntity letter) {
         try {
-            LetterStatusResponse response =
-                sendLetterStatusApi.getLetterStatus(authTokenGenerator.generate(), letter.getLetterId());
+            boolean needsRecipient = letter.getRecipientName() == null;
+            LetterStatusResponse response = sendLetterStatusApi.getLetterStatus(authTokenGenerator.generate(),
+                letter.getLetterId(), needsRecipient);
+            if (needsRecipient) {
+                recordRecipient(letter, response);
+            }
             Optional<LetterStatus> status = LetterStatus.fromSendLetter(response.status());
             if (status.isPresent()) {
                 record(letter, status.get(), response);
@@ -82,6 +93,17 @@ public class LetterStatusSyncService {
             log.warn("Could not get the status of letter {} from Send Letter: {} {}", letter.getLetterId(),
                 e.status(), e.getMessage());
         }
+    }
+
+    // Letters sent before PCS recorded recipients: take them from what PCS sent, the name first.
+    private static void recordRecipient(LetterEntity letter, LetterStatusResponse response) {
+        Object recipients = response.additionalData() == null ? null : response.additionalData().get(RECIPIENTS);
+        if (!(recipients instanceof List<?> lines) || lines.isEmpty()) {
+            return;
+        }
+        List<String> text = lines.stream().map(String::valueOf).toList();
+        letter.setRecipientName(text.getFirst());
+        letter.setRecipientAddress(text.subList(1, text.size()));
     }
 
     private void record(LetterEntity letter, LetterStatus status, LetterStatusResponse response) {

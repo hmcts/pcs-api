@@ -24,6 +24,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
@@ -145,6 +146,28 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
         assertThat(markedPosted.getPrintedAt()).isEqualTo(LocalDateTime.of(2026, 11, 27, 10, 0));
         assertThat(letterRepository.findById(posted).orElseThrow().getStatus())
             .isEqualTo(LetterStatus.POSTED_LOCALLY);
+    }
+
+    @Test
+    void fillsInTheRecipientOfALetterSentBeforePcsRecordedIt() {
+        UUID backfilled = sendLetter(LetterStatus.POSTED_LOCALLY);
+        jdbcTemplate.update("UPDATE letter SET recipient_name = NULL, recipient_address = NULL WHERE letter_id = ?",
+            backfilled);
+        jdbcTemplate.update("UPDATE claim_activity_log SET created_at = now() - interval '120 days' "
+            + "WHERE id = ?", activityIdOf(backfilled));
+        stubStatus(backfilled, """
+            {"id": "%s", "status": "PostedLocally", "sent_to_print_at": null, "printed_at": null,
+             "additional_data": {"caseReference": "1234-5678-9012-3456",
+                                 "recipients": ["Jane Doe", "1 High Street", "London", "W1 1AA"]}}"""
+            .formatted(backfilled));
+
+        letterStatusSyncService.syncLetters();
+
+        sendLetter.verify(getRequestedFor(urlPathEqualTo("/letters/" + backfilled))
+            .withQueryParam("include-additional-info", equalTo("true")));
+        LetterEntity letter = letterRepository.findById(backfilled).orElseThrow();
+        assertThat(letter.getRecipientName()).isEqualTo("Jane Doe");
+        assertThat(letter.getRecipientAddress()).containsExactly("1 High Street", "London", "W1 1AA");
     }
 
     @Test
