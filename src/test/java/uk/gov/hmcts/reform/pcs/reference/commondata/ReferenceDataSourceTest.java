@@ -45,7 +45,11 @@ class ReferenceDataSourceTest {
             Map.entry("ground_type", "GroundsType"),
             Map.entry("ground_subtype", "GroundsSubType"),
             Map.entry("tenancy_type", "tenancyType"),
-            Map.entry("entity_role_code", "EntityRoleCode")
+            Map.entry("entity_role_code", "EntityRoleCode"),
+            Map.entry("track_type", "TrackType"),
+            Map.entry("claim_outcome_type", "TBC_ClaimOutcomeType"),
+            Map.entry("general_application_type", "TBC_GeneralApplicationType"),
+            Map.entry("enforcement_type", "TBC_EnforcementType")
         );
 
         // when

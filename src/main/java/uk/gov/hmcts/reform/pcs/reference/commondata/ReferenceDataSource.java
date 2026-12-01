@@ -30,7 +30,11 @@ public enum ReferenceDataSource {
     GROUND_TYPE("ground_type", "GroundsType"),
     GROUND_SUBTYPE("ground_subtype", "GroundsSubType"),
     TENANCY_TYPE("tenancy_type", "tenancyType"),
-    ENTITY_ROLE_CODE("entity_role_code", "EntityRoleCode");
+    ENTITY_ROLE_CODE("entity_role_code", "EntityRoleCode"),
+    TRACK_TYPE("track_type", "TrackType"),
+    CLAIM_OUTCOME_TYPE("claim_outcome_type", "TBC_ClaimOutcomeType"),  // not yet mapped
+    GENERAL_APPLICATION_TYPE("general_application_type", "TBC_GeneralApplicationType"),  // not yet mapped
+    ENFORCEMENT_TYPE("enforcement_type", "TBC_EnforcementType"); // not yet mapped
 
     private final String tableName;
     private final String categoryId;
