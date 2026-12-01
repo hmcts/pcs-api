@@ -37,7 +37,7 @@ public class JudicialProfileService {
     private final boolean enabled;
     private final Cache<String, Optional<Profile>> profiles = Caffeine.newBuilder()
         .maximumSize(10_000)
-        .expireAfterWrite(Duration.ofMinutes(15))
+        .expireAfterWrite(Duration.ofHours(1))
         .build();
 
     public JudicialProfileService(RdJudicialApi judicialApi, AuthTokenGenerator serviceTokenGenerator,
