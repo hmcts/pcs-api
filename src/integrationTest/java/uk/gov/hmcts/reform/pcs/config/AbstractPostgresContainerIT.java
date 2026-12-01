@@ -22,6 +22,7 @@ public abstract class AbstractPostgresContainerIT {
 
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry registry) {
+        registry.add("rd-judicial.enabled", () -> "true");
         registry.add("rd-judicial.api-url", JUDICIAL_REFERENCE_DATA::baseUrl);
         registry.add("spring.flyway.locations", () -> "classpath:db/migration");
         registry.add("spring.datasource.url", postgres::getJdbcUrl);

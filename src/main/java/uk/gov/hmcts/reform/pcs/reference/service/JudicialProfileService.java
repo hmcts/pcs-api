@@ -5,6 +5,7 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
@@ -33,6 +34,7 @@ public class JudicialProfileService {
     private final AuthTokenGenerator serviceTokenGenerator;
     private final IdamTokenProvider systemUserTokenProvider;
     private final Clock ukClock;
+    private final boolean enabled;
     private final Cache<String, Optional<Profile>> profiles = Caffeine.newBuilder()
         .maximumSize(10_000)
         .expireAfterWrite(Duration.ofMinutes(15))
@@ -40,11 +42,13 @@ public class JudicialProfileService {
 
     public JudicialProfileService(RdJudicialApi judicialApi, AuthTokenGenerator serviceTokenGenerator,
                                   @Qualifier("systemUpdateUserTokenProvider")
-                                  IdamTokenProvider systemUserTokenProvider, @Qualifier("ukClock") Clock ukClock) {
+                                  IdamTokenProvider systemUserTokenProvider, @Qualifier("ukClock") Clock ukClock,
+                                  @Value("${rd-judicial.enabled}") boolean enabled) {
         this.judicialApi = judicialApi;
         this.serviceTokenGenerator = serviceTokenGenerator;
         this.systemUserTokenProvider = systemUserTokenProvider;
         this.ukClock = ukClock;
+        this.enabled = enabled;
     }
 
     public Optional<String> orderJudgeName(String idamId) {
@@ -53,7 +57,7 @@ public class JudicialProfileService {
     }
 
     private Optional<Profile> findByIdamId(String idamId) {
-        if (idamId == null || idamId.isBlank()) {
+        if (!enabled || idamId == null || idamId.isBlank()) {
             return Optional.empty();
         }
         try {
