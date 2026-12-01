@@ -3,9 +3,6 @@ package uk.gov.hmcts.reform.pcs.ccd.view;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.type.FlagDetail;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
@@ -25,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.FlagRefDataRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
@@ -35,12 +33,11 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static java.util.stream.Collectors.toSet;
-import static org.mockito.Mockito.when;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
 
-@SpringBootTest
-@ActiveProfiles("integration")
+@PcsCcdEventTest
 @Transactional
 @DisplayName("External support visibility")
 class SupportVisibilityIT extends AbstractPostgresContainerIT {
@@ -64,10 +61,10 @@ class SupportVisibilityIT extends AbstractPostgresContainerIT {
     @Autowired
     private FlagRefDataRepository flagRefDataRepository;
 
-    @MockitoBean
+    @Autowired
     private SecurityContextService securityContextService;
 
-    @MockitoBean
+    @Autowired
     private OrganisationService organisationService;
 
     @Test
@@ -196,17 +193,16 @@ class SupportVisibilityIT extends AbstractPostgresContainerIT {
     }
 
     private void holdingBothSolicitorRoles() {
-        when(securityContextService.getCurrentUserDetails()).thenReturn(
-            UserInfo.builder()
-                .uid(CLAIMANT_SOLICITOR_USER_ID.toString())
-                .roles(List.of("caseworker-pcs-solicitor", "claimant-solicitor", "defendant-solicitor",
-                               "[CLAIMANTSOLICITOR]", "[DEFENDANTSOLICITOR]"))
-                .build());
+        doReturn(UserInfo.builder()
+            .uid(CLAIMANT_SOLICITOR_USER_ID.toString())
+            .roles(List.of("caseworker-pcs-solicitor", "claimant-solicitor", "defendant-solicitor",
+                           "[CLAIMANTSOLICITOR]", "[DEFENDANTSOLICITOR]"))
+            .build()).when(securityContextService).getCurrentUserDetails();
     }
 
     private void readingAsUserFromOrganisation(String organisationId) {
-        when(securityContextService.getCurrentUserId()).thenReturn(CLAIMANT_SOLICITOR_USER_ID);
-        when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(organisationId);
+        doReturn(CLAIMANT_SOLICITOR_USER_ID).when(securityContextService).getCurrentUserId();
+        doReturn(organisationId).when(organisationService).getOrganisationIdForCurrentUser();
     }
 
     private PCSCase readCase(PcsCaseEntity caseEntity) {
