@@ -16,6 +16,8 @@ import uk.gov.hmcts.reform.pcs.security.IdamTokenProvider;
 import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,6 +55,11 @@ public class ReferenceDataSyncService {
         WHERE active = 'YES' AND key <> ALL (?)
         """;
 
+    // Table names can't be bind parameters, so each statement is built once here from the fixed set of
+    // table names in ReferenceDataSource. No external input ever reaches the SQL text.
+    private static final Map<ReferenceDataSource, String> UPSERT_SQL = sqlPerTable(UPSERT);
+    private static final Map<ReferenceDataSource, String> DEACTIVATE_MISSING_SQL = sqlPerTable(DEACTIVATE_MISSING);
+
     private final CommonDataApi commonDataApi;
     private final AuthTokenGenerator authTokenGenerator;
     private final IdamTokenProvider systemUpdateUserTokenProvider;
@@ -66,7 +73,7 @@ public class ReferenceDataSyncService {
         @Qualifier("systemUpdateUserTokenProvider") IdamTokenProvider systemUpdateUserTokenProvider,
         JdbcTemplate jdbcTemplate,
         TransactionTemplate transactionTemplate,
-        @Value("${common-data.service-id}") String serviceId
+        @Value("${rd-common-data.service-id}") String serviceId
     ) {
         this.commonDataApi = commonDataApi;
         this.authTokenGenerator = authTokenGenerator;
@@ -101,8 +108,8 @@ public class ReferenceDataSyncService {
         }
 
         transactionTemplate.executeWithoutResult(status -> {
-            int changed = upsert(source.getTableName(), values);
-            int deactivated = deactivateMissing(source.getTableName(), values);
+            int changed = upsert(source, values);
+            int deactivated = deactivateMissing(source, values);
             log.info("Reference data {}: {} inserted or updated, {} deactivated",
                      source.getTableName(), changed, deactivated);
         });
@@ -134,8 +141,9 @@ public class ReferenceDataSyncService {
         return byKey.values();
     }
 
-    private int upsert(String table, Collection<ListOfValues> values) {
-        int[][] counts = jdbcTemplate.batchUpdate(UPSERT.formatted(table), values, values.size(), (ps, value) -> {
+    private int upsert(ReferenceDataSource source, Collection<ListOfValues> values) {
+        String sql = UPSERT_SQL.get(source);
+        int[][] counts = jdbcTemplate.batchUpdate(sql, values, values.size(), (ps, value) -> {
             ps.setString(1, value.key());
             ps.setString(2, value.valueEn());
             ps.setString(3, value.valueCy());
@@ -153,10 +161,19 @@ public class ReferenceDataSyncService {
         return total;
     }
 
-    private int deactivateMissing(String table, Collection<ListOfValues> values) {
+    private int deactivateMissing(ReferenceDataSource source, Collection<ListOfValues> values) {
+        String sql = DEACTIVATE_MISSING_SQL.get(source);
         String[] keys = values.stream().map(ListOfValues::key).toArray(String[]::new);
-        return jdbcTemplate.update(DEACTIVATE_MISSING.formatted(table), ps ->
+        return jdbcTemplate.update(sql, ps ->
             ps.setArray(1, ps.getConnection().createArrayOf("varchar", keys)));
+    }
+
+    private static Map<ReferenceDataSource, String> sqlPerTable(String template) {
+        Map<ReferenceDataSource, String> sql = new EnumMap<>(ReferenceDataSource.class);
+        for (ReferenceDataSource source : ReferenceDataSource.values()) {
+            sql.put(source, template.formatted(source.getTableName()));
+        }
+        return Collections.unmodifiableMap(sql);
     }
 
     private static boolean isActive(ListOfValues value) {

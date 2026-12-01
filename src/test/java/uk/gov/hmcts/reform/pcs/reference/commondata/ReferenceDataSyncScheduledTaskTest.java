@@ -58,7 +58,7 @@ class ReferenceDataSyncScheduledTaskTest {
     @Test
     void shouldNotRegisterTaskWhenSyncIsDisabled() {
         // when / then
-        contextRunner().withPropertyValues("common-data.sync.enabled=false").run(context -> {
+        contextRunner().withPropertyValues("rd-common-data.sync.enabled=false").run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).doesNotHaveBean(RecurringTask.class);
         });
@@ -67,7 +67,7 @@ class ReferenceDataSyncScheduledTaskTest {
     @Test
     void shouldRegisterTaskWhenSyncIsEnabled() {
         // when / then
-        contextRunner().withPropertyValues("common-data.sync.enabled=true").run(context -> {
+        contextRunner().withPropertyValues("rd-common-data.sync.enabled=true").run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(RecurringTask.class);
         });
@@ -79,7 +79,7 @@ class ReferenceDataSyncScheduledTaskTest {
                 .setConversionService(ApplicationConversionService.getSharedInstance()))
             .withUserConfiguration(ReferenceDataSyncScheduledTask.class)
             .withBean(ReferenceDataSyncService.class, () -> referenceDataSyncService)
-            .withPropertyValues("common-data.sync.schedule=" + SCHEDULE);
+            .withPropertyValues("rd-common-data.sync.schedule=" + SCHEDULE);
     }
 
     @Test

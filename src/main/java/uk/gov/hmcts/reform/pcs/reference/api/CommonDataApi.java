@@ -9,7 +9,7 @@ import uk.gov.hmcts.reform.pcs.reference.dto.ListOfValuesResponse;
 
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 
-@FeignClient(name = "common-data", url = "${common-data.api-url}")
+@FeignClient(name = "rd-common-data", url = "${rd-common-data.api-url}")
 public interface CommonDataApi {
 
     String SERVICE_AUTHORIZATION = "ServiceAuthorization";

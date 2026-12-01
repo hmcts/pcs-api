@@ -25,9 +25,9 @@ public class ReferenceDataSyncScheduledTask {
     private final ReferenceDataSyncService referenceDataSyncService;
 
     public ReferenceDataSyncScheduledTask(
-        @Value("${common-data.sync.schedule}") String schedule,
-        @Value("${common-data.sync.request.max-retries:3}") int maxRetries,
-        @Value("${common-data.sync.request.backoff-delay-seconds:60s}") Duration backoffDelay,
+        @Value("${rd-common-data.sync.schedule}") String schedule,
+        @Value("${rd-common-data.sync.request.max-retries:3}") int maxRetries,
+        @Value("${rd-common-data.sync.request.backoff-delay-seconds:60s}") Duration backoffDelay,
         ReferenceDataSyncService referenceDataSyncService
     ) {
         this.schedule = schedule;
@@ -37,7 +37,7 @@ public class ReferenceDataSyncScheduledTask {
     }
 
     @Bean
-    @ConditionalOnProperty(prefix = "common-data.sync", name = "enabled", havingValue = "true")
+    @ConditionalOnProperty(prefix = "rd-common-data.sync", name = "enabled", havingValue = "true")
     public RecurringTask<Void> referenceDataSyncTask() {
         Schedule taskSchedule = Schedules.parseSchedule(schedule);
         return Tasks.recurring(REFERENCE_DATA_SYNC_TASK, taskSchedule)
