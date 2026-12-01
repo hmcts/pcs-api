@@ -5,7 +5,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport.Actor;
 import uk.gov.hmcts.ccd.sdk.type.DynamicList;
@@ -53,9 +52,9 @@ class SubmitDraftOrderIT extends AbstractPostgresContainerIT {
     private OrganisationRepository organisations;
     @Autowired
     private JdbcTemplate jdbc;
-    @MockitoSpyBean
+    @Autowired
     private OrganisationService organisationService;
-    @MockitoSpyBean
+    @Autowired
     private FeatureToggleService featureToggleService;
 
     private long caseReference;
@@ -96,9 +95,11 @@ class SubmitDraftOrderIT extends AbstractPostgresContainerIT {
         List<SubmittedDraft> drafts = events.external(caseReference, MAKE_ORDER).as(judge).start()
             .caseContext().drafts();
 
-        assertThat(drafts).extracting(SubmittedDraft::party, SubmittedDraft::wording).containsExactly(
-            tuple(IssuedCases.DEFENDANT + " (Defendant 1)", "<p>1. The claim is adjourned.</p>"),
-            tuple(IssuedCases.CLAIMANT + " (Claimant 1)", "<p>1. Possession in 14 days.</p>"));
+        assertThat(drafts)
+            .extracting(SubmittedDraft::partyId, SubmittedDraft::party, SubmittedDraft::wording)
+            .containsExactly(
+                tuple(parties.get(IssuedCases.DEFENDANT), IssuedCases.DEFENDANT, "<p>1. The claim is adjourned.</p>"),
+                tuple(parties.get(IssuedCases.CLAIMANT), IssuedCases.CLAIMANT, "<p>1. Possession in 14 days.</p>"));
     }
 
     @Test
