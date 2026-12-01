@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.CasePart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -35,6 +36,10 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID> {
     @Query(value = "SELECT EXISTS (SELECT 1 FROM order_gen_app WHERE gen_app_id = :genAppId "
         + "AND decision = 'LISTED')", nativeQuery = true)
     boolean isGenAppListed(UUID genAppId);
+
+    /** The parts of the case its issued orders have finally resolved. */
+    @Query("select part from OrderEntity o join o.finalParts part where o.pcsCase.id = :caseId")
+    List<CasePart> findFinalPartsByCaseId(UUID caseId);
 
     /**
      * The recipients of each generated without-notice order among the documents, by document id, in one query;

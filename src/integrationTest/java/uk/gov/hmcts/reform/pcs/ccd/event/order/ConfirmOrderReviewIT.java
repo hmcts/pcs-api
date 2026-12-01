@@ -13,6 +13,7 @@ import uk.gov.hmcts.ccd.sdk.testing.ExternalEvent;
 import uk.gov.hmcts.reform.pcs.camunda.TaskType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.CasePart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.Issue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.IssuedOrder;
@@ -66,6 +67,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.order.MakeOrder.MAKE_ORDER;
 class ConfirmOrderReviewIT extends OrderEventIT {
 
     private static final ClaimOutcome OTHER = ClaimOutcome.of(ClaimOutcome.Kind.OTHER);
+    private static final ClaimOutcome OUTRIGHT = new ClaimOutcome(ClaimOutcome.Kind.OUTRIGHT_POSSESSION, true, null,
+        null, ClaimOutcome.Grounds.MANDATORY, null, null);
 
     private static final String QUERY = "Which defendant does paragraph 2 mean?";
 
@@ -348,16 +351,17 @@ class ConfirmOrderReviewIT extends OrderEventIT {
     private static ConfirmOrderReviewRequest issuing(Order order, IssuedOrder issued, List<MoneyJudgment> judgments) {
         return new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), "staff-review", null,
             new Issue(issued, List.of(), HIGH_COURT, true, List.of(), true, OTHER, OrderCosts.CLAIMANT_PAYS_SUMMARY,
-                judgments, true, null, null));
+                judgments, true, null, null, null));
     }
 
     @Test
     @DisplayName("records court staff's answers on whether an outright order is final and transfers enforcement")
     void recordsFinalOrderAndEnforcementTransfer() {
-        Order finalOnly = judgeSubmitsOrder("the judge's order");
-        asCaseworker.submitExpectingSuccess(issuingOutright(finalOnly, true, false));
-        Order transferOnly = judgeSubmitsOrder("the judge's next order");
-        asCaseworker.submitExpectingSuccess(issuingOutright(transferOnly, false, true));
+        Order finalOnly = judgeSubmitsOrder("the judge's order", OrderType.FREE_FORM);
+        CasePart mainClaim = asCaseworker.start().caseContext().liveParts().getFirst().part();
+        asCaseworker.submitExpectingSuccess(issuingOutright(finalOnly, OUTRIGHT, true, List.of(mainClaim), false));
+        Order transferOnly = judgeSubmitsOrder("the judge's next order", OrderType.FREE_FORM);
+        asCaseworker.submitExpectingSuccess(issuingOutright(transferOnly, OUTRIGHT, false, List.of(), true));
 
         assertThat(jdbcTemplate.queryForList("SELECT id, final_order, enforcement_transferred FROM orders "
             + "WHERE id IN (?, ?)", finalOnly.id(), transferOnly.id()))
@@ -365,12 +369,26 @@ class ConfirmOrderReviewIT extends OrderEventIT {
             .containsExactlyInAnyOrder(tuple(finalOnly.id(), true, false), tuple(transferOnly.id(), false, true));
     }
 
-    private static ConfirmOrderReviewRequest issuingOutright(Order order, boolean finalOrder, boolean transferred) {
-        var forthwith = new ClaimOutcome(ClaimOutcome.Kind.OUTRIGHT_POSSESSION, true, null, null,
-            ClaimOutcome.Grounds.MANDATORY, null, null);
+    @Test
+    @DisplayName("refuses a transfer answer unless the judge's free-form order orders outright possession")
+    void refusesATransferAnswerThatDoesNotApply() {
+        Order outrightType = judgeSubmitsOrder("the judge's order");
+        assertThat(asCaseworker.submitExpectingRejection(issuingOutright(outrightType, OUTRIGHT, null, null, true))
+            .errors()).containsExactly(ConfirmOrderReview.NOT_TRANSFERABLE);
+        Order freeForm = judgeSubmitsOrder("the judge's next order", OrderType.FREE_FORM);
+        assertThat(asCaseworker.submitExpectingRejection(issuingOutright(freeForm, OTHER, null, null, false))
+            .errors()).containsExactly(ConfirmOrderReview.NOT_TRANSFERABLE);
+
+        asCaseworker.submitExpectingSuccess(issuingOutright(freeForm, OTHER, null, null, null));
+        assertThat(jdbcTemplate.queryForObject("SELECT enforcement_transferred FROM orders WHERE id = ?",
+            Boolean.class, freeForm.id())).isNull();
+    }
+
+    private static ConfirmOrderReviewRequest issuingOutright(Order order, ClaimOutcome outcome, Boolean finalOrder,
+                                                             List<CasePart> parts, Boolean transferred) {
         return new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), "staff-review", null, new Issue(
             new IssuedOrder(OrderType.FREE_FORM, Map.of(), WORDING, "the judge's wording"), List.of(), HIGH_COURT,
-            true, List.of(), true, forthwith, null, null, false, finalOrder, transferred));
+            true, List.of(), true, outcome, null, null, false, finalOrder, parts, transferred));
     }
 
     @Test
@@ -508,7 +526,12 @@ class ConfirmOrderReviewIT extends OrderEventIT {
 
     /** The judge submits an order for review, which the caseworker then chooses to review. */
     private Order judgeSubmitsOrder(String notes) {
-        asJudge.submitExpectingSuccess(startDraft(notes));
+        return judgeSubmitsOrder(notes, OrderType.OUTRIGHT_POSSESSION);
+    }
+
+    private Order judgeSubmitsOrder(String notes, OrderType type) {
+        asJudge.submitExpectingSuccess(new MakeOrderRequest(SAVE_DRAFT,
+            new OrderChange(null, 0, type, Map.of("notes", notes), WORDING), null));
         Order draft = asJudge.start().order();
         asJudge.submitExpectingSuccess(change(SUBMIT_FOR_REVIEW, draft, notes));
         choose(draft.id());

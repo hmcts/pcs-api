@@ -27,10 +27,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.Review
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MoneyJudgment;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderLink;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.MoneyJudgmentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderStepEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.model.OrderDocumentTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
@@ -77,6 +79,8 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
     static final String INCOMPLETE_MONEY_JUDGMENT =
         "Record who each money judgment is between, its sums and how they are paid";
     static final String RETURN_TO_JUDGE_TO_DECIDE = "Return the order to the judge with a query";
+    static final String NOT_TRANSFERABLE =
+        "Only a free-form order for outright possession says whether enforcement transfers to the High Court";
     static final String TASKS_OUTSTANDING =
         "You must complete all outstanding tasks before issuing this order and serving it on the parties";
 
@@ -92,6 +96,7 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
     private final OrderDocumentService orderDocumentService;
     private final FeatureToggleService featureToggleService;
     private final BankHolidays bankHolidays;
+    private final LiveCaseParts liveCaseParts;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -118,9 +123,11 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
         UUID orderId = start.clientContext().as(OrderLink.class).map(OrderLink::orderId)
             .orElseThrow(() -> ExternalRejection.because("Open the order to review from its task"));
         OrderEntity order = orderAwaitingReview(orderId, start.caseReference());
+        // Only court staff choose the parts a final order resolves, so only their review works them out.
+        PcsCaseEntity pcsCase = order.getPcsCase();
         return ExternalStartResponse.started(new OrderStart(
             OrderStart.Order.submitted(order, orderSteps.latest(order)),
-            orderCaseContext.of(order.getPcsCase()), OrderStart.Hearing.ofOrder(order), List.of(), null,
+            orderCaseContext.of(pcsCase, liveCaseParts.of(pcsCase)), OrderStart.Hearing.ofOrder(order), List.of(), null,
             OrderStart.judge(order.getAuthorName()),
             OrderStart.bankHolidays(bankHolidays)));
     }
@@ -166,8 +173,15 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
         if (issue.claimOutcome() == null || !issue.claimOutcome().complete()) {
             throw ExternalRejection.because(NO_CLAIM_OUTCOME);
         }
+        // Court staff answer on transfer only for the judge's free-form order when it orders outright possession.
+        if (issue.enforcementTransferred() != null && (submitted.getOrderType() != OrderType.FREE_FORM
+            || issue.claimOutcome().kind() != ClaimOutcome.Kind.OUTRIGHT_POSSESSION)) {
+            throw ExternalRejection.because(NOT_TRANSFERABLE);
+        }
         // Which of the case's applications the order disposes of or lists, as issued: each still the order's to decide.
         orderTasks.requireDecidable(order.getPcsCase(), issuing.applicationDecisions(), RETURN_TO_JUDGE_TO_DECIDE);
+        // Checked against the case as it is before this order decides anything on it.
+        order.getFinalParts().addAll(liveCaseParts.chosen(order.getPcsCase(), issue.finalOrder(), issue.finalParts()));
         issuing.applicationDecisions()
             .forEach(decided -> order.getGenAppDecisions().put(decided.genAppId(), decided.decision()));
         order.setSeal(issue.seal());

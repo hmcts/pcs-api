@@ -23,6 +23,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.CasePart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.GenAppDecision;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderCosts;
@@ -101,6 +102,13 @@ public class OrderEntity {
     @Setter(AccessLevel.NONE)
     private Map<UUID, ClaimOutcome> claimOutcomes = new HashMap<>();
 
+    /** The parts of the case the order finally resolves, recorded when court staff issue it as a final order. */
+    @ElementCollection
+    @CollectionTable(name = "order_final_part", joinColumns = @JoinColumn(name = "order_id"))
+    @Builder.Default
+    @Setter(AccessLevel.NONE)
+    private Set<CasePart> finalParts = new HashSet<>();
+
     /** The sums the order says one side pays the other, recorded when it is issued. */
     @OneToMany(mappedBy = "order", cascade = ALL)
     @Builder.Default
@@ -113,7 +121,10 @@ public class OrderEntity {
     /** Whether the order permits a warrant or writ of restitution, recorded when it is issued. */
     private Boolean restitutionPermitted;
 
-    /** Whether court staff recorded that the order finally resolves any part of the case. */
+    /**
+     * Whether court staff recorded that the order finally resolves any part of the case, naming at least one of
+     * {@link #finalParts}. Orders issued before they answered have none.
+     */
     private Boolean finalOrder;
 
     /** Court staff's answer on transfer of enforcement to the High Court for a free-form outright order. */
