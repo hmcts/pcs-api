@@ -26,6 +26,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.contains;
@@ -63,9 +64,9 @@ class MakeOrderIT extends OrderEventIT {
     @BeforeEach
     void setUp() {
         caseReference = cases.issue();
-        firstJudge = events.registerActor("First", "Judge", "caseworker-pcs");
+        firstJudge = events.registerActor("First", "Judge", "caseworker-pcs", "judge");
         asFirstJudge = events.external(caseReference, MAKE_ORDER).as(firstJudge);
-        secondJudge = events.registerActor("Second", "Judge", "caseworker-pcs");
+        secondJudge = events.registerActor("Second", "Judge", "caseworker-pcs", "judiciary");
         asSecondJudge = events.external(caseReference, MAKE_ORDER).as(secondJudge);
     }
 
@@ -78,6 +79,16 @@ class MakeOrderIT extends OrderEventIT {
         assertThat(events.external(caseReference, CONFIRM_ORDER_REVIEW)
             .as(events.registerActor("A", "Caseworker", "caseworker-pcs")).startExpectingRejection())
             .containsExactly(MakeOrder.NOT_AVAILABLE);
+    }
+
+    @Test
+    @DisplayName("refuses to start an order for a hearing centre administrator")
+    void refusesToStartForCourtStaff() {
+        var administrator = events.registerActor("Hearing Centre", "Administrator",
+            "caseworker-pcs", "hearing-centre-admin");
+
+        assertThat(events.external(caseReference, MAKE_ORDER).as(administrator).startExpectingRejection())
+            .containsExactly(MakeOrder.NOT_PERMITTED);
     }
 
     @Test
@@ -98,19 +109,21 @@ class MakeOrderIT extends OrderEventIT {
     }
 
     @Test
-    @DisplayName("says whether the case has an issued counterclaim")
-    void saysWhetherTheCaseHasAnIssuedCounterclaim() {
-        assertThat(asFirstJudge.start().caseContext().openCounterclaim()).isFalse();
+    @DisplayName("says whose counterclaims are issued")
+    void saysWhoseCounterclaimsAreIssued() {
+        assertThat(asFirstJudge.start().caseContext().counterclaimants()).isEmpty();
 
         cases.update(caseReference, pcsCase -> {
             PartyEntity defendant = pcsCase.getParties().stream()
                 .filter(party -> party.getOrgName() == null).findFirst().orElseThrow();
             pcsCase.addCounterClaim(CounterClaimEntity.builder().party(defendant).status(PENDING_REVIEW).build());
         });
-        assertThat(asFirstJudge.start().caseContext().openCounterclaim()).isFalse();
+        assertThat(asFirstJudge.start().caseContext().counterclaimants()).isEmpty();
 
         cases.update(caseReference, pcsCase -> pcsCase.getCounterClaims().getFirst().setStatus(COUNTER_CLAIM_ISSUED));
-        assertThat(asFirstJudge.start().caseContext().openCounterclaim()).isTrue();
+        OrderStart.CaseContext context = asFirstJudge.start().caseContext();
+        assertThat(context.counterclaimants()).extracting(UUID::toString)
+            .containsExactly(context.defendants().getFirst().id());
     }
 
     @Test

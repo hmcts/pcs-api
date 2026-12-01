@@ -12,6 +12,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.ReasonsForPossessionTabDet
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 public class ReasonsForPossessionTabDetailsBuilderTest {
 
@@ -316,6 +317,57 @@ public class ReasonsForPossessionTabDetailsBuilderTest {
 
         // Then
         assertThat(reasons.getAdditionalReasonsDetails()).isEqualTo("Additional reason");
+    }
+
+    @Test
+    void shouldListTheReasonForEveryGroundWithoutItsOwnField() {
+        PCSCase pcsCase = PCSCase.builder()
+            .claimGroundSummaries(List.of(
+                groundSummary("Sale of dwelling house (Ground 1A)", "Selling the house"),
+                groundSummary("Occupation by agricultural worker (Ground 5A)", "Farm worker"),
+                groundSummary("Supported accommodation (Ground 18)", "Supported"),
+                groundSummary("Rent arrears (Ground 8)", "Owes rent")))
+            .build();
+
+        ReasonsForPossessionTabDetails reasons = reasonsForPossessionTabDetailsBuilder
+            .buildDetailsReasonsForPossession(pcsCase);
+
+        assertThat(reasons.getGround8()).isEqualTo("Owes rent");
+        assertThat(reasons.getGroundReasons())
+            .extracting(item -> item.getValue().getGround(), item -> item.getValue().getReason())
+            .containsExactly(
+                tuple("Sale of dwelling house (Ground 1A)", "Selling the house"),
+                tuple("Occupation by agricultural worker (Ground 5A)", "Farm worker"),
+                tuple("Supported accommodation (Ground 18)", "Supported"));
+    }
+
+    @Test
+    void shouldLeaveTheGroundReasonsEmptyWhenEveryGroundHasItsOwnField() {
+        PCSCase pcsCase = PCSCase.builder()
+            .claimGroundSummaries(List.of(groundSummary("Rent arrears (Ground 8)", "Owes rent")))
+            .build();
+
+        ReasonsForPossessionTabDetails reasons = reasonsForPossessionTabDetailsBuilder
+            .buildSummaryReasonsForPossession(pcsCase);
+
+        assertThat(reasons.getGroundReasons()).isNull();
+    }
+
+    @Test
+    void shouldUseTheSourceIdForGroundReasonsAndFallBackToPosition() {
+        PCSCase pcsCase = PCSCase.builder()
+            .claimGroundSummaries(List.of(
+                ListValue.<ClaimGroundSummary>builder().id("source-id")
+                    .value(ClaimGroundSummary.builder().label("Supported accommodation (Ground 18)")
+                               .reason("Supported").build()).build(),
+                groundSummary("Sale of dwelling house (Ground 1A)", "Selling the house")))
+            .build();
+
+        ReasonsForPossessionTabDetails reasons = reasonsForPossessionTabDetailsBuilder
+            .buildDetailsReasonsForPossession(pcsCase);
+
+        assertThat(reasons.getGroundReasons()).extracting(ListValue::getId)
+            .containsExactly("source-id", "2");
     }
 
     private static <T> ListValue<T> listValue(T value) {
