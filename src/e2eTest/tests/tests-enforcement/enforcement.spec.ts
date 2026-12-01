@@ -36,8 +36,11 @@ import {
   confirmDefendantsDOB,
   knownDefendantsDOBInformation,
   suspendedOrder,
-  defendantInBreathingSpace, missedPayments, statementOfTruth, cannotApplyForWarrantInfo
+  statementOfTruth, defendantInBreathingSpace, missedPayments,
+  cannotApplyForWarrantInfo
 } from '@data/index.selector.enforcement';
+import { confirm } from '@data/page-data-figma/page-data-enforcement-figma/confirm.page.data';
+import { serviceRequest } from '@data/page-data';
 
 import {payTheClaimFeeConfirm, checkYourAnswersEnforcement
 } from '@data/page-data-figma/page-data-enforcement-figma';
@@ -113,7 +116,6 @@ test.describe('[Enforcement - Warrant of Possession]', async () => {
       ],
     },
     async () => {
-
       await test.step(`Given the user has selected Enforce the order event`, async () => {
         await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
         await performAction('clickButton', caseSummary.go);
@@ -637,6 +639,30 @@ test.describe('[Enforcement - Warrant of Possession]', async () => {
     await performAction('selectPayClaimFee', {
       link: payClaimFeeWarrant.payYourApplicationFeeLink
     });
+    await performAction('clickButton', checkYourAnswers.saveAndContinueButton);
+    await performAction('payEnforcementFee', {
+      headerName: confirm.mainHeader,
+      applicationType: enforcementApplication.warrantOfPossessionRadioOption,
+      feePayText: confirm.pay152ApplicationFeeParagraph,
+      payLink: confirm.payYourApplicationFeeLink,
+      serviceTab: caseSummary.serviceRequestTab
+    });
+    await performAction('selectPaymentTypePBA', {
+      amountLabel: serviceRequest.amountToPayLabel,
+      expectedAmount: serviceRequest.enforcementWarrantFeeAmount152,
+      payByOption: serviceRequest.payByAccountRadioOption,
+      pbaLabel: serviceRequest.selectPBALabel,
+      pbaValue: serviceRequest.pbaIndex1,
+      referenceLabel: serviceRequest.pbaReferenceLable,
+      referenceText: serviceRequest.pbaReferenceInputText,
+      confirmButton: serviceRequest.confirmPaymentButton,
+    });
+    await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
+    await performAction('clickButton', serviceRequest.viewServiceRequestsLink);
+    await performAction('verifyFeeStatusInServiceTab', {
+      applicationType: enforcementApplication.warrantOfPossessionRadioOption,
+      status: serviceRequest.paidStatus
+    });
   });
 
   // It will be enabled as part of HDPI-9502
@@ -689,8 +715,8 @@ test.describe('[Enforcement - Warrant of Possession]', async () => {
       await performAction('selectNameAndAddressForEviction', {
         question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
         option: nameAndAddressForEviction.yesRadioOption,
-        defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-         nextPage: defendantInBreathingSpace.mainHeader
+        defendant1NameKnown: submitCaseApiData.submitCasePayloadNoDefendants().defendant1.nameKnown,
+        nextPage: defendantInBreathingSpace.mainHeader
       });
       await performAction('errorValidationIsDefendantInBreathingSpacePage', defendantInBreathingSpace.errorValidation);
       await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.yesRadioOption, nextPage: missedPayments.mainHeader});
@@ -836,6 +862,7 @@ test.describe('[Enforcement - Warrant of Possession]', async () => {
         question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
         option: nameAndAddressForEviction.yesRadioOption,
         defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
+        additionalDefendents: submitCaseApiData.submitCasePayload().additionalDefendants,
         nextPage: defendantInBreathingSpace.mainHeader
       });
       await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});

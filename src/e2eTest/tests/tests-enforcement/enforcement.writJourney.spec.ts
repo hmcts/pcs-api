@@ -2,6 +2,7 @@ import { expect, test } from '@utils/test-fixtures';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
+import { confirmYourPayment, enterPaymentDetails, serviceRequest } from '@data/page-data';
 import {
   yourHCEO,
   theNICEWillChoose,
@@ -15,7 +16,6 @@ import { PageContentValidation } from '@utils/validations/element-validations/pa
 import { checkYourAnswersEnforcement } from '@data/page-data-figma/page-data-enforcement-figma/checkYourAnswersEnforcement.page.data';
 import { payTheClaimFeeConfirm } from '@data/page-data-figma/page-data-enforcement-figma/payTheClaimFeeConfirm.page.data';
 import {
-  caseSummary,
   changeNameAddress,
   confirmHCEOfficer,
   defendantInBreathingSpace,
@@ -23,6 +23,8 @@ import {
   languageUsed, missedPayments,
   nameAndAddressForEviction, statementOfTruth, statementOfTruthWrit,
 } from '@data/index.selector.enforcement';
+import { caseSummary } from '@data/page-data-figma/page-data-enforcement-figma';
+import { confirm } from '@data/page-data-figma/page-data-enforcement-figma/confirm.page.data';
 import {home} from "@data/page-data-cy";
 
 let payClaimFeeWrit: ReturnType<typeof payTheClaimFeeConfirm>;
@@ -233,7 +235,8 @@ test.describe('[Enforcement - Writ of Possession]', async () => {
       question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
       option: nameAndAddressForEviction.yesRadioOption,
       defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-      nextPage: defendantInBreathingSpace.mainHeader
+      nextPage: defendantInBreathingSpace.mainHeader,
+      journey: enforcementApplication.writOfPossessionRadioOption
     });
     await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
     await performAction('missedPayments', {option: missedPayments.noRadioOption, nextPage: confirmHCEOfficer.mainHeader});
@@ -288,7 +291,8 @@ test.describe('[Enforcement - Writ of Possession]', async () => {
       question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
       option: nameAndAddressForEviction.yesRadioOption,
       defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-      nextPage: defendantInBreathingSpace.mainHeader
+      nextPage: defendantInBreathingSpace.mainHeader,       
+      journey: enforcementApplication.writOfPossessionRadioOption
     });
     await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
     await performAction('missedPayments', {option: missedPayments.noRadioOption, nextPage: confirmHCEOfficer.mainHeader});
@@ -318,6 +322,36 @@ test.describe('[Enforcement - Writ of Possession]', async () => {
       iBelieveCheckBox: sotWrit.clarificationLabelThreeList,
       continueButton: sotWrit.continueButton,
     });
+    await performAction('clickButton', checkYourAnswers.saveAndContinueButton);
+    await performAction('payEnforcementFee', {
+      headerName: confirm.mainHeader,
+      applicationType: enforcementApplication.writOfPossessionRadioOption,
+      feePayText: confirm.pay82ApplicationFeeParagraph,
+      payLink: confirm.payYourApplicationFeeLink,
+      serviceTab: caseSummary.serviceRequestTab
+    });
+    await performAction('selectPaymentByCard', {
+      amountLabel: serviceRequest.amountToPayLabel,
+      payByOption: serviceRequest.payByCardRadioOption,
+      continueButton: serviceRequest.continueButton
+    });
+    await performValidation('mainHeader', enterPaymentDetails.mainHeader);
+    await performAction('enterPaymentDetails', {
+      cardInput: enterPaymentDetails.cardNoInputText,
+      monthInput: enterPaymentDetails.monthTextInput,
+      yearInput: enterPaymentDetails.yearTextInput,
+      nameInput: enterPaymentDetails.nameOnCardTextInput,
+      cardSecInput: enterPaymentDetails.cardSecurityCodeTextInput,
+      address1Input: enterPaymentDetails.addressLine1TextInput,
+      address2Input: enterPaymentDetails.addressLine2TextInput,
+      townInput: enterPaymentDetails.TownOrCityTextInput,
+      countryInput: enterPaymentDetails.countryTextInput,
+      postCodeInput: enterPaymentDetails.postcodeTextInput,
+      emailInput: enterPaymentDetails.emailTextInput
+    });
+    await performValidation('mainHeader', confirmYourPayment.mainHeader);
+    await performAction('clickButton', confirmYourPayment.confirmButton);
+    await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
   });
 
   test('Writ - As a Claimant I receive an error message when the claim is not transferred to the High Court for a "Writ of Possession Application" @enforcement', async () => {
@@ -363,7 +397,8 @@ test.describe('[Enforcement - Writ of Possession]', async () => {
         question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
         option: nameAndAddressForEviction.noRadioOption,
         defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-        nextPage: changeNameAddress.mainHeader
+        nextPage: changeNameAddress.mainHeader,
+        journey: enforcementApplication.writOfPossessionRadioOption
       });
       await performValidation('mainHeader', changeNameAddress.mainHeader);
       await performAction('clickButton', changeNameAddress.continueButton);

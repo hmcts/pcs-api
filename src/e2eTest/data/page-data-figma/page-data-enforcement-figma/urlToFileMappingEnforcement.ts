@@ -65,4 +65,5 @@ export default {
     'enforceTheOrderenforcementCannotApplyforWarrantInfo': 'cannotApplyforWarrantInfo',
     'enforceTheOrder/submit': 'checkYourAnswersEnforcement',
     'enforceTheOrder/confirm': 'payTheClaimFeeConfirm'
+    'enforceTheOrderenconfirm': 'confirm',
 };
