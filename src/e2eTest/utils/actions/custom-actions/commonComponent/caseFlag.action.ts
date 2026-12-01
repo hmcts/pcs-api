@@ -109,9 +109,7 @@ export class CaseFlagAction implements IAction {
       await reasonInput.waitFor({ state: 'visible' });
       await reasonInput.fill(String(confirmOptions.inputDescription));
     }
-
-    await performAction('clickRadioButton', { question: confirmOptions.statusQuestion, option: confirmOptions.statusOption });
-    await performAction('clickButton', confirmOptions.continueButton);
+     await performAction('clickButton', confirmOptions.continueButton);
   }
 
   private async clickChangeLinkForRow(changeOptions: actionRecord, page: Page) {
