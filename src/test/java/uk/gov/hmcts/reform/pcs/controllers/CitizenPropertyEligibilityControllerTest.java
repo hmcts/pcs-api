@@ -12,8 +12,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPropertyEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPropertyEligibilityResponse;
-import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPropertyCheck;
+import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPropertyCheckService;
 import uk.gov.hmcts.reform.pcs.idam.IdamAuthenticator;
 import uk.gov.hmcts.reform.pcs.idam.User;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
@@ -45,13 +45,13 @@ class CitizenPropertyEligibilityControllerTest {
     @Mock
     private FeatureToggleService featureToggleService;
     @Mock
-    private CitizenPossessionClaimCaseService caseService;
+    private CitizenPropertyCheckService checkService;
 
     private CitizenPropertyEligibilityController underTest;
 
     @BeforeEach
     void setUp() {
-        underTest = new CitizenPropertyEligibilityController(idamAuthenticator, featureToggleService, caseService);
+        underTest = new CitizenPropertyEligibilityController(idamAuthenticator, featureToggleService, checkService);
         lenient().when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(true);
     }
 
@@ -59,7 +59,7 @@ class CitizenPropertyEligibilityControllerTest {
     @EnumSource(value = LegislativeCountry.class, names = {"ENGLAND", "WALES"})
     void shouldReportAnEligiblePropertyWithItsCountry(LegislativeCountry country) {
         signedInWith("citizen");
-        when(caseService.checkPostcode(POSTCODE, null)).thenReturn(CitizenPropertyCheck.accepted(country));
+        when(checkService.checkPostcode(POSTCODE, null)).thenReturn(CitizenPropertyCheck.accepted(country));
 
         assertThat(responseFor(POSTCODE, null))
             .isEqualTo(new CitizenPropertyEligibilityResponse(CitizenPropertyEligibility.ELIGIBLE, country, null));
@@ -73,7 +73,7 @@ class CitizenPropertyEligibilityControllerTest {
     })
     void shouldMapEachCreateRefusalToAStatus(String refusal, CitizenPropertyEligibility expected) {
         signedInWith("citizen");
-        when(caseService.checkPostcode(POSTCODE, null)).thenReturn(CitizenPropertyCheck.refused(refusal));
+        when(checkService.checkPostcode(POSTCODE, null)).thenReturn(CitizenPropertyCheck.refused(refusal));
 
         assertThat(responseFor(POSTCODE, null)).isEqualTo(new CitizenPropertyEligibilityResponse(expected, null, null));
     }
@@ -81,7 +81,7 @@ class CitizenPropertyEligibilityControllerTest {
     @Test
     void shouldListTheCountriesOfACrossBorderPostcodeWithEnglandFirst() {
         signedInWith("citizen");
-        when(caseService.checkPostcode(POSTCODE, null)).thenReturn(CitizenPropertyCheck.countryRequired(
+        when(checkService.checkPostcode(POSTCODE, null)).thenReturn(CitizenPropertyCheck.countryRequired(
             "LEGISLATIVE_COUNTRY_REQUIRED", List.of(LegislativeCountry.WALES, LegislativeCountry.SCOTLAND,
                                                     LegislativeCountry.ENGLAND)));
 
@@ -94,7 +94,7 @@ class CitizenPropertyEligibilityControllerTest {
     @CsvSource({"England, ENGLAND", "Wales, WALES"})
     void shouldPassTheChosenCountryForACrossBorderPostcode(String label, LegislativeCountry country) {
         signedInWith("citizen");
-        when(caseService.checkPostcode(POSTCODE, country)).thenReturn(CitizenPropertyCheck.accepted(country));
+        when(checkService.checkPostcode(POSTCODE, country)).thenReturn(CitizenPropertyCheck.accepted(country));
 
         assertThat(responseFor(POSTCODE, label).legislativeCountry()).isEqualTo(country);
     }
@@ -106,7 +106,7 @@ class CitizenPropertyEligibilityControllerTest {
         ResponseEntity<?> response = underTest.getPropertyEligibility(AUTH_HEADER, S2S_TOKEN, POSTCODE, null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        verifyNoInteractions(idamAuthenticator, caseService);
+        verifyNoInteractions(idamAuthenticator, checkService);
     }
 
     @Test
@@ -116,7 +116,7 @@ class CitizenPropertyEligibilityControllerTest {
         ResponseEntity<?> response = underTest.getPropertyEligibility(AUTH_HEADER, S2S_TOKEN, POSTCODE, null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
-        verify(caseService, never()).checkPostcode(anyString(), any());
+        verify(checkService, never()).checkPostcode(anyString(), any());
     }
 
     @Test
@@ -129,7 +129,7 @@ class CitizenPropertyEligibilityControllerTest {
             .isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(underTest.getPropertyEligibility(AUTH_HEADER, S2S_TOKEN, "x".repeat(15), null).getStatusCode())
             .isEqualTo(HttpStatus.BAD_REQUEST);
-        verify(caseService, never()).checkPostcode(anyString(), any());
+        verify(checkService, never()).checkPostcode(anyString(), any());
     }
 
     @Test

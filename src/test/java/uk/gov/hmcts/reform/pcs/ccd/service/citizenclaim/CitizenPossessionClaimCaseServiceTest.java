@@ -1,20 +1,14 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.slf4j.LoggerFactory;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -32,16 +26,12 @@ import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
-import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityResult;
-import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityStatus;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
-import uk.gov.hmcts.reform.pcs.postcodecourt.service.EligibilityService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -56,10 +46,7 @@ import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenCreatePossessionClaim.SERVICE_NOT_AVAILABLE;
 import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim.CASE_ACCESS_DENIED;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.citizenMakePossessionClaim;
-import static uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService.LEGISLATIVE_COUNTRY_REQUIRED;
-import static uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService.POSTCODE_NOT_ASSIGNED_TO_COURT;
 import static uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService.PROPERTY_ADDRESS_REQUIRED;
-import static uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService.PROPERTY_NOT_IN_ENGLAND_OR_WALES;
 
 @ExtendWith(MockitoExtension.class)
 class CitizenPossessionClaimCaseServiceTest {
@@ -71,7 +58,7 @@ class CitizenPossessionClaimCaseServiceTest {
     private static final String USER_ID = "a7f3c1e2-0000-4000-8000-000000000001";
 
     @Mock
-    private EligibilityService eligibilityService;
+    private CitizenPropertyCheckService citizenPropertyCheckService;
     @Mock
     private PcsCaseRepository pcsCaseRepository;
     @Mock
@@ -93,85 +80,17 @@ class CitizenPossessionClaimCaseServiceTest {
 
     @BeforeEach
     void setUp() {
-        underTest = new CitizenPossessionClaimCaseService(eligibilityService, pcsCaseRepository, pcsCaseService,
-                                                          addressMapper, draftCaseDataService,
+        underTest = new CitizenPossessionClaimCaseService(citizenPropertyCheckService, pcsCaseRepository,
+                                                          pcsCaseService, addressMapper, draftCaseDataService,
                                                           securityContextService, featureToggleService);
     }
 
     @Test
-    void shouldAcceptAnEnglishPropertyAndGiveItsCountry() {
-        eligibility(null, EligibilityStatus.ELIGIBLE, LegislativeCountry.ENGLAND);
+    void shouldCheckThePostcodeOfThePropertyAddress() {
+        CitizenPropertyCheck accepted = CitizenPropertyCheck.accepted(LegislativeCountry.WALES);
+        when(citizenPropertyCheckService.checkPostcode(POSTCODE, LegislativeCountry.WALES)).thenReturn(accepted);
 
-        assertThat(underTest.checkProperty(ADDRESS, null))
-            .isEqualTo(CitizenPropertyCheck.accepted(LegislativeCountry.ENGLAND));
-    }
-
-    @Test
-    void shouldAcceptAWelshPropertyAndGiveItsCountry() {
-        eligibility(null, EligibilityStatus.ELIGIBLE, LegislativeCountry.WALES);
-
-        assertThat(underTest.checkProperty(ADDRESS, null))
-            .isEqualTo(CitizenPropertyCheck.accepted(LegislativeCountry.WALES));
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = LegislativeCountry.class, names = {"ENGLAND", "WALES"})
-    void shouldAcceptAPropertyWhoseCourtIsNotInThePilot(LegislativeCountry country) {
-        eligibility(null, EligibilityStatus.NOT_ELIGIBLE, country);
-
-        assertThat(underTest.checkProperty(ADDRESS, null)).isEqualTo(CitizenPropertyCheck.accepted(country));
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = LegislativeCountry.class, names = {"SCOTLAND", "NORTHERN_IRELAND", "ISLE_OF_MAN",
-        "CHANNEL_ISLANDS"})
-    void shouldRefuseAPropertyOutsideEnglandAndWales(LegislativeCountry country) {
-        eligibility(null, EligibilityStatus.ELIGIBLE, country);
-
-        assertThat(underTest.checkProperty(ADDRESS, null).refusal()).isEqualTo(PROPERTY_NOT_IN_ENGLAND_OR_WALES);
-    }
-
-    @Test
-    void shouldRefuseAPostcodeWithNoCourt() {
-        eligibility(null, EligibilityStatus.NO_MATCH_FOUND, null);
-
-        assertThat(underTest.checkProperty(ADDRESS, null).refusal()).isEqualTo(POSTCODE_NOT_ASSIGNED_TO_COURT);
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = EligibilityStatus.class, names = {"NO_MATCH_FOUND", "MULTIPLE_MATCHES_FOUND"})
-    void shouldLogTheOutwardCodeAndStatusOfAPostcodeWithNoCourtButNotTheFullPostcode(EligibilityStatus status) {
-        Logger serviceLogger = (Logger) LoggerFactory.getLogger(CitizenPossessionClaimCaseService.class);
-        ListAppender<ILoggingEvent> appender = new ListAppender<>();
-        appender.start();
-        serviceLogger.addAppender(appender);
-        try {
-            eligibility(null, status, null);
-
-            underTest.checkProperty(ADDRESS, null);
-
-            assertThat(appender.list).singleElement().satisfies(event -> {
-                assertThat(event.getLevel()).isEqualTo(Level.WARN);
-                assertThat(event.getFormattedMessage()).contains("SW1A").contains(status.name())
-                    .doesNotContain(POSTCODE).doesNotContain("1AA");
-            });
-        } finally {
-            serviceLogger.detachAppender(appender);
-        }
-    }
-
-    @ParameterizedTest
-    @CsvSource({"SW1A 1AA, SW1A", "sw1a1aa, SW1A", "LE3 0AA, LE3", " le30aa , LE3", "LE3, LE3"})
-    void shouldDeriveTheOutwardCodeWithOrWithoutASpace(String postcode, String expected) {
-        assertThat(CitizenPossessionClaimCaseService.outwardCode(postcode)).isEqualTo(expected);
-    }
-
-    @Test
-    void shouldCarryTheCountriesOfACrossBorderPostcodeWhenOneMustBeChosen() {
-        crossBorder(LegislativeCountry.ENGLAND, LegislativeCountry.WALES);
-
-        assertThat(underTest.checkPostcode(POSTCODE, null).postcodeCountries())
-            .containsExactly(LegislativeCountry.ENGLAND, LegislativeCountry.WALES);
+        assertThat(underTest.checkProperty(ADDRESS, LegislativeCountry.WALES)).isEqualTo(accepted);
     }
 
     @Test
@@ -179,39 +98,7 @@ class CitizenPossessionClaimCaseServiceTest {
         assertThat(underTest.checkProperty(null, null).refusal()).isEqualTo(PROPERTY_ADDRESS_REQUIRED);
         assertThat(underTest.checkProperty(AddressUK.builder().addressLine1("x").build(), null).refusal())
             .isEqualTo(PROPERTY_ADDRESS_REQUIRED);
-    }
-
-    @Test
-    void shouldAskForTheCountryOfACrossBorderPostcode() {
-        crossBorder(LegislativeCountry.ENGLAND, LegislativeCountry.WALES);
-
-        assertThat(underTest.checkProperty(ADDRESS, null).refusal()).isEqualTo(LEGISLATIVE_COUNTRY_REQUIRED);
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = LegislativeCountry.class, names = {"ENGLAND", "WALES"})
-    void shouldCheckACrossBorderPropertyAgainstTheCourtOfTheChosenCountry(LegislativeCountry chosen) {
-        crossBorder(LegislativeCountry.ENGLAND, LegislativeCountry.WALES);
-        eligibility(chosen, EligibilityStatus.ELIGIBLE, chosen);
-
-        assertThat(underTest.checkProperty(ADDRESS, chosen)).isEqualTo(CitizenPropertyCheck.accepted(chosen));
-    }
-
-    @Test
-    void shouldRefuseACrossBorderPropertyChosenAsACountryThePostcodeIsNotIn() {
-        crossBorder(LegislativeCountry.ENGLAND, LegislativeCountry.SCOTLAND);
-
-        assertThat(underTest.checkProperty(ADDRESS, LegislativeCountry.WALES).refusal())
-            .isEqualTo(PROPERTY_NOT_IN_ENGLAND_OR_WALES);
-        assertThat(underTest.checkProperty(ADDRESS, LegislativeCountry.SCOTLAND).refusal())
-            .isEqualTo(PROPERTY_NOT_IN_ENGLAND_OR_WALES);
-    }
-
-    @Test
-    void shouldRefuseACrossBorderPostcodeOutsideEnglandAndWales() {
-        crossBorder(LegislativeCountry.SCOTLAND, LegislativeCountry.NORTHERN_IRELAND);
-
-        assertThat(underTest.checkProperty(ADDRESS, null).refusal()).isEqualTo(PROPERTY_NOT_IN_ENGLAND_OR_WALES);
+        verifyNoInteractions(citizenPropertyCheckService);
     }
 
     @ParameterizedTest
@@ -433,19 +320,6 @@ class CitizenPossessionClaimCaseServiceTest {
         caseEntity.setPropertyAddress(addressEntity);
         when(addressMapper.toAddressUK(addressEntity)).thenReturn(ADDRESS);
         return caseEntity;
-    }
-
-    private void eligibility(LegislativeCountry provided, EligibilityStatus status, LegislativeCountry country) {
-        when(eligibilityService.checkEligibility(POSTCODE, provided)).thenReturn(
-            EligibilityResult.builder().status(status).legislativeCountry(country).build());
-    }
-
-    private void crossBorder(LegislativeCountry... countries) {
-        when(eligibilityService.checkEligibility(POSTCODE, null)).thenReturn(
-            EligibilityResult.builder()
-                .status(EligibilityStatus.LEGISLATIVE_COUNTRY_REQUIRED)
-                .legislativeCountries(List.of(countries))
-                .build());
     }
 
 }

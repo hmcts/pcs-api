@@ -18,8 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPropertyEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPropertyEligibilityResponse;
-import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPropertyCheck;
+import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPropertyCheckService;
 import uk.gov.hmcts.reform.pcs.idam.IdamAuthenticator;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
@@ -31,8 +31,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-import static uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService.LEGISLATIVE_COUNTRY_REQUIRED;
-import static uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService.POSTCODE_NOT_ASSIGNED_TO_COURT;
+import static uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPropertyCheckService.LEGISLATIVE_COUNTRY_REQUIRED;
+import static uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPropertyCheckService.POSTCODE_NOT_ASSIGNED_TO_COURT;
 
 @RestController
 @RequestMapping("/cases/citizen-claims")
@@ -44,7 +44,7 @@ public class CitizenPropertyEligibilityController {
 
     private final IdamAuthenticator idamAuthenticator;
     private final FeatureToggleService featureToggleService;
-    private final CitizenPossessionClaimCaseService citizenPossessionClaimCaseService;
+    private final CitizenPropertyCheckService citizenPropertyCheckService;
 
     @GetMapping(value = "/property-eligibility", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(
@@ -90,7 +90,7 @@ public class CitizenPropertyEligibilityController {
             return badRequest("Unknown legislative country");
         }
 
-        CitizenPropertyCheck check = citizenPossessionClaimCaseService
+        CitizenPropertyCheck check = citizenPropertyCheckService
             .checkPostcode(postcode, chosenCountry.orElse(null));
         CitizenPropertyEligibilityResponse response = check.isRefused()
             ? new CitizenPropertyEligibilityResponse(toEligibility(check.refusal()), null,

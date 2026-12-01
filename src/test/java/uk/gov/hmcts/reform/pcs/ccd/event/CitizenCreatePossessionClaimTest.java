@@ -21,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPropertyCheck;
+import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPropertyCheckService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
@@ -103,7 +104,7 @@ class CitizenCreatePossessionClaimTest extends BaseEventTest {
     void shouldRefusePropertiesOutsideEnglandAndWales() {
         when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(true);
         when(caseService.checkProperty(PROPERTY_ADDRESS, null)).thenReturn(
-            CitizenPropertyCheck.refused(CitizenPossessionClaimCaseService.PROPERTY_NOT_IN_ENGLAND_OR_WALES));
+            CitizenPropertyCheck.refused(CitizenPropertyCheckService.PROPERTY_NOT_IN_ENGLAND_OR_WALES));
 
         SubmitResponse<State> response = callSubmitHandler(caseData(ClaimantType.PRIVATE_LANDLORD));
 
