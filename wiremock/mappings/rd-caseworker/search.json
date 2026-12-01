@@ -1,0 +1,8 @@
+{
+  "request": { "method": "GET", "urlPathPattern": "/refdata/case-worker/.*" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": []
+  }
+}

@@ -1,0 +1,23 @@
+{{- if .Values.cftlib.enabled }}
+{{- $stubDirs := list "send-letter" "payment-api" "payment-web" "hmc" "rd-professional" "rd-commondata" "rd-caseworker" "location-reference" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-wiremock-stubs
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: Helm
+data:
+  health.json: |-
+    {"request":{"method":"GET","url":"/health"},"response":{"status":200,"headers":{"Content-Type":"application/json"},"jsonBody":{"status":"UP"}}}
+  health-liveness.json: |-
+    {"request":{"method":"GET","url":"/health/liveness"},"response":{"status":200}}
+  health-readiness.json: |-
+    {"request":{"method":"GET","url":"/health/readiness"},"response":{"status":200}}
+  {{- range $dir := $stubDirs }}
+  {{- range $path, $_ := $.Files.Glob (printf "wiremock-mappings/%s/*.json" $dir) }}
+  {{ printf "%s__%s" $dir (base $path) }}: |-
+    {{- $.Files.Get $path | nindent 4 }}
+  {{- end }}
+  {{- end }}
+{{- end }}

@@ -18,6 +18,11 @@ boot=$!
 fail() {
   echo "warm boot failed: $1" >&2
   tail -n 150 "$log" >&2
+  for xui_log in /app/build/cftlib/logs/xui*.log; do
+    [[ -f $xui_log ]] || continue
+    echo "--- $xui_log" >&2
+    tail -n 100 "$xui_log" >&2
+  done
   kill "$boot" 2>/dev/null || true
   exit 1
 }
@@ -46,19 +51,26 @@ alive() {
 
 # The forked cftlib JVM stops its embedded postgres and XUI from a shutdown hook, which SIGTERM runs; postgres and
 # node are descendants of that JVM, so they are collected before the tree is signalled and waited on afterwards.
+# The postmaster is sent SIGINT, a fast shutdown: SIGTERM is a smart shutdown that waits for every client session to
+# end, which under load outlasts the wait below.
 stop_boot() {
-  local pids waiting pid remaining
+  local pids waiting pid remaining postmasters=
   pids="$boot $(descendants "$boot")"
   waiting="$pids $(pgrep -u "$(id -u)" -x postgres || true)"
+  for pid in $(pgrep -u "$(id -u)" -x postgres || true); do
+    [[ $(ps -o comm= -p "$(ps -o ppid= -p "$pid" | tr -d " ")") == postgres ]] || postmasters="$postmasters $pid"
+  done
   for pid in $pids; do kill -TERM "$pid" 2>/dev/null || true; done
+  for pid in $postmasters; do kill -INT "$pid" 2>/dev/null || true; done
   for _ in $(seq 1 60); do
     remaining=
     for pid in $waiting; do alive "$pid" && remaining="$remaining $pid"; done
     [[ -z $remaining ]] && return 0
     sleep 1
   done
-  for pid in $remaining; do kill -KILL "$pid" 2>/dev/null || true; done
   echo "warm boot processes did not exit within 60s:$remaining" >&2
+  ps -eo pid,ppid,stat,etime,args >&2
+  for pid in $remaining; do kill -KILL "$pid" 2>/dev/null || true; done
   exit 1
 }
 

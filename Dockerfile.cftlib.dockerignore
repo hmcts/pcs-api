@@ -11,3 +11,4 @@ build/*
 src/e2eTest/test-results
 src/e2eTest/allure-results
 src/e2eTest/playwright-report
+wiremock

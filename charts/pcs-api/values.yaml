@@ -111,7 +111,10 @@ cftlib:
   camundaImage: hmctsprod.azurecr.io/camunda/bpm:latest
   workflowApiImage: hmctsprod.azurecr.io/wa/workflow-api:latest
   taskMonitorImage: hmctsprod.azurecr.io/wa/task-monitor:latest
-  sendLetterUrl: http://localhost:8083
+  dmStoreImage: hmctsprod.azurecr.io/dm/store:latest
+  azuriteImage: hmctsprod.azurecr.io/imported/azure-storage/azurite:3.33.0
+  # Service account whose workload identity reads the pcs key vault, as for the java chart deployments.
+  serviceAccountName: pcs
   resources:
     pcsApi:
       requests:
@@ -141,3 +144,17 @@ cftlib:
       limits:
         memory: 1Gi
         cpu: 500m
+    dmStore:
+      requests:
+        memory: 384Mi
+        cpu: 100m
+      limits:
+        memory: 1Gi
+        cpu: 500m
+    azurite:
+      requests:
+        memory: 64Mi
+        cpu: 25m
+      limits:
+        memory: 256Mi
+        cpu: 250m

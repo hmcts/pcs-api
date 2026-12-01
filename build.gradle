@@ -654,9 +654,30 @@ tasks.withType(CftlibExec).configureEach {
     logger.quiet("Attaching Mockito Java agent for inline mocking")
   }
 
+  // The preview pod keeps the embedded postgres data on a volume that outlives a pcs-api container restart, and a
+  // restarted container has a new PID namespace, so the pid left in postmaster.pid can belong to an unrelated process
+  // there and postgres refuses to start. Nothing of this boot is listening yet, so any such file is stale.
+  if (System.getenv('PCS_CFTLIB_NO_COMPOSE') == 'true') {
+    doFirst {
+      def dbPort = (System.getenv('RSE_LIB_DB_PORT') ?: '6432') as int
+      def listening = false
+      try {
+        new Socket('localhost', dbPort).close()
+        listening = true
+      } catch (IOException ignored) {
+      }
+      if (!listening) {
+        fileTree(dir: "${projectDir}/build/cftlib/postgres", include: '*/postmaster.pid').each { it.delete() }
+      }
+    }
+  }
+
   if (System.getenv('CFTLIB_MAX_HEAP')) {
     maxHeapSize = System.getenv('CFTLIB_MAX_HEAP')
   }
+
+  // A value already in the process environment wins, which is how the preview pod points these at its own containers
+  def envOr = { String name, String fallback -> System.getenv(name) ?: fallback }
 
   environment 'ENABLE_TESTING_SUPPORT', 'true'
   environment 'RSE_LIB_ADDITIONAL_DATABASES', 'pcs,wa_workflow_api,evidence,camunda'
@@ -679,9 +700,9 @@ tasks.withType(CftlibExec).configureEach {
 
   // ExUI config overrides
   environment 'XUI_JURISDICTIONS', 'PCS'
-  environment 'XUI_DOCUMENTS_API_V2', System.getenv('XUI_DOCUMENTS_API_V2') ?: 'http://ccd-case-document-am-api-aat.service.core-compute-aat.internal'
+  environment 'XUI_DOCUMENTS_API_V2', envOr('XUI_DOCUMENTS_API_V2', 'http://ccd-case-document-am-api-aat.service.core-compute-aat.internal')
   // Point XUI's common data (case-linking reason codes) at the local wiremock stub
-  environment 'SERVICES_PRD_COMMONDATA_API', 'http://host.docker.internal:8083'
+  environment 'SERVICES_PRD_COMMONDATA_API', envOr('SERVICES_PRD_COMMONDATA_API', 'http://host.docker.internal:8083')
   environment 'STAFF_SUPPORTED_JURISDICTIONS', 'PCS'
   environment 'XUI_SYSTEM_USER_NAME', 'exui-system-user@localhost'
   environment 'XUI_SYSTEM_USER_PASSWORD', 'password'
@@ -689,17 +710,17 @@ tasks.withType(CftlibExec).configureEach {
   environment 'OPEN_ID_IDAM_URL', 'http://localhost:5062'
   environment 'TASK_MANAGEMENT_API_URL', 'http://localhost:8087'
   environment 'SERVICES_WORK_ALLOCATION_TASK_API', 'http://localhost:8087'
-  environment 'SERVICES_CASE_CASEWORKER_API', 'http://host.docker.internal:8083'
-  environment 'SERVICES_PRD_LOCATION_API', 'http://host.docker.internal:8083'
-  environment 'SERVICES_LOCATION_API', 'http://host.docker.internal:8083'
+  environment 'SERVICES_CASE_CASEWORKER_API', envOr('SERVICES_CASE_CASEWORKER_API', 'http://host.docker.internal:8083')
+  environment 'SERVICES_PRD_LOCATION_API', envOr('SERVICES_PRD_LOCATION_API', 'http://host.docker.internal:8083')
+  environment 'SERVICES_LOCATION_API', envOr('SERVICES_LOCATION_API', 'http://host.docker.internal:8083')
   // Point XUI's location reference data (orgServices - needed before the case-linking
   // reasons are fetched) at the local wiremock stub
-  environment 'SERVICES_LOCATION_REF_API_URL', 'http://host.docker.internal:8083'
-  environment 'RSE_LIB_XUI_ENV_DECENTRALISED_CASE_TYPE_CONFIG', System.getenv('RSE_LIB_XUI_ENV_DECENTRALISED_CASE_TYPE_CONFIG') ?: '{"PCS":{"webUrl":"http://localhost:3209","nocBaseUrl":"http://host.docker.internal:3206"}}'
+  environment 'SERVICES_LOCATION_REF_API_URL', envOr('SERVICES_LOCATION_REF_API_URL', 'http://host.docker.internal:8083')
+  environment 'RSE_LIB_XUI_ENV_DECENTRALISED_CASE_TYPE_CONFIG', envOr('RSE_LIB_XUI_ENV_DECENTRALISED_CASE_TYPE_CONFIG', '{"PCS":{"webUrl":"http://localhost:3209","nocBaseUrl":"http://host.docker.internal:3206"}}')
 
   // wa-task-management-api overrides
   environment 'IDAM_SECURITY_ALLOWED_ISSUER_0', 'http://localhost:5062/o'
-  environment 'CAMUNDA_URL', System.getenv('CAMUNDA_URL') ?: 'http://localhost:8097/engine-rest'
+  environment 'CAMUNDA_URL', envOr('CAMUNDA_URL', 'http://localhost:8097/engine-rest')
   environment 'CCD_URL', 'http://localhost:4452'
   environment 'IDAM_URL', 'http://localhost:5062'
   environment 'WA_SYSTEM_USERNAME', 'wa-system-user@localhost'
@@ -778,7 +799,7 @@ if (integrationTestsEnabled) {
 }
 
 // Add wiremock docker compose dependency
-// The preview image runs cftlib inside a container that has no docker, with wiremock started by its entrypoint
+// The preview pod runs cftlib inside a container that has no docker, with its dependencies as sibling containers
 if (System.getenv('PCS_CFTLIB_NO_COMPOSE') != 'true') {
   dockerCompose.isRequiredBy bootWithCCD
   dockerCompose.isRequiredBy cftlibTest

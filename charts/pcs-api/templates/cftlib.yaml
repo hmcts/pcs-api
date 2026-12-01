@@ -15,6 +15,10 @@
       (dict "prefix" "wa-task-management-api-" "port" 8087)
       (dict "prefix" "wa-task-monitor-" "port" 8077) -}}
 {{- $labels := dict "app.kubernetes.io/name" $name "app.kubernetes.io/instance" $name "app.kubernetes.io/managed-by" "Helm" -}}
+{{- $env := .Values.global.environment -}}
+{{- $internal := printf "service.core-compute-%s.internal" $env -}}
+{{- $wiremock := printf "http://%s-wiremock" $name -}}
+{{- $serviceAccount := lookup "v1" "ServiceAccount" .Release.Namespace $cftlib.serviceAccountName -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -33,9 +37,11 @@ spec:
     metadata:
       labels:
         {{- toYaml $labels | nindent 8 }}
+        azure.workload.identity/use: "true"
       annotations:
         pcs.hmcts.net/build-commit: {{ $cftlib.buildCommit | default "unknown" | quote }}
     spec:
+      serviceAccountName: {{ $cftlib.serviceAccountName }}
       # The IDAM simulator hands out its public URLs to callers whose address does not share its first octet.
       # Aliasing the hostname to loopback makes every service inside the pod (127.0.0.1) an internal caller, while
       # XUI reaches the simulator on the pod address so that it is given the public login URL.
@@ -55,12 +61,23 @@ spec:
         # container filesystem, which a pcs-api restart replaces while camunda, workflow-api and task-monitor keep running.
         - name: postgres-data
           emptyDir: {}
+        - name: vault-pcs
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ $name }}-pcs
+        - name: azurite-data
+          emptyDir: {}
       containers:
         - name: pcs-api
           image: {{ $image | quote }}
           imagePullPolicy: Always
           securityContext:
             allowPrivilegeEscalation: false
+          workingDir: /app
+          command: ["./gradlew"]
+          args: ["--offline", "--no-daemon", "--console=plain", "bootWithCCD"]
           ports:
             - containerPort: 3206
               name: http
@@ -69,8 +86,28 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: status.podIP
+            - name: RSE_LIB_DEPENDENCY_MODE
+              value: process
+            - name: PCS_CFTLIB_NO_COMPOSE
+              value: "true"
             - name: CFTLIB_MAX_HEAP
               value: {{ $cftlib.maxHeap | quote }}
+            # The IDAM simulator answers OIDC discovery with its public URLs only to callers outside its own network,
+            # decided by comparing the first octet of the caller with that of the hostname's address. XUI needs the
+            # public URLs for the browser redirect while every service inside the cftlib JVM needs the internal ones, so
+            # XUI is pointed at the simulator through the pod address rather than loopback.
+            - name: RSE_LIB_XUI_ENV_SERVICES_IDAM_API_URL
+              value: http://$(POD_IP):5062
+            - name: SIMULATOR_LOGIN_SINGLE_SIGN_ON
+              value: "false"
+            - name: FEATURE_WORKALLOCATION_ENABLED
+              value: "true"
+            - name: CAMUNDA_URL
+              value: http://localhost:8999/engine-rest
+            - name: CFTLIB_WA_BOOTSTRAP
+              value: "true"
+            - name: WA_BPMN_DIR
+              value: /opt/wa-bpmn/resources
             - name: IDAM_SIMULATOR_BASE_URL_OUTSIDE_NETWORK
               value: "https://idam-{{ $host }}"
             - name: MANAGE_CASE_BASE_URL
@@ -81,13 +118,55 @@ spec:
               value: "https://{{ $host }}/payment-update"
             - name: RSE_LIB_XUI_ENV_DECENTRALISED_CASE_TYPE_CONFIG
               value: '{"PCS":{"webUrl":{{ $cftlib.pcsFrontendUrl | quote }},"nocBaseUrl":"http://localhost:3206"}}'
+            # Documents: the in-JVM doc assembly renders on the shared AAT Docmosis (key from the vault mount below) and
+            # stores into the dm-store container; CDAM and the data store validate against the same dm-store.
+            - name: DM_STORE_APP_URL
+              value: http://localhost:4506
+            - name: CCD_DOCUMENT_URL_PATTERN
+              value: 'http://localhost:4506/documents/[A-Za-z0-9-]+.*'
+            - name: XUI_DOCUMENTS_API
+              value: http://localhost:4506
+            - name: XUI_DOCUMENTS_API_V2
+              value: http://localhost:4455
+            - name: XUI_EM_DOCASSEMBLY_API
+              value: http://localhost:8080
+            - name: NOTIFY_URL
+              value: https://api.notifications.service.gov.uk
+            - name: FEES_REGISTER_API_URL
+              value: http://fees-register-api-{{ $internal }}
+            # These authenticate with AAT IDAM or S2S tokens, which the pod's simulators cannot supply, so they are
+            # answered by the stubs in the wiremock pod of this release.
             - name: SEND_LETTER_URL
-              value: {{ $cftlib.sendLetterUrl | quote }}
+              value: {{ $wiremock }}
+            - name: PAYMENT_API_URL
+              value: {{ $wiremock }}/payments
+            - name: HMC_API_URL
+              value: {{ $wiremock }}
+            - name: RD_PROFESSIONAL_API_URL
+              value: {{ $wiremock }}
+            - name: LOCATION_REF_URL
+              value: {{ $wiremock }}
+            - name: SERVICES_PRD_COMMONDATA_API
+              value: {{ $wiremock }}
+            - name: SERVICES_CASE_CASEWORKER_API
+              value: {{ $wiremock }}
+            - name: SERVICES_PRD_LOCATION_API
+              value: {{ $wiremock }}
+            - name: SERVICES_LOCATION_API
+              value: {{ $wiremock }}
+            - name: SERVICES_LOCATION_REF_API_URL
+              value: {{ $wiremock }}
             - name: CFTLIB_READY_FILE
               value: /tmp/cftlib-configured
           volumeMounts:
             - name: postgres-data
               mountPath: /app/build/cftlib/postgres
+            - name: vault-pcs
+              mountPath: /mnt/secrets/pcs
+              readOnly: true
+            - name: vault-pcs
+              mountPath: /mnt/secrets/dg-docassembly
+              readOnly: true
           # The marker is written by CftlibConfig once the users, role assignments and CCD definition are in place. The
           # startup window matches the 1220s the pipeline's helm install waits for the rollout.
           startupProbe:
@@ -223,6 +302,95 @@ spec:
             failureThreshold: {{ $cftlib.siblingStartupFailureThreshold }}
           resources:
             {{- toYaml $cftlib.resources.taskMonitor | nindent 12 }}
+        - name: dm-store
+          image: {{ $cftlib.dmStoreImage | quote }}
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+          env:
+            - name: SERVER_PORT
+              value: "4506"
+            - name: STORAGEACCOUNT_PRIMARY_CONNECTION_STRING
+              value: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://localhost:10000/devstoreaccount1
+            - name: S2S_NAMES_WHITELIST
+              value: ccd,ccd_gw,ccd_data,ccd_case_document_am_api,dg_docassembly_api,em_gw,xui_webapp,pcs_api
+            - name: IDAM_USER_BASE_URI
+              value: http://localhost:5062
+            - name: IDAM_S2S_BASE_URI
+              value: http://localhost:8489
+            - name: SPRING_DATASOURCE_HOST
+              value: localhost
+            - name: SPRING_DATASOURCE_PORT
+              value: "6432"
+            - name: SPRING_DATASOURCE_NAME
+              value: evidence
+            - name: SPRING_DATASOURCE_USERNAME
+              value: postgres
+            - name: SPRING_DATASOURCE_PASSWORD
+              value: postgres
+            - name: SPRING_DATASOURCE_HIKARI_INITIALIZATION_FAIL_TIMEOUT
+              value: {{ $cftlib.databaseWaitMillis | quote }}
+            - name: APPLICATIONINSIGHTS_CONFIGURATION_CONTENT
+              value: '{"connectionString": ""}'
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=70"
+          startupProbe:
+            tcpSocket:
+              port: 4506
+            periodSeconds: 10
+            failureThreshold: {{ $cftlib.siblingStartupFailureThreshold }}
+          resources:
+            {{- toYaml $cftlib.resources.dmStore | nindent 12 }}
+        # dm-store writes its blobs through the Azure Blob API, which Azurite emulates.
+        - name: azurite
+          image: {{ $cftlib.azuriteImage | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+          command: ["azurite-blob"]
+          args: ["--blobHost", "127.0.0.1", "--location", "/data", "--skipApiVersionCheck"]
+          volumeMounts:
+            - name: azurite-data
+              mountPath: /data
+          startupProbe:
+            tcpSocket:
+              port: 10000
+            periodSeconds: 5
+            failureThreshold: 24
+          resources:
+            {{- toYaml $cftlib.resources.azurite | nindent 12 }}
+---
+apiVersion: secrets-store.csi.x-k8s.io/v1
+kind: SecretProviderClass
+metadata:
+  name: {{ $name }}-pcs
+  labels:
+    {{- toYaml $labels | nindent 4 }}
+spec:
+  provider: azure
+  parameters:
+    userAssignedIdentityID: ""
+    {{- if and $serviceAccount $serviceAccount.metadata $serviceAccount.metadata.annotations }}
+    clientID: {{ index $serviceAccount.metadata.annotations "azure.workload.identity/client-id" }}
+    {{- else }}
+    usePodIdentity: "true"
+    {{- end }}
+    keyvaultName: pcs-{{ $env }}
+    tenantId: {{ required "global.tenantId is required" .Values.global.tenantId | quote }}
+    objects: |
+      array:
+        - |
+          objectName: gov-notify-key
+          objectType: secret
+          objectAlias: PCS_NOTIFY_API_KEY
+        - |
+          objectName: docmosis-access-key
+          objectType: secret
+          objectAlias: DOCMOSIS_ACCESS_KEY
+        - |
+          objectName: docmosis-access-key
+          objectType: secret
+          objectAlias: docmosis.accessKey
 ---
 apiVersion: v1
 kind: Service

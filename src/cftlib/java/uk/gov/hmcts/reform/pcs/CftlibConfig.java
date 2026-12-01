@@ -32,9 +32,12 @@ import static java.util.stream.Collectors.toCollection;
 public class CftlibConfig implements CFTLibConfigurer {
 
     private final CCDDefinitionGenerator configWriter;
+    private final CftlibWorkAllocationBootstrap workAllocationBootstrap;
 
-    public CftlibConfig(@Lazy CCDDefinitionGenerator configWriter) {
+    public CftlibConfig(@Lazy CCDDefinitionGenerator configWriter,
+                        CftlibWorkAllocationBootstrap workAllocationBootstrap) {
         this.configWriter = configWriter;
+        this.workAllocationBootstrap = workAllocationBootstrap;
     }
 
     @Override
@@ -77,12 +80,16 @@ public class CftlibConfig implements CFTLibConfigurer {
         // Import CCD definitions
         lib.importJsonDefinition(new File("build/definitions/" + CaseType.getCaseType()));
 
+        if (workAllocationBootstrap.isEnabled()) {
+            workAllocationBootstrap.deployAndSchedule();
+        }
+
         signalConfigured();
     }
 
     /**
      * Creates the file named by CFTLIB_READY_FILE, if set, so the preview pod's probes can tell that configuration has
-     * finished and not merely that the port is open.
+     * finished, including the Work Allocation deployment where it applies, and not merely that the port is open.
      */
     private void signalConfigured() throws IOException {
         var readyFile = System.getenv("CFTLIB_READY_FILE");
