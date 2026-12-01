@@ -54,11 +54,11 @@ public class EntityRoleCodeEntity {
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    @Column(name="active", nullable = false)
+    @Column(name = "active", nullable = false)
     private VerticalYesNo active;
 
     @CreationTimestamp(source = SourceType.DB)
-    @Column(name="created_date", nullable = false, updatable = false)
+    @Column(name = "created_date", nullable = false, updatable = false)
     private LocalDateTime createdDate;
 
     @UpdateTimestamp
