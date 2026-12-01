@@ -182,6 +182,8 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
         }
         order.setCosts(issue.costs());
         order.setRestitutionPermitted(issue.restitutionPermitted());
+        order.setFinalOrder(issue.finalOrder());
+        order.setEnforcementTransferred(issue.enforcementTransferred());
         issue.moneyJudgments().stream()
             .map(judgment -> MoneyJudgmentEntity.of(order, validJudgment(order, judgment)))
             .forEach(order.getMoneyJudgments()::add);

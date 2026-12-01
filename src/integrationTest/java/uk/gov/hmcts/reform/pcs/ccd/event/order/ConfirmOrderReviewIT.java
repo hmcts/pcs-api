@@ -231,6 +231,9 @@ class ConfirmOrderReviewIT extends OrderEventIT {
         Issued issued = outcome.changed("orders", Issued.class);
         assertThat(issued.state()).isEqualTo(ISSUED);
         assertThat(issued.seal()).isEqualTo("HIGH_COURT");
+        // Older clients omit both review answers.
+        assertThat(jdbcTemplate.queryForMap("SELECT final_order, enforcement_transferred FROM orders WHERE id = ?",
+            order.id())).containsEntry("final_order", null).containsEntry("enforcement_transferred", null);
         assertThat(outcome.audit().summary()).isEqualTo("Order issued");
         PCSCase view = events.view(caseReference, caseworker);
         assertThat(view.getOrderListMarkdown()).contains("Suspended possession", "Issued");
@@ -345,7 +348,29 @@ class ConfirmOrderReviewIT extends OrderEventIT {
     private static ConfirmOrderReviewRequest issuing(Order order, IssuedOrder issued, List<MoneyJudgment> judgments) {
         return new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), "staff-review", null,
             new Issue(issued, List.of(), HIGH_COURT, true, List.of(), true, OTHER, OrderCosts.CLAIMANT_PAYS_SUMMARY,
-                judgments, true));
+                judgments, true, null, null));
+    }
+
+    @Test
+    @DisplayName("records court staff's answers on whether an outright order is final and transfers enforcement")
+    void recordsFinalOrderAndEnforcementTransfer() {
+        Order finalOnly = judgeSubmitsOrder("the judge's order");
+        asCaseworker.submitExpectingSuccess(issuingOutright(finalOnly, true, false));
+        Order transferOnly = judgeSubmitsOrder("the judge's next order");
+        asCaseworker.submitExpectingSuccess(issuingOutright(transferOnly, false, true));
+
+        assertThat(jdbcTemplate.queryForList("SELECT id, final_order, enforcement_transferred FROM orders "
+            + "WHERE id IN (?, ?)", finalOnly.id(), transferOnly.id()))
+            .extracting(row -> row.get("id"), row -> row.get("final_order"), row -> row.get("enforcement_transferred"))
+            .containsExactlyInAnyOrder(tuple(finalOnly.id(), true, false), tuple(transferOnly.id(), false, true));
+    }
+
+    private static ConfirmOrderReviewRequest issuingOutright(Order order, boolean finalOrder, boolean transferred) {
+        var forthwith = new ClaimOutcome(ClaimOutcome.Kind.OUTRIGHT_POSSESSION, true, null, null,
+            ClaimOutcome.Grounds.MANDATORY, null, null);
+        return new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), "staff-review", null, new Issue(
+            new IssuedOrder(OrderType.FREE_FORM, Map.of(), WORDING, "the judge's wording"), List.of(), HIGH_COURT,
+            true, List.of(), true, forthwith, null, null, false, finalOrder, transferred));
     }
 
     @Test

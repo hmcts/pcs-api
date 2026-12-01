@@ -113,6 +113,12 @@ public class OrderEntity {
     /** Whether the order permits a warrant or writ of restitution, recorded when it is issued. */
     private Boolean restitutionPermitted;
 
+    /** Whether court staff recorded that the order finally resolves any part of the case. */
+    private Boolean finalOrder;
+
+    /** Court staff's answer on transfer of enforcement to the High Court for a free-form outright order. */
+    private Boolean enforcementTransferred;
+
     /** What the order says about costs, recorded when it is issued; none if it says nothing. */
     @Enumerated(EnumType.STRING)
     private OrderCosts costs;
