@@ -56,14 +56,14 @@ properties([
     ),
     choice(
       name: 'PLAYWRIGHT_GREP_TAG',
-      choices: ['@nightly', '@smoke', '@regression', '@release'],
+      choices: ['@nightly', '@healthCheck', '@regression', '@release'],
       description: 'Title grep (E2E_TEST_SCOPE). First option is the scheduled default. @release option will run all tests tagged @nightly and also @release'
 
     ),
   ])
 ])
 
-@Library("Infrastructure@2.13.4")
+@Library("Infrastructure@2.14.0")
 
 def type = "java"
 def product = "pcs"
@@ -85,6 +85,7 @@ def pcsE2eVaultSecrets = [
   secret('idam-pcs-user-password', 'IDAM_PCS_USER_PASSWORD'),
   secret('pcs-frontend-idam-secret', 'PCS_FRONTEND_IDAM_SECRET'),
   secret('pcs-solicitor-automation-uid', 'PCS_SOLICITOR_AUTOMATION_UID'),
+  secret('launchdarkly-sdk-key', 'LAUNCHDARKLY_SDK_KEY'),
 ]
 
 withNightlyPipeline(type, product, component) {

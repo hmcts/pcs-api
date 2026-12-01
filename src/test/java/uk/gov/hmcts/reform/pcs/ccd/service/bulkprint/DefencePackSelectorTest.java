@@ -258,19 +258,14 @@ class DefencePackSelectorTest {
     @DisplayName("Serves late counterclaims to every postal co-defendant without resending defences")
     void shouldSendOnlyLateCounterClaimToPostalCoDefendants() {
         PartyEntity respondingDefendant = partyWithPostPreference(VerticalYesNo.YES);
-        PartyEntity postalCoDefendant = partyWithPostPreference(VerticalYesNo.YES);
-        DocumentEntity response = defenceForm(respondingDefendant);
-        DocumentEntity issuedCounterClaim = counterClaim(respondingDefendant);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
-        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(
-            List.of(sent(respondingDefendant, response), sent(postalCoDefendant, response)));
+        assertLateCounterClaimGoesToPostalDefendants(counterClaim(respondingDefendant));
+    }
 
-        List<DefencePackCandidate> result = underTest.findDefencePackCandidates(
-            caseWith(List.of(response, issuedCounterClaim), claimant, respondingDefendant, postalCoDefendant));
-
-        assertThat(result).hasSize(2);
-        assertThat(candidateFor(result, respondingDefendant).documents()).containsExactly(issuedCounterClaim);
-        assertThat(candidateFor(result, postalCoDefendant).documents()).containsExactly(issuedCounterClaim);
+    @Test
+    @DisplayName("Sends a late counterclaim that is linked only through the counterclaim")
+    void shouldSendLateCounterClaimLinkedOnlyThroughCounterClaim() {
+        PartyEntity respondingDefendant = partyWithPostPreference(VerticalYesNo.YES);
+        assertLateCounterClaimGoesToPostalDefendants(counterClaimLinkedOnly(respondingDefendant));
     }
 
     @Test
@@ -329,8 +324,8 @@ class DefencePackSelectorTest {
     }
 
     @Test
-    @DisplayName("Does not send defence packs when a pending-review counterclaim has an HWF reference")
-    void shouldSkipDefencePackWhenPendingReviewCounterClaimHasHwf() {
+    @DisplayName("Still sends defence packs when a pending-review counterclaim has only an HWF reference")
+    void shouldStillSendDefencePackWhenPendingReviewCounterClaimHasOnlyHwf() {
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         PartyEntity postalDefendant = partyWithPostPreference(VerticalYesNo.YES);
         DocumentEntity postalDefence = defenceForm(postalDefendant);
@@ -344,12 +339,13 @@ class DefencePackSelectorTest {
             .hwfReferenceNumber("HWF-123")
             .build()));
 
-        assertThat(underTest.findDefencePackCandidates(pcsCase)).isEmpty();
+        assertThat(underTest.findDefencePackCandidates(pcsCase)).isNotEmpty();
     }
 
     @Test
-    @DisplayName("Does not send defence packs when an issued counterclaim has an HWF reference")
-    void shouldSkipDefencePackWhenIssuedCounterClaimHasHwf() {
+    @DisplayName("Still sends defence packs when an issued counterclaim has only an HWF reference "
+        + "(HDPI-9007: HWF alone does not hold the defence pack for RTAC Pro)")
+    void shouldStillSendDefencePackWhenIssuedCounterClaimHasOnlyHwf() {
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         PartyEntity postalDefendant = partyWithPostPreference(VerticalYesNo.YES);
         DocumentEntity postalDefence = defenceForm(postalDefendant);
@@ -358,7 +354,7 @@ class DefencePackSelectorTest {
         pcsCase.setDefendantResponses(List.of(submittedDefence(postalDefendant, LanguageUsed.ENGLISH)));
         pcsCase.setCounterClaims(List.of(issuedCounterClaim(postalDefendant, LanguageUsed.ENGLISH, "HWF-123")));
 
-        assertThat(underTest.findDefencePackCandidates(pcsCase)).isEmpty();
+        assertThat(underTest.findDefencePackCandidates(pcsCase)).isNotEmpty();
     }
 
     @Test
@@ -474,6 +470,49 @@ class DefencePackSelectorTest {
             assertThat(candidate.recipient()).isEqualTo(postalCoDefendant);
             assertThat(candidate.documents()).containsExactly(lrCounterClaim);
         });
+    }
+
+    @Test
+    @DisplayName("HDPI-9007 row 9: sends the LR defence pack to postal co-defendants when the counterclaim is "
+        + "pending with an HWF reference and no translation")
+    void shouldSendDefencePackWhenCounterClaimPendingWithHwfAndNoTranslation() {
+        PartyEntity representedDefendant = representedParty(YesOrNo.YES);
+        PartyEntity postalCoDefendant = partyWithPostPreference(VerticalYesNo.YES);
+        PcsCaseEntity pcsCase = caseWith(List.of(), claimant, representedDefendant, postalCoDefendant);
+        DocumentEntity lrDefence = legalRepDefenceForm(pcsCase, representedDefendant);
+        DocumentEntity lrCounterClaim = legalRepCounterClaim(pcsCase, representedDefendant);
+        pcsCase.setDocuments(List.of(lrDefence, lrCounterClaim));
+        pcsCase.setDefendantResponses(List.of(submittedDefence(representedDefendant, LanguageUsed.ENGLISH)));
+        pcsCase.setCounterClaims(List.of(CounterClaimEntity.builder()
+            .party(representedDefendant)
+            .status(CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED)
+            .languageUsed(LanguageUsed.ENGLISH)
+            .hwfReferenceNumber("HWF-123")
+            .build()));
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
+
+        List<DefencePackCandidate> result = underTest.findDefencePackCandidates(pcsCase);
+
+        assertThat(result).singleElement().satisfies(candidate -> {
+            assertThat(candidate.recipient()).isEqualTo(postalCoDefendant);
+            assertThat(candidate.role()).isEqualTo(PartyRole.DEFENDANT);
+            assertThat(candidate.documents()).containsExactlyInAnyOrder(lrDefence, lrCounterClaim);
+        });
+    }
+
+    @Test
+    @DisplayName("Never sends the defence pack to the claimant, even when the only defendant is represented")
+    void shouldNotSendDefencePackToClaimantWhenOnlyDefendantRepresented() {
+        PartyEntity representedDefendant = representedParty(YesOrNo.YES);
+        PcsCaseEntity pcsCase = caseWith(List.of(), claimant, representedDefendant);
+        DocumentEntity lrDefence = legalRepDefenceForm(pcsCase, representedDefendant);
+        pcsCase.setDocuments(List.of(lrDefence));
+        pcsCase.setDefendantResponses(List.of(submittedDefence(representedDefendant, LanguageUsed.ENGLISH)));
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
+        lenient().when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
+
+        assertThat(underTest.findDefencePackCandidates(pcsCase)).isEmpty();
     }
 
     @Test
@@ -616,9 +655,35 @@ class DefencePackSelectorTest {
             .build();
     }
 
+    private void assertLateCounterClaimGoesToPostalDefendants(DocumentEntity issuedCounterClaim) {
+        PartyEntity respondingDefendant = issuedCounterClaim.getParty() != null
+            ? issuedCounterClaim.getParty()
+            : issuedCounterClaim.getCounterClaim().getParty();
+        PartyEntity postalCoDefendant = partyWithPostPreference(VerticalYesNo.YES);
+        DocumentEntity response = defenceForm(respondingDefendant);
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(
+            List.of(sent(respondingDefendant, response), sent(postalCoDefendant, response)));
+
+        List<DefencePackCandidate> result = underTest.findDefencePackCandidates(
+            caseWith(List.of(response, issuedCounterClaim), claimant, respondingDefendant, postalCoDefendant));
+
+        assertThat(result).hasSize(2);
+        assertThat(candidateFor(result, respondingDefendant).documents()).containsExactly(issuedCounterClaim);
+        assertThat(candidateFor(result, postalCoDefendant).documents()).containsExactly(issuedCounterClaim);
+    }
+
     private DocumentEntity counterClaim(PartyEntity owner) {
         return DocumentEntity.builder()
             .id(UUID.randomUUID()).type(DocumentType.COUNTERCLAIM).party(owner).build();
+    }
+
+    private DocumentEntity counterClaimLinkedOnly(PartyEntity owner) {
+        return DocumentEntity.builder()
+            .id(UUID.randomUUID())
+            .type(DocumentType.COUNTERCLAIM)
+            .counterClaim(CounterClaimEntity.builder().party(owner).build())
+            .build();
     }
 
     private DocumentEntity legalRepDefenceForm(PcsCaseEntity pcsCase, PartyEntity owner) {

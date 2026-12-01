@@ -1,26 +1,31 @@
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
-import {initializeExecutor, performValidation} from '@utils/controller';
+import { initializeExecutor, performValidation } from '@utils/controller';
 import test from '@playwright/test';
 import { caseInfo } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import {caseSummary, home, user} from '@data/page-data';
+import { caseSummary, home, user } from '@data/page-data';
+import { dismissCookieBanner } from '@config/cookie-banner';
 import { initializeCMExecutor, performAction } from '@utils/controller-caseManagement';
-import {getCurrentBSTTime} from "@utils/common/string.utils";
+import {
+  addJudicialNotes,
+  checkYourAnswersJudicialNotes,
+} from "@data/page-data-figma/page-data-caseManagement-figma";
+import { getCurrentBSTTime } from "@utils/common/string.utils";
 import {
   CaseManagementCommonUtils
 } from "@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action";
-import {addJudicialNotes, checkYourAnswersJudicialNotes} from "@data/page-data-figma/page-data-caseManagement-figma";
+import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 
 
 test.use({ storageState: undefined })
-test.beforeEach(async ({page, context}, testInfo) => {
+test.beforeEach(async ({ page, context }, testInfo) => {
   await context.clearCookies();
   initializeExecutor(page);
   initializeCMExecutor(page);
   await test.step(`Given the user creates a case and completes the payment via API,`, async () => {
-    await performAction('createCaseAPI', {data: createCaseApiData.createCasePayload});
-    await performAction('submitCaseAPI', {data: submitCaseApiData.submitCasePayload()});
-    await performAction('getAddressInfo', {data: createCaseApiData.createCasePayload});
+    await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
+    await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayload() });
+    await performAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
     await performAction('updatePaymentAPI');
   });
   await test.step('Given the user navigates to the Manage Cases application', async () => {
@@ -46,12 +51,12 @@ test.afterEach(async () => {
 });
 
 test.describe('Case management - Add Judicial Notes Event to a case @nightly', async () => {
-  test('Case management  - As a Judicial user successfully Add Judicial Notes to a case',
+  test('Case management - As a Judicial user successfully Add Judicial Notes to a case',
     {
       tag: ['@CM, @regression'],
       annotation: [
-        {type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-8682`},
-        {type: 'ac', description: 'AC1 to AC7'},
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-8682` },
+        { type: 'ac', description: 'AC1 to AC7' },
       ],
     },
     async () => {
@@ -59,7 +64,7 @@ test.describe('Case management - Add Judicial Notes Event to a case @nightly', a
       const currentTime = getCurrentBSTTime();
 
       await test.step(`Given the user selects the "Add a judicial note" event from the event dropdown`, async () => {
-        await performAction('selectAnEvent', {eventType: caseSummary.addJudicialNote});
+        await performAction('selectAnEvent', { eventType: caseSummary.addJudicialNote });
         await performValidation('mainHeader', addJudicialNotes.mainHeader);
       });
 
@@ -71,6 +76,7 @@ test.describe('Case management - Add Judicial Notes Event to a case @nightly', a
         await performAction('addJudicialNotes', {
           label: addJudicialNotes.notesAboutThisCaseTextLabel,
           noteTextInput: judicialNoteText,
+          submitPayload: submitCaseApiData.submitCasePayload(),
           nextPage: checkYourAnswersJudicialNotes.mainHeader
         });
         await performAction('clickButton', checkYourAnswersJudicialNotes.submitButton);
@@ -86,17 +92,18 @@ test.describe('Case management - Add Judicial Notes Event to a case @nightly', a
         await performAction('validateJudgeNotesTab', {
           table: 'Note 1',
           userInput: judicialNoteText,
-          createdOn: currentTime
+          createdOn: currentTime,
+          submitPayload: submitCaseApiData.submitCasePayload(),
         });
       });
     });
 
-  test('Case management  – As a Judicial user, successfully add multiple judicial notes to a case.',
+  test('Case management – As a Judicial user, successfully add multiple judicial notes to a case.',
     {
       tag: ['@CM, @regression'],
       annotation: [
-        {type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-8682`},
-        {type: 'ac', description: 'AC8'},
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-8682` },
+        { type: 'ac', description: 'AC8' },
       ],
     },
     async () => {
@@ -106,7 +113,7 @@ test.describe('Case management - Add Judicial Notes Event to a case @nightly', a
       const currentTime2 = getCurrentBSTTime();
 
       await test.step(`Given user select an event "Add a Judicial Note" from event drop down`, async () => {
-        await performAction('selectAnEvent', {eventType: caseSummary.addJudicialNote});
+        await performAction('selectAnEvent', { eventType: caseSummary.addJudicialNote });
         await performValidation('mainHeader', addJudicialNotes.mainHeader);
       });
 
@@ -114,6 +121,7 @@ test.describe('Case management - Add Judicial Notes Event to a case @nightly', a
         await performAction('addJudicialNotes', {
           label: addJudicialNotes.notesAboutThisCaseTextLabel,
           noteTextInput: judicialNote1Text,
+          submitPayload: submitCaseApiData.submitCasePayload(),
           nextPage: checkYourAnswersJudicialNotes.mainHeader
         });
         await performAction('clickButton', checkYourAnswersJudicialNotes.submitButton);
@@ -124,8 +132,10 @@ test.describe('Case management - Add Judicial Notes Event to a case @nightly', a
         await performValidation('bannerAlert', 'Case #.* has been updated with event: Add a judicial note');
       });
 
+      CYAStore.getInstance().clearAll();
+
       await test.step(`And the user selects the "Add a judicial note" event again to add a second note`, async () => {
-        await performAction('selectAnEvent', {eventType: caseSummary.addJudicialNote});
+        await performAction('selectAnEvent', { eventType: caseSummary.addJudicialNote });
         await performValidation('mainHeader', addJudicialNotes.mainHeader);
       });
 
@@ -133,6 +143,7 @@ test.describe('Case management - Add Judicial Notes Event to a case @nightly', a
         await performAction('addJudicialNotes', {
           label: addJudicialNotes.notesAboutThisCaseTextLabel,
           noteTextInput: judicialNote2Text,
+          submitPayload: submitCaseApiData.submitCasePayload(),
           nextPage: checkYourAnswersJudicialNotes.mainHeader
         });
         await performAction('clickButton', checkYourAnswersJudicialNotes.submitButton);
@@ -149,24 +160,26 @@ test.describe('Case management - Add Judicial Notes Event to a case @nightly', a
           table: 'Note 2',
           userInput: judicialNote2Text,
           createdOn: currentTime2,
-          index: 0
+          index: 0,
+          submitPayload: submitCaseApiData.submitCasePayload(),
         });
         await performAction('validateJudgeNotesTab', {
           table: 'Note 1',
           userInput: judicialNote1Text,
           createdOn: currentTime1,
-          index: 1
+          index: 1,
+          submitPayload: submitCaseApiData.submitCasePayload(),
         });
       });
     });
 
 
-  test('Case management  - Verify Add Judicial Note event and Note Tab is not available for other users',
+  test('Case management - Verify Add Judicial Note event and Note Tab is not available for other users',
     {
       tag: ['@CM, @regression'],
       annotation: [
-        {type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-8682`},
-        {type: 'ac', description: 'AC9, AC10'},
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-8682` },
+        { type: 'ac', description: 'AC9, AC10' },
       ],
     },
     async () => {

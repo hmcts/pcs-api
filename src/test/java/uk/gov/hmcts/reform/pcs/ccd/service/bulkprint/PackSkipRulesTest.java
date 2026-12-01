@@ -6,8 +6,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
@@ -29,6 +27,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.DefendantResponseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
+import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -136,6 +135,46 @@ class PackSkipRulesTest {
     }
 
     @Test
+    @DisplayName("Skips a Wales claim pack when an Active PF0026 case flag is present")
+    void shouldSkipAWalesClaimPackWithAnActiveCaseFlag() {
+        enableRelease13();
+        ClaimEntity claim = ClaimEntity.builder().languageUsed(LanguageUsed.ENGLISH).build();
+        PcsCaseEntity pcsCase = caseWith(claim);
+        pcsCase.setLegislativeCountry(LegislativeCountry.WALES);
+        pcsCase.setCaseFlags(List.of(welshCaseFlag("Active")));
+
+        assertThat(underTest.shouldSkipClaimPack(pcsCase, claim)).isTrue();
+    }
+
+    @Test
+    @DisplayName("Skips a Wales claim pack when a gen app is expected")
+    void shouldSkipAWalesClaimPackWhenAGenAppIsExpected() {
+        enableRelease13();
+        ClaimEntity claim = ClaimEntity.builder()
+            .languageUsed(LanguageUsed.ENGLISH)
+            .genAppExpected(VerticalYesNo.YES)
+            .build();
+        PcsCaseEntity pcsCase = caseWith(claim);
+        pcsCase.setLegislativeCountry(LegislativeCountry.WALES);
+
+        assertThat(underTest.shouldSkipClaimPack(pcsCase, claim)).isTrue();
+    }
+
+    @Test
+    @DisplayName("Does not skip a Wales claim in English with no flag and no expected gen app")
+    void shouldNotSkipAWalesEnglishClaimWithNoFlagOrGenApp() {
+        enableRelease13();
+        ClaimEntity claim = ClaimEntity.builder()
+            .languageUsed(LanguageUsed.ENGLISH)
+            .genAppExpected(VerticalYesNo.NO)
+            .build();
+        PcsCaseEntity pcsCase = caseWith(claim);
+        pcsCase.setLegislativeCountry(LegislativeCountry.WALES);
+
+        assertThat(underTest.shouldSkipClaimPack(pcsCase, claim)).isFalse();
+    }
+
+    @Test
     @DisplayName("Skips the claim pack when an Active PF0026 party flag is present")
     void shouldSkipClaimPackWhenActivePartyFlag() {
         enableRelease13();
@@ -193,8 +232,9 @@ class PackSkipRulesTest {
     }
 
     @Test
-    @DisplayName("Skips the defence pack when an issued counterclaim has an HWF reference")
-    void shouldSkipDefencePackWhenIssuedCounterClaimHasHwf() {
+    @DisplayName("Does not skip the defence pack when an issued counterclaim has only an HWF reference "
+        + "and no translation (HDPI-9007: HWF alone does not hold the defence pack for RTAC Pro)")
+    void shouldNotSkipDefencePackWhenIssuedCounterClaimHasOnlyHwf() {
         enableRelease13();
         PcsCaseEntity pcsCase = PcsCaseEntity.builder()
             .id(UUID.randomUUID())
@@ -203,11 +243,11 @@ class PackSkipRulesTest {
             .counterClaims(List.of(issuedCounterClaim(LanguageUsed.ENGLISH, "HWF-123")))
             .build();
 
-        assertThat(underTest.shouldSkipDefencePack(pcsCase)).isTrue();
+        assertThat(underTest.shouldSkipDefencePack(pcsCase)).isFalse();
     }
 
     @Test
-    @DisplayName("Skips the defence pack when translation and issued-counterclaim HWF both apply")
+    @DisplayName("Skips the defence pack when translation is required, even when an issued counterclaim has HWF")
     void shouldSkipDefencePackWhenTranslationAndHwf() {
         enableRelease13();
         PcsCaseEntity pcsCase = PcsCaseEntity.builder()
@@ -252,8 +292,8 @@ class PackSkipRulesTest {
     }
 
     @Test
-    @DisplayName("Skips the defence pack when a pending-review counterclaim has an HWF reference")
-    void shouldSkipDefencePackWhenPendingReviewCounterClaimHasHwf() {
+    @DisplayName("Does not skip the defence pack when a pending-review counterclaim has only an HWF reference")
+    void shouldNotSkipDefencePackWhenPendingReviewCounterClaimHasOnlyHwf() {
         enableRelease13();
         CounterClaimEntity pendingReview = CounterClaimEntity.builder()
             .status(CounterClaimState.PENDING_REVIEW)
@@ -267,12 +307,12 @@ class PackSkipRulesTest {
             .counterClaims(List.of(pendingReview))
             .build();
 
-        assertThat(underTest.shouldSkipDefencePack(pcsCase)).isTrue();
+        assertThat(underTest.shouldSkipDefencePack(pcsCase)).isFalse();
     }
 
     @Test
-    @DisplayName("Does not skip a payment-pending counterclaim that has an HWF reference")
-    void shouldNotSkipPaymentPendingCounterClaimWithHwf() {
+    @DisplayName("Does not skip the defence pack when a counterclaim awaiting its HWF decision has only HWF")
+    void shouldNotSkipPendingCounterClaimWithOnlyHwf() {
         enableRelease13();
         CounterClaimEntity pending = CounterClaimEntity.builder()
             .status(CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED)
@@ -289,20 +329,22 @@ class PackSkipRulesTest {
         assertThat(underTest.shouldSkipDefencePack(pcsCase)).isFalse();
     }
 
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = {" ", "\t"})
-    @DisplayName("Does not treat a blank issued-counterclaim HWF reference as populated")
-    void shouldNotSkipBlankIssuedCounterClaimHwf(String hwfReferenceNumber) {
+    @Test
+    @DisplayName("Skips the defence pack when a counterclaim awaiting its HWF decision needs translation")
+    void shouldSkipPendingCounterClaimNeedingTranslation() {
         enableRelease13();
+        CounterClaimEntity pending = CounterClaimEntity.builder()
+            .status(CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED)
+            .languageUsed(LanguageUsed.WELSH)
+            .build();
         PcsCaseEntity pcsCase = PcsCaseEntity.builder()
             .id(UUID.randomUUID())
             .claims(List.of(ClaimEntity.builder().build()))
             .defendantResponses(List.of(submittedDefence(LanguageUsed.ENGLISH)))
-            .counterClaims(List.of(issuedCounterClaim(LanguageUsed.ENGLISH, hwfReferenceNumber)))
+            .counterClaims(List.of(pending))
             .build();
 
-        assertThat(underTest.shouldSkipDefencePack(pcsCase)).isFalse();
+        assertThat(underTest.shouldSkipDefencePack(pcsCase)).isTrue();
     }
 
     @ParameterizedTest

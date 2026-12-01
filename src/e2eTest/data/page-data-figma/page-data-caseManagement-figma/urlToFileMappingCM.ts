@@ -34,4 +34,6 @@ export default {
   'addJudicialNoteaddJudicialNote': 'addJudicialNotes',
   'addJudicialNote/submit': 'checkYourAnswersJudicialNotes',
   'addJudicialNote/confirm': 'confirmJudicialNotes',
+  'enterBreathingSpacebreathingSpaceApplication': 'enterBreathingSpace'
+  
 };

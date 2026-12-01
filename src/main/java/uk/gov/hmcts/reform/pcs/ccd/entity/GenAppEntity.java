@@ -102,6 +102,9 @@ public class GenAppEntity {
 
     private String whatOrderWanted;
 
+    @Column(columnDefinition = "text")
+    private String draftOrderWording;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     private VerticalYesNo documentsUploaded;
@@ -130,5 +133,10 @@ public class GenAppEntity {
     private DocumentEntity submissionDocument;
 
     private BigDecimal feeAmountReceived;
+
+    /** An issued application is open; nothing records yet what an order decided about it. */
+    public boolean isOpen() {
+        return state == GenAppState.GEN_APP_ISSUED;
+    }
 
 }

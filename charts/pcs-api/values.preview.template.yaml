@@ -25,6 +25,8 @@ java:
           alias: PCS_PRD_ADMIN_PASSWORD
         - name: launchdarkly-sdk-key
           alias: LAUNCHDARKLY_SDK_KEY
+        - name: docmosis-access-key
+          alias: DOCMOSIS_ACCESS_KEY
   environment:
     PCS_DB_HOST: "{{ .Release.Name }}-postgresql"
     # HDPI-8115: preview shares one small flexible server across ~70 releases;
@@ -42,6 +44,7 @@ java:
     ENABLE_TESTING_SUPPORT: true
     SDP_EXPORT_UPLOAD_ENABLED: true
     SDP_EXPORT_ENVIRONMENT: preview
+    SDP_EXPORT_FILENAME_PREFIX: claim_snapshot_preview_
     SDP_EXPORT_CONTAINER_NAME: sdp-export
     LAUNCHDARKLY_ENV: "${SERVICE_NAME}"
     PCS_API_ENV: "${SERVICE_NAME}"
