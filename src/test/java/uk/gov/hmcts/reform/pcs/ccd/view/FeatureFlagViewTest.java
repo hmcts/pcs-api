@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -25,6 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.BAILIFF_MANAGEMENT;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
@@ -39,18 +41,7 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.WALES_MAKE_A_CLAIM;
 @ExtendWith(MockitoExtension.class)
 class FeatureFlagViewTest {
 
-    private static final Map<FeatureFlag, Function<FeatureFlags, VerticalYesNo>> FLAG_GETTERS = Map.of(
-        CASEWORKER_EVENTS, FeatureFlags::getCaseWorkerEventsEnabled,
-        RELEASE_1_DOT_2, FeatureFlags::getRelease1dot2Enabled,
-        RELEASE_1_DOT_3, FeatureFlags::getRelease1dot3Enabled,
-        RELEASE_1B, FeatureFlags::getRelease1bEnabled,
-        RELEASE_1_DOT_4, FeatureFlags::getRelease1dot4Enabled,
-        WALES_MAKE_A_CLAIM, FeatureFlags::getWalesMakeAClaimEnabled,
-        CUI_RESPOND_TO_CLAIM_LR, FeatureFlags::getCuiRespondToClaimLrEnabled,
-        MAKE_ORDER, FeatureFlags::getMakeOrderEnabled,
-        ENFORCEMENT, FeatureFlags::getEnforcementEnabled,
-        CASE_MANAGEMENT_R2, FeatureFlags::getCaseManagementR2Enabled
-    );
+    private static final Map<FeatureFlag, Function<FeatureFlags, VerticalYesNo>> FLAG_GETTERS = createFlagGetterMap();
 
     @Mock
     private FeatureToggleService featureToggleService;
@@ -112,6 +103,22 @@ class FeatureFlagViewTest {
     private static Stream<FeatureFlag> unsupportedFeatureFlags() {
         return Arrays.stream(FeatureFlag.values())
             .filter(flag -> !FLAG_GETTERS.containsKey(flag));
+    }
+
+    private static Map<FeatureFlag, Function<FeatureFlags, VerticalYesNo>> createFlagGetterMap() {
+        Map<FeatureFlag, Function<FeatureFlags, VerticalYesNo>> getterMap = new HashMap<>();
+        getterMap.put(CASEWORKER_EVENTS, FeatureFlags::getCaseWorkerEventsEnabled);
+        getterMap.put(RELEASE_1_DOT_2, FeatureFlags::getRelease1dot2Enabled);
+        getterMap.put(RELEASE_1_DOT_3, FeatureFlags::getRelease1dot3Enabled);
+        getterMap.put(RELEASE_1B, FeatureFlags::getRelease1bEnabled);
+        getterMap.put(RELEASE_1_DOT_4, FeatureFlags::getRelease1dot4Enabled);
+        getterMap.put(WALES_MAKE_A_CLAIM, FeatureFlags::getWalesMakeAClaimEnabled);
+        getterMap.put(CUI_RESPOND_TO_CLAIM_LR, FeatureFlags::getCuiRespondToClaimLrEnabled);
+        getterMap.put(MAKE_ORDER, FeatureFlags::getMakeOrderEnabled);
+        getterMap.put(ENFORCEMENT, FeatureFlags::getEnforcementEnabled);
+        getterMap.put(CASE_MANAGEMENT_R2, FeatureFlags::getCaseManagementR2Enabled);
+        getterMap.put(BAILIFF_MANAGEMENT, FeatureFlags::getBailiffManagementEnabled);
+        return getterMap;
     }
 
 }
