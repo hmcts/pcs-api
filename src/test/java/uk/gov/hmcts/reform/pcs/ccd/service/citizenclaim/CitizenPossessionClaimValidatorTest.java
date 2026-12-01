@@ -244,10 +244,11 @@ class CitizenPossessionClaimValidatorTest {
     }
 
     @Test
-    void shouldNeedTheIntervalForRentPaidAtFixedIntervals() {
+    void shouldNeedTheIntervalForRentPaidAtFixedIntervalsWithACreatedStatement() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getRentArrears().setRentFrequency(RentPaymentFrequency.OTHER);
         claim.getRentArrears().setRentPaymentPattern(CitizenClaimRentPaymentPattern.FIXED_INTERVALS);
+        claim.getRentArrears().setProofType(CitizenClaimRentProofType.TABLE);
 
         assertThat(validate(claim)).containsExactlyInAnyOrder(
             "REQUIRED:rentArrears.rentIntervalCount", "REQUIRED:rentArrears.rentIntervalUnit");
@@ -257,6 +258,16 @@ class CitizenPossessionClaimValidatorTest {
         assertThat(validate(claim)).containsExactly("REQUIRED:rentArrears.rentIntervalCount");
 
         claim.getRentArrears().setRentIntervalCount(2);
+        assertThat(validate(claim)).isEmpty();
+    }
+
+    @Test
+    void shouldNotNeedAnIntervalForRentPaidAtFixedIntervalsWithAnUploadedStatement() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getRentArrears().setRentFrequency(RentPaymentFrequency.OTHER);
+        claim.getRentArrears().setRentPaymentPattern(CitizenClaimRentPaymentPattern.FIXED_INTERVALS);
+        claim.getRentArrears().setProofType(CitizenClaimRentProofType.UPLOAD_STATEMENT);
+
         assertThat(validate(claim)).isEmpty();
     }
 
