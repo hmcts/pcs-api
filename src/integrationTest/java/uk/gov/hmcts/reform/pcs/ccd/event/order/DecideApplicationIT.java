@@ -134,7 +134,10 @@ class DecideApplicationIT extends OrderEventIT {
         Application application = start.caseContext().applications().getFirst();
         assertThat(application.id()).isEqualTo(genAppId);
         assertThat(application.type()).isEqualTo("Adjourn the hearing");
-        assertThat(application.applicant()).isEqualTo(IssuedCases.DEFENDANT + " (Defendant 1)");
+        // The applicant is one of the claim's parties, by id, whose role and rank the parties lists give.
+        assertThat(application.applicantPartyId().toString())
+            .isEqualTo(start.caseContext().defendants().getFirst().id());
+        assertThat(application.applicant()).isEqualTo(IssuedCases.DEFENDANT);
         assertThat(application.within14Days()).isEqualTo(VerticalYesNo.YES);
         assertThat(application.whatOrderWanted()).isEqualTo(WHAT_ORDER_WANTED);
         assertThat(application.draftOrderWording()).isEqualTo(DRAFT_ORDER_WORDING);
