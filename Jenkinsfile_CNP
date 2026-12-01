@@ -57,7 +57,8 @@ def shutterService = false
 
 withPipeline(type, product, component) {
   def githubApi = new GithubAPI(this)
-  // The integration and cftlibTest suites run in GitHub Actions (.github/workflows/integration-tests.yml).
+  // check leaves out the integration and cftlibTest suites, which run in GitHub Actions
+  // (.github/workflows/integration-tests.yml).
   env.INTEGRATION_TESTS_ENABLED = "false"
   env.IDAM_S2S_AUTH_URL = "http://rpe-service-auth-provider-aat.service.core-compute-aat.internal"
   env.IDAM_API_URL = "https://idam-api.aat.platform.hmcts.net"

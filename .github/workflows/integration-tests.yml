@@ -40,22 +40,20 @@ jobs:
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
-      # The sonarqube task depends on integration and jacocoTestReport, so one run gives Sonar
-      # the unit and integration coverage.
-      - name: Unit and integration tests, and Sonar scan
+      - name: Unit and integration tests
+        run: ./gradlew --no-daemon test integration
+
+      # GitHub withholds secrets from fork PRs, so they get the tests without the scan.
+      - name: Sonar scan
         if: github.event.pull_request.head.repo.fork != true
         uses: hmcts/cnp-githubactions-library/sonar-scan@31a3c8d2a89347901a5dfad5533b172722e3bf1e
         with:
           sonar-token: ${{ secrets.SONAR_TOKEN }}
           scanner: gradle
-          gradle-task: --no-daemon test sonarqube
+          gradle-task: --no-daemon sonarqube
+          quality-gate-timeout: '600'
           args: |
             -Dsonar.organization=hmcts
-
-      # GitHub withholds secrets from fork PRs, so they get the tests without the scan.
-      - name: Unit and integration tests
-        if: github.event.pull_request.head.repo.fork == true
-        run: ./gradlew --no-daemon test integration
 
       - name: Upload test results
         if: always()
