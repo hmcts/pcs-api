@@ -28,6 +28,7 @@ import {RetryOnCallBackError} from '@utils/actions/element-actions/reTryOnCallBa
 import {YourSupportAction} from '@utils/actions/custom-actions/commonComponent/yourSupport.action';
 import {RemoveFileAction} from '@utils/actions/element-actions/removeFile.action';
 import {FetchPINsAndValidateAccessCodeAPIAction} from '@utils/actions/custom-actions/fetchPINsAndValidateAccessCodeAPI.action';
+import { LaunchDarklyAction } from '@utils/actions/custom-actions/launchDarkly.action';
 
 
 
@@ -77,6 +78,7 @@ export class ActionRegistry {
     ['submitPossessionClaimResponseLRAPI', new CreateCaseAPIAction()],
     ['updatePaymentAPI', new CreateCaseAPIAction()],
     ['manageHearingAPI', new CreateCaseAPIAction()],
+    ['updateCaseStateAPI', new CreateCaseAPIAction()],
     ['midEventRespondPossessionClaimCitizenAPI', new CreateCaseAPIAction()],
     ['fetchPINsAPI', new FetchPINsAndValidateAccessCodeAPIAction()],
     ['validateAccessCodeAPI', new FetchPINsAndValidateAccessCodeAPIAction()],
@@ -233,6 +235,7 @@ export class ActionRegistry {
     ['midEventRespondPossessionClaimLRAPI', new CreateCaseAPIAction()],
     ['removeFile', new RemoveFileAction()],
     ['getAllPartyDetails', new CreateCaseAction()],
+    ['skipTestIfFlagOff', new LaunchDarklyAction()],
   ]);
 
   static getAction(actionName: string): IAction {

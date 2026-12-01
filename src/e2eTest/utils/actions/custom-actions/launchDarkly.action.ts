@@ -88,11 +88,31 @@ export function resolveLdEnvironment(): string | undefined {
 }
 
 export class LaunchDarklyAction implements IAction {
-  async execute(page: Page, action: string, fieldName?: actionData | actionRecord): Promise<void> {
-    const flagKey = fieldName as string;
-    const flagValue = await this.getFlagValue(flagKey);
-    test.skip(flagValue !== true, `Flag "${flagKey}" is OFF / could not be evaluated`);
+  async execute( page: Page, action: string, data?: actionData ): Promise<void> {
+    const actionsMap = new Map<string, () => Promise<void>>([
+      
+        ['skipTestIfFlagOff', () => this.skipTestIfFlagOff(data as string)],
+      
+    ]);
+
+    const actionToPerform = actionsMap.get(action);
+
+    if (!actionToPerform) {
+      throw new Error(`No action found for '${action}'`);
+    }
+
+    await actionToPerform();
   }
+
+  private async skipTestIfFlagOff(flagKey: string): Promise<void> {
+  const flagValue = await this.getFlagValue(flagKey);
+
+  test.skip(
+    flagValue !== true,
+    `Skipping test(s): Feature flag "${flagKey}" is not enabled in the current environment`
+  );
+}
+
 
   /** Returns undefined when the real value cannot be determined. */
   async getFlagValue(flagKey: string): Promise<boolean | undefined> {
@@ -126,4 +146,5 @@ export class LaunchDarklyAction implements IAction {
       return undefined;
     }
   }
+  
 }
