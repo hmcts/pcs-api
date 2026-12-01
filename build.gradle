@@ -115,7 +115,7 @@ tasks.withType(JavaExec).configureEach {
 
 tasks.withType(Test).configureEach {
   useJUnitPlatform()
-  maxParallelForks = 2
+  maxParallelForks = 1
 
   testLogging {
     exceptionFormat = 'full'
