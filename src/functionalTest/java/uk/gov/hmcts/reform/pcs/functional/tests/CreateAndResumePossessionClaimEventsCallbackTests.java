@@ -16,8 +16,6 @@ import uk.gov.hmcts.reform.pcs.functional.steps.BaseApi;
 import uk.gov.hmcts.reform.pcs.functional.testutils.CcdCaseReferenceGenerator;
 import uk.gov.hmcts.reform.pcs.functional.testutils.PayloadLoader;
 import uk.gov.hmcts.reform.pcs.functional.testutils.TestUsers;
-import uk.gov.hmcts.reform.pcs.functional.testutils.RandomNumberUtil;
-import uk.gov.hmcts.reform.pcs.functional.testutils.PcsIdamTokenClient;
 
 import java.util.Map;
 
