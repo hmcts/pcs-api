@@ -156,7 +156,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
           evictionRisksPosed.criminalOrAntisocialBehaviourCheckbox,
           evictionRisksPosed.verbalOrWrittenThreatsCheckbox,
           evictionRisksPosed.protestGroupCheckbox,
-          evictionRisksPosed.policeOrSocialServiceCheckbox,
+          evictionRisksPosed.policeVisitsCheckbox,
           evictionRisksPosed.aggressiveAnimalsCheckbox,
         ],
         nextPage: violentAggressiveRisk.mainHeader
@@ -495,7 +495,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
         question: evictionRisksPosed.kindOfRiskQuestion,
         option: [
           evictionRisksPosed.protestGroupCheckbox,
-          evictionRisksPosed.policeOrSocialServiceCheckbox,
+          evictionRisksPosed.policeVisitsCheckbox,
         ],
         nextPage: protestorGroupRisk.mainHeader
       });
