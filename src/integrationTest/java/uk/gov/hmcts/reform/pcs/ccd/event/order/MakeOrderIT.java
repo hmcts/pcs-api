@@ -26,6 +26,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.contains;
@@ -108,19 +109,21 @@ class MakeOrderIT extends OrderEventIT {
     }
 
     @Test
-    @DisplayName("says whether the case has an issued counterclaim")
-    void saysWhetherTheCaseHasAnIssuedCounterclaim() {
-        assertThat(asFirstJudge.start().caseContext().openCounterclaim()).isFalse();
+    @DisplayName("says whose counterclaims are issued")
+    void saysWhoseCounterclaimsAreIssued() {
+        assertThat(asFirstJudge.start().caseContext().counterclaimants()).isEmpty();
 
         cases.update(caseReference, pcsCase -> {
             PartyEntity defendant = pcsCase.getParties().stream()
                 .filter(party -> party.getOrgName() == null).findFirst().orElseThrow();
             pcsCase.addCounterClaim(CounterClaimEntity.builder().party(defendant).status(PENDING_REVIEW).build());
         });
-        assertThat(asFirstJudge.start().caseContext().openCounterclaim()).isFalse();
+        assertThat(asFirstJudge.start().caseContext().counterclaimants()).isEmpty();
 
         cases.update(caseReference, pcsCase -> pcsCase.getCounterClaims().getFirst().setStatus(COUNTER_CLAIM_ISSUED));
-        assertThat(asFirstJudge.start().caseContext().openCounterclaim()).isTrue();
+        OrderStart.CaseContext context = asFirstJudge.start().caseContext();
+        assertThat(context.counterclaimants()).extracting(UUID::toString)
+            .containsExactly(context.defendants().getFirst().id());
     }
 
     @Test
