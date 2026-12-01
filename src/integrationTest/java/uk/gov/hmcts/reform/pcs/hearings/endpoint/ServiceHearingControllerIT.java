@@ -15,14 +15,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
-import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkEntity;
@@ -35,12 +30,12 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.FlagRefDataRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.hearings.service.ServiceHearingValuesMapper;
 import uk.gov.hmcts.reform.pcs.idam.IdamUserInfoApi;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
-import uk.gov.hmcts.reform.pcs.util.IdamHelper;
 
 import java.time.LocalDateTime;
 import java.util.stream.Stream;
@@ -51,18 +46,16 @@ import static org.hamcrest.Matchers.empty;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("integration")
+@PcsCcdEventTest
 @Transactional
 @DisplayName("ServiceHearingController Integration Tests")
 class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
@@ -72,7 +65,6 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
     private static final String AUTH_HEADER = "Bearer token";
     private static final String SERVICE_AUTH_HEADER = "ServiceAuthToken";
     private static final String SERVICE_AUTHORIZATION = "ServiceAuthorization";
-    private static final String SYSTEM_USER_ID_TOKEN = "system-user-id-token";
     private static final String USER_ID = "123e4567-e89b-12d3-a456-426614174001";
 
     private static final long CASE_REFERENCE = 1234567890123456L;
@@ -83,8 +75,6 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
     @Autowired
     private MockMvc mockMvc;
     @Autowired
-    private IdamHelper idamHelper;
-    @Autowired
     private PcsCaseRepository pcsCaseRepository;
     @Autowired
     private FlagRefDataRepository flagRefDataRepository;
@@ -94,22 +84,17 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
     @Value("${manage_case.url}")
     private String manageCaseUrl;
 
-    @MockitoBean
-    private AuthTokenGenerator authTokenGenerator;
-    @MockitoBean
-    private OAuth2AuthorizedClientManager authorizedClientManager;
-    @MockitoBean
+    @Autowired
     private IdamUserInfoApi idamUserInfoApi;
-    @MockitoSpyBean
+    @Autowired
     private FeatureToggleService featureToggleService;
-    @MockitoSpyBean
+    @Autowired
     private ServiceHearingValuesMapper serviceHearingValuesMapper;
 
     @BeforeEach
     void setUp() {
-        idamHelper.stubIdamSystemUser(authorizedClientManager, SYSTEM_USER_ID_TOKEN);
         // Both endpoints sit behind IdamAuthenticationFilter, which validates the user token against IDAM
-        when(idamUserInfoApi.getUserInfo(anyString())).thenReturn(UserInfo.builder().uid(USER_ID).build());
+        doReturn(UserInfo.builder().uid(USER_ID).build()).when(idamUserInfoApi).getUserInfo(anyString());
         givenHmcIntegrationEnabled(true);
     }
 
@@ -297,7 +282,7 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
         @ValueSource(strings = {HEARING_VALUES_PATH, LINKED_CASES_PATH})
         @DisplayName("return 401 when IDAM rejects the user token")
         void shouldRejectTokenThatIdamRejects(String path) throws Exception {
-            when(idamUserInfoApi.getUserInfo(anyString())).thenThrow(FeignException.Unauthorized.class);
+            doThrow(FeignException.Unauthorized.class).when(idamUserInfoApi).getUserInfo(anyString());
 
             postFor(path, CASE_REFERENCE)
                 .andExpect(status().isUnauthorized());
