@@ -64,8 +64,12 @@ public class LanguageFlagDuplicateValidator {
     public AboutToStartOrSubmitResponse<PCSCase, State> validateFlagsPage(CaseDetails<PCSCase, State> details,
                                                                           CaseDetails<PCSCase, State> detailsBefore) {
         PCSCase caseData = details.getData();
-        return textAreaValidationService.createValidationResponse(
-            caseData, validatePartyLanguageFlags(caseData.getParties()));
+        // Create Flags uses allDefendants, Manage Flags uses parties
+        List<String> errors = validatePartyLanguageFlags(caseData.getAllDefendants());
+        if (errors.isEmpty()) {
+            errors = validatePartyLanguageFlags(caseData.getParties());
+        }
+        return textAreaValidationService.createValidationResponse(caseData, errors);
     }
 
     private int countFlags(Party party, String flagCode) {

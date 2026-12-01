@@ -87,7 +87,7 @@ public class CreateFlags implements CCDConfig<PCSCase, State, UserRole> {
 
         log.debug("Caseworker created case flag for {}", caseReference);
 
-        List<String> errors = languageFlagDuplicateValidator.validatePartyLanguageFlags(pcsCase.getParties());
+        List<String> errors = languageFlagDuplicateValidator.validatePartyLanguageFlags(pcsCase.getAllDefendants());
         if (!errors.isEmpty()) {
             return SubmitResponse.<State>builder().errors(errors).build();
         }
