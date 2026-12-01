@@ -66,22 +66,34 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
             PackDetails.sent(LetterType.DEFENCE_PACK, List.of(), letterId));
 
         assertThat(letterRepository.findById(letterId).orElseThrow().getStatus()).isEqualTo(LetterStatus.CREATED);
-        assertThat(packSentRowsFor(letterId)).isEqualTo(1);
+        assertThat(packSentRowIdsFor(letterId)).containsExactly(activityIdOf(letterId));
     }
 
     @Test
-    void pointsIdenticalSendsThatSendLetterAnsweredWithOneLetterAtThatLetter() {
+    void keepsOneLetterAgainstTheFirstSendWhenSendLetterAnswersIdenticalSendsWithIt() {
         PartyEntity first = saveCaseWithParty();
         PartyEntity second = saveParty(first.getPcsCase());
         UUID letterId = UUID.randomUUID();
+        final long letterCountBefore = letterRepository.count();
 
         accessCodeActivityLogService.recordPackSent(first.getPcsCase(), first,
             PackDetails.sent(LetterType.DEFENDANT_CLAIM_PACK, List.of(), letterId));
         accessCodeActivityLogService.recordPackSent(second.getPcsCase(), second,
             PackDetails.sent(LetterType.DEFENDANT_CLAIM_PACK, List.of(), letterId));
 
-        assertThat(letterRepository.findById(letterId)).isPresent();
-        assertThat(packSentRowsFor(letterId)).isEqualTo(2);
+        List<Integer> packSentRows = packSentRowIdsFor(letterId);
+        assertThat(packSentRows).hasSize(2);
+        assertThat(activityIdOf(letterId)).isEqualTo(packSentRows.getFirst());
+        assertThat(letterRepository.count()).isEqualTo(letterCountBefore + 1);
+    }
+
+    @Test
+    void deletesTheLetterWithTheActivityThatCreatedIt() {
+        UUID letterId = sendLetter(LetterStatus.UPLOADED);
+
+        jdbcTemplate.update("DELETE FROM claim_activity_log WHERE id = ?", activityIdOf(letterId));
+
+        assertThat(letterRepository.findById(letterId)).isEmpty();
     }
 
     @Test
@@ -116,7 +128,7 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
         UUID posted = sendLetter(LetterStatus.POSTED);
         UUID old = sendLetter(LetterStatus.UPLOADED);
         jdbcTemplate.update("UPDATE claim_activity_log SET created_at = now() - interval '200 days' "
-            + "WHERE letter_id = ?", old);
+            + "WHERE id = ?", activityIdOf(old));
 
         letterStatusSyncService.syncPendingLetters();
 
@@ -138,10 +150,16 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
         sendLetter.stubFor(get(urlPathEqualTo("/letters/" + letterId)).willReturn(okJson(body)));
     }
 
-    private Integer packSentRowsFor(UUID letterId) {
+    private List<Integer> packSentRowIdsFor(UUID letterId) {
+        return jdbcTemplate.queryForList(
+            "SELECT id FROM claim_activity_log WHERE activity_type = 'PACK_SENT' "
+                + "AND details ->> 'letterId' = ? ORDER BY id",
+            Integer.class, letterId.toString());
+    }
+
+    private Integer activityIdOf(UUID letterId) {
         return jdbcTemplate.queryForObject(
-            "SELECT count(*) FROM claim_activity_log WHERE activity_type = 'PACK_SENT' AND letter_id = ?",
-            Integer.class, letterId);
+            "SELECT claim_activity_log_id FROM letter WHERE letter_id = ?", Integer.class, letterId);
     }
 
     private PartyEntity saveCaseWithParty() {

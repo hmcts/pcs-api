@@ -23,23 +23,22 @@ public interface LetterRepository extends JpaRepository<LetterEntity, UUID> {
      */
     @Query("select letter from LetterEntity letter "
         + "where letter.status in :statuses "
-        + "and exists (select 1 from ClaimActivityLogEntity activity "
-        + "where activity.letter = letter and activity.createdAt >= :sentAfter) "
+        + "and letter.claimActivity.createdAt >= :sentAfter "
         + "order by letter.lastCheckedAt asc nulls first")
     List<LetterEntity> findToSync(@Param("statuses") Collection<LetterStatus> statuses,
                                   @Param("sentAfter") LocalDateTime sentAfter,
                                   Pageable pageable);
 
     /**
-     * Records a letter Send Letter accepted, unless it is already here: Send Letter answers an identical
-     * request with an earlier letter's id.
+     * Records a letter Send Letter accepted against the activity that sent it, unless it is already here:
+     * Send Letter answers an identical request with an earlier letter's id, and that is still one letter.
      */
     @Modifying
-    @Query(nativeQuery = true, value = "INSERT INTO letter (letter_id, status) VALUES (:letterId, 'CREATED') "
-        + "ON CONFLICT (letter_id) DO NOTHING")
-    void createIfAbsent(@Param("letterId") UUID letterId);
+    @Query(nativeQuery = true, value = "INSERT INTO letter (letter_id, claim_activity_log_id, status) "
+        + "VALUES (:letterId, :claimActivityLogId, 'CREATED') ON CONFLICT (letter_id) DO NOTHING")
+    void createIfAbsent(@Param("letterId") UUID letterId, @Param("claimActivityLogId") Integer claimActivityLogId);
 
-    @Query("select distinct activity.pcsCase.caseReference from ClaimActivityLogEntity activity "
-        + "where activity.letter.letterId = :letterId")
-    List<Long> findCaseReferences(@Param("letterId") UUID letterId);
+    @Query("select letter.claimActivity.pcsCase.caseReference from LetterEntity letter "
+        + "where letter.letterId = :letterId")
+    Long findCaseReference(@Param("letterId") UUID letterId);
 }

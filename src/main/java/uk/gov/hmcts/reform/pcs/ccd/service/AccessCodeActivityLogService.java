@@ -13,7 +13,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.GenerationDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimActivityLogEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.LetterEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
@@ -64,9 +63,9 @@ public class AccessCodeActivityLogService {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordPackSent(PcsCaseEntity pcsCase, PartyEntity recipient, PackDetails details) {
-        letterRepository.createIfAbsent(details.letterId());
-        LetterEntity letter = letterRepository.getReferenceById(details.letterId());
-        save(pcsCase, recipient, ClaimActivityType.PACK_SENT, ClaimActivityStatus.SUCCESS, details, letter);
+        ClaimActivityLogEntity activity =
+            save(pcsCase, recipient, ClaimActivityType.PACK_SENT, ClaimActivityStatus.SUCCESS, details);
+        letterRepository.createIfAbsent(details.letterId(), activity.getId());
     }
 
     /**
@@ -78,29 +77,19 @@ public class AccessCodeActivityLogService {
         save(pcsCase, recipient, ClaimActivityType.PACK_FAILED, ClaimActivityStatus.FAILURE, details);
     }
 
-    private void save(PcsCaseEntity pcsCase,
-                      PartyEntity party,
-                      ClaimActivityType activityType,
-                      ClaimActivityStatus status,
-                      ActivityDetails details) {
-        save(pcsCase, party, activityType, status, details, null);
-    }
+    private ClaimActivityLogEntity save(PcsCaseEntity pcsCase,
+                                        PartyEntity party,
+                                        ClaimActivityType activityType,
+                                        ClaimActivityStatus status,
+                                        ActivityDetails details) {
 
-    private void save(PcsCaseEntity pcsCase,
-                      PartyEntity party,
-                      ClaimActivityType activityType,
-                      ClaimActivityStatus status,
-                      ActivityDetails details,
-                      LetterEntity letter) {
-
-        claimActivityLogRepository.save(
+        ClaimActivityLogEntity saved = claimActivityLogRepository.save(
             ClaimActivityLogEntity.builder()
                 .pcsCase(pcsCase)
                 .party(party)
                 .activityType(activityType)
                 .status(status)
                 .details(toJson(details))
-                .letter(letter)
                 .build()
         );
 
@@ -109,6 +98,7 @@ public class AccessCodeActivityLogService {
                   status,
                   pcsCase.getId(),
                   party != null ? " and party " + party.getId() : "");
+        return saved;
     }
 
     private String toJson(ActivityDetails details) {

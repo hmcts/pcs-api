@@ -92,8 +92,8 @@ public class LetterStatusSyncService {
             return;
         }
         if (status.isFailed()) {
-            log.error("Letter {} for case(s) {} was not printed: Send Letter status {}", letter.getLetterId(),
-                letterRepository.findCaseReferences(letter.getLetterId()), status);
+            log.error("Letter {} for case {} was not printed: Send Letter status {}", letter.getLetterId(),
+                letterRepository.findCaseReference(letter.getLetterId()), status);
         } else {
             log.info("Letter {} moved from {} to {}", letter.getLetterId(), previous, status);
         }
