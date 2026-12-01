@@ -2,7 +2,9 @@
 # Image build step. Boots cftlib once so that everything a pod would otherwise download or
 # compile is already in the image: the Gradle cache and compiled classes, the embedded
 # postgres binaries, and the XUI checkout with its node_modules and build output.
-# The postgres data directory the boot creates is removed so a pod starts empty.
+# The postgres data directory the boot creates (build/cftlib/postgres) is removed so a pod starts empty; the
+# extracted binaries under ~/.cftlib/postgres stay. An empty build/cftlib/postgres is left as the mount point
+# for the pod's data volume.
 set -euo pipefail
 
 cd /app
@@ -31,5 +33,6 @@ done
 kill -TERM "$boot"
 wait "$boot" || true
 
-rm -rf "$HOME"/.cftlib/postgres "$HOME"/.cftlib/xui/*.pid "$HOME"/.cftlib/xui/*.lock
+rm -rf "$HOME"/.cftlib/xui/*.pid "$HOME"/.cftlib/xui/*.lock
 rm -rf /app/build/cftlib /tmp/warm-boot.log
+mkdir -p /app/build/cftlib/postgres

@@ -97,11 +97,17 @@ pcs-frontend:
 # Previews that carry pr-values labels leave this off and use the java chart as before.
 cftlib:
   enabled: false
+  # Defaults to the java image with its tag replaced by imageTag, so it comes from the registry the pipeline builds into.
   image: ""
+  imageTag: ""
   host: ""
   buildCommit: ""
   pcsFrontendUrl: ""
   maxHeap: 4g
+  # How long camunda and workflow-api wait for the embedded postgres, which is up only after cftlib has booted, and the
+  # startup probe window (probe period 10s) that lets all three sibling containers stay up that long without a restart.
+  databaseWaitMillis: "1800000"
+  siblingStartupFailureThreshold: 240
   camundaImage: hmctsprod.azurecr.io/camunda/bpm:latest
   workflowApiImage: hmctsprod.azurecr.io/wa/workflow-api:latest
   taskMonitorImage: hmctsprod.azurecr.io/wa/task-monitor:latest

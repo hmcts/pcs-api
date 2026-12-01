@@ -2,6 +2,7 @@
 {{- $cftlib := .Values.cftlib -}}
 {{- $name := .Release.Name -}}
 {{- $host := required "cftlib.host is required" $cftlib.host -}}
+{{- $image := $cftlib.image | default (regexReplaceAll ":[^:/]+$" (required "java.image is required to derive the cftlib image" .Values.java.image) (printf ":%s" (required "cftlib.imageTag is required" $cftlib.imageTag))) -}}
 {{- $publicHosts := list
       (dict "prefix" "" "port" 3206)
       (dict "prefix" "xui-" "port" 3000)
@@ -12,8 +13,7 @@
       (dict "prefix" "ccd-case-document-am-api-" "port" 4455)
       (dict "prefix" "am-role-assignment-service-" "port" 4096)
       (dict "prefix" "wa-task-management-api-" "port" 8087)
-      (dict "prefix" "wa-task-monitor-" "port" 8077)
-      (dict "prefix" "camunda-" "port" 8999) -}}
+      (dict "prefix" "wa-task-monitor-" "port" 8077) -}}
 {{- $labels := dict "app.kubernetes.io/name" $name "app.kubernetes.io/instance" $name "app.kubernetes.io/managed-by" "Helm" -}}
 apiVersion: apps/v1
 kind: Deployment
@@ -50,9 +50,14 @@ spec:
         runAsGroup: 1000
         fsGroup: 1000
       terminationGracePeriodSeconds: 30
+      volumes:
+        # cftlib keeps the embedded postgres data under build/cftlib/postgres/<port>. Without this volume it sits in the
+        # container filesystem, which a pcs-api restart replaces while camunda, workflow-api and task-monitor keep running.
+        - name: postgres-data
+          emptyDir: {}
       containers:
         - name: pcs-api
-          image: {{ required "cftlib.image is required" $cftlib.image | quote }}
+          image: {{ $image | quote }}
           imagePullPolicy: Always
           securityContext:
             allowPrivilegeEscalation: false
@@ -78,6 +83,9 @@ spec:
               value: '{"PCS":{"webUrl":{{ $cftlib.pcsFrontendUrl | quote }},"nocBaseUrl":"http://localhost:3206"}}'
             - name: SEND_LETTER_URL
               value: {{ $cftlib.sendLetterUrl | quote }}
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /app/build/cftlib/postgres
           startupProbe:
             tcpSocket:
               port: 3206
@@ -112,6 +120,8 @@ spec:
               value: postgres
             - name: CAMUNDA_BPM_DATABASE_SCHEMA_UPDATE
               value: "true"
+            - name: SPRING_DATASOURCE_HIKARI_INITIALIZATION_FAIL_TIMEOUT
+              value: {{ $cftlib.databaseWaitMillis | quote }}
             - name: CAMUNDA_API_AUTH_ENABLED
               value: "false"
             - name: S2S_URL
@@ -126,6 +136,11 @@ spec:
               value: "-XX:MaxRAMPercentage=70"
             - name: TZ
               value: Europe/London
+          startupProbe:
+            tcpSocket:
+              port: 8999
+            periodSeconds: 10
+            failureThreshold: {{ $cftlib.siblingStartupFailureThreshold }}
           resources:
             {{- toYaml $cftlib.resources.camunda | nindent 12 }}
         - name: wa-workflow-api
@@ -152,12 +167,19 @@ spec:
               value: http://localhost:8087
             - name: WA_S2S_AUTHORIZED_SERVICES
               value: wa_workflow_api,wa_case_event_handler,camunda_bpm,camunda-bpm,xui_webapp,wa_task_management_api,pcs_api
+            - name: SPRING_DATASOURCE_HIKARI_INITIALIZATION_FAIL_TIMEOUT
+              value: {{ $cftlib.databaseWaitMillis | quote }}
             - name: LAUNCH_DARKLY_SDK_KEY
               value: ignored
             - name: ENVIRONMENT
               value: local
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=70"
+          startupProbe:
+            tcpSocket:
+              port: 8099
+            periodSeconds: 10
+            failureThreshold: {{ $cftlib.siblingStartupFailureThreshold }}
           resources:
             {{- toYaml $cftlib.resources.workflowApi | nindent 12 }}
         - name: wa-task-monitor
@@ -186,20 +208,15 @@ spec:
               value: wa-system-user@localhost
             - name: WA_SYSTEM_PASSWORD
               value: password
-            - name: POSTGRES_HOST
-              value: localhost
-            - name: POSTGRES_PORT
-              value: "6432"
-            - name: POSTGRES_NAME
-              value: cft_task_db
-            - name: POSTGRES_USERNAME
-              value: postgres
-            - name: POSTGRES_PASSWORD
-              value: postgres
             - name: WA_S2S_AUTHORIZED_SERVICES
               value: wa_task_monitor,wa_task_management_api,pcs_api
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=70"
+          startupProbe:
+            tcpSocket:
+              port: 8077
+            periodSeconds: 10
+            failureThreshold: {{ $cftlib.siblingStartupFailureThreshold }}
           resources:
             {{- toYaml $cftlib.resources.taskMonitor | nindent 12 }}
 ---

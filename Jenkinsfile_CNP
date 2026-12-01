@@ -90,14 +90,27 @@ withPipeline(type, product, component) {
     def cftlibPreview = githubApi.getLabelsbyPattern(env.BRANCH_NAME, "pr-values:").size() == 0
     env.CFTLIB_ENABLED = cftlibPreview ? "true" : "false"
     env.PCS_API_JAVA_ENABLED = cftlibPreview ? "false" : "true"
-    env.CFTLIB_IMAGE = "hmctsprod.azurecr.io/pcs/api:pr-${CHANGE_ID}-cftlib"
+    env.CFTLIB_IMAGE_TAG = "pr-${CHANGE_ID}-cftlib"
+    if (cftlibPreview) {
+      // The preview's IDAM and S2S are the simulators in the pod, reached on their own hosts, and the
+      // tests need the pod's CCD data store. None of these are overwritten by the vault secrets.
+      def previewHost = "pcs-api-pr-${CHANGE_ID}.preview.platform.hmcts.net"
+      env.IDAM_API_URL = "https://idam-${previewHost}"
+      env.IDAM_S2S_AUTH_URL = "https://s2s-${previewHost}"
+      env.DATA_STORE_URL_BASE = "https://ccd-data-store-api-${previewHost}"
+      // The Playwright suite signs in through the real IDAM login and creates users in AAT IDAM, neither of
+      // which the simulator supports, so the library's e2eTest task is skipped for these previews.
+      env.SKIP_LIBRARY_E2E = "true"
+    }
     // pr-values:ccd-am is a standalone alternative to pr-values:ccd (brings its own full CCD stack
     // plus RAS/ORM) — apply only one of the two labels to a PR, never both.
     if (hasLabel(githubApi, "pr-values:ccd") || hasLabel(githubApi, "pr-values:ccd-am")) {
       env.CCD_ENABLED = "true"
       enableHighLevelDataSetup()
     } else {
-      env.CCD_ENABLED = "false"
+      // The cftlib pod has CCD in it, so the CCD-backed functional tests run against it. It needs no definition
+      // import from the pipeline, as cftlib imports the definition itself.
+      env.CCD_ENABLED = cftlibPreview ? "true" : "false"
     }
     // Work Allocation preview (pr-values:wa) — WA pods and Camunda
     env.CAMUNDA_BASE_URL = "https://camunda-pcs-api-pr-${CHANGE_ID}.preview.platform.hmcts.net"
@@ -209,17 +222,26 @@ withPipeline(type, product, component) {
   }
 
   // The cftlib image is only built for previews that deploy it. It is not promoted, so it keeps the
-  // pr-<n>-cftlib tag and the pod pulls it on every start.
+  // pr-<n>-cftlib tag and the pod pulls it on every start. This runs inside the library's withAcrClient, so
+  // the registry variables are set and the az login lives in the per-subscription config directory the
+  // library uses, which a bare `az` does not see. The registry is the one the library builds into.
   before('dockerbuild') {
     onPR {
       if (env.CFTLIB_ENABLED == "true") {
-        sh "az acr build --no-format -r ${env.REGISTRY_NAME} -g ${env.REGISTRY_RESOURCE_GROUP} --subscription ${env.REGISTRY_SUBSCRIPTION} -t pcs/api:pr-${CHANGE_ID}-cftlib -f Dockerfile.cftlib ."
+        def registry = env.TEAM_CONTAINER_REGISTRY ?: env.REGISTRY_NAME
+        // az sends the context filtered by .dockerignore, which the production image keeps as an allowlist.
+        sh "cp .dockerignore .dockerignore.production && cp Dockerfile.cftlib.dockerignore .dockerignore"
+        try {
+          sh "env AZURE_CONFIG_DIR=/opt/jenkins/.azure-${env.SUBSCRIPTION_NAME} az acr build --no-format -r ${registry} -g ${env.REGISTRY_RESOURCE_GROUP} --subscription ${env.REGISTRY_SUBSCRIPTION} -t pcs/api:${env.CFTLIB_IMAGE_TAG} -f Dockerfile.cftlib ."
+        } finally {
+          sh "mv .dockerignore.production .dockerignore"
+        }
       }
     }
   }
 
   before('smoketest:preview') {
-    if (env.CCD_ENABLED == "true") {
+    if (env.CCD_ENABLED == "true" && env.CFTLIB_ENABLED != "true") {
       sh "./bin/trigger-global-search-index.sh"
     }
   }
@@ -286,8 +308,9 @@ withPipeline(type, product, component) {
     archiveSmokeTestReports()
   }
 
+  // The frontend suite targets the pcs-frontend preview that the ccd labels deploy, which the cftlib pod does not have.
   afterSuccess('functionalTest:preview') {
-    if (env.CCD_ENABLED == "true") {
+    if (env.CCD_ENABLED == "true" && env.CFTLIB_ENABLED != "true") {
       dir('pcs-frontend-e2e') {
         deleteDir()
         sh """

@@ -2,7 +2,7 @@ global:
   postgresSecret: ${SERVICE_NAME}-postgresql
 cftlib:
   enabled: ${CFTLIB_ENABLED}
-  image: ${CFTLIB_IMAGE}
+  imageTag: ${CFTLIB_IMAGE_TAG}
   host: ${SERVICE_FQDN}
   buildCommit: ${GIT_COMMIT}
   pcsFrontendUrl: ${PCS_FRONTEND_URL}

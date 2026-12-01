@@ -21,7 +21,11 @@ export FEATURE_WORKALLOCATION_ENABLED=${FEATURE_WORKALLOCATION_ENABLED:-true}
 export CAMUNDA_URL=${CAMUNDA_URL:-http://localhost:8999/engine-rest}
 export SIMULATOR_LOGIN_SINGLE_SIGN_ON=${SIMULATOR_LOGIN_SINGLE_SIGN_ON:-false}
 
-java -jar /opt/wiremock/wiremock-standalone.jar --port 8083 --root-dir /app/wiremock \
+# No Docmosis or document store is available in the pod, so document generation is answered by the wiremock stubs
+# in /app/wiremock. The cftlib doc assembly service would need both.
+export DOC_ASSEMBLY_URL=${DOC_ASSEMBLY_URL:-http://localhost:8083}
+
+java -Xmx128m -jar /opt/wiremock/wiremock-standalone.jar --port 8083 --root-dir /app/wiremock \
   --global-response-templating >/tmp/wiremock.log 2>&1 &
 
 /app/bin/cftlib-pod/wa-bootstrap.sh &

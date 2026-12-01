@@ -16,11 +16,14 @@ import static uk.gov.hmcts.reform.pcs.functional.testutils.EnvUtils.getEnv;
 public class PcsIdamTokenClient {
 
     private static final String BASE_URL = getEnv("IDAM_API_URL");
-    private static final String IDAM_SYSTEM_USERNAME = getEnv("IDAM_SYSTEM_USERNAME");
-    private static final String IDAM_SYSTEM_PASSWORD = getEnv("IDAM_SYSTEM_USER_PASSWORD");
+    private static final String IDAM_SYSTEM_USERNAME =
+        TestConstants.SIMULATOR_AUTH ? "pcs-system-user@localhost" : getEnv("IDAM_SYSTEM_USERNAME");
+    private static final String IDAM_SYSTEM_PASSWORD =
+        TestConstants.SIMULATOR_AUTH ? "password" : getEnv("IDAM_SYSTEM_USER_PASSWORD");
     private static final String GENERIC_PASSWORD = TestConstants.GENERIC_PASSWORD;
     private static final String SOLICITOR_USERNAME = TestConstants.PCS_SOLICITOR_USER;
-    private static final String CLIENT_SECRET = getEnv("PCS_API_IDAM_SECRET");
+    private static final String CLIENT_SECRET =
+        TestConstants.SIMULATOR_AUTH ? "simulator" : getEnv("PCS_API_IDAM_SECRET");
 
     public enum UserType {
         systemUser,

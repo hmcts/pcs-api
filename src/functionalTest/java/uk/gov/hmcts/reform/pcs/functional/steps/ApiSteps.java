@@ -143,9 +143,21 @@ public class ApiSteps {
     @Step("the response body matches the expected response")
     public void theResponseBodyMatchesTheExpectedResponse(String expectedPath) {
         JsonAssertUtils.assertEqualsIgnoreFields(
-            expectedPath,
+            simulatorVariantIfPresent(expectedPath),
             SerenityRest.lastResponse().getBody().asString()
         );
+    }
+
+    /**
+     * The cftlib pod's organisation and user data come from its own stubs rather than AAT, so a response that carries
+     * them may have a {@code .simulator.json} sibling holding what the pod returns.
+     */
+    private static String simulatorVariantIfPresent(String expectedPath) {
+        if (!TestConstants.SIMULATOR_AUTH || !expectedPath.endsWith(".json")) {
+            return expectedPath;
+        }
+        String variant = expectedPath.replaceAll("\\.json$", ".simulator.json");
+        return ApiSteps.class.getResource(variant) != null ? variant : expectedPath;
     }
 
     @Step("the request contains a valid IDAM token")
