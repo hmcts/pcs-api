@@ -23,7 +23,7 @@ class LetterStatusSyncScheduledTaskTest {
 
     @Test
     void parsesTheDefaultAndTestEnvironmentSchedules() {
-        assertThatCode(() -> task("DAILY|07:00,19:00").letterStatusSyncTask()).doesNotThrowAnyException();
+        assertThatCode(() -> task("FIXED_DELAY|3600s").letterStatusSyncTask()).doesNotThrowAnyException();
         assertThatCode(() -> task("FIXED_DELAY|900s").letterStatusSyncTask()).doesNotThrowAnyException();
     }
 
