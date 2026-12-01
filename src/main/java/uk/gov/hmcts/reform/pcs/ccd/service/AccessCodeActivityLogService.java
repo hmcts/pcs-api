@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.LetterRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.SentLetter;
 
 /**
  * Records rows to {@code claim_activity_log}: generation outcomes ({@code DOCUMENTS_CREATED}, with
@@ -62,10 +63,12 @@ public class AccessCodeActivityLogService {
      * same transaction, so the status sync can follow it.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void recordPackSent(PcsCaseEntity pcsCase, PartyEntity recipient, PackDetails details) {
+    public void recordPackSent(PcsCaseEntity pcsCase, PartyEntity recipient, PackDetails details,
+                               SentLetter sent) {
         ClaimActivityLogEntity activity =
             save(pcsCase, recipient, ClaimActivityType.PACK_SENT, ClaimActivityStatus.SUCCESS, details);
-        letterRepository.createIfAbsent(details.letterId(), activity.getId());
+        letterRepository.createIfAbsent(details.letterId(), activity.getId(), sent.recipientName(),
+            sent.recipientAddress().toArray(String[]::new));
     }
 
     /**

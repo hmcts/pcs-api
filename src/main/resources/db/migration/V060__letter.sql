@@ -5,6 +5,9 @@
 CREATE TABLE letter (
     letter_id             UUID PRIMARY KEY,
     claim_activity_log_id INTEGER NOT NULL UNIQUE REFERENCES claim_activity_log (id) ON DELETE CASCADE,
+    -- Who the letter was addressed to, as sent to Send Letter. Not known for letters sent before this table.
+    recipient_name        VARCHAR,
+    recipient_address     TEXT[],
     -- LetterStatus: Send Letter's status (CREATED, UPLOADED, POSTED, ABORTED, ...).
     status                VARCHAR NOT NULL,
     sent_to_print_at      TIMESTAMP,

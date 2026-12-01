@@ -63,9 +63,13 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
         UUID letterId = UUID.randomUUID();
 
         accessCodeActivityLogService.recordPackSent(recipient.getPcsCase(), recipient,
-            PackDetails.sent(LetterType.DEFENCE_PACK, List.of(), letterId));
+            PackDetails.sent(LetterType.DEFENCE_PACK, List.of(), letterId),
+            new SentLetter(letterId, "Jane Doe", List.of("1 High Street", "London", "W1 1AA")));
 
-        assertThat(letterRepository.findById(letterId).orElseThrow().getStatus()).isEqualTo(LetterStatus.CREATED);
+        LetterEntity letter = letterRepository.findById(letterId).orElseThrow();
+        assertThat(letter.getStatus()).isEqualTo(LetterStatus.CREATED);
+        assertThat(letter.getRecipientName()).isEqualTo("Jane Doe");
+        assertThat(letter.getRecipientAddress()).containsExactly("1 High Street", "London", "W1 1AA");
         assertThat(packSentRowIdsFor(letterId)).containsExactly(activityIdOf(letterId));
     }
 
@@ -77,9 +81,9 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
         final long letterCountBefore = letterRepository.count();
 
         accessCodeActivityLogService.recordPackSent(first.getPcsCase(), first,
-            PackDetails.sent(LetterType.DEFENDANT_CLAIM_PACK, List.of(), letterId));
+            PackDetails.sent(LetterType.DEFENDANT_CLAIM_PACK, List.of(), letterId), sentLetter(letterId));
         accessCodeActivityLogService.recordPackSent(second.getPcsCase(), second,
-            PackDetails.sent(LetterType.DEFENDANT_CLAIM_PACK, List.of(), letterId));
+            PackDetails.sent(LetterType.DEFENDANT_CLAIM_PACK, List.of(), letterId), sentLetter(letterId));
 
         List<Integer> packSentRows = packSentRowIdsFor(letterId);
         assertThat(packSentRows).hasSize(2);
@@ -161,9 +165,13 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
         PartyEntity recipient = saveCaseWithParty();
         UUID letterId = UUID.randomUUID();
         accessCodeActivityLogService.recordPackSent(recipient.getPcsCase(), recipient,
-            PackDetails.sent(LetterType.DEFENCE_PACK, List.of(), letterId));
+            PackDetails.sent(LetterType.DEFENCE_PACK, List.of(), letterId), sentLetter(letterId));
         jdbcTemplate.update("UPDATE letter SET status = ? WHERE letter_id = ?", status.name(), letterId);
         return letterId;
+    }
+
+    private static SentLetter sentLetter(UUID letterId) {
+        return new SentLetter(letterId, "Recipient", List.of("1 High Street", "London"));
     }
 
     private void stubStatus(UUID letterId, String body) {

@@ -36,9 +36,14 @@ public interface LetterRepository extends JpaRepository<LetterEntity, UUID> {
      * Send Letter answers an identical request with an earlier letter's id, and that is still one letter.
      */
     @Modifying
-    @Query(nativeQuery = true, value = "INSERT INTO letter (letter_id, claim_activity_log_id, status) "
-        + "VALUES (:letterId, :claimActivityLogId, 'CREATED') ON CONFLICT (letter_id) DO NOTHING")
-    void createIfAbsent(@Param("letterId") UUID letterId, @Param("claimActivityLogId") Integer claimActivityLogId);
+    @Query(nativeQuery = true, value = "INSERT INTO letter "
+        + "(letter_id, claim_activity_log_id, status, recipient_name, recipient_address) "
+        + "VALUES (:letterId, :claimActivityLogId, 'CREATED', :recipientName, :recipientAddress) "
+        + "ON CONFLICT (letter_id) DO NOTHING")
+    void createIfAbsent(@Param("letterId") UUID letterId,
+                        @Param("claimActivityLogId") Integer claimActivityLogId,
+                        @Param("recipientName") String recipientName,
+                        @Param("recipientAddress") String[] recipientAddress);
 
     @Query("select letter.claimActivity.pcsCase.caseReference from LetterEntity letter "
         + "where letter.letterId = :letterId")

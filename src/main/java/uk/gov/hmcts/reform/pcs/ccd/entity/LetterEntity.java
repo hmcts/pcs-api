@@ -13,9 +13,12 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterStatus;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import static jakarta.persistence.FetchType.LAZY;
@@ -40,6 +43,13 @@ public class LetterEntity {
     @OneToOne(fetch = LAZY, optional = false)
     @JoinColumn(name = "claim_activity_log_id", nullable = false, unique = true)
     private ClaimActivityLogEntity claimActivity;
+
+    @Column(name = "recipient_name")
+    private String recipientName;
+
+    @JdbcTypeCode(SqlTypes.ARRAY)
+    @Column(name = "recipient_address")
+    private List<String> recipientAddress;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
