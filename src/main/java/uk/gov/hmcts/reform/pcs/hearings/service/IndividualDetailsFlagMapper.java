@@ -47,13 +47,9 @@ public class IndividualDetailsFlagMapper {
             this.heading = heading;
         }
 
-        // Interpreter flags are reported with party flags, even the sign language one which has an RA code
         static Optional<FlagGroup> of(CasePartyFlagEntity flag) {
             if (flag.getFlagRefData() == null || flag.getFlagRefData().getFlagCode() == null) {
                 return Optional.empty();
-            }
-            if (isInterpreter(flag)) {
-                return Optional.of(PARTY_FLAGS);
             }
             return Arrays.stream(values())
                 .filter(group -> code(flag).startsWith(group.codePrefix))
@@ -74,11 +70,12 @@ public class IndividualDetailsFlagMapper {
             .filter(IndividualDetailsFlagMapper::hasText)
             .ifPresent(details::setVulnerabilityDetails);
 
-        details.setInterpreterLanguage(interpreterLanguage(activeFlags));
+        Optional<CasePartyFlagEntity> languageSource = interpreterLanguageFlag(activeFlags);
+        details.setInterpreterLanguage(languageSource.map(CasePartyFlagEntity::getSubTypeKey).orElse(null));
 
         List<String> adjustmentCodes = reasonableAdjustmentCodes(activeFlags);
         details.setReasonableAdjustments(adjustmentCodes.isEmpty() ? null : adjustmentCodes);
-        details.setOtherReasonableAdjustmentDetails(otherReasonableAdjustmentDetails(activeFlags));
+        details.setOtherReasonableAdjustmentDetails(otherReasonableAdjustmentDetails(activeFlags, languageSource));
         return details;
     }
 
@@ -92,24 +89,23 @@ public class IndividualDetailsFlagMapper {
             .toList();
     }
 
-    private String interpreterLanguage(List<CasePartyFlagEntity> activeFlags) {
-        return listedLanguageKey(activeFlags, SPOKEN_LANGUAGE_INTERPRETER)
-            .or(() -> listedLanguageKey(activeFlags, SIGN_LANGUAGE_INTERPRETER))
-            .orElse(null);
+    private Optional<CasePartyFlagEntity> interpreterLanguageFlag(List<CasePartyFlagEntity> activeFlags) {
+        return listedLanguageFlag(activeFlags, SPOKEN_LANGUAGE_INTERPRETER)
+            .or(() -> listedLanguageFlag(activeFlags, SIGN_LANGUAGE_INTERPRETER));
     }
 
-    private Optional<String> listedLanguageKey(List<CasePartyFlagEntity> activeFlags, String flagCode) {
+    private Optional<CasePartyFlagEntity> listedLanguageFlag(List<CasePartyFlagEntity> activeFlags, String flagCode) {
         return activeFlags.stream()
             .filter(flag -> hasCode(flag, flagCode))
             .filter(IndividualDetailsFlagMapper::isLanguageFromList)
             .filter(flag -> !hasText(flag.getFlagComment()))
-            .map(CasePartyFlagEntity::getSubTypeKey)
             .findFirst();
     }
 
     private List<String> reasonableAdjustmentCodes(List<CasePartyFlagEntity> activeFlags) {
         return activeFlags.stream()
             .filter(flag -> FlagGroup.of(flag).filter(ADJUSTMENT_GROUPS::contains).isPresent())
+            .filter(flag -> !isInterpreter(flag))
             .filter(flag -> Boolean.TRUE.equals(flag.getFlagRefData().getHearingRelevant()))
             .filter(flag -> !hasText(flag.getFlagComment()))
             .sorted(BY_FLAG_CODE)
@@ -117,9 +113,10 @@ public class IndividualDetailsFlagMapper {
             .toList();
     }
 
-    private String otherReasonableAdjustmentDetails(List<CasePartyFlagEntity> activeFlags) {
+    private String otherReasonableAdjustmentDetails(List<CasePartyFlagEntity> activeFlags,
+                                                    Optional<CasePartyFlagEntity> languageSource) {
         String details = Arrays.stream(FlagGroup.values())
-            .map(group -> groupLine(group, activeFlags))
+            .map(group -> groupLine(group, activeFlags, languageSource.orElse(null)))
             .flatMap(Optional::stream)
             .collect(Collectors.joining("\n"));
         if (details.isEmpty()) {
@@ -131,10 +128,12 @@ public class IndividualDetailsFlagMapper {
         return details.substring(0, MAX_OTHER_DETAILS_LENGTH - TRUNCATION_MARKER.length()) + TRUNCATION_MARKER;
     }
 
-    private Optional<String> groupLine(FlagGroup group, List<CasePartyFlagEntity> activeFlags) {
+    private Optional<String> groupLine(FlagGroup group,
+                                       List<CasePartyFlagEntity> activeFlags,
+                                       CasePartyFlagEntity languageSource) {
         List<String> entries = activeFlags.stream()
             .filter(flag -> FlagGroup.of(flag).filter(group::equals).isPresent())
-            .filter(flag -> belongsInOtherDetails(group, flag))
+            .filter(flag -> belongsInOtherDetails(group, flag, languageSource))
             .filter(flag -> hasText(flag.getFlagRefData().getFlagName()))
             .sorted(BY_FLAG_CODE)
             .map(this::entry)
@@ -145,13 +144,30 @@ public class IndividualDetailsFlagMapper {
         return Optional.of(group.heading + ": " + String.join(", ", entries) + ".");
     }
 
-    private boolean belongsInOtherDetails(FlagGroup group, CasePartyFlagEntity flag) {
+    private boolean belongsInOtherDetails(FlagGroup group,
+                                          CasePartyFlagEntity flag,
+                                          CasePartyFlagEntity languageSource) {
         return switch (group) {
-            case REASONABLE_ADJUSTMENTS, SPECIAL_MEASURES -> hasText(flag.getFlagComment());
+            case REASONABLE_ADJUSTMENTS -> hasCode(flag, SIGN_LANGUAGE_INTERPRETER)
+                ? belongsAsInterpreterInOtherDetails(flag, languageSource)
+                : hasText(flag.getFlagComment());
+            case SPECIAL_MEASURES -> hasText(flag.getFlagComment());
             case PARTY_FLAGS -> isInterpreter(flag)
-                ? !isLanguageFromList(flag) || hasText(flag.getFlagComment())
+                ? belongsAsInterpreterInOtherDetails(flag, languageSource)
                 : !hasCode(flag, VULNERABLE_USER);
         };
+    }
+
+    /**
+     * Interpreters go in other details when typed in, commented, or left unused because another
+     * interpreter flag was chosen for interpreterLanguage.
+     */
+    private boolean belongsAsInterpreterInOtherDetails(CasePartyFlagEntity flag,
+                                                       CasePartyFlagEntity languageSource) {
+        if (!isLanguageFromList(flag) || hasText(flag.getFlagComment())) {
+            return true;
+        }
+        return languageSource != null && flag != languageSource;
     }
 
     private String entry(CasePartyFlagEntity flag) {

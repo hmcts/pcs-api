@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.reform.pcs.ccd.entity.BaseCaseFlag;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkReasonEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.CasePartyFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -89,6 +90,7 @@ public class ServiceHearingValuesMapper {
         if (!parties.isEmpty()) {
             values.setParties(parties);
         }
+        values.setCaseInterpreterRequiredFlag(caseInterpreterRequired(pcsCase));
 
         log.info("Built service hearing values for case {}", caseReference);
         return values;
@@ -152,6 +154,28 @@ public class ServiceHearingValuesMapper {
         return PartyDetails.builder()
             .individualDetails(details)
             .build();
+    }
+
+    private boolean caseInterpreterRequired(PcsCaseEntity pcsCase) {
+        return pcsCase.getParties().stream()
+            .filter(Objects::nonNull)
+            .filter(party -> !party.isRemoved())
+            .map(PartyEntity::getDefendantFlags)
+            .filter(Objects::nonNull)
+            .flatMap(List::stream)
+            .anyMatch(ServiceHearingValuesMapper::isActiveInterpreterFlag);
+    }
+
+    private static boolean isActiveInterpreterFlag(CasePartyFlagEntity flag) {
+        if (flag == null
+            || flag.getFlagRefData() == null
+            || flag.getFlagRefData().getFlagCode() == null
+            || !ACTIVE_FLAG_STATUS.equals(flag.getDefaultStatus())) {
+            return false;
+        }
+        String code = flag.getFlagRefData().getFlagCode();
+        return IndividualDetailsFlagMapper.SPOKEN_LANGUAGE_INTERPRETER.equals(code)
+            || IndividualDetailsFlagMapper.SIGN_LANGUAGE_INTERPRETER.equals(code);
     }
 
     private int numberOfPhysicalAttendees(PcsCaseEntity pcsCase) {
