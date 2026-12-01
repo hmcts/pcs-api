@@ -48,6 +48,8 @@ export class GlobalSearchCaseAction implements IAction {
   }
 
   private async searchByCaseReference(caseReference: string, page: Page, serviceOption?: string): Promise<void> {
+    // Typing before the form renders lands the value in the header's same-named "Find" box.
+    await performValidation('mainHeader', globalSearch.mainHeader);
     await performAction('inputText', globalSearch.DigitCaseReferenceLabel, caseReference);
     await performAction('select', globalSearch.servicesLabel, serviceOption ?? globalSearch.servicesDropdownOption2);
     await this.executeSearch(page);
@@ -55,6 +57,7 @@ export class GlobalSearchCaseAction implements IAction {
   }
 
   private async invalidCaseReferenceSearch(page: Page): Promise<void> {
+    await performValidation('mainHeader', globalSearch.mainHeader);
     await performAction('inputText', globalSearch.DigitCaseReferenceLabel, globalSearch.invalidCaseReferenceInputText);
     await performAction('select', globalSearch.servicesLabel, globalSearch.servicesDropdownOption1);
     await this.executeSearch(page);

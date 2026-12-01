@@ -2,7 +2,7 @@ import { Page, expect } from '@playwright/test';
 
 import { workAccess } from '@data/page-data-figma/page-data-common-component/workAccess.page.data';
 import { caseList } from '@data/page-data/caseList.page.data';
-import { LONG_TIMEOUT } from '../../playwright.config';
+import { LONG_TIMEOUT, MEDIUM_TIMEOUT, SHORT_TIMEOUT } from '../../playwright.config';
 import { pageHeading } from './locator.utils';
 
 function viewTasksRadio(page: Page) {
@@ -29,6 +29,10 @@ export async function completeJudgeBooking(page: Page): Promise<void> {
     return;
   }
   const radio = viewTasksRadio(page);
-  await radio.check();
-  await page.getByRole('button', { name: workAccess.continueButton, exact: true }).click();
+  // The booking page re-renders after its radios first appear, discarding an early check and click.
+  await expect(async () => {
+    await radio.check({ timeout: SHORT_TIMEOUT });
+    await page.getByRole('button', { name: workAccess.continueButton, exact: true }).click({ timeout: SHORT_TIMEOUT });
+    await expect(radio).toBeHidden({ timeout: MEDIUM_TIMEOUT });
+  }).toPass({ timeout: LONG_TIMEOUT * 2 });
 }
