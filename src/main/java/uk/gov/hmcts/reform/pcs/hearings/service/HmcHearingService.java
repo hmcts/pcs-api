@@ -1,10 +1,13 @@
 package uk.gov.hmcts.reform.pcs.hearings.service;
 
+import feign.FeignException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.bind.annotation.RequestBody;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
+import uk.gov.hmcts.reform.pcs.hearings.model.CaseDetails;
 import uk.gov.hmcts.reform.pcs.hearings.model.DeleteHearingRequest;
 import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingRequest;
@@ -13,6 +16,7 @@ import uk.gov.hmcts.reform.pcs.hearings.model.UpdateHearingRequest;
 import uk.gov.hmcts.reform.pcs.hearings.service.api.HmcHearingApi;
 import uk.gov.hmcts.reform.pcs.security.IdamTokenProvider;
 
+@Slf4j
 @Service
 public class HmcHearingService {
 
@@ -48,7 +52,20 @@ public class HmcHearingService {
     }
 
     public GetHearingResponse getHearing(String id) {
-        return hmcHearingApi.getHearing(systemUpdateUserTokenProvider.getAuthToken(), authTokenGenerator.generate(),
-                                        hmctsDeploymentId, id, null);
+        GetHearingResponse response;
+        try {
+            response = hmcHearingApi.getHearing(systemUpdateUserTokenProvider.getAuthToken(),
+                                                authTokenGenerator.generate(), hmctsDeploymentId, id, null);
+        } catch (FeignException e) {
+            log.error("HMC GET hearing failed: hearing {}, status {}", id, e.status());
+            throw e;
+        }
+        log.info("HMC GET hearing: case {}, hearing {}, status 200", caseReferenceOf(response), id);
+        return response;
+    }
+
+    private static String caseReferenceOf(GetHearingResponse response) {
+        CaseDetails caseDetails = response == null ? null : response.getCaseDetails();
+        return caseDetails == null ? null : caseDetails.getCaseRef();
     }
 }
