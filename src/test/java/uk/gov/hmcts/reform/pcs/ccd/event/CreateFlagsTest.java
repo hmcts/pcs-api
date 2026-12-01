@@ -25,6 +25,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -92,7 +93,7 @@ class CreateFlagsTest extends  BaseEventTest {
         // Given
         PCSCase pcsCase = PCSCase.builder().build();
         List<String> duplicateErrors = List.of("More than one spoken language cannot be added");
-        when(languageFlagDuplicateValidator.validatePartyLanguageFlags(pcsCase.getParties()))
+        when(languageFlagDuplicateValidator.validatePartyLanguageFlags(pcsCase.getAllDefendants()))
             .thenReturn(duplicateErrors);
 
         // When
@@ -100,14 +101,14 @@ class CreateFlagsTest extends  BaseEventTest {
 
         // Then
         assertThat(response.getErrors()).isEqualTo(duplicateErrors);
-        verify(pcsCaseService, never()).patchCaseFlags(TEST_CASE_REFERENCE, pcsCase);
+        verify(pcsCaseService, never()).patchCaseFlags(anyLong(), any(), any());
     }
 
     @Test
     void shouldSaveFlagsWhenThereAreNoLanguageFlagErrors() {
         // Given
         PCSCase pcsCase = PCSCase.builder().build();
-        when(languageFlagDuplicateValidator.validatePartyLanguageFlags(pcsCase.getParties()))
+        when(languageFlagDuplicateValidator.validatePartyLanguageFlags(pcsCase.getAllDefendants()))
             .thenReturn(List.of());
 
         // When
@@ -115,7 +116,7 @@ class CreateFlagsTest extends  BaseEventTest {
 
         // Then
         assertThat(response.getErrors()).isNullOrEmpty();
-        verify(pcsCaseService, never()).patchCaseFlags(TEST_CASE_REFERENCE, pcsCase);
+        verify(pcsCaseService).patchCaseFlags(TEST_CASE_REFERENCE, pcsCase, null);
     }
 
     @Test

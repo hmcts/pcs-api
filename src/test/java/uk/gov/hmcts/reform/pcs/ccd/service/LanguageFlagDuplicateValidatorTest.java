@@ -164,6 +164,27 @@ class LanguageFlagDuplicateValidatorTest {
     }
 
     @Test
+    void shouldReturnValidationResponseForFlagsPageUsingAllDefendants() {
+        PCSCase caseData = PCSCase.builder()
+            .allDefendants(List.of(party(
+                flags(flag(SPOKEN_LANGUAGE_INTERPRETER_FLAG_CODE, "Active"),
+                    flag(SPOKEN_LANGUAGE_INTERPRETER_FLAG_CODE, "Active")),
+                null)))
+            .build();
+        List<String> duplicateErrors = List.of(SPOKEN_LANGUAGE_ERROR);
+        AboutToStartOrSubmitResponse<PCSCase, State> validationResponse =
+            AboutToStartOrSubmitResponse.<PCSCase, State>builder().build();
+        when(textAreaValidationService.<PCSCase, State>createValidationResponse(caseData, duplicateErrors))
+            .thenReturn(validationResponse);
+
+        AboutToStartOrSubmitResponse<PCSCase, State> response = underTest.validateFlagsPage(
+            CaseDetails.<PCSCase, State>builder().data(caseData).build(), null);
+
+        assertThat(response).isSameAs(validationResponse);
+        verify(textAreaValidationService).createValidationResponse(caseData, duplicateErrors);
+    }
+
+    @Test
     void shouldReturnValidationResponseWithNoErrorsForFlagsPage() {
         PCSCase caseData = PCSCase.builder().build();
         List<String> noErrors = List.of();
