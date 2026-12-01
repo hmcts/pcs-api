@@ -4,9 +4,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.TestPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.TextNode;
@@ -28,26 +25,24 @@ import static org.mockito.Mockito.doReturn;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.Action.SAVE_DRAFT;
 
 /**
- * The order events' tests share one application context, stubbing the same services outside pcs-api.
- * No scheduler runs the jobs an event schedules; a test runs them itself, so it knows when they ran.
- * Testing support is off too, as its scheduled tasks service needs the scheduler.
+ * The order events' tests. No scheduler runs the jobs an event schedules; a test runs them itself, so it
+ * knows when they ran.
  */
 @PcsCcdEventTest
-@TestPropertySource(properties = {"db-scheduler.executor-enabled=false", "testing-support.enabled=false"})
 public abstract class OrderEventIT extends AbstractPostgresContainerIT {
 
     /** An order's wording, which an order sent for review or issued always has. */
     protected static final JsonNode WORDING = TextNode.valueOf("the order");
 
-    @MockitoBean
+    @Autowired
     protected CamundaService camundaService;
-    @MockitoBean
+    @Autowired
     protected TaskManagementApi taskManagementApi;
-    @MockitoBean
+    @Autowired
     protected DocAssemblyService docAssemblyService;
     @Autowired
     protected JdbcTemplate jdbcTemplate;
-    @MockitoSpyBean
+    @Autowired
     protected FeatureToggleService featureToggleService;
 
     @BeforeEach

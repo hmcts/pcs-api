@@ -5,21 +5,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
-import uk.gov.hmcts.ccd.sdk.testing.EnableCcdEventTesting;
-import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.ccd.client.CaseAssignmentApi;
 import uk.gov.hmcts.reform.ccd.client.model.CaseAssignmentUserRolesRequest;
 import uk.gov.hmcts.reform.ccd.client.model.CaseAssignmentUserRolesResponse;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.idam.IdamUserInfoApi;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
@@ -55,8 +49,8 @@ import static org.hamcrest.Matchers.is;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -64,10 +58,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.hmcts.reform.pcs.controllers.CaseCreationHelper.ACCESS_CODE;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("integration")
-@EnableCcdEventTesting
+@PcsCcdEventTest
 @DisplayName("CasePartyLinkController Integration Tests")
 class CasePartyLinkControllerIT extends AbstractPostgresContainerIT {
 
@@ -101,16 +92,10 @@ class CasePartyLinkControllerIT extends AbstractPostgresContainerIT {
     @Autowired
     private TransactionTemplate transactionTemplate;
 
-    @MockitoBean
-    private AuthTokenGenerator authTokenGenerator;
-
-    @MockitoBean
+    @Autowired
     private IdamUserInfoApi idamUserInfoApi;
 
-    @MockitoBean
-    private OAuth2AuthorizedClientManager authorizedClientManager;
-
-    @MockitoBean
+    @Autowired
     private CaseAssignmentApi caseAssignmentApi;
 
     @Autowired
@@ -124,19 +109,17 @@ class CasePartyLinkControllerIT extends AbstractPostgresContainerIT {
 
     @BeforeEach
     void setUp() {
-        idamHelper.stubIdamSystemUser(authorizedClientManager, SYSTEM_USER_ID_TOKEN);
-
         UserInfo userInfo = UserInfo.builder().uid(USER_ID.toString()).build();
-        when(idamUserInfoApi.getUserInfo(anyString())).thenReturn(userInfo);
+        doReturn(userInfo).when(idamUserInfoApi).getUserInfo(anyString());
 
         // Mock CaseAssignmentApi for all tests
         CaseAssignmentUserRolesResponse mockedResponse = CaseAssignmentUserRolesResponse.builder()
             .statusMessage("Case-User-Role assignments created successfully").build();
-        when(caseAssignmentApi.addCaseUserRoles(
+        doReturn(mockedResponse).when(caseAssignmentApi).addCaseUserRoles(
             anyString(),
             anyString(),
             any(CaseAssignmentUserRolesRequest.class)
-        )).thenReturn(mockedResponse);
+        );
     }
 
     @Test
