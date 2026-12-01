@@ -105,8 +105,10 @@ test.afterEach(async () => {
 test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
   test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [Yes] - ClaimantSOT @enforcement @regression',
     async () => {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-      await performAction('clickButton', caseSummary.go);
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enforceTheOrderEvent,
+        nextPage: enforcementApplication.mainHeader
+      });
       await performValidation('mainHeader', enforcementApplication.mainHeader);
       await performAction('validateWritOrWarrantFeeAmount', {
         journey: enforcementApplication.warrantOfPossessionRadioOption,
@@ -296,8 +298,10 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
     });
 
   test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [No] NonSuspendedOrder @enforcement @regression', async () => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.enforceTheOrderEvent,
+      nextPage: enforcementApplication.mainHeader
+    });
     await performValidation('mainHeader', enforcementApplication.mainHeader);
     await performAction('validateWritOrWarrantFeeAmount', {
       journey: enforcementApplication.warrantOfPossessionRadioOption,
@@ -415,8 +419,10 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
   });
 
   test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [Not sure] - ClaimantSOT @enforcement', async () => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.enforceTheOrderEvent,
+      nextPage: enforcementApplication.mainHeader
+    });
     await performValidation('mainHeader', enforcementApplication.mainHeader);
     await performAction('validateWritOrWarrantFeeAmount', {
       journey: enforcementApplication.warrantOfPossessionRadioOption,
@@ -570,8 +576,10 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
     },
   },
     async () => {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-      await performAction('clickButton', caseSummary.go);
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enforceTheOrderEvent,
+        nextPage: enforcementApplication.mainHeader
+      });
       await performValidation('mainHeader', enforcementApplication.mainHeader);
 
      await performAction('selectApplicationType', {
@@ -593,8 +601,10 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
 
   test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [No] NonSuspendedOrder no defendants added @noDefendants @enforcement',
     async () => {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-      await performAction('clickButton', caseSummary.go);
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enforceTheOrderEvent,
+        nextPage: enforcementApplication.mainHeader
+      });
       await performValidation('mainHeader', enforcementApplication.mainHeader);
       await performAction('validateWritOrWarrantFeeAmount', {
         journey: enforcementApplication.warrantOfPossessionRadioOption,
@@ -733,8 +743,10 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
 
   test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [No] - NonSuspendedOrder only main defendants name known @onlyMain @enforcement @regression',
     async () => {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-      await performAction('clickButton', caseSummary.go);
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enforceTheOrderEvent,
+        nextPage: enforcementApplication.mainHeader
+      });
       await performValidation('mainHeader', enforcementApplication.mainHeader);
       await performAction('validateWritOrWarrantFeeAmount', {
         journey: enforcementApplication.warrantOfPossessionRadioOption,
@@ -854,8 +866,10 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
 
 test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
   test('As a Claimant user, the enforcement draft application can be deleted after selecting a warrant of possession @enforcement @regression', async () => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.enforceTheOrderEvent,
+      nextPage: enforcementApplication.mainHeader
+    });
     await performValidation('mainHeader', enforcementApplication.mainHeader);
     await performAction('selectApplicationType', {
       question: enforcementApplication.typeOfApplicationQuestion,
@@ -868,8 +882,10 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
   });
 
   test('As a Claimant user, the enforcement draft application can be deleted after selecting a writ of possession @enforcement @regression', async () => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.enforceTheOrderEvent,
+      nextPage: enforcementApplication.mainHeader
+    });
     await performValidation('mainHeader', enforcementApplication.mainHeader);
     await performAction('selectApplicationType', {
       question: enforcementApplication.typeOfApplicationQuestion,
@@ -885,8 +901,10 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
   });
 
   test ('As a claimant user, I can resume the draft application of enforcement @enforcement @regression', async () => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.enforceTheOrderEvent,
+      nextPage: enforcementApplication.mainHeader
+    });
     await performValidation('mainHeader', enforcementApplication.mainHeader);
     await performAction('selectApplicationType', {
       question: enforcementApplication.typeOfApplicationQuestion,

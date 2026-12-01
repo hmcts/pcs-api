@@ -105,8 +105,10 @@ export class EnforcementAction implements IAction{
   }
 
   private async deleteDraftApplication(): Promise<void> {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.deleteDraftApplicationEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.deleteDraftApplicationEvent,
+      nextPage: deleteThisDraftApplication.mainHeader
+    });
     await performValidation('mainHeader', deleteThisDraftApplication.mainHeader);
     await performAction('clickButton', deleteThisDraftApplication.continueButton);
     await performValidation('errorMessage', {
@@ -121,8 +123,10 @@ export class EnforcementAction implements IAction{
     await performValidation('mainHeader', reviewSupport.casePartiesHeader);
     await performAction('clickTab', home.caseSummary);
     await performValidation('mainHeader', caseSummary.mainHeader);
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.deleteDraftApplicationEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.deleteDraftApplicationEvent,
+      nextPage: deleteThisDraftApplication.mainHeader
+    });
     await performValidation('mainHeader', deleteThisDraftApplication.mainHeader);
     await performAction('clickRadioButton', {
       question: deleteThisDraftApplication.deleteDraftApplicationQuestion,
@@ -135,8 +139,9 @@ export class EnforcementAction implements IAction{
   }
 
   private async resumeDraftApplication(page: Page): Promise<void> {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.resumeDraftApplicationEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.resumeDraftApplicationEvent
+    });
     await expect(page.getByText('Resume draft application', { exact: true })).toBeVisible();
     await performValidation('mainHeader', enforcementApplication.mainHeader);
   }
@@ -719,7 +724,6 @@ export class EnforcementAction implements IAction{
       }
     if (validationArr.buttonRemove) {
       await performAction('removeFile');
-      await page.waitForTimeout(6000);
     }
   }
 

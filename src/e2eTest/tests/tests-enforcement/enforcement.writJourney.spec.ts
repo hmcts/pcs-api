@@ -87,8 +87,10 @@ test.afterEach(async () => {
 test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
   test('Writ - As a Claimant I complete "Writ of Possession Application" with Eviction Details, HCEO Information, Language Selection and Statement of Truth - ClaimantSOT @enforcement @regression',
     async () => {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-      await performAction('clickButton', caseSummary.go);
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enforceTheOrderEvent,
+        nextPage: enforcementApplication.mainHeader
+      });
       await performValidation('mainHeader', enforcementApplication.mainHeader);
       await performAction('errorValidationYourApplicationPage', enforcementApplication.errorValidation);
       await performAction('validateWritOrWarrantFeeAmount', {
@@ -154,8 +156,10 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
     });
 
   test('Writ - As a Claimant I complete "Writ of Possession Application" with Fee Validation, Without HCEO, Welsh Language and Legal Representative Statement of Truth @enforcement @regression', async () => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.enforceTheOrderEvent,
+      nextPage: enforcementApplication.mainHeader
+    });
     await performValidation('mainHeader', enforcementApplication.mainHeader);
     await performAction('validateWritOrWarrantFeeAmount', {
       journey: enforcementApplication.writOfPossessionRadioOption,
@@ -210,8 +214,10 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
   });
 
   test('Writ - As a Claimant I complete "Writ of Possession Application" with Fee Validation, Without HCEO, English and Welsh Language, and Claimant Statement of Truth - ClaimantSOT @enforcement', async () => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.enforceTheOrderEvent,
+      nextPage: enforcementApplication.mainHeader
+    });
     await performValidation('mainHeader', enforcementApplication.mainHeader);
     await performAction('validateWritOrWarrantFeeAmount', {
       journey: enforcementApplication.writOfPossessionRadioOption,
@@ -295,8 +301,10 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
   });
 
   test('Writ - As a Claimant I receive an error message when the claim is not transferred to the High Court for a "Writ of Possession Application" @enforcement', async () => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.enforceTheOrderEvent,
+      nextPage: enforcementApplication.mainHeader
+    });
     await performValidation('mainHeader', enforcementApplication.mainHeader);
     await performAction('selectApplicationType', {
       question: enforcementApplication.typeOfApplicationQuestion,
@@ -322,8 +330,10 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
     },
   },
     async () => {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-      await performAction('clickButton', caseSummary.go);
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enforceTheOrderEvent,
+        nextPage: enforcementApplication.mainHeader
+      });
       await performValidation('mainHeader', enforcementApplication.mainHeader);
       await performAction('selectApplicationType', {
         question: enforcementApplication.typeOfApplicationQuestion,
