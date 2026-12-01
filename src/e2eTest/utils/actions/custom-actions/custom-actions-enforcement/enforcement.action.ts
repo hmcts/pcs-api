@@ -92,10 +92,10 @@ export class EnforcementAction implements IAction{
       ['resumeDraftApplication', () => this.resumeDraftApplication(page)],
 
       ['isDefendantInBreathingSpace', () => this.isDefendantInBreathingSpace(fieldName as actionRecord)],
-      ['missedPayments', () => this.missedPayments(fieldName as actionRecord)], 
+      ['missedPayments', () => this.missedPayments(fieldName as actionRecord)],
       ['payEnforcementFee', () => this.payEnforcementFee(fieldName as actionRecord, page)],
       ['selectPaymentTypePBA', () => this.selectPaymentTypePBA(fieldName as actionRecord, page)],
-      ['verifyFeeStatusInServiceTab', () => this.verifyFeeStatusInServiceTab(fieldName as actionRecord, page)], 
+      ['verifyFeeStatusInServiceTab', () => this.verifyFeeStatusInServiceTab(fieldName as actionRecord, page)],
       ['selectPaymentByCard', () => this.selectPaymentByCard(fieldName as actionRecord, page)],
       ['enterPaymentDetails', () => this.enterPaymentDetails(fieldName as actionRecord)],
     ]);
@@ -170,6 +170,9 @@ export class EnforcementAction implements IAction{
       await this.checkClaimTransferredToHighCourt(applicationType.question1 as string, applicationType.question2 as string);
       await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
     } else if (applicationType.option === 'Warrant of possession' || applicationType.option === 'Warrant of restitution') {
+      await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
+    } else if(applicationType.option === 'Writ of possession' && applicationType.option1 === 'No') {
+      await performAction('clickRadioButton', { question: applicationType.question1, option: enforcementApplication.noRadioOptionHidden });
       await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
     }
   }
@@ -723,7 +726,7 @@ export class EnforcementAction implements IAction{
     if (appFee === undefined) throw new Error(`Fee not found in moneyMap for application type: ${applicationType}`);
     return appFee;
   }
-  
+
   private async payEnforcementFee(feeDetails: actionRecord, page: Page) {
     await performValidation('mainHeader', feeDetails.headerName);
     await performValidation('text', { elementType: 'paragraph', text: feeDetails.feePayText });
