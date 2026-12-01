@@ -39,3 +39,8 @@ export * from '@data/page-data-cy/page-data-enforcement-cy/defendantInBreathingS
 export * from '@data/page-data-cy/page-data-enforcement-cy/cannotApplyForWarrantInfo.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/enforceTheOrderstatementOfTruth.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/enforceTheOrderstatementOfTruthWrit.page.data.cy';
+export * from '@data/page-data-cy/page-data-enforcement-cy/uploadStatement.page.data.cy';
+export * from '@data/page-data-cy/page-data-enforcement-cy/generalApplication.page.data.cy';
+export * from '@data/page-data-cy/page-data-enforcement-cy/breathingSpaceNotSure.page.data.cy';
+export * from '@data/page-data-cy/page-data-enforcement-cy/theNICEWillChooseHCEO.page.data.cy';
+export * from '@data/page-data-cy/page-data-enforcement-cy/breathingSpaceNotSureWrit.page.data.cy';

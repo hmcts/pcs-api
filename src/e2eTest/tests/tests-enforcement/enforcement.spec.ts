@@ -127,7 +127,6 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       });
       await performAction('validateGetQuoteFromBailiffLink', {
         type: enforcementApplication.summaryWritOrWarrantLink,
-        link: enforcementApplication.quoteFromBailiffLinkHidden,
         newPage: enforcementApplication.hceoPageTitleHidden,
         hiddenElements: [
           {

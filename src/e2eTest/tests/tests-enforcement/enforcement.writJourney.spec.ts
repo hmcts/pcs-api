@@ -13,19 +13,17 @@ import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import {
-  breathingSpaceNotSureWrit,
   changeNameAddress,
   confirmHCEOfficer,
   defendantInBreathingSpace,
   enforcementApplication,
   generalApplication, hCEOfficerDetails,
   nameAndAddressForEviction,
-  theNICEWillChoose,
   uploadStatement,
   languageUsed, missedPayments,
-  nameAndAddressForEviction, statementOfTruth, statementOfTruthWrit,
+  statementOfTruthWrit, theNICEWillChoose, breathingSpaceNotSureWrit,
 } from '@data/index.selector.enforcement';
-import { caseSummary } from '@data/page-data-figma/page-data-enforcement-figma';
+import {caseSummary} from '@data/page-data-figma/page-data-enforcement-figma';
 import { confirm } from '@data/page-data-figma/page-data-enforcement-figma/confirm.page.data';
 import {home} from "@data/page-data-cy";
 
@@ -104,9 +102,9 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       await performAction('validateWritOrWarrantFeeAmount', {
         journey: enforcementApplication.writOfPossessionRadioOption,
         type: enforcementApplication.summaryWritOrWarrantLink,
-        label1: enforcementApplication.warrantFeeValidationLabelHidden,
+        label1: enforcementApplication.warrantFeeValidationParagraphHidden,
         text1: enforcementApplication.warrantFeeValidationTextHidden,
-        label2: enforcementApplication.writFeeValidationLabelHidden,
+        label2: enforcementApplication.writFeeValidationParagraphHidden,
         text2: enforcementApplication.writFeeValidationTextHidden
       });
       await performAction('selectApplicationType', {
@@ -251,7 +249,6 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
     });
     await performAction('validateGetQuoteFromBailiffLink', {
       type: enforcementApplication.summaryWritOrWarrantLink,
-      link: enforcementApplication.quoteFromBailiffLinkHidden,
       newPage: enforcementApplication.hceoPageTitleHidden,
       hiddenElements: [
         {

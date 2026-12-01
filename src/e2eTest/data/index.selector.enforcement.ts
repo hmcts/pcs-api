@@ -48,5 +48,9 @@ export const {
   suspendedOrder,
   verbalOrWrittenThreatsRisk,
   violentAggressiveRisk,
-  vulnerableAdultsChildren
+  vulnerableAdultsChildren,
+    uploadStatement,
+    generalApplication,
+    breathingSpaceNotSure,
+    theNICEWillChoose, breathingSpaceNotSureWrit
 } = data;
