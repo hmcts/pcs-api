@@ -57,9 +57,9 @@ class BreathingSpaceSummaryViewTest {
             pcsCase.getBreathingSpaceSummaryDetails();
 
         assertThat(result.getReferenceNumber()).isEqualTo("BS123456");
-        assertThat(result.getStartDate()).isEqualTo("12/11/2026");
+        assertThat(result.getStartDate()).isEqualTo("12 November 2026");
         assertThat(result.getType()).isEqualTo("Standard Breathing Space");
-        assertThat(result.getExpectedEndDate()).isEqualTo("12/01/2027");
+        assertThat(result.getExpectedEndDate()).isEqualTo("12 January 2027");
         assertThat(pcsCase.getBreathingSpaceDetails()).isEqualTo(details);
         assertThat(pcsCase.getHasActiveBreathingSpace()).isEqualTo(YesOrNo.YES);
     }
