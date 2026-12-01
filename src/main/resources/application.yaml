@@ -49,6 +49,12 @@ spring:
   application:
     name: pcs api
   cloud:
+    openfeign:
+      client:
+        config:
+          rd-judicial:
+            connectTimeout: 1000
+            readTimeout: 2000
     loadbalancer:
       enabled: false
   datasource:
@@ -141,6 +147,9 @@ hmc:
   deployment-id: ${HMC_DEPLOYMENT_ID:}
   api-url: ${HMC_API_URL:http://localhost:8084}
   serviceId: ${HMC_SERVICE_ID:AAA3}
+
+rd-judicial:
+  api-url: ${RD_JUDICIAL_API_URL:http://localhost:8090}
 
 location-reference:
   api-url: ${LOCATION_REF_URL:http://localhost:8083}

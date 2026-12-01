@@ -25,7 +25,9 @@ import uk.gov.hmcts.reform.pcs.hearings.service.api.HmcHearingApi;
 import uk.gov.hmcts.reform.pcs.idam.IdamAuthenticator;
 import uk.gov.hmcts.reform.pcs.idam.IdamUserInfoApi;
 import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
+import uk.gov.hmcts.reform.pcs.reference.api.RdJudicialApi;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
+import uk.gov.hmcts.reform.pcs.security.IdamTokenProvider;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -62,6 +64,7 @@ import java.lang.annotation.Target;
     CamundaService.class,
     DocAssemblyService.class,
     HmcHearingApi.class,
+    RdJudicialApi.class,
     Scheduler.class,
     TaskManagementApi.class
 })
@@ -83,5 +86,6 @@ import java.lang.annotation.Target;
     SecurityContextService.class,
     ServiceHearingValuesMapper.class
 })
+@MockitoSpyBean(name = "systemUpdateUserTokenProvider", types = IdamTokenProvider.class)
 public @interface PcsCcdEventTest {
 }

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport.Actor;
 import uk.gov.hmcts.ccd.sdk.testing.ExternalEvent;
@@ -22,18 +23,25 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.OrderEventIT;
+import uk.gov.hmcts.reform.pcs.reference.api.RdJudicialApi;
+import uk.gov.hmcts.reform.pcs.reference.api.RdJudicialApi.Profile;
+import uk.gov.hmcts.reform.pcs.reference.api.RdJudicialApi.ProfileRequest;
+import uk.gov.hmcts.reform.pcs.security.IdamTokenProvider;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.Action.SAVE_DRAFT;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.Action.SUBMIT_FOR_REVIEW;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState.SUBMITTED_FOR_REVIEW;
@@ -54,6 +62,11 @@ class MakeOrderIT extends OrderEventIT {
     private CcdEventTestSupport<PCSCase, State> events;
     @Autowired
     private IssuedCases cases;
+    @Autowired
+    private RdJudicialApi judicialApi;
+    @Autowired
+    @Qualifier("systemUpdateUserTokenProvider")
+    private IdamTokenProvider systemUserTokenProvider;
 
     private long caseReference;
     private Actor firstJudge;
@@ -63,6 +76,7 @@ class MakeOrderIT extends OrderEventIT {
 
     @BeforeEach
     void setUp() {
+        doReturn("Bearer judicial-test-token").when(systemUserTokenProvider).getAuthToken();
         caseReference = cases.issue();
         firstJudge = events.registerActor("First", "Judge", "caseworker-pcs", "judge");
         asFirstJudge = events.external(caseReference, MAKE_ORDER).as(firstJudge);
@@ -101,11 +115,28 @@ class MakeOrderIT extends OrderEventIT {
 
         assertThat(context.propertyAddress().getPostCode()).isEqualTo(claim.getPropertyAddress().getPostCode());
         // The order is made before the judge making it.
-        assertThat(start.judge()).isEqualTo("District Judge First Judge");
+        assertThat(start.judge()).isEqualTo("[judge’s name and title]");
         // England and Wales's bank holidays, from the SDK's copy of GOV.UK's as tests fetch none.
         assertThat(start.bankHolidays()).contains(LocalDate.of(2026, 12, 25)).doesNotContain(LocalDate.of(2026, 1, 2));
         assertThat(context.claimants()).extracting(Party::name).containsExactly(IssuedCases.CLAIMANT);
         assertThat(context.defendants()).extracting(Party::name).containsExactly(IssuedCases.DEFENDANT);
+    }
+
+    @Test
+    @DisplayName("uses each judge's own reference data and reuses it on later starts")
+    void usesCachedJudicialProfiles() {
+        var firstRequest = new ProfileRequest(List.of(firstJudge.uid()));
+        var secondRequest = new ProfileRequest(List.of(secondJudge.uid()));
+        when(judicialApi.getProfiles(eq(firstRequest), anyString(), eq("Bearer judicial-test-token")))
+            .thenReturn(List.of(new Profile(firstJudge.uid(), "Her Honour Judge", "First Reference Name")));
+        when(judicialApi.getProfiles(eq(secondRequest), anyString(), eq("Bearer judicial-test-token")))
+            .thenReturn(List.of(new Profile(secondJudge.uid(), "Recorder", "Second Reference Name")));
+
+        assertThat(asFirstJudge.start().judge()).isEqualTo("Her Honour Judge First Reference Name");
+        assertThat(asSecondJudge.start().judge()).isEqualTo("Recorder Second Reference Name");
+        assertThat(asFirstJudge.start().judge()).isEqualTo("Her Honour Judge First Reference Name");
+
+        verify(judicialApi).getProfiles(eq(firstRequest), anyString(), eq("Bearer judicial-test-token"));
     }
 
     @Test
