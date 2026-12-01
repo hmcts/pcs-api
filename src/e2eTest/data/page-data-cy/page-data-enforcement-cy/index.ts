@@ -2,7 +2,7 @@ export * from '@data/page-data-cy/page-data-enforcement-cy/caseSummary.page.data
 export * from '@data/page-data-cy/page-data-enforcement-cy/additionalInformation.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/aggressiveAnimalsRisk.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/amountDefendantOwes.page.data.cy';
-export * from '@data/page-data-cy/page-data-enforcement-cy/cannotApplyForWrit.page.data.cy';
+export * from '@data/page-data-cy/page-data-enforcement-cy/cannotApplyForWritInfo.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/changeNameAddress.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/confirmDefendantsDOB.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/confirmHCEOfficer.page.data.cy';
