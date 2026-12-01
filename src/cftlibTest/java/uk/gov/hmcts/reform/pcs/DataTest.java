@@ -25,6 +25,8 @@ import uk.gov.hmcts.reform.pcs.service.AccessCodeService;
 import uk.gov.hmcts.reform.pcs.testingsupport.model.PartyEmail;
 import uk.gov.hmcts.rse.ccd.lib.test.CftlibTest;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -63,6 +65,8 @@ public class DataTest extends CftlibTest {
 
     private String solicitorToken;
     private long caseReference;
+    private OffsetDateTime caseCreationStartedAt;
+    private OffsetDateTime caseCreationFinishedAt;
 
     @BeforeAll
     void setUpAndPopulate() {
@@ -70,7 +74,9 @@ public class DataTest extends CftlibTest {
             solicitorToken = idamClient.getAccessToken("pcs-solicitor1@test.com", "password");
             citizenToken = idamClient.getAccessToken("citizen@pcs.com", "password");
 
+            caseCreationStartedAt = OffsetDateTime.now(ZoneOffset.UTC);
             caseReference = caseCreationService.createMaximalCase(solicitorToken);
+            caseCreationFinishedAt = OffsetDateTime.now(ZoneOffset.UTC);
 
             List<FeePaymentSummary> feePaymentSummaries =
                 feePaymentService.waitForFeePaymentRequests(caseReference, PaymentCallbackHandlerType.CLAIM);
@@ -364,7 +370,7 @@ public class DataTest extends CftlibTest {
                 + "WHERE c.case_reference = '" + caseReference + "'"
         );
 
-        int validDocument = runCountQuery(
+        int validDocument = jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM public.document d "
                 + "JOIN public.pcs_case c ON d.case_id = c.id "
                 + "WHERE c.case_reference = '" + caseReference + "'"
@@ -374,7 +380,11 @@ public class DataTest extends CftlibTest {
                 + "AND d.category_id = 'propertyDocuments' "
                 + "AND d.type = 'RENT_STATEMENT' "
                 + "AND d.document_id = '00000000-aa00-0000-a000-a0aa000a0000' "
-                + "AND date_trunc('hour', d.submitted_date) = date_trunc('hour', CURRENT_TIMESTAMP)"
+                + "AND d.submitted_date BETWEEN :caseCreationStartedAt AND :caseCreationFinishedAt",
+            new MapSqlParameterSource()
+                .addValue("caseCreationStartedAt", caseCreationStartedAt)
+                .addValue("caseCreationFinishedAt", caseCreationFinishedAt),
+            Integer.class
         );
 
         String msgCount = "Expected document table to have rows";
