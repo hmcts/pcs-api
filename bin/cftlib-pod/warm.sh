@@ -30,7 +30,39 @@ until grep -q 'Cftlib application .* is ready \*\*\*\* 0 remaining' "$log" \
   sleep 5
 done
 
-kill -TERM "$boot"
+descendants() {
+  local parent=$1 child
+  for child in $(pgrep -P "$parent" || true); do
+    echo "$child"
+    descendants "$child"
+  done
+}
+
+alive() {
+  local state
+  state=$(ps -o stat= -p "$1" 2>/dev/null) || return 1
+  [[ -n $state && $state != Z* ]]
+}
+
+# The forked cftlib JVM stops its embedded postgres and XUI from a shutdown hook, which SIGTERM runs; postgres and
+# node are descendants of that JVM, so they are collected before the tree is signalled and waited on afterwards.
+stop_boot() {
+  local pids waiting pid remaining
+  pids="$boot $(descendants "$boot")"
+  waiting="$pids $(pgrep -u "$(id -u)" -x postgres || true)"
+  for pid in $pids; do kill -TERM "$pid" 2>/dev/null || true; done
+  for _ in $(seq 1 60); do
+    remaining=
+    for pid in $waiting; do alive "$pid" && remaining="$remaining $pid"; done
+    [[ -z $remaining ]] && return 0
+    sleep 1
+  done
+  for pid in $remaining; do kill -KILL "$pid" 2>/dev/null || true; done
+  echo "warm boot processes did not exit within 60s:$remaining" >&2
+  exit 1
+}
+
+stop_boot
 wait "$boot" || true
 
 rm -rf "$HOME"/.cftlib/xui/*.pid "$HOME"/.cftlib/xui/*.lock

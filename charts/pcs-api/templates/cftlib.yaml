@@ -83,22 +83,26 @@ spec:
               value: '{"PCS":{"webUrl":{{ $cftlib.pcsFrontendUrl | quote }},"nocBaseUrl":"http://localhost:3206"}}'
             - name: SEND_LETTER_URL
               value: {{ $cftlib.sendLetterUrl | quote }}
+            - name: CFTLIB_READY_FILE
+              value: /tmp/cftlib-configured
           volumeMounts:
             - name: postgres-data
               mountPath: /app/build/cftlib/postgres
+          # The marker is written by CftlibConfig once the users, role assignments and CCD definition are in place. The
+          # startup window matches the 1220s the pipeline's helm install waits for the rollout.
           startupProbe:
-            tcpSocket:
-              port: 3206
+            exec:
+              command: ["test", "-f", "/tmp/cftlib-configured"]
             periodSeconds: 10
-            failureThreshold: 90
+            failureThreshold: 122
           livenessProbe:
             tcpSocket:
               port: 3206
             periodSeconds: 30
             failureThreshold: 6
           readinessProbe:
-            tcpSocket:
-              port: 3206
+            exec:
+              command: ["test", "-f", "/tmp/cftlib-configured"]
             periodSeconds: 15
           resources:
             {{- toYaml $cftlib.resources.pcsApi | nindent 12 }}

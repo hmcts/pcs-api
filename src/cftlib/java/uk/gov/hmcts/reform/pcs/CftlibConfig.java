@@ -15,6 +15,8 @@ import uk.gov.hmcts.rse.ccd.lib.api.CFTLibConfigurer;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.Charset;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -74,6 +76,19 @@ public class CftlibConfig implements CFTLibConfigurer {
 
         // Import CCD definitions
         lib.importJsonDefinition(new File("build/definitions/" + CaseType.getCaseType()));
+
+        signalConfigured();
+    }
+
+    /**
+     * Creates the file named by CFTLIB_READY_FILE, if set, so the preview pod's probes can tell that configuration has
+     * finished and not merely that the port is open.
+     */
+    private void signalConfigured() throws IOException {
+        var readyFile = System.getenv("CFTLIB_READY_FILE");
+        if (readyFile != null && !readyFile.isBlank()) {
+            Files.writeString(Path.of(readyFile), "configured\n");
+        }
     }
 
     private void createAccessProfiles(CFTLib lib) {
