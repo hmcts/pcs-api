@@ -1,5 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocSource;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocToolkit;
@@ -10,37 +12,22 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.PdfResult;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintOptions;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
 /**
- * Builds the single PDF a pack is posted as: the coversheet exactly as rendered, then each document converted to
- * the bulk print standard (PDF/X-1a pages, A4, images at most 300 dpi, nothing within 20 mm of an edge). Each part
- * is padded to an even page count, as Send Letter pads each document it merges, so every document starts on a new
- * sheet rather than on the back of the coversheet or the document before. Documents may be any type Possessions
- * accepts as evidence (Word, Excel, PowerPoint, images, text, PDF); office formats go through Docmosis.
- *
- * <p>One even-page document is what Send Letter forwards to Xerox untouched; it re-saves anything else as PDF 1.6,
- * which would undo the print standard. One document also means Send Letter's duplicate check covers the whole
- * letter, so genuinely different packs to the same recipient (claim / defence / counter-claim) never collide on
- * the identical coversheet, while an exact retry still matches and is de-duplicated.
+ * Builds one PDF per recipient. Existing PDFs retain their page content and layout. Other inputs are converted
+ * for bulk print, including office documents through Docmosis. Each part starts on a fresh duplex sheet.
  */
 @Service
 public class BulkPrintLetterAssembler {
 
-    /**
-     * Above the SDK's 20 MiB default: every page is rasterised, so a pack of several documents can pass 20 MiB
-     * even when the uploads are small. Send Letter has no request size limit of its own.
-     */
+    private static final String PDF_HEADER = "%PDF-";
     static final long MAX_LETTER_BYTES = 50L * 1024 * 1024;
-
-    /**
-     * Below the SDK's 300 dpi default (Xerox accepts up to 300). Every page is stored as a lossless image, so 200 dpi
-     * roughly halves the size of a pack with no visible loss of legibility, and keeps evidence-heavy packs under
-     * {@link #MAX_LETTER_BYTES}.
-     */
+    // Applies to converted documents. Existing PDFs keep their original resolution.
     static final int LETTER_DPI = 200;
 
     private final DocToolkit docToolkit;
@@ -59,7 +46,12 @@ public class BulkPrintLetterAssembler {
             .print(printOptions);
         for (int i = 0; i < documents.size(); i++) {
             LetterDocument document = documents.get(i);
-            request.document(DocSource.bytes(document.content(), nameOf(document, i), document.contentType()));
+            DocSource source = DocSource.bytes(document.content(), nameOf(document, i), document.contentType());
+            PdfPart.Builder part = PdfPart.builder(source);
+            if (isPdf(document.content())) {
+                part.unchanged();
+            }
+            request.document(part.build());
         }
         try (PdfResult letter = docToolkit.render(request.build())) {
             return Files.readAllBytes(letter.file());
@@ -68,6 +60,22 @@ public class BulkPrintLetterAssembler {
                 "Failed to convert bulk-print letter " + title + ": " + e.getMessage(), e);
         } catch (IOException e) {
             throw new BulkPrintMergeException("Failed to assemble bulk-print letter " + title, e);
+        }
+    }
+
+    private static boolean isPdf(byte[] content) {
+        String prefix = new String(content, 0, Math.min(content.length, 1024), StandardCharsets.ISO_8859_1);
+        if (prefix.startsWith(PDF_HEADER)) {
+            return true;
+        }
+        if (!prefix.contains(PDF_HEADER)) {
+            return false;
+        }
+        // Some scanners prepend a preamble. A header mentioned inside another file alone is insufficient.
+        try (PDDocument pdf = Loader.loadPDF(content)) {
+            return pdf.getNumberOfPages() > 0;
+        } catch (IOException e) {
+            return false;
         }
     }
 
