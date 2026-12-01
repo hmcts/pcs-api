@@ -1,26 +1,26 @@
 package uk.gov.hmcts.reform.pcs.controllers;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
-import uk.gov.hmcts.reform.ccd.client.CaseAssignmentApi;
+import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PartyAccessCodeEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyAccessCodeRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.AccessCodeGenerationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.accesscode.AccessCodeFormDocumentGenerator;
+import uk.gov.hmcts.reform.pcs.ccd.service.accesscode.AccessCodeFormDocumentGenerator.LetterContext;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.document.service.exception.DocAssemblyException;
-import uk.gov.hmcts.reform.pcs.idam.IdamUserInfoApi;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -32,12 +32,10 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.service.accesscode.AccessCodeLetterLanguage.ENGLISH;
 import static uk.gov.hmcts.reform.pcs.ccd.service.accesscode.AccessCodeLetterLanguage.WELSH;
 
-@SpringBootTest
-@ActiveProfiles("integration")
+@PcsCcdEventTest
 @DisplayName("Access code generation - transaction isolation")
 class AccessCodeGenerationServiceIT extends AbstractPostgresContainerIT {
 
@@ -52,34 +50,34 @@ class AccessCodeGenerationServiceIT extends AbstractPostgresContainerIT {
     private PartyAccessCodeRepository partyAccessCodeRepository;
     @Autowired
     private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private CcdEventTestSupport<PCSCase, State> events;
 
-    @MockitoBean
+    @Autowired
     private AccessCodeFormDocumentGenerator accessCodeFormDocumentGenerator;
-    @MockitoBean
-    private AuthTokenGenerator authTokenGenerator;
-    @MockitoBean
-    private IdamUserInfoApi idamUserInfoApi;
-    @MockitoBean
-    private OAuth2AuthorizedClientManager authorizedClientManager;
-    @MockitoBean
-    private CaseAssignmentApi caseAssignmentApi;
+
+    @BeforeEach
+    void lettersAreServedFromNoCourt() {
+        doReturn(new LetterContext(null, LocalDate.of(2026, 1, 1)))
+            .when(accessCodeFormDocumentGenerator).resolveLetterContext(any());
+    }
 
     @Test
     @DisplayName("one defendant's failure does not roll back another's committed access code")
     void perDefendantTransactionIsolation() {
+        seedCcdCase(1781000000000001L);
         PcsCaseEntity caseEntity = caseCreationHelper.createTestCaseWithMultipleDefendants(
             1781000000000001L, UUID.randomUUID().toString(), UUID.randomUUID().toString());
         List<PartyEntity> defendants = caseCreationHelper.getDefendants(caseEntity);
         UUID failingDefendantId = defendants.get(0).getId();
         UUID succeedingDefendantId = defendants.get(1).getId();
 
-        when(accessCodeFormDocumentGenerator.generate(any(), any(),
-            argThat(party -> party != null && failingDefendantId.equals(party.getId())), anyString(), any(), any()))
-            .thenThrow(new RuntimeException("docmosis down"));
-        when(accessCodeFormDocumentGenerator.generate(any(), any(),
-            argThat(party -> party != null && succeedingDefendantId.equals(party.getId())), anyString(), any(),
-            any()))
-            .thenReturn("http://dm-store/documents/11111111-1111-1111-1111-111111111111");
+        doThrow(new RuntimeException("docmosis down")).when(accessCodeFormDocumentGenerator).generate(any(), any(),
+            argThat(party -> party != null && failingDefendantId.equals(party.getId())), anyString(), any(), any());
+        doReturn("http://dm-store/documents/11111111-1111-1111-1111-111111111111")
+            .when(accessCodeFormDocumentGenerator).generate(any(), any(),
+                argThat(party -> party != null && succeedingDefendantId.equals(party.getId())), anyString(), any(),
+                any());
 
         assertThrows(IllegalStateException.class,
             () -> accessCodeGenerationService.createAccessCodesForParties("1781000000000001", true));
@@ -93,14 +91,15 @@ class AccessCodeGenerationServiceIT extends AbstractPostgresContainerIT {
     @Test
     @DisplayName("re-run skips defendants that already have a code")
     void retryIsIdempotent() {
+        seedCcdCase(1781000000000002L);
         PcsCaseEntity caseEntity = caseCreationHelper.createTestCaseWithMultipleDefendants(
             1781000000000002L, UUID.randomUUID().toString(), UUID.randomUUID().toString());
         List<PartyEntity> defendants = caseCreationHelper.getDefendants(caseEntity);
         final UUID firstDefendantId = defendants.get(0).getId();
         final UUID secondDefendantId = defendants.get(1).getId();
 
-        when(accessCodeFormDocumentGenerator.generate(any(), any(), any(), anyString(), any(), any()))
-            .thenReturn("http://dm-store/documents/11111111-1111-1111-1111-111111111111");
+        doReturn("http://dm-store/documents/11111111-1111-1111-1111-111111111111")
+            .when(accessCodeFormDocumentGenerator).generate(any(), any(), any(), anyString(), any(), any());
 
         accessCodeGenerationService.createAccessCodesForParties("1781000000000002", true);
         accessCodeGenerationService.createAccessCodesForParties("1781000000000002", true);
@@ -114,6 +113,7 @@ class AccessCodeGenerationServiceIT extends AbstractPostgresContainerIT {
     @Test
     @DisplayName("a failed Welsh render rolls back both letters and the code; the retry creates both")
     void walesWelshRenderFailureRollsBackBothLettersThenRetryCreatesBoth() {
+        seedCcdCase(1781000000000021L);
         PcsCaseEntity caseEntity = caseCreationHelper.createTestCaseWithMultipleDefendants(
             1781000000000021L, UUID.randomUUID().toString(), UUID.randomUUID().toString(), LegislativeCountry.WALES);
         List<PartyEntity> defendants = caseCreationHelper.getDefendants(caseEntity);
@@ -145,6 +145,10 @@ class AccessCodeGenerationServiceIT extends AbstractPostgresContainerIT {
         assertThat(partyIdsWithCode(caseEntity)).containsExactlyInAnyOrder(d1, d2);
         assertThat(letterLanguages(d1)).containsExactlyInAnyOrder("ENGLISH", "WELSH");
         assertThat(letterLanguages(d2)).hasSize(2);
+    }
+
+    private void seedCcdCase(long reference) {
+        events.seedCase(State.CASE_ISSUED, PCSCase.builder().build()).reference(reference).insert();
     }
 
     private List<UUID> partyIdsWithCode(PcsCaseEntity caseEntity) {
