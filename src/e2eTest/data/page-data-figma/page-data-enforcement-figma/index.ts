@@ -1,3 +1,4 @@
+export * from '@data/page-data-figma/page-data-enforcement-figma/caseSummary.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/nameAndAddressForEviction.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/additionalInformation.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/aggressiveAnimalsRisk.page.data';
@@ -25,7 +26,6 @@ export * from '@data/page-data-figma/page-data-enforcement-figma/propertyAccessD
 export * from '@data/page-data-figma/page-data-enforcement-figma/protestorGroupRisk.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/repaymentsWrit.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/repayments.page.data';
-export * from '@data/page-data-figma/page-data-enforcement-figma/statementOfTruth.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/suspendedOrder.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/verbalOrWrittenThreatsRisk.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/violentAggressiveRisk.page.data';
@@ -43,3 +43,6 @@ export * from '@data/page-data-figma/page-data-enforcement-figma/generalApplicat
 export * from '@data/page-data-figma/page-data-enforcement-figma/uploadStatement.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/breathingSpaceNotSureWrit.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/theNICEWillChooseHCEO.page.data';
+export * from '@data/page-data-figma/page-data-enforcement-figma/enforceTheOrderstatementOfTruth.page.data';
+export * from '@data/page-data-figma/page-data-enforcement-figma/enforceTheOrderstatementOfTruthWrit.page.data';
+

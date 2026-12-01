@@ -26,7 +26,7 @@ import { performAction } from '@utils/controller';
 import { fetchCurrentUserTokenApiData } from '@data/api-data/fetchCurrentUser.api.data';
 import { formatDateTimeBST } from '@utils/common/string.utils';
 import { IdamUtils } from '@hmcts/playwright-common';
-import { actionRetries, VERY_SHORT_TIMEOUT } from 'playwright.config';
+import { actionRetries, LONG_TIMEOUT, VERY_SHORT_TIMEOUT } from 'playwright.config';
 import { midEventLRRespondPossessionClaimApiData } from '@data/api-data/respondPossessionClaimMidEventLR.api.data';
 
 export let caseInfo: { id: string; fid: string; state: string } = { id: '', fid: '', state: '' };
@@ -59,6 +59,7 @@ export class CreateCaseAPIAction implements IAction {
       ['manageHearingAPI', () => this.manageHearingAPI(fieldName as actionRecord)],
       ['submitPossessionClaimResponseLRAPI', () => this.submitPossessionClaimResponseLRAPI(fieldName as actionRecord)],
       ['midEventRespondPossessionClaimLRAPI', () => this.midEventRespondPossessionClaimLRAPI(fieldName as actionRecord)],
+      ['updatePaymentAPILRCC', () => this.updatePaymentAPILRCC(fieldName as actionRecord)],
       ['midEventRespondPossessionClaimCitizenAPI', () => this.midEventRespondPossessionClaimCitizenAPI(fieldName as actionRecord)],
       ['submitPossessionClaimResponseCitizenAPI', () => this.submitPossessionClaimResponseCitizenAPI()],
 
@@ -284,7 +285,7 @@ export class CreateCaseAPIAction implements IAction {
         await this.generateSolicitorAccessToken(getDetails.email as string, getDetails.password as string);
         const allDefendants = createResponse.data.data.allDefendants;
         const defendantIds = allDefendants.map((d: any) => d.id);
-        if (defendantIds.length === 0) throw new Error(`No Defendants ID retrieved and the status is ${createResponse.status}`);       
+        if (defendantIds.length === 0) throw new Error(`No Defendants ID retrieved and the status is ${createResponse.status}`);
 
         defendantUserDetails.length = 0;
         for (const defendant of allDefendants) {
@@ -553,17 +554,22 @@ export class CreateCaseAPIAction implements IAction {
     if (!caseNumber) {
       throw new Error('Cannot update payment because CASE_NUMBER is not set.');
     }
-    // Fee payment records are created asynchronously after case submission.
-    // Enforcement journeys can take longer than the standard action retry window.
+    // The scheduled fee task can take a full scheduler poll before creating the record.
+    const feePaymentDeadline = Date.now() + LONG_TIMEOUT;
+    const feePaymentEndpoint = paymentApiData.getFeePaymentInfoApiEndPoint();
     const maxRetries = actionRetries + actionRetries;
     const delayMs = VERY_SHORT_TIMEOUT;
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
-        const response = await paymentApi.get(paymentApiData.getFeePaymentInfoApiEndPoint());
-        const paymentInfo = response.data as FeePaymentInfo[];
-        if (!Array.isArray(paymentInfo) || paymentInfo.length === 0) {
-          throw new Error('No fee payment information found.');
+        let { data: paymentInfo } = await paymentApi.get<FeePaymentInfo[]>(feePaymentEndpoint);
+        while (Array.isArray(paymentInfo) && paymentInfo.length === 0 && Date.now() < feePaymentDeadline) {
+          await new Promise(resolve => setTimeout(resolve, delayMs));
+          ({ data: paymentInfo } = await paymentApi.get<FeePaymentInfo[]>(feePaymentEndpoint));
         }
+        if (!Array.isArray(paymentInfo)) {
+          throw new Error('Fee payment information was not an array.');
+        }
+        if (paymentInfo.length === 0) break;
         const uniqueFeeRequests = [...new Map(paymentInfo
           .filter((fee): fee is FeePaymentInfo & { serviceRequestReference: string; amount: number } =>
             Boolean(fee.serviceRequestReference) && Number.isFinite(Number(fee.amount)) && Number(fee.amount) > 0)
@@ -586,7 +592,7 @@ export class CreateCaseAPIAction implements IAction {
         if (updateResponse.status !== 200 && updateResponse.status !== 204) throw new Error(`Payment update failed with status ${updateResponse.status}`);
         let paymentConfirmed = false;
         for (let statusAttempt = 1; statusAttempt <= maxRetries; statusAttempt++) {
-          const statusResponse = await paymentApi.get(paymentApiData.getFeePaymentInfoApiEndPoint());
+          const statusResponse = await paymentApi.get(feePaymentEndpoint);
           const updatedFee = (statusResponse.data as FeePaymentInfo[]).find(fee =>
             fee.serviceRequestReference === requestReference && fee.paymentStatus === 'PAID');
           if (updatedFee) { paymentConfirmed = true; break; }
@@ -607,7 +613,7 @@ export class CreateCaseAPIAction implements IAction {
         await new Promise(res => setTimeout(res, delayMs));
       }
     }
-    throw new Error('Payment API failed after multiple retries');
+    throw new Error(`No fee payment information found within ${LONG_TIMEOUT} ms.`);
   }
 
   private defendantIds: string[] = [];
@@ -769,7 +775,7 @@ export class CreateCaseAPIAction implements IAction {
     await validateApi.get(`/cases/${process.env.CASE_NUMBER}/event-triggers/respondPossessionClaim`);
 
     const midEventPayload = typeof midEvent === "object" && "data" in midEvent ? midEvent.data : midEvent;
-    
+
     try {
       const response = await this.apiRetry(() =>
         validateApi.post(
@@ -850,6 +856,106 @@ export class CreateCaseAPIAction implements IAction {
     }
 
   };
+  private async updatePaymentAPILRCC(payType?: actionRecord): Promise<void> {
+    const isCounterClaim = Boolean(payType?.app);
+    // Only read the marker for counterclaim payments; other callers are unaffected
+    const before = isCounterClaim ? await this.readCaseLastModified() : undefined;
+
+    const paymentApi = Axios.create(paymentApiData.paymentApiInstance());
+    const maxRetries = actionRetries + actionRetries;
+    const delayMs = VERY_SHORT_TIMEOUT;
+    const payLoad = paymentApiData.paymentUpdatePayload;
+    let paid = false;
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        const response = await paymentApi.get(paymentApiData.getFeePaymentInfoApiEndPoint());
+        const paymentInfo = response.data;
+        if (!paymentInfo?.length) {
+          throw new Error('No payment information found.');
+        }
+
+        let selected = paymentInfo[0]; // unchanged for non-counterclaim payments
+
+        if (isCounterClaim) {
+          const amt = Number(payType?.amt);
+          const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const amountPatterns = [...new Set([String(amt), String(amt / 100), (amt / 100).toFixed(2)])].map(
+            v => new RegExp(`(^|[^\\d.])${escapeRegExp(v)}(?!\\d)(?!\\.\\d*[1-9])`)
+          );
+          const matchesAmount = (p: any) => amountPatterns.some(r => r.test(JSON.stringify(p)));
+
+          const matchIndex = [...paymentInfo].reverse().findIndex(matchesAmount);
+          if (matchIndex === -1) {
+            throw new Error(
+              `No service request matching amount ${amt} (or ${amt / 100}) yet. Payment info: ${JSON.stringify(paymentInfo)}`
+            );
+          }
+          selected = paymentInfo[paymentInfo.length - 1 - matchIndex];
+        }
+
+        const requestReference = selected.serviceRequestReference;
+        const updateResponse = await paymentApi.put(
+          paymentApiData.updatePaymentApiEndPoint,
+          payLoad(requestReference, payType?.amt as number)
+        );
+        if (updateResponse.status === 200 || updateResponse.status === 204) {
+          console.log(`\n✅ PAYMENT SUCCESSFUL AND THE RESPONSE IS : ${updateResponse.status}\n`);
+          paid = true;
+          break; // leave the retry loop; the settle wait happens below, outside the try/catch
+        }
+        throw new Error(`Payment update failed with status ${updateResponse.status}`);
+      } catch (error: any) {
+        const status = error?.response?.status;
+        if (attempt === maxRetries) {
+          if (Axios.isAxiosError(error)) {
+            throw new Error(`Payment API failed after retries: ${status}`);
+          }
+          throw new Error(`Payment API failed unexpectedly after retries.${error}`);
+        }
+        await new Promise(res => setTimeout(res, delayMs));
+      }
+    }
+
+    if (!paid) {
+      throw new Error('Payment API failed after multiple retries');
+    }
+
+    // Replaces the fixed 90s sleep: returns as soon as the case changes
+    if (isCounterClaim) {
+      await this.waitForCaseUpdate(before);
+    }
+  }
+
+  private async readCaseLastModified(): Promise<string | undefined> {
+    const getCaseApi = Axios.create(createCaseEventTokenApiData.createCaseEventTokenApiInstance());
+    const { data } = await getCaseApi.get(getCaseApiData.getCaseApiEndPoint());
+    return data?.last_modified;
+  }
+
+  private async waitForCaseUpdate(before: string | undefined): Promise<void> {
+    if (!before) {
+      console.warn('⚠️ Case GET has no "last_modified"; cannot detect payment processing, skipping wait.');
+      return;
+    }
+    const timeoutMs = Number(process.env.PAYMENT_SETTLE_TIMEOUT_MS ?? 90_000);
+    const intervalMs = 3_000;
+    const deadline = Date.now() + timeoutMs;
+    let current: string | undefined = before;
+
+    while (Date.now() < deadline) {
+      current = await this.readCaseLastModified();
+      if (current && current !== before) {
+        console.log(`✅ Counterclaim payment processed: last_modified ${before} -> ${current}`);
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, intervalMs));
+    }
+    throw new Error(
+      `Counterclaim payment accepted but the case did not change within ${timeoutMs}ms ` +
+      `(last_modified stayed ${current}).`
+    );
+  }
 
   private async apiRetry<T>(
     fn: () => Promise<T>,
@@ -873,5 +979,9 @@ export class CreateCaseAPIAction implements IAction {
 
       return this.apiRetry(fn, retries - 1, delay * 2);
     }
+  }
+
+  private async sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
   }
 }

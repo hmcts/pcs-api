@@ -105,6 +105,11 @@ export class ActionEnforcementRegistry {
     ['errorValidationCannotApplyForWarrantPage', new ErrorValidationAction()],
     ['youNeedPermissionFromAJudge', new EnforcementAction()],
     ['uploadStatement', new EnforcementAction()],
+    ['payEnforcementFee', new EnforcementAction()],
+    ['selectPaymentTypePBA', new EnforcementAction()],
+    ['verifyFeeStatusInServiceTab', new EnforcementAction()],
+    ['selectPaymentByCard', new EnforcementAction()],
+    ['enterPaymentDetails', new EnforcementAction()],
   ]);
 
   static getAction(actionName: string): IAction {
