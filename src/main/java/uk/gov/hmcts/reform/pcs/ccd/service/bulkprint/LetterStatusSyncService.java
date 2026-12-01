@@ -84,7 +84,7 @@ public class LetterStatusSyncService {
             }
             Optional<LetterStatus> status = LetterStatus.fromSendLetter(response.status());
             if (status.isPresent()) {
-                record(letter, status.get(), response);
+                recordStatus(letter, status.get(), response);
             } else {
                 log.warn("Send Letter returned unknown status {} for letter {}", response.status(),
                     letter.getLetterId());
@@ -106,7 +106,7 @@ public class LetterStatusSyncService {
         letter.setRecipientAddress(text.subList(1, text.size()));
     }
 
-    private void record(LetterEntity letter, LetterStatus status, LetterStatusResponse response) {
+    private void recordStatus(LetterEntity letter, LetterStatus status, LetterStatusResponse response) {
         final LetterStatus previous = letter.getStatus();
         letter.setStatus(status);
         letter.setSentToPrintAt(utc(response.sentToPrintAt()));

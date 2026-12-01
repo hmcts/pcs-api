@@ -67,7 +67,7 @@ public class AccessCodeActivityLogService {
                                SentLetter sent) {
         ClaimActivityLogEntity activity =
             save(pcsCase, recipient, ClaimActivityType.PACK_SENT, ClaimActivityStatus.SUCCESS, details);
-        letterRepository.createIfAbsent(details.letterId(), activity.getId(), sent.recipientName(),
+        letterRepository.createIfAbsent(sent.letterId(), activity.getId(), sent.recipientName(),
             sent.recipientAddress().toArray(String[]::new));
     }
 
