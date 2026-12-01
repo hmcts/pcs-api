@@ -6,8 +6,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
@@ -30,10 +28,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
-import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CITIZEN;
-
 import static org.assertj.core.api.Assertions.assertThat;
-
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
@@ -64,11 +59,8 @@ class CcdCallbackControllerIT extends AbstractPostgresContainerIT {
     @Autowired
     private RequestMappingHandlerAdapter handlerAdapter;
 
-    @MockitoBean
+    @Autowired
     private IdamAuthenticator idamAuthenticator;
-
-    @MockitoBean
-    private OAuth2AuthorizedClientManager authorizedClientManager;
 
     @Test
     @Transactional
