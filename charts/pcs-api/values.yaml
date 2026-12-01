@@ -92,3 +92,46 @@ wa:
   enabled: false
 pcs-frontend:
    enabled: false
+
+# Single-pod preview: pcs-api under cftlib plus the Work Allocation containers (see templates/cftlib.yaml).
+# Previews that carry pr-values labels leave this off and use the java chart as before.
+cftlib:
+  enabled: false
+  image: ""
+  host: ""
+  buildCommit: ""
+  pcsFrontendUrl: ""
+  maxHeap: 4g
+  camundaImage: hmctsprod.azurecr.io/camunda/bpm:latest
+  workflowApiImage: hmctsprod.azurecr.io/wa/workflow-api:latest
+  taskMonitorImage: hmctsprod.azurecr.io/wa/task-monitor:latest
+  sendLetterUrl: http://rpe-send-letter-service-aat.service.core-compute-aat.internal
+  resources:
+    pcsApi:
+      requests:
+        memory: 5Gi
+        cpu: "2"
+      limits:
+        memory: 8Gi
+        cpu: "4"
+    camunda:
+      requests:
+        memory: 768Mi
+        cpu: 250m
+      limits:
+        memory: 2Gi
+        cpu: "1"
+    workflowApi:
+      requests:
+        memory: 384Mi
+        cpu: 100m
+      limits:
+        memory: 1Gi
+        cpu: 500m
+    taskMonitor:
+      requests:
+        memory: 384Mi
+        cpu: 100m
+      limits:
+        memory: 1Gi
+        cpu: 500m

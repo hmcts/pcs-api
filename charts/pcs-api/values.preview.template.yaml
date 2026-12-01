@@ -1,6 +1,13 @@
 global:
   postgresSecret: ${SERVICE_NAME}-postgresql
+cftlib:
+  enabled: ${CFTLIB_ENABLED}
+  image: ${CFTLIB_IMAGE}
+  host: ${SERVICE_FQDN}
+  buildCommit: ${GIT_COMMIT}
+  pcsFrontendUrl: ${PCS_FRONTEND_URL}
 java:
+  enabled: ${PCS_API_JAVA_ENABLED}
   # Don't modify below here
   image: ${IMAGE_NAME}
   ingressHost: ${SERVICE_FQDN}

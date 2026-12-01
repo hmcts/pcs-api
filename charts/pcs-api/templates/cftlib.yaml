@@ -1,0 +1,254 @@
+{{- if .Values.cftlib.enabled }}
+{{- $cftlib := .Values.cftlib -}}
+{{- $name := .Release.Name -}}
+{{- $host := required "cftlib.host is required" $cftlib.host -}}
+{{- $publicHosts := list
+      (dict "prefix" "" "port" 3206)
+      (dict "prefix" "xui-" "port" 3000)
+      (dict "prefix" "idam-" "port" 5062)
+      (dict "prefix" "s2s-" "port" 8489)
+      (dict "prefix" "ccd-data-store-api-" "port" 4452)
+      (dict "prefix" "ccd-definition-store-" "port" 4451)
+      (dict "prefix" "ccd-case-document-am-api-" "port" 4455)
+      (dict "prefix" "am-role-assignment-service-" "port" 4096)
+      (dict "prefix" "wa-task-management-api-" "port" 8087)
+      (dict "prefix" "wa-task-monitor-" "port" 8077)
+      (dict "prefix" "camunda-" "port" 8999) -}}
+{{- $labels := dict "app.kubernetes.io/name" $name "app.kubernetes.io/instance" $name "app.kubernetes.io/managed-by" "Helm" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- toYaml $labels | nindent 4 }}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 0
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+  template:
+    metadata:
+      labels:
+        {{- toYaml $labels | nindent 8 }}
+      annotations:
+        pcs.hmcts.net/build-commit: {{ $cftlib.buildCommit | default "unknown" | quote }}
+    spec:
+      # The IDAM simulator hands out its public URLs to callers whose address does not share its first octet.
+      # Aliasing the hostname to loopback makes every service inside the pod (127.0.0.1) an internal caller, while
+      # XUI reaches the simulator on the pod address so that it is given the public login URL.
+      hostname: cftlib
+      hostAliases:
+        - ip: "127.0.0.1"
+          hostnames:
+            - cftlib
+            - host.docker.internal
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: pcs-api
+          image: {{ required "cftlib.image is required" $cftlib.image | quote }}
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+          ports:
+            - containerPort: 3206
+              name: http
+          env:
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: CFTLIB_MAX_HEAP
+              value: {{ $cftlib.maxHeap | quote }}
+            - name: IDAM_SIMULATOR_BASE_URL_OUTSIDE_NETWORK
+              value: "https://idam-{{ $host }}"
+            - name: MANAGE_CASE_BASE_URL
+              value: "https://xui-{{ $host }}"
+            - name: PCS_FRONTEND_URL
+              value: {{ $cftlib.pcsFrontendUrl | quote }}
+            - name: PAY_CALLBACK_URL
+              value: "https://{{ $host }}/payment-update"
+            - name: RSE_LIB_XUI_ENV_DECENTRALISED_CASE_TYPE_CONFIG
+              value: '{"PCS":{"webUrl":{{ $cftlib.pcsFrontendUrl | quote }},"nocBaseUrl":"http://localhost:3206"}}'
+            - name: SEND_LETTER_URL
+              value: {{ $cftlib.sendLetterUrl | quote }}
+          startupProbe:
+            tcpSocket:
+              port: 3206
+            periodSeconds: 10
+            failureThreshold: 90
+          livenessProbe:
+            tcpSocket:
+              port: 3206
+            periodSeconds: 30
+            failureThreshold: 6
+          readinessProbe:
+            tcpSocket:
+              port: 3206
+            periodSeconds: 15
+          resources:
+            {{- toYaml $cftlib.resources.pcsApi | nindent 12 }}
+        - name: camunda
+          image: {{ $cftlib.camundaImage | quote }}
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+          env:
+            - name: CAMUNDA_DB_HOST
+              value: localhost
+            - name: CAMUNDA_DB_PORT
+              value: "6432"
+            - name: CAMUNDA_DB_NAME
+              value: camunda
+            - name: CAMUNDA_DB_USER_NAME
+              value: postgres
+            - name: CAMUNDA_DB_PASSWORD
+              value: postgres
+            - name: CAMUNDA_BPM_DATABASE_SCHEMA_UPDATE
+              value: "true"
+            - name: CAMUNDA_API_AUTH_ENABLED
+              value: "false"
+            - name: S2S_URL
+              value: http://localhost:8489
+            - name: WA_TASK_MANAGEMENT_API_URL
+              value: http://localhost:8087
+            - name: WA_INITIATE_TASKS_ON_CREATE_ENABLED
+              value: "true"
+            - name: WA_AUTO_CONFIGURE_TASKS_ENABLED
+              value: "true"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=70"
+            - name: TZ
+              value: Europe/London
+          resources:
+            {{- toYaml $cftlib.resources.camunda | nindent 12 }}
+        - name: wa-workflow-api
+          image: {{ $cftlib.workflowApiImage | quote }}
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+          env:
+            - name: CAMUNDA_URL
+              value: http://localhost:8999/engine-rest
+            - name: S2S_URL
+              value: http://localhost:8489
+            - name: POSTGRES_HOST
+              value: localhost
+            - name: POSTGRES_PORT
+              value: "6432"
+            - name: POSTGRES_NAME
+              value: wa_workflow_api
+            - name: POSTGRES_USERNAME
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              value: postgres
+            - name: WA_TASK_MANAGEMENT_API_URL
+              value: http://localhost:8087
+            - name: WA_S2S_AUTHORIZED_SERVICES
+              value: wa_workflow_api,wa_case_event_handler,camunda_bpm,camunda-bpm,xui_webapp,wa_task_management_api,pcs_api
+            - name: LAUNCH_DARKLY_SDK_KEY
+              value: ignored
+            - name: ENVIRONMENT
+              value: local
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=70"
+          resources:
+            {{- toYaml $cftlib.resources.workflowApi | nindent 12 }}
+        - name: wa-task-monitor
+          image: {{ $cftlib.taskMonitorImage | quote }}
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+          env:
+            - name: S2S_URL
+              value: http://localhost:8489
+            - name: OPEN_ID_IDAM_URL
+              value: http://localhost:5062
+            - name: IDAM_URL
+              value: http://localhost:5062
+            - name: ROLE_ASSIGNMENT_URL
+              value: http://localhost:4096
+            - name: CAMUNDA_URL
+              value: http://localhost:8999/engine-rest
+            - name: CCD_URL
+              value: http://localhost:4452
+            - name: CCD_SEARCH_URL
+              value: http://localhost:9200
+            - name: WA_TASK_MANAGEMENT_API_URL
+              value: http://localhost:8087
+            - name: WA_SYSTEM_USERNAME
+              value: wa-system-user@localhost
+            - name: WA_SYSTEM_PASSWORD
+              value: password
+            - name: POSTGRES_HOST
+              value: localhost
+            - name: POSTGRES_PORT
+              value: "6432"
+            - name: POSTGRES_NAME
+              value: cft_task_db
+            - name: POSTGRES_USERNAME
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              value: postgres
+            - name: WA_S2S_AUTHORIZED_SERVICES
+              value: wa_task_monitor,wa_task_management_api,pcs_api
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=70"
+          resources:
+            {{- toYaml $cftlib.resources.taskMonitor | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- toYaml $labels | nindent 4 }}
+spec:
+  selector:
+    app.kubernetes.io/name: {{ $name }}
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 3206
+    {{- range $publicHosts }}
+    {{- if ne .port 3206 }}
+    - name: p{{ .port }}
+      protocol: TCP
+      port: {{ .port }}
+      targetPort: {{ .port }}
+    {{- end }}
+    {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- toYaml $labels | nindent 4 }}
+  annotations:
+    {{- if not (default false .Values.global.disableTraefikTls) }}
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    {{- end }}
+spec:
+  ingressClassName: traefik
+  rules:
+    {{- range $publicHosts }}
+    - host: {{ printf "%s%s" .prefix $host | lower }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $name }}
+                port:
+                  number: {{ if eq (int .port) 3206 }}80{{ else }}{{ .port }}{{ end }}
+    {{- end }}
+{{- end }}

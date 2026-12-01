@@ -84,6 +84,13 @@ withPipeline(type, product, component) {
     //   AppPipelineDsl.PactRoles.CONSUMER
     // ])
     setPreviewEnvVars(githubApi)
+    // A preview with no pr-values label runs pcs-api, CCD, XUI, the IDAM simulator and Work Allocation
+    // as one pod from the cftlib image (Dockerfile.cftlib). Any pr-values label keeps the java chart
+    // deployment of the plain image, with the labelled dependencies layered on top.
+    def cftlibPreview = githubApi.getLabelsbyPattern(env.BRANCH_NAME, "pr-values:").size() == 0
+    env.CFTLIB_ENABLED = cftlibPreview ? "true" : "false"
+    env.PCS_API_JAVA_ENABLED = cftlibPreview ? "false" : "true"
+    env.CFTLIB_IMAGE = "hmctsprod.azurecr.io/pcs/api:pr-${CHANGE_ID}-cftlib"
     // pr-values:ccd-am is a standalone alternative to pr-values:ccd (brings its own full CCD stack
     // plus RAS/ORM) — apply only one of the two labels to a PR, never both.
     if (hasLabel(githubApi, "pr-values:ccd") || hasLabel(githubApi, "pr-values:ccd-am")) {
@@ -199,6 +206,16 @@ withPipeline(type, product, component) {
       env.DATA_STORE_URL_BASE="http://ccd-data-store-api-ithc.service.core-compute-ithc.internal"
     }
     generateDefinitions(builder)
+  }
+
+  // The cftlib image is only built for previews that deploy it. It is not promoted, so it keeps the
+  // pr-<n>-cftlib tag and the pod pulls it on every start.
+  before('dockerbuild') {
+    onPR {
+      if (env.CFTLIB_ENABLED == "true") {
+        sh "az acr build --no-format -r ${env.REGISTRY_NAME} -g ${env.REGISTRY_RESOURCE_GROUP} --subscription ${env.REGISTRY_SUBSCRIPTION} -t pcs/api:pr-${CHANGE_ID}-cftlib -f Dockerfile.cftlib ."
+      }
+    }
   }
 
   before('smoketest:preview') {
