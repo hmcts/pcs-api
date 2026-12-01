@@ -145,6 +145,10 @@ hmc:
   api-url: ${HMC_API_URL:http://localhost:8084}
   serviceId: ${HMC_SERVICE_ID:AAA3}
 
+rd-judicial:
+  enabled: ${RD_JUDICIAL_ENABLED:false}
+  api-url: ${RD_JUDICIAL_API_URL:http://localhost:8090}
+
 location-reference:
   api-url: ${LOCATION_REF_URL:http://localhost:8083}
   court-county-type-id: ${COURT_COUNTY_TYPE_ID:10}
@@ -329,6 +333,12 @@ bulk-print:
     counterclaim-form-welsh: classpath:forms/ONC-003-counterclaim-welsh.pdf
   # BULK_PRINT_LOOKBACK_HOURS (lower envs only): sweep ignores packs whose documents are older than N hours,
   # so enabling the flag cannot flood send-letter with the historical backlog. Unset in prod = full backlog.
+  status-sync:
+    schedule: ${LETTER_STATUS_SYNC_SCHEDULE:FIXED_DELAY|3600s}
+    batch-size: ${LETTER_STATUS_SYNC_BATCH_SIZE:5000}
+    max-age-days: ${LETTER_STATUS_SYNC_MAX_AGE_DAYS:90}
+    # Letters sent before PCS recorded recipients get them from Send Letter, which deletes PCS letters at 6 months.
+    recipient-max-age-days: ${LETTER_STATUS_SYNC_RECIPIENT_MAX_AGE_DAYS:180}
 
 respond-to-claim-draft-deletion:
   schedule: ${RESPOND_TO_CLAIM_DRAFT_DELETION_SCHEDULE:DAILY|01:00}

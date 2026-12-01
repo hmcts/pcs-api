@@ -1,13 +1,10 @@
 package uk.gov.hmcts.reform.pcs.postcodecourt;
 
-import com.github.kagkarlsson.scheduler.SchedulerClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 
 import java.util.List;
 
@@ -18,12 +15,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * If more DB test unit coverage is needed then a framework can be set up and
  * this test migrated there.
  */
-@DataJpaTest
-@ActiveProfiles("integration")
+@PcsCcdEventTest
 class PostCodeDatabaseIT extends AbstractPostgresContainerIT {
-
-    @MockitoBean
-    private SchedulerClient schedulerClient;
 
     @Autowired
     private JdbcClient jdbcClient;
