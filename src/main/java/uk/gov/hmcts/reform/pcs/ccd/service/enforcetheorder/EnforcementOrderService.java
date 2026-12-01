@@ -17,16 +17,20 @@ import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementT
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.EnumSet;
 import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.DRAFT_DISCARDED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.PENDING_CASE_ISSUED;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.REQUESTED_FOR_DELETION;
 
 @Service
 @Slf4j
 @AllArgsConstructor
 public class EnforcementOrderService {
+
+    private static final Set<EnforcementState> DISCARDED_STATES = EnumSet.of(DRAFT_DISCARDED, REQUESTED_FOR_DELETION);
 
     private final EnforcementOrderRepository enforcementOrderRepository;
     private final PcsCaseService pcsCaseService;
@@ -71,7 +75,7 @@ public class EnforcementOrderService {
 
         return enforcementEntitySet
                 .stream()
-                .filter(entity -> entity.getState() != DRAFT_DISCARDED)
+                .filter(entity -> !DISCARDED_STATES.contains(entity.getState()))
                 .map(EnforcementOrderEntity::getEnforcementOrder)
                 .filter(order ->
                         order.getChooseEnforcementType().getValue().getCode().equals(enforcementType.name()))
@@ -117,8 +121,8 @@ public class EnforcementOrderService {
             } else if (currentState == EnforcementState.AWAITING_SUBMISSION_TO_HMCTS
                 || currentState == EnforcementState.PENDING_CASE_ISSUED) {
 
-                application.setState(EnforcementState.DRAFT_DISCARDED);
-                log.info("Updated enforcement state to Draft Discarded for case {}", caseReference);
+                application.setState(REQUESTED_FOR_DELETION);
+                log.info("Updated enforcement state to REQUESTED_FOR_DELETION for case {}", caseReference);
             }
         }
     }
