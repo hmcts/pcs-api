@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureAntisocialAdditionalGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGroundsAlternativeAccomm;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleGroundsReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleMandatoryGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleMandatoryGroundsAlternativeAccomm;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexiblePossessionGrounds;
@@ -38,6 +39,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscret
 public class SecureOrFlexibleGroundsForPossessionTest extends BasePageTest {
 
     private static final String OTHER_GROUND_DESCRIPTION = "Other ground description";
+    private static final String OTHER_GROUND_REASON = "Other ground reason";
 
     @Mock
     private PossessionGroundsValidationUtil possessionGroundsValidationUtil;
@@ -112,6 +114,54 @@ public class SecureOrFlexibleGroundsForPossessionTest extends BasePageTest {
         // Then
         verify(possessionGroundsValidationUtil).validateOtherGroundDescription(caseData, OTHER_GROUND_DESCRIPTION);
         assertThat(response.getErrors()).containsExactly("too long");
+    }
+
+    @Test
+    void shouldClearOtherGroundDescriptionAndReasonWhenOtherGroundDeselected() {
+        // Given
+        PCSCase caseData = PCSCase.builder()
+            .secureOrFlexiblePossessionGrounds(SecureOrFlexiblePossessionGrounds.builder()
+                .secureOrFlexibleDiscretionaryGrounds(Set.of(SecureOrFlexibleDiscretionaryGrounds.DOMESTIC_VIOLENCE))
+                .secureOrFlexibleDiscretionaryGroundsAlt(Set.of())
+                .secureOrFlexibleMandatoryGrounds(Set.of())
+                .secureOrFlexibleMandatoryGroundsAlt(Set.of())
+                .secureAntisocialAdditionalGrounds(Set.of())
+                .secureOrFlexibleOtherGround(Set.of())
+                .secureOrFlexibleOtherGroundDescription("a".repeat(501))
+                .build())
+            .secureOrFlexibleGroundsReasons(SecureOrFlexibleGroundsReasons.builder()
+                .secureOrFlexibleOtherGroundReason(OTHER_GROUND_REASON)
+                .build())
+            .build();
+
+        // When
+        AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
+
+        // Then
+        verify(possessionGroundsValidationUtil).validateOtherGroundDescription(caseData, null);
+        assertThat(response.getErrors()).isNullOrEmpty();
+        assertThat(response.getData().getSecureOrFlexiblePossessionGrounds()
+                       .getSecureOrFlexibleOtherGroundDescription()).isNull();
+        assertThat(response.getData().getSecureOrFlexibleGroundsReasons()
+                       .getSecureOrFlexibleOtherGroundReason()).isNull();
+    }
+
+    @Test
+    void shouldKeepOtherGroundDescriptionAndReasonWhenOtherGroundSelected() {
+        // Given
+        PCSCase caseData = caseDataWithOtherGround(Set.of());
+        caseData.setSecureOrFlexibleGroundsReasons(SecureOrFlexibleGroundsReasons.builder()
+            .secureOrFlexibleOtherGroundReason(OTHER_GROUND_REASON)
+            .build());
+
+        // When
+        AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
+
+        // Then
+        assertThat(response.getData().getSecureOrFlexiblePossessionGrounds()
+                       .getSecureOrFlexibleOtherGroundDescription()).isEqualTo(OTHER_GROUND_DESCRIPTION);
+        assertThat(response.getData().getSecureOrFlexibleGroundsReasons()
+                       .getSecureOrFlexibleOtherGroundReason()).isEqualTo(OTHER_GROUND_REASON);
     }
 
     private static PCSCase caseDataWithOtherGround(Set<SecureOrFlexibleDiscretionaryGrounds> discretionaryGrounds) {

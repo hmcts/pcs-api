@@ -13,6 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGroundsAlternativeAccomm;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleGroundsReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleMandatoryGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleMandatoryGroundsAlternativeAccomm;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexiblePossessionGrounds;
@@ -122,8 +123,20 @@ public class SecureOrFlexibleGroundsForPossession implements CcdPageConfiguratio
         } else {
             caseData.setShowReasonsForGroundsPage(YesOrNo.NO);
         }
+        if (!hasOtherGround) {
+            clearOtherGroundAnswers(caseData, grounds);
+        }
 
         return possessionGroundsValidationUtil.validateOtherGroundDescription(caseData,
                 grounds.getSecureOrFlexibleOtherGroundDescription());
+    }
+
+    // Other not selected - clear any description and reason left from an earlier selection
+    private static void clearOtherGroundAnswers(PCSCase caseData, SecureOrFlexiblePossessionGrounds grounds) {
+        grounds.setSecureOrFlexibleOtherGroundDescription(null);
+        SecureOrFlexibleGroundsReasons reasons = caseData.getSecureOrFlexibleGroundsReasons();
+        if (reasons != null) {
+            reasons.setSecureOrFlexibleOtherGroundReason(null);
+        }
     }
 }
