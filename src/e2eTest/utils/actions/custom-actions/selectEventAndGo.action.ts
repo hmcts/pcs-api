@@ -1,10 +1,14 @@
-import { Page } from '@playwright/test';
+import { Locator, Page } from '@playwright/test';
 import { IAction, actionRecord } from '@utils/interfaces/action.interface';
 import { SelectAction } from '@utils/actions/element-actions/select.action';
 import { ClickButtonAction } from '@utils/actions/element-actions/clickButton.action';
 import { caseSummary } from '@data/page-data/caseSummary.page.data';
-import { home } from '@data/page-data/home.page.data';
-import { actionRetries, waitForPageRedirectionTimeout } from 'playwright.config';
+import { pageHeading } from '@utils/common/locator.utils';
+import { actionRetries, LONG_TIMEOUT, MEDIUM_TIMEOUT } from 'playwright.config';
+
+type Outcome = 'launched' | 'error' | 'pending';
+
+const POLL_INTERVAL = 250;
 
 /**
  * Selects a next-step event, clicks Go, and confirms the event actually launched.
@@ -22,28 +26,60 @@ export class SelectEventAndGoAction implements IAction {
   async execute(page: Page, action: string, event: actionRecord): Promise<void> {
     const eventType = String(event.eventType);
     const nextPage = event.nextPage as string | undefined;
+    const goButton = page.getByRole('button', { name: caseSummary.go, exact: true });
+    // Not .alert-message: XUI's "Case … has been updated" success banner uses it too.
+    const errorSummary = page.locator('.govuk-error-summary, .error-summary').filter({ visible: true }).first();
+    const target = nextPage ? pageHeading(page, nextPage) : undefined;
 
     await this.select.execute(page, 'select', caseSummary.nextStepEventList, eventType);
 
     for (let attempt = 1; attempt <= actionRetries; attempt++) {
-      await this.clickButton.execute(page, 'clickButton', caseSummary.go, '');
-
-      const left = await page
-        .locator('h1', { hasText: home.caseSummary })
-        .first()
-        .waitFor({ state: 'detached', timeout: waitForPageRedirectionTimeout })
-        .then(() => true)
-        .catch(() => false);
-      if (left) {
+      // Only re-click while Go is still there: a slow launch has already left the case page.
+      if (await goButton.isVisible()) {
+        await this.clickButton.execute(page, 'clickButton', caseSummary.go, '');
+      }
+      const timeout = attempt === 1 ? LONG_TIMEOUT : MEDIUM_TIMEOUT;
+      const outcome = await this.waitForOutcome(page, goButton, errorSummary, target, timeout);
+      if (outcome === 'launched') {
         return;
       }
+      if (outcome === 'error') {
+        throw new Error(`Event "${eventType}" was refused after Go: ${await this.errorText(errorSummary)}`);
+      }
     }
-    const heading = await page.locator('h1').first().innerText().catch(() => '<no heading>');
-    const errorSummary = await page
-      .locator('.govuk-error-summary, .error-summary, #error-summary-title, .alert-message')
-      .first().innerText().catch(() => '');
+    const heading = await pageHeading(page).innerText().catch(() => '<no heading>');
     throw new Error(`Event "${eventType}" never launched after ${actionRetries} attempts `
-      + `— page shows "${heading}"${nextPage ? `, wanted "${nextPage}"` : ''}`
-      + `${errorSummary ? `; error: ${errorSummary.replace(/\s+/g, ' ').slice(0, 300)}` : ''}`);
+      + `— page shows "${heading}"${nextPage ? `, wanted "${nextPage}"` : ''}`);
+  }
+
+  /**
+   * Launched means the target heading is visible when one was given, otherwise that the case
+   * page's Go button has gone. A heading detaching is not enough: the case page only has a
+   * "Summary" heading on the Summary tab, so on any other tab there is nothing to detach.
+   */
+  private async waitForOutcome(
+    page: Page,
+    goButton: Locator,
+    errorSummary: Locator,
+    target: Locator | undefined,
+    timeout: number,
+  ): Promise<Outcome> {
+    const deadline = Date.now() + timeout;
+    do {
+      if (await errorSummary.isVisible()) {
+        return 'error';
+      }
+      const launched = target ? await target.isVisible() : !(await goButton.isVisible());
+      if (launched) {
+        return 'launched';
+      }
+      await page.waitForTimeout(POLL_INTERVAL);
+    } while (Date.now() < deadline);
+    return 'pending';
+  }
+
+  private async errorText(errorSummary: Locator): Promise<string> {
+    const text = await errorSummary.innerText().catch(() => '');
+    return text.replace(/\s+/g, ' ').trim().slice(0, 300) || '<no error text>';
   }
 }
