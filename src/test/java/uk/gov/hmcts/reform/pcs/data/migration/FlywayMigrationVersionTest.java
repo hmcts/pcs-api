@@ -38,7 +38,7 @@ class FlywayMigrationVersionTest {
         Map<Integer, List<String>> duplicateVersions = migrationFilesByVersion.entrySet().stream()
             .filter(entry -> entry.getValue().size() > 1)
             .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue,
-                (first, second) -> first, TreeMap::new
+                                      (first, second) -> first, TreeMap::new
             ));
         assertThat(duplicateVersions).as("Flyway migration versions must be unique").isEmpty();
     }

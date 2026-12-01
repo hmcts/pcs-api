@@ -17,7 +17,7 @@ export const partyDetails = {
   enterUKPostcodeTextLabel: `Enter a UK postcode`,
   findAddressButton: `Find address`,
   addressSelectHiddenLabel: `Select an address`,
-  cantEnterUKPostcodeLink: `I can't enter a UK postcode` ,
+  cantEnterUKPostcodeHiddenLink: `I can't enter a UK postcode` ,
   buildingAndStreetHiddenTextLabel: `Building and Street`,
   addressLine2HiddenTextLabel: `Address Line 2 (Optional)`,
   addressLine3HiddenTextLabel: `Address Line 3 (Optional)`,
