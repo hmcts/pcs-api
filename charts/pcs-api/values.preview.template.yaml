@@ -28,6 +28,8 @@ java:
         - name: docmosis-access-key
           alias: DOCMOSIS_ACCESS_KEY
   environment:
+    RD_JUDICIAL_ENABLED: "true"
+    RD_JUDICIAL_API_URL: "http://rd-judicial-api-aat.service.core-compute-aat.internal"
     PCS_DB_HOST: "{{ .Release.Name }}-postgresql"
     # HDPI-8115: preview shares one small flexible server across ~70 releases;
     # shrink per-pod pools so idle stacks hold no connections.
