@@ -43,9 +43,6 @@ public class EntityRoleCodeEntity {
     @Column(name = "value_cy")
     private String valueCy;
 
-    @Column(name = "lov_order")
-    private Integer lovOrder;
-
     @Column(name = "parent_category")
     private String parentCategory;
 
