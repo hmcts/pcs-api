@@ -49,6 +49,9 @@ public class EntityRoleCodeEntity {
     @Column(name = "parent_key")
     private String parentKey;
 
+    @Column(name = "lov_order")
+    private Integer lovOrder;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(name = "active", nullable = false)
