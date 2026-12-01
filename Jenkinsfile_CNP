@@ -57,6 +57,8 @@ def shutterService = false
 
 withPipeline(type, product, component) {
   def githubApi = new GithubAPI(this)
+  // The integration and cftlibTest suites run in GitHub Actions (.github/workflows/integration-tests.yml).
+  env.INTEGRATION_TESTS_ENABLED = "false"
   env.IDAM_S2S_AUTH_URL = "http://rpe-service-auth-provider-aat.service.core-compute-aat.internal"
   env.IDAM_API_URL = "https://idam-api.aat.platform.hmcts.net"
   env.PACT_BROKER_URL = "https://pact-broker.platform.hmcts.net"
@@ -76,9 +78,6 @@ withPipeline(type, product, component) {
   }
 
   onPR() {
-    // On PRs these run in GitHub Actions instead. Master still runs them here.
-    env.INTEGRATION_TESTS_ENABLED = "false"
-
     // Skipping PACT publish on PRs due to Pact Broker 500 error on payment_accounts
     // enablePactAs([
     //   AppPipelineDsl.PactRoles.CONSUMER

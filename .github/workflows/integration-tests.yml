@@ -1,9 +1,7 @@
 name: Integration tests
 
-# On PRs the integration and cftlibTest suites run here instead of in the Jenkins
-# "Static checks / Container build" stage, where they dominated the critical path.
-# Master still runs the full suite in Jenkins; this only runs there to populate the
-# Gradle cache, which GitHub shares with PRs only when written on the default branch.
+# The integration and cftlibTest suites and the Sonar analysis run here, not in Jenkins.
+# The job keeps the name "Integration tests" because the master ruleset requires that check.
 
 on:
   pull_request:
@@ -22,10 +20,13 @@ jobs:
   integration:
     name: Integration tests
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          # Sonar needs the full history to blame issues and work out what is new code.
+          fetch-depth: 0
 
       - uses: actions/setup-java@v5
         with:
@@ -39,26 +40,32 @@ jobs:
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
-      - name: Run integration tests
-        run: ./gradlew --no-daemon integration
-
-      # This exec file is the one that materially contributes Sonar coverage (291 lines).
-      - name: Upload integration jacoco exec
-        if: always()
-        uses: actions/upload-artifact@v7
+      # The sonarqube task depends on integration and jacocoTestReport, so one run gives Sonar
+      # the unit and integration coverage.
+      - name: Unit and integration tests, and Sonar scan
+        if: github.event.pull_request.head.repo.fork != true
+        uses: hmcts/cnp-githubactions-library/sonar-scan@31a3c8d2a89347901a5dfad5533b172722e3bf1e
         with:
-          name: jacoco-integration-exec
-          path: build/jacoco/integration.exec
-          if-no-files-found: warn
-          retention-days: 7
+          sonar-token: ${{ secrets.SONAR_TOKEN }}
+          scanner: gradle
+          gradle-task: --no-daemon test sonarqube
+          args: |
+            -Dsonar.organization=hmcts
 
-      - name: Upload integration test results
+      # GitHub withholds secrets from fork PRs, so they get the tests without the scan.
+      - name: Unit and integration tests
+        if: github.event.pull_request.head.repo.fork == true
+        run: ./gradlew --no-daemon test integration
+
+      - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: integration-test-results
           path: |
+            build/test-results/test/**
             build/test-results/integration/**
+            build/reports/tests/test/**
             build/reports/tests/integration/**
           if-no-files-found: ignore
           retention-days: 7

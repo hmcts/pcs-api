@@ -335,7 +335,7 @@ def getCheckedOutGitCommitHash() {
   }.standardOutput.asText.map { it.trim() }.get()
 }
 
-// integration and cftlibTest run in GitHub Actions on CI (see .github/workflows/integration-tests.yml).
+// integration and cftlibTest run in GitHub Actions, not Jenkins (see .github/workflows/integration-tests.yml).
 // Unset means they stay wired into check, so a local ./gradlew check still runs everything.
 def integrationTestsEnabled = System.getenv('INTEGRATION_TESTS_ENABLED') != 'false'
 
@@ -346,7 +346,7 @@ jacoco {
 jacocoTestReport {
   // Tolerates missing exec files: jacoco skips execution data that is not present.
   executionData(test, integration, cftlibTest)
-  mustRunAfter integration
+  mustRunAfter test, integration
   reports {
     xml.required = true
     csv.required = false
@@ -355,7 +355,7 @@ jacocoTestReport {
 }
 
 tasks.named('sonarqube') {
-  // PR checks skip integration, but Sonar needs its coverage before generating the report.
+  // Sonar reports the unit and integration coverage, so both have to run first.
   dependsOn integration, jacocoTestReport
 }
 
