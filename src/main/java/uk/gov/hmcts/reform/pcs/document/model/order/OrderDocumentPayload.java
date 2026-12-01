@@ -9,7 +9,7 @@ import uk.gov.hmcts.reform.docassembly.domain.FormPayload;
 import java.util.List;
 
 /**
- * Typed payload rendered into the order Docmosis template ({@code CV-PCS-ORD-ENG-Order.docx}).
+ * Typed payload rendered into the order Docmosis template ({@code CV-PCS-GOR-ENG-Order.docx}).
  * {@code orderHtml} is merged by the template's {@code html:} field; the rest is plain text,
  * formatted by {@link uk.gov.hmcts.reform.pcs.ccd.service.order.OrderDocumentService}.
  */
