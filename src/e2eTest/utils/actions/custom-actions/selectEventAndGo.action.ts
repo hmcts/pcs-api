@@ -53,9 +53,11 @@ export class SelectEventAndGoAction implements IAction {
   }
 
   /**
-   * Launched means the target heading is visible when one was given, otherwise that the case
-   * page's Go button has gone. A heading detaching is not enough: the case page only has a
-   * "Summary" heading on the Summary tab, so on any other tab there is nothing to detach.
+   * Launched means the case page's Go button has gone, or the target heading is already visible.
+   * A heading detaching is not enough: the case page only has a "Summary" heading on the Summary
+   * tab, so on any other tab there is nothing to detach. The target alone is not enough either:
+   * callers' nextPage is not always the event page's h1 (Amend representative's details shows the
+   * event name, not "Contact details").
    */
   private async waitForOutcome(
     page: Page,
@@ -69,7 +71,7 @@ export class SelectEventAndGoAction implements IAction {
       if (await errorSummary.isVisible()) {
         return 'error';
       }
-      const launched = target ? await target.isVisible() : !(await goButton.isVisible());
+      const launched = (target && await target.isVisible()) || !(await goButton.isVisible());
       if (launched) {
         return 'launched';
       }
