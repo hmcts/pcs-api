@@ -6,6 +6,7 @@ import com.github.kagkarlsson.scheduler.task.schedule.Schedules;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityStatus;
@@ -26,6 +27,11 @@ import java.util.UUID;
  * Recurring db-scheduler task that posts ready claim packs. Reads {@code claim_activity_log} for cases with
  * generated documents and sends any pack not yet sent. Gated by the {@code BULK_PRINT} feature flag; cadence is
  * environment-configurable via {@code BULK_PRINT_SCHEDULE} (nightly by default, faster on PR/AAT).
+ *
+ * <p>Building packs fetches and converts every document in them, so the sweep runs only on instances with
+ * {@code BULK_PRINT_WORKER_ENABLED} on (the default). Where a separate worker release runs, the API release turns it
+ * off: the task is then not registered there, and db-scheduler leaves its executions to the worker, so request
+ * threads do not share heap and CPU with it.
  */
 @Slf4j
 @Component
@@ -59,6 +65,7 @@ public class BulkPrintScheduledTask {
     }
 
     @Bean
+    @ConditionalOnProperty(name = "bulk-print.worker.enabled", havingValue = "true", matchIfMissing = true)
     public RecurringTask<Void> bulkPrintTask() {
         return Tasks.recurring(BULK_PRINT_TASK_NAME, Schedules.parseSchedule(schedule))
             .execute((taskInstance, executionContext) -> runSweep());

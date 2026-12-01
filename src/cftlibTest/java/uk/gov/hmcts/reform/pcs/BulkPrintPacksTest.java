@@ -6,7 +6,6 @@ import com.github.tomakehurst.wiremock.stubbing.StubMapping;
 import org.apache.commons.io.IOUtils;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.text.PDFTextStripper;
 import org.jose4j.base64url.Base64;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
@@ -53,6 +52,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -70,6 +71,11 @@ import static uk.gov.hmcts.reform.pcs.ccd.task.BulkPrintScheduledTask.BULK_PRINT
 class BulkPrintPacksTest extends CftlibTest {
 
     private static final long INITIAL_DRAFT_VERSION = 0L;
+    private static final Pattern ACCESS_CODE = Pattern.compile("accessCode: ([A-Z0-9]{12})");
+    private static final String COVERSHEET = "CV-PCS-LET-ENG-Coversheet.docx";
+    private static final String COVERING_LETTER = "CV-PCS-LET-ENG-Covering-Letter.docx";
+    private static final String DEFENCE_FORM = "CV-PCS-CLM-ENG-Defence-Form.docx";
+    private static final String COUNTERCLAIM_FORM = "CV-PCS-CLM-ENG-Counterclaim-Form.docx";
     @Autowired
     private CcdClient ccdClient;
     @Autowired
@@ -168,11 +174,11 @@ class BulkPrintPacksTest extends CftlibTest {
         try (PDDocument pdDocument = findPackPdf("Danny Defendant", letters)) {
             // Coversheet, covering letter and defence form, each one page followed by a blank so that each starts on
             // a new sheet.
-            assertPartsEachStartANewSheet(pdDocument, 3);
+            assertPartsEachStartANewSheet(pdDocument, COVERSHEET, COVERING_LETTER, DEFENCE_FORM);
         }
 
         try (PDDocument pdDocument = findPackPdf("Delia Defendant", letters)) {
-            assertPartsEachStartANewSheet(pdDocument, 3);
+            assertPartsEachStartANewSheet(pdDocument, COVERSHEET, COVERING_LETTER, DEFENCE_FORM);
         }
 
     }
@@ -208,11 +214,11 @@ class BulkPrintPacksTest extends CftlibTest {
 
         try (PDDocument pdDocument = findPackPdf("Danny Defendant", letters)) {
             // Coversheet, covering letter, defence form and counterclaim form, each one page and a blank.
-            assertPartsEachStartANewSheet(pdDocument, 4);
+            assertPartsEachStartANewSheet(pdDocument, COVERSHEET, COVERING_LETTER, DEFENCE_FORM, COUNTERCLAIM_FORM);
         }
 
         try (PDDocument pdDocument = findPackPdf("Delia Defendant", letters)) {
-            assertPartsEachStartANewSheet(pdDocument, 4);
+            assertPartsEachStartANewSheet(pdDocument, COVERSHEET, COVERING_LETTER, DEFENCE_FORM, COUNTERCLAIM_FORM);
         }
 
     }
@@ -236,13 +242,17 @@ class BulkPrintPacksTest extends CftlibTest {
             .map(BulkPrintPacksTest::getRecipientName)
             .containsExactlyInAnyOrder("Danny Defendant", "Delia Defendant");
 
+        // Coversheet, both access code letters and the claim form are one page each, then the real English and Welsh
+        // blank forms; every part is padded to an even page count so it starts on a new sheet.
+        int expectedPages = 4 * 2 + evenPages("forms/ONC-002R-defence-form.pdf")
+            + evenPages("forms/ONC-002RW-defence-form-welsh.pdf") + evenPages("forms/ONC-003-counterclaim.pdf")
+            + evenPages("forms/ONC-003-counterclaim-welsh.pdf");
         for (String recipientName : List.of("Danny Defendant", "Delia Defendant")) {
             try (PDDocument pack = findPackPdf(recipientName, letters)) {
+                assertThat(pack.getNumberOfPages()).isEqualTo(expectedPages);
                 assertThat(getPageContents(pack, 0)).contains("Template: CV-PCS-LET-ENG-Coversheet.docx");
-                assertThat(pack.getNumberOfPages()).isGreaterThan(1);
-                for (int page = 1; page < pack.getNumberOfPages(); page++) {
-                    assertConvertedPage(pack, page);
-                }
+                assertThat(getPageContents(pack, 4)).contains("Template: CV-PCS-LET-WEL-Defendant-Access-Code.docx");
+                assertThat(accessCode(getPageContents(pack, 4))).isEqualTo(accessCode(getPageContents(pack, 2)));
             }
         }
     }
@@ -337,22 +347,35 @@ class BulkPrintPacksTest extends CftlibTest {
      * A pack of one-page parts: the coversheet, then converted documents. Each part is followed by a blank page, so
      * every part starts on a new sheet when printed duplex.
      */
-    private static void assertPartsEachStartANewSheet(PDDocument document, int parts) throws IOException {
-        assertThat(document.getNumberOfPages()).isEqualTo(parts * 2);
-        assertThat(getPageContents(document, 0)).contains("Template: CV-PCS-LET-ENG-Coversheet.docx");
-        for (int index = 2; index < parts * 2; index += 2) {
-            assertConvertedPage(document, index);
-        }
-        for (int index = 1; index < parts * 2; index += 2) {
-            assertThat(document.getPage(index).hasContents()).as("page " + (index + 1) + " is blank").isFalse();
+    /**
+     * A pack of one-page parts, in order: each part is followed by a blank page, so every part starts on a new sheet
+     * when printed duplex. The fake document renderer writes the template name into each page.
+     */
+    private static void assertPartsEachStartANewSheet(PDDocument document, String... templates) throws IOException {
+        assertThat(document.getNumberOfPages()).isEqualTo(templates.length * 2);
+        for (int part = 0; part < templates.length; part++) {
+            assertThat(getPageContents(document, part * 2)).contains("Template: " + templates[part]);
+            assertThat(document.getPage(part * 2 + 1).hasContents()).as("page %d is blank", part * 2 + 2).isFalse();
         }
     }
 
-    private static void assertConvertedPage(PDDocument document, int index) throws IOException {
-        PDFTextStripper stripper = new PDFTextStripper();
-        stripper.setStartPage(index + 1);
-        stripper.setEndPage(index + 1);
-        assertThat(stripper.getText(document)).as("page " + (index + 1) + " live text").isBlank();
+    private static String accessCode(String pageContents) {
+        Matcher matcher = ACCESS_CODE.matcher(pageContents);
+        assertThat(matcher.find()).as("access code on the letter").isTrue();
+        return matcher.group(1);
+    }
+
+    /**
+     * A blank form's page count once padded so the next part starts on a new sheet.
+     */
+    private static int evenPages(String resource) throws IOException {
+        try (InputStream form = BulkPrintPacksTest.class.getClassLoader().getResourceAsStream(resource)) {
+            assertThat(form).as(resource).isNotNull();
+            try (PDDocument document = Loader.loadPDF(form.readAllBytes())) {
+                int pages = document.getNumberOfPages();
+                return pages + pages % 2;
+            }
+        }
     }
 
     private static Letter findLetterSentTo(String recipientName, List<Letter> letters) {

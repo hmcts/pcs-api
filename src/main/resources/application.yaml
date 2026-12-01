@@ -205,6 +205,7 @@ sdp:
     account-url: ${SDP_EXPORT_ACCOUNT_URL:}
     container-name: ${SDP_EXPORT_CONTAINER_NAME:sdp-export}
     environment: ${SDP_EXPORT_ENVIRONMENT:local}
+    filename-prefix: ${SDP_EXPORT_FILENAME_PREFIX:claim_snapshot_}
 
 access-code-form:
   respond-online-url: ${RESPOND_ONLINE_URL:http://localhost:3209/access-your-case}
@@ -316,6 +317,10 @@ access-code:
 
 bulk-print:
   schedule: ${BULK_PRINT_SCHEDULE:DAILY|02:00}
+  worker:
+    # Whether this instance runs the bulk print sweep. On everywhere by default; where the pcs-bundle-worker
+    # release runs (cnp-flux-config), the API release turns it off so packs are built on the worker.
+    enabled: ${BULK_PRINT_WORKER_ENABLED:true}
   # Claim packs for claims where the claimant said a gen app would follow are held for this long after issue.
   claim-pack-gen-app-expected-hold: ${CLAIM_PACK_GEN_APP_EXPECTED_HOLD:24h}
   blank-forms:
