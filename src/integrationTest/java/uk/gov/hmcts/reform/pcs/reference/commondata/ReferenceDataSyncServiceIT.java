@@ -5,13 +5,11 @@ import feign.Request;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.reference.api.CommonDataApi;
 import uk.gov.hmcts.reform.pcs.reference.dto.ListOfValues;
 import uk.gov.hmcts.reform.pcs.reference.dto.ListOfValuesResponse;
@@ -34,9 +32,7 @@ import static org.mockito.Mockito.when;
  * Runs the sync against the real schema to cover the upsert and deactivation SQL. Uses
  * claim_type, which Flyway creates empty, with every other category answering 404.
  */
-@SpringBootTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@ActiveProfiles("integration")
+@PcsCcdEventTest
 class ReferenceDataSyncServiceIT extends AbstractPostgresContainerIT {
 
     private static final ReferenceDataSource SOURCE = ReferenceDataSource.CLAIM_TYPE;

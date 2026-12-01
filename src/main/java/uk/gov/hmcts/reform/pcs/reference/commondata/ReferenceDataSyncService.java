@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Copies each CRD list of values into its reference-data table. Postgres does the comparison:
@@ -59,6 +60,11 @@ public class ReferenceDataSyncService {
     // table names in ReferenceDataSource. No external input ever reaches the SQL text.
     private static final Map<ReferenceDataSource, String> UPSERT_SQL = sqlPerTable(UPSERT);
     private static final Map<ReferenceDataSource, String> DEACTIVATE_MISSING_SQL = sqlPerTable(DEACTIVATE_MISSING);
+
+    // [\s ] is \s plus the non-breaking space. Possessive quantifiers, and the lookbehind that only
+    // lets the trailing match start where a whitespace run starts, keep both patterns linear.
+    private static final Pattern LEADING_WHITESPACE = Pattern.compile("^[\\s\\u00A0]++");
+    private static final Pattern TRAILING_WHITESPACE = Pattern.compile("(?<![\\s\\u00A0])[\\s\\u00A0]++$");
 
     private final CommonDataApi commonDataApi;
     private final AuthTokenGenerator authTokenGenerator;
@@ -192,7 +198,8 @@ public class ReferenceDataSyncService {
         if (value == null) {
             return null;
         }
-        String trimmed = value.replaceAll("^[\\s\\u00A0]+|[\\s\\u00A0]+$", "");
+        String trimmed = TRAILING_WHITESPACE.matcher(LEADING_WHITESPACE.matcher(value).replaceFirst(""))
+            .replaceFirst("");
         return trimmed.isEmpty() ? null : trimmed;
     }
 }
