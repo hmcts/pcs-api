@@ -77,6 +77,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType.CLAIM;
 
@@ -756,6 +757,69 @@ class PaymentServiceTest {
             assertThat(throwable).isInstanceOf(FeePaymentNotFoundException.class);
         }
 
+    }
+
+    @Nested
+    @DisplayName("Replace an unpaid service request when the fee has changed")
+    class ReplaceUnpaidServiceRequestTests {
+
+        @Test
+        void shouldPointTheExistingRowAtTheNewServiceRequest() throws Exception {
+            ObjectMapper mapper = mock(ObjectMapper.class);
+            setPrivateField(underTest, "objectMapper", mapper);
+            FeeDetails original = FeeDetails.builder()
+                .code("FEE1")
+                .description("old")
+                .feeAmount(new BigDecimal("404.00"))
+                .version(1)
+                .build();
+            FeeDetails updated = FeeDetails.builder()
+                .code("FEE1")
+                .description("new")
+                .feeAmount(new BigDecimal("455.00"))
+                .version(2)
+                .build();
+            FeesAndPayTaskData taskData = createFeesAndPayTaskData(original);
+            FeePaymentEntity feePayment = FeePaymentEntity.builder()
+                .serviceRequestReference("SR-OLD")
+                .amount(original.getFeeAmount())
+                .taskData("{\"stored\":true}")
+                .paymentStatus(PaymentStatus.NOT_PAID)
+                .build();
+            paymentsClientDependencies(updated);
+            when(mapper.readValue(anyString(), eq(FeesAndPayTaskData.class))).thenReturn(taskData);
+            when(mapper.writeValueAsString(any(FeesAndPayTaskData.class))).thenReturn("{\"feeAmount\":\"455.00\"}");
+            when(paymentsClient.createServiceRequest(any(), any(CreateServiceRequestDTO.class)))
+                .thenReturn(PaymentServiceResponse.builder().serviceRequestReference("SR-NEW").build());
+
+            String reference = underTest.replaceUnpaidServiceRequest(feePayment, updated);
+
+            assertThat(reference).isEqualTo("SR-NEW");
+            assertThat(feePayment.getServiceRequestReference()).isEqualTo("SR-NEW");
+            assertThat(feePayment.getAmount()).isEqualByComparingTo("455.00");
+            assertThat(feePayment.getTaskData()).isEqualTo("{\"feeAmount\":\"455.00\"}");
+            ArgumentCaptor<FeesAndPayTaskData> savedTaskData = ArgumentCaptor.forClass(FeesAndPayTaskData.class);
+            verify(mapper).writeValueAsString(savedTaskData.capture());
+            assertThat(savedTaskData.getValue().getFeeDetails().getFeeAmount()).isEqualByComparingTo("455.00");
+            verify(feePaymentRepository).save(feePayment);
+            verify(pcsCaseService, never()).retrieveClaimEntity(anyLong());
+        }
+
+        @Test
+        void shouldLeaveAPaidServiceRequestUnchanged() {
+            FeePaymentEntity feePayment = FeePaymentEntity.builder()
+                .serviceRequestReference("SR-OLD")
+                .amount(new BigDecimal("404.00"))
+                .paymentStatus(PaymentStatus.PAID)
+                .build();
+            FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
+
+            String reference = underTest.replaceUnpaidServiceRequest(feePayment, updated);
+
+            assertThat(reference).isEqualTo("SR-OLD");
+            assertThat(feePayment.getAmount()).isEqualByComparingTo("404.00");
+            verifyNoInteractions(paymentsClient);
+        }
     }
 
     private void stubPcsCaseEntity() {

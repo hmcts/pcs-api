@@ -28,6 +28,7 @@ import uk.gov.hmcts.reform.pcs.feesandpay.mapper.PaymentRequestMapper;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.CardPaymentStatusResponse;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.CreateCardPaymentRequest;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.CreateCardPaymentResponse;
+import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeesAndPayTaskData;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentStatus;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentStatusCallback;
@@ -102,6 +103,37 @@ public class PaymentService {
     @Transactional
     public PaymentServiceResponse createServiceRequest(FeesAndPayTaskData feesAndPayTaskData) {
         log.info("Building payload for caseReference: {}", feesAndPayTaskData);
+        PaymentServiceResponse paymentServiceResponse = requestServiceRequest(feesAndPayTaskData);
+        long caseReference = feesAndPayTaskData.getCaseReference();
+        ClaimEntity claimEntity = pcsCaseService.retrieveClaimEntity(caseReference);
+        log.info("Response received for caseReference: {} - Response : {}", caseReference, paymentServiceResponse);
+        saveNewFeePayment(writeAsString(feesAndPayTaskData), feesAndPayTaskData, claimEntity,
+                          paymentServiceResponse.getServiceRequestReference());
+        return paymentServiceResponse;
+    }
+
+    /**
+     * Raises a new service request for an unpaid fee and points the existing row at it.
+     * A paid or partially paid row is left unchanged.
+     */
+    @Transactional
+    public String replaceUnpaidServiceRequest(FeePaymentEntity feePayment, FeeDetails feeDetails) {
+        if (feePayment.getPaymentStatus() == PaymentStatus.PAID
+            || feePayment.getPaymentStatus() == PaymentStatus.PARTIALLY_PAID) {
+            return feePayment.getServiceRequestReference();
+        }
+        FeesAndPayTaskData updated = readTaskData(feePayment.getTaskData()).toBuilder()
+            .feeDetails(feeDetails)
+            .build();
+        PaymentServiceResponse paymentServiceResponse = requestServiceRequest(updated);
+        feePayment.setServiceRequestReference(paymentServiceResponse.getServiceRequestReference());
+        feePayment.setAmount(feeDetails.getFeeAmount());
+        feePayment.setTaskData(writeAsString(updated));
+        feePaymentRepository.save(feePayment);
+        return paymentServiceResponse.getServiceRequestReference();
+    }
+
+    private PaymentServiceResponse requestServiceRequest(FeesAndPayTaskData feesAndPayTaskData) {
         FeeDto feeDto = paymentRequestMapper.toFeeDto(feesAndPayTaskData.getFeeDetails(),
                                                       feesAndPayTaskData.getVolume());
         CasePaymentRequestDto casePaymentRequest = paymentRequestMapper.toCasePaymentRequest(
@@ -116,16 +148,9 @@ public class PaymentService {
             .fees(new FeeDto[]{feeDto})
             .hmctsOrgId(hmctsOrgId)
             .build();
-        String feesAndPayTaskDataAsString = writeAsString(feesAndPayTaskData);
         log.info("Calling ServiceCreateRequest with callback url: {} using hmctsOrgId: {} for caseReference: {}",
                  callbackUrl, hmctsOrgId, caseReference);
-        PaymentServiceResponse paymentServiceResponse = paymentsClient.createServiceRequest(
-            systemUpdateUserTokenProvider.getAuthToken(), requestDto);
-        ClaimEntity claimEntity = pcsCaseService.retrieveClaimEntity(caseReference);
-        log.info("Response received for caseReference: {} - Response : {}", caseReference, paymentServiceResponse);
-        saveNewFeePayment(feesAndPayTaskDataAsString, feesAndPayTaskData, claimEntity,
-                          paymentServiceResponse.getServiceRequestReference());
-        return paymentServiceResponse;
+        return paymentsClient.createServiceRequest(systemUpdateUserTokenProvider.getAuthToken(), requestDto);
     }
 
     public CreateCardPaymentResponse createPaymentRequest(String serviceRequestReference,
@@ -218,6 +243,14 @@ public class PaymentService {
             return objectMapper.writeValueAsString(feesAndPayTaskData);
         } catch (IOException e) {
             throw new PaymentException("Unable to write to json the FeesAndPayTaskData", e);
+        }
+    }
+
+    private FeesAndPayTaskData readTaskData(String taskData) {
+        try {
+            return objectMapper.readValue(taskData, FeesAndPayTaskData.class);
+        } catch (IOException e) {
+            throw new PaymentException("Unable to read the FeesAndPayTaskData", e);
         }
     }
 
