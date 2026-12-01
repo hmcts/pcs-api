@@ -646,7 +646,6 @@ test.describe('[Enforcement - Warrant of Possession]', async () => {
     await performAction('selectPayClaimFee', {
       link: payClaimFeeWarrant.payYourApplicationFeeLink
     });
-    await performAction('clickButton', checkYourAnswersEnforcement.submitApplication);
     await performAction('payEnforcementFee', {
       headerName: confirm.mainHeader,
       applicationType: enforcementApplication.warrantOfPossessionRadioOption,
