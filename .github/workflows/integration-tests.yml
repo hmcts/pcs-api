@@ -1,6 +1,7 @@
 name: Integration tests
 
-# The integration and cftlibTest suites and the Sonar analysis run here, not in Jenkins.
+# The integration and cftlibTest suites and the Sonar analysis run here, not in Jenkins. On PRs
+# Jenkins skips check too, so this is where PRs get their unit tests and checkstyle.
 # The job keeps the name "Integration tests" because the master ruleset requires that check.
 
 on:
@@ -40,8 +41,12 @@ jobs:
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
 
-      - name: Unit and integration tests
-        run: ./gradlew --no-daemon test integration
+      # check runs the unit tests, the CCD definition tests and checkstyle. The flag keeps the
+      # integration and cftlib suites out of it: integration runs alongside, cftlib in its own job.
+      - name: Checks, unit and integration tests
+        env:
+          INTEGRATION_TESTS_ENABLED: 'false'
+        run: ./gradlew --no-daemon check integration
 
       # GitHub withholds secrets from fork PRs, so they get the tests without the scan.
       - name: Sonar scan
@@ -61,10 +66,9 @@ jobs:
         with:
           name: integration-test-results
           path: |
-            build/test-results/test/**
-            build/test-results/integration/**
-            build/reports/tests/test/**
-            build/reports/tests/integration/**
+            build/test-results/**
+            build/reports/tests/**
+            build/reports/checkstyle/**
           if-no-files-found: ignore
           retention-days: 7
 
