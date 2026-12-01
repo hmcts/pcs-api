@@ -38,7 +38,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.State.PENDING_ENFORCEMENT_ISSUE
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.PREPARE_FOR_HEARING_CONDUCT_HEARING;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.decideEnforcement;
 import static uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter.COMMA_DELIMITER;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1B;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.BAILIFF_MANAGEMENT;
 
 @Component
 @RequiredArgsConstructor
@@ -57,7 +57,7 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
             // TODO: Review states as part of HDPI-10102
             .forStates(CASE_PROGRESSION, PREPARE_FOR_HEARING_CONDUCT_HEARING, PENDING_ENFORCEMENT_ISSUED)
             .name("Decide enforcement")
-            .showCondition(ShowConditions.featureFlagsEnabled(RELEASE_1B))
+            .showCondition(ShowConditions.featureFlagsEnabled(BAILIFF_MANAGEMENT))
             .grant(Permission.CRU, CASEWORKER_ROLES)
             .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
             .endButtonLabel("Submit")

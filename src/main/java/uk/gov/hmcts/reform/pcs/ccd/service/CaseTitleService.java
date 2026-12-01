@@ -48,7 +48,7 @@ public class CaseTitleService {
     public String buildCaseTitle(PCSCase pcsCase, long caseReference) {
 
         if (isCurrentUserInternal(caseReference)
-            && featureToggleService.isEnabled(FeatureFlag.BAILIFF_MANAGEMENT_ENABLED)) {
+            && featureToggleService.isEnabled(FeatureFlag.BAILIFF_MANAGEMENT)) {
             return buildInternalCaseTitle(pcsCase);
         } else {
             return buildDefaultCaseTitle(pcsCase);
