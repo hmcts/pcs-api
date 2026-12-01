@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @FeignClient(name = "rd-judicial", url = "${rd-judicial.api-url}")
@@ -25,6 +26,12 @@ public interface RdJudicialApi {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    record Profile(String sidamId, String title, String fullName) {
+    record Profile(String sidamId, String title, String fullName, String knownAs, String surname,
+                   String activeFlag, String deletedFlag, List<Appointment> appointments) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    record Appointment(String appointment, String isPrincipalAppointment, LocalDate startDate, LocalDate endDate) {
     }
 }

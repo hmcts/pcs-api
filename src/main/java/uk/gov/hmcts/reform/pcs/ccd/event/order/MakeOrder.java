@@ -155,9 +155,7 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
         return ExternalStartResponse.started(new OrderStart(workingOrder, orderCaseContext.of(pcsCase),
             hearing == null ? null : started.getFirst(), started.subList(others, started.size()),
             task == null ? null : task.getId(),
-            judicialProfiles.findByIdamId(judge)
-                .map(profile -> OrderStart.judge(profile.title(), profile.fullName()))
-                .orElse(OrderStart.JUDGE_PLACEHOLDER),
+            judicialProfiles.orderJudgeName(judge).orElse(OrderStart.JUDGE_PLACEHOLDER),
             OrderStart.bankHolidays(bankHolidays)));
     }
 

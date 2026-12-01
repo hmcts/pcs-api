@@ -35,15 +35,9 @@ public record OrderStart(Order order, CaseContext caseContext, Hearing hearing, 
 
     public static final String JUDGE_PLACEHOLDER = "[judge’s name and title]";
 
-    /** The judge's title and name as published in Judicial Reference Data. */
-    public static String judge(String title, String name) {
-        return title == null || title.isBlank() || name == null || name.isBlank()
-            ? JUDGE_PLACEHOLDER : title.strip() + " " + name.strip();
-    }
-
     /** The display name used when reviewing an existing order. */
     public static String judge(String name) {
-        return judge("District Judge", name);
+        return name == null || name.isBlank() ? JUDGE_PLACEHOLDER : "District Judge " + name;
     }
 
     /** England and Wales's bank holidays, as the frontend moves a date off them. */

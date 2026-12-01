@@ -23,25 +23,25 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.OrderEventIT;
-import uk.gov.hmcts.reform.pcs.reference.api.RdJudicialApi;
-import uk.gov.hmcts.reform.pcs.reference.api.RdJudicialApi.Profile;
-import uk.gov.hmcts.reform.pcs.reference.api.RdJudicialApi.ProfileRequest;
 import uk.gov.hmcts.reform.pcs.security.IdamTokenProvider;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.Action.SAVE_DRAFT;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.Action.SUBMIT_FOR_REVIEW;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState.SUBMITTED_FOR_REVIEW;
@@ -58,12 +58,12 @@ import static uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry.ENG
 @DisplayName("Make an order")
 class MakeOrderIT extends OrderEventIT {
 
+    private static final String JRD_USERS = "/refdata/judicial/users";
+
     @Autowired
     private CcdEventTestSupport<PCSCase, State> events;
     @Autowired
     private IssuedCases cases;
-    @Autowired
-    private RdJudicialApi judicialApi;
     @Autowired
     @Qualifier("systemUpdateUserTokenProvider")
     private IdamTokenProvider systemUserTokenProvider;
@@ -125,18 +125,43 @@ class MakeOrderIT extends OrderEventIT {
     @Test
     @DisplayName("uses each judge's own reference data and reuses it on later starts")
     void usesCachedJudicialProfiles() {
-        var firstRequest = new ProfileRequest(List.of(firstJudge.uid()));
-        var secondRequest = new ProfileRequest(List.of(secondJudge.uid()));
-        when(judicialApi.getProfiles(eq(firstRequest), anyString(), eq("Bearer judicial-test-token")))
-            .thenReturn(List.of(new Profile(firstJudge.uid(), "Her Honour Judge", "First Reference Name")));
-        when(judicialApi.getProfiles(eq(secondRequest), anyString(), eq("Bearer judicial-test-token")))
-            .thenReturn(List.of(new Profile(secondJudge.uid(), "Recorder", "Second Reference Name")));
+        stubJudicialProfile(firstJudge, "Mr", "Deputy District Judge", "Preferred");
+        stubJudicialProfile(secondJudge, "His Honour Judge", "Circuit Judge (sitting in retirement)", "Second");
 
-        assertThat(asFirstJudge.start().judge()).isEqualTo("Her Honour Judge First Reference Name");
-        assertThat(asSecondJudge.start().judge()).isEqualTo("Recorder Second Reference Name");
-        assertThat(asFirstJudge.start().judge()).isEqualTo("Her Honour Judge First Reference Name");
+        assertThat(asFirstJudge.start().judge()).isEqualTo("Deputy District Judge Preferred Judge");
+        assertThat(asSecondJudge.start().judge()).isEqualTo("His Honour Judge Second Judge");
+        assertThat(asFirstJudge.start().judge()).isEqualTo("Deputy District Judge Preferred Judge");
 
-        verify(judicialApi).getProfiles(eq(firstRequest), anyString(), eq("Bearer judicial-test-token"));
+        JUDICIAL_REFERENCE_DATA.verify(1, postRequestedFor(urlEqualTo(JRD_USERS))
+            .withRequestBody(equalToJson(judicialRequest(firstJudge))));
+    }
+
+    private static void stubJudicialProfile(Actor judge, String title, String appointment, String knownAs) {
+        JUDICIAL_REFERENCE_DATA.stubFor(post(JRD_USERS)
+            .withHeader("Authorization", equalTo("Bearer judicial-test-token"))
+            .withHeader("Accept", equalTo("application/vnd.jrd.api+json;Version=2.0"))
+            .withRequestBody(equalToJson(judicialRequest(judge)))
+            .willReturn(okJson("""
+                [{
+                  "sidam_id": "%s",
+                  "title": "%s",
+                  "known_as": "%s",
+                  "surname": "Judge",
+                  "full_name": "Mr Full Name",
+                  "active_flag": "true",
+                  "deleted_flag": "null",
+                  "appointments": [
+                    {"appointment": "Retired title", "is_principal_appointment": "true", "end_date": "2001-01-01"},
+                    {"appointment": "Other title", "is_principal_appointment": "false"},
+                    {"appointment": "%s", "is_principal_appointment": "true", "start_date": "2001-01-01"}
+                  ]
+                }]
+                """.formatted(judge.uid(), title, knownAs, appointment))
+                .withHeader("Content-Type", "application/vnd.jrd.api+json;Version=2.0")));
+    }
+
+    private static String judicialRequest(Actor judge) {
+        return "{\"sidam_ids\":[\"%s\"]}".formatted(judge.uid());
     }
 
     @Test
