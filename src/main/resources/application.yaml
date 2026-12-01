@@ -49,12 +49,6 @@ spring:
   application:
     name: pcs api
   cloud:
-    openfeign:
-      client:
-        config:
-          rd-judicial:
-            connectTimeout: 1000
-            readTimeout: 2000
     loadbalancer:
       enabled: false
   datasource:
