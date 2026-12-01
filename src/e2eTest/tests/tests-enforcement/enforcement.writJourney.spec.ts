@@ -13,10 +13,9 @@ import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { checkYourAnswersEnforcement } from '@data/page-data-figma/page-data-enforcement-figma/checkYourAnswersEnforcement.page.data';
 import { payTheClaimFeeConfirm } from '@data/page-data-figma/page-data-enforcement-figma/payTheClaimFeeConfirm.page.data';
 import {
-  changeNameAddress,
+  changeNameAddress, checkYourAnswersEnforcement,
   confirmHCEOfficer,
   defendantInBreathingSpace,
   enforcementApplication,
@@ -291,7 +290,7 @@ test.describe('[Enforcement - Writ of Possession]', async () => {
       question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
       option: nameAndAddressForEviction.yesRadioOption,
       defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-      nextPage: defendantInBreathingSpace.mainHeader,       
+      nextPage: defendantInBreathingSpace.mainHeader,
       journey: enforcementApplication.writOfPossessionRadioOption
     });
     await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
@@ -322,7 +321,7 @@ test.describe('[Enforcement - Writ of Possession]', async () => {
       iBelieveCheckBox: sotWrit.clarificationLabelThreeList,
       continueButton: sotWrit.continueButton,
     });
-    await performAction('clickButton', checkYourAnswers.saveAndContinueButton);
+    await performAction('clickButton', checkYourAnswersEnforcement.submitApplication);
     await performAction('payEnforcementFee', {
       headerName: confirm.mainHeader,
       applicationType: enforcementApplication.writOfPossessionRadioOption,

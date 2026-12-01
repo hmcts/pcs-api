@@ -36,13 +36,16 @@ import {
   confirmDefendantsDOB,
   knownDefendantsDOBInformation,
   suspendedOrder,
-  statementOfTruth, defendantInBreathingSpace, missedPayments,
-  cannotApplyForWarrantInfo
+  statementOfTruth,
+  defendantInBreathingSpace,
+  missedPayments,
+  cannotApplyForWarrantInfo,
+  checkYourAnswersEnforcement
 } from '@data/index.selector.enforcement';
 import { confirm } from '@data/page-data-figma/page-data-enforcement-figma/confirm.page.data';
 import { serviceRequest } from '@data/page-data';
 
-import {payTheClaimFeeConfirm, checkYourAnswersEnforcement
+import {payTheClaimFeeConfirm,
 } from '@data/page-data-figma/page-data-enforcement-figma';
 
 let sotWarrant: ReturnType<typeof statementOfTruth>;
@@ -639,7 +642,7 @@ test.describe('[Enforcement - Warrant of Possession]', async () => {
     await performAction('selectPayClaimFee', {
       link: payClaimFeeWarrant.payYourApplicationFeeLink
     });
-    await performAction('clickButton', checkYourAnswers.saveAndContinueButton);
+    await performAction('clickButton', checkYourAnswersEnforcement.submitApplication);
     await performAction('payEnforcementFee', {
       headerName: confirm.mainHeader,
       applicationType: enforcementApplication.warrantOfPossessionRadioOption,
