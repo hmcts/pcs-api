@@ -15,15 +15,17 @@ import {
 import {
   CaseManagementCommonUtils
 } from "@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action";
+import { BAILIFF_MANAGEMENT_ENABLED } from '@utils/actions/custom-actions/launchDarkly.action';
 
 test.use({ storageState: undefined })
 
 let confirmDecision: ReturnType<typeof confirmEnforcementDecision>;
 
-test.beforeEach(async ({ page, context }, testInfo) => {
+test.beforeEach(async ({ page, context }) => {  
   await context.clearCookies();
   initializeExecutor(page);
   initializeCMExecutor(page);
+  await performAction('skipTestIfFlagOff', BAILIFF_MANAGEMENT_ENABLED)
   allPartyDetails.length = 0;
   await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
   await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayloadCaseFileView() });

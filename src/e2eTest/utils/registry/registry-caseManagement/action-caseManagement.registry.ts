@@ -1,6 +1,7 @@
 import { LoginAction, NavigateToUrlAction, CreateCaseAPIAction, CreateCaseAction } from "@utils/actions/custom-actions";
 import { CaseManagementAction } from "@utils/actions/custom-actions/custom-actions-caseManagement";
 import { ErrorValidationAction } from "@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementErrorValidation.action";
+import { LaunchDarklyAction } from "@utils/actions/custom-actions/launchDarkly.action";
 import { LinkSolicitorAPIAction } from "@utils/actions/custom-actions/linkSolicitorAPI.action";
 import { CheckAction, ClickButtonAction, ClickRadioButtonAction, ClickTabAction, InputDateAction, InputTextAction, SelectAction, UploadFileAction } from "@utils/actions/element-actions";
 import { ClickLinkAction } from "@utils/actions/element-actions/clickLink.action";
@@ -121,6 +122,7 @@ export class ActionCMRegistry {
     ['decideEnforcementDecision', new CaseManagementAction()],
     ['confirmEnforcementDecision', new CaseManagementAction()],
     ['errorValidationDecideEnforcementPage', new ErrorValidationAction()],
+    ['skipTestIfFlagOff', new LaunchDarklyAction()],
       ]);
 
   static getAction(actionName: string): IAction {
