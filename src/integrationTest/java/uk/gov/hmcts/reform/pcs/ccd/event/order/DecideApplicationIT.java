@@ -100,7 +100,7 @@ class DecideApplicationIT extends OrderEventIT {
         });
         genAppId = jdbcTemplate.queryForObject("SELECT ga.id FROM general_application ga JOIN pcs_case pc "
             + "ON pc.id = ga.case_id WHERE pc.case_reference = ?", UUID.class, caseReference);
-        judge = events.registerActor("A", "Judge", "caseworker-pcs");
+        judge = events.registerActor("A", "Judge", "caseworker-pcs", "judiciary");
         caseworker = events.registerActor("A", "Caseworker", "caseworker-pcs");
     }
 
@@ -134,7 +134,10 @@ class DecideApplicationIT extends OrderEventIT {
         Application application = start.caseContext().applications().getFirst();
         assertThat(application.id()).isEqualTo(genAppId);
         assertThat(application.type()).isEqualTo("Adjourn the hearing");
-        assertThat(application.applicant()).isEqualTo(IssuedCases.DEFENDANT + " (Defendant 1)");
+        // The applicant is one of the claim's parties, by id, whose role and rank the parties lists give.
+        assertThat(application.applicantPartyId().toString())
+            .isEqualTo(start.caseContext().defendants().getFirst().id());
+        assertThat(application.applicant()).isEqualTo(IssuedCases.DEFENDANT);
         assertThat(application.within14Days()).isEqualTo(VerticalYesNo.YES);
         assertThat(application.whatOrderWanted()).isEqualTo(WHAT_ORDER_WANTED);
         assertThat(application.draftOrderWording()).isEqualTo(DRAFT_ORDER_WORDING);
@@ -151,7 +154,7 @@ class DecideApplicationIT extends OrderEventIT {
     @DisplayName("refuses issuing a second order deciding the application, and offers it no more once one decides "
         + "it, though listing it for a hearing leaves it to decide")
     void refusesAnotherOrderOnADecidedApplication() {
-        Actor otherJudge = events.registerActor("Another", "Judge", "caseworker-pcs");
+        Actor otherJudge = events.registerActor("Another", "Judge", "caseworker-pcs", "judiciary");
         var asOtherJudge = events.external(caseReference, MAKE_ORDER).as(otherJudge)
             .withClientContext(Map.of("genAppId", genAppId.toString()));
         // The other judge sends theirs for review alongside the first judge's.
@@ -317,7 +320,7 @@ class DecideApplicationIT extends OrderEventIT {
         assertThat(asJudge.submitExpectingRejection(decision(SUBMIT_FOR_REVIEW, reopened.order(), "freeform", null))
             .errors()).containsExactly("Application GA1 is no longer open. " + MakeOrder.RELOAD_TO_DECIDE);
 
-        Actor otherJudge = events.registerActor("Other", "Judge", "caseworker-pcs");
+        Actor otherJudge = events.registerActor("Other", "Judge", "caseworker-pcs", "judiciary");
         assertThat(events.external(caseReference, MAKE_ORDER).as(otherJudge)
             .withClientContext(Map.of("genAppId", genAppId.toString())).startExpectingRejection())
             .containsExactly(MakeOrder.NOT_OPEN);

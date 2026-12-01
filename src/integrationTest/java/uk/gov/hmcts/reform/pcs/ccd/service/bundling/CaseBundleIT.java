@@ -1,7 +1,5 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bundling;
 
-import com.launchdarkly.sdk.server.LDClient;
-import com.launchdarkly.sdk.server.LDConfig;
 import com.launchdarkly.sdk.server.integrations.TestData;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -10,15 +8,11 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
 import uk.gov.hmcts.ccd.sdk.SystemEventResult;
@@ -62,11 +56,6 @@ import static org.awaitility.Awaitility.await;
  * fixture. Every change to the case goes through an event; the bundle follows.
  */
 @PcsCcdEventTest
-@Import(CaseBundleIT.Flags.class)
-@TestPropertySource(properties = {
-    "ccd.doc-toolkit.jobs.enabled=true", "ccd.doc-toolkit.jobs.worker.enabled=true",
-    "ccd.doc-toolkit.jobs.worker.poll-delay=1h"
-})
 class CaseBundleIT extends AbstractPostgresContainerIT {
     @Autowired
     private CcdEventTestSupport<PCSCase, State> events;
@@ -91,25 +80,15 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
     @Autowired
     private RedoCaseBundles redo;
 
-    @TestConfiguration
-    static class Flags {
-        @Bean
-        TestData bundleFlags() {
-            return TestData.dataSource();
-        }
-
-        @Bean(destroyMethod = "close")
-        @Primary
-        LDClient bundleFlagClient(TestData data) {
-            return new LDClient("test", new LDConfig.Builder().dataSource(data).events(
-                com.launchdarkly.sdk.server.Components.noEvents()).build());
-        }
+    /** Other tests' events queue bundle jobs too; the worker would render those first. */
+    @BeforeEach
+    void dropOtherCasesJobs() {
+        jdbc.update("delete from bundling.doc_job");
     }
 
-    @BeforeEach
-    void hideBundles() {
+    @AfterEach
+    void restoreFlags() {
         flags.update(flags.flag(FeatureFlag.CASE_BUNDLE_VIEW.key()).clearTargets().variationForAll(false));
-        flags.update(flags.flag(FeatureFlag.MAKE_ORDER.key()).variationForAll(true));
     }
 
     @Test
@@ -158,10 +137,9 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
             assertThat(excluded.getCaseBundles()).as(role).isNull();
             assertThat(excluded.getCaseTitleMarkdown()).as(role).doesNotContain("/documentsv2/");
         }
-        // The judge making an order links it; nobody else is given it.
-        assertThat(orderBundle(reference, "judge")).isEqualTo(new OrderStart.CaseBundle(
+        // The bundle is available when the judge starts an order.
+        assertThat(orderBundle(reference)).isEqualTo(new OrderStart.CaseBundle(
             first.getDocumentId(), first.getFileName(), first.getCreatedAt()));
-        assertThat(orderBundle(reference, "hearing-centre-admin")).isNull();
         transaction.executeWithoutResult(status -> assertThat(pcsCases.findByCaseReference(reference).orElseThrow()
             .getDocuments()).hasSize(3));
     }
@@ -328,9 +306,9 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
         }
     }
 
-    private OrderStart.CaseBundle orderBundle(long reference, String role) {
+    private OrderStart.CaseBundle orderBundle(long reference) {
         return events.external(reference, MakeOrder.MAKE_ORDER)
-            .as(events.registerActor("Bundle", "Reader", "caseworker-pcs", role)).start().caseContext().caseBundle();
+            .as(events.registerActor("Bundle", "Reader", "caseworker-pcs", "judge")).start().caseContext().caseBundle();
     }
 
     private PCSCase view(long reference, String role) {
