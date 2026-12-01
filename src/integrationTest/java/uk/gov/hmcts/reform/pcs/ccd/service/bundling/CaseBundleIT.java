@@ -80,10 +80,10 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
     @Autowired
     private RedoCaseBundles redo;
 
+    /** Other tests' events queue bundle jobs too; the worker would render those first. */
     @BeforeEach
-    void hideBundles() {
-        flags.update(flags.flag(FeatureFlag.CASE_BUNDLE_VIEW.key()).clearTargets().variationForAll(false));
-        flags.update(flags.flag(FeatureFlag.MAKE_ORDER.key()).variationForAll(true));
+    void dropOtherCasesJobs() {
+        jdbc.update("delete from bundling.doc_job");
     }
 
     @AfterEach

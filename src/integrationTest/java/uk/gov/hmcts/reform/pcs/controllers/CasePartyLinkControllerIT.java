@@ -39,7 +39,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import java.util.ArrayList;
 import uk.gov.hmcts.reform.pcs.model.ValidateAccessCodeRequest;
 import uk.gov.hmcts.reform.pcs.service.PartyAccessCodeHashingService;
-import uk.gov.hmcts.reform.pcs.util.IdamHelper;
 
 import java.util.List;
 import java.util.UUID;
@@ -65,7 +64,6 @@ class CasePartyLinkControllerIT extends AbstractPostgresContainerIT {
     private static final String AUTH_HEADER = "Bearer test-token";
     private static final String SERVICE_AUTH_HEADER = "ServiceAuthToken";
     private static final String SERVICE_AUTHORIZATION = "ServiceAuthorization";
-    private static final String SYSTEM_USER_ID_TOKEN = "system-user-id-token";
     private static final String USER_ID = "123e4567-e89b-12d3-a456-426614174001";
 
     @Autowired
@@ -83,8 +81,6 @@ class CasePartyLinkControllerIT extends AbstractPostgresContainerIT {
     @Autowired
     private PartyAccessCodeRepository partyAccessCodeRepository;
 
-    @Autowired
-    private IdamHelper idamHelper;
 
     @Autowired
     private CcdEventTestSupport<PCSCase, State> events;

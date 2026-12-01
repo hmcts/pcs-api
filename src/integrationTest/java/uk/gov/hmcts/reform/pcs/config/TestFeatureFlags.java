@@ -20,7 +20,6 @@ public class TestFeatureFlags {
     TestData testFlagData() {
         TestData data = TestData.dataSource();
         data.update(data.flag(FeatureFlag.MAKE_ORDER.key()).variationForAll(true));
-        data.update(data.flag("caseworker-wa-enabled").variationForAll(true));
         return data;
     }
 

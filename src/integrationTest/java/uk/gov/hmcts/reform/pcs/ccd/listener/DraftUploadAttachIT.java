@@ -1,14 +1,12 @@
 package uk.gov.hmcts.reform.pcs.ccd.listener;
 
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import uk.gov.hmcts.reform.ccd.document.am.feign.CaseDocumentClientApi;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DraftCaseDataRepository;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
@@ -18,8 +16,6 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.respondPossessionClaim;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
 
@@ -35,16 +31,6 @@ class DraftUploadAttachIT extends AbstractPostgresContainerIT {
     private JdbcTemplate jdbc;
     @Autowired
     private PlatformTransactionManager transactionManager;
-
-    @Autowired
-    private CaseDocumentClientApi caseDocumentClientApi;
-
-    // A failing attach stays queued, so the assertions cannot race it.
-    @BeforeEach
-    void failEveryAttach() {
-        doThrow(new IllegalStateException("CDAM is not available"))
-            .when(caseDocumentClientApi).patchDocument(any(), any(), any());
-    }
 
     @AfterEach
     void cleanUp() {

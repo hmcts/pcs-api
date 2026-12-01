@@ -10,7 +10,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import uk.gov.hmcts.ccd.sdk.testing.EnableCcdEventTesting;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.ccd.client.CaseAssignmentApi;
-import uk.gov.hmcts.reform.ccd.document.am.feign.CaseDocumentClientApi;
 import uk.gov.hmcts.reform.idam.client.IdamClient;
 import uk.gov.hmcts.reform.pcs.camunda.CamundaService;
 import uk.gov.hmcts.reform.pcs.camunda.TaskManagementApi;
@@ -70,7 +69,6 @@ import java.lang.annotation.Target;
     AccessCodeFormDocumentGenerator.class,
     AuthTokenGenerator.class,
     CaseAssignmentApi.class,
-    CaseDocumentClientApi.class,
     ClaimActivityLogService.class,
     DefendantResponseRepository.class,
     DocumentImportService.class,

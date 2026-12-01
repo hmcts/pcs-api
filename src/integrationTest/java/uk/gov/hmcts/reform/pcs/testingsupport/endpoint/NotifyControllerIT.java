@@ -19,7 +19,6 @@ import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.notify.model.EmailNotificationRequest;
 import uk.gov.hmcts.reform.pcs.notify.model.EmailNotificationResponse;
 import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
-import uk.gov.hmcts.reform.pcs.util.IdamHelper;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -43,14 +42,11 @@ class NotifyControllerIT extends AbstractPostgresContainerIT {
     private static final String SCHEDULED_STATUS = "SCHEDULED";
     private static final String AUTH_HEADER = "Bearer token";
     private static final String SERVICE_AUTH_HEADER = "ServiceAuthToken";
-    private static final String SYSTEM_USER_ID_TOKEN = "system-user-id-token";
     private static final String SERVICE_AUTHORIZATION = "ServiceAuthorization";
 
     private final MockMvc mockMvc;
     private final ObjectMapper objectMapper;
 
-    @Autowired
-    private IdamHelper idamHelper;
 
     @Autowired
     private NotificationService notificationService;
@@ -101,7 +97,7 @@ class NotifyControllerIT extends AbstractPostgresContainerIT {
             defendantResponse.setPcsCase(pcsCase);
             defendantResponse.setPaymentAgreement(paymentAgreement);
 
-            Integer defendantResponseId = 1;
+            Integer defendantResponseId = Integer.MAX_VALUE;
             doReturn(Optional.of(defendantResponse)).when(defendantResponseRepository).findById(defendantResponseId);
 
             EmailNotificationResponse response = new EmailNotificationResponse();
@@ -131,7 +127,7 @@ class NotifyControllerIT extends AbstractPostgresContainerIT {
         @Test
         @DisplayName("Should return 404 when defendant response not found")
         void shouldReturn404WhenDefendantResponseNotFound() throws Exception {
-            Integer defendantResponseId = 1;
+            Integer defendantResponseId = Integer.MAX_VALUE;
 
             mockMvc.perform(post("/testing-support/send-defendant-response-emails")
                                 .param("defendantResponseId", defendantResponseId.toString())

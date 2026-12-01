@@ -34,7 +34,6 @@ import uk.gov.hmcts.reform.pcs.idam.IdamUserInfoApi;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
-import uk.gov.hmcts.reform.pcs.util.IdamHelper;
 
 import java.time.LocalDateTime;
 import java.util.stream.Stream;
@@ -64,7 +63,6 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
     private static final String AUTH_HEADER = "Bearer token";
     private static final String SERVICE_AUTH_HEADER = "ServiceAuthToken";
     private static final String SERVICE_AUTHORIZATION = "ServiceAuthorization";
-    private static final String SYSTEM_USER_ID_TOKEN = "system-user-id-token";
     private static final String USER_ID = "123e4567-e89b-12d3-a456-426614174001";
 
     private static final long CASE_REFERENCE = 1234567890123456L;
@@ -74,8 +72,6 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
 
     @Autowired
     private MockMvc mockMvc;
-    @Autowired
-    private IdamHelper idamHelper;
     @Autowired
     private PcsCaseRepository pcsCaseRepository;
     @Autowired
