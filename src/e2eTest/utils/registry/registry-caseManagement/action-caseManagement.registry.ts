@@ -119,6 +119,8 @@ export class ActionCMRegistry {
     ['submitCheckYourAnswers', new CaseManagementAction()],
     ['clickPreviousAndValidateAnswersRetained', new CaseManagementAction()],
     ['cancelCheckYourAnswersAndValidate', new CaseManagementAction()],
+    ['makeAnOrderRecitalSection', new CaseManagementAction()],
+    ['makeAnOrderApplicationsSection', new CaseManagementAction() ],
       ]);
 
   static getAction(actionName: string): IAction {

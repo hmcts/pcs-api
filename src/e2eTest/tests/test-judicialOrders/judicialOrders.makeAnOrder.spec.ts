@@ -1,27 +1,52 @@
-import { createCaseApiData, submitCaseApiData } from '@data/api-data';
-import {initializeExecutor, performValidation} from '@utils/controller';
+import { createCaseApiData, makeAnApplicationApiData, submitCaseApiData } from '@data/api-data';
+import { initializeExecutor, performValidation } from '@utils/controller';
 import test from '@playwright/test';
-import { caseInfo } from '@utils/actions/custom-actions';
+import { caseInfo, defendantUserDetails } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import {caseSummary, user} from '@data/page-data';
+import { caseSummary, user } from '@data/page-data';
 import { initializeCMExecutor, performAction } from '@utils/controller-caseManagement';
 import {
   CaseManagementCommonUtils
 } from "@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action";
-import {makeAnOrder} from "@data/page-data-figma/page-data-judicialOrders-figma";
+import { makeAnOrder } from "@data/page-data-figma/page-data-judicialOrders-figma";
+import { midEventLRRespondPossessionClaimApiData } from '@data/api-data/respondPossessionClaimMidEventLR.api.data';
 
 
 test.use({ storageState: undefined })
-test.beforeEach(async ({page, context}) => {
+let submitPayload: Record<string, any>;
+let genAppPayload: (id: string, name: string) => any;
+test.beforeEach(async ({ page, context }) => {
   await context.clearCookies();
   initializeExecutor(page);
   initializeCMExecutor(page);
   await test.step(`Given the user creates a case and completes the payment via API,`, async () => {
-    await performAction('createCaseAPI', {data: createCaseApiData.createCasePayload});
-    await performAction('submitCaseAPI', {data: submitCaseApiData.submitCasePayloadDefault()});
-    await performAction('getAddressInfo', {data: createCaseApiData.createCasePayload});
+    submitPayload = submitCaseApiData.submitCasePayloadCaseFileView();
+    await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
+    await performAction('submitCaseAPI', { data: submitPayload });
+    await performAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
     await performAction('updatePaymentAPI');
+    await performAction('getCaseAPI', 'Link Solicitor');
+    await performAction('midEventRespondPossessionClaimLRAPI', { data: midEventLRRespondPossessionClaimApiData.midEventLRCounterClaimClaimPaymentPayload(), defendantID: defendantUserDetails[0].id })
+    await performAction('submitPossessionClaimResponseLRAPI', { defendantID: defendantUserDetails[0].id })
+    await performAction('updatePaymentAPI');
+    await performAction('getAllPartyDetails', {
+      defendant1NameKnown: submitPayload.defendant1.nameKnown,
+      additionalDefendants: submitPayload.addAnotherDefendant,
+      payLoad: submitPayload
+    });
+
+    genAppPayload = makeAnApplicationApiData.makeAnApplicationAdjournPayload
+
+    for (const defendant of defendantUserDetails) {
+      await performAction('makeAnApplicationAPI', {
+        data: genAppPayload(
+          defendant.id,
+          defendant.name
+        ),
+      });
+    };
   });
+
   await test.step('Given the user navigates to the Manage Cases application', async () => {
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
   });
@@ -45,29 +70,29 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
     {
       tag: ['@Judicial, @regression'],
       annotation: [
-        {type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7032`},
-        {type: 'ac', description: 'AC1 and AC2'},
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7032` },
+        { type: 'ac', description: 'AC1 and AC2' },
       ],
     },
     async () => {
       const recitalTextInput = CaseManagementCommonUtils.generateRandomString(makeAnOrder.recitalParagraphHiddenTextInput);
       const submitPayload = submitCaseApiData.submitCasePayloadCaseDetails();
       await test.step(`Given the user selects the "Make an Order" event from the event dropdown`, async () => {
-        await performAction('selectAnEvent', {eventType: caseSummary.makeAnOrder});
-        await  performValidation('mainHeader', makeAnOrder.mainHeader);
+        await performAction('selectAnEvent', { eventType: caseSummary.makeAnOrder });
+        await performValidation('mainHeader', makeAnOrder.mainHeader);
       });
 
       await test.step(`When the user provides input details and click Save and Draft button`, async () => {
         await performAction('makeAnOrderDetailsProvided', {
-          submitPayload: submitCaseApiData.submitCasePayloadCaseDetails(),
+          submitPayload: submitPayload,
           claimantRadioOption: makeAnOrder.radioOptions[0],
           defendantRadioOption: makeAnOrder.radioOptions[1],
           label: makeAnOrder.recitalParagraphHiddenTextLabel,
           recitalInput: recitalTextInput,
           question: makeAnOrder.possessionLabel,
           option: makeAnOrder.forthwithRadioOption,
-          question1:makeAnOrder.groundsLabel,
-          option1:makeAnOrder.mandatoryRadioOption,
+          question1: makeAnOrder.groundsLabel,
+          option1: makeAnOrder.mandatoryRadioOption,
           question2: makeAnOrder.additionOrderLabel,
           option2: makeAnOrder.transferToHighCourtCheckBox,
           question3: makeAnOrder.costHeader,
@@ -76,12 +101,12 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
         });
       });
       await test.step(`And the user selects the "Make an Order" event from the event dropdown`, async () => {
-        await performAction('selectAnEvent', {eventType: caseSummary.makeAnOrder});
+        await performAction('selectAnEvent', { eventType: caseSummary.makeAnOrder });
         await performValidation('mainHeader', makeAnOrder.mainHeader);
       });
 
       await test.step(`And the user verify saved draft order reloads automatically`, async () => {
-        await performAction('verifySavedDraftOrderDetails',{
+        await performAction('verifySavedDraftOrderDetails', {
           inputData: [
             {
               type: 'radio',
@@ -127,38 +152,52 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
     {
       tag: ['@Judicial, @regression'],
       annotation: [
-        {type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447`},
-        {type: 'ac', description: 'AC1 and AC2'},
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
+        { type: 'ac', description: 'AC1 and AC2' },
       ],
     },
     async () => {
       const recitalTextInput = CaseManagementCommonUtils.generateRandomString(makeAnOrder.recitalParagraphHiddenTextInput);
       await test.step(`Given the user selects the "Make an Order" event from the event dropdown`, async () => {
-        await performAction('selectAnEvent', {eventType: caseSummary.makeAnOrder});
-        await  performValidation('mainHeader', makeAnOrder.mainHeader);
+        await performAction('selectAnEvent', { eventType: caseSummary.makeAnOrder });
+        await performValidation('mainHeader', makeAnOrder.mainHeader);
       });
 
       await test.step(`When the user provides input in make an order `, async () => {
-        await performAction('makeAnOrderDetailsProvided', {
-          submitPayload: submitCaseApiData.submitCasePayloadCaseDetails(),
-          claimantRadioOption: makeAnOrder.radioOptions[0],
-          defendantRadioOption: makeAnOrder.radioOptions[1],
-          label: makeAnOrder.recitalParagraphHiddenTextLabel,
+        // await performAction('makeAnOrderDetailsProvided', {
+        //   submitPayload: submitPayload,
+        //   claimantRadioOption: makeAnOrder.radioOptions[0],
+        //   defendantRadioOption: makeAnOrder.radioOptions[1],
+        //   label: makeAnOrder.recitalParagraphHiddenTextLabel,
+        //   recitalInput: recitalTextInput,
+        //   question: makeAnOrder.possessionLabel,
+        //   option: makeAnOrder.forthwithRadioOption,
+        //   question1: makeAnOrder.groundsLabel,
+        //   option1: makeAnOrder.mandatoryRadioOption,
+        //   question2: makeAnOrder.additionOrderLabel,
+        //   option2: makeAnOrder.transferToHighCourtCheckBox,
+        //   question3: makeAnOrder.costHeader,
+        //   option3: makeAnOrder.costRadioOption[4],
+        // });
+        await performAction('makeAnOrderRecitalSection', {
+          submitPayload: submitPayload,
+          recitalCheckBox: makeAnOrder.recitalCheckBox,
+          textLabel: makeAnOrder.recitalParagraphHiddenTextLabel,
           recitalInput: recitalTextInput,
-          question: makeAnOrder.possessionLabel,
-          option: makeAnOrder.forthwithRadioOption,
-          question1:makeAnOrder.groundsLabel,
-          option1:makeAnOrder.mandatoryRadioOption,
-          question2: makeAnOrder.additionOrderLabel,
-          option2: makeAnOrder.transferToHighCourtCheckBox,
-          question3: makeAnOrder.costHeader,
-          option3: makeAnOrder.costRadioOption[4],
         });
+
+        for (const [index] of defendantUserDetails.entries()) {
+          await performAction('makeAnOrderApplicationsSection', {
+            question: `${makeAnOrder.appDecisionHiddenQuestion} GA${index + 1}?`,
+            option: makeAnOrder.decisionHiddenOptions[Math.floor(Math.random() * makeAnOrder.decisionHiddenOptions.length)],
+          });
+        }
+
       });
       await test.step(`And the user verify order preview section displays the expected numbered list in sequence`, async () => {
-         await performAction('verifyPreviewSectionNumberedList');
-        });
+        await performAction('verifyPreviewSectionNumberedList');
       });
+    });
 
 });
 
