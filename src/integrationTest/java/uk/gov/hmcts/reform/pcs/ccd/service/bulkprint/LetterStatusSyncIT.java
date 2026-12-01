@@ -97,7 +97,7 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    void bringsPendingLettersUpToDateWithSendLetter() {
+    void bringsLettersUpToDateWithSendLetter() {
         UUID printed = sendLetter(LetterStatus.UPLOADED);
         UUID aborted = sendLetter(LetterStatus.CREATED);
         UUID unavailable = sendLetter(LetterStatus.UPLOADED);
@@ -108,7 +108,7 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
             {"id": "%s", "status": "Aborted", "sent_to_print_at": null, "printed_at": null}""".formatted(aborted));
         sendLetter.stubFor(get(urlPathEqualTo("/letters/" + unavailable)).willReturn(aResponse().withStatus(503)));
 
-        letterStatusSyncService.syncPendingLetters();
+        letterStatusSyncService.syncLetters();
 
         LetterEntity printedLetter = letterRepository.findById(printed).orElseThrow();
         assertThat(printedLetter.getStatus()).isEqualTo(LetterStatus.POSTED);
@@ -124,13 +124,33 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    void leavesFinishedAndOldLettersAlone() {
+    void picksUpCorrectionsSendLetterStaffMakeToSettledLetters() {
+        UUID noReport = sendLetter(LetterStatus.NO_REPORT_ABORTED);
         UUID posted = sendLetter(LetterStatus.POSTED);
+        stubStatus(noReport, """
+            {"id": "%s", "status": "Posted", "sent_to_print_at": "2026-11-20T18:00:00.000Z",
+             "printed_at": "2026-11-27T10:00:00.000Z"}""".formatted(noReport));
+        stubStatus(posted, """
+            {"id": "%s", "status": "PostedLocally", "sent_to_print_at": "2026-11-20T18:00:00.000Z",
+             "printed_at": null}""".formatted(posted));
+
+        letterStatusSyncService.syncLetters();
+
+        LetterEntity markedPosted = letterRepository.findById(noReport).orElseThrow();
+        assertThat(markedPosted.getStatus()).isEqualTo(LetterStatus.POSTED);
+        assertThat(markedPosted.getPrintedAt()).isEqualTo(LocalDateTime.of(2026, 11, 27, 10, 0));
+        assertThat(letterRepository.findById(posted).orElseThrow().getStatus())
+            .isEqualTo(LetterStatus.POSTED_LOCALLY);
+    }
+
+    @Test
+    void leavesPostedLocallyAndOldLettersAlone() {
+        UUID posted = sendLetter(LetterStatus.POSTED_LOCALLY);
         UUID old = sendLetter(LetterStatus.UPLOADED);
         jdbcTemplate.update("UPDATE claim_activity_log SET created_at = now() - interval '200 days' "
             + "WHERE id = ?", activityIdOf(old));
 
-        letterStatusSyncService.syncPendingLetters();
+        letterStatusSyncService.syncLetters();
 
         sendLetter.verify(0, getRequestedFor(urlPathEqualTo("/letters/" + posted)));
         sendLetter.verify(0, getRequestedFor(urlPathEqualTo("/letters/" + old)));

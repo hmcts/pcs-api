@@ -18,9 +18,10 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Asks Send Letter where each pending letter has got to and records the answer on the letter. Letters
- * older than the max age are left alone: Send Letter gives up on a letter well before then, and deletes
- * PCS letters after six months.
+ * Asks Send Letter where each letter has got to and records the answer on the letter. Every status but
+ * {@code PostedLocally} is checked again, because Send Letter staff can correct it, such as marking a
+ * {@code NoReportAborted} letter {@code Posted}. Letters older than the max age are left alone: Send Letter
+ * deletes PCS letters after six months.
  */
 @Service
 @Slf4j
@@ -46,11 +47,11 @@ public class LetterStatusSyncService {
         this.maxAgeDays = maxAgeDays;
     }
 
-    public void syncPendingLetters() {
+    public void syncLetters() {
         LocalDateTime sentAfter = now().minusDays(maxAgeDays);
-        List<LetterEntity> letters =
-            letterRepository.findToSync(LetterStatus.pending(), sentAfter, PageRequest.of(0, batchSize));
-        log.info("Letter status sync starting for {} pending letters", letters.size());
+        List<LetterEntity> letters = letterRepository.findToSync(LetterStatus.changeable(),
+            LetterStatus.awaitingOutcome(), sentAfter, PageRequest.of(0, batchSize));
+        log.info("Letter status sync starting for {} letters", letters.size());
         letters.forEach(this::syncLetter);
     }
 
@@ -65,7 +66,7 @@ public class LetterStatusSyncService {
         }
     }
 
-    // A letter Send Letter cannot answer for stays pending, so the next run asks again.
+    // A letter Send Letter cannot answer for keeps its status, so the next run asks again.
     private void askSendLetter(LetterEntity letter) {
         try {
             LetterStatusResponse response =
@@ -91,7 +92,11 @@ public class LetterStatusSyncService {
         if (status == previous) {
             return;
         }
-        if (status.isFailed()) {
+        if (status == LetterStatus.NO_REPORT_ABORTED) {
+            // Send Letter gave up waiting for the printer's report; the letter may still have been printed.
+            log.error("Print outcome unconfirmed for letter {} for case {}: expected printer report missing",
+                letter.getLetterId(), letterRepository.findCaseReference(letter.getLetterId()));
+        } else if (status.isFailed()) {
             log.error("Letter {} for case {} was not printed: Send Letter status {}", letter.getLetterId(),
                 letterRepository.findCaseReference(letter.getLetterId()), status);
         } else {

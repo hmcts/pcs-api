@@ -5,32 +5,29 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Send Letter's status for a letter. A letter is pending until it reaches a final status; Send Letter can
- * still move a {@code FailedToUpload} letter on, so that one is pending too.
+ * Send Letter's status for a letter. Only {@code PostedLocally} is settled for good: Send Letter staff can mark
+ * any other letter {@code Posted} (a failed one included) and a {@code Posted} one {@code PostedLocally}, so the
+ * sync keeps checking every other status. Letters still awaiting an outcome are checked first.
  */
 public enum LetterStatus {
-    CREATED("Created", false, false),
-    UPLOADED("Uploaded", false, false),
-    FAILED_TO_UPLOAD("FailedToUpload", false, false),
-    POSTED("Posted", true, false),
-    POSTED_LOCALLY("PostedLocally", true, false),
-    ABORTED("Aborted", true, true),
-    NOT_SENT("NotSent", true, true),
-    NO_REPORT_ABORTED("NoReportAborted", true, true),
-    SKIPPED("Skipped", true, true);
+    CREATED("Created", true, false),
+    UPLOADED("Uploaded", true, false),
+    FAILED_TO_UPLOAD("FailedToUpload", true, false),
+    POSTED("Posted", false, false),
+    POSTED_LOCALLY("PostedLocally", false, false),
+    ABORTED("Aborted", false, true),
+    NOT_SENT("NotSent", false, true),
+    NO_REPORT_ABORTED("NoReportAborted", false, true),
+    SKIPPED("Skipped", false, true);
 
     private final String sendLetterName;
-    private final boolean isFinal;
+    private final boolean awaitingOutcome;
     private final boolean failed;
 
-    LetterStatus(String sendLetterName, boolean isFinal, boolean failed) {
+    LetterStatus(String sendLetterName, boolean awaitingOutcome, boolean failed) {
         this.sendLetterName = sendLetterName;
-        this.isFinal = isFinal;
+        this.awaitingOutcome = awaitingOutcome;
         this.failed = failed;
-    }
-
-    public boolean isFinal() {
-        return isFinal;
     }
 
     public boolean isFailed() {
@@ -43,7 +40,11 @@ public enum LetterStatus {
             .findFirst();
     }
 
-    public static List<LetterStatus> pending() {
-        return Arrays.stream(values()).filter(status -> !status.isFinal).toList();
+    public static List<LetterStatus> awaitingOutcome() {
+        return Arrays.stream(values()).filter(status -> status.awaitingOutcome).toList();
+    }
+
+    public static List<LetterStatus> changeable() {
+        return Arrays.stream(values()).filter(status -> status != POSTED_LOCALLY).toList();
     }
 }

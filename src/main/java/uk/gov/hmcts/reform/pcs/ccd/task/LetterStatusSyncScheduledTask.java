@@ -39,7 +39,7 @@ public class LetterStatusSyncScheduledTask {
 
     void runSync() {
         if (featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)) {
-            letterStatusSyncService.syncPendingLetters();
+            letterStatusSyncService.syncLetters();
         }
     }
 }

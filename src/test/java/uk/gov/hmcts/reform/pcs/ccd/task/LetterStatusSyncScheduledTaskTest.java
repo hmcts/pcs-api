@@ -33,7 +33,7 @@ class LetterStatusSyncScheduledTaskTest {
 
         task("FIXED_DELAY|900s").runSync();
 
-        verify(letterStatusSyncService).syncPendingLetters();
+        verify(letterStatusSyncService).syncLetters();
     }
 
     @Test
