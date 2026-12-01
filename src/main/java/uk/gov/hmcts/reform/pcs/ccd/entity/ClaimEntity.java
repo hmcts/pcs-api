@@ -74,8 +74,6 @@ public class ClaimEntity {
 
     private String claimTypeKey;
 
-    private String claimOutcomeTypeKey;
-
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     private VerticalYesNo againstTrespassers;

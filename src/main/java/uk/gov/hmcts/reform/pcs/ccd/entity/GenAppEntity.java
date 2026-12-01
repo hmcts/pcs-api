@@ -62,8 +62,6 @@ public class GenAppEntity {
     @Enumerated(EnumType.STRING)
     private GenAppType type;
 
-    private String generalApplicationTypeKey;
-
     @Enumerated(EnumType.STRING)
     private GenAppState state;
 
