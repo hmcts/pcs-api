@@ -165,6 +165,6 @@ class JudicialProfileServiceTest {
     }
 
     private static Appointment appointment(String title, boolean principal, LocalDate from, LocalDate to) {
-        return new Appointment(title, Boolean.toString(principal), from, to);
+        return new Appointment(title, Boolean.toString(principal), null, from, to);
     }
 }

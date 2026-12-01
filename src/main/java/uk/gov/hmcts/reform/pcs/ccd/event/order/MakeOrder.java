@@ -36,6 +36,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.message.MessageService;
 import uk.gov.hmcts.reform.pcs.ccd.service.order.OrderSteps;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.idam.IdamUserIds;
+import uk.gov.hmcts.reform.pcs.judicial.JudicialCourtService;
 import uk.gov.hmcts.reform.pcs.reference.service.JudicialProfileService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
@@ -99,6 +100,7 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
     private final FeatureToggleService featureToggleService;
     private final BankHolidays bankHolidays;
     private final JudicialProfileService judicialProfiles;
+    private final JudicialCourtService judicialCourtService;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -152,7 +154,8 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
             .map(o -> OrderStart.Order.of(o, orderSteps.latest(o),
                 link.orderId() != null ? messageService.lastQuery(o).orElse(null) : null))
             .orElse(OrderStart.Order.NONE);
-        return ExternalStartResponse.started(new OrderStart(workingOrder, orderCaseContext.of(pcsCase),
+        return ExternalStartResponse.started(new OrderStart(workingOrder,
+            orderCaseContext.of(pcsCase, judicialCourtService.principalCourt(judge)),
             hearing == null ? null : started.getFirst(), started.subList(others, started.size()),
             task == null ? null : task.getId(),
             judicialProfiles.orderJudgeName(judge).orElse(OrderStart.JUDGE_PLACEHOLDER),

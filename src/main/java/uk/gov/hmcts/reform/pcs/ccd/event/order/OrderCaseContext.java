@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseBundlesView;
+import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
 
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -51,6 +52,10 @@ class OrderCaseContext {
 
     /** The case for the order, which offers the applications no issued order has decided. */
     public OrderStart.CaseContext of(PcsCaseEntity pcsCase) {
+        return of(pcsCase, Optional.empty());
+    }
+
+    public OrderStart.CaseContext of(PcsCaseEntity pcsCase, Optional<CourtVenue> judicialCourt) {
         Optional<ClaimEntity> claim = pcsCase.getClaims().stream().findFirst();
         return new OrderStart.CaseContext(
             pcsCase.getCaseReference(),
@@ -78,22 +83,18 @@ class OrderCaseContext {
                 .sorted(Comparator.comparing(HearingEntity::getHearingDate))
                 .map(hearing -> new OrderStart.HearingOption(hearing.getId(), hearing.getHearingDate()))
                 .toList(),
-            court(pcsCase)
+            judicialCourt.flatMap(OrderCaseContext::courtName)
+                .or(() -> caseCourts.of(pcsCase).flatMap(OrderCaseContext::courtName))
+                .orElse("[court]")
         );
     }
 
-    /**
-     * The court managing the case, as an order names where the judge sits: its name and its venue's short name, or a
-     * placeholder for the judge to fill in.
-     */
-    private String court(PcsCaseEntity pcsCase) {
-        return caseCourts.of(pcsCase)
-            .map(venue -> Stream.of(venue.courtName(),
-                    Optional.ofNullable(venue.externalShortName()).orElse(venue.venueName()))
-                .filter(StringUtils::isNotBlank)
-                .collect(Collectors.joining(" ")))
+    private static Optional<String> courtName(CourtVenue venue) {
+        String name = Stream.of(venue.courtName(),
+                Optional.ofNullable(venue.externalShortName()).orElse(venue.venueName()))
             .filter(StringUtils::isNotBlank)
-            .orElse("[court]");
+            .collect(Collectors.joining(" "));
+        return Optional.of(name).filter(StringUtils::isNotBlank);
     }
 
     /** The case's current bundle, for those given the case's bundles. */

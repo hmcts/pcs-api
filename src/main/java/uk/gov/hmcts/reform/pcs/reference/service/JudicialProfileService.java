@@ -56,7 +56,8 @@ public class JudicialProfileService {
             .flatMap(title -> judgeName(profile).map(name -> title + " " + name)));
     }
 
-    private Optional<Profile> findByIdamId(String idamId) {
+    /** The judge's active Judicial Reference Data profile, cached per judge; empty when it cannot be found. */
+    public Optional<Profile> findByIdamId(String idamId) {
         if (!enabled || idamId == null || idamId.isBlank()) {
             return Optional.empty();
         }

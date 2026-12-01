@@ -51,6 +51,12 @@ spring:
   cloud:
     loadbalancer:
       enabled: false
+    openfeign:
+      client:
+        config:
+          rd-judicial:
+            connectTimeout: 1000
+            readTimeout: 2000
   datasource:
     driver-class-name: org.postgresql.Driver
     url: jdbc:postgresql://${PCS_DB_HOST:localhost}:${PCS_DB_PORT:6432}/${PCS_DB_NAME:pcs}${PCS_DB_OPTIONS:}

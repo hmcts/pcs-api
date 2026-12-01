@@ -32,6 +32,7 @@ public interface RdJudicialApi {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-    record Appointment(String appointment, String isPrincipalAppointment, LocalDate startDate, LocalDate endDate) {
+    record Appointment(String appointment, String isPrincipalAppointment, String epimmsId, LocalDate startDate,
+                       LocalDate endDate) {
     }
 }
