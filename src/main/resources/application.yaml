@@ -142,6 +142,10 @@ hmc:
   api-url: ${HMC_API_URL:http://localhost:8084}
   serviceId: ${HMC_SERVICE_ID:AAA3}
 
+rd-judicial:
+  enabled: ${RD_JUDICIAL_ENABLED:false}
+  api-url: ${RD_JUDICIAL_API_URL:http://localhost:8090}
+
 location-reference:
   api-url: ${LOCATION_REF_URL:http://localhost:8083}
   court-county-type-id: ${COURT_COUNTY_TYPE_ID:10}
