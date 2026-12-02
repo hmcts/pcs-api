@@ -20,6 +20,7 @@ import java.util.Set;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.DRAFT_DISCARDED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.PENDING_CASE_ISSUED;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.REQUESTED_FOR_DELETION;
 
 @Service
 @AllArgsConstructor
@@ -35,12 +36,14 @@ public class EnforcementOrderService {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         Set<EnforcementOrderEntity> enforcementOrders = pcsCaseEntity.getEnforcementOrders();
         if (!CollectionUtils.isEmpty(enforcementOrders)) {
-            if (enforcementOrders.stream().anyMatch(order -> order.getState() == AWAITING_SUBMISSION_TO_HMCTS)) {
+            if (enforcementOrders.stream().anyMatch(order ->
+                    order.getState() == AWAITING_SUBMISSION_TO_HMCTS)) {
                 return;
             }
 
             EnforcementOrderEntity discardedOrder = enforcementOrders.stream()
-                    .filter(order -> order.getState() == DRAFT_DISCARDED)
+                    .filter(order -> order.getState() == DRAFT_DISCARDED
+                                    && order.getState() != REQUESTED_FOR_DELETION)
                     .findFirst()
                     .orElse(null);
             if (discardedOrder != null) {
@@ -68,7 +71,8 @@ public class EnforcementOrderService {
 
         return enforcementEntitySet
                 .stream()
-                .filter(entity -> entity.getState() != DRAFT_DISCARDED)
+                .filter(entity -> entity.getState() != DRAFT_DISCARDED
+                                && entity.getState() != REQUESTED_FOR_DELETION)
                 .map(EnforcementOrderEntity::getEnforcementOrder)
                 .filter(order ->
                         order.getChooseEnforcementType().getValue().getCode().equals(enforcementType.name()))

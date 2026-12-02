@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.feesandpay.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.ccd.sdk.SystemEventResult;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
@@ -30,7 +31,8 @@ public class EnforcementPaymentCallbackHandler implements PaymentCallbackStrateg
     private final RiskAssessmentScheduler riskAssessmentScheduler;
 
     @Override
-    public void handle(PaymentStatusCallback paymentStatusCallback, FeePaymentEntity feePaymentEntity) {
+    public SystemEventResult handle(PaymentStatusCallback paymentStatusCallback, FeePaymentEntity feePaymentEntity,
+                                    String currentState) {
         UUID enfApplicationId = feePaymentEntity.getRelatedEntityId();
 
         log.info("Handling callback for enforcement app payment for enf Application ID {}", enfApplicationId);
@@ -50,7 +52,10 @@ public class EnforcementPaymentCallbackHandler implements PaymentCallbackStrateg
         } else {
             log.warn("The payment was not successful [{}] for enforcement app {} on case {}",
                      feePaymentEntity.getPaymentStatus(), enfApplicationId, paymentStatusCallback.getCcdCaseNumber());
+            return null;
         }
+        return SystemEventResult.withStateTransition("ENFORCEMENT_PAYMENT_CONFIRMED", "Payment Confirmation",
+                                                     EnforcementState.CASE_PROGRESSION);
     }
 
     private void scheduleEnforcementDocuments(EnforcementOrderEntity enforcementOrderEntity) {
