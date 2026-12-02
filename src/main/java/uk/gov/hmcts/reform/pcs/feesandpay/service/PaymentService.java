@@ -24,6 +24,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.feeandpay.FeePaymentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.exception.FeePaymentNotFoundException;
+import uk.gov.hmcts.reform.pcs.exception.ServiceRequestChangedException;
 import uk.gov.hmcts.reform.pcs.feesandpay.mapper.PaymentRequestMapper;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.CardPaymentStatusResponse;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.CreateCardPaymentRequest;
@@ -41,6 +42,8 @@ import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.IdamTokenProvider;
 
 import java.io.IOException;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -48,6 +51,9 @@ import java.util.UUID;
 @Slf4j
 @Service
 public class PaymentService {
+
+    private static final List<PaymentStatus> COMPLETED_STATUSES =
+        List.of(PaymentStatus.PAID, PaymentStatus.PARTIALLY_PAID);
 
     private final PaymentsClient paymentsClient;
     private final PaymentRequestMapper paymentRequestMapper;
@@ -60,6 +66,7 @@ public class PaymentService {
     private final IdamAuthenticator idamAuthenticator;
     private final SystemEventExecutor systemEventExecutor;
     private final TransactionTemplate transactionTemplate;
+    private final Clock utcClock;
 
     @Value("${payments.api.callback-url}")
     private String callbackUrl;
@@ -74,7 +81,8 @@ public class PaymentService {
                           OrganisationService organisationService,
                           IdamAuthenticator idamAuthenticator,
                           SystemEventExecutor systemEventExecutor,
-                          TransactionTemplate transactionTemplate) {
+                          TransactionTemplate transactionTemplate,
+                          @Qualifier("utcClock") Clock utcClock) {
         this.paymentsClient = paymentsClient;
         this.paymentRequestMapper = paymentRequestMapper;
         this.systemUpdateUserTokenProvider = systemUpdateUserTokenProvider;
@@ -86,6 +94,7 @@ public class PaymentService {
         this.idamAuthenticator = idamAuthenticator;
         this.systemEventExecutor = systemEventExecutor;
         this.transactionTemplate = transactionTemplate;
+        this.utcClock = utcClock;
     }
 
     /**
@@ -166,14 +175,13 @@ public class PaymentService {
             .build();
 
         verifyNotPaidFee(feePaymentEntity.getPaymentStatus(), serviceRequestReference);
+        markPaymentStarted(feePaymentEntity, serviceRequestReference);
 
         CardPaymentServiceRequestResponse govPayCardPaymentResponse = paymentsClient.createGovPayCardPaymentRequest(
             serviceRequestReference,
             systemUpdateUserTokenProvider.getAuthToken(),
             paymentRequest
         );
-
-        markPaymentStarted(feePaymentEntity);
 
         return CreateCardPaymentResponse.builder()
             .paymentReference(govPayCardPaymentResponse.getPaymentReference())
@@ -217,6 +225,7 @@ public class PaymentService {
 
         FeePaymentEntity feePaymentEntity = getFeePayment(serviceRequestReference);
         verifyNotPaidFee(feePaymentEntity.getPaymentStatus(), serviceRequestReference);
+        markPaymentStarted(feePaymentEntity, serviceRequestReference);
 
         String organisationName = organisationService.getOrganisationName(user.getUserDetails().getUid());
 
@@ -233,8 +242,6 @@ public class PaymentService {
             systemUpdateUserTokenProvider.getAuthToken(),
             paymentRequest
         );
-
-        markPaymentStarted(feePaymentEntity);
 
         return PbaPaymentResponse.builder()
             .paymentReference(pbaPaymentResponse.getPaymentReference())
@@ -348,9 +355,34 @@ public class PaymentService {
             );
     }
 
-    private void markPaymentStarted(FeePaymentEntity feePaymentEntity) {
-        feePaymentEntity.setPaymentStatus(PaymentStatus.PAYMENT_STARTED);
-        feePaymentRepository.save(feePaymentEntity);
+    private void markPaymentStarted(FeePaymentEntity feePaymentEntity, String serviceRequestReference) {
+        int updated = feePaymentRepository.markPaymentStartedIfUnpaid(
+            feePaymentEntity.getId(),
+            serviceRequestReference,
+            PaymentStatus.PAYMENT_STARTED,
+            LocalDateTime.now(utcClock),
+            COMPLETED_STATUSES
+        );
+        if (updated == 0) {
+            rejectUnmarkedPayment(feePaymentEntity.getId(), serviceRequestReference);
+        }
+    }
+
+    private void rejectUnmarkedPayment(Integer id, String serviceRequestReference) {
+        FeePaymentEntity current = feePaymentRepository.findById(id)
+            .orElseThrow(() -> new FeePaymentNotFoundException(
+                "No fee payment entity found for " + serviceRequestReference));
+        if (current.getPaymentStatus() == PaymentStatus.PAID
+            || current.getPaymentStatus() == PaymentStatus.PARTIALLY_PAID) {
+            verifyNotPaidFee(current.getPaymentStatus(), serviceRequestReference);
+        }
+        if (!serviceRequestReference.equals(current.getServiceRequestReference())) {
+            log.info("Did not start payment for service request {} because fee payment {} now points at {}",
+                     serviceRequestReference, id, current.getServiceRequestReference());
+            throw new ServiceRequestChangedException(serviceRequestReference);
+        }
+        throw new IllegalStateException(
+            "Service request " + serviceRequestReference + " could not be marked as started");
     }
 
     private void verifyNotPaidFee(PaymentStatus paymentStatus, String serviceRequestReference) {
