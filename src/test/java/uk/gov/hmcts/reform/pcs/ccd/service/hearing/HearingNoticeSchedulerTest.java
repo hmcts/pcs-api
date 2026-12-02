@@ -38,7 +38,7 @@ class HearingNoticeSchedulerTest {
 
     @BeforeEach
     void setUp() {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)).thenReturn(true);
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(true);
     }
 
     @Test
@@ -63,8 +63,8 @@ class HearingNoticeSchedulerTest {
     }
 
     @Test
-    void doesNotScheduleWhenRelease1bDisabled() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)).thenReturn(false);
+    void doesNotScheduleWhenCaseManagementR2Disabled() {
+        when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(false);
 
         scheduler.scheduleHearingNoticeGeneration(CASE_REFERENCE, HEARING_ID);
 

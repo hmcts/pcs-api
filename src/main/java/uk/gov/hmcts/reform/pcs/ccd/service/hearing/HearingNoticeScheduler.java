@@ -21,7 +21,7 @@ public class HearingNoticeScheduler {
     }
 
     public void scheduleHearingNoticeGeneration(long caseReference, Integer hearingId) {
-        if (!featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)) {
+        if (!featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)) {
             return;
         }
         HearingNoticeTaskData taskData = HearingNoticeTaskData.builder()
