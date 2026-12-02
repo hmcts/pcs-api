@@ -8,21 +8,24 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimSta
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.CounterClaimRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
-import uk.gov.hmcts.reform.pcs.ccd.repository.feeandpay.FeePaymentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
-import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentStatus;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
  * Discards counterclaims that were submitted with a defendant response but never paid for.
  *
- * <p>Only the counterclaim is affected: its data, party links, statement of truth, documents and unpaid fee
- * payments are removed and its status becomes {@link CounterClaimState#DRAFT_DISCARDED}. The case, the defendant
- * response and everything else on the case are left as they are.</p>
+ * <p>Only the counterclaim is affected: its data, party links, statement of truth and documents are removed and its
+ * status becomes {@link CounterClaimState#DRAFT_DISCARDED}. The case, the defendant response and everything else on
+ * the case are left as they are.</p>
+ *
+ * <p>Fee payment records are kept. The Fees &amp; Pay service request stays open after a discard, as Fees &amp; Pay
+ * offers no way to cancel it, so a payment can still arrive later. Keeping the record means that payment is still
+ * recorded against the counterclaim, where it can be found and refunded, rather than being lost.</p>
  */
 @Slf4j
 @Service
@@ -30,20 +33,17 @@ public class CounterClaimDraftDiscardService {
 
     private final CounterClaimRepository counterClaimRepository;
     private final DocumentRepository documentRepository;
-    private final FeePaymentRepository feePaymentRepository;
     private final DocumentImportService documentImportService;
     private final TransactionTemplate transactionTemplate;
     private final Clock utcClock;
 
     public CounterClaimDraftDiscardService(CounterClaimRepository counterClaimRepository,
                                            DocumentRepository documentRepository,
-                                           FeePaymentRepository feePaymentRepository,
                                            DocumentImportService documentImportService,
                                            TransactionTemplate transactionTemplate,
                                            @Qualifier("utcClock") Clock utcClock) {
         this.counterClaimRepository = counterClaimRepository;
         this.documentRepository = documentRepository;
-        this.feePaymentRepository = feePaymentRepository;
         this.documentImportService = documentImportService;
         this.transactionTemplate = transactionTemplate;
         this.utcClock = utcClock;
@@ -64,9 +64,9 @@ public class CounterClaimDraftDiscardService {
         int discarded = 0;
         for (UUID counterClaimId : counterClaimIds) {
             try {
-                List<String> documentUrls = transactionTemplate.execute(status -> discard(counterClaimId));
-                if (documentUrls != null) {
-                    deleteFromDocumentStore(counterClaimId, documentUrls);
+                Optional<List<String>> documentUrls = transactionTemplate.execute(status -> discard(counterClaimId));
+                if (documentUrls != null && documentUrls.isPresent()) {
+                    deleteFromDocumentStore(counterClaimId, documentUrls.get());
                     discarded++;
                 }
             } catch (RuntimeException e) {
@@ -78,30 +78,28 @@ public class CounterClaimDraftDiscardService {
     }
 
     /**
-     * Returns the URLs of the documents removed, or null when the counterclaim was skipped.
+     * Returns the URLs of the documents removed, or empty when the counterclaim was skipped.
      */
-    private List<String> discard(UUID counterClaimId) {
+    private Optional<List<String>> discard(UUID counterClaimId) {
         CounterClaimEntity counterClaim = counterClaimRepository.findById(counterClaimId).orElse(null);
         // Re-checked inside the transaction in case it was paid since the candidates were found
         if (counterClaim == null
             || counterClaim.getStatus() != CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED
             || counterClaim.getClaimIssuedDate() != null) {
             log.info("Skipping counterclaim {} as it is no longer awaiting payment", counterClaimId);
-            return null;
+            return Optional.empty();
         }
 
         final List<String> documentUrls = documentRepository.findAllUrlsByCounterClaimId(counterClaimId);
         documentRepository.hardDeleteClaimDocumentLinksByCounterClaimId(counterClaimId);
         int documentsRemoved = documentRepository.hardDeleteAllByCounterClaimId(counterClaimId);
-        int feePaymentsRemoved = feePaymentRepository.deleteUnpaidByRelatedEntityId(
-            counterClaimId, PaymentStatus.PAID);
 
         clearCounterClaimData(counterClaim);
         counterClaimRepository.save(counterClaim);
 
-        log.info("Discarded counterclaim {} on case {}: removed {} documents and {} unpaid fee payments",
-                 counterClaimId, counterClaim.getPcsCase().getCaseReference(), documentsRemoved, feePaymentsRemoved);
-        return documentUrls;
+        log.info("Discarded counterclaim {} on case {}: removed {} documents",
+                 counterClaimId, counterClaim.getPcsCase().getCaseReference(), documentsRemoved);
+        return Optional.of(documentUrls);
     }
 
     private void clearCounterClaimData(CounterClaimEntity counterClaim) {

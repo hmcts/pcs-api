@@ -4,7 +4,6 @@ import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
@@ -37,15 +36,4 @@ public interface FeePaymentRepository extends JpaRepository<FeePaymentEntity, In
     boolean existsByServiceRequestReferenceAndPaymentStatusAndExternalReference(
         String serviceRequestReference, PaymentStatus paymentStatus, String externalReference);
 
-    /**
-     * Removes the fee payments raised for an entity that were never paid. Paid rows are kept as the record of payment.
-     */
-    @Modifying
-    @Query("""
-        DELETE FROM FeePaymentEntity f
-        WHERE f.relatedEntityId = :relatedEntityId
-          AND (f.paymentStatus IS NULL OR f.paymentStatus <> :paidStatus)
-        """)
-    int deleteUnpaidByRelatedEntityId(@Param("relatedEntityId") UUID relatedEntityId,
-                                      @Param("paidStatus") PaymentStatus paidStatus);
 }

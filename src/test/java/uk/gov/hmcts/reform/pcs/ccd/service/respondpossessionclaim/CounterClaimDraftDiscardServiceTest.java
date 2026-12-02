@@ -17,9 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEnt
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.CounterClaimRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
-import uk.gov.hmcts.reform.pcs.ccd.repository.feeandpay.FeePaymentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
-import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentStatus;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -52,8 +50,6 @@ class CounterClaimDraftDiscardServiceTest {
     @Mock
     private DocumentRepository documentRepository;
     @Mock
-    private FeePaymentRepository feePaymentRepository;
-    @Mock
     private DocumentImportService documentImportService;
     @Mock
     private TransactionTemplate transactionTemplate;
@@ -64,8 +60,7 @@ class CounterClaimDraftDiscardServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
         underTest = new CounterClaimDraftDiscardService(counterClaimRepository, documentRepository,
-                                                        feePaymentRepository, documentImportService,
-                                                        transactionTemplate, clock);
+                                                        documentImportService, transactionTemplate, clock);
         lenient().when(transactionTemplate.execute(any())).thenAnswer(
             invocation -> invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(
                 mock(TransactionStatus.class)));
@@ -114,7 +109,6 @@ class CounterClaimDraftDiscardServiceTest {
 
         verify(documentRepository).hardDeleteClaimDocumentLinksByCounterClaimId(id);
         verify(documentRepository).hardDeleteAllByCounterClaimId(id);
-        verify(feePaymentRepository).deleteUnpaidByRelatedEntityId(id, PaymentStatus.PAID);
         verify(counterClaimRepository).save(counterClaim);
         verify(documentImportService).deleteDocument(DOCUMENT_URL);
     }
@@ -134,8 +128,8 @@ class CounterClaimDraftDiscardServiceTest {
         assertThat(discarded).isZero();
         assertThat(counterClaim.getStatus()).isEqualTo(CounterClaimState.COUNTER_CLAIM_ISSUED);
         verify(documentRepository, never()).hardDeleteAllByCounterClaimId(any());
-        verify(feePaymentRepository, never()).deleteUnpaidByRelatedEntityId(any(), any());
         verify(counterClaimRepository, never()).save(any());
+        verify(documentImportService, never()).deleteDocument(any());
     }
 
     @Test

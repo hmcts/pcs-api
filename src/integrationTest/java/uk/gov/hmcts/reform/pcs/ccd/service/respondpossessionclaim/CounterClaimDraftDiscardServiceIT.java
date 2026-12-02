@@ -1,6 +1,8 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim;
 
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -58,14 +60,17 @@ class CounterClaimDraftDiscardServiceIT extends AbstractPostgresContainerIT {
     @MockitoBean
     private DocumentImportService documentImportService;
 
-    @Test
-    void discardsOnlyTheCounterClaimOfAnUnpaidResponseSubmittedMoreThan90DaysAgo() {
+    // AC01 has no help-with-fees reference (null); AC02 has one
+    @ParameterizedTest(name = "help with fees reference: {0}")
+    @NullSource
+    @ValueSource(strings = "HWF-A1B-23C")
+    void discardsOnlyTheCounterClaimOfAnUnpaidResponseSubmittedMoreThan90DaysAgo(String hwfReference) {
         Seeded old = seed(LocalDateTime.now().minusDays(DISCARD_AFTER_DAYS + 1),
-                          CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED, PaymentStatus.NOT_PAID);
+                          CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED, PaymentStatus.NOT_PAID, hwfReference);
         final Seeded recent = seed(LocalDateTime.now().minusDays(DISCARD_AFTER_DAYS - 1),
-                             CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED, PaymentStatus.NOT_PAID);
+                             CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED, PaymentStatus.NOT_PAID, hwfReference);
         final Seeded issued = seed(LocalDateTime.now().minusDays(DISCARD_AFTER_DAYS + 1),
-                             CounterClaimState.COUNTER_CLAIM_ISSUED, PaymentStatus.PAID);
+                             CounterClaimState.COUNTER_CLAIM_ISSUED, PaymentStatus.PAID, hwfReference);
 
         int discarded = underTest.discardUnpaidCounterClaims(DISCARD_AFTER_DAYS);
 
@@ -79,9 +84,11 @@ class CounterClaimDraftDiscardServiceIT extends AbstractPostgresContainerIT {
         assertThat(count("SELECT count(*) FROM counter_claim_party WHERE cc_id = ?", old.counterClaimId())).isZero();
         assertThat(count("SELECT count(*) FROM document WHERE counter_claim_id = ?", old.counterClaimId())).isZero();
         assertThat(count("SELECT count(*) FROM statement_of_truth WHERE id = ?", old.statementOfTruthId())).isZero();
-        assertThat(count("SELECT count(*) FROM fee_payment WHERE related_entity_id = ?", old.counterClaimId()))
-            .isZero();
         verify(documentImportService).deleteDocument(DOCUMENT_URL);
+
+        // The fee payment record is kept, so a payment made later on the open service request is still recorded
+        assertThat(count("SELECT count(*) FROM fee_payment WHERE related_entity_id = ?", old.counterClaimId()))
+            .isOne();
 
         // The rest of the case, including the defendant response, is untouched
         assertThat(count("SELECT count(*) FROM defendant_response WHERE pcs_case_id = ?", old.caseId())).isOne();
@@ -103,7 +110,8 @@ class CounterClaimDraftDiscardServiceIT extends AbstractPostgresContainerIT {
             .isOne();
     }
 
-    private Seeded seed(LocalDateTime responseSubmitted, CounterClaimState state, PaymentStatus paymentStatus) {
+    private Seeded seed(LocalDateTime responseSubmitted, CounterClaimState state, PaymentStatus paymentStatus,
+                        String hwfReference) {
         long reference = cases.issue();
         return transaction.execute(status -> {
             PcsCaseEntity pcsCase = pcsCases.findByCaseReference(reference).orElseThrow();
@@ -125,7 +133,7 @@ class CounterClaimDraftDiscardServiceIT extends AbstractPostgresContainerIT {
                 .status(state)
                 .claimAmount(BigDecimal.valueOf(500))
                 .counterClaimReasons("Disrepair")
-                .hwfReferenceNumber("HWF-A1B-23C")
+                .hwfReferenceNumber(hwfReference)
                 .claimSubmittedDate(responseSubmitted)
                 .claimIssuedDate(state == CounterClaimState.COUNTER_CLAIM_ISSUED ? responseSubmitted : null)
                 .statementOfTruth(StatementOfTruthEntity.builder()
