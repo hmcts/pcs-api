@@ -130,6 +130,7 @@ test.describe('[Enforcement - Writ of Possession]', async () => {
       await test.step(`Then the user selects the defendant name and address for eviction`, async () => {
         await performAction('errorValidationNameAndAddressForEvictionPage', nameAndAddressForEviction.errorValidation);
         await performAction('selectNameAndAddressForEviction', {
+          journey: enforcementApplication.writOfPossessionRadioOption,
           question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
           option: nameAndAddressForEviction.yesRadioOption,
           defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
