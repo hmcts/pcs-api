@@ -63,13 +63,15 @@ class HearingNoticePackSenderTest {
         when(packRecipientResolver.resolveHearingNoticeRecipients(CASE_ID)).thenReturn(List.of(
             new ResolvedRecipient(pcsCase, recipient, LetterType.HEARING_NOTICE_PACK,
                 List.of(gaForm), "Acme Ltd", address)));
-        when(bulkPrintService.sendPack(any(), any(), any(), any(), any(), any())).thenReturn(UUID.randomUUID());
+        SentLetter sentLetter = new SentLetter(UUID.randomUUID(), "Acme Ltd", List.of("1 High Street"));
+        when(bulkPrintService.sendPack(any(), any(), any(), any(), any(), any())).thenReturn(sentLetter);
 
         underTest.sendHearingNoticePacks(CASE_ID);
 
         verify(bulkPrintService).sendPack(pcsCase, recipient, LetterType.HEARING_NOTICE_PACK, "Acme Ltd", address,
             List.of(gaForm));
-        verify(accessCodeActivityLogService).recordPackSent(eq(pcsCase), eq(recipient), any(PackDetails.class));
+        verify(accessCodeActivityLogService).recordPackSent(eq(pcsCase), eq(recipient), any(PackDetails.class),
+            eq(sentLetter));
     }
 
     @Test
