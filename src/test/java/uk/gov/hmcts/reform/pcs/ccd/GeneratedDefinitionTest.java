@@ -118,6 +118,12 @@ class GeneratedDefinitionTest {
     }
 
     @Test
+    void onlyJudiciaryAndHearingCentreStaffCanReadCaseBundles() {
+        assertThat(readers.get("caseBundles")).containsExactlyInAnyOrderElementsOf(
+            union(JUDICIAL_PROFILES, Set.of("hearing-centre-admin", "hearing-centre-team-leader")));
+    }
+
+    @Test
     void historyStaysInternal() {
         assertThat(readers.get("caseHistory")).containsExactlyInAnyOrderElementsOf(INTERNAL_PROFILES);
     }
@@ -149,7 +155,8 @@ class GeneratedDefinitionTest {
         });
         assertThat(everyoneReadable).containsExactlyInAnyOrder(
             "nextSteps/nextStepsMarkdown", "nextSteps/nextStepsMarkdownLabel",
-            "hidden/caseTitleMarkdown", "hidden/featureFlags"
+            "hidden/caseTitleMarkdown", "hidden/featureFlags",
+            "hidden/formattedDefendantNames", "hidden/formattedPropertyAddress"
         );
     }
 
@@ -163,6 +170,21 @@ class GeneratedDefinitionTest {
         assertThat(readers.get("caseReviewDatesMarkdownLabel")).containsExactlyInAnyOrderElementsOf(INTERNAL_PROFILES);
         assertThat(readers.get("orderListMarkdownLabel")).containsExactlyInAnyOrderElementsOf(INTERNAL_PROFILES);
         assertThat(readers.get("orderListMarkdown")).containsExactlyInAnyOrderElementsOf(INTERNAL_PROFILES);
+    }
+
+    @Test
+    void caseHearingsTabUsesTheCaseManagementR2FlagAndIsVisibleToStaffOnly() {
+        Set<String> staffProfiles = Set.of("hearing-centre-admin", "hearing-centre-team-leader",
+            "ctsc", "ctsc-team-leader", "wlu-admin", "wlu-team-leader");
+        List<JsonNode> caseHearingsTab = tabs.get("caseHearings");
+
+        assertThat(caseHearingsTab).extracting(row -> row.path("CaseFieldID").asText())
+            .containsExactlyInAnyOrder("hearingListMarkdownLabel", "hearingListMarkdown");
+        assertThat(caseHearingsTab).filteredOn(row -> row.path("TabFieldDisplayOrder").asInt() == 1)
+            .singleElement().satisfies(row -> assertThat(row.path("TabShowCondition").asText())
+                .contains("featureFlags.caseManagementR2Enabled=\"YES\""));
+        assertThat(readers.get("hearingListMarkdownLabel")).containsExactlyInAnyOrderElementsOf(staffProfiles);
+        assertThat(readers.get("hearingListMarkdown")).containsExactlyInAnyOrderElementsOf(staffProfiles);
     }
 
     @Test
