@@ -63,7 +63,7 @@ public class LetterStatusSyncService {
     }
 
     private void syncLetter(LetterEntity letter) {
-        MDC.put(MDC_LETTER_ID, String.valueOf(letter.getLetterId()));
+        MDC.put(MDC_LETTER_ID, String.valueOf(letter.getSendLetterId()));
         try {
             askSendLetter(letter);
             letter.setLastCheckedAt(now());
@@ -78,7 +78,7 @@ public class LetterStatusSyncService {
         try {
             boolean needsRecipient = letter.getRecipientName() == null;
             LetterStatusResponse response = sendLetterStatusApi.getLetterStatus(authTokenGenerator.generate(),
-                letter.getLetterId(), needsRecipient);
+                letter.getSendLetterId(), needsRecipient);
             if (needsRecipient) {
                 recordRecipient(letter, response);
             }
@@ -87,10 +87,10 @@ public class LetterStatusSyncService {
                 recordStatus(letter, status.get(), response);
             } else {
                 log.warn("Send Letter returned unknown status {} for letter {}", response.status(),
-                    letter.getLetterId());
+                    letter.getSendLetterId());
             }
         } catch (FeignException e) {
-            log.warn("Could not get the status of letter {} from Send Letter: {} {}", letter.getLetterId(),
+            log.warn("Could not get the status of letter {} from Send Letter: {} {}", letter.getSendLetterId(),
                 e.status(), e.getMessage());
         }
     }
@@ -117,12 +117,12 @@ public class LetterStatusSyncService {
         if (status == LetterStatus.NO_REPORT_ABORTED) {
             // Send Letter gave up waiting for the printer's report; the letter may still have been printed.
             log.error("Print outcome unconfirmed for letter {} for case {}: expected printer report missing",
-                letter.getLetterId(), letterRepository.findCaseReference(letter.getLetterId()));
+                letter.getSendLetterId(), letterRepository.findCaseReference(letter.getSendLetterId()));
         } else if (status.isFailed()) {
-            log.error("Letter {} for case {} was not printed: Send Letter status {}", letter.getLetterId(),
-                letterRepository.findCaseReference(letter.getLetterId()), status);
+            log.error("Letter {} for case {} was not printed: Send Letter status {}", letter.getSendLetterId(),
+                letterRepository.findCaseReference(letter.getSendLetterId()), status);
         } else {
-            log.info("Letter {} moved from {} to {}", letter.getLetterId(), previous, status);
+            log.info("Letter {} moved from {} to {}", letter.getSendLetterId(), previous, status);
         }
     }
 

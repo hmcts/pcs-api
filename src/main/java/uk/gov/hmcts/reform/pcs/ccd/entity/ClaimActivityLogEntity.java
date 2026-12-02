@@ -47,6 +47,11 @@ public class ClaimActivityLogEntity {
     @JoinColumn(name = "party_id")
     private PartyEntity party;
 
+    // The letter a PACK_SENT/PACK_FAILED row was an attempt to send.
+    @ManyToOne(fetch = LAZY)
+    @JoinColumn(name = "letter_id")
+    private LetterEntity letter;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "activity_type", nullable = false)
     private ClaimActivityType activityType;

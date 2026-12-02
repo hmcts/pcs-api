@@ -67,15 +67,69 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
             PackDetails.sent(LetterType.DEFENCE_PACK, List.of(), letterId),
             new SentLetter(letterId, "Jane Doe", List.of("1 High Street", "London", "W1 1AA")));
 
-        LetterEntity letter = letterRepository.findById(letterId).orElseThrow();
+        LetterEntity letter = letterRepository.findBySendLetterId(letterId).orElseThrow();
         assertThat(letter.getStatus()).isEqualTo(LetterStatus.CREATED);
+        assertThat(letter.getLetterType()).isEqualTo(LetterType.DEFENCE_PACK);
         assertThat(letter.getRecipientName()).isEqualTo("Jane Doe");
         assertThat(letter.getRecipientAddress()).containsExactly("1 High Street", "London", "W1 1AA");
-        assertThat(packSentRowIdsFor(letterId)).containsExactly(activityIdOf(letterId));
+        assertThat(attemptsAt(letterId)).containsExactly("PACK_SENT");
     }
 
     @Test
-    void keepsOneLetterAgainstTheFirstSendWhenSendLetterAnswersIdenticalSendsWithIt() {
+    void recordsFailedAttemptsAndTheSendThatFollowsAsOneLetter() {
+        PartyEntity recipient = saveCaseWithParty();
+        final UUID letterId = UUID.randomUUID();
+
+        failToSend(recipient, LetterType.DEFENCE_PACK);
+        failToSend(recipient, LetterType.DEFENCE_PACK);
+        final Long unsentId = letterRepository.findUnsent(recipient.getPcsCase(), recipient, LetterType.DEFENCE_PACK)
+            .orElseThrow().getId();
+        assertThat(letterRepository.findById(unsentId).orElseThrow().getStatus()).isEqualTo(LetterStatus.SEND_FAILED);
+
+        accessCodeActivityLogService.recordPackSent(recipient.getPcsCase(), recipient,
+            PackDetails.sent(LetterType.DEFENCE_PACK, List.of(), letterId), sentLetter(letterId));
+
+        LetterEntity letter = letterRepository.findBySendLetterId(letterId).orElseThrow();
+        assertThat(letter.getId()).isEqualTo(unsentId);
+        assertThat(letter.getStatus()).isEqualTo(LetterStatus.CREATED);
+        assertThat(attemptsAt(letterId)).containsExactly("PACK_FAILED", "PACK_FAILED", "PACK_SENT");
+        assertThat(letterRepository.findUnsent(recipient.getPcsCase(), recipient, LetterType.DEFENCE_PACK)).isEmpty();
+    }
+
+    @Test
+    void startsANewLetterOnceTheLastOneWasAccepted() {
+        PartyEntity recipient = saveCaseWithParty();
+        UUID first = UUID.randomUUID();
+        accessCodeActivityLogService.recordPackSent(recipient.getPcsCase(), recipient,
+            PackDetails.sent(LetterType.DEFENCE_PACK, List.of(), first), sentLetter(first));
+
+        failToSend(recipient, LetterType.DEFENCE_PACK);
+        failToSend(recipient, LetterType.HEARING_NOTICE_PACK);
+
+        assertThat(attemptsAt(first)).containsExactly("PACK_SENT");
+        assertThat(letterRepository.findUnsent(recipient.getPcsCase(), recipient, LetterType.DEFENCE_PACK))
+            .isPresent();
+        assertThat(letterRepository.findUnsent(recipient.getPcsCase(), recipient, LetterType.HEARING_NOTICE_PACK))
+            .isPresent();
+    }
+
+    @Test
+    void foldsFailedAttemptsIntoTheLetterSendLetterAnswersWith() {
+        PartyEntity recipient = saveCaseWithParty();
+        UUID letterId = UUID.randomUUID();
+        accessCodeActivityLogService.recordPackSent(recipient.getPcsCase(), recipient,
+            PackDetails.sent(LetterType.DEFENCE_PACK, List.of(), letterId), sentLetter(letterId));
+        failToSend(recipient, LetterType.DEFENCE_PACK);
+
+        accessCodeActivityLogService.recordPackSent(recipient.getPcsCase(), recipient,
+            PackDetails.sent(LetterType.DEFENCE_PACK, List.of(), letterId), sentLetter(letterId));
+
+        assertThat(attemptsAt(letterId)).containsExactly("PACK_SENT", "PACK_FAILED", "PACK_SENT");
+        assertThat(letterRepository.findUnsent(recipient.getPcsCase(), recipient, LetterType.DEFENCE_PACK)).isEmpty();
+    }
+
+    @Test
+    void keepsOneLetterWhenSendLetterAnswersIdenticalSendsWithIt() {
         PartyEntity first = saveCaseWithParty();
         PartyEntity second = saveParty(first.getPcsCase());
         UUID letterId = UUID.randomUUID();
@@ -86,19 +140,8 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
         accessCodeActivityLogService.recordPackSent(second.getPcsCase(), second,
             PackDetails.sent(LetterType.DEFENDANT_CLAIM_PACK, List.of(), letterId), sentLetter(letterId));
 
-        List<Integer> packSentRows = packSentRowIdsFor(letterId);
-        assertThat(packSentRows).hasSize(2);
-        assertThat(activityIdOf(letterId)).isEqualTo(packSentRows.getFirst());
+        assertThat(attemptsAt(letterId)).containsExactly("PACK_SENT", "PACK_SENT");
         assertThat(letterRepository.count()).isEqualTo(letterCountBefore + 1);
-    }
-
-    @Test
-    void deletesTheLetterWithTheActivityThatCreatedIt() {
-        UUID letterId = sendLetter(LetterStatus.UPLOADED);
-
-        jdbcTemplate.update("DELETE FROM claim_activity_log WHERE id = ?", activityIdOf(letterId));
-
-        assertThat(letterRepository.findById(letterId)).isEmpty();
     }
 
     @Test
@@ -115,15 +158,16 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
 
         letterStatusSyncService.syncLetters();
 
-        LetterEntity printedLetter = letterRepository.findById(printed).orElseThrow();
+        LetterEntity printedLetter = letterRepository.findBySendLetterId(printed).orElseThrow();
         assertThat(printedLetter.getStatus()).isEqualTo(LetterStatus.POSTED);
         assertThat(printedLetter.getSentToPrintAt()).isEqualTo(LocalDateTime.of(2026, 11, 20, 18, 0));
         assertThat(printedLetter.getPrintedAt()).isEqualTo(LocalDateTime.of(2026, 11, 21, 9, 30));
         assertThat(printedLetter.getLastCheckedAt()).isNotNull();
 
-        assertThat(letterRepository.findById(aborted).orElseThrow().getStatus()).isEqualTo(LetterStatus.ABORTED);
+        assertThat(letterRepository.findBySendLetterId(aborted).orElseThrow().getStatus())
+            .isEqualTo(LetterStatus.ABORTED);
 
-        LetterEntity unavailableLetter = letterRepository.findById(unavailable).orElseThrow();
+        LetterEntity unavailableLetter = letterRepository.findBySendLetterId(unavailable).orElseThrow();
         assertThat(unavailableLetter.getStatus()).isEqualTo(LetterStatus.UPLOADED);
         assertThat(unavailableLetter.getLastCheckedAt()).isNotNull();
     }
@@ -141,20 +185,20 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
 
         letterStatusSyncService.syncLetters();
 
-        LetterEntity markedPosted = letterRepository.findById(noReport).orElseThrow();
+        LetterEntity markedPosted = letterRepository.findBySendLetterId(noReport).orElseThrow();
         assertThat(markedPosted.getStatus()).isEqualTo(LetterStatus.POSTED);
         assertThat(markedPosted.getPrintedAt()).isEqualTo(LocalDateTime.of(2026, 11, 27, 10, 0));
-        assertThat(letterRepository.findById(posted).orElseThrow().getStatus())
+        assertThat(letterRepository.findBySendLetterId(posted).orElseThrow().getStatus())
             .isEqualTo(LetterStatus.POSTED_LOCALLY);
     }
 
     @Test
     void fillsInTheRecipientOfALetterSentBeforePcsRecordedIt() {
         UUID backfilled = sendLetter(LetterStatus.POSTED_LOCALLY);
-        jdbcTemplate.update("UPDATE letter SET recipient_name = NULL, recipient_address = NULL WHERE letter_id = ?",
+        jdbcTemplate.update("UPDATE letter SET recipient_name = NULL, recipient_address = NULL "
+            + "WHERE send_letter_id = ?", backfilled);
+        jdbcTemplate.update("UPDATE letter SET created_at = now() - interval '120 days' WHERE send_letter_id = ?",
             backfilled);
-        jdbcTemplate.update("UPDATE claim_activity_log SET created_at = now() - interval '120 days' "
-            + "WHERE id = ?", activityIdOf(backfilled));
         stubStatus(backfilled, """
             {"id": "%s", "status": "PostedLocally", "sent_to_print_at": null, "printed_at": null,
              "additional_data": {"caseReference": "1234-5678-9012-3456",
@@ -165,7 +209,7 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
 
         sendLetter.verify(getRequestedFor(urlPathEqualTo("/letters/" + backfilled))
             .withQueryParam("include-additional-info", equalTo("true")));
-        LetterEntity letter = letterRepository.findById(backfilled).orElseThrow();
+        LetterEntity letter = letterRepository.findBySendLetterId(backfilled).orElseThrow();
         assertThat(letter.getRecipientName()).isEqualTo("Jane Doe");
         assertThat(letter.getRecipientAddress()).containsExactly("1 High Street", "London", "W1 1AA");
     }
@@ -174,14 +218,14 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
     void leavesPostedLocallyAndOldLettersAlone() {
         UUID posted = sendLetter(LetterStatus.POSTED_LOCALLY);
         UUID old = sendLetter(LetterStatus.UPLOADED);
-        jdbcTemplate.update("UPDATE claim_activity_log SET created_at = now() - interval '200 days' "
-            + "WHERE id = ?", activityIdOf(old));
+        jdbcTemplate.update("UPDATE letter SET created_at = now() - interval '200 days' WHERE send_letter_id = ?",
+            old);
 
         letterStatusSyncService.syncLetters();
 
         sendLetter.verify(0, getRequestedFor(urlPathEqualTo("/letters/" + posted)));
         sendLetter.verify(0, getRequestedFor(urlPathEqualTo("/letters/" + old)));
-        assertThat(letterRepository.findById(old).orElseThrow().getLastCheckedAt()).isNull();
+        assertThat(letterRepository.findBySendLetterId(old).orElseThrow().getLastCheckedAt()).isNull();
     }
 
     private UUID sendLetter(LetterStatus status) {
@@ -189,7 +233,7 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
         UUID letterId = UUID.randomUUID();
         accessCodeActivityLogService.recordPackSent(recipient.getPcsCase(), recipient,
             PackDetails.sent(LetterType.DEFENCE_PACK, List.of(), letterId), sentLetter(letterId));
-        jdbcTemplate.update("UPDATE letter SET status = ? WHERE letter_id = ?", status.name(), letterId);
+        jdbcTemplate.update("UPDATE letter SET status = ? WHERE send_letter_id = ?", status.name(), letterId);
         return letterId;
     }
 
@@ -201,16 +245,16 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
         sendLetter.stubFor(get(urlPathEqualTo("/letters/" + letterId)).willReturn(okJson(body)));
     }
 
-    private List<Integer> packSentRowIdsFor(UUID letterId) {
-        return jdbcTemplate.queryForList(
-            "SELECT id FROM claim_activity_log WHERE activity_type = 'PACK_SENT' "
-                + "AND details ->> 'letterId' = ? ORDER BY id",
-            Integer.class, letterId.toString());
+    private void failToSend(PartyEntity recipient, LetterType letterType) {
+        accessCodeActivityLogService.recordPackFailed(recipient.getPcsCase(), recipient,
+            PackDetails.failed(letterType, List.of(), new IllegalStateException("Send Letter unavailable")));
     }
 
-    private Integer activityIdOf(UUID letterId) {
-        return jdbcTemplate.queryForObject(
-            "SELECT claim_activity_log_id FROM letter WHERE letter_id = ?", Integer.class, letterId);
+    private List<String> attemptsAt(UUID letterId) {
+        return jdbcTemplate.queryForList(
+            "SELECT activity_type FROM claim_activity_log JOIN letter ON letter.id = claim_activity_log.letter_id "
+                + "WHERE letter.send_letter_id = ? ORDER BY claim_activity_log.id",
+            String.class, letterId);
     }
 
     private PartyEntity saveCaseWithParty() {

@@ -7,7 +7,8 @@ import java.util.Optional;
 /**
  * Send Letter's status for a letter. Only {@code PostedLocally} is settled for good: Send Letter staff can mark
  * any other letter {@code Posted} (a failed one included) and a {@code Posted} one {@code PostedLocally}, so the
- * sync keeps checking every other status. Letters still awaiting an outcome are checked first.
+ * sync keeps checking every other status. Letters still awaiting an outcome are checked first. {@code SEND_FAILED} is
+ * PCS's own: Send Letter has not accepted the letter yet, and the bulk print sweep will try again.
  */
 public enum LetterStatus {
     CREATED("Created", true, false),
@@ -18,7 +19,8 @@ public enum LetterStatus {
     ABORTED("Aborted", false, true),
     NOT_SENT("NotSent", false, true),
     NO_REPORT_ABORTED("NoReportAborted", false, true),
-    SKIPPED("Skipped", false, true);
+    SKIPPED("Skipped", false, true),
+    SEND_FAILED(null, false, false);
 
     private final String sendLetterName;
     private final boolean awaitingOutcome;
@@ -36,7 +38,7 @@ public enum LetterStatus {
 
     public static Optional<LetterStatus> fromSendLetter(String sendLetterName) {
         return Arrays.stream(values())
-            .filter(status -> status.sendLetterName.equals(sendLetterName))
+            .filter(status -> status.sendLetterName != null && status.sendLetterName.equals(sendLetterName))
             .findFirst();
     }
 
@@ -45,6 +47,6 @@ public enum LetterStatus {
     }
 
     public static List<LetterStatus> changeable() {
-        return Arrays.stream(values()).filter(status -> status != POSTED_LOCALLY).toList();
+        return Arrays.stream(values()).filter(status -> status != POSTED_LOCALLY && status != SEND_FAILED).toList();
     }
 }

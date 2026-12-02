@@ -13,11 +13,15 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.GenerationDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimActivityLogEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.LetterEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.LetterRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterStatus;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.SentLetter;
+
+import java.util.Optional;
 
 /**
  * Records rows to {@code claim_activity_log}: generation outcomes ({@code DOCUMENTS_CREATED}, with
@@ -59,25 +63,52 @@ public class AccessCodeActivityLogService {
     /**
      * One pack dispatch to a recipient succeeded; {@link PackDetails} records the pack type and contents
      * and is the bulk-print dedup source, so it commits in its own transaction: the post is irreversible,
-     * and the send runs outside any caller transaction. The letter Send Letter accepted is recorded in the
-     * same transaction, so the status sync can follow it.
+     * and the send runs outside any caller transaction. The row is an attempt at the recipient's letter, which
+     * now has Send Letter's id, so the status sync can follow it.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordPackSent(PcsCaseEntity pcsCase, PartyEntity recipient, PackDetails details,
                                SentLetter sent) {
-        ClaimActivityLogEntity activity =
-            save(pcsCase, recipient, ClaimActivityType.PACK_SENT, ClaimActivityStatus.SUCCESS, details);
-        letterRepository.createIfAbsent(sent.letterId(), activity.getId(), sent.recipientName(),
-            sent.recipientAddress().toArray(String[]::new));
+        Optional<LetterEntity> unsent = letterRepository.findUnsent(pcsCase, recipient, details.packType());
+        LetterEntity letter = letterRepository.findBySendLetterId(sent.letterId())
+            .map(accepted -> {
+                // Send Letter answered with a letter it already accepted: earlier failed attempts were at that one.
+                unsent.ifPresent(earlier -> {
+                    claimActivityLogRepository.moveAttempts(earlier, accepted);
+                    letterRepository.delete(earlier);
+                });
+                return accepted;
+            })
+            .orElseGet(() -> {
+                LetterEntity accepted = unsent.orElseGet(() -> newLetter(pcsCase, recipient, details));
+                accepted.setSendLetterId(sent.letterId());
+                accepted.setStatus(LetterStatus.CREATED);
+                accepted.setRecipientName(sent.recipientName());
+                accepted.setRecipientAddress(sent.recipientAddress());
+                return letterRepository.save(accepted);
+            });
+        save(pcsCase, recipient, ClaimActivityType.PACK_SENT, ClaimActivityStatus.SUCCESS, details, letter);
     }
 
     /**
-     * One pack dispatch to a recipient failed; {@link PackDetails} carries failureReason + terminal.
+     * One pack dispatch to a recipient failed; {@link PackDetails} carries failureReason + terminal. The row is
+     * an attempt at the recipient's letter Send Letter has not accepted yet, which the sweep tries again.
      * REQUIRES_NEW so the row survives the caller's rollback.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordPackFailed(PcsCaseEntity pcsCase, PartyEntity recipient, PackDetails details) {
-        save(pcsCase, recipient, ClaimActivityType.PACK_FAILED, ClaimActivityStatus.FAILURE, details);
+        LetterEntity letter = letterRepository.findUnsent(pcsCase, recipient, details.packType())
+            .orElseGet(() -> letterRepository.save(newLetter(pcsCase, recipient, details)));
+        save(pcsCase, recipient, ClaimActivityType.PACK_FAILED, ClaimActivityStatus.FAILURE, details, letter);
+    }
+
+    private static LetterEntity newLetter(PcsCaseEntity pcsCase, PartyEntity recipient, PackDetails details) {
+        return LetterEntity.builder()
+            .pcsCase(pcsCase)
+            .party(recipient)
+            .letterType(details.packType())
+            .status(LetterStatus.SEND_FAILED)
+            .build();
     }
 
     private ClaimActivityLogEntity save(PcsCaseEntity pcsCase,
@@ -85,6 +116,15 @@ public class AccessCodeActivityLogService {
                                         ClaimActivityType activityType,
                                         ClaimActivityStatus status,
                                         ActivityDetails details) {
+        return save(pcsCase, party, activityType, status, details, null);
+    }
+
+    private ClaimActivityLogEntity save(PcsCaseEntity pcsCase,
+                                        PartyEntity party,
+                                        ClaimActivityType activityType,
+                                        ClaimActivityStatus status,
+                                        ActivityDetails details,
+                                        LetterEntity letter) {
 
         ClaimActivityLogEntity saved = claimActivityLogRepository.save(
             ClaimActivityLogEntity.builder()
@@ -93,6 +133,7 @@ public class AccessCodeActivityLogService {
                 .activityType(activityType)
                 .status(status)
                 .details(toJson(details))
+                .letter(letter)
                 .build()
         );
 
