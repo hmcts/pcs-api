@@ -91,6 +91,8 @@ public class FeePaymentEntity {
 
     private String paidServiceRequestReference;
 
+    private BigDecimal paidAmount;
+
     @UpdateTimestamp
     private LocalDateTime lastModified;
 

@@ -15,6 +15,7 @@ CREATE TABLE public.fee_payment_superseded_reference (
     id                          integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     fee_payment_id              integer NOT NULL,
     service_request_reference   varchar(255) NOT NULL,
+    fee_amount                  numeric(19,2),
     CONSTRAINT fee_payment_superseded_reference_fee_payment_id_fkey
         FOREIGN KEY (fee_payment_id) REFERENCES public.fee_payment (id)
 );
@@ -25,5 +26,6 @@ CREATE UNIQUE INDEX fee_payment_superseded_reference_key
 ALTER TABLE public.fee_payment
     ADD COLUMN replacement_pending boolean NOT NULL DEFAULT false,
     ADD COLUMN replacement_pending_since timestamp without time zone,
-    ADD COLUMN paid_service_request_reference varchar(255);
+    ADD COLUMN paid_service_request_reference varchar(255),
+    ADD COLUMN paid_amount numeric(19,2);
 

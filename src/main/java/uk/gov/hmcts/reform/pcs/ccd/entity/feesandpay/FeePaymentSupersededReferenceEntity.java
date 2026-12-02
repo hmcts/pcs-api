@@ -12,6 +12,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
+
 @Entity
 @Table(name = "fee_payment_superseded_reference")
 @Getter
@@ -30,5 +32,7 @@ public class FeePaymentSupersededReferenceEntity {
 
     @Column(nullable = false)
     private String serviceRequestReference;
+
+    private BigDecimal feeAmount;
 
 }

@@ -166,11 +166,12 @@ public class PaymentService {
     @Transactional
     public PaymentServiceResponse createServiceRequest(FeesAndPayTaskData feesAndPayTaskData) {
         log.info("Building payload for caseReference: {}", feesAndPayTaskData);
+        String taskData = writeAsString(feesAndPayTaskData);
         PaymentServiceResponse paymentServiceResponse = requestServiceRequest(feesAndPayTaskData);
         long caseReference = feesAndPayTaskData.getCaseReference();
         ClaimEntity claimEntity = pcsCaseService.retrieveClaimEntity(caseReference);
         log.info("Response received for caseReference: {} - Response : {}", caseReference, paymentServiceResponse);
-        saveNewFeePayment(writeAsString(feesAndPayTaskData), feesAndPayTaskData, claimEntity,
+        saveNewFeePayment(taskData, feesAndPayTaskData, claimEntity,
                           paymentServiceResponse.getServiceRequestReference());
         return paymentServiceResponse;
     }
@@ -279,6 +280,7 @@ public class PaymentService {
             supersededReferenceRepository.save(FeePaymentSupersededReferenceEntity.builder()
                                                    .feePaymentId(current.getId())
                                                    .serviceRequestReference(previousReference)
+                                                   .feeAmount(current.getAmount())
                                                    .build());
         }
         current.setServiceRequestReference(newReference);
@@ -592,39 +594,60 @@ public class PaymentService {
     }
 
     private SystemEventResult updatePayment(PaymentStatusCallback paymentStatusCallback, String currentState) {
-        return getFeePaymentEntity(paymentStatusCallback.getServiceRequestReference())
-            .map(
-                feePaymentEntity -> {
-                    if (feePaymentEntity.getPaymentStatus() == PaymentStatus.PAID) {
-                        if (Objects.equals(feePaymentEntity.getExternalReference(),
-                                           paymentStatusCallback.getPaymentReference())) {
-                            log.info("Payment {} already recorded as paid for service request reference : {}",
-                                     paymentStatusCallback.getPaymentReference(),
-                                     paymentStatusCallback.getServiceRequestReference());
-                            return null;
-                        }
-                        log.error("Fee payment {} is already paid. Payment {} for service request {} "
-                                      + "was not applied and needs a refund",
-                                  feePaymentEntity.getId(), paymentStatusCallback.getPaymentReference(),
-                                  paymentStatusCallback.getServiceRequestReference());
-                        return null;
-                    }
-                    PaymentStatus updatedStatus = PaymentStatus.fromValue(
-                        paymentStatusCallback.getServiceRequestStatus());
-                    feePaymentEntity.setExternalReference(paymentStatusCallback.getPaymentReference());
-                    feePaymentEntity.setPaymentStatus(updatedStatus);
-                    if (updatedStatus == PaymentStatus.PAID) {
-                        feePaymentEntity.setPaidServiceRequestReference(
-                            paymentStatusCallback.getServiceRequestReference());
-                    }
+        return resolveFeePayment(paymentStatusCallback.getServiceRequestReference(), true)
+            .map(resolved -> applyPaymentUpdate(paymentStatusCallback, resolved, currentState))
+            .orElseGet(() -> {
+                log.error("Unable to find a payment with the service request reference : {}",
+                          paymentStatusCallback.getServiceRequestReference());
+                return null;
+            });
+    }
 
-                    SystemEventResult result =
-                        callPaymentCallbackHandler(paymentStatusCallback, feePaymentEntity, currentState);
+    private SystemEventResult applyPaymentUpdate(PaymentStatusCallback paymentStatusCallback,
+                                                  ResolvedFeePayment resolved, String currentState) {
+        FeePaymentEntity feePaymentEntity = resolved.feePayment();
+        if (feePaymentEntity.getPaymentStatus() == PaymentStatus.PAID) {
+            if (Objects.equals(feePaymentEntity.getExternalReference(),
+                               paymentStatusCallback.getPaymentReference())) {
+                log.info("Payment {} already recorded as paid for service request reference : {}",
+                         paymentStatusCallback.getPaymentReference(),
+                         paymentStatusCallback.getServiceRequestReference());
+                return null;
+            }
+            log.error("Fee payment {} is already paid. Payment {} for service request {} "
+                          + "was not applied and needs a refund",
+                      feePaymentEntity.getId(), paymentStatusCallback.getPaymentReference(),
+                      paymentStatusCallback.getServiceRequestReference());
+            return null;
+        }
+        PaymentStatus updatedStatus = PaymentStatus.fromValue(
+            paymentStatusCallback.getServiceRequestStatus());
+        feePaymentEntity.setExternalReference(paymentStatusCallback.getPaymentReference());
+        feePaymentEntity.setPaymentStatus(updatedStatus);
+        if (updatedStatus == PaymentStatus.PAID) {
+            feePaymentEntity.setPaidServiceRequestReference(
+                paymentStatusCallback.getServiceRequestReference());
+            recordSupersededPayment(feePaymentEntity, resolved.supersededAmount(), paymentStatusCallback);
+        }
 
-                    feePaymentRepository.save(feePaymentEntity);
-                    return result;
-                })
-            .orElse(null);
+        SystemEventResult result =
+            callPaymentCallbackHandler(paymentStatusCallback, feePaymentEntity, currentState);
+
+        feePaymentRepository.save(feePaymentEntity);
+        return result;
+    }
+
+    private void recordSupersededPayment(FeePaymentEntity feePayment, BigDecimal supersededAmount,
+                                         PaymentStatusCallback paymentStatusCallback) {
+        if (supersededAmount == null) {
+            return;
+        }
+        feePayment.setPaidAmount(supersededAmount);
+        if (feePayment.getAmount() != null && supersededAmount.compareTo(feePayment.getAmount()) != 0) {
+            log.warn("Fee payment {} was paid at {} for service request {} while the current fee is {}",
+                     feePayment.getId(), supersededAmount,
+                     paymentStatusCallback.getServiceRequestReference(), feePayment.getAmount());
+        }
     }
 
     private SystemEventResult callPaymentCallbackHandler(PaymentStatusCallback paymentStatusCallback,
@@ -664,38 +687,36 @@ public class PaymentService {
             return current;
         }
         return resolveFeePayment(serviceRequestReference, false)
-            .map(feePayment -> feePayment.getClaim().getPcsCase().getCaseReference());
-    }
-
-    private Optional<FeePaymentEntity> getFeePaymentEntity(String serviceRequestReference) {
-        Optional<FeePaymentEntity> optionalFeePaymentEntity = resolveFeePayment(serviceRequestReference, true);
-
-        if (optionalFeePaymentEntity.isEmpty()) {
-            log.error("Unable to find a payment with the service request reference : {}", serviceRequestReference);
-        }
-
-        return optionalFeePaymentEntity;
+            .map(resolved -> resolved.feePayment().getClaim().getPcsCase().getCaseReference());
     }
 
     private FeePaymentEntity getFeePayment(String serviceRequestReference) {
         return resolveFeePayment(serviceRequestReference, false)
+            .map(ResolvedFeePayment::feePayment)
             .orElseThrow(
                 () -> new FeePaymentNotFoundException("No fee payment entity found for " + serviceRequestReference)
             );
     }
 
-    private Optional<FeePaymentEntity> resolveFeePayment(String serviceRequestReference, boolean forUpdate) {
+    private Optional<ResolvedFeePayment> resolveFeePayment(String serviceRequestReference, boolean forUpdate) {
         Optional<FeePaymentEntity> current = forUpdate
             ? feePaymentRepository.findByServiceRequestReferenceForUpdate(serviceRequestReference)
             : feePaymentRepository.findByServiceRequestReference(serviceRequestReference);
         if (current.isPresent()) {
-            return current;
+            return Optional.of(new ResolvedFeePayment(current.get(), null));
         }
         return supersededReferenceRepository.findByServiceRequestReference(serviceRequestReference)
-            .map(FeePaymentSupersededReferenceEntity::getFeePaymentId)
-            .flatMap(feePaymentId -> forUpdate
-                ? feePaymentRepository.findByIdForUpdate(feePaymentId)
-                : feePaymentRepository.findById(feePaymentId));
+            .flatMap(superseded -> loadFeePayment(superseded.getFeePaymentId(), forUpdate)
+                .map(feePayment -> new ResolvedFeePayment(feePayment, superseded.getFeeAmount())));
+    }
+
+    private Optional<FeePaymentEntity> loadFeePayment(Integer feePaymentId, boolean forUpdate) {
+        return forUpdate
+            ? feePaymentRepository.findByIdForUpdate(feePaymentId)
+            : feePaymentRepository.findById(feePaymentId);
+    }
+
+    private record ResolvedFeePayment(FeePaymentEntity feePayment, BigDecimal supersededAmount) {
     }
 
     private void verifyNotPaidFee(PaymentStatus paymentStatus, String serviceRequestReference) {

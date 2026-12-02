@@ -258,12 +258,12 @@ class PaymentServiceTest {
             when(mapper.writeValueAsString(any())).thenThrow(new JsonProcessingException("Unable to write to json") {});
             setPrivateField(underTest, "objectMapper", mapper);
             FeesAndPayTaskData feesAndPayTaskData = createFeesAndPayTaskData(feeDetails);
-            paymentsClientDependencies(feeDetails);
 
             // When / Then
             assertThatExceptionOfType(PaymentException.class)
                 .isThrownBy(() -> underTest.createServiceRequest(feesAndPayTaskData))
                 .withMessageContaining("Unable to write to json");
+            verifyNoInteractions(paymentsClient);
         }
     }
 
@@ -858,6 +858,7 @@ class PaymentServiceTest {
             verify(supersededReferenceRepository).save(superseded.capture());
             assertThat(superseded.getValue().getFeePaymentId()).isEqualTo(FEE_PAYMENT_ID);
             assertThat(superseded.getValue().getServiceRequestReference()).isEqualTo("SR-OLD");
+            assertThat(superseded.getValue().getFeeAmount()).isEqualByComparingTo("404.00");
             verify(feePaymentRepository, times(2)).save(feePayment);
             verify(entityManager, times(2)).refresh(feePayment);
             verify(pcsCaseService, never()).retrieveClaimEntity(anyLong());
@@ -1041,6 +1042,7 @@ class PaymentServiceTest {
         @Test
         void shouldMarkTheRowPaidAndIssueTheClaimOnceForTheOldReference() {
             FeePaymentEntity feePayment = feePayment(PaymentStatus.NOT_PAID);
+            feePayment.setAmount(new BigDecimal("120.00"));
             when(feePaymentRepository.findCaseReference(OLD_REFERENCE)).thenReturn(Optional.empty());
             when(feePaymentRepository.findByServiceRequestReference(OLD_REFERENCE)).thenReturn(Optional.empty());
             when(feePaymentRepository.findByServiceRequestReferenceForUpdate(OLD_REFERENCE))
@@ -1057,6 +1059,8 @@ class PaymentServiceTest {
             assertThat(feePayment.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
             assertThat(feePayment.getPaidServiceRequestReference()).isEqualTo(OLD_REFERENCE);
             assertThat(feePayment.getExternalReference()).isEqualTo("PAY-1");
+            assertThat(feePayment.getAmount()).isEqualByComparingTo("120.00");
+            assertThat(feePayment.getPaidAmount()).isEqualByComparingTo("100.00");
             verify(strategy).handle(any(PaymentStatusCallback.class), eq(feePayment), eq("PENDING_CASE_ISSUED"));
             verify(feePaymentRepository).findByIdForUpdate(FEE_PAYMENT_ID);
             verify(feePaymentRepository).save(feePayment);
@@ -1204,6 +1208,7 @@ class PaymentServiceTest {
             return FeePaymentSupersededReferenceEntity.builder()
                 .feePaymentId(FEE_PAYMENT_ID)
                 .serviceRequestReference(OLD_REFERENCE)
+                .feeAmount(new BigDecimal("100.00"))
                 .build();
         }
 
