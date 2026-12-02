@@ -133,7 +133,7 @@ spec:
             - name: NOTIFY_URL
               value: https://api.notifications.service.gov.uk
             - name: FEES_REGISTER_API_URL
-              value: http://fees-register-api-{{ $internal }}
+              value: http://fees-register-api-{{ $env }}.{{ $internal }}
             # These authenticate with AAT IDAM or S2S tokens, which the pod's simulators cannot supply, so they are
             # answered by the stubs in the wiremock pod of this release.
             - name: SEND_LETTER_URL
