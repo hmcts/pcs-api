@@ -10,3 +10,19 @@ CREATE TABLE public.fee_register_cache (
 
 CREATE UNIQUE INDEX fee_register_cache_lookup_key
     ON public.fee_register_cache (fee_type);
+
+CREATE TABLE public.fee_payment_superseded_reference (
+    id                          integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    fee_payment_id              integer NOT NULL,
+    service_request_reference   varchar(255) NOT NULL,
+    CONSTRAINT fee_payment_superseded_reference_fee_payment_id_fkey
+        FOREIGN KEY (fee_payment_id) REFERENCES public.fee_payment (id)
+);
+
+CREATE UNIQUE INDEX fee_payment_superseded_reference_key
+    ON public.fee_payment_superseded_reference (service_request_reference);
+
+ALTER TABLE public.fee_payment
+    ADD COLUMN replacement_pending boolean NOT NULL DEFAULT false,
+    ADD COLUMN paid_service_request_reference varchar(255);
+

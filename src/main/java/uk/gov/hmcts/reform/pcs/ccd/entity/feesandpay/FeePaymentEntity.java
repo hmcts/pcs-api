@@ -84,6 +84,11 @@ public class FeePaymentEntity {
 
     private UUID relatedEntityId;
 
+    @Column(nullable = false)
+    private boolean replacementPending;
+
+    private String paidServiceRequestReference;
+
     @UpdateTimestamp
     private LocalDateTime lastModified;
 

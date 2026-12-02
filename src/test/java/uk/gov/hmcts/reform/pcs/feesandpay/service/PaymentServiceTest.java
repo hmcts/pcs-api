@@ -39,12 +39,14 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentSupersededReferenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.CounterClaimRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.GenAppRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.feeandpay.FeePaymentRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.feeandpay.FeePaymentSupersededReferenceRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppFeeCalculator;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
@@ -86,10 +88,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -118,6 +122,8 @@ class PaymentServiceTest {
     private IdamTokenProvider systemUpdateUserTokenProvider;
     @Mock
     private FeePaymentRepository feePaymentRepository;
+    @Mock
+    private FeePaymentSupersededReferenceRepository supersededReferenceRepository;
     @Mock
     private PcsCaseService pcsCaseService;
     @Mock
@@ -277,9 +283,7 @@ class PaymentServiceTest {
             ClaimEntity claimEntity = new ClaimEntity();
             FeePaymentEntity feePaymentEntity = FeePaymentEntity.builder()
                 .claim(claimEntity)
-                .paymentStatus(status)
                 .serviceRequestReference(requestReference)
-                .externalReference(paymentReference)
                 .paymentCallbackHandlerType(CLAIM)
                 .build();
 
@@ -300,6 +304,8 @@ class PaymentServiceTest {
             assertThat(paymentEntity.getServiceRequestReference()).isEqualTo(requestReference);
             assertThat(paymentEntity.getPaymentStatus()).isEqualTo(status);
             assertThat(paymentEntity.getExternalReference()).isEqualTo(paymentReference);
+            assertThat(paymentEntity.getPaidServiceRequestReference())
+                .isEqualTo(status == PaymentStatus.PAID ? requestReference : null);
             assertThat(claimEntity.getLastModified()).isNull();
         }
 
@@ -333,7 +339,7 @@ class PaymentServiceTest {
                 .payment(payment).build();
             FeePaymentEntity feePaymentEntity = FeePaymentEntity.builder()
                 .claim(new ClaimEntity())
-                .paymentStatus(PaymentStatus.PAID)
+                .paymentStatus(PaymentStatus.NOT_PAID)
                 .serviceRequestReference(requestReference)
                 .paymentCallbackHandlerType(CLAIM)
                 .build();
@@ -360,7 +366,7 @@ class PaymentServiceTest {
                 .payment(payment).build();
             FeePaymentEntity feePaymentEntity = FeePaymentEntity.builder()
                 .claim(new ClaimEntity())
-                .paymentStatus(PaymentStatus.PAID)
+                .paymentStatus(PaymentStatus.NOT_PAID)
                 .serviceRequestReference(requestReference)
                 .paymentCallbackHandlerType(CLAIM)
                 .build();
@@ -799,6 +805,11 @@ class PaymentServiceTest {
     @DisplayName("Replace an unpaid service request when the fee has changed")
     class ReplaceUnpaidServiceRequestTests {
 
+        @BeforeEach
+        void replacementRunsOnThisService() {
+            lenient().when(self.getObject()).thenReturn(underTest);
+        }
+
         @Test
         void shouldPointTheExistingRowAtTheNewServiceRequest() throws Exception {
             ObjectMapper mapper = mock(ObjectMapper.class);
@@ -836,11 +847,17 @@ class PaymentServiceTest {
             assertThat(feePayment.getServiceRequestReference()).isEqualTo("SR-NEW");
             assertThat(feePayment.getAmount()).isEqualByComparingTo("455.00");
             assertThat(feePayment.getTaskData()).isEqualTo("{\"feeAmount\":\"455.00\"}");
+            assertThat(feePayment.isReplacementPending()).isFalse();
             ArgumentCaptor<FeesAndPayTaskData> savedTaskData = ArgumentCaptor.forClass(FeesAndPayTaskData.class);
             verify(mapper).writeValueAsString(savedTaskData.capture());
             assertThat(savedTaskData.getValue().getFeeDetails().getFeeAmount()).isEqualByComparingTo("455.00");
-            verify(feePaymentRepository).save(feePayment);
-            verify(entityManager).refresh(feePayment);
+            ArgumentCaptor<FeePaymentSupersededReferenceEntity> superseded = ArgumentCaptor.forClass(
+                FeePaymentSupersededReferenceEntity.class);
+            verify(supersededReferenceRepository).save(superseded.capture());
+            assertThat(superseded.getValue().getFeePaymentId()).isEqualTo(FEE_PAYMENT_ID);
+            assertThat(superseded.getValue().getServiceRequestReference()).isEqualTo("SR-OLD");
+            verify(feePaymentRepository, times(2)).save(feePayment);
+            verify(entityManager, times(2)).refresh(feePayment);
             verify(pcsCaseService, never()).retrieveClaimEntity(anyLong());
         }
 
@@ -885,7 +902,23 @@ class PaymentServiceTest {
 
             assertThat(reference).isEqualTo("SR-OLD");
             assertThat(feePayment.getServiceRequestReference()).isEqualTo("SR-OLD");
+            assertThat(feePayment.isReplacementPending()).isFalse();
+            verify(feePaymentRepository, times(2)).save(feePayment);
+            verify(supersededReferenceRepository, never()).save(any());
+        }
+
+        @Test
+        void shouldNotRaiseAnotherRequestWhenAReplacementIsAlreadyPending() {
+            FeePaymentEntity feePayment = lockedFeePayment(PaymentStatus.NOT_PAID, "404.00");
+            feePayment.setReplacementPending(true);
+            FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
+
+            String reference = underTest.replaceUnpaidServiceRequest(feePayment, updated);
+
+            assertThat(reference).isEqualTo("SR-OLD");
+            verifyNoInteractions(paymentsClient);
             verify(feePaymentRepository, never()).save(any());
+            verify(supersededReferenceRepository, never()).save(any());
         }
 
         @Test
@@ -927,6 +960,173 @@ class PaymentServiceTest {
                 .build();
             when(feePaymentRepository.findByIdForUpdate(FEE_PAYMENT_ID)).thenReturn(Optional.of(feePayment));
             return feePayment;
+        }
+    }
+
+    @Nested
+    @DisplayName("A superseded service request reference")
+    class SupersededServiceRequestReference {
+
+        private static final String OLD_REFERENCE = "SR-OLD";
+        private static final String CURRENT_REFERENCE = "SR-NEW";
+
+        @Test
+        void shouldMarkTheRowPaidAndIssueTheClaimOnceForTheOldReference() {
+            FeePaymentEntity feePayment = feePayment(PaymentStatus.NOT_PAID);
+            when(feePaymentRepository.findCaseReference(OLD_REFERENCE)).thenReturn(Optional.empty());
+            when(feePaymentRepository.findByServiceRequestReference(OLD_REFERENCE)).thenReturn(Optional.empty());
+            when(feePaymentRepository.findByServiceRequestReferenceForUpdate(OLD_REFERENCE))
+                .thenReturn(Optional.empty());
+            when(supersededReferenceRepository.findByServiceRequestReference(OLD_REFERENCE))
+                .thenReturn(Optional.of(superseded()));
+            when(feePaymentRepository.findById(FEE_PAYMENT_ID)).thenReturn(Optional.of(feePayment));
+            when(feePaymentRepository.findByIdForUpdate(FEE_PAYMENT_ID)).thenReturn(Optional.of(feePayment));
+            PaymentCallbackStrategy strategy = mock(PaymentCallbackStrategy.class);
+            when(paymentCallbackStrategyFactory.getStrategy(CLAIM)).thenReturn(strategy);
+
+            underTest.processPaymentResponse(callback(OLD_REFERENCE, PaymentStatus.PAID, "PAY-1"));
+
+            assertThat(feePayment.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+            assertThat(feePayment.getPaidServiceRequestReference()).isEqualTo(OLD_REFERENCE);
+            assertThat(feePayment.getExternalReference()).isEqualTo("PAY-1");
+            verify(strategy).handle(any(PaymentStatusCallback.class), eq(feePayment), eq("PENDING_CASE_ISSUED"));
+            verify(feePaymentRepository).findByIdForUpdate(FEE_PAYMENT_ID);
+            verify(feePaymentRepository).save(feePayment);
+        }
+
+        @Test
+        void shouldNotRunTheHandlerAgainForASecondPaidCallbackOnTheCurrentReference() {
+            FeePaymentEntity feePayment = feePayment(PaymentStatus.PAID);
+            feePayment.setExternalReference("PAY-1");
+            when(feePaymentRepository.findByServiceRequestReferenceForUpdate(CURRENT_REFERENCE))
+                .thenReturn(Optional.of(feePayment));
+
+            underTest.processPaymentResponse(callback(CURRENT_REFERENCE, PaymentStatus.PAID, "PAY-2"));
+
+            verify(paymentCallbackStrategyFactory, never()).getStrategy(any());
+            verify(feePaymentRepository, never()).save(any());
+            assertThat(feePayment.getExternalReference()).isEqualTo("PAY-1");
+        }
+
+        @Test
+        void shouldNotRunTheHandlerAgainForASecondPaidCallbackOnTheOldReference() {
+            FeePaymentEntity feePayment = feePayment(PaymentStatus.PAID);
+            feePayment.setExternalReference("PAY-1");
+            when(feePaymentRepository.findByServiceRequestReferenceForUpdate(OLD_REFERENCE))
+                .thenReturn(Optional.empty());
+            when(supersededReferenceRepository.findByServiceRequestReference(OLD_REFERENCE))
+                .thenReturn(Optional.of(superseded()));
+            when(feePaymentRepository.findByIdForUpdate(FEE_PAYMENT_ID)).thenReturn(Optional.of(feePayment));
+
+            underTest.processPaymentResponse(callback(OLD_REFERENCE, PaymentStatus.PAID, "PAY-2"));
+
+            verify(feePaymentRepository).findByIdForUpdate(FEE_PAYMENT_ID);
+            verify(paymentCallbackStrategyFactory, never()).getStrategy(any());
+            verify(feePaymentRepository, never()).save(any());
+            assertThat(feePayment.getExternalReference()).isEqualTo("PAY-1");
+        }
+
+        @Test
+        void shouldCreateACardPaymentForTheOldReferenceAgainstTheSameRow() {
+            FeePaymentEntity feePayment = FeePaymentEntity.builder()
+                .id(FEE_PAYMENT_ID)
+                .serviceRequestReference(CURRENT_REFERENCE)
+                .paymentStatus(PaymentStatus.NOT_PAID)
+                .build();
+            when(feePaymentRepository.findByServiceRequestReference(OLD_REFERENCE)).thenReturn(Optional.empty());
+            when(supersededReferenceRepository.findByServiceRequestReference(OLD_REFERENCE))
+                .thenReturn(Optional.of(superseded()));
+            when(feePaymentRepository.findById(FEE_PAYMENT_ID)).thenReturn(Optional.of(feePayment));
+            when(paymentsClient.createGovPayCardPaymentRequest(anyString(), anyString(),
+                                                               any(CardPaymentServiceRequestDTO.class)))
+                .thenReturn(CardPaymentServiceRequestResponse.builder().paymentReference("pay").build());
+
+            underTest.createPaymentRequest(OLD_REFERENCE, CreateCardPaymentRequest.builder()
+                .amount(new BigDecimal("10.99"))
+                .language("en")
+                .returnUrl("return")
+                .build());
+
+            verify(feePaymentRepository).findById(FEE_PAYMENT_ID);
+            verify(paymentsClient).createGovPayCardPaymentRequest(
+                eq(OLD_REFERENCE), eq(SYSTEM_USER_BEARER), any(CardPaymentServiceRequestDTO.class));
+        }
+
+        @Test
+        void shouldCreateAPbaPaymentForTheOldReferenceAgainstTheSameRow() {
+            String authToken = "token";
+            String uid = "uid";
+            when(idamAuthenticator.validateAuthToken(authToken)).thenReturn(user);
+            when(user.getUserDetails()).thenReturn(userDetails);
+            when(userDetails.getUid()).thenReturn(uid);
+            FeePaymentEntity feePayment = FeePaymentEntity.builder()
+                .id(FEE_PAYMENT_ID)
+                .serviceRequestReference(CURRENT_REFERENCE)
+                .paymentStatus(PaymentStatus.NOT_PAID)
+                .build();
+            when(feePaymentRepository.findByServiceRequestReference(OLD_REFERENCE)).thenReturn(Optional.empty());
+            when(supersededReferenceRepository.findByServiceRequestReference(OLD_REFERENCE))
+                .thenReturn(Optional.of(superseded()));
+            when(feePaymentRepository.findById(FEE_PAYMENT_ID)).thenReturn(Optional.of(feePayment));
+            when(paymentsClient.createPbaPayment(any(), anyString(), any(PBAServiceRequestDTO.class)))
+                .thenReturn(PBAServiceRequestResponse.builder().paymentReference("pay").build());
+
+            underTest.createPbaPaymentRequest(authToken, OLD_REFERENCE, PbaPaymentRequest.builder()
+                .amount(new BigDecimal("1"))
+                .pbaAccount("pba123")
+                .customerReference("customerRef")
+                .build());
+
+            verify(feePaymentRepository).findById(FEE_PAYMENT_ID);
+            verify(paymentsClient).createPbaPayment(
+                eq(OLD_REFERENCE), eq(SYSTEM_USER_BEARER), any(PBAServiceRequestDTO.class));
+        }
+
+        @Test
+        void shouldResolveANonPaidCallbackForTheOldReference() {
+            FeePaymentEntity feePayment = feePayment(PaymentStatus.NOT_PAID);
+            when(feePaymentRepository.findByServiceRequestReferenceForUpdate(OLD_REFERENCE))
+                .thenReturn(Optional.empty());
+            when(supersededReferenceRepository.findByServiceRequestReference(OLD_REFERENCE))
+                .thenReturn(Optional.of(superseded()));
+            when(feePaymentRepository.findByIdForUpdate(FEE_PAYMENT_ID)).thenReturn(Optional.of(feePayment));
+            PaymentCallbackStrategy strategy = mock(PaymentCallbackStrategy.class);
+            when(paymentCallbackStrategyFactory.getStrategy(CLAIM)).thenReturn(strategy);
+
+            underTest.processPaymentResponse(callback(OLD_REFERENCE, PaymentStatus.NOT_PAID, "PAY-1"));
+
+            verify(feePaymentRepository).findByIdForUpdate(FEE_PAYMENT_ID);
+            verify(strategy).handle(any(PaymentStatusCallback.class), eq(feePayment), isNull());
+            verify(feePaymentRepository).save(feePayment);
+            assertThat(feePayment.getExternalReference()).isEqualTo("PAY-1");
+            assertThat(feePayment.getPaymentStatus()).isEqualTo(PaymentStatus.NOT_PAID);
+        }
+
+        private FeePaymentEntity feePayment(PaymentStatus status) {
+            return FeePaymentEntity.builder()
+                .id(FEE_PAYMENT_ID)
+                .claim(ClaimEntity.builder()
+                           .pcsCase(PcsCaseEntity.builder().caseReference(1234L).build())
+                           .build())
+                .serviceRequestReference(CURRENT_REFERENCE)
+                .paymentStatus(status)
+                .paymentCallbackHandlerType(CLAIM)
+                .build();
+        }
+
+        private FeePaymentSupersededReferenceEntity superseded() {
+            return FeePaymentSupersededReferenceEntity.builder()
+                .feePaymentId(FEE_PAYMENT_ID)
+                .serviceRequestReference(OLD_REFERENCE)
+                .build();
+        }
+
+        private PaymentStatusCallback callback(String reference, PaymentStatus status, String paymentReference) {
+            return PaymentStatusCallback.builder()
+                .serviceRequestReference(reference)
+                .serviceRequestStatus(status.getValue())
+                .payment(Payment.builder().paymentReference(paymentReference).build())
+                .build();
         }
     }
 

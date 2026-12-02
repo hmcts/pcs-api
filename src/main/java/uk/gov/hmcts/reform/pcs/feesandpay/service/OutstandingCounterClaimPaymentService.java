@@ -1,13 +1,10 @@
 package uk.gov.hmcts.reform.pcs.feesandpay.service;
 
-import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -18,9 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.CounterClaimRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.feeandpay.FeePaymentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.DefendantAccessValidator;
-import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.CounterClaimFeeCalculator;
 import uk.gov.hmcts.reform.pcs.exception.FeePaymentNotFoundException;
-import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.OutstandingCounterClaimPayment;
 
 import java.math.BigDecimal;
@@ -32,7 +27,6 @@ import java.util.UUID;
  * Used by the citizen dashboard notification and fee-screen resume API.
  */
 @Service
-@Slf4j
 @RequiredArgsConstructor
 public class OutstandingCounterClaimPaymentService {
 
@@ -40,9 +34,6 @@ public class OutstandingCounterClaimPaymentService {
     private final FeePaymentRepository feePaymentRepository;
     private final PcsCaseService pcsCaseService;
     private final DefendantAccessValidator defendantAccessValidator;
-    private final CounterClaimFeeCalculator counterClaimFeeCalculator;
-    private final PaymentService paymentService;
-    private final EntityManager entityManager;
 
     @Transactional(readOnly = true)
     public Optional<OutstandingCounterClaimPayment> findOutstandingPaymentForParty(long caseReference, UUID partyId) {
@@ -54,7 +45,7 @@ public class OutstandingCounterClaimPaymentService {
             .map(pending -> toOutstandingPayment(pending.feePayment(), pending.counterClaim()));
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public OutstandingCounterClaimPayment getOutstandingForDefendant(long caseReference, String idamUserId) {
         PcsCaseEntity caseEntity = pcsCaseService.loadCase(caseReference);
         PartyEntity defendant = defendantAccessValidator.validateAndGetDefendant(caseEntity, idamUserId);
@@ -63,7 +54,6 @@ public class OutstandingCounterClaimPaymentService {
             .orElseThrow(() -> new FeePaymentNotFoundException(
                 "No outstanding counterclaim payment found for case " + caseReference
             ));
-        alignWithCurrentFee(pending.counterClaim(), pending.feePayment());
         return toOutstandingPayment(pending.feePayment(), pending.counterClaim());
     }
 
@@ -78,40 +68,6 @@ public class OutstandingCounterClaimPaymentService {
             .flatMap(counterClaim -> feePaymentRepository.findByRelatedEntityId(counterClaim.getId())
                 .filter(this::hasPayableServiceRequest)
                 .map(feePayment -> new PendingPayment(counterClaim, feePayment)));
-    }
-
-    private void alignWithCurrentFee(CounterClaimEntity counterClaim, FeePaymentEntity feePayment) {
-        if (counterClaim.getClaimType() == null) {
-            return;
-        }
-        FeeDetails current;
-        try {
-            current = counterClaimFeeCalculator.getFeeDetails(toFeeLookupClaim(counterClaim));
-        } catch (RuntimeException e) {
-            log.warn("Could not look up the current counterclaim fee. The stored service request will be used", e);
-            return;
-        }
-        if (current.getFeeAmount() == null
-            || feePayment.getAmount() == null
-            || current.getFeeAmount().compareTo(feePayment.getAmount()) == 0) {
-            return;
-        }
-        try {
-            paymentService.replaceUnpaidServiceRequest(feePayment, current);
-        } catch (RuntimeException e) {
-            log.warn("Could not replace the counterclaim service request. The stored one will be used", e);
-            return;
-        }
-        entityManager.refresh(feePayment);
-    }
-
-    private static CounterClaim toFeeLookupClaim(CounterClaimEntity counterClaim) {
-        return CounterClaim.builder()
-            .claimType(counterClaim.getClaimType())
-            .isClaimAmountKnown(counterClaim.getIsClaimAmountKnown())
-            .claimAmount(counterClaim.getClaimAmount())
-            .estimatedMaxClaimAmount(counterClaim.getEstimatedMaxClaimAmount())
-            .build();
     }
 
     private static OutstandingCounterClaimPayment toOutstandingPayment(FeePaymentEntity feePayment,
