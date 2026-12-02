@@ -10,6 +10,7 @@ public enum FeatureFlag {
 
     CASE_BUNDLE_VIEW("case-bundle-view-enabled", false),
     BULK_PRINT("bulk-print-enabled", false),
+    BULK_PRINT_2("bulk-print-2-enabled", false), // Gates bulk print v2 work. See HDPI-10018 Jira ticket for details.
     SDP_EXPORT("sdp-export-enabled", false),
     CASEWORKER_EVENTS("caseworker-events-enabled", true),
     CUI_RESPOND_TO_CLAIM_LR("cui-respond-to-claim-lr-enabled", true),
@@ -22,7 +23,9 @@ public enum FeatureFlag {
     MAKE_ORDER("make-order-enabled", false),
     ENFORCEMENT("enforcement-enabled", false),
     HMC_INTEGRATION("hmc-integration-enabled", false),
-    CASE_MANAGEMENT_R2("case-management-r-2-enabled", false);
+    CASE_MANAGEMENT_R2("case-management-r-2-enabled", false),
+    BAILIFF_MANAGEMENT_ENABLED("bailiff-management-enabled", false),
+    PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false);
 
     private final String key;
     private final boolean defaultValue;
