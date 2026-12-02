@@ -38,6 +38,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DraftOrderAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DraftUploadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ExternalCaseFlagAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.GlobalSearchAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.HearingTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalCaseFlagAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialReadAccess;
@@ -425,6 +426,17 @@ public class PCSCase {
     )
     private String orderListMarkdownLabel;
 
+    @CCD(searchable = false, access = {HearingTabAccess.class})
+    private String hearingListMarkdown;
+
+    @CCD(
+        label = "${hearingListMarkdown}",
+        typeOverride = Label,
+        searchable = false,
+        access = {HearingTabAccess.class}
+    )
+    private String hearingListMarkdownLabel;
+
     @JsonUnwrapped(prefix = "rentArrears_")
     @CCD
     private RentArrearsSection rentArrears;
@@ -718,6 +730,9 @@ public class PCSCase {
     @CCD(searchable = false)
     private String formattedDefendantNames;
     private String formattedPropertyAddress;
+
+    @CCD(searchable = false)
+    private YesOrNo hasUnknownDefendants;
 
     @CCD(access = {ClaimantAccess.class, DefendantAccess.class})
     private List<ListValue<ClaimGroundSummary>> claimGroundSummaries;
@@ -1200,8 +1215,16 @@ public class PCSCase {
     @CCD(searchable = false)
     private String selectedHearingId;
 
+    @CCD(label = "Which hearing do you want to manage?", searchable = false,
+        typeOverride = FieldType.DynamicList)
+    private DynamicStringList hearingSelection;
+
     @CCD(searchable = false)
     private String hearingLocation;
+
+    // CCD assigns each event field to one page, so the selection page retains its own copy.
+    @CCD(searchable = false)
+    private String hearingSummaryLocation;
 
     @CCD(
         label = "Which defendant submitted this response?",
@@ -1250,4 +1273,12 @@ public class PCSCase {
         typeOverride = FieldType.TTL
     )
     private TTL ttl;
+    
+    public boolean caseManagementR2Enabled() {
+        return featureFlags != null && featureFlags.getCaseManagementR2Enabled() == VerticalYesNo.YES;
+    }
+
+    public boolean makeOrderEnabled() {
+        return featureFlags != null && featureFlags.getMakeOrderEnabled() == VerticalYesNo.YES;
+    }
 }

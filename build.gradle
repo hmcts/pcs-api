@@ -333,10 +333,6 @@ def getCheckedOutGitCommitHash() {
   }.standardOutput.asText.map { it.trim() }.get()
 }
 
-// integration and cftlibTest run in GitHub Actions on CI (see .github/workflows/integration-tests.yml).
-// Unset means they stay wired into check, so a local ./gradlew check still runs everything.
-def integrationTestsEnabled = System.getenv('INTEGRATION_TESTS_ENABLED') != 'false'
-
 jacoco {
   toolVersion = '0.8.16'
 }
@@ -353,14 +349,11 @@ jacocoTestReport {
 }
 
 tasks.named('sonarqube') {
-  // PR checks skip integration, but Sonar needs its coverage before generating the report.
   dependsOn integration, jacocoTestReport
 }
 
-if (integrationTestsEnabled) {
-  tasks.named('check') {
-    dependsOn integration
-  }
+tasks.named('check') {
+  dependsOn integration
 }
 
 sonarqube {
@@ -771,10 +764,7 @@ tasks.register('e2eTest') {
 }
 
 
-// Ensure a local check covers Cftlib dev & test. See integrationTestsEnabled above.
-if (integrationTestsEnabled) {
-  check.dependsOn cftlibTest
-}
+check.dependsOn cftlibTest
 
 // Add wiremock docker compose dependency
 dockerCompose.isRequiredBy bootWithCCD

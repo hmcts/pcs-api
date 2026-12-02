@@ -37,6 +37,7 @@ import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
 import uk.gov.hmcts.reform.pcs.notify.task.SendEmailTaskComponent;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.TemplatePersonalisation;
+import uk.gov.service.notify.SendEmailResponse;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -441,9 +442,9 @@ public class NotificationService {
      * with a provider notification identifier and updating its status to SUBMITTED.
      *
      * @param dbNotificationId the unique identifier of the notification stored in the database
-     * @param providerNotificationId the unique identifier of the notification assigned by the provider
+     * @param sent Notify's response to the send
      */
-    public void updateNotificationAfterSending(Integer dbNotificationId, UUID providerNotificationId) {
+    public void updateNotificationAfterSending(Integer dbNotificationId, SendEmailResponse sent) {
         Optional<CaseNotification> notificationOpt = notificationRepository.findById(dbNotificationId);
         if (notificationOpt.isEmpty()) {
             log.error("Notification not found with ID: {}", dbNotificationId);
@@ -451,7 +452,9 @@ public class NotificationService {
         }
 
         CaseNotification notification = notificationOpt.get();
-        updateNotificationStatus(notification, NotificationStatus.SUBMITTED, providerNotificationId);
+        notification.setSubject(sent.getSubject());
+        notification.setBody(sent.getBody());
+        updateNotificationStatus(notification, NotificationStatus.SUBMITTED, sent.getNotificationId());
     }
 
     /**
