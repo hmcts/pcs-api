@@ -9,6 +9,9 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
@@ -35,6 +38,8 @@ class CftlibWorkAllocationBootstrap {
     private static final String PCS_TENANT = "pcs";
     private static final long WAIT_LOG_INTERVAL_MILLIS = 60_000;
     private static final long RETRY_DELAY_MILLIS = 5_000;
+    // Camunda answers an unparseable DMN or BPMN with a 500, so error responses are retried only briefly.
+    private static final int MAX_ERROR_RESPONSES = 6;
 
     private final RestClient restClient = RestClient.create();
     private final String camundaUrl = env("CAMUNDA_URL", "http://localhost:8999/engine-rest");
@@ -81,21 +86,42 @@ class CftlibWorkAllocationBootstrap {
     private void deployUntilSuccessful() throws IOException {
         var dmns = new PathMatchingResourcePatternResolver().getResources("classpath:dmn/*.dmn");
         var bpmns = listBpmns();
+        var currentFile = "";
+        var errorResponses = 0;
+        var lastFailedFile = "";
         while (true) {
             try {
                 for (Resource dmn : dmns) {
+                    currentFile = dmn.getFilename();
                     deploy(dmn, dmn.getFilename(), PCS_TENANT);
                 }
                 for (Path bpmn : bpmns) {
+                    currentFile = bpmn.getFileName().toString();
                     deploy(new FileSystemResource(bpmn), bpmn.getFileName().toString(), null);
                 }
                 LOG.info("Deployed {} DMNs and {} BPMNs to Camunda", dmns.length, bpmns.size());
                 return;
+            } catch (HttpClientErrorException e) {
+                throw rejected(currentFile, e);
+            } catch (HttpServerErrorException e) {
+                errorResponses = currentFile.equals(lastFailedFile) ? errorResponses + 1 : 1;
+                lastFailedFile = currentFile;
+                if (errorResponses >= MAX_ERROR_RESPONSES) {
+                    throw rejected(currentFile, e);
+                }
+                LOG.warn("Camunda failed to deploy {}, retrying: {}", currentFile, e.getMessage());
+                sleep(RETRY_DELAY_MILLIS);
             } catch (RuntimeException e) {
-                LOG.warn("Camunda deployment failed, retrying: {}", e.getMessage());
+                LOG.warn("Camunda deployment failed on {}, retrying: {}", currentFile, e.getMessage());
                 sleep(RETRY_DELAY_MILLIS);
             }
         }
+    }
+
+    // The same request keeps being refused, so retrying only hides it until the startup probe gives up.
+    private IllegalStateException rejected(String file, HttpStatusCodeException e) {
+        LOG.error("Camunda rejected {} with {}: {}", file, e.getStatusCode(), e.getResponseBodyAsString());
+        return new IllegalStateException("Camunda rejected " + file, e);
     }
 
     private List<Path> listBpmns() throws IOException {

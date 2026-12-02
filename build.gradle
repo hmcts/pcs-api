@@ -687,11 +687,15 @@ tasks.withType(CftlibExec).configureEach {
   environment 'CCD_DECENTRALISED_CASE-TYPE-SERVICE-URLS_PCS', 'http://localhost:3206'
   environment 'SPRING_FLYWAY_ENABLED', 'true'
   environment 'SPRING_PROFILES_ACTIVE', 'dev'
-  // No LaunchDarkly key for local/cftlibTest - run the client offline so it serves code defaults
-  environment 'LAUNCHDARKLY_OFFLINE', 'true'
-  environment 'LAUNCHDARKLY_SDK_KEY', 'ignored'
+  // No LaunchDarkly key for local/cftlibTest - run the client offline so it serves code defaults. The preview pod sets
+  // LAUNCHDARKLY_OFFLINE=false and takes the real key from the vault mount, so no placeholder key is set then.
+  def launchDarklyOffline = envOr('LAUNCHDARKLY_OFFLINE', 'true')
+  environment 'LAUNCHDARKLY_OFFLINE', launchDarklyOffline
+  if (launchDarklyOffline == 'true') {
+    environment 'LAUNCHDARKLY_SDK_KEY', 'ignored'
+  }
   environment 'ENABLE_TESTING_SUPPORT', 'true'
-  environment 'PCS_API_ENV', 'local'
+  environment 'PCS_API_ENV', envOr('PCS_API_ENV', 'local')
   environment 'IDAM_CLIENT_SECRET', 'dummy-secret-for-local'
   environment 'CASE_DOCUMENT_S2S_AUTHORISED_SERVICES', 'ccd_case_document_am_api,ccd_gw,xui_webapp,ccd_data,pcs_frontend,pcs_api'
   environment 'DATA_STORE_S2S_AUTHORISED_SERVICES', 'ccd_data,ccd_gw,pcs_frontend,pcs_api,wa_task_management_api,aac_manage_case_assignment,ccd_case_document_am_api'

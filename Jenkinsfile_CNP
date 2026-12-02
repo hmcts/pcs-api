@@ -86,11 +86,11 @@ withPipeline(type, product, component) {
     setPreviewEnvVars(githubApi)
     // A preview with no pr-values label runs pcs-api, CCD, XUI, the IDAM simulator and Work Allocation
     // as one pod from the cftlib image (Dockerfile.cftlib). Any pr-values label keeps the java chart
-    // deployment of the plain image, with the labelled dependencies layered on top.
-    def cftlibPreview = githubApi.getLabelsbyPattern(env.BRANCH_NAME, "pr-values:").size() == 0
+    // deployment of the plain image, with the labelled dependencies layered on top. A paired pcs-frontend PR also keeps
+    // the java chart, since that frontend signs in against AAT IDAM, which the simulator pod does not stand in for.
+    def cftlibPreview = githubApi.getLabelsbyPattern(env.BRANCH_NAME, "pr-values:").size() == 0 && !env.PCS_FRONTEND_CHANGE_ID
     env.CFTLIB_ENABLED = cftlibPreview ? "true" : "false"
     env.PCS_API_JAVA_ENABLED = cftlibPreview ? "false" : "true"
-    env.CFTLIB_IMAGE_TAG = "pr-${CHANGE_ID}-cftlib"
     if (cftlibPreview) {
       // The preview's IDAM and S2S are the simulators in the pod, reached on their own hosts, and the
       // tests need the pod's CCD data store. None of these are overwritten by the vault secrets.
@@ -223,13 +223,15 @@ withPipeline(type, product, component) {
     generateDefinitions(builder)
   }
 
-  // The cftlib image is only built for previews that deploy it. It is not promoted, so it keeps the
-  // pr-<n>-cftlib tag and the pod pulls it on every start. This runs inside the library's withAcrClient, so
+  // The cftlib image is only built for previews that deploy it. It is not promoted, and its tag carries the commit
+  // so that a restarted pod can only ever pull the build it was deployed with. This runs inside the library's withAcrClient, so
   // the registry variables are set and the az login lives in the per-subscription config directory the
   // library uses, which a bare `az` does not see. The registry is the one the library builds into.
   before('dockerbuild') {
     onPR {
       if (env.CFTLIB_ENABLED == "true") {
+        // GIT_COMMIT is only known once the checkout has run, and the deploy stages read the tag from here
+        env.CFTLIB_IMAGE_TAG = "pr-${CHANGE_ID}-cftlib-${env.GIT_COMMIT.substring(0, 7)}"
         def registry = env.TEAM_CONTAINER_REGISTRY ?: env.REGISTRY_NAME
         // az sends the context filtered by .dockerignore, which the production image keeps as an allowlist.
         sh "cp .dockerignore .dockerignore.production && cp Dockerfile.cftlib.dockerignore .dockerignore"

@@ -38,8 +38,6 @@ spec:
       labels:
         {{- toYaml $labels | nindent 8 }}
         azure.workload.identity/use: "true"
-      annotations:
-        pcs.hmcts.net/build-commit: {{ $cftlib.buildCommit | default "unknown" | quote }}
     spec:
       serviceAccountName: {{ $cftlib.serviceAccountName }}
       # The IDAM simulator hands out its public URLs to callers whose address does not share its first octet.
@@ -72,7 +70,7 @@ spec:
       containers:
         - name: pcs-api
           image: {{ $image | quote }}
-          imagePullPolicy: Always
+          imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
           workingDir: /app
@@ -98,6 +96,13 @@ spec:
             # XUI is pointed at the simulator through the pod address rather than loopback.
             - name: RSE_LIB_XUI_ENV_SERVICES_IDAM_API_URL
               value: http://$(POD_IP):5062
+            # Flags follow the preview LaunchDarkly environment of this release, as for the java chart previews.
+            - name: LAUNCHDARKLY_OFFLINE
+              value: "false"
+            - name: LAUNCHDARKLY_ENV
+              value: {{ $name | quote }}
+            - name: PCS_API_ENV
+              value: {{ $name | quote }}
             - name: SIMULATOR_LOGIN_SINGLE_SIGN_ON
               value: "false"
             - name: FEATURE_WORKALLOCATION_ENABLED
@@ -379,6 +384,10 @@ spec:
     tenantId: {{ required "global.tenantId is required" .Values.global.tenantId | quote }}
     objects: |
       array:
+        - |
+          objectName: launchdarkly-sdk-key
+          objectType: secret
+          objectAlias: LAUNCHDARKLY_SDK_KEY
         - |
           objectName: gov-notify-key
           objectType: secret

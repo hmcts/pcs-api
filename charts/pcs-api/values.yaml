@@ -101,7 +101,6 @@ cftlib:
   image: ""
   imageTag: ""
   host: ""
-  buildCommit: ""
   pcsFrontendUrl: ""
   maxHeap: 4g
   # How long camunda and workflow-api wait for the embedded postgres, which is up only after cftlib has booted, and the

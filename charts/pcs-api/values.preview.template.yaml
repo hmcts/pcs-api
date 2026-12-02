@@ -4,7 +4,6 @@ cftlib:
   enabled: ${CFTLIB_ENABLED}
   imageTag: ${CFTLIB_IMAGE_TAG}
   host: ${SERVICE_FQDN}
-  buildCommit: ${GIT_COMMIT}
   pcsFrontendUrl: ${PCS_FRONTEND_URL}
 wiremock:
   enabled: ${CFTLIB_ENABLED}
