@@ -6,7 +6,6 @@ import { confirmYourPayment, enterPaymentDetails, serviceRequest } from '@data/p
 import {
   yourHCEO,
   theNICEWillChoose,
-  youCannotApplyForWrit,
   checkYourAnswers
 } from '@data/page-data/page-data-enforcement';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
@@ -15,6 +14,7 @@ import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import {
+  cannotApplyForWritInfo,
   changeNameAddress,
   confirmHCEOfficer,
   defendantInBreathingSpace,
@@ -312,15 +312,10 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       question1: enforcementApplication.claimTransferredToHighCourtQuestionHidden,
       question2: enforcementApplication.genAppSuccessfulQuestionHidden,
       option1: enforcementApplication.noRadioOptionHidden,
-      nextPage: youCannotApplyForWrit.mainHeader
+      nextPage: cannotApplyForWritInfo.mainHeader
     });
-    await performAction('confirmClaimTransferredToHighCourt', {
-      question: enforcementApplication.claimTransferredToHighCourtQuestionHidden,
-      option: enforcementApplication.noRadioOptionHidden,
-      nextPage: youCannotApplyForWrit.mainHeader
-    });
-    await performAction('clickButton', youCannotApplyForWrit.continueButton);
-    await performValidation('errorMessage', { header: youCannotApplyForWrit.errorMessageHeader, message: youCannotApplyForWrit.errMessage });
+    await performAction('clickButton', cannotApplyForWritInfo.continueButton);
+    await performValidation('errorMessage', { header: cannotApplyForWritInfo.errorMessageHeader, message: cannotApplyForWritInfo.errMessage });
   });
 
   test('Writ - As a Claimant I apply for a "Writ of Possession" through the General Application journey @enforcement', {

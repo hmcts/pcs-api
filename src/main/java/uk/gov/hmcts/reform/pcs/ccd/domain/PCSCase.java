@@ -28,6 +28,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseLinkingAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseNoteAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseRoleID;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenClaimantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ClaimantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantReadAccess;
@@ -40,6 +41,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.GlobalSearchAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.HearingTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalCaseFlagAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalTabAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.StaffTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyVisibleTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PaymentHistoryTabAccess;
@@ -47,6 +49,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.RasValidationAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.SystemDocumentAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.WAAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.AddPartyDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.DefendantPaperResponseRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnterGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.RemovePartyDetails;
@@ -698,6 +701,12 @@ public class PCSCase {
     )
     private PossessionClaimResponse possessionClaimResponse;
 
+    @CCD(
+        access = {CitizenClaimantAccess.class},
+        searchable = false
+    )
+    private CitizenPossessionClaim citizenPossessionClaim;
+
     @JsonUnwrapped
     private DefendantPaperResponseRequest defendantPaperResponse;
 
@@ -846,6 +855,17 @@ public class PCSCase {
     @CCD(label = "Note for closing the message", hint = "You can enter up to 250 characters",
         searchable = false, typeOverride = TextArea)
     private String messageClosureNote;
+
+    @CCD(searchable = false, access = {StaffTabAccess.class})
+    private String notificationsMarkdown;
+
+    @CCD(
+        label = "${notificationsMarkdown}",
+        typeOverride = Label,
+        searchable = false,
+        access = {StaffTabAccess.class}
+    )
+    private String notificationsMarkdownLabel;
 
     @CCD(searchable = false, access = {InternalTabAccess.class})
     private String messagesMarkdown;
