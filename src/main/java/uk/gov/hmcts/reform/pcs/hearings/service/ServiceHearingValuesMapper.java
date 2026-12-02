@@ -12,6 +12,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkReasonEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CasePartyFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.EntityRoleCodeEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyOrganisationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -82,6 +83,7 @@ public class ServiceHearingValuesMapper {
     private final IndividualDetailsFlagMapper individualDetailsFlagMapper;
     private final EntityRoleCodeRepository entityRoleCodeRepository;
     private final String manageCaseUrl;
+    private final String hmctsServiceId;
 
     public ServiceHearingValuesMapper(ServiceHearingValuesConfiguration defaults,
                                       PcsCaseService pcsCaseService,
@@ -89,7 +91,8 @@ public class ServiceHearingValuesMapper {
                                       CaseNameFormatter caseNameFormatter,
                                       IndividualDetailsFlagMapper individualDetailsFlagMapper,
                                       EntityRoleCodeRepository entityRoleCodeRepository,
-                                      @Value("${manage_case.url}") String manageCaseUrl) {
+                                      @Value("${manage_case.url}") String manageCaseUrl,
+                                      @Value("${hmcts.serviceId}") String hmctsServiceId) {
         this.defaults = defaults;
         this.pcsCaseService = pcsCaseService;
         this.pcsCaseRepository = pcsCaseRepository;
@@ -97,12 +100,13 @@ public class ServiceHearingValuesMapper {
         this.individualDetailsFlagMapper = individualDetailsFlagMapper;
         this.entityRoleCodeRepository = entityRoleCodeRepository;
         this.manageCaseUrl = manageCaseUrl;
+        this.hmctsServiceId = hmctsServiceId;
     }
 
     @Transactional(readOnly = true)
     public ServiceHearingValues getServiceHearingValues(long caseReference) {
         PcsCaseEntity pcsCase = pcsCaseService.loadCase(caseReference);
-        ServiceHearingValues values = defaults.getDefaultValues();
+        ServiceHearingValues values = defaults.getDefaultValues(hmctsServiceId);
 
         String caseName = caseNameFormatter.formatCaseName(pcsCase);
         values.setCaseId(String.valueOf(pcsCase.getCaseReference()));
@@ -379,19 +383,11 @@ public class ServiceHearingValuesMapper {
 
     // English role names from entity_role_code, keyed by entity_role_code key
     private Map<String, String> roleNames(List<PartyEntity> parties) {
-        List<String> keys = parties.stream()
-            .map(PartyEntity::getEntityRoleCodeKey)
-            .filter(Objects::nonNull)
-            .distinct()
-            .toList();
-        if (keys.isEmpty()) {
-            return new HashMap<>();
-        }
-        Map<String, String> roleNames = new HashMap<>();
-        entityRoleCodeRepository.findAllById(keys).stream()
+        return entityRoleCodeRepository.findAll()
+            .stream()
             .filter(roleCode -> roleCode.getValueEn() != null && !roleCode.getValueEn().isBlank())
-            .forEach(roleCode -> roleNames.put(roleCode.getKey(), roleCode.getValueEn().strip()));
-        return roleNames;
+            .collect(Collectors
+            .toMap(EntityRoleCodeEntity::getKey, roleCode -> roleCode.getValueEn().strip()));
     }
 
     // e.g. "Bob Bobbington - Claimant"; just the name until the party has a role with an English name

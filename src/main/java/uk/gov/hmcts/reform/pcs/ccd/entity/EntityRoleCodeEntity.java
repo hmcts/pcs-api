@@ -11,8 +11,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Immutable;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 
 /**
  * Read-only reference data for a party's role on the case, referenced by party.entity_role_code_key.
@@ -46,7 +44,6 @@ public class EntityRoleCodeEntity {
     private Integer lovOrder;
 
     @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(name = "active", nullable = false)
     private YesNo active;
 }

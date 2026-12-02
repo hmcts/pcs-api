@@ -6,7 +6,6 @@ import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
-import org.springframework.beans.factory.annotation.Value;
 
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingLocation;
 import uk.gov.hmcts.reform.pcs.hearings.model.IndividualDetails;
@@ -19,8 +18,6 @@ import uk.gov.hmcts.reform.pcs.hearings.model.ServiceHearingValues;
 @ConfigurationProperties("service-hearing-values")
 public class ServiceHearingValuesConfiguration {
 
-    @Value("${hmcts.serviceId}")
-    private String hmctsServiceId;
     private boolean caseAdditionalSecurityFlag;
     private boolean caseRestrictedFlag;
     private boolean autoListFlag;
@@ -36,7 +33,7 @@ public class ServiceHearingValuesConfiguration {
     private List<String> hearingChannels;
     private String hearingPriority;
 
-    public ServiceHearingValues getDefaultValues() {
+    public ServiceHearingValues getDefaultValues(String hmctsServiceId) {
         List<PartyDetails> parties = List.of(
             PartyDetails.builder()
                 .individualDetails(IndividualDetails.builder()

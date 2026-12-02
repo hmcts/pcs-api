@@ -32,7 +32,7 @@ class ServiceHearingValuesConfigurationTest {
     @Test
     void shouldBuildServiceHearingValuesUsingApplicationYamlDefaults() {
 
-        ServiceHearingValues result = underTest.getDefaultValues();
+        ServiceHearingValues result = underTest.getDefaultValues("AAA3");
 
         assertThat(result.getHmctsServiceID()).isEqualTo("AAA3");
         assertThat(result.getCaseAdditionalSecurityFlag()).isFalse();
@@ -66,7 +66,7 @@ class ServiceHearingValuesConfigurationTest {
 
         @Test
         void shouldBuildServiceHearingValuesUsingEnvironmentOverrides() {
-            ServiceHearingValues result = overridden.getDefaultValues();
+            ServiceHearingValues result = overridden.getDefaultValues("AAA3");
 
             assertThat(result.isAutoListFlag()).isTrue();
             assertThat(result.getPanelRequirements().getRoleType()).containsExactly("10", "20", "30");

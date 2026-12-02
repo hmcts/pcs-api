@@ -69,6 +69,7 @@ class ServiceHearingValuesMapperTest {
 
     private static final long CASE_REFERENCE = 1234567890123456L;
     private static final String MANAGE_CASE_URL = "https://manage-case.example";
+    private static final String HMCTS_SERVICE_ID = "AAA3";
     private static final String CASE_NAME = "Jane Landlord vs John Tenant";
     private static final long LINKED_CASE_REFERENCE = 6543210987654321L;
     private static final String STANDARD_PRIORITY = "Standard";
@@ -91,7 +92,6 @@ class ServiceHearingValuesMapperTest {
     @BeforeEach
     void setUp() {
         ServiceHearingValuesConfiguration defaults = new ServiceHearingValuesConfiguration();
-        defaults.setHmctsServiceId("AAA3");
         defaults.setLocationType("court");
         defaults.setRoleTypes(List.of("24", "45"));
         defaults.setPreferredHearingChannel("INTER");
@@ -103,7 +103,7 @@ class ServiceHearingValuesMapperTest {
 
         underTest = new ServiceHearingValuesMapper(
             defaults, pcsCaseService, pcsCaseRepository, caseNameFormatter, 
-            individualDetailsFlagMapper, entityRoleCodeRepository, MANAGE_CASE_URL);
+            individualDetailsFlagMapper, entityRoleCodeRepository, MANAGE_CASE_URL, HMCTS_SERVICE_ID);
         lenient().when(individualDetailsFlagMapper.map(any())).thenAnswer(invocation -> new IndividualDetails());
     }
 
@@ -121,7 +121,7 @@ class ServiceHearingValuesMapperTest {
 
         ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
 
-        assertThat(values.getHmctsServiceID()).isEqualTo("AAA3");
+        assertThat(values.getHmctsServiceID()).isEqualTo(HMCTS_SERVICE_ID);
         assertThat(values.getHearingLocations()).singleElement()
             .extracting("locationType").isEqualTo("court");
         assertThat(values.getPanelRequirements().getRoleType()).containsExactly("24", "45");

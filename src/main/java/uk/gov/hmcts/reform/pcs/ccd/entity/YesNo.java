@@ -1,17 +1,17 @@
 package uk.gov.hmcts.reform.pcs.ccd.entity;
 
 public enum YesNo {
-    YES,
-    NO;
+    Y,
+    N;
 
     public static YesNo from(Boolean booleanValue) {
         if (booleanValue == null) {
             return null;
         }
-        return booleanValue ? YES : NO;
+        return booleanValue ? Y : N;
     }
 
     public boolean toBoolean() {
-        return this == YES;
+        return this == Y;
     }
 }
