@@ -17,6 +17,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import lombok.ToString;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -66,6 +67,14 @@ public class CaseNotification {
 
     @Column(name = "recipient", nullable = false)
     private String recipient;
+
+    @ToString.Exclude
+    @Column(name = "subject")
+    private String subject;
+
+    @ToString.Exclude
+    @Column(name = "body")
+    private String body;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "party_id")

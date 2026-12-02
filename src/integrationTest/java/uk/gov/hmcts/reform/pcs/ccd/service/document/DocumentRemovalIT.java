@@ -1,12 +1,10 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.document;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -14,6 +12,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.exception.DocumentNotFoundException;
 
 import java.util.Map;
@@ -21,11 +20,12 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-@SpringBootTest
-@ActiveProfiles("integration")
+@PcsCcdEventTest
 @DisplayName("Document removal")
 class DocumentRemovalIT extends AbstractPostgresContainerIT {
 
@@ -41,8 +41,13 @@ class DocumentRemovalIT extends AbstractPostgresContainerIT {
     private PlatformTransactionManager transactionManager;
 
     // The document store the removed document is deleted from.
-    @MockitoBean
+    @Autowired
     private DocumentImportService documentImportService;
+
+    @BeforeEach
+    void storeDeletesSucceed() {
+        doNothing().when(documentImportService).deleteDocument(anyString());
+    }
 
     @Test
     @DisplayName("soft deletes the document, recording why and when, and deletes it from the store")
