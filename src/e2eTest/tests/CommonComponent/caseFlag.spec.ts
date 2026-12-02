@@ -26,6 +26,7 @@ import { languageInterpreterForFlag } from '@data/page-data-figma/page-data-comm
 import { reasonableAdjustmentForFlag } from '@data/page-data-figma/page-data-common-component/reasonableAdjustmentForFlag.page.data';
 import { communicatingAndUnderstandingForFlag } from '@data/page-data-figma/page-data-common-component/communicatingAndUnderstandingForFlag.page.data';
 import { signLanguageInterpreterForFlag } from '@data/page-data-figma/page-data-common-component/signLanguageInterpreterForFlag.page.data';
+import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 
 const ACCESS_CONTROL_TEST_TIMEOUT = 30 * 60 * 1000;
 
@@ -66,6 +67,7 @@ test.afterEach(async () => {
   if (caseNumber) {
     await performAction('deleteCaseRole', '[CREATOR]');
   }
+  PageContentValidation.finaliseTest();
 });
 
 test.describe('[Common Component Case Flags] @nightly @CC @caseFlags @run', async () => {
@@ -74,8 +76,10 @@ test.describe('[Common Component Case Flags] @nightly @CC @caseFlags @run', asyn
     await performAction('login', { email: user.hearingCenterAdmin.email, password: process.env.IDAM_PCS_USER_PASSWORD });
     await dismissCookieBanner(page, 'analytics');
     await performAction('navigateToCaseSummary');
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.createFlagsEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.createFlagsEvent,
+      nextPage: whereShouldThisFlagBeAdded.mainHeader
+    });
     await performValidation('mainHeader', whereShouldThisFlagBeAdded.mainHeader);
     await performAction('clickButton', whereShouldThisFlagBeAdded.cancelButton);
     await performAction('select', manageCaseFlags.nextStepEventList, manageCaseFlags.manageCaseFlagsEvent);
@@ -88,8 +92,10 @@ test.describe('[Common Component Case Flags] @nightly @CC @caseFlags @run', asyn
     await dismissCookieBanner(page, 'analytics');
     await performAction('navigateToCaseSummary');
     await performAction('clickTab', viewCaseFlag.caseFlagsTab);
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.createFlagsEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.createFlagsEvent,
+      nextPage: whereShouldThisFlagBeAdded.mainHeader
+    });
     await performValidation('mainHeader', whereShouldThisFlagBeAdded.mainHeader);
 
     const claimantOrganisation = submitCaseApiData.submitCasePayload();
@@ -102,8 +108,10 @@ test.describe('[Common Component Case Flags] @nightly @CC @caseFlags @run', asyn
     await performAction('login', { email: user.hearingCenterAdmin.email, password: process.env.IDAM_PCS_USER_PASSWORD });
     await dismissCookieBanner(page, 'analytics');
     await performAction('navigateToCaseSummary');
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.createFlagsEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.createFlagsEvent,
+      nextPage: whereShouldThisFlagBeAdded.mainHeader
+    });
     await performValidation('mainHeader', whereShouldThisFlagBeAdded.mainHeader);
 
     const defendantNames = allPartyDetails
@@ -140,8 +148,10 @@ test.describe('[Common Component Case Flags] @nightly @CC @caseFlags @run', asyn
     await performAction('login', { email: user.hearingCenterAdmin.email, password: process.env.IDAM_PCS_USER_PASSWORD });
     await dismissCookieBanner(page, 'analytics');
     await performAction('navigateToCaseSummary');
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.createFlagsEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.createFlagsEvent,
+      nextPage: whereShouldThisFlagBeAdded.mainHeader
+    });
     await performValidation('mainHeader', whereShouldThisFlagBeAdded.mainHeader);
     await performAction('whereShouldThisFlagBeAdded', {
       flagLevelQuestion: whereShouldThisFlagBeAdded.whereShouldThisFlagBeAddedQuestion,
@@ -211,8 +221,10 @@ test.describe('[Common Component Case Flags] @nightly @CC @caseFlags @run', asyn
     await performAction('login', { email: user.hearingCenterAdmin.email, password: process.env.IDAM_PCS_USER_PASSWORD });
     await dismissCookieBanner(page, 'analytics');
     await performAction('navigateToCaseSummary');
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.createFlagsEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.createFlagsEvent,
+      nextPage: whereShouldThisFlagBeAdded.mainHeader
+    });
     await performValidation('mainHeader', whereShouldThisFlagBeAdded.mainHeader);
     await performAction('whereShouldThisFlagBeAdded', {
       flagLevelQuestion: whereShouldThisFlagBeAdded.whereShouldThisFlagBeAddedQuestion,
