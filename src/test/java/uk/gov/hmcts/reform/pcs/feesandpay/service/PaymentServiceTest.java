@@ -425,8 +425,9 @@ class PaymentServiceTest {
                                                                any(CardPaymentServiceRequestDTO.class)))
                 .thenReturn(paymentServiceResponse);
 
+            FeePaymentEntity feePaymentEntity = mock(FeePaymentEntity.class);
             when(feePaymentRepository.findByServiceRequestReference(serviceRequestReference))
-                .thenReturn(Optional.of(mock(FeePaymentEntity.class)));
+                .thenReturn(Optional.of(feePaymentEntity));
 
             // When
             CreateCardPaymentResponse cardPaymentResponse = underTest.createPaymentRequest(
@@ -448,6 +449,8 @@ class PaymentServiceTest {
             assertThat(cardPaymentResponse.getPaymentReference()).isEqualTo(expectedPaymentReference);
             assertThat(cardPaymentResponse.getStatus()).isEqualTo(expectedPaymentStatus);
             assertThat(cardPaymentResponse.getNextUrl()).isEqualTo(expectedNextUrl);
+            verify(feePaymentEntity).setPaymentStatus(PaymentStatus.PAYMENT_STARTED);
+            verify(feePaymentRepository).save(feePaymentEntity);
         }
 
         @ParameterizedTest
@@ -819,6 +822,24 @@ class PaymentServiceTest {
             assertThat(reference).isEqualTo("SR-OLD");
             assertThat(feePayment.getAmount()).isEqualByComparingTo("404.00");
             verifyNoInteractions(paymentsClient);
+        }
+
+        @Test
+        void shouldLeaveAStartedServiceRequestUnchanged() {
+            FeePaymentEntity feePayment = FeePaymentEntity.builder()
+                .serviceRequestReference("SR-OLD")
+                .amount(new BigDecimal("404.00"))
+                .paymentStatus(PaymentStatus.PAYMENT_STARTED)
+                .build();
+            FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
+
+            String reference = underTest.replaceUnpaidServiceRequest(feePayment, updated);
+
+            assertThat(reference).isEqualTo("SR-OLD");
+            assertThat(feePayment.getServiceRequestReference()).isEqualTo("SR-OLD");
+            assertThat(feePayment.getAmount()).isEqualByComparingTo("404.00");
+            verifyNoInteractions(paymentsClient);
+            verify(feePaymentRepository, never()).save(any());
         }
     }
 

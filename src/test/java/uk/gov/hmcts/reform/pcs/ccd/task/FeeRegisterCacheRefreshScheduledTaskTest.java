@@ -12,6 +12,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -36,6 +37,16 @@ class FeeRegisterCacheRefreshScheduledTaskTest {
         runRefresh();
 
         verify(feeRegisterCacheRefreshService).refresh();
+    }
+
+    @Test
+    @DisplayName("Does not refresh the fee register cache when release 1.4 is off")
+    void shouldNotRefreshWhenRelease14Off() {
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
+
+        runRefresh();
+
+        verifyNoInteractions(feeRegisterCacheRefreshService);
     }
 
     private void runRefresh() {

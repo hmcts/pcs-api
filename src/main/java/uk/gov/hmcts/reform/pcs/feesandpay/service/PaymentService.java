@@ -114,12 +114,13 @@ public class PaymentService {
 
     /**
      * Raises a new service request for an unpaid fee and points the existing row at it.
-     * A paid or partially paid row is left unchanged.
+     * A paid, partially paid, or already started row is left unchanged.
      */
     @Transactional
     public String replaceUnpaidServiceRequest(FeePaymentEntity feePayment, FeeDetails feeDetails) {
         if (feePayment.getPaymentStatus() == PaymentStatus.PAID
-            || feePayment.getPaymentStatus() == PaymentStatus.PARTIALLY_PAID) {
+            || feePayment.getPaymentStatus() == PaymentStatus.PARTIALLY_PAID
+            || feePayment.getPaymentStatus() == PaymentStatus.PAYMENT_STARTED) {
             return feePayment.getServiceRequestReference();
         }
         FeesAndPayTaskData updated = readTaskData(feePayment.getTaskData()).toBuilder()
@@ -171,6 +172,8 @@ public class PaymentService {
             systemUpdateUserTokenProvider.getAuthToken(),
             paymentRequest
         );
+
+        markPaymentStarted(feePaymentEntity);
 
         return CreateCardPaymentResponse.builder()
             .paymentReference(govPayCardPaymentResponse.getPaymentReference())
@@ -230,6 +233,8 @@ public class PaymentService {
             systemUpdateUserTokenProvider.getAuthToken(),
             paymentRequest
         );
+
+        markPaymentStarted(feePaymentEntity);
 
         return PbaPaymentResponse.builder()
             .paymentReference(pbaPaymentResponse.getPaymentReference())
@@ -341,6 +346,11 @@ public class PaymentService {
             .orElseThrow(
                 () -> new FeePaymentNotFoundException("No fee payment entity found for " + serviceRequestReference)
             );
+    }
+
+    private void markPaymentStarted(FeePaymentEntity feePaymentEntity) {
+        feePaymentEntity.setPaymentStatus(PaymentStatus.PAYMENT_STARTED);
+        feePaymentRepository.save(feePaymentEntity);
     }
 
     private void verifyNotPaidFee(PaymentStatus paymentStatus, String serviceRequestReference) {

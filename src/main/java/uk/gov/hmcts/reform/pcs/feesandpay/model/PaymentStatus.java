@@ -7,7 +7,8 @@ public enum PaymentStatus {
 
     PAID("Paid"),
     NOT_PAID("Not paid"),
-    PARTIALLY_PAID("Partially paid");
+    PARTIALLY_PAID("Partially paid"),
+    PAYMENT_STARTED("Payment started");
 
     private final String value;
 
