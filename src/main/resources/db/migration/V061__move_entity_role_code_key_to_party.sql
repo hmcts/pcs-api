@@ -1,11 +1,11 @@
 ALTER TABLE public.party
-  ADD COLUMN entity_role_code_key VARCHAR(64) CONSTRAINT party_entity_role_code_key_fk REFERENCES public.entity_role_code (key);
+  ADD COLUMN IF NOT EXISTS entity_role_code_key VARCHAR(64) CONSTRAINT party_entity_role_code_key_fk REFERENCES public.entity_role_code (key);
 
 ALTER TABLE public.claim_party
-  DROP COLUMN entity_role_code_key;
+  DROP COLUMN IF EXISTS entity_role_code_key;
 
 ALTER TABLE public.entity_role_code
-  ADD COLUMN lov_order INTEGER;
+  ADD COLUMN IF NOT EXISTS lov_order INTEGER;
 
 INSERT INTO public.entity_role_code (key, value_en, value_cy, lov_order, active)
 VALUES

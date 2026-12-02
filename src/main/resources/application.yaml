@@ -23,7 +23,7 @@ globalsearch:
   caseManagementCategory: Property Possession Claims
 
 hmcts:
-  hmctsOrgId: AAA3
+  serviceId: AAA3
 
 springdoc:
   swagger-ui:
@@ -420,7 +420,7 @@ payments:
     callback-url: ${PAY_CALLBACK_URL:http://host.docker.internal:3206/payment-update}
   params:
     organisationUrn: Mortgage and Landlord Possession Claims
-    hmctsOrgId: ${hmcts.hmctsOrgId}
+    hmctsOrgId: ${hmcts.serviceId}
 
 core_case_data:
   api:
@@ -487,7 +487,6 @@ docweave:
     allowed-services: ${DOCWEAVE_TEMPLATES_ALLOWED_SERVICES:pcs_frontend}
 
 service-hearing-values:
-  hmcts-service-id: ${HEARINGS_HMCTS_SERVICE_ID:AAA3}
   case-additional-security-flag: ${HEARINGS_CASE_ADDITIONAL_SECURITY_FLAG:false}
   case-restricted-flag: ${HEARINGS_CASE_RESTRICTED_FLAG:false}
   auto-list-flag: ${HEARINGS_AUTO_LIST_FLAG:false}

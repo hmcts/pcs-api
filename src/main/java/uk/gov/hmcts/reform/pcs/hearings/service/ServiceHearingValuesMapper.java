@@ -26,7 +26,7 @@ import uk.gov.hmcts.reform.pcs.hearings.model.HearingWindow;
 import uk.gov.hmcts.reform.pcs.hearings.model.IndividualDetails;
 import uk.gov.hmcts.reform.pcs.hearings.model.OrganisationDetails;
 import uk.gov.hmcts.reform.pcs.hearings.model.PartyDetails;
-import uk.gov.hmcts.reform.pcs.hearings.model.PartyFlags;
+import uk.gov.hmcts.reform.pcs.hearings.model.FlagDetails;
 import uk.gov.hmcts.reform.pcs.hearings.model.ServiceHearingValues;
 import uk.gov.hmcts.reform.pcs.hearings.model.ServiceLinkedCases;
 
@@ -122,8 +122,8 @@ public class ServiceHearingValuesMapper {
         List<PartyDetails> parties = parties(pcsCase);
         if (!parties.isEmpty()) {
             values.setParties(parties);
-            values.setCaseFlags(caseFlags(pcsCase, parties));
         }
+        values.setCaseFlags(caseFlags(pcsCase, parties));
 
         values.setCaseInterpreterRequiredFlag(caseInterpreterRequired(pcsCase));
 
@@ -312,26 +312,33 @@ public class ServiceHearingValuesMapper {
         return Math.toIntExact(activeParties(pcsCase).count()) + DUTY_SOLICITOR_ATTENDEES;
     }
 
+    // Case-level flags have no party, so partyID and partyName are left empty
     private CaseFlags caseFlags(PcsCaseEntity pcsCase, List<PartyDetails> parties) {
+        List<FlagDetails> flags = new ArrayList<>();
+        hearingFlags(pcsCase.getCaseFlags())
+            .map(flag -> flagDetails(flag, null, null))
+            .forEach(flags::add);
+
         List<PartyEntity> flaggedParties = activeParties(pcsCase)
             .filter(party -> hearingFlags(party.getDefendantFlags()).findAny().isPresent())
             .toList();
-        if (flaggedParties.isEmpty()) {
-            return null;
-        }
+        if (!flaggedParties.isEmpty()) {
+            Map<String, PartyDetails> partiesById = new HashMap<>();
+            parties.forEach(party -> partiesById.put(party.getPartyID(), party));
+            Map<String, String> roleNames = roleNames(flaggedParties);
 
-        Map<String, PartyDetails> partiesById = new HashMap<>();
-        parties.forEach(party -> partiesById.put(party.getPartyID(), party));
-        Map<String, String> roleNames = roleNames(flaggedParties);
-
-        List<PartyFlags> flags = flaggedParties.stream()
-            .flatMap(party -> {
+            flaggedParties.forEach(party -> {
                 String partyId = party.getId().toString();
                 String partyName = partyName(partiesById.get(partyId), roleNames.get(party.getEntityRoleCodeKey()));
-                return hearingFlags(party.getDefendantFlags())
-                    .map(flag -> partyFlag(flag, partyId, partyName));
-            })
-            .toList();
+                hearingFlags(party.getDefendantFlags())
+                    .map(flag -> flagDetails(flag, partyId, partyName))
+                    .forEach(flags::add);
+            });
+        }
+
+        if (flags.isEmpty()) {
+            return null;
+        }
 
         return CaseFlags.builder()
             .flags(flags)
@@ -346,8 +353,8 @@ public class ServiceHearingValuesMapper {
             .filter(flag -> flag.getFlagRefData() != null);
     }
 
-    private static PartyFlags partyFlag(BaseCaseFlag flag, String partyId, String partyName) {
-        return PartyFlags.builder()
+    private static FlagDetails flagDetails(BaseCaseFlag flag, String partyId, String partyName) {
+        return FlagDetails.builder()
             .partyID(partyId)
             .partyName(partyName)
             .flagId(flag.getFlagRefData().getFlagCode())

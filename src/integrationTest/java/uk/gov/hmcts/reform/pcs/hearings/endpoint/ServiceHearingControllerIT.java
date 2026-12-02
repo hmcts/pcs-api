@@ -138,36 +138,7 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
                 .andExpect(jsonPath("$.hearingWindow.dateRangeEnd").value("2026-08-27"))
                 .andExpect(jsonPath("$.hearingWindow.firstDateTimeMustBe").doesNotExist())
                 .andExpect(jsonPath("$.panelRequirements.roleType", contains("24", "45")))
-                .andExpect(jsonPath("$.listingComments").doesNotExist())
-                .andExpect(jsonPath("$.screenFlow[*].screenName", contains(
-                    "hearing-panel", "hearing-facilities", "hearing-stage", "hearing-attendance", "hearing-venue",
-                    "hearing-welsh", "hearing-judge", "hearing-timing", "hearing-link",
-                    "hearing-additional-instructions")))
-                .andExpect(jsonPath("$.screenFlow[0].conditionKey").doesNotExist())
-                .andExpect(jsonPath("$.screenFlow[0].navigation[0].resultValue").value("hearing-facilities"))
-                .andExpect(jsonPath("$.screenFlow[9].navigation").doesNotExist())
-                // Venues outside Wales skip the Welsh screen and go straight to the judge screen
-                .andExpect(jsonPath("$.screenFlow[4].conditionKey").value("regionId"))
-                .andExpect(jsonPath("$.screenFlow[4].navigation[1].conditionOperator").value("NOT INCLUDE"))
-                .andExpect(jsonPath("$.screenFlow[4].navigation[1].conditionValue").value("7"))
-                .andExpect(jsonPath("$.screenFlow[4].navigation[1].resultValue").value("hearing-judge"));
-        }
-
-        @Test
-        @DisplayName("sends ExUI to the Welsh hearing screen after the venue when the venue is in Wales")
-        void shouldRouteWalesVenueThroughWelshScreen() throws Exception {
-            persist(newCase(CASE_REFERENCE, null));
-
-            String venue = "$.screenFlow[?(@.screenName == 'hearing-venue')]";
-            String walesRoute = venue + ".navigation[?(@.conditionOperator == 'INCLUDE')]";
-            String welsh = "$.screenFlow[?(@.screenName == 'hearing-welsh')]";
-
-            postFor(HEARING_VALUES_PATH, CASE_REFERENCE)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath(venue + ".conditionKey", contains("regionId")))
-                .andExpect(jsonPath(walesRoute + ".conditionValue", contains("7")))
-                .andExpect(jsonPath(walesRoute + ".resultValue", contains("hearing-welsh")))
-                .andExpect(jsonPath(welsh + ".navigation[*].resultValue", contains("hearing-judge")));
+                .andExpect(jsonPath("$.listingComments").doesNotExist());
         }
 
         @Test
@@ -388,8 +359,8 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
         }
 
         @Test
-        @DisplayName("returns active and requested party flags, not case-level flags, in caseFlags")
-        void shouldReturnActiveAndRequestedPartyFlags() throws Exception {
+        @DisplayName("returns active and requested case-level and party flags in caseFlags")
+        void shouldReturnActiveAndRequestedCaseAndPartyFlags() throws Exception {
             givenEntityRoleCode("TEST-DEFENDANT-ROLE", "Defendant");
             PcsCaseEntity pcsCase = newCase(CASE_REFERENCE, null);
             addCaseFlag(pcsCase, refData("CF0002", "Complex case"), "Active", null);
@@ -401,11 +372,15 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
             persist(pcsCase);
 
             String carerFlag = "$.caseFlags.flags[?(@.flagId == 'RA0026')]";
+            String caseLevelFlag = "$.caseFlags.flags[?(@.flagId == 'CF0002')]";
             postFor(HEARING_VALUES_PATH, CASE_REFERENCE)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.caseFlags.flagAmendURL")
                     .value("/cases/case-details/" + CASE_REFERENCE + "#Case%20flags"))
-                .andExpect(jsonPath("$.caseFlags.flags[*].flagId", containsInAnyOrder("RA0026", "PF0002")))
+                .andExpect(jsonPath("$.caseFlags.flags[*].flagId", containsInAnyOrder("CF0002", "RA0026", "PF0002")))
+                .andExpect(jsonPath(caseLevelFlag + ".partyID", empty()))
+                .andExpect(jsonPath(caseLevelFlag + ".partyName", empty()))
+                .andExpect(jsonPath(caseLevelFlag + ".flagStatus", contains("Active")))
                 .andExpect(jsonPath("$.caseFlags.flags[?(@.flagId == 'PF0002')].flagStatus", contains("Requested")))
                 .andExpect(jsonPath(carerFlag + ".partyID", hasSize(1)))
                 .andExpect(jsonPath(carerFlag + ".partyName", contains("John Doe - Defendant")))

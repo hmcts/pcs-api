@@ -39,7 +39,7 @@ import uk.gov.hmcts.reform.pcs.hearings.model.HearingWindow;
 import uk.gov.hmcts.reform.pcs.hearings.model.IndividualDetails;
 import uk.gov.hmcts.reform.pcs.hearings.model.OrganisationDetails;
 import uk.gov.hmcts.reform.pcs.hearings.model.PartyDetails;
-import uk.gov.hmcts.reform.pcs.hearings.model.PartyFlags;
+import uk.gov.hmcts.reform.pcs.hearings.model.FlagDetails;
 import uk.gov.hmcts.reform.pcs.hearings.model.ServiceHearingValues;
 import uk.gov.hmcts.reform.pcs.hearings.model.ServiceLinkedCases;
 
@@ -55,6 +55,7 @@ import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -593,7 +594,7 @@ class ServiceHearingValuesMapperTest {
         CaseFlags caseFlags = values.getCaseFlags();
         assertThat(caseFlags.getFlagAmendUrl()).isEqualTo("/cases/case-details/" + CASE_REFERENCE + "#Case%20flags");
         assertThat(caseFlags.getFlags()).containsExactly(
-            PartyFlags.builder()
+            FlagDetails.builder()
                 .partyID(defendant.getId().toString())
                 .partyName("John Doe")
                 .flagId("RA0026")
@@ -666,12 +667,63 @@ class ServiceHearingValuesMapperTest {
     }
 
     @Test
-    void shouldNotMapCaseLevelFlagsIntoCaseFlags() {
+    void shouldMapCaseLevelFlagsIntoCaseFlagsWithoutParty() {
         PartyEntity defendant = PartyEntity.builder().id(UUID.randomUUID()).build();
         givenCase(caseBuilder()
                       .caseFlags(flags(flagWithCode("CF0002", "Active")))
                       .parties(new HashSet<>(Set.of(defendant)))
                       .build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseFlags().getFlagAmendUrl())
+            .isEqualTo("/cases/case-details/" + CASE_REFERENCE + "#Case%20flags");
+        assertThat(values.getCaseFlags().getFlags()).singleElement()
+            .satisfies(flag -> {
+                assertThat(flag.getPartyID()).isNull();
+                assertThat(flag.getPartyName()).isNull();
+                assertThat(flag.getFlagId()).isEqualTo("CF0002");
+                assertThat(flag.getFlagStatus()).isEqualTo("Active");
+            });
+    }
+
+    @Test
+    void shouldMapCaseLevelFlagsBeforePartyFlags() {
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .firstName("John")
+            .lastName("Doe")
+            .defendantFlags(new ArrayList<>(List.of(partyFlag("RA0026", "Support worker", "Active"))))
+            .build();
+        givenCase(caseBuilder()
+                      .caseFlags(flags(flagWithCode("CF0002", "Active")))
+                      .parties(new HashSet<>(Set.of(defendant)))
+                      .build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseFlags().getFlags())
+            .extracting(FlagDetails::getFlagId, FlagDetails::getPartyID, FlagDetails::getPartyName)
+            .containsExactly(
+                tuple("CF0002", null, null),
+                tuple("RA0026", defendant.getId().toString(), "John Doe"));
+    }
+
+    @Test
+    void shouldMapCaseLevelFlagsWhenCaseHasNoActiveParties() {
+        givenCase(caseBuilder().caseFlags(flags(flagWithCode("CF0002", "Requested"))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseFlags().getFlags())
+            .extracting(FlagDetails::getFlagId, FlagDetails::getFlagStatus)
+            .containsExactly(tuple("CF0002", "Requested"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Inactive", "Not approved"})
+    void shouldOmitCaseLevelFlagsThatAreNotActiveOrRequested(String status) {
+        givenCase(caseBuilder().caseFlags(flags(flagWithCode("CF0002", status))).build());
 
         ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
 

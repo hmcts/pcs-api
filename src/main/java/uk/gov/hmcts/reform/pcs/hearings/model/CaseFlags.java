@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 public class CaseFlags {
 
-    private List<PartyFlags> flags;
+    private List<FlagDetails> flags;
 
     @JsonProperty("flagAmendURL")
     private String flagAmendUrl;

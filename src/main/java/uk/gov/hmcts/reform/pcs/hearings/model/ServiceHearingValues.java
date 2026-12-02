@@ -45,6 +45,4 @@ public class ServiceHearingValues {
     private boolean hearingIsLinkedFlag;
     private List<PartyDetails> parties;
     private CaseFlags caseFlags;
-    private List<ScreenNavigation> screenFlow;
-
 }
