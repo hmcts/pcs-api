@@ -6,15 +6,19 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.DecentralisedConfigBuilder;
+import uk.gov.hmcts.ccd.sdk.api.Event.EventBuilder;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
+import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.RespondToClaimCallbackError;
+import uk.gov.hmcts.reform.pcs.ccd.page.citizenmakepossessionclaim.CitizenMakePossessionClaimDraftSavePage;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService.ClaimCreatorAccess;
 
@@ -25,8 +29,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenCreatePossessionClaim.SER
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.citizenMakePossessionClaim;
 
 /**
- * The claim a citizen private landlord is making: starting it checks they created the claim and reads its draft.
- * Saving the draft and submitting the claim are not yet offered, so a submit is refused.
+ * The claim a citizen private landlord is making: starting it checks they created the claim and reads its draft, and
+ * its single page saves the draft as a mid-event. Submitting the claim is not yet offered, so a submit is refused.
  */
 @Slf4j
 @Component
@@ -34,12 +38,14 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.citizenMakePossessionCla
 public class CitizenMakePossessionClaim implements CCDConfig<PCSCase, State, UserRole> {
 
     public static final String CASE_ACCESS_DENIED = "CASE_ACCESS_DENIED";
+    public static final String DRAFT_CHANGED = RespondToClaimCallbackError.DRAFT_CHANGED;
 
     private final CitizenPossessionClaimCaseService citizenPossessionClaimCaseService;
+    private final CitizenMakePossessionClaimDraftSavePage draftSavePage;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
-        configBuilder
+        EventBuilder<PCSCase, UserRole, State> eventBuilder = configBuilder
             .decentralisedEvent(citizenMakePossessionClaim.name(), this::submit)
             .forStates(State.AWAITING_SUBMISSION_TO_HMCTS)
             .name("Citizen make a claim")
@@ -48,6 +54,9 @@ public class CitizenMakePossessionClaim implements CCDConfig<PCSCase, State, Use
             .aboutToStartCallback(this::aboutToStart)
             .grant(Permission.CRU, UserRole.CREATOR)
             .grantHistoryOnly(JUDICIAL_HISTORY_ROLES);
+
+        new PageBuilder(eventBuilder)
+            .add(draftSavePage);
     }
 
     private AboutToStartOrSubmitResponse<PCSCase, State> aboutToStart(CaseDetails<PCSCase, State> details) {

@@ -161,9 +161,36 @@ public class CitizenPossessionClaimCaseService {
             .map(PCSCase::getCitizenPossessionClaim);
     }
 
+    /**
+     * Replaces the draft with the given answers, minus what only pcs-api may set. When the answers
+     * carry a draft version the save is refused if the stored draft has moved on; without one the
+     * last write wins.
+     *
+     * @return the version the draft is stored at once this save is written, which the next save or
+     *     the submit must echo
+     * @throws uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException if the draft version is stale
+     */
+    public Long saveDraft(long caseReference, CitizenPossessionClaim claim) {
+        Long expectedVersion = claim.getDraftVersion();
+        PCSCase draft = PCSCase.builder().citizenPossessionClaim(withoutServerOwnedFields(claim)).build();
+        if (draftCaseDataService.hasUnsubmittedCaseData(caseReference, citizenMakePossessionClaim)) {
+            return draftCaseDataService.saveUnsubmittedEventData(
+                caseReference, draft, citizenMakePossessionClaim, expectedVersion);
+        }
+        draftCaseDataService.patchUnsubmittedEventData(caseReference, draft, citizenMakePossessionClaim);
+        return loadDraft(caseReference).map(CitizenPossessionClaim::getDraftVersion).orElse(null);
+    }
+
     public AddressUK caseAddress(PcsCaseEntity pcsCaseEntity) {
         return pcsCaseEntity.getPropertyAddress() != null
             ? addressMapper.toAddressUK(pcsCaseEntity.getPropertyAddress()) : null;
+    }
+
+    public static CitizenPossessionClaim withoutServerOwnedFields(CitizenPossessionClaim claim) {
+        return claim.toBuilder()
+            .propertyAddress(null)
+            .draftVersion(null)
+            .build();
     }
 
 }

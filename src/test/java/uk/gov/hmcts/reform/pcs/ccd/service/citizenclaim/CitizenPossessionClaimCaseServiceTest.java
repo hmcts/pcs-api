@@ -12,7 +12,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -22,16 +24,20 @@ import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCa
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
+import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -228,6 +234,91 @@ class CitizenPossessionClaimCaseServiceTest {
 
         assertThat(eligibility.getLegislativeCountry()).isEqualTo(LegislativeCountry.WALES);
         assertThat(eligibility.getClaimantType()).isEqualTo(ClaimantType.PRIVATE_LANDLORD);
+    }
+
+    @Test
+    void shouldReplaceAnExistingDraftCheckingTheVersionAndDroppingServerOwnedFields() {
+        CitizenPossessionClaim claim = CitizenPossessionClaim.builder()
+            .propertyAddress(ADDRESS)
+            .draftVersion(3L)
+            .claimant(CitizenClaimClaimant.builder().firstName("Billy").build())
+            .build();
+        when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, citizenMakePossessionClaim))
+            .thenReturn(true);
+        when(draftCaseDataService.saveUnsubmittedEventData(eq(CASE_REFERENCE), any(PCSCase.class),
+                                                           eq(citizenMakePossessionClaim), eq(3L)))
+            .thenReturn(4L);
+
+        Long savedVersion = underTest.saveDraft(CASE_REFERENCE, claim);
+
+        assertThat(savedVersion).isEqualTo(4L);
+        verify(draftCaseDataService).saveUnsubmittedEventData(eq(CASE_REFERENCE), draftCaptor.capture(),
+                                                              eq(citizenMakePossessionClaim), eq(3L));
+        CitizenPossessionClaim stored = draftCaptor.getValue().getCitizenPossessionClaim();
+        assertThat(stored.getPropertyAddress()).isNull();
+        assertThat(stored.getDraftVersion()).isNull();
+        assertThat(stored.getClaimant().getFirstName()).isEqualTo("Billy");
+        verify(draftCaseDataService, never()).patchUnsubmittedEventData(any(Long.class), any(), any());
+    }
+
+    @Test
+    void shouldCreateTheDraftWhenThereIsNoneAndReturnItsVersion() {
+        CitizenPossessionClaim claim = CitizenPossessionClaim.builder().draftVersion(3L).build();
+        when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, citizenMakePossessionClaim))
+            .thenReturn(false);
+        when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, citizenMakePossessionClaim))
+            .thenReturn(Optional.of(PCSCase.builder()
+                .citizenPossessionClaim(CitizenPossessionClaim.builder().draftVersion(0L).build())
+                .build()));
+
+        Long savedVersion = underTest.saveDraft(CASE_REFERENCE, claim);
+
+        assertThat(savedVersion).isZero();
+        verify(draftCaseDataService).patchUnsubmittedEventData(eq(CASE_REFERENCE), draftCaptor.capture(),
+                                                               eq(citizenMakePossessionClaim));
+        assertThat(draftCaptor.getValue().getCitizenPossessionClaim().getDraftVersion()).isNull();
+    }
+
+    @Test
+    void shouldKeepTheConfirmedSectionsTheFrontendSent() {
+        CitizenPossessionClaim claim = CitizenPossessionClaim.builder()
+            .draftVersion(3L)
+            .confirmedSections(Set.of(CitizenClaimSection.CLAIMANT, CitizenClaimSection.TENANCY))
+            .build();
+
+        assertThat(CitizenPossessionClaimCaseService.withoutServerOwnedFields(claim).getConfirmedSections())
+            .containsExactlyInAnyOrder(CitizenClaimSection.CLAIMANT, CitizenClaimSection.TENANCY);
+    }
+
+    @Test
+    void shouldSaveAnEmptiedConfirmedSectionsAsEmptyRatherThanLeavingItUnchanged() {
+        CitizenPossessionClaim claim = CitizenPossessionClaim.builder()
+            .draftVersion(3L)
+            .confirmedSections(Set.of())
+            .build();
+        when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, citizenMakePossessionClaim))
+            .thenReturn(true);
+
+        underTest.saveDraft(CASE_REFERENCE, claim);
+
+        verify(draftCaseDataService).saveUnsubmittedEventData(eq(CASE_REFERENCE), draftCaptor.capture(),
+                                                              eq(citizenMakePossessionClaim), eq(3L));
+        assertThat(draftCaptor.getValue().getCitizenPossessionClaim().getConfirmedSections())
+            .isNotNull()
+            .isEmpty();
+    }
+
+    @Test
+    void shouldPassAStaleVersionConflictBackToTheCaller() {
+        when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, citizenMakePossessionClaim))
+            .thenReturn(true);
+        when(draftCaseDataService.saveUnsubmittedEventData(eq(CASE_REFERENCE), any(PCSCase.class),
+                                                           eq(citizenMakePossessionClaim), eq(2L)))
+            .thenThrow(new DraftVersionConflictException(CASE_REFERENCE, 2L, 3L));
+
+        CitizenPossessionClaim stale = CitizenPossessionClaim.builder().draftVersion(2L).build();
+        assertThatThrownBy(() -> underTest.saveDraft(CASE_REFERENCE, stale))
+            .isInstanceOf(DraftVersionConflictException.class);
     }
 
     private PcsCaseEntity caseWithAddress() {
