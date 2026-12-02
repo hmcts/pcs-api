@@ -137,7 +137,8 @@ class AddBailiffNoteTest extends BaseEventTest {
             SubmitResponse<State> submitResponse = callExternalSubmitHandler(caseData, addBailiffNoteRequest);
 
             // Then
-            assertThat(submitResponse.getErrors()).containsExactly("Note content must not be longer than 6800 characters");
+            assertThat(submitResponse.getErrors())
+                .containsExactly("Note content must not be longer than 6800 characters");
             verify(bailiffNoteService, never()).addBailiffNote(anyLong(), any());
         }
 
