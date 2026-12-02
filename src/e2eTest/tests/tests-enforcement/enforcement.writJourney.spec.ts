@@ -7,6 +7,7 @@ import {
   yourHCEO,
   theNICEWillChoose,
   youCannotApplyForWrit
+  checkYourAnswers
 } from '@data/page-data/page-data-enforcement';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
@@ -15,7 +16,9 @@ import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-act
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import { payTheClaimFeeConfirm } from '@data/page-data-figma/page-data-enforcement-figma/payTheClaimFeeConfirm.page.data';
 import {
-  changeNameAddress, checkYourAnswersEnforcement,
+  checkYourAnswersEnforcement,
+  cannotApplyForWritInfo,
+  changeNameAddress,
   confirmHCEOfficer,
   defendantInBreathingSpace,
   enforcementApplication,
@@ -370,15 +373,10 @@ test.describe('[Enforcement - Writ of Possession]', async () => {
       question1: enforcementApplication.claimTransferredToHighCourtQuestionHidden,
       question2: enforcementApplication.genAppSuccessfulQuestionHidden,
       option1: enforcementApplication.noRadioOptionHidden,
-      nextPage: youCannotApplyForWrit.mainHeader
+      nextPage: cannotApplyForWritInfo.mainHeader
     });
-    await performAction('confirmClaimTransferredToHighCourt', {
-      question: enforcementApplication.claimTransferredToHighCourtQuestionHidden,
-      option: enforcementApplication.noRadioOptionHidden,
-      nextPage: youCannotApplyForWrit.mainHeader
-    });
-    await performAction('clickButton', youCannotApplyForWrit.continueButton);
-    await performValidation('errorMessage', { header: youCannotApplyForWrit.errorMessageHeader, message: youCannotApplyForWrit.errMessage });
+    await performAction('clickButton', cannotApplyForWritInfo.continueButton);
+    await performValidation('errorMessage', { header: cannotApplyForWritInfo.errorMessageHeader, message: cannotApplyForWritInfo.errMessage });
   });
 
   test('Writ - As a Claimant I apply for a "Writ of Possession" through the General Application journey @enforcement', {

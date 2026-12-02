@@ -6,7 +6,7 @@ export const cannotApplyForWritInfo = {
   howToTransferParagraph: `How to transfer your claim to the High Court`,
   youMustMakeParagraph: `You must make an application if you want to transfer your claim to the High Court.`,
   transferYourClaimParagraph: `Transfer your claim from the County Court to the High Court (make an application)`,
-  errorMessageHeader: `Errors`,
+  errorMessageHeader: `The event could not be created`,
   errMessage: `You cannot continue with this application until you ask the judge for permission to transfer to the High Court`,
   previousButton: `Previous`,
   continueButton: `Continue`,
