@@ -103,10 +103,10 @@ class BulkPrintServiceTest {
         AddressUK address = AddressUK.builder()
             .addressLine1("1 High Street").postTown("London").postCode("W1 1AA").build();
 
-        UUID letterId = underTest.sendPack(
+        SentLetter sent = underTest.sendPack(
             pcsCase, recipient, LetterType.CLAIMANT_CLAIM_PACK, "Jane Doe", address, List.of(claimForm));
 
-        assertThat(letterId).isEqualTo(LETTER_ID);
+        assertThat(sent).isEqualTo(new SentLetter(LETTER_ID, "Jane Doe", List.of("1 High Street", "London", "W1 1AA")));
         verify(coversheetProvider).render("Jane Doe", address, "1234-5678-9012-3456");
         verify(letterDocumentFetcher).fetchBytes(claimForm.getDocumentId());
         verify(letterAssembler).assemble(any(), any(), documentsCaptor.capture());
@@ -160,7 +160,7 @@ class BulkPrintServiceTest {
 
         UUID letterId = underTest.sendPack(
             pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK, "John Doe", address,
-            List.of(accessCode, claimForm));
+            List.of(accessCode, claimForm)).letterId();
 
         assertThat(letterId).isEqualTo(LETTER_ID);
         verify(coversheetProvider).render("John Doe", address, "1234-5678-9012-3456");
@@ -218,7 +218,7 @@ class BulkPrintServiceTest {
             .thenReturn(mergedBytes);
 
         UUID letterId = underTest.sendPack(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK_WELSH, "John Doe",
-            address(), List.of(englishPin, welshPin, claimForm));
+            address(), List.of(englishPin, welshPin, claimForm)).letterId();
 
         assertThat(letterId).isEqualTo(LETTER_ID);
         verify(letterAssembler).assemble(any(), eq(coversheetBytes), documentsCaptor.capture());

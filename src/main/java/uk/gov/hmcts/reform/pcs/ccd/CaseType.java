@@ -142,7 +142,9 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field(PCSCase::getCaseTitleMarkdown)
             .field(PCSCase::getDashboardData)
             .field(PCSCase::getCaseNameHmctsInternal)
-            .field(PCSCase::getFeatureFlags);
+            .field(PCSCase::getFeatureFlags)
+            .field(PCSCase::getFormattedDefendantNames)
+            .field(PCSCase::getFormattedPropertyAddress);
 
         builder.tab("serviceRequest", "Service Request")
             .showCondition(ShowConditions.stateNotEquals(AWAITING_SUBMISSION_TO_HMCTS))
@@ -171,6 +173,12 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .showCondition(ShowConditions.featureFlagsEnabled(FeatureFlag.MAKE_ORDER))
             .field("orderListMarkdownLabel")
             .field("orderListMarkdown", NEVER_SHOW);
+
+        builder.tab("caseHearings", "Case hearings")
+            .showCondition(ShowConditions.and(ShowConditions.stateNotEquals(AWAITING_SUBMISSION_TO_HMCTS),
+                ShowConditions.featureFlagsEnabled(FeatureFlag.CASE_MANAGEMENT_R2)))
+            .field("hearingListMarkdownLabel")
+            .field("hearingListMarkdown", NEVER_SHOW);
 
         buildJudicialNotesTab(builder);
 
