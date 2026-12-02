@@ -406,7 +406,7 @@ class BulkPrintServiceTest {
             .addressLine1("2 High Street").postTown("London").postCode("W1 2BB").build();
 
         UUID letterId = underTest.sendPack(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK, "John Doe", address,
-            List.of(accessCode, claimForm));
+            List.of(accessCode, claimForm)).letterId();
 
         assertThat(letterId).isEqualTo(LETTER_ID);
         verify(pdfMerger).merge(pdfsCaptor.capture());
