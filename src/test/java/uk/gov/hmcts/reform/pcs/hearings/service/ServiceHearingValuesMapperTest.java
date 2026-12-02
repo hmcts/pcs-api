@@ -391,7 +391,7 @@ class ServiceHearingValuesMapperTest {
     void shouldSetCaseInterpreterRequiredFlagFalseWhenNoInterpreterFlags() {
         PartyEntity defendant = PartyEntity.builder()
             .id(UUID.randomUUID())
-            .defendantFlags(new ArrayList<>(List.of(partyFlag("PF0002", "Active"))))
+            .defendantFlags(new ArrayList<>(List.of(partyFlag("PF0002", null, "Active"))))
             .build();
         givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
 
@@ -405,7 +405,7 @@ class ServiceHearingValuesMapperTest {
         PartyEntity defendant = PartyEntity.builder()
             .id(UUID.randomUUID())
             .defendantFlags(new ArrayList<>(List.of(
-                partyFlag(IndividualDetailsFlagMapper.SPOKEN_LANGUAGE_INTERPRETER, "Active"))))
+                partyFlag(IndividualDetailsFlagMapper.SPOKEN_LANGUAGE_INTERPRETER, null, "Active"))))
             .build();
         givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
 
@@ -419,7 +419,7 @@ class ServiceHearingValuesMapperTest {
         PartyEntity defendant = PartyEntity.builder()
             .id(UUID.randomUUID())
             .defendantFlags(new ArrayList<>(List.of(
-                partyFlag(IndividualDetailsFlagMapper.SIGN_LANGUAGE_INTERPRETER, "Active"))))
+                partyFlag(IndividualDetailsFlagMapper.SIGN_LANGUAGE_INTERPRETER, null, "Active"))))
             .build();
         givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
 
@@ -433,13 +433,13 @@ class ServiceHearingValuesMapperTest {
         PartyEntity defendant = PartyEntity.builder()
             .id(UUID.randomUUID())
             .defendantFlags(new ArrayList<>(List.of(
-                partyFlag(IndividualDetailsFlagMapper.SPOKEN_LANGUAGE_INTERPRETER, "Inactive"))))
+                partyFlag(IndividualDetailsFlagMapper.SPOKEN_LANGUAGE_INTERPRETER, null, "Inactive"))))
             .build();
         PartyEntity removed = PartyEntity.builder()
             .id(UUID.randomUUID())
             .removed(true)
             .defendantFlags(new ArrayList<>(List.of(
-                partyFlag(IndividualDetailsFlagMapper.SIGN_LANGUAGE_INTERPRETER, "Active"))))
+                partyFlag(IndividualDetailsFlagMapper.SIGN_LANGUAGE_INTERPRETER, null, "Active"))))
             .build();
         givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant, removed))).build());
 
@@ -1360,13 +1360,6 @@ class ServiceHearingValuesMapperTest {
             .flagComment(comment)
             .defaultStatus("Active")
             .build();
-    }
-
-    private static CasePartyFlagEntity partyFlag(String flagCode, String status) {
-        CasePartyFlagEntity flag = new CasePartyFlagEntity();
-        flag.setFlagRefData(FlagRefDataEntity.builder().flagCode(flagCode).build());
-        flag.setDefaultStatus(status);
-        return flag;
     }
 
 }
