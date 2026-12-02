@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.page.citizenmakepossessionclaim.CitizenMakePossessionClaimDraftSavePage;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService.ClaimCreatorAccess;
 
@@ -32,10 +33,12 @@ class CitizenMakePossessionClaimTest extends BaseEventTest {
 
     @Mock
     private CitizenPossessionClaimCaseService caseService;
+    @Mock
+    private CitizenMakePossessionClaimDraftSavePage draftSavePage;
 
     @BeforeEach
     void setUp() {
-        setEventUnderTest(new CitizenMakePossessionClaim(caseService));
+        setEventUnderTest(new CitizenMakePossessionClaim(caseService, draftSavePage));
     }
 
     @Test

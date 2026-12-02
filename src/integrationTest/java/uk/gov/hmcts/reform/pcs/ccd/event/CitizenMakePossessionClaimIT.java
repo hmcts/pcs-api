@@ -1,34 +1,56 @@
 package uk.gov.hmcts.reform.pcs.ccd.event;
 
+import com.google.common.collect.ImmutableSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import uk.gov.hmcts.ccd.sdk.ConfigBuilderImpl;
+import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
+import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
+import uk.gov.hmcts.ccd.sdk.api.Event;
+import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
+import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport.Actor;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
+import uk.gov.hmcts.reform.pcs.ccd.page.citizenmakepossessionclaim.CitizenMakePossessionClaimDraftSavePage;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.reset;
 import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenCreatePossessionClaim.SERVICE_NOT_AVAILABLE;
 import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim.CASE_ACCESS_DENIED;
+import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim.DRAFT_CHANGED;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.citizenCreatePossessionClaim;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.citizenMakePossessionClaim;
 
 /**
- * A self-represented private landlord opens the claim they created, which reads its draft for the task list.
+ * A self-represented private landlord opens the claim they created, which reads its draft for the task list, and saves
+ * their answers to it page by page.
  */
 @DisplayName("Citizen make possession claim")
 @PcsCcdEventTest
@@ -41,6 +63,12 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
     private CcdEventTestSupport<PCSCase, State> events;
     @Autowired
     private FeatureToggleService featureToggleService;
+    @Autowired
+    private SecurityContextService securityContextService;
+    @Autowired
+    private CitizenMakePossessionClaim citizenMakePossessionClaimEvent;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private Actor landlord;
     private long caseReference;
@@ -89,6 +117,137 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
             .as(landlord).submitExpectingErrors();
 
         assertThat(rejected.errors()).containsExactly(SERVICE_NOT_AVAILABLE);
+    }
+
+    @Test
+    @DisplayName("saves the claimant's answers as the draft, which the next start reads at the version the save gave")
+    void savesTheDraftAtANewVersion() {
+        Long shownVersion = startedClaim().getDraftVersion();
+
+        AboutToStartOrSubmitResponse<PCSCase, State> saved = saveDraft(claimFrom(shownVersion, "Billy"));
+
+        assertThat(saved.getErrors()).isNullOrEmpty();
+        CitizenPossessionClaim echoed = saved.getData().getCitizenPossessionClaim();
+        assertThat(echoed.getDraftVersion()).isNotNull().isNotEqualTo(shownVersion);
+        assertThat(echoed.getPropertyAddress().getPostCode()).isEqualTo("BD10 0JB");
+        CitizenPossessionClaim reread = startedClaim();
+        assertThat(reread.getClaimant().getFirstName()).isEqualTo("Billy");
+        assertThat(reread.getClaimant().getIndividualOrOrganisation()).isEqualTo(CitizenClaimantKind.INDIVIDUAL);
+        assertThat(reread.getDraftVersion()).isEqualTo(echoed.getDraftVersion());
+        assertThat(reread.getEligibility().getWhoIsClaiming()).isEqualTo(CitizenClaimWhoIsClaiming.MYSELF);
+    }
+
+    @Test
+    @DisplayName("refuses a save from a page shown before another save, and keeps the answers of the first")
+    void refusesASaveFromAStaleVersion() {
+        Long shownVersion = startedClaim().getDraftVersion();
+        assertThat(saveDraft(claimFrom(shownVersion, "Billy")).getErrors()).isNullOrEmpty();
+
+        AboutToStartOrSubmitResponse<PCSCase, State> stale = saveDraft(claimFrom(shownVersion, "Bill"));
+
+        assertThat(stale.getErrors()).containsExactly(DRAFT_CHANGED);
+        assertThat(startedClaim().getClaimant().getFirstName()).isEqualTo("Billy");
+    }
+
+    @Test
+    @DisplayName("an unversioned save gives the version it stored")
+    void anUnversionedSaveGivesTheStoredVersion() {
+        startedClaim();
+
+        AboutToStartOrSubmitResponse<PCSCase, State> saved = saveDraft(claimFrom(null, "Billy"));
+
+        assertThat(saved.getErrors()).isNullOrEmpty();
+        assertThat(saved.getData().getCitizenPossessionClaim().getDraftVersion())
+            .isEqualTo(startedClaim().getDraftVersion());
+    }
+
+    @Test
+    @DisplayName("keeps the confirmed sections, stored by their check your answers page, and an emptied set as empty")
+    void keepsTheConfirmedSections() {
+        CitizenPossessionClaim confirmed = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        confirmed.setConfirmedSections(Set.of(CitizenClaimSection.CLAIMANT));
+
+        AboutToStartOrSubmitResponse<PCSCase, State> saved = saveDraft(confirmed);
+
+        assertThat(saved.getData().getCitizenPossessionClaim().getConfirmedSections())
+            .containsExactly(CitizenClaimSection.CLAIMANT);
+        assertThat(startedClaim().getConfirmedSections()).containsExactly(CitizenClaimSection.CLAIMANT);
+        assertThat(storedDraftJson()).contains("\"confirmedSections\":[\"claimant-cya\"]");
+
+        CitizenPossessionClaim emptied = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        emptied.setConfirmedSections(Set.of());
+        assertThat(saveDraft(emptied).getErrors()).isNullOrEmpty();
+        assertThat(startedClaim().getConfirmedSections()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("does not save the draft for another citizen")
+    void doesNotSaveForAnotherCitizen() {
+        Long shownVersion = startedClaim().getDraftVersion();
+        Actor otherCitizen = events.registerActor("Olive", "Other", "citizen");
+
+        AboutToStartOrSubmitResponse<PCSCase, State> refused =
+            saveDraftAs(otherCitizen, claimFrom(shownVersion, "Olive"));
+
+        assertThat(refused.getErrors()).containsExactly(CASE_ACCESS_DENIED);
+        assertThat(startedClaim().getClaimant()).isNull();
+    }
+
+    private CitizenPossessionClaim startedClaim() {
+        return events.start(caseReference, citizenMakePossessionClaim.name())
+            .as(landlord).startExpectingSuccess().caseData().getCitizenPossessionClaim();
+    }
+
+    private static CitizenPossessionClaim claimFrom(Long draftVersion, String firstName) {
+        return CitizenPossessionClaim.builder()
+            .eligibility(CitizenClaimEligibility.builder()
+                             .claimantType(ClaimantType.PRIVATE_LANDLORD)
+                             .isTrespass(VerticalYesNo.NO)
+                             .whoIsClaiming(CitizenClaimWhoIsClaiming.MYSELF)
+                             .build())
+            .claimant(CitizenClaimClaimant.builder()
+                          .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL)
+                          .firstName(firstName)
+                          .build())
+            .draftVersion(draftVersion)
+            .build();
+    }
+
+    private AboutToStartOrSubmitResponse<PCSCase, State> saveDraft(CitizenPossessionClaim claim) {
+        return saveDraftAs(landlord, claim);
+    }
+
+    /**
+     * The draft save page's mid-event, as CCD calls it when the frontend validates the page. The test support
+     * drives events through CCD's start and submit only, so the mid-event is called here as the actor.
+     */
+    @SuppressWarnings("unchecked")
+    private AboutToStartOrSubmitResponse<PCSCase, State> saveDraftAs(Actor actor, CitizenPossessionClaim claim) {
+        doReturn(UserInfo.builder().uid(actor.uid()).roles(List.of("citizen")).build())
+            .when(securityContextService).getCurrentUserDetails();
+        ConfigBuilderImpl<PCSCase, State, UserRole> configBuilder = new ConfigBuilderImpl<>(
+            new ResolvedCCDConfig<>(PCSCase.class, State.class, UserRole.class, Map.of(), ImmutableSet.of()));
+        citizenMakePossessionClaimEvent.configureDecentralised(configBuilder);
+        Event<PCSCase, UserRole, State> event = configBuilder.build().getEvents()
+            .get(citizenMakePossessionClaim.name());
+        MidEvent<PCSCase, State> midEvent = event.getFields().getPagesToMidEvent()
+            .get(CitizenMakePossessionClaimDraftSavePage.PAGE_ID);
+        try {
+            return midEvent.handle(
+                CaseDetails.<PCSCase, State>builder()
+                    .id(caseReference)
+                    .data(PCSCase.builder().citizenPossessionClaim(claim).build())
+                    .build(),
+                null);
+        } finally {
+            reset(securityContextService);
+        }
+    }
+
+    private String storedDraftJson() {
+        return jdbcTemplate.queryForObject(
+            "select case_data::text from draft.draft_case_data where case_reference = ? and event_id = ?",
+            String.class, caseReference, citizenMakePossessionClaim.name()).replace(" ", "");
     }
 
     private long createdClaim() {
