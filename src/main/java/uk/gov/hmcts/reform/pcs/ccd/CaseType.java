@@ -170,7 +170,8 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field("messagesMarkdown", NEVER_SHOW);
 
         builder.tab("notifications", "Notifications")
-            .showCondition(ShowConditions.stateNotEquals(AWAITING_SUBMISSION_TO_HMCTS))
+            .showCondition(ShowConditions.and(ShowConditions.stateNotEquals(AWAITING_SUBMISSION_TO_HMCTS),
+                ShowConditions.featureFlagsEnabled(FeatureFlag.CASE_MANAGEMENT_R2)))
             .field("notificationsMarkdownLabel")
             .field("notificationsMarkdown", NEVER_SHOW);
 
