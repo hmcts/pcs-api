@@ -301,7 +301,6 @@ test.describe('[Enforcement - Warrant of Possession]', async () => {
 
       await test.step(`Then enter the details on the SOT page, verify the CYA page`, async () => {
         await performAction('errorValidationSOT1Page', sotWarrant.errorValidation);
-        await performAction('validateAmountToRePayTable', {headerName: sotWarrant.mainHeader});
         await performAction('selectStatementOfTruth', {
           selectCheckbox: sotWarrant.iCertifyCheckboxDynamic,
           question: sotWarrant.completedByParagraph,

@@ -5,9 +5,7 @@ import { initializeEnforcementExecutor, performAction, performValidation } from 
 import { confirmYourPayment, enterPaymentDetails, serviceRequest } from '@data/page-data';
 import {
   yourHCEO,
-  theNICEWillChoose,
-  youCannotApplyForWrit
-  checkYourAnswers
+  theNICEWillChoose
 } from '@data/page-data/page-data-enforcement';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
