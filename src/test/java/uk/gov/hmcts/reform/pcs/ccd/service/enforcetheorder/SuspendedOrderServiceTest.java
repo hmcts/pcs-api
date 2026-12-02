@@ -7,6 +7,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderStepEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.OrderStepRepository;
@@ -50,7 +51,8 @@ class SuspendedOrderServiceTest {
     @Test
     void shouldNotBeSuspendedWhenNoOrderHasBeenIssued() {
         // Given
-        when(orderStepRepository.findLatestIssuedByCaseId(CASE_ID)).thenReturn(Optional.empty());
+        when(orderStepRepository.findFirstByOrderPcsCaseIdAndStateOrderByIdDesc(CASE_ID, OrderState.ISSUED))
+            .thenReturn(Optional.empty());
 
         // When / Then
         assertThat(underTest.isSuspendedOrder(CASE_ID)).isFalse();
@@ -58,6 +60,7 @@ class SuspendedOrderServiceTest {
 
     private void stubLatestIssuedOrder(OrderType orderType) {
         OrderStepEntity step = OrderStepEntity.builder().orderType(orderType).build();
-        when(orderStepRepository.findLatestIssuedByCaseId(CASE_ID)).thenReturn(Optional.of(step));
+        when(orderStepRepository.findFirstByOrderPcsCaseIdAndStateOrderByIdDesc(CASE_ID, OrderState.ISSUED))
+            .thenReturn(Optional.of(step));
     }
 }

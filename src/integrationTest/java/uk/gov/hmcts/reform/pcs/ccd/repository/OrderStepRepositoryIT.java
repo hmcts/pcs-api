@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState.DRAFT;
@@ -57,7 +58,7 @@ class OrderStepRepositoryIT extends AbstractPostgresContainerIT {
     @Test
     @DisplayName("is absent when the case has no orders")
     void absentWithNoOrders() {
-        assertThat(orderStepRepository.findLatestIssuedByCaseId(pcsCase.getId())).isEmpty();
+        assertThat(latestIssued()).isEmpty();
     }
 
     @Test
@@ -66,7 +67,7 @@ class OrderStepRepositoryIT extends AbstractPostgresContainerIT {
         order(DRAFT, SUSPENDED_POSSESSION);
         order(SUBMITTED_FOR_REVIEW, SUSPENDED_POSSESSION);
 
-        assertThat(orderStepRepository.findLatestIssuedByCaseId(pcsCase.getId())).isEmpty();
+        assertThat(latestIssued()).isEmpty();
     }
 
     @Test
@@ -108,8 +109,12 @@ class OrderStepRepositoryIT extends AbstractPostgresContainerIT {
         assertThat(latestIssuedOrderType()).isEqualTo(OUTRIGHT_POSSESSION);
     }
 
+    private Optional<OrderStepEntity> latestIssued() {
+        return orderStepRepository.findFirstByOrderPcsCaseIdAndStateOrderByIdDesc(pcsCase.getId(), ISSUED);
+    }
+
     private OrderType latestIssuedOrderType() {
-        return orderStepRepository.findLatestIssuedByCaseId(pcsCase.getId())
+        return latestIssued()
             .map(OrderStepEntity::getOrderType)
             .orElseThrow();
     }
