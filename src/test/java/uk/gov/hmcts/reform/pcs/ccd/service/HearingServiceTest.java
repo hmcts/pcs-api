@@ -308,7 +308,7 @@ public class HearingServiceTest {
         when(partyRepository.findAllById(Set.of(partyId))).thenReturn(List.of(partyEntity));
 
         // When
-        hearingService.updateHearing(caseReference, pcsCase);
+        hearingService.updateHearing(caseReference, pcsCase, false);
 
         ArgumentCaptor<HearingEntity> hearingEntityCaptor = ArgumentCaptor.forClass(HearingEntity.class);
         verify(hearingRepository).save(hearingEntityCaptor.capture());
@@ -378,7 +378,7 @@ public class HearingServiceTest {
             .build();
 
         // When
-        hearingService.updateHearing(caseReference, pcsCase);
+        hearingService.updateHearing(caseReference, pcsCase, false);
 
         ArgumentCaptor<HearingEntity> hearingEntityCaptor = ArgumentCaptor.forClass(HearingEntity.class);
         verify(hearingRepository).save(hearingEntityCaptor.capture());
@@ -1011,7 +1011,7 @@ public class HearingServiceTest {
             .build();
 
         // When
-        hearingService.updateHearing(caseReference, pcsCase);
+        hearingService.updateHearing(caseReference, pcsCase, false);
 
         ArgumentCaptor<HearingEntity> hearingEntityCaptor = ArgumentCaptor.forClass(HearingEntity.class);
         verify(hearingRepository).save(hearingEntityCaptor.capture());
@@ -1061,7 +1061,7 @@ public class HearingServiceTest {
             .hearing(hearing)
             .build();
 
-        hearingService.updateHearing(caseReference, pcsCase);
+        hearingService.updateHearing(caseReference, pcsCase, false);
 
         verify(hearingRepository).save(selectedHearing);
         assertThat(selectedHearing.getHearingNoticeParties())
@@ -1086,7 +1086,7 @@ public class HearingServiceTest {
 
         // When
         hearingService.cancelHearing(12345L,
-            PCSCase.builder().selectedHearingId(String.valueOf(hearingId)).hearing(hearing).build());
+            PCSCase.builder().selectedHearingId(String.valueOf(hearingId)).hearing(hearing).build(), false);
 
         // Then
         assertThat(hearingEntity.getCancelled()).isTrue();
@@ -1106,7 +1106,7 @@ public class HearingServiceTest {
 
         // When
         Throwable throwable = catchThrowable(() -> hearingService.cancelHearing(12345L,
-            PCSCase.builder().selectedHearingId(String.valueOf(hearingId)).hearing(hearing).build()));
+            PCSCase.builder().selectedHearingId(String.valueOf(hearingId)).hearing(hearing).build(), false));
 
         // Then
         assertThat(throwable)
@@ -1185,7 +1185,7 @@ public class HearingServiceTest {
         when(partyRepository.findAllById(Set.of(newPartyId))).thenReturn(List.of(partyEntity2));
 
         // When
-        hearingService.updateHearing(caseReference, pcsCase);
+        hearingService.updateHearing(caseReference, pcsCase, false);
 
         ArgumentCaptor<HearingEntity> hearingEntityCaptor = ArgumentCaptor.forClass(HearingEntity.class);
         verify(hearingRepository).save(hearingEntityCaptor.capture());
@@ -1239,7 +1239,7 @@ public class HearingServiceTest {
         when(documentRepository.existsByHearing_IdAndType(1, DocumentType.NOTICE_OF_HEARING)).thenReturn(true);
 
         // When
-        hearingService.updateHearing(caseReference, pcsCase);
+        hearingService.updateHearing(caseReference, pcsCase, false);
 
         // Then
         assertThat(editedHearing.getNoticeNumber()).isEqualTo(3);
@@ -1272,7 +1272,7 @@ public class HearingServiceTest {
         when(documentRepository.existsByHearing_IdAndType(1, DocumentType.NOTICE_OF_HEARING)).thenReturn(false);
 
         // When
-        hearingService.updateHearing(caseReference, pcsCase);
+        hearingService.updateHearing(caseReference, pcsCase, false);
 
         // Then
         assertThat(editedHearing.getNoticeNumber()).isEqualTo(1);

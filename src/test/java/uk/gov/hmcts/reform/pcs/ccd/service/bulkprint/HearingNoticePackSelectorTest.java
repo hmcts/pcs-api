@@ -148,6 +148,34 @@ class HearingNoticePackSelectorTest {
     }
 
     @Test
+    void postsTheVacatedNoticeButNotTheNoticeOfHearingItReplaces() {
+        HearingEntity hearing = hearing(1, NEXT_MONTH, 2);
+        hearing.setCancelled(true);
+        notice(hearing, defendant, "Notice of hearing 1 - Defendant 1.pdf", 1);
+        DocumentEntity vacated = notice(hearing, defendant, "Hearing change notice 2 - Defendant 1.pdf", 2);
+        vacated.setType(DocumentType.HEARING_CHANGE_NOTICE);
+
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).singleElement()
+            .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(vacated));
+
+        activityLog.add(sent(defendant, vacated));
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).isEmpty();
+    }
+
+    @Test
+    void postsNeitherAChangeNoticeALaterChangeReplacedNorOneForAHearingThatHasPassed() {
+        HearingEntity changedAgain = hearing(1, NEXT_MONTH, 3);
+        notice(changedAgain, defendant, "Hearing change notice 2 - Defendant 1.pdf", 1)
+            .setType(DocumentType.HEARING_CHANGE_NOTICE);
+        HearingEntity past = hearing(2, LocalDateTime.of(2026, 10, 29, 11, 59), 1);
+        past.setCancelled(true);
+        notice(past, defendant, "Hearing change notice 1 - Defendant 1.pdf", 1)
+            .setType(DocumentType.HEARING_CHANGE_NOTICE);
+
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).isEmpty();
+    }
+
+    @Test
     void postsNothingWhoseNoticeNumberCannotBeRead() {
         HearingEntity hearing = hearing(1, NEXT_MONTH, 1);
         notice(hearing, defendant, "Renamed notice.pdf", 1);

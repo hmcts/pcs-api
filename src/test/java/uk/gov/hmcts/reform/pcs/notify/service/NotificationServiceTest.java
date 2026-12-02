@@ -1863,6 +1863,33 @@ class NotificationServiceTest {
             assertScheduledEmailTo(PARTY_EMAIL);
         }
 
+        @Test
+        @DisplayName("Should email a hearing change notice through the represented defendant's legal rep")
+        void shouldEmailHearingChangeNoticeWithItsOwnTemplate() {
+            when(templateConfiguration.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE)).thenReturn(true);
+            when(templateConfiguration.getTemplateId(EmailTemplate.HEARING_CHANGE_NOTICE))
+                .thenReturn("change-template");
+            representBy(party, LEGAL_REP_EMAIL);
+
+            notificationService.sendHearingChangeNoticeEmail(pcsCase, party, PartyRole.DEFENDANT);
+
+            verify(schedulerClient).scheduleIfNotExists(schedulableInstanceCaptor.capture());
+            SendEmailTaskData taskData = schedulableInstanceCaptor.getValue().getTaskInstance().getData();
+            assertThat(taskData.getEmailAddress()).isEqualTo(LEGAL_REP_EMAIL);
+            assertThat(taskData.getTemplateId()).isEqualTo("change-template");
+        }
+
+        @Test
+        @DisplayName("Should not email a hearing change notice until its template is configured")
+        void shouldNotEmailHearingChangeNoticeWithoutATemplate() {
+            when(templateConfiguration.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE)).thenReturn(false);
+
+            notificationService.sendHearingChangeNoticeEmail(pcsCase, party, PartyRole.DEFENDANT);
+
+            verify(schedulerClient, never()).scheduleIfNotExists(any());
+            verify(templateConfiguration, never()).getTemplateId(any());
+        }
+
         private void representBy(PartyEntity represented, String legalRepEmail) {
             OrganisationEntity legalRep = OrganisationEntity.builder()
                 .claimPartyContactDetails(List.of(ClaimPartyContactDetailsEntity.builder()

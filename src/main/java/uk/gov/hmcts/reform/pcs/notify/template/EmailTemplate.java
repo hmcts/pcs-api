@@ -25,6 +25,7 @@ public enum EmailTemplate {
 
     // Hearing Notice Email Template
     NOTICE_OF_HEARING("notice-of-hearing"),
+    HEARING_CHANGE_NOTICE("hearing-change-notice"),
 
     // Notice of Change Email Templates
     NOTICE_OF_CHANGE_COMPLETED("notice-of-change-completed"),

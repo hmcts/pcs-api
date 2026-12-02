@@ -134,6 +134,12 @@ public class DocumentsView {
                     .isWithoutNoticeVisibleToUser(party, userRoles.userId(), organisationId, userRoles.roles()));
         }
 
+        if (documentEntity.getType() == DocumentType.HEARING_CHANGE_NOTICE) {
+            // Each recipient's copy is theirs alone, so a change to a without-notice hearing reaches no other party.
+            return genAppVisibilityService.isWithoutNoticeVisibleToUser(documentEntity.getParty(),
+                userRoles.userId(), organisationId, userRoles.roles());
+        }
+
         CounterClaimEntity counterClaim = documentEntity.getCounterClaim();
         if (counterClaim != null) {
             return isVisibleToInternalReaders(counterClaim);

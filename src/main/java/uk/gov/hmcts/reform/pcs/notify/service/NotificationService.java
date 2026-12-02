@@ -327,6 +327,13 @@ public class NotificationService {
     }
 
     public void sendHearingNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role) {
+        sendHearingNoticeEmail(pcsCase, recipient, role, EmailTemplate.NOTICE_OF_HEARING);
+    }
+
+    // A defendant with an active legal representative is emailed through them; anyone else directly, if they accept
+    // email.
+    private void sendHearingNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role,
+                                        EmailTemplate template) {
         ClaimEntity claim = pcsCase.getClaims().getFirst();
         TemplatePersonalisation personalisation = notificationPersonalisationFactory.hearingNotice();
         OrganisationEntity legalRep = role == PartyRole.DEFENDANT ? activeLegalRep(recipient) : null;
@@ -336,18 +343,32 @@ public class NotificationService {
             sendEmailForOrganisation(
                 new OrganisationNotificationRecipient(
                     contactDetails != null ? contactDetails.getEmailAddress() : null, recipient, pcsCase, claim),
-                EmailTemplate.NOTICE_OF_HEARING,
+                template,
                 NotificationClaimType.HEARING,
                 personalisation
             );
         } else {
             sendEmail(
                 new NotificationRecipient(recipient.getEmailAddress(), recipient, pcsCase, claim, role),
-                EmailTemplate.NOTICE_OF_HEARING,
+                template,
                 NotificationClaimType.HEARING,
                 personalisation
             );
         }
+    }
+
+    /**
+     * Tells a recipient their hearing change notice is on their case, as {@link #sendHearingNoticeEmail} does for a
+     * notice of hearing. The notice of hearing email describes a new listing, so nothing is sent until the hearing
+     * change notice template is configured.
+     */
+    public void sendHearingChangeNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role) {
+        if (!templateConfiguration.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE)) {
+            log.warn("Skipping hearing change notice email for party {}: no template is configured",
+                recipient.getId());
+            return;
+        }
+        sendHearingNoticeEmail(pcsCase, recipient, role, EmailTemplate.HEARING_CHANGE_NOTICE);
     }
 
     private static OrganisationEntity activeLegalRep(PartyEntity party) {
