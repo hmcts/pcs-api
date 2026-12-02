@@ -73,6 +73,7 @@ import {
 } from "@data/page-data-figma/page-data-legalRepresentative/noticeOfChangeSuccessful.page.data";
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { CaseManagementCommonUtils } from './custom-actions-caseManagement/caseManagementUtils.action';
+import { resolveLdFlagged } from './launchDarkly.action';
 export let caseNumber: string;
 export let claimantsName: string;
 export let addressInfo: { buildingStreet: string; townCity: string; engOrWalPostcode: string };
@@ -1200,6 +1201,10 @@ export class CreateCaseAction implements IAction {
         caseSummary.set(`Do you want to provide a phone number for urgent updates about your case?`, formatWord(submitPayLoad.claimantProvidePhoneNumber));
         if (submitPayLoad.claimantProvidePhoneNumber === 'YES')
           caseSummary.set(`Contact phone number`, submitPayLoad.claimantContactPhoneNumber);
+        break;
+
+      case 'Claimant registration and licensing':
+        caseSummary.set(`Are you an exempt landlord under Part 1 of the Housing (Wales) Act 2014?`, formatWord(await resolveLdFlagged(submitPayLoad.isExemptLandlord)));
         break;
 
       case 'Claimant circumstances':

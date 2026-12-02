@@ -5,7 +5,6 @@ import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import { home } from '@data/page-data';
-import { exemptLandlord } from '@data/page-data-figma';
 import { createCaseApiWalesData } from '@data/api-data/createCaseWales.api.data';
 import { submitCaseApiDataWales } from '@data/api-data/submitCaseWales.api.data';
 
@@ -214,7 +213,12 @@ test.describe('[Case tabs - Wales Journey] @nightly', async () => {
       section: 'Claimant contact details',
       table: 'Claimant contact details'
     });
-    await performValidation('elementNotToBeVisible', exemptLandlord.wereYouRegisteredUnderPart1Question);
+    await performAction('validateExemptLandlordCaseDetails', {
+      defendant1NameKnown: submitCaseApiDataWales.submitCasePayloadCaseSummary().defendant1.nameKnown,
+      additionalDefendants: submitCaseApiDataWales.submitCasePayloadCaseSummary().addAnotherDefendant,
+      createPayload: createCaseApiWalesData.createCasePayload,
+      submitPayload: submitCaseApiDataWales.submitCasePayloadCaseSummary()
+    });
     await performAction('validateCaseSummaryDetails', {
       defendant1NameKnown: submitCaseApiDataWales.submitCasePayloadCaseSummary().defendant1.nameKnown,
       additionalDefendants: submitCaseApiDataWales.submitCasePayloadCaseSummary().addAnotherDefendant,
