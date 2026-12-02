@@ -93,6 +93,7 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
         accessCodeActivityLogService.recordPackSent(pcsCase, defendant,
             PackDetails.sent(LetterType.DEFENDANT_CLAIM_PACK, pack, letterId),
             new SentLetter(letterId, "Billy Wright", List.of("15 Garden Drive", "Luton", "LU1 1AB")));
+        jdbcTemplate.update("UPDATE party SET first_name = 'William' WHERE id = ?", defendant.getId());
         jdbcTemplate.update("UPDATE letter SET status = 'POSTED', printed_at = '2026-11-27 10:00' "
             + "WHERE letter_id = ?", letterId);
         UUID unconfirmedId = UUID.randomUUID();
@@ -110,10 +111,11 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
         assertThat(html.split("<td class=\"govuk-table__cell govuk-!-font-size-16\">Post</td>")).hasSize(3);
         assertThat(html)
             .contains("Defendant claim pack", "Billy Wright", "15 Garden Drive, Luton, LU1 1AB", "Claim form.pdf",
-                      "Posted", "Printed 27 Nov 2026 · Received 3 Dec 2026")
+                      "Posted", "Printed 27 Nov 2026 · Treated as received 3 Dec 2026")
             .contains("possessions@example.com", "Delivered", "Your claim has been issued",
                       "Dear Possessions Ltd,<br><br>Your claim")
             .contains("Claimant claim pack", "Print unconfirmed", "Sent to print 20 Nov 2026")
+            .doesNotContain("William Wright")
             .doesNotContain("Defence pack", "\n");
         assertThat(html.indexOf("Defendant claim pack")).isLessThan(html.indexOf("possessions@example.com"));
     }

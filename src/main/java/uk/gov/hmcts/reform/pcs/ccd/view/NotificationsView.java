@@ -120,8 +120,11 @@ public class NotificationsView {
     private Notification letter(LetterEntity letter, ClaimActivityLogEntity sent,
                                 Map<UUID, DocumentEntity> documents) {
         PackDetails pack = packDetails(sent);
+        // The name the letter was addressed to; letters sent before that was recorded fall back to the party's name
+        // as it is now, which a later correction may have changed.
         String party = partyName(sent.getParty());
-        String to = party != null ? party : letter.getRecipientName();
+        String to = letter.getRecipientName() != null ? letter.getRecipientName()
+            : party == null ? null : party + " (current name)";
         String address = letter.getRecipientAddress() == null ? null : String.join(", ", letter.getRecipientAddress());
         String packType = pack == null || pack.packType() == null ? null : humanise(pack.packType().name());
         return new Notification(fromUtc(sent.getCreatedAt()), to, address, "Post", packType,
@@ -138,7 +141,7 @@ public class NotificationsView {
         }
         String printed = "Printed " + SHORT_DATE.format(printedAt);
         LocalDate received = treatedAsReceived(letter, printedAt);
-        return received == null ? printed : printed + " · Received " + SHORT_DATE.format(received);
+        return received == null ? printed : printed + " · Treated as received " + SHORT_DATE.format(received);
     }
 
     private static String letterStatus(LetterEntity letter) {
