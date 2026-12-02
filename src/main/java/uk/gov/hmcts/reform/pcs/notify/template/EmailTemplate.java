@@ -30,7 +30,13 @@ public enum EmailTemplate {
     NOTICE_OF_CHANGE_COMPLETED("notice-of-change-completed"),
     NOTICE_OF_CHANGE_COMPLETE_LEGAL_REP("notice-of-change-complete-legal-rep"),
     NOTICE_OF_CHANGE_NO_LONGER_REPRESENTING("notice-of-change-no-longer-representing"),
-    NOTICE_OF_CHANGE_OTHER_PARTY_REPRESENTED("notice-of-change-other-party-represented");
+    NOTICE_OF_CHANGE_OTHER_PARTY_REPRESENTED("notice-of-change-other-party-represented"),
+
+    // Enforcement Email Templates
+    ENFORCEMENT_DRAFT_REMINDER_WARRANT("enforcement-draft-reminder-warrant"),
+    ENFORCEMENT_DRAFT_REMINDER_WARRANT_WELSH("enforcement-draft-reminder-warrant-welsh"),
+    ENFORCEMENT_DRAFT_REMINDER_WRIT("enforcement-draft-reminder-writ"),
+    ENFORCEMENT_DRAFT_REMINDER_WRIT_WELSH("enforcement-draft-reminder-writ-welsh");
 
     private final String templateKey;
 
