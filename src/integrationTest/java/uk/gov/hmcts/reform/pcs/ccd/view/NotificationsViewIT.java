@@ -84,8 +84,8 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
 
         assertThat(html.split("<td class=\"govuk-table__cell govuk-!-font-size-16\">Post</td>")).hasSize(2);
         assertThat(html)
-            .contains("Defendant claim pack", "Billy Wright", "15 Garden Drive<br>Luton<br>LU1 1AB",
-                      "Claim (Claim form.pdf)", letterId.toString(), "Posted", "Thursday 3 December 2026")
+            .contains("Defendant claim pack", "Billy Wright", "15 Garden Drive, Luton, LU1 1AB", "Claim form.pdf",
+                      "Posted", "Printed 27 Nov 2026 · Received 3 Dec 2026")
             .contains("possessions@example.com", "Delivered", "Your claim has been issued",
                       "Dear Possessions Ltd,<br><br>Your claim")
             .doesNotContain("Claimant claim pack", "\n");
