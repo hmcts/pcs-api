@@ -4,6 +4,9 @@
 -- Shape after this migration:
 --   key, value_en, value_cy, lov_order, parent_category, parent_key,
 --   active (NOT NULL), created_date, last_modified_date
+--
+-- active changes from yes_no to VARCHAR(1) and holds CRD's active_flag as CRD sends it ('Y' / 'N').
+-- Seeded rows are all 'YES' and become 'Y'; anything else becomes 'N' until the next sync.
 
 -- hearing_subchannel is the only table that spelt the parent columns without underscores.
 ALTER TABLE public.hearing_subchannel RENAME COLUMN parentcategory TO parent_category;
@@ -31,6 +34,8 @@ BEGIN
          ADD COLUMN IF NOT EXISTS parent_key         VARCHAR(64),
          ADD COLUMN IF NOT EXISTS created_date       TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
          ADD COLUMN IF NOT EXISTS last_modified_date TIMESTAMP WITHOUT TIME ZONE,
+         ALTER COLUMN active TYPE VARCHAR(1)
+           USING CASE WHEN active = ''YES'' THEN ''Y'' ELSE ''N'' END,
          ALTER COLUMN active SET NOT NULL',
       ref_table);
   END LOOP;

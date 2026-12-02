@@ -35,7 +35,7 @@ public class ReferenceDataSyncService {
 
     private static final String UPSERT = """
         INSERT INTO public.%s AS t (key, value_en, value_cy, lov_order, parent_category, parent_key, active)
-        VALUES (?, ?, ?, ?, ?, ?, ?::public.yes_no)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (key) DO UPDATE
         SET value_en = EXCLUDED.value_en,
             value_cy = EXCLUDED.value_cy,
@@ -52,8 +52,8 @@ public class ReferenceDataSyncService {
 
     private static final String DEACTIVATE_MISSING = """
         UPDATE public.%s
-        SET active = 'NO', last_modified_date = now()
-        WHERE active = 'YES' AND key <> ALL (?)
+        SET active = 'N', last_modified_date = now()
+        WHERE active <> 'N' AND key <> ALL (?)
         """;
 
     // Table names can't be bind parameters, so each statement is built once here from the fixed set of
@@ -156,7 +156,7 @@ public class ReferenceDataSyncService {
             ps.setObject(4, value.lovOrder() == null ? null : value.lovOrder().intValue(), Types.INTEGER);
             ps.setString(5, value.parentCategory());
             ps.setString(6, value.parentKey());
-            ps.setString(7, isActive(value) ? "YES" : "NO");
+            ps.setString(7, value.activeFlag());
         });
         int total = 0;
         for (int[] batch : counts) {
