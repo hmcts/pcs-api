@@ -77,7 +77,7 @@ class EnforcementPaymentCallbackHandlerTest {
             .thenReturn(Optional.of(enforcementOrderEntity));
         FeePaymentEntity feePaymentEntity = feePayment(enforcementApplicationId, PaymentStatus.PAID);
 
-        underTest.handle(paymentStatusCallback, feePaymentEntity);
+        underTest.handle(paymentStatusCallback, feePaymentEntity, null);
 
         verify(writOfPossessionScheduler).scheduleWritOfPossessionGeneration(CASE_REFERENCE, enforcementApplicationId);
     }
@@ -94,7 +94,7 @@ class EnforcementPaymentCallbackHandlerTest {
             .thenReturn(Optional.of(enforcementOrderEntity));
         FeePaymentEntity feePaymentEntity = feePayment(enforcementApplicationId, PaymentStatus.PAID);
 
-        underTest.handle(paymentStatusCallback, feePaymentEntity);
+        underTest.handle(paymentStatusCallback, feePaymentEntity, null);
 
         verify(warrantOfPossessionScheduler)
             .scheduleWarrantOfPossessionGeneration(CASE_REFERENCE, enforcementApplicationId);
@@ -113,7 +113,7 @@ class EnforcementPaymentCallbackHandlerTest {
             .thenReturn(Optional.of(enforcementOrderEntity));
         FeePaymentEntity feePaymentEntity = feePayment(enforcementApplicationId, PaymentStatus.PAID);
 
-        underTest.handle(paymentStatusCallback, feePaymentEntity);
+        underTest.handle(paymentStatusCallback, feePaymentEntity, null);
 
         verify(warrantOfPossessionScheduler)
             .scheduleWarrantOfPossessionGeneration(CASE_REFERENCE, enforcementApplicationId);
@@ -130,7 +130,7 @@ class EnforcementPaymentCallbackHandlerTest {
         when(enforcementOrderRepository.findById(enforcementApplicationId))
             .thenReturn(Optional.of(enforcementOrderEntity));
 
-        underTest.handle(paymentStatusCallback, feePaymentEntity);
+        underTest.handle(paymentStatusCallback, feePaymentEntity, null);
 
         verify(writOfPossessionScheduler, never()).scheduleWritOfPossessionGeneration(anyLong(), any());
     }
