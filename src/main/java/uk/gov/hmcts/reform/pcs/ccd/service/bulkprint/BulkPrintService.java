@@ -26,8 +26,11 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 /**
- * Assembles one pack — coversheet then documents, merged into a single PDF by {@link PdfMerger} — into a
- * Send Letter letter and posts it. Recording the outcome is the caller's job.
+ * Assembles one pack — coversheet then documents, made into a single print-ready PDF by
+ * {@link BulkPrintLetterAssembler} when {@link FeatureFlag#BULK_PRINT_2} is on, otherwise merged as uploaded by
+ * {@link PdfMerger} — into a Send Letter letter and posts it. Recording the outcome is the caller's job.
+ * Defendant claim packs also append the static blank defence and counterclaim forms after the case documents.
+ * The Welsh pack appends each Welsh form after its English one.
  */
 @Service
 @Slf4j
@@ -36,10 +39,17 @@ public class BulkPrintService {
     private static final int SINGLE_COPY = 1;
     private static final String RECIPIENTS = "recipients";
     private static final String CASE_REFERENCE = "caseReference";
+    private static final String APPLICATION_PDF = "application/pdf";
+    private static final String BLANK_RESPONSE_FORM_NAME = "ONC-002R-defence-form.pdf";
+    private static final String BLANK_RESPONSE_FORM_WELSH_NAME = "ONC-002RW-defence-form-welsh.pdf";
+    private static final String BLANK_COUNTERCLAIM_FORM_NAME = "ONC-003-counterclaim.pdf";
+    private static final String BLANK_COUNTERCLAIM_FORM_WELSH_NAME = "ONC-003-counterclaim-welsh.pdf";
+    private static final String HLPAS_LEAFLET_NAME = "hlpas-legal-advice-leaflet.pdf";
 
     private final CoversheetProvider coversheetProvider;
     private final CoveringLetterProvider coveringLetterProvider;
     private final LetterDocumentFetcher letterDocumentFetcher;
+    private final BulkPrintLetterAssembler letterAssembler;
     private final PdfMerger pdfMerger;
     private final SendLetterApi sendLetterApi;
     private final AuthTokenGenerator authTokenGenerator;
@@ -51,6 +61,7 @@ public class BulkPrintService {
     public BulkPrintService(CoversheetProvider coversheetProvider,
                             CoveringLetterProvider coveringLetterProvider,
                             LetterDocumentFetcher letterDocumentFetcher,
+                            BulkPrintLetterAssembler letterAssembler,
                             PdfMerger pdfMerger,
                             SendLetterApi sendLetterApi,
                             AuthTokenGenerator authTokenGenerator,
@@ -61,6 +72,7 @@ public class BulkPrintService {
         this.coversheetProvider = coversheetProvider;
         this.coveringLetterProvider = coveringLetterProvider;
         this.letterDocumentFetcher = letterDocumentFetcher;
+        this.letterAssembler = letterAssembler;
         this.pdfMerger = pdfMerger;
         this.sendLetterApi = sendLetterApi;
         this.authTokenGenerator = authTokenGenerator;
@@ -80,19 +92,25 @@ public class BulkPrintService {
                          boolean includeHlpasLeaflet) {
         requirePostalAddress(address, recipient);
         String caseReference = caseReferenceFormatter.formatCaseReferenceWithDashes(pcsCase.getCaseReference());
-
-        List<byte[]> pdfs = new ArrayList<>();
-        pdfs.add(coversheetProvider.render(recipientName, address, caseReference));
+        final byte[] coversheet = coversheetProvider.render(recipientName, address, caseReference);
+        List<BulkPrintLetterAssembler.LetterDocument> letterDocuments = new ArrayList<>();
         if (letterType.includesCoveringLetter()
             && featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)) {
-            pdfs.add(coveringLetterProvider.render(pcsCase, recipient, recipientName, address, caseReference));
+            letterDocuments.add(new BulkPrintLetterAssembler.LetterDocument(
+                "covering-letter.pdf", APPLICATION_PDF,
+                coveringLetterProvider.render(pcsCase, recipient, recipientName, address, caseReference)));
         }
-        documents.forEach(document -> pdfs.add(letterDocumentFetcher.fetchBytes(document.getDocumentId())));
-        addBlankForms(pdfs, letterType);
+        documents.forEach(document -> letterDocuments.add(new BulkPrintLetterAssembler.LetterDocument(
+            document.getFileName(), document.getContentType(),
+            letterDocumentFetcher.fetchBytes(document.getDocumentId()))));
+        addBlankForms(letterDocuments, letterType);
         if (includeHlpasLeaflet) {
-            addHlpasLeaflet(pdfs, caseReference);
+            addHlpasLeaflet(letterDocuments, caseReference);
         }
-        Document mergedLetter = new Document(Base64.getEncoder().encodeToString(pdfMerger.merge(pdfs)), SINGLE_COPY);
+        byte[] letterPdf = featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)
+            ? letterAssembler.assemble(letterType.getCode() + " " + caseReference, coversheet, letterDocuments)
+            : mergeAsUploaded(coversheet, letterDocuments);
+        Document mergedLetter = new Document(Base64.getEncoder().encodeToString(letterPdf), SINGLE_COPY);
 
         List<String> addressLines = addressLines(address);
         LetterV3 letter = new LetterV3(letterType.getCode(), List.of(mergedLetter),
@@ -101,24 +119,47 @@ public class BulkPrintService {
         return new SentLetter(letterId, recipientName, addressLines);
     }
 
+    /**
+     * The letter as built before the print-ready assembler: every part merged as it is, which only works for PDFs.
+     * Used while {@link FeatureFlag#BULK_PRINT_2} is off.
+     */
+    private byte[] mergeAsUploaded(byte[] coversheet, List<BulkPrintLetterAssembler.LetterDocument> letterDocuments) {
+        List<byte[]> pdfs = new ArrayList<>();
+        pdfs.add(coversheet);
+        letterDocuments.forEach(document -> pdfs.add(document.content()));
+        return pdfMerger.merge(pdfs);
+    }
+
     // Blank forms follow every document and precede only the HLPAS leaflet; each Welsh form follows its English one.
-    private void addBlankForms(List<byte[]> pdfs, LetterType letterType) {
+    private void addBlankForms(List<BulkPrintLetterAssembler.LetterDocument> letterDocuments, LetterType letterType) {
         if (letterType == LetterType.DEFENDANT_CLAIM_PACK) {
-            pdfs.add(blankClaimPackFormsProvider.getBlankResponseForm());
-            pdfs.add(blankClaimPackFormsProvider.getBlankCounterclaimForm());
+            addBlankForm(letterDocuments, BLANK_RESPONSE_FORM_NAME,
+                blankClaimPackFormsProvider.getBlankResponseForm());
+            addBlankForm(letterDocuments, BLANK_COUNTERCLAIM_FORM_NAME,
+                blankClaimPackFormsProvider.getBlankCounterclaimForm());
         } else if (letterType == LetterType.DEFENDANT_CLAIM_PACK_WELSH) {
-            pdfs.add(blankClaimPackFormsProvider.getBlankResponseForm());
-            pdfs.add(blankClaimPackFormsProvider.getBlankResponseFormWelsh());
-            pdfs.add(blankClaimPackFormsProvider.getBlankCounterclaimForm());
-            pdfs.add(blankClaimPackFormsProvider.getBlankCounterclaimFormWelsh());
+            addBlankForm(letterDocuments, BLANK_RESPONSE_FORM_NAME,
+                blankClaimPackFormsProvider.getBlankResponseForm());
+            addBlankForm(letterDocuments, BLANK_RESPONSE_FORM_WELSH_NAME,
+                blankClaimPackFormsProvider.getBlankResponseFormWelsh());
+            addBlankForm(letterDocuments, BLANK_COUNTERCLAIM_FORM_NAME,
+                blankClaimPackFormsProvider.getBlankCounterclaimForm());
+            addBlankForm(letterDocuments, BLANK_COUNTERCLAIM_FORM_WELSH_NAME,
+                blankClaimPackFormsProvider.getBlankCounterclaimFormWelsh());
         }
     }
 
-    private void addHlpasLeaflet(List<byte[]> pdfs, String caseReference) {
+    private void addHlpasLeaflet(List<BulkPrintLetterAssembler.LetterDocument> letterDocuments,
+                                 String caseReference) {
         hlpasLeafletProvider.getLeaflet().ifPresentOrElse(
-            pdfs::add,
+            leaflet -> addBlankForm(letterDocuments, HLPAS_LEAFLET_NAME, leaflet),
             () -> log.warn("Claim pack for case {} posted without the HLPAS legal advice leaflet: none configured",
                 caseReference));
+    }
+
+    private void addBlankForm(List<BulkPrintLetterAssembler.LetterDocument> letterDocuments,
+                              String fileName, byte[] content) {
+        letterDocuments.add(new BulkPrintLetterAssembler.LetterDocument(fileName, APPLICATION_PDF, content));
     }
 
     private void requirePostalAddress(AddressUK address, PartyEntity recipient) {

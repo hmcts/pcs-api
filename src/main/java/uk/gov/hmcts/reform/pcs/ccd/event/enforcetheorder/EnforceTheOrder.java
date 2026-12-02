@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.event.enforcetheorder;
 
 import lombok.AllArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.DecentralisedConfigBuilder;
@@ -18,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDeta
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.page.builder.SavingPageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.page.builder.SavingPageBuilderFactory;
+import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.StatementOfTruth;
 import uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.EnforcementPageConfigurer;
 import uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.warrant.WarrantPageConfigurer;
 import uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.warrantofrestitution.WarrantOfRestitutionPageConfigurer;
@@ -44,7 +44,6 @@ import static uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter.BR_DELIMITER;
 import static uk.gov.hmcts.reform.pcs.ccd.util.EnforcementTypeUtil.createDynamicStringList;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
 
-@Slf4j
 @Component
 @AllArgsConstructor
 public class EnforceTheOrder implements CCDConfig<PCSCase, State, UserRole> {
@@ -60,6 +59,7 @@ public class EnforceTheOrder implements CCDConfig<PCSCase, State, UserRole> {
     private final FeeApplier feeApplier;
     private final SavingPageBuilderFactory savingPageBuilderFactory;
     private final EnforcementSubmitEvent enforcementSubmitEvent;
+    private final StatementOfTruth statementOfTruth;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -81,7 +81,7 @@ public class EnforceTheOrder implements CCDConfig<PCSCase, State, UserRole> {
         warrantOfRestitutionPageConfigurer.configurePages(pageBuilder);
     }
 
-    private PCSCase start(EventPayload<PCSCase, State> eventPayload) {
+    public PCSCase start(EventPayload<PCSCase, State> eventPayload) {
         PCSCase pcsCase = eventPayload.caseData();
         pcsCase.setFormattedPropertyAddress(addressFormatter
                 .formatMediumAddress(pcsCase.getPropertyAddress(), BR_DELIMITER));
@@ -89,7 +89,9 @@ public class EnforceTheOrder implements CCDConfig<PCSCase, State, UserRole> {
         populateDefendantSelectionList(pcsCase);
         applyWarrantFeeAmount(pcsCase);
         applyWritFeeAmount(pcsCase);
-        setEnforcementTypes(eventPayload.caseReference(), pcsCase.getEnforcementOrder());
+        EnforcementOrder enforcementOrder = pcsCase.getEnforcementOrder();
+        setEnforcementTypes(eventPayload.caseReference(), enforcementOrder);
+
         return pcsCase;
     }
 
