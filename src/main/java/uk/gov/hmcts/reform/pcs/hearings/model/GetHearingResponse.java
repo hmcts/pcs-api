@@ -18,5 +18,5 @@ public class GetHearingResponse {
     private HearingDetails hearingDetails;
     private CaseDetails caseDetails;
     private List<PartyDetails> partyDetails;
-    private HearingResponse hearingResponse;
+    private HearingListingResponse hearingResponse;
 }

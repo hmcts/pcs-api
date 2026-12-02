@@ -11,4 +11,6 @@ public interface HearingRequirementsRepository extends JpaRepository<HearingRequ
 
     Optional<HearingRequirementsEntity> findFirstByHearingOrderByVersionNumberDesc(HearingEntity hearing);
 
+    boolean existsByHearingAndVersionNumber(HearingEntity hearing, Integer versionNumber);
+
 }
