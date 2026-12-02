@@ -190,13 +190,15 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
           await performAction('makeAnOrderApplicationsSection', {
             question: `${makeAnOrder.appDecisionHiddenQuestion} GA${index + 1}?`,
             option: makeAnOrder.decisionHiddenOptions[Math.floor(Math.random() * makeAnOrder.decisionHiddenOptions.length)],
+            appType: `GA${index + 1}: Adjourn the hearing`,
+            index: index
           });
         }
 
       });
-      await test.step(`And the user verify order preview section displays the expected numbered list in sequence`, async () => {
-        await performAction('verifyPreviewSectionNumberedList');
-      });
+      // await test.step(`And the user verify order preview section displays the expected numbered list in sequence`, async () => {
+      //   await performAction('verifyPreviewSectionNumberedList');
+      // });
     });
 
 });

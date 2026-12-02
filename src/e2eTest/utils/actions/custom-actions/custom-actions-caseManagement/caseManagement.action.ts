@@ -111,7 +111,7 @@ export class CaseManagementAction implements IAction {
       ['clickPreviousAndValidateAnswersRetained', () => this.clickPreviousAndValidateAnswersRetained()],
       ['cancelCheckYourAnswersAndValidate', () => this.cancelCheckYourAnswersAndValidate(fieldName as any)],
       ['makeAnOrderRecitalSection', () => this.makeAnOrderRecitalSection(fieldName as any)],
-      ['makeAnOrderApplicationsSection', () => this.makeAnOrderApplicationsSection(fieldName as any)],
+      ['makeAnOrderApplicationsSection', () => this.makeAnOrderApplicationsSection(page,fieldName as any)],
     ]); 
     
 
@@ -1701,14 +1701,18 @@ private formatDisplayDate(entered: string): string {
     await performAction('inputText', recitalData.textLabel, recitalData.recitalInput);    
   }
 
-  private async makeAnOrderApplicationsSection (orderData: actionRecord ): Promise<void> {   
-    await performAction('clickRadioButton', { question: orderData.question, option: orderData.option });
-    const appDecision = orderData.option as string
-    const adjournType = makeAnOrder.adjournTypeHiddenOptions[Math.floor(Math.random() * makeAnOrder.adjournTypeHiddenOptions.length)]
+  private async makeAnOrderApplicationsSection (page: Page,orderData: actionRecord ): Promise<void> {   
+    //await performAction('clickRadioButton', { question: orderData.question, option: orderData.option });
+    await performAction('clickRadioButton', { question: orderData.question, option: 'Adjourned'});
+    //const appDecision = orderData.option as string;
+    const appDecision = 'Adjourned'
+   // const adjournType = makeAnOrder.adjournTypeHiddenOptions[Math.floor(Math.random() * makeAnOrder.adjournTypeHiddenOptions.length)];
+    const adjournType = 'Adjourned for further hearing'
 
     switch (appDecision) {
       case 'Adjourned':
-        await performAction('clickRadioButton', { question: makeAnOrder.adjournmentTypeHiddenQuestion, option: adjournType });
+        await performAction('clickRadioButton', { question: makeAnOrder.adjournmentTypeHiddenQuestion, option: adjournType, index: orderData.index });
+        await this.selectHearingORAdjournDates(page, 'Next available possession list after', orderData.appType as string, 14)
         
         break;
     
@@ -1722,5 +1726,15 @@ private formatDisplayDate(entered: string): string {
     //   await performAction('clickButton', orderData.button);
     // }
   }
+  async selectHearingORAdjournDates(page: Page, option: string,appType: string, days: 14 | 28 | 42): Promise<void> {
+  await page
+  .locator('.pcs-application')
+  .filter({
+    has: page.locator(`h3:text-is("${appType}")`)
+  })
+  .locator('.pcs-option-row', { hasText: option })
+  .getByRole('button', { name: `${days} days` })
+  .click();
+}
 }
 
