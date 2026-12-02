@@ -348,7 +348,7 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
           command: ["azurite-blob"]
-          args: ["--blobHost", "127.0.0.1", "--location", "/data", "--skipApiVersionCheck"]
+          args: ["--blobHost", "0.0.0.0", "--location", "/data", "--skipApiVersionCheck"]
           volumeMounts:
             - name: azurite-data
               mountPath: /data
