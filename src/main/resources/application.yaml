@@ -459,6 +459,7 @@ ccd:
       mode: ${CCD_RETAIN_AND_DISPOSE_MODE:off}
       cron: ${CCD_RETAIN_AND_DISPOSE_CRON:0 0 2 * * *}
       zone: ${CCD_RETAIN_AND_DISPOSE_ZONE:UTC}
+      maximum-candidate-percentage: ${CCD_RETAIN_AND_DISPOSE_MAXIMUM_CANDIDATE_PERCENTAGE:5}
       system-user:
         username: ${PCS_IDAM_SYSTEM_USERNAME:pcs-system-user@localhost}
         password: ${PCS_IDAM_SYSTEM_PASSWORD:password}
