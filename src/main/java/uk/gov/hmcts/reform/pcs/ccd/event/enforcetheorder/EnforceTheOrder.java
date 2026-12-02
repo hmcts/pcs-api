@@ -93,7 +93,7 @@ public class EnforceTheOrder implements CCDConfig<PCSCase, State, UserRole> {
                 .forEach(complexField -> excludeNeverShownFieldsFromSummary(complexField.build()));
     }
 
-    private PCSCase start(EventPayload<PCSCase, State> eventPayload) {
+    public PCSCase start(EventPayload<PCSCase, State> eventPayload) {
         PCSCase pcsCase = eventPayload.caseData();
         pcsCase.setFormattedPropertyAddress(addressFormatter
                 .formatMediumAddress(pcsCase.getPropertyAddress(), BR_DELIMITER));
