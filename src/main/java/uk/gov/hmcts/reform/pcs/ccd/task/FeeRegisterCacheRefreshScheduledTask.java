@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeRegisterCacheRefreshService;
+import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -17,14 +18,17 @@ public class FeeRegisterCacheRefreshScheduledTask {
 
     private final FeatureToggleService featureToggleService;
     private final FeeRegisterCacheRefreshService feeRegisterCacheRefreshService;
+    private final PaymentService paymentService;
     private final String schedule;
 
     public FeeRegisterCacheRefreshScheduledTask(
         FeatureToggleService featureToggleService,
         FeeRegisterCacheRefreshService feeRegisterCacheRefreshService,
+        PaymentService paymentService,
         @Value("${fees.cache-refresh.schedule}") String schedule) {
         this.featureToggleService = featureToggleService;
         this.feeRegisterCacheRefreshService = feeRegisterCacheRefreshService;
+        this.paymentService = paymentService;
         this.schedule = schedule;
     }
 
@@ -39,5 +43,6 @@ public class FeeRegisterCacheRefreshScheduledTask {
             return;
         }
         feeRegisterCacheRefreshService.refresh();
+        paymentService.refreshUnpaidServiceRequests();
     }
 }

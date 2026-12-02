@@ -7,11 +7,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeRegisterCacheRefreshService;
+import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -22,6 +23,8 @@ class FeeRegisterCacheRefreshScheduledTaskTest {
     private FeatureToggleService featureToggleService;
     @Mock
     private FeeRegisterCacheRefreshService feeRegisterCacheRefreshService;
+    @Mock
+    private PaymentService paymentService;
 
     @Test
     @DisplayName("Builds the task with the nightly default schedule")
@@ -36,7 +39,9 @@ class FeeRegisterCacheRefreshScheduledTaskTest {
 
         runRefresh();
 
-        verify(feeRegisterCacheRefreshService).refresh();
+        var order = inOrder(feeRegisterCacheRefreshService, paymentService);
+        order.verify(feeRegisterCacheRefreshService).refresh();
+        order.verify(paymentService).refreshUnpaidServiceRequests();
     }
 
     @Test
@@ -46,7 +51,7 @@ class FeeRegisterCacheRefreshScheduledTaskTest {
 
         runRefresh();
 
-        verifyNoInteractions(feeRegisterCacheRefreshService);
+        verifyNoInteractions(feeRegisterCacheRefreshService, paymentService);
     }
 
     private void runRefresh() {
@@ -56,6 +61,6 @@ class FeeRegisterCacheRefreshScheduledTaskTest {
 
     private FeeRegisterCacheRefreshScheduledTask task() {
         return new FeeRegisterCacheRefreshScheduledTask(
-            featureToggleService, feeRegisterCacheRefreshService, "DAILY|03:00");
+            featureToggleService, feeRegisterCacheRefreshService, paymentService, "DAILY|03:00");
     }
 }

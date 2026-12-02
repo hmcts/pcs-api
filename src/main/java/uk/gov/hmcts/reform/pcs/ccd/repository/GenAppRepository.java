@@ -8,6 +8,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 
 import java.util.Collection;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -23,5 +24,11 @@ public interface GenAppRepository extends JpaRepository<GenAppEntity, UUID> {
 
     @Query("select g.pcsCase.caseReference from GenAppEntity g where g.id = :id")
     Long findCaseReferenceById(UUID id);
+
+    Optional<GenAppEntity> findFirstByPcsCaseCaseReferenceAndPartyIdAndStateOrderByApplicationSubmittedDateDesc(
+        long caseReference,
+        UUID partyId,
+        GenAppState state
+    );
 
 }

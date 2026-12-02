@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -20,17 +21,31 @@ import uk.gov.hmcts.reform.payments.request.PBAServiceRequestDTO;
 import uk.gov.hmcts.reform.payments.response.CardPaymentServiceRequestResponse;
 import uk.gov.hmcts.reform.payments.response.PBAServiceRequestResponse;
 import uk.gov.hmcts.reform.payments.response.PaymentServiceResponse;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
+import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaim;
+import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.CounterClaimRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.GenAppRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.feeandpay.FeePaymentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppFeeCalculator;
+import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.CounterClaimFeeCalculator;
 import uk.gov.hmcts.reform.pcs.exception.FeePaymentNotFoundException;
+import uk.gov.hmcts.reform.pcs.exception.PartyNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.mapper.PaymentRequestMapper;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.CardPaymentStatusResponse;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.CreateCardPaymentRequest;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.CreateCardPaymentResponse;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
+import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeesAndPayTaskData;
+import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentStatus;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentStatusCallback;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.PbaAccountsResponse;
@@ -44,8 +59,13 @@ import uk.gov.hmcts.reform.pcs.security.IdamTokenProvider;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -63,6 +83,13 @@ public class PaymentService {
     private final SystemEventExecutor systemEventExecutor;
     private final TransactionTemplate transactionTemplate;
     private final EntityManager entityManager;
+    private final FeeService feeService;
+    private final CounterClaimFeeCalculator counterClaimFeeCalculator;
+    private final GenAppFeeCalculator genAppFeeCalculator;
+    private final CounterClaimRepository counterClaimRepository;
+    private final GenAppRepository genAppRepository;
+    private final PartyService partyService;
+    private final ObjectProvider<PaymentService> self;
 
     @Value("${payments.api.callback-url}")
     private String callbackUrl;
@@ -78,7 +105,14 @@ public class PaymentService {
                           IdamAuthenticator idamAuthenticator,
                           SystemEventExecutor systemEventExecutor,
                           TransactionTemplate transactionTemplate,
-                          EntityManager entityManager) {
+                          EntityManager entityManager,
+                          FeeService feeService,
+                          CounterClaimFeeCalculator counterClaimFeeCalculator,
+                          GenAppFeeCalculator genAppFeeCalculator,
+                          CounterClaimRepository counterClaimRepository,
+                          GenAppRepository genAppRepository,
+                          PartyService partyService,
+                          ObjectProvider<PaymentService> self) {
         this.paymentsClient = paymentsClient;
         this.paymentRequestMapper = paymentRequestMapper;
         this.systemUpdateUserTokenProvider = systemUpdateUserTokenProvider;
@@ -91,6 +125,16 @@ public class PaymentService {
         this.systemEventExecutor = systemEventExecutor;
         this.transactionTemplate = transactionTemplate;
         this.entityManager = entityManager;
+        this.feeService = feeService;
+        this.counterClaimFeeCalculator = counterClaimFeeCalculator;
+        this.genAppFeeCalculator = genAppFeeCalculator;
+        this.counterClaimRepository = counterClaimRepository;
+        this.genAppRepository = genAppRepository;
+        this.partyService = partyService;
+        this.self = self;
+    }
+
+    public record OutstandingFee(String serviceRequestReference, BigDecimal feeAmount) {
     }
 
     /**
@@ -154,6 +198,135 @@ public class PaymentService {
         current.setTaskData(taskData);
         feePaymentRepository.save(current);
         return paymentServiceResponse.getServiceRequestReference();
+    }
+
+    /**
+     * Points unpaid pending service requests at the current fee. The fee cache has already been
+     * refreshed. Calls {@link #replaceUnpaidServiceRequest} through the Spring proxy so each
+     * replacement keeps its own transaction. One failure leaves that request unchanged.
+     */
+    public void refreshUnpaidServiceRequests() {
+        refreshEach(feePaymentRepository.findUnpaidUnissuedClaimPayments(
+            PaymentCallbackHandlerType.CLAIM, PaymentStatus.NOT_PAID), this::refreshClaim);
+        refreshCounterClaims();
+        refreshGeneralApplications();
+    }
+
+    /**
+     * The fee stored for the caller's pending general application. Does not look up the Fee Register.
+     */
+    public OutstandingFee outstandingGeneralApplicationFee(long caseReference, String idamUserId) {
+        PartyEntity party = findParty(caseReference, idamUserId);
+        GenAppEntity genApp = genAppRepository
+            .findFirstByPcsCaseCaseReferenceAndPartyIdAndStateOrderByApplicationSubmittedDateDesc(
+                caseReference, party.getId(), GenAppState.PENDING_GEN_APP_ISSUED)
+            .orElseThrow(() -> notFound(caseReference));
+        FeePaymentEntity feePayment = feePaymentRepository.findByRelatedEntityId(genApp.getId())
+            .filter(this::hasPayableServiceRequest)
+            .orElseThrow(() -> notFound(caseReference));
+        return new OutstandingFee(feePayment.getServiceRequestReference(), feePayment.getAmount());
+    }
+
+    private void refreshCounterClaims() {
+        List<FeePaymentEntity> payments = feePaymentRepository.findUnpaidPendingCounterClaimPayments(
+            PaymentCallbackHandlerType.COUNTER_CLAIM_ISSUE,
+            CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED,
+            PaymentStatus.NOT_PAID
+        );
+        if (payments.isEmpty()) {
+            return;
+        }
+        Map<UUID, CounterClaimEntity> counterClaims = counterClaimRepository.findAllById(relatedIds(payments)).stream()
+            .collect(Collectors.toMap(CounterClaimEntity::getId, Function.identity()));
+        refreshEach(payments, payment -> refreshCounterClaim(payment, counterClaims.get(payment.getRelatedEntityId())));
+    }
+
+    private void refreshGeneralApplications() {
+        List<FeePaymentEntity> payments = feePaymentRepository.findUnpaidPendingGeneralApplicationPayments(
+            PaymentCallbackHandlerType.GEN_APP_ISSUE,
+            GenAppState.PENDING_GEN_APP_ISSUED,
+            PaymentStatus.NOT_PAID
+        );
+        if (payments.isEmpty()) {
+            return;
+        }
+        Map<UUID, GenAppEntity> applications = genAppRepository.findAllById(relatedIds(payments)).stream()
+            .collect(Collectors.toMap(GenAppEntity::getId, Function.identity()));
+        refreshEach(payments, payment -> refreshGeneralApplication(
+            payment, applications.get(payment.getRelatedEntityId())));
+    }
+
+    private void refreshEach(List<FeePaymentEntity> payments, Consumer<FeePaymentEntity> refresh) {
+        for (FeePaymentEntity payment : payments) {
+            try {
+                refresh.accept(payment);
+            } catch (RuntimeException e) {
+                log.error("Could not refresh the fee for service request {}",
+                          payment.getServiceRequestReference(), e);
+            }
+        }
+    }
+
+    private void refreshClaim(FeePaymentEntity payment) {
+        replaceIfAmountDiffers(payment, feeService.getFee(FeeType.CASE_ISSUE_FEE));
+    }
+
+    private void refreshCounterClaim(FeePaymentEntity payment, CounterClaimEntity counterClaim) {
+        if (counterClaim == null || counterClaim.getClaimType() == null) {
+            return;
+        }
+        replaceIfAmountDiffers(payment, counterClaimFeeCalculator.getFeeDetails(toFeeLookupClaim(counterClaim)));
+    }
+
+    private void refreshGeneralApplication(FeePaymentEntity payment, GenAppEntity genApp) {
+        if (genApp == null) {
+            return;
+        }
+        genAppFeeCalculator.getApplicationFeeDetails(genApp)
+            .ifPresent(fee -> replaceIfAmountDiffers(payment, fee));
+    }
+
+    private void replaceIfAmountDiffers(FeePaymentEntity payment, FeeDetails current) {
+        if (current.getFeeAmount() == null || sameAmount(payment.getAmount(), current.getFeeAmount())) {
+            return;
+        }
+        self.getObject().replaceUnpaidServiceRequest(payment, current);
+    }
+
+    private PartyEntity findParty(long caseReference, String idamUserId) {
+        try {
+            return partyService.getPartyEntityByIdamId(idamUserId, caseReference);
+        } catch (PartyNotFoundException e) {
+            log.info("No party for a general application payment on case {}", caseReference, e);
+            throw notFound(caseReference);
+        }
+    }
+
+    private boolean hasPayableServiceRequest(FeePaymentEntity feePayment) {
+        String serviceRequestReference = feePayment.getServiceRequestReference();
+        return serviceRequestReference != null
+            && !serviceRequestReference.isBlank()
+            && feePayment.getAmount() != null
+            && feePayment.getPaymentStatus() != PaymentStatus.PAID
+            && feePayment.getPaymentStatus() != PaymentStatus.PARTIALLY_PAID;
+    }
+
+    private static FeePaymentNotFoundException notFound(long caseReference) {
+        return new FeePaymentNotFoundException(
+            "No outstanding general application payment found for case " + caseReference);
+    }
+
+    private static List<UUID> relatedIds(List<FeePaymentEntity> payments) {
+        return payments.stream().map(FeePaymentEntity::getRelatedEntityId).filter(Objects::nonNull).toList();
+    }
+
+    private static CounterClaim toFeeLookupClaim(CounterClaimEntity counterClaim) {
+        return CounterClaim.builder()
+            .claimType(counterClaim.getClaimType())
+            .isClaimAmountKnown(counterClaim.getIsClaimAmountKnown())
+            .claimAmount(counterClaim.getClaimAmount())
+            .estimatedMaxClaimAmount(counterClaim.getEstimatedMaxClaimAmount())
+            .build();
     }
 
     private static boolean sameAmount(BigDecimal stored, BigDecimal current) {

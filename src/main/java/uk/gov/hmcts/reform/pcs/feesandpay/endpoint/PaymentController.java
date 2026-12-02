@@ -138,6 +138,36 @@ public class PaymentController {
         return ResponseEntity.ok(outstandingPayment);
     }
 
+    @GetMapping(path = "cases/{caseReference}/general-application/outstanding", produces = APPLICATION_JSON_VALUE)
+    @Operation(
+        summary = "Get the outstanding general application fee for the authenticated party",
+        security = {
+            @SecurityRequirement(name = "AuthorizationToken"),
+            @SecurityRequirement(name = "ServiceAuthorization")
+        }
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Outstanding general application payment found"),
+        @ApiResponse(responseCode = "401", description = "Invalid access token"),
+        @ApiResponse(responseCode = "404", description = "No outstanding general application payment found"),
+        @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
+    public ResponseEntity<PaymentService.OutstandingFee> getOutstandingGeneralApplicationPayment(
+        @Parameter(description = "Bearer token for user authentication", required = true)
+        @RequestHeader(AUTHORIZATION) String authorization,
+        @RequestHeader(value = SERVICE_AUTHORIZATION) String s2sToken,
+        @PathVariable("caseReference") long caseReference
+    ) {
+        if (!featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)) {
+            return ResponseEntity.notFound().build();
+        }
+
+        String idamUserId = IdamUserIds.normalise(
+            idamAuthenticator.validateAuthToken(authorization).getUserDetails().getUid()
+        );
+        return ResponseEntity.ok(paymentService.outstandingGeneralApplicationFee(caseReference, idamUserId));
+    }
+
     @GetMapping(path = "pba-accounts")
     @Operation(
         summary = "Get list of PBA account details"

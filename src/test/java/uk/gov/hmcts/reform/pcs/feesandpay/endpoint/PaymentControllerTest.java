@@ -16,6 +16,7 @@ import uk.gov.hmcts.reform.pcs.feesandpay.model.PbaPaymentRequest;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.PbaPaymentResponse;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.OutstandingCounterClaimPaymentService;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
+import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService.OutstandingFee;
 import uk.gov.hmcts.reform.pcs.idam.IdamAuthenticator;
 import uk.gov.hmcts.reform.pcs.idam.User;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
@@ -140,6 +141,39 @@ class PaymentControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(response.getBody()).isNull();
         verifyNoInteractions(idamAuthenticator, outstandingCounterClaimPaymentService);
+    }
+
+    @Test
+    void shouldReturnOutstandingGeneralApplicationFeeForAuthenticatedParty() {
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
+        long caseReference = 12_345_678L;
+        String idamUserId = UUID.randomUUID().toString();
+        OutstandingFee outstandingFee = new OutstandingFee("SR-NEW", new BigDecimal("455.00"));
+
+        UserInfo userDetails = mock(UserInfo.class);
+        when(userDetails.getUid()).thenReturn(idamUserId);
+        User user = mock(User.class);
+        when(user.getUserDetails()).thenReturn(userDetails);
+        when(idamAuthenticator.validateAuthToken(AUTHORIZATION)).thenReturn(user);
+        when(paymentService.outstandingGeneralApplicationFee(caseReference, idamUserId)).thenReturn(outstandingFee);
+
+        ResponseEntity<OutstandingFee> response = underTest.getOutstandingGeneralApplicationPayment(
+            AUTHORIZATION, S2S_TOKEN, caseReference);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(outstandingFee);
+    }
+
+    @Test
+    void shouldReturnNotFoundWhenRelease14DisabledForOutstandingGeneralApplicationFee() {
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
+
+        ResponseEntity<OutstandingFee> response = underTest.getOutstandingGeneralApplicationPayment(
+            AUTHORIZATION, S2S_TOKEN, 12_345_678L);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(response.getBody()).isNull();
+        verifyNoInteractions(idamAuthenticator, paymentService);
     }
 
     @Test

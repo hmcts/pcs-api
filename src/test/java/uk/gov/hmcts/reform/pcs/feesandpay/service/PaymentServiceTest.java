@@ -17,6 +17,7 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.ccd.sdk.SystemEventAction;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutionContext;
@@ -31,13 +32,23 @@ import uk.gov.hmcts.reform.payments.request.PBAServiceRequestDTO;
 import uk.gov.hmcts.reform.payments.response.CardPaymentServiceRequestResponse;
 import uk.gov.hmcts.reform.payments.response.PBAServiceRequestResponse;
 import uk.gov.hmcts.reform.payments.response.PaymentServiceResponse;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
+import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState;
+import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.CounterClaimRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.GenAppRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.feeandpay.FeePaymentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppFeeCalculator;
+import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.CounterClaimFeeCalculator;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.FeePaymentNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.mapper.PaymentRequestMapper;
@@ -45,6 +56,7 @@ import uk.gov.hmcts.reform.pcs.feesandpay.model.CardPaymentStatusResponse;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.CreateCardPaymentRequest;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.CreateCardPaymentResponse;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
+import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeesAndPayTaskData;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.Payment;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType;
@@ -120,6 +132,22 @@ class PaymentServiceTest {
     private TransactionTemplate transactionTemplate;
     @Mock
     private EntityManager entityManager;
+    @Mock
+    private FeeService feeService;
+    @Mock
+    private CounterClaimFeeCalculator counterClaimFeeCalculator;
+    @Mock
+    private GenAppFeeCalculator genAppFeeCalculator;
+    @Mock
+    private CounterClaimRepository counterClaimRepository;
+    @Mock
+    private GenAppRepository genAppRepository;
+    @Mock
+    private PartyService partyService;
+    @Mock
+    private ObjectProvider<PaymentService> self;
+    @Mock
+    private PaymentService proxiedPaymentService;
     @Mock
     private User user;
     @Mock
@@ -991,6 +1019,97 @@ class PaymentServiceTest {
         return FeeDetails.builder().feeAmount(CALCULATED_AMOUNT)
             .code("FEE123")
             .build();
+    }
+
+    @Nested
+    @DisplayName("Refresh unpaid service requests")
+    class RefreshUnpaidServiceRequests {
+
+        @BeforeEach
+        void emptyQueues() {
+            lenient().when(self.getObject()).thenReturn(proxiedPaymentService);
+            when(feePaymentRepository.findUnpaidUnissuedClaimPayments(
+                PaymentCallbackHandlerType.CLAIM, PaymentStatus.NOT_PAID)).thenReturn(List.of());
+            when(feePaymentRepository.findUnpaidPendingCounterClaimPayments(
+                PaymentCallbackHandlerType.COUNTER_CLAIM_ISSUE,
+                CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED,
+                PaymentStatus.NOT_PAID)).thenReturn(List.of());
+            when(feePaymentRepository.findUnpaidPendingGeneralApplicationPayments(
+                PaymentCallbackHandlerType.GEN_APP_ISSUE,
+                GenAppState.PENDING_GEN_APP_ISSUED,
+                PaymentStatus.NOT_PAID)).thenReturn(List.of());
+        }
+
+        @Test
+        void shouldReplaceAnUnissuedClaimWhenTheFeeHasChanged() {
+            FeePaymentEntity payment = FeePaymentEntity.builder()
+                .serviceRequestReference("SR-CLAIM")
+                .amount(new BigDecimal("404.00"))
+                .build();
+            FeeDetails current = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
+            when(feePaymentRepository.findUnpaidUnissuedClaimPayments(
+                PaymentCallbackHandlerType.CLAIM, PaymentStatus.NOT_PAID)).thenReturn(List.of(payment));
+            when(feeService.getFee(FeeType.CASE_ISSUE_FEE)).thenReturn(current);
+
+            underTest.refreshUnpaidServiceRequests();
+
+            verify(proxiedPaymentService).replaceUnpaidServiceRequest(payment, current);
+        }
+
+        @Test
+        void shouldLeaveAClaimUnchangedWhenTheFeeMatches() {
+            FeePaymentEntity payment = FeePaymentEntity.builder()
+                .serviceRequestReference("SR-CLAIM")
+                .amount(new BigDecimal("404.00"))
+                .build();
+            when(feePaymentRepository.findUnpaidUnissuedClaimPayments(
+                PaymentCallbackHandlerType.CLAIM, PaymentStatus.NOT_PAID)).thenReturn(List.of(payment));
+            when(feeService.getFee(FeeType.CASE_ISSUE_FEE))
+                .thenReturn(FeeDetails.builder().feeAmount(new BigDecimal("404.00")).code("FEE").build());
+
+            underTest.refreshUnpaidServiceRequests();
+
+            verify(proxiedPaymentService, never()).replaceUnpaidServiceRequest(any(), any());
+        }
+
+        @Test
+        void shouldKeepRefreshingAfterACounterclaimFeeLookupFails() {
+            UUID counterClaimId = UUID.randomUUID();
+            UUID genAppId = UUID.randomUUID();
+            FeePaymentEntity counterClaimPayment = FeePaymentEntity.builder()
+                .serviceRequestReference("SR-CC")
+                .amount(new BigDecimal("404.00"))
+                .relatedEntityId(counterClaimId)
+                .build();
+            FeePaymentEntity genAppPayment = FeePaymentEntity.builder()
+                .serviceRequestReference("SR-GA")
+                .amount(new BigDecimal("167.00"))
+                .relatedEntityId(genAppId)
+                .build();
+            CounterClaimEntity counterClaim = CounterClaimEntity.builder()
+                .id(counterClaimId)
+                .claimType(CounterClaimType.PAYMENT_OR_COMPENSATION)
+                .build();
+            GenAppEntity genApp = GenAppEntity.builder().id(genAppId).build();
+            FeeDetails current = FeeDetails.builder().feeAmount(new BigDecimal("332.00")).code("FEE").build();
+            when(feePaymentRepository.findUnpaidPendingCounterClaimPayments(
+                PaymentCallbackHandlerType.COUNTER_CLAIM_ISSUE,
+                CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED,
+                PaymentStatus.NOT_PAID)).thenReturn(List.of(counterClaimPayment));
+            when(feePaymentRepository.findUnpaidPendingGeneralApplicationPayments(
+                PaymentCallbackHandlerType.GEN_APP_ISSUE,
+                GenAppState.PENDING_GEN_APP_ISSUED,
+                PaymentStatus.NOT_PAID)).thenReturn(List.of(genAppPayment));
+            when(counterClaimRepository.findAllById(any())).thenReturn(List.of(counterClaim));
+            when(genAppRepository.findAllById(any())).thenReturn(List.of(genApp));
+            when(counterClaimFeeCalculator.getFeeDetails(any())).thenThrow(new RuntimeException("fees down"));
+            when(genAppFeeCalculator.getApplicationFeeDetails(genApp)).thenReturn(Optional.of(current));
+
+            underTest.refreshUnpaidServiceRequests();
+
+            verify(proxiedPaymentService).replaceUnpaidServiceRequest(genAppPayment, current);
+            verify(proxiedPaymentService, never()).replaceUnpaidServiceRequest(eq(counterClaimPayment), any());
+        }
     }
 
 }
