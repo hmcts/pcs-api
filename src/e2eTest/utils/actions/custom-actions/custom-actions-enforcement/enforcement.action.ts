@@ -92,10 +92,10 @@ export class EnforcementAction implements IAction{
       ['resumeDraftApplication', () => this.resumeDraftApplication(page)],
 
       ['isDefendantInBreathingSpace', () => this.isDefendantInBreathingSpace(fieldName as actionRecord)],
-      ['missedPayments', () => this.missedPayments(fieldName as actionRecord)], 
+      ['missedPayments', () => this.missedPayments(fieldName as actionRecord)],
       ['payEnforcementFee', () => this.payEnforcementFee(fieldName as actionRecord, page)],
       ['selectPaymentTypePBA', () => this.selectPaymentTypePBA(fieldName as actionRecord, page)],
-      ['verifyFeeStatusInServiceTab', () => this.verifyFeeStatusInServiceTab(fieldName as actionRecord, page)], 
+      ['verifyFeeStatusInServiceTab', () => this.verifyFeeStatusInServiceTab(fieldName as actionRecord, page)],
       ['selectPaymentByCard', () => this.selectPaymentByCard(fieldName as actionRecord, page)],
       ['enterPaymentDetails', () => this.enterPaymentDetails(fieldName as actionRecord)],
     ]);
@@ -105,8 +105,10 @@ export class EnforcementAction implements IAction{
   }
 
   private async deleteDraftApplication(): Promise<void> {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.deleteDraftApplicationEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.deleteDraftApplicationEvent,
+      nextPage: deleteThisDraftApplication.mainHeader
+    });
     await performValidation('mainHeader', deleteThisDraftApplication.mainHeader);
     await performAction('clickButton', deleteThisDraftApplication.continueButton);
     await performValidation('errorMessage', {
@@ -121,8 +123,10 @@ export class EnforcementAction implements IAction{
     await performValidation('mainHeader', reviewSupport.casePartiesHeader);
     await performAction('clickTab', home.caseSummary);
     await performValidation('mainHeader', caseSummary.mainHeader);
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.deleteDraftApplicationEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.deleteDraftApplicationEvent,
+      nextPage: deleteThisDraftApplication.mainHeader
+    });
     await performValidation('mainHeader', deleteThisDraftApplication.mainHeader);
     await performAction('clickRadioButton', {
       question: deleteThisDraftApplication.deleteDraftApplicationQuestion,
@@ -135,8 +139,9 @@ export class EnforcementAction implements IAction{
   }
 
   private async resumeDraftApplication(page: Page): Promise<void> {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.resumeDraftApplicationEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.resumeDraftApplicationEvent
+    });
     await expect(page.getByText('Resume draft application', { exact: true })).toBeVisible();
     await performValidation('mainHeader', enforcementApplication.mainHeader);
   }
@@ -166,13 +171,15 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     await performAction('clickRadioButton', { question: applicationType.question, option: applicationType.option });
-    if (applicationType.option === enforcementApplication.writOfPossessionRadioOption && applicationType.option1 !== enforcementApplication.noRadioOptionHidden) {
+    if (applicationType.option === 'Writ of possession' && applicationType.option1 !== 'No') {
       await this.checkClaimTransferredToHighCourt(applicationType.question1 as string, applicationType.question2 as string);
       await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
-    } else if (applicationType.option === enforcementApplication.warrantOfPossessionRadioOption || applicationType.option === enforcementApplication.warrantOfRestitutionRadioOptionDynamic) {
+    } else if (applicationType.option === 'Warrant of possession' || applicationType.option === 'Warrant of restitution') {
+      await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
+    } else if(applicationType.option === 'Writ of possession' && applicationType.option1 === 'No') {
+      await performAction('clickRadioButton', { question: applicationType.question1, option: enforcementApplication.noRadioOptionHidden });
       await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
     }
-
   }
 
   private async isDefendantInBreathingSpace(breathingSpaceData: actionRecord) {
@@ -719,7 +726,6 @@ export class EnforcementAction implements IAction{
       }
     if (validationArr.buttonRemove) {
       await performAction('removeFile');
-      await page.waitForTimeout(6000);
     }
   }
 
@@ -742,7 +748,7 @@ export class EnforcementAction implements IAction{
     if (appFee === undefined) throw new Error(`Fee not found in moneyMap for application type: ${applicationType}`);
     return appFee;
   }
-  
+
   private async payEnforcementFee(feeDetails: actionRecord, page: Page) {
     await performValidation('mainHeader', feeDetails.headerName);
     await performValidation('text', { elementType: 'paragraph', text: feeDetails.feePayText });
