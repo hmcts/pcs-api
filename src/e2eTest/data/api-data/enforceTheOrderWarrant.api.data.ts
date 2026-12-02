@@ -1,3 +1,11 @@
+import { generateRandomFirstAndLastNames } from "@utils/common/userData.utils";
+
+const names = generateRandomFirstAndLastNames({
+countOfFirstNamesToGenerate: 3,
+countOfLastNamesToGenerate: 3,
+});
+console.log(`${names.firstNames[0]} ${names.lastNames[0]}<br>\n${names.firstNames[1]} ${names.lastNames[1]}<br>\n${names.firstNames[2]} ${names.lastNames[2]}<br>`)
+
 export const enforceWarrantApiData = {
   enforceCaseEventName: 'enforceTheOrder',
   enforceCasePayloadYesJourney: {
@@ -6,27 +14,18 @@ export const enforceWarrantApiData = {
         code: "WARRANT",
         label: "Warrant of possession"
       },
-      list_items: [
-        {
-          code: "WARRANT",
-          label: "Warrant of possession"
-        },
-        {
-          code: "WRIT",
-          label: "Writ of possession"
-        },
-        {
-          code: "WARRANT_OF_RESTITUTION",
-          label: "Warrant of restitution"
-        }
-      ],
       valueCode: "WARRANT"
     },
+    formattedDefendantNames: `${names.firstNames[0]} ${names.lastNames[0]}<br>\n${names.firstNames[1]} ${names.lastNames[1]}<br>\n${names.firstNames[2]} ${names.lastNames[2]}<br>`,
+    formattedPropertyAddress: "2 Second Avenue<br>Oxford Street<br>London<br>W3 7RX",
+    hasUnsubmittedEnforcementData: "Yes",
     warrantFeeAmount: "£152",
     writFeeAmount: "£82",
     warrantCorrectNameAndAddress: "YES",
+    warrantDefendantInBreathingSpace: "NO",
+    warrantDefendantMissedPayments: "YES",
     warrantDefendantsDOBKnown: "YES",
-    warrantDefendantsDOBDetails: "tewt",
+    warrantDefendantsDOBDetails: "test input",
     warrantShowPeopleWhoWillBeEvictedPage: "Yes",
     warrantEvictEveryone: "YES",
     warrantAnyRiskToBailiff: "YES",
@@ -39,6 +38,12 @@ export const enforceWarrantApiData = {
       "AGENCY_VISITS",
       "AGGRESSIVE_ANIMALS"
     ],
+    warrantEnforcementCriminalDetails : "Criminal details",
+    warrantEnforcementDogsOrOtherAnimalsDetails : "Violent animals",
+    warrantEnforcementFirearmsDetails: "Fire arms",
+    warrantEnforcementPoliceOrSocialServicesDetails:"Police visit",
+    warrantEnforcementVerbalOrWrittenThreatsDetails: "Verbal threats",
+    warrantEnforcementViolentDetails: "test",
     warrantEnforcementProtestGroupMemberDetails: "group",
     vulnerablePeoplePresent: "YES",
     vulnerableAdultsChildren: {
@@ -57,6 +62,7 @@ export const enforceWarrantApiData = {
     warrantRepaymentChoice: "ALL",
     warrantEnforcementLanguageUsed: "ENGLISH",
     warrantIsSuspendedOrder: "YES",
+    warrantOfRestitutionInfoText: "",
     warrantCertification: [
       "CERTIFY"
     ],
@@ -90,8 +96,8 @@ export const enforceWarrantApiData = {
       ],
       valueCode: "WARRANT"
     },
-    warrantFeeAmount: "£152",
-    writFeeAmount: "£82",
+    warrantFeeAmount: "£148",
+    writFeeAmount: "£80",
     warrantCorrectNameAndAddress: "YES",
     warrantDefendantsDOBKnown: "NO",
     warrantDefendantsDOBDetails: "tewt",

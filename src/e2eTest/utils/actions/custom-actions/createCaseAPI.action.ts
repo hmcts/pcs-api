@@ -157,9 +157,7 @@ export class CreateCaseAPIAction implements IAction {
         event: { id: enforceWarrantApiData.enforceCaseEventName },
         event_token: process.env.ENFORCE_EVENT_TOKEN,
       }));
-      caseInfo.id = enforceResponse.data.id;
-      caseInfo.fid = enforceResponse.data.id.replace(/(.{4})(?=.)/g, "$1-");
-      caseInfo.state = enforceResponse.data.state;
+      console.log(`\n✅ ENFORCEMENT APPLICATION SUCCESSFUL WITH STATUS: ${enforceResponse.status}`);
     } catch (error: any) {
       const status = error?.response?.status;
       const responseBody = error?.response?.data;
@@ -179,6 +177,7 @@ export class CreateCaseAPIAction implements IAction {
       if (!status) {
         throw new Error('Enforce the order failed: no response from server.');
       }
+      console.error(enforceWarrantApiData.enforceCasePayloadYesJourney);
       throw new Error(`Enforce the order failed with status ${status}.Response received is ${responseBody?.message}}`);
     }
   }

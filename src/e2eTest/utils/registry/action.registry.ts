@@ -235,6 +235,7 @@ export class ActionRegistry {
     ['midEventRespondPossessionClaimLRAPI', new CreateCaseAPIAction()],
     ['removeFile', new RemoveFileAction()],
     ['getAllPartyDetails', new CreateCaseAction()],
+    ['enforceCaseAPI', new CreateCaseAPIAction()],
   ]);
 
   static getAction(actionName: string): IAction {
