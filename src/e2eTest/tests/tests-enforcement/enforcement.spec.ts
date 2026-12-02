@@ -189,15 +189,6 @@ test.describe('[Enforcement - Warrant of Possession]', async () => {
         await performAction('enterDefendantsDOB', {
           label: knownDefendantsDOBInformation.defendantsDOBQuestion,
           input: defendantDetails,
-          nextPage: peopleWhoWillBeEvicted.mainHeader
-        });
-      });
-
-      await test.step(`And the user selects the people who will be evicted`, async () => {
-        await performAction('errorValidationPeopleWhoWillBeEvictedPage', peopleWhoWillBeEvicted.errorValidation);
-        await performAction('selectPeopleWhoWillBeEvicted', {
-          question: peopleWhoWillBeEvicted.evictEveryOneQuestion,
-          option: peopleWhoWillBeEvicted.yesRadioOption,
           nextPage: livingInTheProperty.mainHeader
         });
       });
@@ -220,7 +211,7 @@ test.describe('[Enforcement - Warrant of Possession]', async () => {
             evictionRisksPosed.criminalOrAntisocialBehaviourCheckbox,
             evictionRisksPosed.verbalOrWrittenThreatsCheckbox,
             evictionRisksPosed.protestGroupCheckbox,
-            evictionRisksPosed.policeOrSocialServiceCheckbox,
+            evictionRisksPosed.policeVisitsCheckbox,
             evictionRisksPosed.aggressiveAnimalsCheckbox,
           ],
           nextPage: violentAggressiveRisk.mainHeader
@@ -255,8 +246,8 @@ test.describe('[Enforcement - Warrant of Possession]', async () => {
           nextPage: policeOrSocialServicesRisk.mainHeader
         });
         await performAction('provideRiskPosedByEveryoneAtProperty', {
-          label: policeOrSocialServicesRisk.whyDidThePoliceOrSSVisitThePropertyQuestion,
-          input: policeOrSocialServicesRisk.whyDidThePoliceOrSSVisitThePropertyTextInput,
+          label: policeOrSocialServicesRisk.whyDidThePoliceVisitThePropertyQuestion,
+          input: policeOrSocialServicesRisk.whyDidThePoliceVisitThePropertyTextInput,
           nextPage: aggressiveAnimalsRisk.mainHeader
         });
         await performAction('provideRiskPosedByEveryoneAtProperty', {
@@ -296,6 +287,7 @@ test.describe('[Enforcement - Warrant of Possession]', async () => {
           label: additionalInformation.tellUsAnythingElseTextLabelHidden,
           input: additionalInformation.tellUsAnythingElseTextInput,
           nextPage: languageUsed.mainHeader
+        });
       });
 
       await test.step(`And selects the language used`, async () => {
@@ -304,6 +296,7 @@ test.describe('[Enforcement - Warrant of Possession]', async () => {
           question: languageUsed.whichLanguageUsedQuestion,
           option: languageUsed.englishRadioOption,
           nextPage: sotWarrant.mainHeader
+        });
       });
 
       await test.step(`Then enter the details on the SOT page, verify the CYA page`, async () => {

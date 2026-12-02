@@ -29,6 +29,7 @@ public class StatementOfTruthPage implements CcdPageConfiguration {
             .complex(PCSCase::getEnforcementOrder)
                 .complex(EnforcementOrder::getWarrantDetails)
                     .label("statementOfTruth-lineSeparator", "---")
+                    .readonly(WarrantDetails::getIsSuspendedOrder, NEVER_SHOW)
                     .mandatoryNoSummary(WarrantDetails::getCertification)
                     .label("statementOfTruth-cert-suspended",
                         """
