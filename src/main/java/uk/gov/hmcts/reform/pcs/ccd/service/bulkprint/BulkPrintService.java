@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Assembles one pack — coversheet then documents, merged into a single PDF by {@link PdfMerger} — into a
@@ -69,12 +70,12 @@ public class BulkPrintService {
         this.hlpasLeafletProvider = hlpasLeafletProvider;
     }
 
-    public UUID sendPack(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
+    public SentLetter sendPack(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
                          String recipientName, AddressUK address, List<DocumentEntity> documents) {
         return sendPack(pcsCase, recipient, letterType, recipientName, address, documents, false);
     }
 
-    public UUID sendPack(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
+    public SentLetter sendPack(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
                          String recipientName, AddressUK address, List<DocumentEntity> documents,
                          boolean includeHlpasLeaflet) {
         requirePostalAddress(address, recipient);
@@ -93,9 +94,11 @@ public class BulkPrintService {
         }
         Document mergedLetter = new Document(Base64.getEncoder().encodeToString(pdfMerger.merge(pdfs)), SINGLE_COPY);
 
+        List<String> addressLines = addressLines(address);
         LetterV3 letter = new LetterV3(letterType.getCode(), List.of(mergedLetter),
-            additionalData(caseReference, recipientName, address));
-        return sendLetterApi.sendLetter(authTokenGenerator.generate(), letter).letterId;
+            additionalData(caseReference, recipientName, addressLines));
+        UUID letterId = sendLetterApi.sendLetter(authTokenGenerator.generate(), letter).letterId;
+        return new SentLetter(letterId, recipientName, addressLines);
     }
 
     // Blank forms follow every document and precede only the HLPAS leaflet; each Welsh form follows its English one.
@@ -124,27 +127,21 @@ public class BulkPrintService {
         }
     }
 
-    private Map<String, Object> additionalData(String caseReference, String recipientName, AddressUK address) {
+    private Map<String, Object> additionalData(String caseReference, String recipientName,
+                                               List<String> addressLines) {
+        List<String> recipients = new ArrayList<>();
+        recipients.add(recipientName);
+        recipients.addAll(addressLines);
         Map<String, Object> additionalData = new HashMap<>();
         additionalData.put(CASE_REFERENCE, caseReference);
-        additionalData.put(RECIPIENTS, recipients(recipientName, address));
+        additionalData.put(RECIPIENTS, recipients);
         return additionalData;
     }
 
-    private List<String> recipients(String recipientName, AddressUK address) {
-        List<String> recipients = new ArrayList<>();
-        recipients.add(recipientName);
-        addIfPresent(recipients, address.getAddressLine1());
-        addIfPresent(recipients, address.getAddressLine2());
-        addIfPresent(recipients, address.getAddressLine3());
-        addIfPresent(recipients, address.getPostTown());
-        addIfPresent(recipients, address.getPostCode());
-        return recipients;
-    }
-
-    private void addIfPresent(List<String> recipients, String value) {
-        if (StringUtils.isNotBlank(value)) {
-            recipients.add(value);
-        }
+    private List<String> addressLines(AddressUK address) {
+        return Stream.of(address.getAddressLine1(), address.getAddressLine2(), address.getAddressLine3(),
+                address.getPostTown(), address.getPostCode())
+            .filter(StringUtils::isNotBlank)
+            .toList();
     }
 }

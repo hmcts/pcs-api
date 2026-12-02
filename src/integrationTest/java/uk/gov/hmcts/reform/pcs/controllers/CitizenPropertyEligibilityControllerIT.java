@@ -6,35 +6,27 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
-import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.idam.IdamUserInfoApi;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
-import uk.gov.hmcts.reform.pcs.util.IdamHelper;
 
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("integration")
+@PcsCcdEventTest
 @DisplayName("Citizen claim property eligibility against the postcode court table")
 class CitizenPropertyEligibilityControllerIT extends AbstractPostgresContainerIT {
 
@@ -43,25 +35,18 @@ class CitizenPropertyEligibilityControllerIT extends AbstractPostgresContainerIT
     @Autowired
     private MockMvc mockMvc;
     @Autowired
-    private IdamHelper idamHelper;
-    @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    @MockitoBean
-    private AuthTokenGenerator authTokenGenerator;
-    @MockitoBean
+    @Autowired
     private IdamUserInfoApi idamUserInfoApi;
-    @MockitoBean
-    private OAuth2AuthorizedClientManager authorizedClientManager;
-    @MockitoBean
+    @Autowired
     private FeatureToggleService featureToggleService;
 
     @BeforeEach
     void setUp() {
-        idamHelper.stubIdamSystemUser(authorizedClientManager, "system-user-id-token");
-        when(idamUserInfoApi.getUserInfo(anyString()))
-            .thenReturn(UserInfo.builder().uid("citizen-1").roles(List.of("citizen")).build());
-        when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(true);
+        doReturn(UserInfo.builder().uid("citizen-1").roles(List.of("citizen")).build())
+            .when(idamUserInfoApi).getUserInfo(anyString());
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM);
     }
 
     @ParameterizedTest(name = "{0} is {1} {2}")

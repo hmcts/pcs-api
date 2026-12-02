@@ -45,5 +45,6 @@ public enum EventId {
     resumeEnforcementOrder,
     deleteDraftApplication,
     citizenCreatePossessionClaim,
-    citizenMakePossessionClaim
+    citizenMakePossessionClaim,
+    enforcementPayment
 }

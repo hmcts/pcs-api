@@ -64,13 +64,14 @@ class ClaimPackSenderTest {
     void shouldPostResolvedRecipientAndRecordDocumentSent() {
         when(packRecipientResolver.resolveClaimRecipients(CASE_ID)).thenReturn(List.of(resolvedRecipient()));
         when(bulkPrintService.sendPack(any(), any(), any(), any(), any(), any(), anyBoolean()))
-            .thenReturn(UUID.randomUUID());
+            .thenReturn(new SentLetter(UUID.randomUUID(), "Recipient", List.of()));
 
         underTest.sendClaimPacks(CASE_ID);
 
         verify(bulkPrintService).sendPack(pcsCase, recipient,
             LetterType.CLAIMANT_CLAIM_PACK, "Acme Ltd", address, List.of(claimForm), false);
-        verify(accessCodeActivityLogService).recordPackSent(eq(pcsCase), eq(recipient), any(PackDetails.class));
+        verify(accessCodeActivityLogService).recordPackSent(eq(pcsCase), eq(recipient), any(PackDetails.class),
+            any(SentLetter.class));
         verify(accessCodeActivityLogService, never()).recordPackFailed(any(), any(), any());
     }
 
@@ -81,7 +82,7 @@ class ClaimPackSenderTest {
             List.of(claimForm), "Acme Ltd", address, true);
         when(packRecipientResolver.resolveClaimRecipients(CASE_ID)).thenReturn(List.of(defendant));
         when(bulkPrintService.sendPack(any(), any(), any(), any(), any(), any(), anyBoolean()))
-            .thenReturn(UUID.randomUUID());
+            .thenReturn(new SentLetter(UUID.randomUUID(), "Recipient", List.of()));
 
         underTest.sendClaimPacks(CASE_ID);
 
