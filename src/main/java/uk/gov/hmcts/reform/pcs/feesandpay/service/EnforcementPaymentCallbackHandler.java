@@ -54,8 +54,7 @@ public class EnforcementPaymentCallbackHandler implements PaymentCallbackStrateg
                      feePaymentEntity.getPaymentStatus(), enfApplicationId, paymentStatusCallback.getCcdCaseNumber());
             return null;
         }
-        return SystemEventResult.withStateTransition("ENFORCEMENT_PAYMENT_CONFIRMED", "Payment Confirmation",
-                                                     EnforcementState.CASE_PROGRESSION);
+        return SystemEventResult.withoutStateTransition("ENFORCEMENT_PAYMENT_CONFIRMED", "Payment Confirmation");
     }
 
     private void scheduleEnforcementDocuments(EnforcementOrderEntity enforcementOrderEntity) {

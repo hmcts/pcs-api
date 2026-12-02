@@ -66,3 +66,4 @@ CREATE INDEX idx_enf_writ_of_restitution_enf_application_id
 CREATE INDEX idx_enf_selected_defendants_enf_application_id
     ON public.enf_selected_defendants (enf_application_id);
 CREATE INDEX idx_document_enf_application_id ON public.document (enf_application_id);
+
