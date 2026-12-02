@@ -117,11 +117,13 @@ public class NotificationsView {
             documentList(pack, documents), null, letterStatus(letter), printing(letter), letterColour(letter));
     }
 
-    // When the letter was printed and, from that, when it is treated as received.
+    // When the letter was printed and, from that, when it is treated as received; until then, when Send Letter
+    // sent it to print.
     private String printing(LetterEntity letter) {
         LocalDateTime printedAt = fromUtc(letter.getPrintedAt());
         if (printedAt == null) {
-            return null;
+            LocalDateTime sentToPrintAt = fromUtc(letter.getSentToPrintAt());
+            return sentToPrintAt == null ? null : "Sent to print " + SHORT_DATE.format(sentToPrintAt);
         }
         String printed = "Printed " + SHORT_DATE.format(printedAt);
         LocalDate received = treatedAsReceived(letter, printedAt);
@@ -142,8 +144,8 @@ public class NotificationsView {
     private static String letterColour(LetterEntity letter) {
         return switch (letter.getStatus()) {
             case POSTED, POSTED_LOCALLY -> "green";
-            case NO_REPORT_ABORTED -> "orange";
-            case ABORTED, NOT_SENT, SKIPPED -> "red";
+            // Send Letter gives up on the printer's report a week after sending to print: confirmation is overdue.
+            case NO_REPORT_ABORTED, ABORTED, NOT_SENT, SKIPPED -> "red";
             default -> "blue";
         };
     }

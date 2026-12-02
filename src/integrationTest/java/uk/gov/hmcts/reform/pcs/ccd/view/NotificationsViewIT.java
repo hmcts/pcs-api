@@ -76,19 +76,26 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
             new SentLetter(letterId, "Billy Wright", List.of("15 Garden Drive", "Luton", "LU1 1AB")));
         jdbcTemplate.update("UPDATE letter SET status = 'POSTED', printed_at = '2026-11-27 10:00' "
             + "WHERE letter_id = ?", letterId);
+        UUID unconfirmedId = UUID.randomUUID();
+        accessCodeActivityLogService.recordPackSent(pcsCase, claimant,
+            PackDetails.sent(LetterType.CLAIMANT_CLAIM_PACK, pack, unconfirmedId),
+            new SentLetter(unconfirmedId, "Possessions Ltd", List.of("1 Tree Lane", "London")));
+        jdbcTemplate.update("UPDATE letter SET status = 'NO_REPORT_ABORTED', sent_to_print_at = '2026-11-20 18:00' "
+            + "WHERE letter_id = ?", unconfirmedId);
         accessCodeActivityLogService.recordPackFailed(pcsCase, claimant,
-            PackDetails.failed(LetterType.CLAIMANT_CLAIM_PACK, pack, new MissingPostalAddressException("none")));
+            PackDetails.failed(LetterType.DEFENCE_PACK, pack, new MissingPostalAddressException("none")));
         notificationRepository.save(email(pcsCase));
 
         String html = render(pcsCase.getId());
 
-        assertThat(html.split("<td class=\"govuk-table__cell govuk-!-font-size-16\">Post</td>")).hasSize(2);
+        assertThat(html.split("<td class=\"govuk-table__cell govuk-!-font-size-16\">Post</td>")).hasSize(3);
         assertThat(html)
             .contains("Defendant claim pack", "Billy Wright", "15 Garden Drive, Luton, LU1 1AB", "Claim form.pdf",
                       "Posted", "Printed 27 Nov 2026 · Received 3 Dec 2026")
             .contains("possessions@example.com", "Delivered", "Your claim has been issued",
                       "Dear Possessions Ltd,<br><br>Your claim")
-            .doesNotContain("Claimant claim pack", "\n");
+            .contains("Claimant claim pack", "Print unconfirmed", "Sent to print 20 Nov 2026")
+            .doesNotContain("Defence pack", "\n");
         assertThat(html.indexOf("Defendant claim pack")).isLessThan(html.indexOf("possessions@example.com"));
     }
 
