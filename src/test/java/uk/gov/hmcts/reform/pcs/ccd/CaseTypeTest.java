@@ -99,7 +99,6 @@ class CaseTypeTest {
         final Tab.TabBuilder<PCSCase, AccessProfile> caseNotesTabBuilder = Tab.TabBuilder.builder(PCSCase.class, utils);
         final TabBuilder<PCSCase, AccessProfile> caseLinksTabBuilder = TabBuilder.builder(PCSCase.class, utils);
         final TabBuilder<PCSCase, AccessProfile> caseFileViewTabBuilder = TabBuilder.builder(PCSCase.class, utils);
-        final TabBuilder<PCSCase, AccessProfile> bundleTabBuilder = TabBuilder.builder(PCSCase.class, utils);
         final TabBuilder<PCSCase, AccessProfile> casePartiesTabBuilder = TabBuilder.builder(PCSCase.class, utils);
         final Tab.TabBuilder<PCSCase, AccessProfile> caseFlagsTabBuilder = Tab.TabBuilder.builder(PCSCase.class, utils);
         final Tab.TabBuilder<PCSCase, AccessProfile> supportTabBuilder = Tab.TabBuilder.builder(PCSCase.class, utils);
@@ -129,7 +128,6 @@ class CaseTypeTest {
         when(builder.tab("notes", "Notes")).thenReturn(caseNotesTabBuilder);
         when(builder.tab("caseLinks", "Linked Cases")).thenReturn(caseLinksTabBuilder);
         when(builder.tab("caseFileView", "Case File View")).thenReturn(caseFileViewTabBuilder);
-        when(builder.tab("bundle", "Bundle")).thenReturn(bundleTabBuilder);
         when(builder.tab("caseParties", "Case Parties")).thenReturn(casePartiesTabBuilder);
         when(builder.tab("caseFlags", "Case flags")).thenReturn(caseFlagsTabBuilder);
         when(builder.tab("support", "Support")).thenReturn(supportTabBuilder);
@@ -138,6 +136,8 @@ class CaseTypeTest {
         when(builder.tab("Messages", "Messages")).thenReturn(messagesTabBuilder);
         final TabBuilder<PCSCase, AccessProfile> ordersTabBuilder = TabBuilder.builder(PCSCase.class, utils);
         when(builder.tab("orders", "Orders")).thenReturn(ordersTabBuilder);
+        final TabBuilder<PCSCase, AccessProfile> caseHearingsTabBuilder = TabBuilder.builder(PCSCase.class, utils);
+        when(builder.tab("caseHearings", "Case hearings")).thenReturn(caseHearingsTabBuilder);
         when(builder.tab("judicialNotes", "Judicial notes")).thenReturn(judicialNotesTabBuilder);
         when(builder.categories(AccessProfile.GA_CLAIMANT_SOLICITOR))
             .thenReturn(CaseCategory.CaseCategoryBuilder.builder(AccessProfile.GA_CLAIMANT_SOLICITOR));
@@ -162,15 +162,14 @@ class CaseTypeTest {
         final Tab<PCSCase, AccessProfile> supportTab = supportTabBuilder.build();
         final Tab<PCSCase, AccessProfile> messagesTab = messagesTabBuilder.build();
         final Tab<PCSCase, AccessProfile> ordersTab = ordersTabBuilder.build();
-        final Tab<PCSCase, AccessProfile> bundleTab = bundleTabBuilder.build();
+        final Tab<PCSCase, AccessProfile> caseHearingsTab = caseHearingsTabBuilder.build();
         final Tab<PCSCase, AccessProfile> judicialNotesTab = judicialNotesTabBuilder.build();
-
 
         // Then
         assertThat(nextStepsTab.getFields()).extracting(TabField::getId).contains("nextStepsMarkdown");
         assertThat(summaryTab.getFields()).extracting(TabField::getId).contains("confirmEvictionSummaryMarkup");
         assertThat(caseHistoryTab.getFields()).extracting(TabField::getId).contains("caseHistory");
-        assertThat(hiddenTab.getFields()).hasSize(4);
+        assertThat(hiddenTab.getFields()).hasSize(6);
         assertThat(serviceRequestTab.getFields()).extracting(TabField::getId).contains("waysToPay");
         assertThat(paymentHistoryTab.getFields()).extracting(TabField::getId)
             .containsExactly("casePaymentHistoryViewer");
@@ -194,7 +193,7 @@ class CaseTypeTest {
         // One tab per topic: field permissions decide who sees it, so no tab but Support names roles.
         for (Tab<PCSCase, AccessProfile> tab : List.of(nextStepsTab, summaryTab, caseHistoryTab, hiddenTab,
             serviceRequestTab, paymentHistoryTab, caseLinksTab, casePartiesTab, caseFileViewTab, caseDetailsTab,
-            caseNotesTab, caseFlagsTab, judicialNotesTab, messagesTab, ordersTab)) {
+            caseNotesTab, caseFlagsTab, judicialNotesTab, messagesTab, ordersTab, caseHearingsTab)) {
             assertThat(tab.getForRoles()).as(tab.getTabID()).isEmpty();
         }
         verify(builder).tabsRespectDeclaredFieldAccess();
@@ -214,12 +213,6 @@ class CaseTypeTest {
             .containsExactlyInAnyOrder(CaseType.DEFENDANT_SUPPORT_TAB_ROLES);
         assertThat(supportTab.getForRoles()).doesNotHaveDuplicates();
         verify(builder).omitHistoryForRoles(CaseType.NON_INTERNAL_HISTORY_ROLES);
-
-        assertThat(bundleTab.getForRoles()).isEmpty();
-        assertThat(bundleTab.getShowCondition()).isEqualTo("bundleTab_Status=\"*\"");
-        assertThat(bundleTab.getFields()).extracting(TabField::getId).containsExactly(
-            "bundleTab_Status", "bundleTab_Bundle", "bundleTab_LastUpdated", "bundleTab_Pages",
-            "bundleTab_MissingDocuments");
 
         assertThat(supportTab.getFields()).hasSize(2);
         assertThat(supportTab.getFields()).extracting(TabField::getDisplayContextParameter)
@@ -303,12 +296,12 @@ class CaseTypeTest {
         when(builder.tab("notes", "Notes")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("caseLinks", "Linked Cases")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("caseFileView", "Case File View")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
-        when(builder.tab("bundle", "Bundle")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("caseParties", "Case Parties")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("caseFlags", "Case flags")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("support", "Support")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("Messages", "Messages")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("orders", "Orders")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
+        when(builder.tab("caseHearings", "Case hearings")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("caseDetails", "Case Details")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("judicialNotes", "Judicial notes")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.categories(AccessProfile.GA_CLAIMANT_SOLICITOR))
