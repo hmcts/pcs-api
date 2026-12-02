@@ -20,6 +20,7 @@ import lombok.Setter;
 import lombok.ToString;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationStatus;
@@ -87,6 +88,15 @@ public class CaseNotification {
     @Enumerated(EnumType.STRING)
     @Column(name = "claim_type", nullable = false)
     private NotificationClaimType claimType;
+
+    /** The EmailTemplate key this notification was sent with. Null for emails sent before it was recorded. */
+    @Column(name = "template")
+    private String template;
+
+    @ToString.Exclude
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "enf_application_id")
+    private EnforcementOrderEntity enfApplication;
 
     @PrePersist
     public void prePersist() {

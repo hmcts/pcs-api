@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyContactDetailsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyOrganisationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.OrganisationEntity;
@@ -501,6 +502,22 @@ public class NotificationService {
         ClaimEntity claim,
         PartyEntity party
     ) {
+        return scheduleEmailNotification(emailRequest, pcsCase, claim, party, null);
+    }
+
+    /**
+     * As {@link #scheduleEmailNotification(EmailNotificationRequest, PcsCaseEntity, ClaimEntity, PartyEntity)},
+     * also recording the enforcement application the email is about.
+     *
+     * @param enfApplication the associated enforcement application, or null if the email is not about one
+     */
+    public EmailNotificationResponse scheduleEmailNotification(
+        EmailNotificationRequest emailRequest,
+        PcsCaseEntity pcsCase,
+        ClaimEntity claim,
+        PartyEntity party,
+        EnforcementOrderEntity enfApplication
+    ) {
         String taskId = UUID.randomUUID().toString();
 
         CaseNotification caseNotification = createCaseNotification(
@@ -508,7 +525,8 @@ public class NotificationService {
             taskId,
             pcsCase,
             claim,
-            party
+            party,
+            enfApplication
         );
 
         SendEmailTaskData taskData = new SendEmailTaskData(
@@ -596,6 +614,7 @@ public class NotificationService {
      * @param pcsCase the associated case entity
      * @param claim the associated claim entity
      * @param party the associated party entity
+     * @param enfApplication the associated enforcement application, or null
      * @return the saved CaseNotification object
      * @throws NotificationException if an error occurs while saving the notification
      */
@@ -604,12 +623,15 @@ public class NotificationService {
         String taskId,
         PcsCaseEntity pcsCase,
         ClaimEntity claim,
-        PartyEntity party
+        PartyEntity party,
+        EnforcementOrderEntity enfApplication
     ) {
         CaseNotification toSaveNotification = new CaseNotification();
         toSaveNotification.setPcsCase(pcsCase);
         toSaveNotification.setClaim(claim);
         toSaveNotification.setPartyId(party);
+        toSaveNotification.setEnfApplication(enfApplication);
+        toSaveNotification.setTemplate(request.getTemplateKey());
         toSaveNotification.setClaimType(request.getClaimType());
         toSaveNotification.setStatus(NotificationStatus.PENDING_SCHEDULE);
         toSaveNotification.setType(NotificationType.EMAIL);
@@ -782,6 +804,7 @@ public class NotificationService {
             .emailAddress(email)
             .personalisation(fields)
             .claimType(claimType)
+            .templateKey(template.getTemplateKey())
             .build();
     }
 
