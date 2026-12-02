@@ -90,7 +90,7 @@ public class BulkPrintScheduledTask {
         if (featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)) {
             sendPhase(caseId, "gen app pack", () -> genAppPackSender.sendGenAppPacks(caseId));
         }
-        if (featureToggleService.isEnabled(FeatureFlag.MAKE_ORDER)) {
+        if (featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)) {
             sendPhase(caseId, "hearing notice pack",
                 () -> hearingNoticePackSender.sendHearingNoticePacks(caseId));
         }
