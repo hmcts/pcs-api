@@ -71,6 +71,14 @@ public class CaseNotification {
     @Column(name = "recipient", nullable = false)
     private String recipient;
 
+    @ToString.Exclude
+    @Column(name = "subject")
+    private String subject;
+
+    @ToString.Exclude
+    @Column(name = "body")
+    private String body;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "party_id")
     private PartyEntity partyId;
