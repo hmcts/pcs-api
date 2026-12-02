@@ -116,7 +116,11 @@ export class ActionCMRegistry {
     ['submitCheckYourAnswers', new CaseManagementAction()],
     ['clickPreviousAndValidateAnswersRetained', new CaseManagementAction()],
     ['cancelCheckYourAnswersAndValidate', new CaseManagementAction()],
-      ]);
+    ['errorValidationSendReplyMessages', new ErrorValidationAction()],
+    ['sendOrReplyMessage', new CaseManagementAction()],
+    ['sendNewMessage', new CaseManagementAction()],
+    ['confirmSentMessage', new CaseManagementAction()],
+  ]);
 
   static getAction(actionName: string): IAction {
     const action = this.actions.get(actionName);

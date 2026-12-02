@@ -42,3 +42,9 @@ export * from './confirmJudicialNotes.page.data'
 export * from './checkFullPartyDetails.page.data';
 export * from './enterBreathingSpace.page.data';
 export * from './enterBreathingSpacecheckYourAnswers.page.data';
+export * from './sendAndReplyMessage.page.data';
+export * from './SendAndReplyToMessages.page.data'
+export * from './checkYourAnswersSendNewMessage.page.data';
+export * from './confirmSentMessage.page.data';
+
+

@@ -1,0 +1,103 @@
+import { createCaseApiData, submitCaseApiData } from '@data/api-data';
+import {initializeExecutor, performValidation} from '@utils/controller';
+import test from '@playwright/test';
+import { caseInfo } from '@utils/actions/custom-actions';
+import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
+import {caseSummary, home, user} from '@data/page-data';
+import { initializeCMExecutor, performAction } from '@utils/controller-caseManagement';
+import {checkYourAnswersSendNewMessage, sendAndReplyMessage, sendNewMessage,
+} from "@data/page-data-figma/page-data-caseManagement-figma";
+import {getCurrentBSTTime} from "@utils/common/string.utils";
+
+
+test.use({ storageState: undefined })
+  test.beforeEach(async ({page, context}) => {
+    await context.clearCookies();
+    initializeExecutor(page);
+    initializeCMExecutor(page);
+    await test.step(`Given the user creates a case and completes the payment via API,`, async () => {
+      await performAction('createCaseAPI', {data: createCaseApiData.createCasePayload});
+      await performAction('submitCaseAPI', {data: submitCaseApiData.submitCasePayload()});
+      await performAction('getAddressInfo', {data: createCaseApiData.createCasePayload});
+      await performAction('updatePaymentAPI');
+    });
+    await test.step('Given the user navigates to the Manage Cases application', async () => {
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+    });
+    await test.step('When the user logs in with the appropriate role', async () => {
+        await performAction('login', user.hearingCenterAdmin);
+    });
+    await test.step('Then the user navigates to the case summary page', async () => {
+      await performAction('navigateToSummaryPage');
+    });
+  });
+
+    test.afterEach(async () => {
+      if (caseInfo.id) {
+        await performAction('deleteCaseRole', '[CLAIMANTSOLICITOR]');
+      }
+      PageContentValidation.finaliseTest();
+    });
+
+    test.describe('Case management - Send and Reply Messages Event to a case @nightly', async () => {
+      test('Case management - As a Case Worker successfully Send Messages to Judge user for a case',
+        {
+          tag: ['@CM, @regression'],
+          annotation: [
+            {type: 'jira', description: `The corresponding jira ticket :`},
+            {type: 'ac', description: 'AC1 to AC7'},
+          ],
+        },
+        async () => {
+          const currentTime = getCurrentBSTTime();
+        await test.step(`Given the user selects the "Add a judicial note" event from the event dropdown`, async () => {
+            await performAction('selectAnEvent', {eventType: caseSummary.sendAndReplyMessage});
+            await performValidation('mainHeader', sendAndReplyMessage.mainHeader);
+          });
+
+          await test.step(`And the user validates the error messages on Send or reply to a message screen`, async () => {
+            await performAction('errorValidationSendReplyMessages', sendAndReplyMessage.errorValidation);
+          });
+
+          await test.step(`When the user selects send a new message radioOption`, async () => {
+            await performAction('sendOrReplyMessage', {
+              question: sendAndReplyMessage.doYouWantToSendOrReplyQuestion,
+              option: sendAndReplyMessage.sendANewMessageRadioOptions,
+              nextPage:sendNewMessage.mainHeader
+            });
+          });
+
+          await test.step(`And the user provide inputs details in the Send a new message screen`, async () => {
+            await performAction('sendNewMessage', {
+              question1: sendNewMessage.messageRelateToQuestion,
+              option1: sendNewMessage.applicationCheckBox,
+              dropQn: sendNewMessage.whoIsTheMessageForQuestion,
+              dropDownOptions: sendNewMessage.messageDropDownOptions[1],
+              label1: sendNewMessage.subjectTextLabel,
+              input1: sendNewMessage.subjectTextInput,
+              question2: sendNewMessage.messageUrgentQuestion,
+              option2: sendNewMessage.noRadioOptions,
+              label2: sendNewMessage.messageTextLabel,
+              input2: sendNewMessage.messageTextInput,
+              nextPage:checkYourAnswersSendNewMessage.mainHeader
+            });
+          });
+         await performAction('clickButton', checkYourAnswersSendNewMessage.saveAndContinueButton);
+
+          await test.step(`And the user confirms the message has been sent successfully`, async () => {
+            await performAction('confirmSentMessage');
+            await performValidation('bannerAlert', 'Case #.* has been updated with event: Send and reply to messages');
+          });
+
+          await test.step(`Then the user verifies the Open Messages is displayed on the Messages tab`, async () => {
+            await performAction('clickTab', home.messagesTab);
+            await performAction('verifyOpenMessageDetails', {
+              messageTitle: sendNewMessage.subjectTextInput,
+              from: user.hearingCenterAdmin.userName,
+              to: sendNewMessage.messageDropDownOptions[1],
+              sentDateTime: currentTime
+            });
+          });
+    });
+    });
+

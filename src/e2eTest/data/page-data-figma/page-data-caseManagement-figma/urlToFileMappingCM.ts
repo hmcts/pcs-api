@@ -1,7 +1,7 @@
 export default {
   'amendDocumentsselectDocument': 'selectDocument',
   'addCaseReviewDateaddCaseReviewDate': 'addReviewDates',
-  'addCaseReviewDate/submit' : 'checkYourAnswersAddReviewDates',
+  'addCaseReviewDate/submit': 'checkYourAnswersAddReviewDates',
   'addCaseReviewDate/confirm': 'confirmReviewDatesAdded',
   'changeCaseStatechangeCaseStatePage': 'changeCaseState',
   'changeCaseState/confirm': 'confirmCaseStateChange',
@@ -10,7 +10,7 @@ export default {
   'enterGenAppapplicationFee': 'enterGenAppapplicationFee',
   'enterGenAppconsentAndNotice': 'enterGenAppconsentAndNotice',
   'caseworkerUploadDocumentsuploadADocument': 'uploadADocument',
-  'caseworkerUploadDocuments/confirm' : 'confirmUpload',
+  'caseworkerUploadDocuments/confirm': 'confirmUpload',
   'amendDocuments/confirm': 'confirmAmend',
   'amendDocumentsamendDocumentDetails': 'amendDocumentDetails',
   'enterGenAppuploadGeneralApplication': 'enterGenAppuploadGeneralApplication',
@@ -34,6 +34,8 @@ export default {
   'addJudicialNote/submit': 'checkYourAnswersJudicialNotes',
   'addJudicialNote/confirm': 'confirmJudicialNotes',
   'managePartiesremovePartyDetails': 'checkFullPartyDetails',
-  'enterBreathingSpacebreathingSpaceApplication': 'enterBreathingSpace'
-  
+  'enterBreathingSpacebreathingSpaceApplication': 'enterBreathingSpace',
+  'sendReplyMessagemessageAction': 'sendAndReplyMessage',
+  'sendReplyMessagesendMessage': 'sendNewMessage',
+  'sendReplyMessage/confirm': 'confirmSentMessage'
 };

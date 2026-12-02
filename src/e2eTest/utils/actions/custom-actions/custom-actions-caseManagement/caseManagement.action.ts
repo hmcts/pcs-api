@@ -27,12 +27,20 @@ import {
   confirmManageParties,
   manageHearing,
   selectDocument,
-  confirmEditHearing, confirmAmend, confirmUpload,
+  confirmEditHearing,
+  confirmAmend,
+  confirmUpload,
   uploadADocument,
   addHearing,
   confirmHearing,
   updatePartyDetails,
-  confirmCancelHearing, confirmJudicialNotes, addJudicialNotes,checkFullPartyDetails, enterBreathingSpace,enterBreathingSpacecheckYourAnswers
+  confirmCancelHearing,
+  confirmJudicialNotes,
+  addJudicialNotes,
+  checkFullPartyDetails,
+  enterBreathingSpace,
+  enterBreathingSpacecheckYourAnswers, sendAndReplyMessage,
+  confirmSentMessage, sendNewMessage
 } from '@data/page-data-figma/page-data-caseManagement-figma';
 import { caseInfo } from '../createCaseAPI.action';
 import { CaseManagementCommonUtils } from './caseManagementUtils.action';
@@ -106,8 +114,11 @@ export class CaseManagementAction implements IAction {
       ['submitCheckYourAnswers', () => this.submitCheckYourAnswers()],
       ['clickPreviousAndValidateAnswersRetained', () => this.clickPreviousAndValidateAnswersRetained()],
       ['cancelCheckYourAnswersAndValidate', () => this.cancelCheckYourAnswersAndValidate(fieldName as any)],
-    ]); 
-    
+      ['sendOrReplyMessage',()=> this.sendOrReplyMessage(fieldName as actionRecord)],
+      ['sendNewMessage',()=> this.sendNewMessage(fieldName as actionRecord)],
+      ['confirmSentMessage',()=> this.confirmSentMessage()]
+    ]);
+
 
     const actionToPerform = actionsMap.get(action);
     if (!actionToPerform) {
@@ -137,7 +148,7 @@ private async validateCheckYourAnswersPage(data: {
   await performValidation('text', { elementType: 'paragraph', text: data.referenceNumber });
   await performValidation('text', { elementType: 'paragraph', text: enterBreathingSpacecheckYourAnswers.answerLabels.referenceNumber });
   await performValidation('text', { elementType: 'paragraph', text: enterBreathingSpacecheckYourAnswers.answerLabels.startDate });
-  
+
   await performValidation('text', {
     elementType: 'paragraph',
     text: finalStartDate,
@@ -155,7 +166,7 @@ private async validateCheckYourAnswersPage(data: {
 private async completeBreathingSpaceFormHappyPath(data: { targetType: string; referenceNumber: string }) {
     await performValidation('mainHeader', enterBreathingSpace.mainHeader);
     await performAction('fillBreathingSpaceStartDateWithToday');
-    await performAction('selectBreathingSpaceType', { type: data.targetType }); 
+    await performAction('selectBreathingSpaceType', { type: data.targetType });
     await performAction('fillExpectedEndDateWithFutureDate');
     await performAction('inputText', enterBreathingSpace.referenceNumberTextLabel, data.referenceNumber);
     enterBreathingSpacecheckYourAnswers.happyPathConfig.startDateDisplay = this.formatDisplayDate(CaseManagementAction.enteredStartDate);
@@ -194,15 +205,15 @@ public async changeReferenceNumberAndValidate(data: { updatedReferenceNumber: st
 }
 public async submitCheckYourAnswers() {
   await performAction('clickButton', enterBreathingSpacecheckYourAnswers.submitButton);
-  await performValidation('text', { 
-    elementType: 'inlineText', 
-    text: enterBreathingSpacecheckYourAnswers.confirmationHeader 
+  await performValidation('text', {
+    elementType: 'inlineText',
+    text: enterBreathingSpacecheckYourAnswers.confirmationHeader
   });
 }
 private async clickPreviousAndValidateAnswersRetained() {
   await performAction('clickButton', enterBreathingSpacecheckYourAnswers.previousButton);
   await performValidation('mainHeader', enterBreathingSpace.mainHeader);
-  await performValidation('validateInputTextValues', 
+  await performValidation('validateInputTextValues',
     { textLabel: enterBreathingSpace.referenceNumberTextLabel },
     { expected: enterBreathingSpacecheckYourAnswers.happyPathConfig.referenceNumber }
   );
@@ -274,7 +285,7 @@ private async validateFutureStartDateError() {
   private static enteredExpectedEndDate = '';
   private async fillBreathingSpaceStartDateWithToday(): Promise<void> {
     const today = CaseManagementCommonUtils.getRandomDate('today');
-    CaseManagementAction.enteredStartDate = String(today); 
+    CaseManagementAction.enteredStartDate = String(today);
     await performAction('inputDate', enterBreathingSpace.whenDidBreathingSpaceStartQuestion, today);
   }
   private async validateEnterBreathingSpacePage(): Promise<void> {
@@ -306,14 +317,14 @@ private async validateFutureStartDateError() {
     await performValidation('text', { elementType: 'inlineText', text: enterBreathingSpace.whenIsExpectedEndDateHiddenHintText });
 
     const futureDate = CaseManagementCommonUtils.getRandomDate(enterBreathingSpace.dateTypeHiddenUserInput);
-     CaseManagementAction.enteredExpectedEndDate = String(futureDate); 
+     CaseManagementAction.enteredExpectedEndDate = String(futureDate);
     await performAction(
       'inputDate',
       enterBreathingSpace.whenIsExpectedEndDateHiddenTextLabel,
       futureDate
     );
   }
-  
+
 private static readonly months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 private formatDisplayDate(entered: string): string {
   const [d, m, y] = entered.split(/[\/\-\s]/).map(Number);
@@ -1099,6 +1110,69 @@ private formatDisplayDate(entered: string): string {
     await performAction('clickButton', confirmManageParties.closeAndReturnToCaseOverviewButton);
   }
 
+  private async sendOrReplyMessage(sendOrReplyMessageData: actionRecord): Promise<void> {
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+    });
+  await performAction('clickRadioButton', {
+  question: sendOrReplyMessageData.question,
+  option: sendOrReplyMessageData.option,
+  });
+  await performAction('reTryOnCallBackError', sendAndReplyMessage.continueButton, sendOrReplyMessageData.nextPage as string);
+}
+
+  private async sendNewMessage(sendMessageData: actionRecord): Promise<void> {
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+    });
+  await performAction('check', {
+      question: sendMessageData.question1,
+      option: sendMessageData.option1,
+    });
+    await performAction('select', sendMessageData.dropQn, sendMessageData.dropDownOptions);
+    await performAction('inputText', sendMessageData.label1, CaseManagementCommonUtils.generateRandomString(sendMessageData.input1 as number));
+    await performAction('clickRadioButton', {
+      question: sendMessageData.question2,
+      option: sendMessageData.option2,
+    });
+    await performAction('inputText', sendMessageData.label2, CaseManagementCommonUtils.generateRandomString(sendMessageData.input2 as number));
+   // await performAction('reTryOnCallBackError', sendNewMessage.continueButton, sendMessageData.nextPage as string);
+  }
+
+  private async confirmSentMessage(): Promise<void> {
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+    });
+    await performValidation('mainHeader', confirmSentMessage.mainHeader);
+    await performValidation('text', { elementType: 'inlineText', text: confirmSentMessage.yourMessageSentParagraph});
+    await performAction('clickButton', confirmSentMessage.closeAndReturnToCaseOverviewButton);
+  }
+
+  private async verifyOpenMessageDetails(page: Page, messageData: actionRecord): Promise<void> {
+
+    const {messageTitle,
+      from,
+      to,
+      sentDateTime
+    } = messageData;
+
+    await expect(page.getByRole('link', {name: messageTitle as string, exact: true})).toBeVisible();
+    const messageDetails = page.locator('span.govuk-body-s').filter({
+      hasText: `From ${from} to ${to}`
+    });
+
+    await expect(messageDetails).toBeVisible();
+    await expect(messageDetails).toContainText(`From ${from}`);
+    await expect(messageDetails).toContainText(`to ${to}`);
+    await expect(messageDetails).toContainText(`sent ${sentDateTime}`);
+  }
+
 
   private async inputErrorValidation(page: Page, validationArr: actionRecord) {
     if (Array.isArray(validationArr.inputArray)) {
@@ -1479,7 +1553,7 @@ private formatDisplayDate(entered: string): string {
 
   private async caseTabReviewDateTableData(page: Page, mainTable: string, subTable?: string) {
 
-    
+
     const summaryLocator =  `//h2[normalize-space()="${mainTable}"]
                              /ancestor::div[@class="govuk-summary-card"]
                              //dl[@class="govuk-summary-list"]`;
@@ -1567,7 +1641,7 @@ private formatDisplayDate(entered: string): string {
         elementType: 'paragraph',
         text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
       });
-      
+
       if (featureFlag) {
         await performValidation('text', { elementType: 'paragraph', text: `${payLoad.claimantName} vs ${await this.getDefendantClaimDetails(payLoad)}` });
       }
