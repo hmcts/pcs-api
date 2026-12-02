@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingRequirementsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.PlannedHearingEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.PlannedHearingScheduleEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRequirementsRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
@@ -115,6 +116,84 @@ class HmcHearingPersistenceServiceTest {
         runTheEvent();
 
         verify(hearingRequirementsRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldReturnTheEventResultForTheCaseAndKey() {
+        SystemEventExecutionResult result = underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
+
+        assertThat(result.eventId()).isEqualTo(7L);
+        verify(systemEventExecutor).execute(eq(CASE_REFERENCE), eq(IDEMPOTENCY_KEY), any());
+    }
+
+    @Test
+    void shouldReplaceTheDaysOfAnExistingPlannedHearingWhenRelisted() {
+        HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
+        PlannedHearingEntity plannedHearing = PlannedHearingEntity.builder().hearing(existing).listingStatusKey("PROV")
+            .build();
+        plannedHearing.replaceSchedule(List.of(PlannedHearingScheduleEntity.builder()
+            .plannedStartDatetime(LocalDateTime.of(2026, 11, 20, 9, 0))
+            .plannedEndDatetime(LocalDateTime.of(2026, 11, 20, 10, 0))
+            .plannedDurationMinutes(60)
+            .plannedHearingVenueKey("827534")
+            .build()));
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
+        when(plannedHearingRepository.findByHearing(existing)).thenReturn(Optional.of(plannedHearing));
+
+        underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        verify(plannedHearingRepository).save(plannedHearing);
+        assertThat(plannedHearing.getListingStatusKey()).isEqualTo("FIXED");
+        assertThat(plannedHearing.getSchedule()).singleElement()
+            .satisfies(day -> {
+                assertThat(day.getPlannedStartDatetime()).isEqualTo(LocalDateTime.of(2026, 12, 1, 10, 0));
+                assertThat(day.getPlannedHearingVenueKey()).isEqualTo("231596");
+            });
+    }
+
+    @Test
+    void shouldNotSaveAPlannedHearingForAHearingThatIsNotListedYet() {
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.empty());
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(pcsCase));
+        GetHearingResponse notListed = reply();
+        notListed.setHearingResponse(null);
+
+        underTest.save(notification(CASE_REFERENCE), notListed, IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        verify(hearingRequirementsRepository).save(any());
+        verify(plannedHearingRepository, never()).findByHearing(any());
+        verify(plannedHearingRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldSaveNoChannelsWhenNoneWereRequested() {
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.empty());
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(pcsCase));
+        when(plannedHearingRepository.findByHearing(any())).thenReturn(Optional.empty());
+        GetHearingResponse noChannels = reply();
+        noChannels.getHearingDetails().setHearingChannels(null);
+
+        underTest.save(notification(CASE_REFERENCE), noChannels, IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        ArgumentCaptor<HearingRequirementsEntity> requirements =
+            ArgumentCaptor.forClass(HearingRequirementsEntity.class);
+        verify(hearingRequirementsRepository).save(requirements.capture());
+        assertThat(requirements.getValue().getHearingChannelKeys()).isEmpty();
+    }
+
+    @Test
+    void shouldFailWhenTheCaseDoesNotExist() {
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.empty());
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.empty());
+
+        underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
+
+        assertThatThrownBy(this::runTheEvent)
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("No case " + CASE_REFERENCE);
     }
 
     @Test
