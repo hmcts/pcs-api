@@ -15,7 +15,7 @@ export const home =
     caseDetails: 'Case Details',
     caseFileView: 'Case File View',
     judicialNotes: 'Judicial Notes',
-    caseFileFolders: ['Appeals','Applications','Orders and Notice of Hearings','Hearing documents','Property documents','Evidence','Statements of case','Correspondence','Uncategorised documents'],
+    caseFileFolders: ['Appeals','Applications','Orders and Notice of Hearings','Hearing documents','Property documents','Evidence','Statements of case','Correspondence','Uncategorised documents', 'Enforcement', 'Bundles'],
     caseListTableHeader: ['Case number','Date issued','Claimant names','Defendant names','Postcode','State'],
     signOutButton: 'Sign out',
     saveForLater: 'Save For Later',

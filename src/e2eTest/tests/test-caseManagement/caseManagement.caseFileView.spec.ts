@@ -8,7 +8,7 @@ import { PageContentValidation } from '@utils/validations/element-validations/pa
 import { home } from '@data/page-data';
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
 
-
+let enforceDocs : string[] = [];
 test.beforeEach(async ({ page }) => {
   initializeExecutor(page);
   await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
@@ -26,13 +26,11 @@ test.beforeEach(async ({ page }) => {
   };
 
   await performAction('enforceCaseAPI', { data: enforceWarrantApiData.enforceCasePayloadYesJourney });
-  await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
-  await expect(async () => {
-    await page.waitForURL(`${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`, { waitUntil: 'domcontentloaded' });
-  }).toPass({
-    timeout: VERY_LONG_TIMEOUT,
-  });
+  await performAction('updatePaymentAPI');
 
+  enforceDocs = enforceWarrantApiData.enforceCasePayloadYesJourney.chooseEnforcementType.valueCode === 'WARRANT' ? [`Warrant of possession - application 1.pdf`,`Risk assessment 1.pdf`] :[`Writ of possession - application 1.pdf`,`Risk assessment 1.pdf`];
+  
+  await performAction('navigateToSummaryPage');
 });
 
 test.afterEach(async () => {
@@ -53,6 +51,10 @@ test.describe('Case management - e2e Journey @nightly', async () => {
       folder: 'Applications',
       gaPayload: makeAnApplicationApiData.makeAnApplicationAdjournPayload(defendantUserDetails[0].id,defendantUserDetails[0].name),
       genApp: [...CaseManagementCommonUtils.getAllGenApplicationFiles(defendantUserDetails.length, `General Application`,`Defendant`)]
+    });
+    await performAction('validateCaseFileViewIndividualFolder', {
+      folder: 'Enforcement',
+      enforce: enforceDocs
     });
   });
 });

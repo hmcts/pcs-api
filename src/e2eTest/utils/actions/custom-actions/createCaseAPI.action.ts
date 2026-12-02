@@ -152,12 +152,21 @@ export class CreateCaseAPIAction implements IAction {
     try {
       process.env.ENFORCE_EVENT_TOKEN = (await this.apiRetry(() => enforceCaseApi.get(enforceOrderEventTokenApiData.enforceEventTokenApiEndPoint()))).data.token;
       const enforceCasePayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
-      const enforceResponse = await this.apiRetry(() => enforceCaseApi.post(enforceWarrantApiData.enforceCaseApiEndPoint(), {
+      const enforceResponse = await this.apiRetry(() => enforceCaseApi.post(enforceWarrantApiData.enforceCaseDraftApiEndPoint(), {
+        event_data: enforceCasePayloadData,
+        event: { id: enforceWarrantApiData.enforceCaseEventName },
+        event_token: process.env.ENFORCE_EVENT_TOKEN,
+        case_reference: process.env.CASE_NUMBER,
+      }));
+      console.log(`\n✅ ENFORCEMENT DRAFT APPLICATION SUCCESSFUL WITH STATUS: ${enforceResponse.status}`);
+
+      const enforceSubmission = await this.apiRetry(() => enforceCaseApi.post(enforceWarrantApiData.enforceCaseSubmissionApiEndPoint(), {
         data: enforceCasePayloadData,
         event: { id: enforceWarrantApiData.enforceCaseEventName },
         event_token: process.env.ENFORCE_EVENT_TOKEN,
+        case_reference: process.env.CASE_NUMBER,
       }));
-      console.log(`\n✅ ENFORCEMENT APPLICATION SUCCESSFUL WITH STATUS: ${enforceResponse.status}`);
+      console.log(`\n✅ ENFORCEMENT APPLICATION SUBMISSION SUCCESSFUL WITH STATUS: ${enforceSubmission.status}`);
     } catch (error: any) {
       const status = error?.response?.status;
       const responseBody = error?.response?.data;
@@ -181,7 +190,7 @@ export class CreateCaseAPIAction implements IAction {
       throw new Error(`Enforce the order failed with status ${status}.Response received is ${responseBody?.message}}`);
     }
   }
-
+  
   private async deleteCaseRole(roleData: actionData): Promise<void> {
     const userId = user.claimantSolicitor.uid;
     let caseId = (caseInfo.id || process.env.CASE_NUMBER || caseNumber || '').replace(/-/g, '');

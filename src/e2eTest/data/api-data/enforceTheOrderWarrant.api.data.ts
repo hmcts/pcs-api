@@ -114,6 +114,8 @@ export const enforceWarrantApiData = {
     warrantPositionParty: "Position or office held"
 
   },
-  enforceCaseApiEndPoint: () =>
+  enforceCaseDraftApiEndPoint: () =>
+  `/case-types/PCS/validate?pageId=enforceTheOrderenforcementApplication`,
+  enforceCaseSubmissionApiEndPoint: () =>
     `/cases/${process.env.CASE_NUMBER}/events`,
 }
