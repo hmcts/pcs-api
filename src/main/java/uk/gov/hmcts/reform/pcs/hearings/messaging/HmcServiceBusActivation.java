@@ -2,7 +2,7 @@ package uk.gov.hmcts.reform.pcs.hearings.messaging;
 
 import com.azure.messaging.servicebus.ServiceBusProcessorClient;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
@@ -10,7 +10,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 @Slf4j
 @Component
-@ConditionalOnProperty(name = "hmc.service-bus.enabled", havingValue = "true")
+@Conditional(HmcServiceBusConfiguration.Configured.class)
 public class HmcServiceBusActivation {
 
     private final ServiceBusProcessorClient processorClient;

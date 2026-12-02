@@ -51,11 +51,11 @@ class HmcServiceBusConfigurationTest {
     }
 
     @Test
-    void shouldNotCreateConsumerWhenExplicitlyDisabled() {
+    void shouldNotCreateConsumerWhenConnectionStringBlank() {
         // given
         // when
         // then
-        contextRunner.withPropertyValues("hmc.service-bus.enabled=false").run(context -> {
+        contextRunner.withPropertyValues("hmc.service-bus.connection-string=").run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).doesNotHaveBean(ServiceBusProcessorClient.class);
             assertThat(context).doesNotHaveBean(HmcServiceBusActivation.class);
@@ -132,8 +132,6 @@ class HmcServiceBusConfigurationTest {
 
     static Stream<Arguments> invalidConfigurations() {
         return Stream.of(
-            Arguments.of("missing connection string", "hmc.service-bus.connection-string=",
-                         "hmc.service-bus.connection-string"),
             Arguments.of("missing topic", "hmc.service-bus.topic=", "hmc.service-bus.topic"),
             Arguments.of("missing subscription", "hmc.service-bus.subscription=", "hmc.service-bus.subscription"),
             Arguments.of("another service's AAT subscription",
@@ -213,7 +211,6 @@ class HmcServiceBusConfigurationTest {
 
     private static String[] validProperties() {
         return new String[] {
-            "hmc.service-bus.enabled=true",
             "hmc.deployment-id=deployment-pcs-api-pr-1",
             "hmc.service-bus.connection-string=" + CONNECTION_STRING,
             "hmc.service-bus.topic=hmc-to-cft-aat",

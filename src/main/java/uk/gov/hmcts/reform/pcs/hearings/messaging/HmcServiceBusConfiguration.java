@@ -5,9 +5,12 @@ import com.azure.messaging.servicebus.ServiceBusProcessorClient;
 import com.azure.messaging.servicebus.models.ServiceBusReceiveMode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Condition;
+import org.springframework.context.annotation.ConditionContext;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.type.AnnotatedTypeMetadata;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -16,13 +19,20 @@ import static org.springframework.util.StringUtils.hasText;
 
 @Slf4j
 @Configuration
-@ConditionalOnProperty(name = "hmc.service-bus.enabled", havingValue = "true")
+@Conditional(HmcServiceBusConfiguration.Configured.class)
 public class HmcServiceBusConfiguration {
 
     static final String PCS_PRODUCT = "pcs";
 
     private static final Pattern SERVICE_SUBSCRIPTION =
         Pattern.compile("^hmc-to-((?:(?!-subscription-).)+)-subscription-.+$");
+
+    static class Configured implements Condition {
+        @Override
+        public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
+            return hasText(context.getEnvironment().getProperty("hmc.service-bus.connection-string"));
+        }
+    }
 
     @Bean(destroyMethod = "close")
     public ServiceBusProcessorClient hmcHearingsProcessorClient(
@@ -34,7 +44,7 @@ public class HmcServiceBusConfiguration {
         @Value("${hmc.deployment-id}") String deploymentId,
         HmcHearingNotificationListener listener) {
 
-        validate(connectionString, topic, subscription, maxConcurrentCalls, maxDeliveryCount);
+        validate(topic, subscription, maxConcurrentCalls, maxDeliveryCount);
         log.info("HMC Service Bus consumer configured for {}/{} with deployment validation {}", topic, subscription,
                  hasText(deploymentId) ? "restricted to " + deploymentId : "off");
 
@@ -51,12 +61,8 @@ public class HmcServiceBusConfiguration {
             .buildProcessorClient();
     }
 
-    private static void validate(String connectionString, String topic, String subscription,
+    private static void validate(String topic, String subscription,
                                  int maxConcurrentCalls, int maxDeliveryCount) {
-        if (!hasText(connectionString)) {
-            throw new IllegalStateException("hmc.service-bus.connection-string is required when HMC Service Bus "
-                                                + "consumption is enabled");
-        }
         if (!hasText(topic)) {
             throw new IllegalStateException("hmc.service-bus.topic is required when HMC Service Bus consumption "
                                                 + "is enabled");

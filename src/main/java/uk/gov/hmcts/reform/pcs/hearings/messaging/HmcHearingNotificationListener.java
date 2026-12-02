@@ -9,7 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.hearings.model.HmcHearingResponse;
@@ -23,7 +23,7 @@ import static org.springframework.util.StringUtils.hasText;
 
 @Slf4j
 @Component
-@ConditionalOnProperty(name = "hmc.service-bus.enabled", havingValue = "true")
+@Conditional(HmcServiceBusConfiguration.Configured.class)
 public class HmcHearingNotificationListener {
 
     static final String HMCTS_DEPLOYMENT_ID = "hmctsDeploymentId";

@@ -1,14 +1,14 @@
 package uk.gov.hmcts.reform.pcs.hearings.messaging;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.hearings.model.HmcHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingService;
 
 @Slf4j
 @Component
-@ConditionalOnProperty(name = "hmc.service-bus.enabled", havingValue = "true")
+@Conditional(HmcServiceBusConfiguration.Configured.class)
 public class HmcHearingRetrievalHandler implements HmcHearingNotificationHandler {
 
     private final HmcHearingService hmcHearingService;
