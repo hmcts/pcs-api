@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport.Actor;
 import uk.gov.hmcts.ccd.sdk.testing.ExternalEvent;
@@ -22,11 +23,19 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.OrderEventIT;
+import uk.gov.hmcts.reform.pcs.security.IdamTokenProvider;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.UUID;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
@@ -49,10 +58,15 @@ import static uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry.ENG
 @DisplayName("Make an order")
 class MakeOrderIT extends OrderEventIT {
 
+    private static final String JRD_USERS = "/refdata/judicial/users";
+
     @Autowired
     private CcdEventTestSupport<PCSCase, State> events;
     @Autowired
     private IssuedCases cases;
+    @Autowired
+    @Qualifier("systemUpdateUserTokenProvider")
+    private IdamTokenProvider systemUserTokenProvider;
 
     private long caseReference;
     private Actor firstJudge;
@@ -62,10 +76,11 @@ class MakeOrderIT extends OrderEventIT {
 
     @BeforeEach
     void setUp() {
+        doReturn("Bearer judicial-test-token").when(systemUserTokenProvider).getAuthToken();
         caseReference = cases.issue();
-        firstJudge = events.registerActor("First", "Judge", "caseworker-pcs");
+        firstJudge = events.registerActor("First", "Judge", "caseworker-pcs", "judge");
         asFirstJudge = events.external(caseReference, MAKE_ORDER).as(firstJudge);
-        secondJudge = events.registerActor("Second", "Judge", "caseworker-pcs");
+        secondJudge = events.registerActor("Second", "Judge", "caseworker-pcs", "judiciary");
         asSecondJudge = events.external(caseReference, MAKE_ORDER).as(secondJudge);
     }
 
@@ -81,6 +96,16 @@ class MakeOrderIT extends OrderEventIT {
     }
 
     @Test
+    @DisplayName("refuses to start an order for a hearing centre administrator")
+    void refusesToStartForCourtStaff() {
+        var administrator = events.registerActor("Hearing Centre", "Administrator",
+            "caseworker-pcs", "hearing-centre-admin");
+
+        assertThat(events.external(caseReference, MAKE_ORDER).as(administrator).startExpectingRejection())
+            .containsExactly(MakeOrder.NOT_PERMITTED);
+    }
+
+    @Test
     @DisplayName("shows the judge the property and parties of the claim")
     void showsThePropertyAndPartiesOfTheClaim() {
         PCSCase claim = cases.claim(ENGLAND);
@@ -90,7 +115,7 @@ class MakeOrderIT extends OrderEventIT {
 
         assertThat(context.propertyAddress().getPostCode()).isEqualTo(claim.getPropertyAddress().getPostCode());
         // The order is made before the judge making it.
-        assertThat(start.judge()).isEqualTo("District Judge First Judge");
+        assertThat(start.judge()).isEqualTo("[judge’s name and title]");
         // England and Wales's bank holidays, from the SDK's copy of GOV.UK's as tests fetch none.
         assertThat(start.bankHolidays()).contains(LocalDate.of(2026, 12, 25)).doesNotContain(LocalDate.of(2026, 1, 2));
         assertThat(context.claimants()).extracting(Party::name).containsExactly(IssuedCases.CLAIMANT);
@@ -98,19 +123,63 @@ class MakeOrderIT extends OrderEventIT {
     }
 
     @Test
-    @DisplayName("says whether the case has an issued counterclaim")
-    void saysWhetherTheCaseHasAnIssuedCounterclaim() {
-        assertThat(asFirstJudge.start().caseContext().openCounterclaim()).isFalse();
+    @DisplayName("uses each judge's own reference data and reuses it on later starts")
+    void usesCachedJudicialProfiles() {
+        stubJudicialProfile(firstJudge, "Mr", "Deputy District Judge", "Preferred");
+        stubJudicialProfile(secondJudge, "His Honour Judge", "Circuit Judge (sitting in retirement)", "Second");
+
+        assertThat(asFirstJudge.start().judge()).isEqualTo("Deputy District Judge Preferred Judge");
+        assertThat(asSecondJudge.start().judge()).isEqualTo("His Honour Judge Second Judge");
+        assertThat(asFirstJudge.start().judge()).isEqualTo("Deputy District Judge Preferred Judge");
+
+        JUDICIAL_REFERENCE_DATA.verify(1, postRequestedFor(urlEqualTo(JRD_USERS))
+            .withRequestBody(equalToJson(judicialRequest(firstJudge))));
+    }
+
+    private static void stubJudicialProfile(Actor judge, String title, String appointment, String knownAs) {
+        JUDICIAL_REFERENCE_DATA.stubFor(post(JRD_USERS)
+            .withHeader("Authorization", equalTo("Bearer judicial-test-token"))
+            .withHeader("Accept", equalTo("application/vnd.jrd.api+json;Version=2.0"))
+            .withRequestBody(equalToJson(judicialRequest(judge)))
+            .willReturn(okJson("""
+                [{
+                  "sidam_id": "%s",
+                  "title": "%s",
+                  "known_as": "%s",
+                  "surname": "Judge",
+                  "full_name": "Mr Full Name",
+                  "active_flag": "true",
+                  "deleted_flag": "null",
+                  "appointments": [
+                    {"appointment": "Retired title", "is_principal_appointment": "true", "end_date": "2001-01-01"},
+                    {"appointment": "Other title", "is_principal_appointment": "false"},
+                    {"appointment": "%s", "is_principal_appointment": "true", "start_date": "2001-01-01"}
+                  ]
+                }]
+                """.formatted(judge.uid(), title, knownAs, appointment))
+                .withHeader("Content-Type", "application/vnd.jrd.api+json;Version=2.0")));
+    }
+
+    private static String judicialRequest(Actor judge) {
+        return "{\"sidam_ids\":[\"%s\"]}".formatted(judge.uid());
+    }
+
+    @Test
+    @DisplayName("says whose counterclaims are issued")
+    void saysWhoseCounterclaimsAreIssued() {
+        assertThat(asFirstJudge.start().caseContext().counterclaimants()).isEmpty();
 
         cases.update(caseReference, pcsCase -> {
             PartyEntity defendant = pcsCase.getParties().stream()
                 .filter(party -> party.getOrgName() == null).findFirst().orElseThrow();
             pcsCase.addCounterClaim(CounterClaimEntity.builder().party(defendant).status(PENDING_REVIEW).build());
         });
-        assertThat(asFirstJudge.start().caseContext().openCounterclaim()).isFalse();
+        assertThat(asFirstJudge.start().caseContext().counterclaimants()).isEmpty();
 
         cases.update(caseReference, pcsCase -> pcsCase.getCounterClaims().getFirst().setStatus(COUNTER_CLAIM_ISSUED));
-        assertThat(asFirstJudge.start().caseContext().openCounterclaim()).isTrue();
+        OrderStart.CaseContext context = asFirstJudge.start().caseContext();
+        assertThat(context.counterclaimants()).extracting(UUID::toString)
+            .containsExactly(context.defendants().getFirst().id());
     }
 
     @Test
