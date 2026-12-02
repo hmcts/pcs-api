@@ -87,6 +87,8 @@ public class FeePaymentEntity {
     @Column(nullable = false)
     private boolean replacementPending;
 
+    private LocalDateTime replacementPendingSince;
+
     private String paidServiceRequestReference;
 
     @UpdateTimestamp

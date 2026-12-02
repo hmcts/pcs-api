@@ -60,6 +60,9 @@ import uk.gov.hmcts.reform.pcs.security.IdamTokenProvider;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -72,6 +75,8 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class PaymentService {
+
+    private static final Duration REPLACEMENT_PENDING_MAX_AGE = Duration.ofHours(1);
 
     private final PaymentsClient paymentsClient;
     private final PaymentRequestMapper paymentRequestMapper;
@@ -174,9 +179,10 @@ public class PaymentService {
      * Raises a new service request for an unpaid fee and points the existing row at it.
      * The previous reference is kept so a payment against it still finds this row.
      * A paid or partially paid row is left unchanged, as is a row whose amount already matches.
-     * A replacement is committed as pending before Payments is called. When that marker is still
-     * set, no further request is raised. When the stored task data cannot be read, or Payments
-     * cannot create the new request, the current reference is returned.
+     * A replacement is committed as pending before Payments is called. A marker newer than an hour
+     * blocks another request. An older marker is cleared and the replacement is tried again.
+     * When the stored task data cannot be read, or Payments cannot create the new request, the
+     * current reference is returned.
      */
     public String replaceUnpaidServiceRequest(FeePaymentEntity feePayment, FeeDetails feeDetails) {
         ReplacementPlan plan = self.getObject().beginReplacement(feePayment.getId(), feeDetails);
@@ -193,29 +199,44 @@ public class PaymentService {
             return plan.serviceRequestReference();
         }
         String newReference = paymentServiceResponse.getServiceRequestReference();
-        log.error("Raised service request {} for fee payment {}. This reference is orphaned in Payments "
-                      + "if the fee row update does not commit", newReference, feePayment.getId());
-        self.getObject().completeReplacement(
-            feePayment.getId(), newReference, feeDetails.getFeeAmount(), writeAsString(plan.taskData()));
+        try {
+            self.getObject().completeReplacement(
+                feePayment.getId(), newReference, feeDetails.getFeeAmount(), writeAsString(plan.taskData()));
+        } catch (RuntimeException e) {
+            log.error("Service request {} for fee payment {} was raised in Payments but the fee row was not updated",
+                      newReference, feePayment.getId(), e);
+            throw e;
+        }
         return newReference;
     }
 
     /**
      * Locks the fee row and commits a replacement marker before Payments is called.
-     * A row that already has the marker is left unchanged.
+     * A marker newer than an hour is left in place. An older one is cleared so the fee can move on.
      */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public ReplacementPlan beginReplacement(Integer feePaymentId, FeeDetails feeDetails) {
         FeePaymentEntity current = lockFeePayment(feePaymentId);
+        boolean clearedExpiredMarker = false;
         if (current.isReplacementPending()) {
-            log.error("Fee payment {} already has a replacement pending. Service request {} may be orphaned "
-                          + "in Payments. No new request will be raised",
-                      current.getId(), current.getServiceRequestReference());
-            return new ReplacementPlan(false, current.getServiceRequestReference(), null);
+            if (!replacementPendingHasExpired(current)) {
+                log.error("Fee payment {} already has a replacement pending. Service request {} may be orphaned "
+                              + "in Payments. No new request will be raised",
+                          current.getId(), current.getServiceRequestReference());
+                return new ReplacementPlan(false, current.getServiceRequestReference(), null);
+            }
+            log.error("Fee payment {} has had a replacement pending since {}. A service request may be orphaned "
+                          + "in Payments. The replacement will be tried again",
+                      current.getId(), current.getReplacementPendingSince());
+            clearReplacementMarker(current);
+            clearedExpiredMarker = true;
         }
         if (current.getPaymentStatus() == PaymentStatus.PAID
             || current.getPaymentStatus() == PaymentStatus.PARTIALLY_PAID
             || sameAmount(current.getAmount(), feeDetails.getFeeAmount())) {
+            if (clearedExpiredMarker) {
+                feePaymentRepository.save(current);
+            }
             return new ReplacementPlan(false, current.getServiceRequestReference(), null);
         }
         FeesAndPayTaskData updated;
@@ -226,9 +247,13 @@ public class PaymentService {
         } catch (RuntimeException e) {
             log.warn("Could not raise a new service request for {}. The current one will be used",
                      current.getServiceRequestReference(), e);
+            if (clearedExpiredMarker) {
+                feePaymentRepository.save(current);
+            }
             return new ReplacementPlan(false, current.getServiceRequestReference(), null);
         }
         current.setReplacementPending(true);
+        current.setReplacementPendingSince(LocalDateTime.now(ZoneOffset.UTC));
         feePaymentRepository.save(current);
         return new ReplacementPlan(true, current.getServiceRequestReference(), updated);
     }
@@ -245,7 +270,7 @@ public class PaymentService {
             log.error("Fee payment {} was paid before service request {} could be stored. "
                           + "That request is orphaned in Payments and needs a refund",
                       feePaymentId, newReference);
-            current.setReplacementPending(false);
+            clearReplacementMarker(current);
             feePaymentRepository.save(current);
             return;
         }
@@ -259,15 +284,26 @@ public class PaymentService {
         current.setServiceRequestReference(newReference);
         current.setAmount(amount);
         current.setTaskData(taskData);
-        current.setReplacementPending(false);
+        clearReplacementMarker(current);
         feePaymentRepository.save(current);
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public void clearReplacementPending(Integer feePaymentId) {
         FeePaymentEntity current = lockFeePayment(feePaymentId);
-        current.setReplacementPending(false);
+        clearReplacementMarker(current);
         feePaymentRepository.save(current);
+    }
+
+    private static void clearReplacementMarker(FeePaymentEntity current) {
+        current.setReplacementPending(false);
+        current.setReplacementPendingSince(null);
+    }
+
+    private static boolean replacementPendingHasExpired(FeePaymentEntity current) {
+        LocalDateTime since = current.getReplacementPendingSince();
+        return since == null
+            || since.isBefore(LocalDateTime.now(ZoneOffset.UTC).minus(REPLACEMENT_PENDING_MAX_AGE));
     }
 
     private FeePaymentEntity lockFeePayment(Integer feePaymentId) {
@@ -560,6 +596,13 @@ public class PaymentService {
             .map(
                 feePaymentEntity -> {
                     if (feePaymentEntity.getPaymentStatus() == PaymentStatus.PAID) {
+                        if (Objects.equals(feePaymentEntity.getExternalReference(),
+                                           paymentStatusCallback.getPaymentReference())) {
+                            log.info("Payment {} already recorded as paid for service request reference : {}",
+                                     paymentStatusCallback.getPaymentReference(),
+                                     paymentStatusCallback.getServiceRequestReference());
+                            return null;
+                        }
                         log.error("Fee payment {} is already paid. Payment {} for service request {} "
                                       + "was not applied and needs a refund",
                                   feePaymentEntity.getId(), paymentStatusCallback.getPaymentReference(),

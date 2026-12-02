@@ -24,5 +24,6 @@ CREATE UNIQUE INDEX fee_payment_superseded_reference_key
 
 ALTER TABLE public.fee_payment
     ADD COLUMN replacement_pending boolean NOT NULL DEFAULT false,
+    ADD COLUMN replacement_pending_since timestamp without time zone,
     ADD COLUMN paid_service_request_reference varchar(255);
 

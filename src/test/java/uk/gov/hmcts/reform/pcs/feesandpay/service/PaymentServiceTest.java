@@ -75,6 +75,8 @@ import uk.gov.hmcts.reform.pcs.security.IdamTokenProvider;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -911,6 +913,7 @@ class PaymentServiceTest {
         void shouldNotRaiseAnotherRequestWhenAReplacementIsAlreadyPending() {
             FeePaymentEntity feePayment = lockedFeePayment(PaymentStatus.NOT_PAID, "404.00");
             feePayment.setReplacementPending(true);
+            feePayment.setReplacementPendingSince(LocalDateTime.now(ZoneOffset.UTC).minusMinutes(10));
             FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
 
             String reference = underTest.replaceUnpaidServiceRequest(feePayment, updated);
@@ -918,6 +921,71 @@ class PaymentServiceTest {
             assertThat(reference).isEqualTo("SR-OLD");
             verifyNoInteractions(paymentsClient);
             verify(feePaymentRepository, never()).save(any());
+            verify(supersededReferenceRepository, never()).save(any());
+        }
+
+        @Test
+        void shouldReplaceAgainWhenThePendingMarkerHasExpired() throws Exception {
+            ObjectMapper mapper = mock(ObjectMapper.class);
+            setPrivateField(underTest, "objectMapper", mapper);
+            FeePaymentEntity feePayment = lockedFeePayment(PaymentStatus.NOT_PAID, "404.00");
+            feePayment.setTaskData("{\"stored\":true}");
+            feePayment.setReplacementPending(true);
+            feePayment.setReplacementPendingSince(LocalDateTime.now(ZoneOffset.UTC).minusHours(2));
+            FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
+            paymentsClientDependencies(updated);
+            when(mapper.readValue(anyString(), eq(FeesAndPayTaskData.class)))
+                .thenReturn(createFeesAndPayTaskData(updated));
+            when(mapper.writeValueAsString(any(FeesAndPayTaskData.class))).thenReturn("{\"feeAmount\":\"455.00\"}");
+            when(paymentsClient.createServiceRequest(any(), any(CreateServiceRequestDTO.class)))
+                .thenReturn(PaymentServiceResponse.builder().serviceRequestReference("SR-NEW").build());
+
+            String reference = underTest.replaceUnpaidServiceRequest(feePayment, updated);
+
+            assertThat(reference).isEqualTo("SR-NEW");
+            assertThat(feePayment.isReplacementPending()).isFalse();
+            assertThat(feePayment.getReplacementPendingSince()).isNull();
+            verify(paymentsClient).createServiceRequest(any(), any(CreateServiceRequestDTO.class));
+        }
+
+        @Test
+        void shouldClearAnExpiredMarkerWhenTheAmountAlreadyMatches() {
+            FeePaymentEntity feePayment = lockedFeePayment(PaymentStatus.NOT_PAID, "455.00");
+            feePayment.setReplacementPending(true);
+            feePayment.setReplacementPendingSince(null);
+            FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
+
+            String reference = underTest.replaceUnpaidServiceRequest(feePayment, updated);
+
+            assertThat(reference).isEqualTo("SR-OLD");
+            assertThat(feePayment.isReplacementPending()).isFalse();
+            assertThat(feePayment.getReplacementPendingSince()).isNull();
+            verify(feePaymentRepository).save(feePayment);
+            verifyNoInteractions(paymentsClient);
+        }
+
+        @Test
+        void shouldLeaveTheMarkerWhenTheReplacementCannotBeStored() throws Exception {
+            ObjectMapper mapper = mock(ObjectMapper.class);
+            setPrivateField(underTest, "objectMapper", mapper);
+            FeePaymentEntity feePayment = lockedFeePayment(PaymentStatus.NOT_PAID, "404.00");
+            feePayment.setTaskData("{\"stored\":true}");
+            FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
+            paymentsClientDependencies(updated);
+            when(mapper.readValue(anyString(), eq(FeesAndPayTaskData.class)))
+                .thenReturn(createFeesAndPayTaskData(updated));
+            when(mapper.writeValueAsString(any(FeesAndPayTaskData.class))).thenReturn("{\"feeAmount\":\"455.00\"}");
+            when(paymentsClient.createServiceRequest(any(), any(CreateServiceRequestDTO.class)))
+                .thenReturn(PaymentServiceResponse.builder().serviceRequestReference("SR-NEW").build());
+            when(feePaymentRepository.findByIdForUpdate(FEE_PAYMENT_ID))
+                .thenReturn(Optional.of(feePayment))
+                .thenThrow(new RuntimeException("lock timeout"));
+
+            assertThatThrownBy(() -> underTest.replaceUnpaidServiceRequest(feePayment, updated))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessage("lock timeout");
+            assertThat(feePayment.getServiceRequestReference()).isEqualTo("SR-OLD");
+            assertThat(feePayment.isReplacementPending()).isTrue();
             verify(supersededReferenceRepository, never()).save(any());
         }
 
@@ -1019,6 +1087,24 @@ class PaymentServiceTest {
             when(feePaymentRepository.findByIdForUpdate(FEE_PAYMENT_ID)).thenReturn(Optional.of(feePayment));
 
             underTest.processPaymentResponse(callback(OLD_REFERENCE, PaymentStatus.PAID, "PAY-2"));
+
+            verify(feePaymentRepository).findByIdForUpdate(FEE_PAYMENT_ID);
+            verify(paymentCallbackStrategyFactory, never()).getStrategy(any());
+            verify(feePaymentRepository, never()).save(any());
+            assertThat(feePayment.getExternalReference()).isEqualTo("PAY-1");
+        }
+
+        @Test
+        void shouldIgnoreARepeatedPaidCallbackForTheOldReference() {
+            FeePaymentEntity feePayment = feePayment(PaymentStatus.PAID);
+            feePayment.setExternalReference("PAY-1");
+            when(feePaymentRepository.findByServiceRequestReferenceForUpdate(OLD_REFERENCE))
+                .thenReturn(Optional.empty());
+            when(supersededReferenceRepository.findByServiceRequestReference(OLD_REFERENCE))
+                .thenReturn(Optional.of(superseded()));
+            when(feePaymentRepository.findByIdForUpdate(FEE_PAYMENT_ID)).thenReturn(Optional.of(feePayment));
+
+            underTest.processPaymentResponse(callback(OLD_REFERENCE, PaymentStatus.PAID, "PAY-1"));
 
             verify(feePaymentRepository).findByIdForUpdate(FEE_PAYMENT_ID);
             verify(paymentCallbackStrategyFactory, never()).getStrategy(any());
