@@ -1,0 +1,238 @@
+package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
+
+import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.support.TransactionTemplate;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
+import uk.gov.hmcts.reform.pcs.ccd.entity.LetterEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.LetterRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.AccessCodeActivityLogService;
+import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static org.assertj.core.api.Assertions.assertThat;
+
+@PcsCcdEventTest
+class LetterStatusSyncIT extends AbstractPostgresContainerIT {
+
+    @RegisterExtension
+    static WireMockExtension sendLetter = WireMockExtension.newInstance()
+        .options(wireMockConfig().dynamicPort())
+        .build();
+
+    @DynamicPropertySource
+    static void sendLetterUrl(DynamicPropertyRegistry registry) {
+        registry.add("send-letter.url", sendLetter::baseUrl);
+    }
+
+    @Autowired
+    private AccessCodeActivityLogService accessCodeActivityLogService;
+    @Autowired
+    private LetterStatusSyncService letterStatusSyncService;
+    @Autowired
+    private LetterRepository letterRepository;
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private EntityManager entityManager;
+
+    @Test
+    void recordsTheLetterSendLetterAcceptedAgainstItsPackSentRow() {
+        PartyEntity recipient = saveCaseWithParty();
+        UUID letterId = UUID.randomUUID();
+
+        accessCodeActivityLogService.recordPackSent(recipient.getPcsCase(), recipient,
+            PackDetails.sent(LetterType.DEFENCE_PACK, List.of(), letterId),
+            new SentLetter(letterId, "Jane Doe", List.of("1 High Street", "London", "W1 1AA")));
+
+        LetterEntity letter = letterRepository.findById(letterId).orElseThrow();
+        assertThat(letter.getStatus()).isEqualTo(LetterStatus.CREATED);
+        assertThat(letter.getRecipientName()).isEqualTo("Jane Doe");
+        assertThat(letter.getRecipientAddress()).containsExactly("1 High Street", "London", "W1 1AA");
+        assertThat(packSentRowIdsFor(letterId)).containsExactly(activityIdOf(letterId));
+    }
+
+    @Test
+    void keepsOneLetterAgainstTheFirstSendWhenSendLetterAnswersIdenticalSendsWithIt() {
+        PartyEntity first = saveCaseWithParty();
+        PartyEntity second = saveParty(first.getPcsCase());
+        UUID letterId = UUID.randomUUID();
+        final long letterCountBefore = letterRepository.count();
+
+        accessCodeActivityLogService.recordPackSent(first.getPcsCase(), first,
+            PackDetails.sent(LetterType.DEFENDANT_CLAIM_PACK, List.of(), letterId), sentLetter(letterId));
+        accessCodeActivityLogService.recordPackSent(second.getPcsCase(), second,
+            PackDetails.sent(LetterType.DEFENDANT_CLAIM_PACK, List.of(), letterId), sentLetter(letterId));
+
+        List<Integer> packSentRows = packSentRowIdsFor(letterId);
+        assertThat(packSentRows).hasSize(2);
+        assertThat(activityIdOf(letterId)).isEqualTo(packSentRows.getFirst());
+        assertThat(letterRepository.count()).isEqualTo(letterCountBefore + 1);
+    }
+
+    @Test
+    void deletesTheLetterWithTheActivityThatCreatedIt() {
+        UUID letterId = sendLetter(LetterStatus.UPLOADED);
+
+        jdbcTemplate.update("DELETE FROM claim_activity_log WHERE id = ?", activityIdOf(letterId));
+
+        assertThat(letterRepository.findById(letterId)).isEmpty();
+    }
+
+    @Test
+    void bringsLettersUpToDateWithSendLetter() {
+        UUID printed = sendLetter(LetterStatus.UPLOADED);
+        UUID aborted = sendLetter(LetterStatus.CREATED);
+        UUID unavailable = sendLetter(LetterStatus.UPLOADED);
+        stubStatus(printed, """
+            {"id": "%s", "status": "Posted", "sent_to_print_at": "2026-11-20T18:00:00.000Z",
+             "printed_at": "2026-11-21T09:30:00.000Z", "copies": 1}""".formatted(printed));
+        stubStatus(aborted, """
+            {"id": "%s", "status": "Aborted", "sent_to_print_at": null, "printed_at": null}""".formatted(aborted));
+        sendLetter.stubFor(get(urlPathEqualTo("/letters/" + unavailable)).willReturn(aResponse().withStatus(503)));
+
+        letterStatusSyncService.syncLetters();
+
+        LetterEntity printedLetter = letterRepository.findById(printed).orElseThrow();
+        assertThat(printedLetter.getStatus()).isEqualTo(LetterStatus.POSTED);
+        assertThat(printedLetter.getSentToPrintAt()).isEqualTo(LocalDateTime.of(2026, 11, 20, 18, 0));
+        assertThat(printedLetter.getPrintedAt()).isEqualTo(LocalDateTime.of(2026, 11, 21, 9, 30));
+        assertThat(printedLetter.getLastCheckedAt()).isNotNull();
+
+        assertThat(letterRepository.findById(aborted).orElseThrow().getStatus()).isEqualTo(LetterStatus.ABORTED);
+
+        LetterEntity unavailableLetter = letterRepository.findById(unavailable).orElseThrow();
+        assertThat(unavailableLetter.getStatus()).isEqualTo(LetterStatus.UPLOADED);
+        assertThat(unavailableLetter.getLastCheckedAt()).isNotNull();
+    }
+
+    @Test
+    void picksUpCorrectionsSendLetterStaffMakeToSettledLetters() {
+        UUID noReport = sendLetter(LetterStatus.NO_REPORT_ABORTED);
+        UUID posted = sendLetter(LetterStatus.POSTED);
+        stubStatus(noReport, """
+            {"id": "%s", "status": "Posted", "sent_to_print_at": "2026-11-20T18:00:00.000Z",
+             "printed_at": "2026-11-27T10:00:00.000Z"}""".formatted(noReport));
+        stubStatus(posted, """
+            {"id": "%s", "status": "PostedLocally", "sent_to_print_at": "2026-11-20T18:00:00.000Z",
+             "printed_at": null}""".formatted(posted));
+
+        letterStatusSyncService.syncLetters();
+
+        LetterEntity markedPosted = letterRepository.findById(noReport).orElseThrow();
+        assertThat(markedPosted.getStatus()).isEqualTo(LetterStatus.POSTED);
+        assertThat(markedPosted.getPrintedAt()).isEqualTo(LocalDateTime.of(2026, 11, 27, 10, 0));
+        assertThat(letterRepository.findById(posted).orElseThrow().getStatus())
+            .isEqualTo(LetterStatus.POSTED_LOCALLY);
+    }
+
+    @Test
+    void fillsInTheRecipientOfALetterSentBeforePcsRecordedIt() {
+        UUID backfilled = sendLetter(LetterStatus.POSTED_LOCALLY);
+        jdbcTemplate.update("UPDATE letter SET recipient_name = NULL, recipient_address = NULL WHERE letter_id = ?",
+            backfilled);
+        jdbcTemplate.update("UPDATE claim_activity_log SET created_at = now() - interval '120 days' "
+            + "WHERE id = ?", activityIdOf(backfilled));
+        stubStatus(backfilled, """
+            {"id": "%s", "status": "PostedLocally", "sent_to_print_at": null, "printed_at": null,
+             "additional_data": {"caseReference": "1234-5678-9012-3456",
+                                 "recipients": ["Jane Doe", "1 High Street", "London", "W1 1AA"]}}"""
+            .formatted(backfilled));
+
+        letterStatusSyncService.syncLetters();
+
+        sendLetter.verify(getRequestedFor(urlPathEqualTo("/letters/" + backfilled))
+            .withQueryParam("include-additional-info", equalTo("true")));
+        LetterEntity letter = letterRepository.findById(backfilled).orElseThrow();
+        assertThat(letter.getRecipientName()).isEqualTo("Jane Doe");
+        assertThat(letter.getRecipientAddress()).containsExactly("1 High Street", "London", "W1 1AA");
+    }
+
+    @Test
+    void leavesPostedLocallyAndOldLettersAlone() {
+        UUID posted = sendLetter(LetterStatus.POSTED_LOCALLY);
+        UUID old = sendLetter(LetterStatus.UPLOADED);
+        jdbcTemplate.update("UPDATE claim_activity_log SET created_at = now() - interval '200 days' "
+            + "WHERE id = ?", activityIdOf(old));
+
+        letterStatusSyncService.syncLetters();
+
+        sendLetter.verify(0, getRequestedFor(urlPathEqualTo("/letters/" + posted)));
+        sendLetter.verify(0, getRequestedFor(urlPathEqualTo("/letters/" + old)));
+        assertThat(letterRepository.findById(old).orElseThrow().getLastCheckedAt()).isNull();
+    }
+
+    private UUID sendLetter(LetterStatus status) {
+        PartyEntity recipient = saveCaseWithParty();
+        UUID letterId = UUID.randomUUID();
+        accessCodeActivityLogService.recordPackSent(recipient.getPcsCase(), recipient,
+            PackDetails.sent(LetterType.DEFENCE_PACK, List.of(), letterId), sentLetter(letterId));
+        jdbcTemplate.update("UPDATE letter SET status = ? WHERE letter_id = ?", status.name(), letterId);
+        return letterId;
+    }
+
+    private static SentLetter sentLetter(UUID letterId) {
+        return new SentLetter(letterId, "Recipient", List.of("1 High Street", "London"));
+    }
+
+    private void stubStatus(UUID letterId, String body) {
+        sendLetter.stubFor(get(urlPathEqualTo("/letters/" + letterId)).willReturn(okJson(body)));
+    }
+
+    private List<Integer> packSentRowIdsFor(UUID letterId) {
+        return jdbcTemplate.queryForList(
+            "SELECT id FROM claim_activity_log WHERE activity_type = 'PACK_SENT' "
+                + "AND details ->> 'letterId' = ? ORDER BY id",
+            Integer.class, letterId.toString());
+    }
+
+    private Integer activityIdOf(UUID letterId) {
+        return jdbcTemplate.queryForObject(
+            "SELECT claim_activity_log_id FROM letter WHERE letter_id = ?", Integer.class, letterId);
+    }
+
+    private PartyEntity saveCaseWithParty() {
+        return transactionTemplate.execute(status -> {
+            PcsCaseEntity pcsCase = PcsCaseEntity.builder()
+                .caseReference(ThreadLocalRandom.current().nextLong(1_000_000_000_000_000L, 9_999_999_999_999_999L))
+                .build();
+            entityManager.persist(pcsCase);
+            PartyEntity party = PartyEntity.builder().pcsCase(pcsCase).orgName("Recipient").build();
+            entityManager.persist(party);
+            return party;
+        });
+    }
+
+    private PartyEntity saveParty(PcsCaseEntity pcsCase) {
+        return transactionTemplate.execute(status -> {
+            PartyEntity party = PartyEntity.builder()
+                .pcsCase(entityManager.merge(pcsCase))
+                .orgName("Recipient")
+                .build();
+            entityManager.persist(party);
+            return party;
+        });
+    }
+}
