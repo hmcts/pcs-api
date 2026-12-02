@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.view;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,11 +20,13 @@ import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.MissingPostalAddressExcepti
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.SentLetter;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.notify.entities.CaseNotification;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationStatus;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationType;
 import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
+import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.time.Instant;
 import java.util.List;
@@ -31,6 +34,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
 
 @PcsCcdEventTest
 class NotificationsViewIT extends AbstractPostgresContainerIT {
@@ -47,6 +51,21 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
     private TransactionTemplate transactionTemplate;
     @Autowired
     private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private SecurityContextService securityContextService;
+
+    @BeforeEach
+    void readAsCourtStaff() {
+        readAs("caseworker-pcs", "hearing-centre-admin");
+    }
+
+    @Test
+    void buildsNothingForSomeoneWhoIsNotCourtStaff() {
+        PcsCaseEntity pcsCase = pcsCaseRepository.saveAndFlush(newCase());
+        readAs("caseworker-pcs", "judge");
+
+        assertThat(render(pcsCase.getId())).isNull();
+    }
 
     @Test
     void showsNoNotificationsOnACaseWithNone() {
@@ -103,8 +122,15 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
         return transactionTemplate.execute(status -> {
             PCSCase pcsCase = PCSCase.builder().build();
             notificationsView.setCaseFields(pcsCase, pcsCaseRepository.findById(caseId).orElseThrow());
-            return HtmlUtils.htmlUnescape(pcsCase.getNotificationsMarkdown());
+            String markdown = pcsCase.getNotificationsMarkdown();
+            return markdown == null ? null : HtmlUtils.htmlUnescape(markdown);
         });
+    }
+
+    private void readAs(String... roles) {
+        doReturn(UserInfo.builder().uid(UUID.randomUUID().toString()).roles(List.of(roles)).build())
+            .when(securityContextService).getCurrentUserDetails();
+        doReturn(true).when(securityContextService).isSystemUser();
     }
 
     private static PcsCaseEntity newCase() {

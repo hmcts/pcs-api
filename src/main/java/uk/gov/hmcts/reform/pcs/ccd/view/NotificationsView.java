@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.bankholidays.BankHolidays;
 import uk.gov.hmcts.ccd.sdk.bankholidays.Division;
 import uk.gov.hmcts.ccd.sdk.bankholidays.UnknownBankHolidaysException;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.StaffTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDocumentRef;
@@ -18,9 +19,12 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.LetterRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
 import uk.gov.hmcts.reform.pcs.exception.TemplateRenderingException;
 import uk.gov.hmcts.reform.pcs.notify.entities.CaseNotification;
 import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.io.IOException;
 import java.io.StringWriter;
@@ -61,6 +65,8 @@ public class NotificationsView {
     private final LetterRepository letterRepository;
     private final BankHolidays bankHolidays;
     private final ObjectMapper objectMapper;
+    private final FeatureToggleService featureToggleService;
+    private final UserRoleService userRoleService;
 
     /**
      * One notification as a row of the tab. Each {@code ...Detail} is a second, smaller line under its cell, and
@@ -72,6 +78,11 @@ public class NotificationsView {
     }
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
+        // Only court staff see the tab, so nobody else pays for building it.
+        if (!featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)
+            || !StaffTabAccess.canRead(userRoleService.getCurrentUserOrganisationalRoles().roles())) {
+            return;
+        }
         Map<UUID, DocumentEntity> documents = pcsCaseEntity.getDocuments().stream()
             .collect(Collectors.toMap(DocumentEntity::getId, Function.identity(), (a, b) -> a));
         // Each letter's PACK_SENT row says what it carried; loading them up front saves a query per letter.

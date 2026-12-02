@@ -40,6 +40,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.GlobalSearchAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.HearingTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalCaseFlagAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalTabAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.StaffTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyVisibleTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PaymentHistoryTabAccess;
@@ -847,14 +848,14 @@ public class PCSCase {
         searchable = false, typeOverride = TextArea)
     private String messageClosureNote;
 
-    @CCD(searchable = false, access = {InternalTabAccess.class})
+    @CCD(searchable = false, access = {StaffTabAccess.class})
     private String notificationsMarkdown;
 
     @CCD(
         label = "${notificationsMarkdown}",
         typeOverride = Label,
         searchable = false,
-        access = {InternalTabAccess.class}
+        access = {StaffTabAccess.class}
     )
     private String notificationsMarkdownLabel;
 
