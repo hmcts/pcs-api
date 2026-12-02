@@ -62,6 +62,8 @@ class CitizenPossessionClaimValidatorTest {
     void shouldReportEveryMissingRequiredAnswer() {
         assertThat(validate(CitizenPossessionClaim.builder().build())).containsExactly(
             CitizenPossessionClaimValidator.CLAIMANT_TYPE_NOT_ELIGIBLE,
+            CitizenPossessionClaimValidator.CLAIM_AGAINST_TRESPASSERS_NOT_ELIGIBLE,
+            CitizenPossessionClaimValidator.WHO_IS_CLAIMING_NOT_ELIGIBLE,
             "REQUIRED:claimant",
             "REQUIRED:defendants",
             "REQUIRED:tenancy.tenancyType",
@@ -85,6 +87,29 @@ class CitizenPossessionClaimValidatorTest {
             CitizenPossessionClaimValidator.CLAIM_AGAINST_TRESPASSERS_NOT_ELIGIBLE,
             CitizenPossessionClaimValidator.WHO_IS_CLAIMING_NOT_ELIGIBLE
         );
+    }
+
+    @Test
+    void shouldRefuseAnswersLeftOut() {
+        CitizenClaimEligibility eligibility = CitizenClaimEligibility.builder()
+            .claimantType(ClaimantType.PRIVATE_LANDLORD)
+            .build();
+
+        assertThat(underTest.validateEligibility(eligibility)).containsExactly(
+            CitizenPossessionClaimValidator.CLAIM_AGAINST_TRESPASSERS_NOT_ELIGIBLE,
+            CitizenPossessionClaimValidator.WHO_IS_CLAIMING_NOT_ELIGIBLE
+        );
+    }
+
+    @Test
+    void shouldAcceptAPrivateLandlordClaimingForThemselvesAgainstATenant() {
+        CitizenClaimEligibility eligibility = CitizenClaimEligibility.builder()
+            .claimantType(ClaimantType.PRIVATE_LANDLORD)
+            .isTrespass(VerticalYesNo.NO)
+            .whoIsClaiming(CitizenClaimWhoIsClaiming.MYSELF)
+            .build();
+
+        assertThat(underTest.validateEligibility(eligibility)).isEmpty();
     }
 
     @Test
