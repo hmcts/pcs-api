@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.feesandpay.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
 import org.instancio.Instancio;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -78,6 +79,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -124,6 +126,8 @@ class PaymentServiceTest {
     private TransactionTemplate transactionTemplate;
     @Mock
     private Clock utcClock;
+    @Mock
+    private EntityManager entityManager;
     @Mock
     private User user;
     @Mock
@@ -867,11 +871,13 @@ class PaymentServiceTest {
                 .build();
             FeesAndPayTaskData taskData = createFeesAndPayTaskData(original);
             FeePaymentEntity feePayment = FeePaymentEntity.builder()
+                .id(FEE_PAYMENT_ID)
                 .serviceRequestReference("SR-OLD")
                 .amount(original.getFeeAmount())
                 .taskData("{\"stored\":true}")
                 .paymentStatus(PaymentStatus.NOT_PAID)
                 .build();
+            when(feePaymentRepository.findByIdForUpdate(FEE_PAYMENT_ID)).thenReturn(Optional.of(feePayment));
             paymentsClientDependencies(updated);
             when(mapper.readValue(anyString(), eq(FeesAndPayTaskData.class))).thenReturn(taskData);
             when(mapper.writeValueAsString(any(FeesAndPayTaskData.class))).thenReturn("{\"feeAmount\":\"455.00\"}");
@@ -888,16 +894,13 @@ class PaymentServiceTest {
             verify(mapper).writeValueAsString(savedTaskData.capture());
             assertThat(savedTaskData.getValue().getFeeDetails().getFeeAmount()).isEqualByComparingTo("455.00");
             verify(feePaymentRepository).save(feePayment);
+            verify(entityManager).refresh(feePayment);
             verify(pcsCaseService, never()).retrieveClaimEntity(anyLong());
         }
 
         @Test
         void shouldLeaveAPaidServiceRequestUnchanged() {
-            FeePaymentEntity feePayment = FeePaymentEntity.builder()
-                .serviceRequestReference("SR-OLD")
-                .amount(new BigDecimal("404.00"))
-                .paymentStatus(PaymentStatus.PAID)
-                .build();
+            FeePaymentEntity feePayment = lockedFeePayment(PaymentStatus.PAID, "404.00");
             FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
 
             String reference = underTest.replaceUnpaidServiceRequest(feePayment, updated);
@@ -909,11 +912,7 @@ class PaymentServiceTest {
 
         @Test
         void shouldLeaveAStartedServiceRequestUnchanged() {
-            FeePaymentEntity feePayment = FeePaymentEntity.builder()
-                .serviceRequestReference("SR-OLD")
-                .amount(new BigDecimal("404.00"))
-                .paymentStatus(PaymentStatus.PAYMENT_STARTED)
-                .build();
+            FeePaymentEntity feePayment = lockedFeePayment(PaymentStatus.PAYMENT_STARTED, "404.00");
             FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
 
             String reference = underTest.replaceUnpaidServiceRequest(feePayment, updated);
@@ -923,6 +922,65 @@ class PaymentServiceTest {
             assertThat(feePayment.getAmount()).isEqualByComparingTo("404.00");
             verifyNoInteractions(paymentsClient);
             verify(feePaymentRepository, never()).save(any());
+        }
+
+        @Test
+        void shouldKeepTheReferenceWhenTheRefreshedRowHasStarted() {
+            FeePaymentEntity feePayment = lockedFeePayment(PaymentStatus.NOT_PAID, "404.00");
+            doAnswer(invocation -> {
+                invocation.getArgument(0, FeePaymentEntity.class).setPaymentStatus(PaymentStatus.PAYMENT_STARTED);
+                return null;
+            }).when(entityManager).refresh(feePayment);
+            FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
+
+            String reference = underTest.replaceUnpaidServiceRequest(feePayment, updated);
+
+            assertThat(reference).isEqualTo("SR-OLD");
+            verifyNoInteractions(paymentsClient);
+            verify(feePaymentRepository, never()).save(any());
+        }
+
+        @Test
+        void shouldKeepTheReferenceWhenTheAmountIsUnchanged() {
+            FeePaymentEntity feePayment = lockedFeePayment(PaymentStatus.NOT_PAID, "455.00");
+            FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
+
+            String reference = underTest.replaceUnpaidServiceRequest(feePayment, updated);
+
+            assertThat(reference).isEqualTo("SR-OLD");
+            verifyNoInteractions(paymentsClient);
+            verify(feePaymentRepository, never()).save(any());
+        }
+
+        @Test
+        void shouldKeepTheReferenceWhenTheNewServiceRequestCannotBeCreated() throws Exception {
+            ObjectMapper mapper = mock(ObjectMapper.class);
+            setPrivateField(underTest, "objectMapper", mapper);
+            FeePaymentEntity feePayment = lockedFeePayment(PaymentStatus.NOT_PAID, "404.00");
+            feePayment.setTaskData("{\"stored\":true}");
+            FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
+            paymentsClientDependencies(updated);
+            when(mapper.readValue(anyString(), eq(FeesAndPayTaskData.class)))
+                .thenReturn(createFeesAndPayTaskData(updated));
+            when(paymentsClient.createServiceRequest(any(), any(CreateServiceRequestDTO.class)))
+                .thenThrow(new RuntimeException("payments down"));
+
+            String reference = underTest.replaceUnpaidServiceRequest(feePayment, updated);
+
+            assertThat(reference).isEqualTo("SR-OLD");
+            assertThat(feePayment.getServiceRequestReference()).isEqualTo("SR-OLD");
+            verify(feePaymentRepository, never()).save(any());
+        }
+
+        private FeePaymentEntity lockedFeePayment(PaymentStatus status, String amount) {
+            FeePaymentEntity feePayment = FeePaymentEntity.builder()
+                .id(FEE_PAYMENT_ID)
+                .serviceRequestReference("SR-OLD")
+                .amount(new BigDecimal(amount))
+                .paymentStatus(status)
+                .build();
+            when(feePaymentRepository.findByIdForUpdate(FEE_PAYMENT_ID)).thenReturn(Optional.of(feePayment));
+            return feePayment;
         }
     }
 

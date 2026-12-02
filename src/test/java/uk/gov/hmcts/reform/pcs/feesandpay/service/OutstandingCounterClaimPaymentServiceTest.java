@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.DefendantAccessValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.CounterClaimFeeCalculator;
 import uk.gov.hmcts.reform.pcs.exception.FeePaymentNotFoundException;
+import uk.gov.hmcts.reform.pcs.feesandpay.exception.FeeNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.OutstandingCounterClaimPayment;
 
@@ -220,6 +221,34 @@ class OutstandingCounterClaimPaymentServiceTest {
 
         assertThat(result.getServiceRequestReference()).isEqualTo("SR-NEW");
         assertThat(result.getFeeAmount()).isEqualByComparingTo("455.00");
+    }
+
+    @Test
+    void shouldKeepTheStoredServiceRequestWhenTheFeeLookupFails() {
+        PcsCaseEntity caseEntity = PcsCaseEntity.builder().caseReference(CASE_REFERENCE).build();
+        PartyEntity defendant = PartyEntity.builder().id(PARTY_ID).idamId(IDAM_USER_ID).build();
+        CounterClaimEntity counterClaim = pendingCounterClaim(null);
+        counterClaim.setClaimType(CounterClaimType.SOMETHING_ELSE);
+        FeePaymentEntity feePayment = FeePaymentEntity.builder()
+            .serviceRequestReference(SERVICE_REQUEST_REFERENCE)
+            .amount(new BigDecimal("404.00"))
+            .build();
+
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(caseEntity);
+        when(defendantAccessValidator.validateAndGetDefendant(caseEntity, IDAM_USER_ID)).thenReturn(defendant);
+        when(counterClaimRepository.findFirstByPcsCaseCaseReferenceAndPartyIdAndStatusOrderByClaimSubmittedDateDesc(
+            CASE_REFERENCE, PARTY_ID, CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED
+        )).thenReturn(Optional.of(counterClaim));
+        when(feePaymentRepository.findByRelatedEntityId(COUNTER_CLAIM_ID)).thenReturn(Optional.of(feePayment));
+        when(counterClaimFeeCalculator.getFeeDetails(any(CounterClaim.class)))
+            .thenThrow(new FeeNotFoundException("fee register down"));
+
+        OutstandingCounterClaimPayment result =
+            underTest.getOutstandingForDefendant(CASE_REFERENCE, IDAM_USER_ID);
+
+        assertThat(result.getServiceRequestReference()).isEqualTo(SERVICE_REQUEST_REFERENCE);
+        assertThat(result.getFeeAmount()).isEqualByComparingTo("404.00");
+        verify(paymentService, never()).replaceUnpaidServiceRequest(any(), any());
     }
 
     @Test

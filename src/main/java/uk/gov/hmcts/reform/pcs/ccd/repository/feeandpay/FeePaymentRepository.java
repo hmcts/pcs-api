@@ -33,6 +33,15 @@ public interface FeePaymentRepository extends JpaRepository<FeePaymentEntity, In
     Optional<FeePaymentEntity> findByServiceRequestReferenceForUpdate(
         @Param("serviceRequestReference") String serviceRequestReference);
 
+    /**
+     * Locks the fee payment row. The caller refreshes it afterwards: this transaction may already
+     * hold a copy loaded before the lock, and that copy can miss a payment that has since started.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "15000"))
+    @Query("select f from FeePaymentEntity f where f.id = :id")
+    Optional<FeePaymentEntity> findByIdForUpdate(@Param("id") Integer id);
+
     @Query("select f.claim.pcsCase.caseReference from FeePaymentEntity f "
         + "where f.serviceRequestReference = :serviceRequestReference")
     Optional<Long> findCaseReference(@Param("serviceRequestReference") String serviceRequestReference);

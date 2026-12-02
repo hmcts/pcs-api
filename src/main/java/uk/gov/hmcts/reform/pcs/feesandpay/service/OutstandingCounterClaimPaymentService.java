@@ -82,7 +82,13 @@ public class OutstandingCounterClaimPaymentService {
         if (counterClaim.getClaimType() == null) {
             return;
         }
-        FeeDetails current = counterClaimFeeCalculator.getFeeDetails(toFeeLookupClaim(counterClaim));
+        FeeDetails current;
+        try {
+            current = counterClaimFeeCalculator.getFeeDetails(toFeeLookupClaim(counterClaim));
+        } catch (RuntimeException e) {
+            log.warn("Could not look up the current counterclaim fee. The stored service request will be used", e);
+            return;
+        }
         if (current.getFeeAmount() == null
             || feePayment.getAmount() == null
             || current.getFeeAmount().compareTo(feePayment.getAmount()) == 0) {

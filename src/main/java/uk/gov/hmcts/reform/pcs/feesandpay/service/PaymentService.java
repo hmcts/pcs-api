@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.feesandpay.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -42,6 +43,7 @@ import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.IdamTokenProvider;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -67,6 +69,7 @@ public class PaymentService {
     private final SystemEventExecutor systemEventExecutor;
     private final TransactionTemplate transactionTemplate;
     private final Clock utcClock;
+    private final EntityManager entityManager;
 
     @Value("${payments.api.callback-url}")
     private String callbackUrl;
@@ -82,7 +85,8 @@ public class PaymentService {
                           IdamAuthenticator idamAuthenticator,
                           SystemEventExecutor systemEventExecutor,
                           TransactionTemplate transactionTemplate,
-                          @Qualifier("utcClock") Clock utcClock) {
+                          @Qualifier("utcClock") Clock utcClock,
+                          EntityManager entityManager) {
         this.paymentsClient = paymentsClient;
         this.paymentRequestMapper = paymentRequestMapper;
         this.systemUpdateUserTokenProvider = systemUpdateUserTokenProvider;
@@ -95,6 +99,7 @@ public class PaymentService {
         this.systemEventExecutor = systemEventExecutor;
         this.transactionTemplate = transactionTemplate;
         this.utcClock = utcClock;
+        this.entityManager = entityManager;
     }
 
     /**
@@ -123,24 +128,41 @@ public class PaymentService {
 
     /**
      * Raises a new service request for an unpaid fee and points the existing row at it.
-     * A paid, partially paid, or already started row is left unchanged.
+     * A paid, partially paid, or already started row is left unchanged. When Payments cannot
+     * create the new request, the current reference is returned.
      */
     @Transactional
     public String replaceUnpaidServiceRequest(FeePaymentEntity feePayment, FeeDetails feeDetails) {
-        if (feePayment.getPaymentStatus() == PaymentStatus.PAID
-            || feePayment.getPaymentStatus() == PaymentStatus.PARTIALLY_PAID
-            || feePayment.getPaymentStatus() == PaymentStatus.PAYMENT_STARTED) {
-            return feePayment.getServiceRequestReference();
+        FeePaymentEntity current = feePaymentRepository.findByIdForUpdate(feePayment.getId())
+            .orElseThrow(() -> new FeePaymentNotFoundException(
+                "No fee payment entity found for " + feePayment.getServiceRequestReference()));
+        entityManager.refresh(current);
+        if (current.getPaymentStatus() == PaymentStatus.PAID
+            || current.getPaymentStatus() == PaymentStatus.PARTIALLY_PAID
+            || current.getPaymentStatus() == PaymentStatus.PAYMENT_STARTED
+            || sameAmount(current.getAmount(), feeDetails.getFeeAmount())) {
+            return current.getServiceRequestReference();
         }
-        FeesAndPayTaskData updated = readTaskData(feePayment.getTaskData()).toBuilder()
+        FeesAndPayTaskData updated = readTaskData(current.getTaskData()).toBuilder()
             .feeDetails(feeDetails)
             .build();
-        PaymentServiceResponse paymentServiceResponse = requestServiceRequest(updated);
-        feePayment.setServiceRequestReference(paymentServiceResponse.getServiceRequestReference());
-        feePayment.setAmount(feeDetails.getFeeAmount());
-        feePayment.setTaskData(writeAsString(updated));
-        feePaymentRepository.save(feePayment);
+        PaymentServiceResponse paymentServiceResponse;
+        try {
+            paymentServiceResponse = requestServiceRequest(updated);
+        } catch (RuntimeException e) {
+            log.warn("Could not raise a new service request for {}. The current one will be used",
+                     current.getServiceRequestReference(), e);
+            return current.getServiceRequestReference();
+        }
+        current.setServiceRequestReference(paymentServiceResponse.getServiceRequestReference());
+        current.setAmount(feeDetails.getFeeAmount());
+        current.setTaskData(writeAsString(updated));
+        feePaymentRepository.save(current);
         return paymentServiceResponse.getServiceRequestReference();
+    }
+
+    private static boolean sameAmount(BigDecimal stored, BigDecimal current) {
+        return stored != null && current != null && stored.compareTo(current) == 0;
     }
 
     private PaymentServiceResponse requestServiceRequest(FeesAndPayTaskData feesAndPayTaskData) {
