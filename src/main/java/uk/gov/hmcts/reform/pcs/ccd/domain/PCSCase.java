@@ -848,6 +848,17 @@ public class PCSCase {
     private String messageClosureNote;
 
     @CCD(searchable = false, access = {InternalTabAccess.class})
+    private String notificationsMarkdown;
+
+    @CCD(
+        label = "${notificationsMarkdown}",
+        typeOverride = Label,
+        searchable = false,
+        access = {InternalTabAccess.class}
+    )
+    private String notificationsMarkdownLabel;
+
+    @CCD(searchable = false, access = {InternalTabAccess.class})
     private String messagesMarkdown;
 
     @CCD(

@@ -169,6 +169,11 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field("messagesMarkdownLabel")
             .field("messagesMarkdown", NEVER_SHOW);
 
+        builder.tab("notifications", "Notifications")
+            .showCondition(ShowConditions.stateNotEquals(AWAITING_SUBMISSION_TO_HMCTS))
+            .field("notificationsMarkdownLabel")
+            .field("notificationsMarkdown", NEVER_SHOW);
+
         builder.tab("orders", "Orders")
             .showCondition(ShowConditions.featureFlagsEnabled(FeatureFlag.MAKE_ORDER))
             .field("orderListMarkdownLabel")
