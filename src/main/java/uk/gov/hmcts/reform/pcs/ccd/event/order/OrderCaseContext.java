@@ -14,7 +14,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
-import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
@@ -60,15 +59,18 @@ class OrderCaseContext {
             claim.map(c -> parties(c, PartyRole.CLAIMANT)).orElse(List.of()),
             claim.map(c -> parties(c, PartyRole.DEFENDANT)).orElse(List.of()),
             pcsCase.getCounterClaims().stream()
-                .map(CounterClaimEntity::getStatus).anyMatch(COUNTER_CLAIM_ISSUED::equals),
+                .filter(counterClaim -> counterClaim.getStatus() == COUNTER_CLAIM_ISSUED)
+                .map(counterClaim -> counterClaim.getParty().getId())
+                .distinct()
+                .toList(),
             pcsCase.getGenApps().stream()
                 .filter(orderTasks::canDecide)
                 .sorted(Comparator.comparing(GenAppEntity::getRank, Comparator.nullsLast(Comparator.naturalOrder())))
-                .map(genApp -> application(genApp, claim.orElse(null)))
+                .map(this::application)
                 .toList(),
             submittedDraftOrders.findByPartyPcsCaseIdOrderBySubmittedAtDescIdDesc(pcsCase.getId()).stream()
-                .map(draft -> new OrderStart.SubmittedDraft(draft.getId(),
-                    partyName(draft.getParty(), claim.orElse(null)), draft.getSubmittedAt(), draft.getWording()))
+                .map(draft -> new OrderStart.SubmittedDraft(draft.getId(), draft.getParty().getId(),
+                    partyService.getPartyName(draft.getParty()), draft.getSubmittedAt(), draft.getWording()))
                 .toList(),
             caseBundle(pcsCase),
             pcsCase.getHearings().stream()
@@ -105,7 +107,7 @@ class OrderCaseContext {
             .orElse(null);
     }
 
-    private OrderStart.Application application(GenAppEntity genApp, ClaimEntity claim) {
+    private OrderStart.Application application(GenAppEntity genApp) {
         return new OrderStart.Application(
             genApp.getId(),
             genApp.getType() == GenAppType.SUSPEND,
@@ -114,7 +116,8 @@ class OrderCaseContext {
             "GA" + genApp.getRank(),
             genApp.getType().getShortName(),
             genApp.getSomethingElseDetails(),
-            partyName(genApp.getParty(), claim),
+            genApp.getParty().getId(),
+            partyService.getPartyName(genApp.getParty()),
             // A paper application court staff entered is dated when the court received it, not when they entered it.
             genApp.getApplicationReceivedDate() != null
                 ? genApp.getApplicationReceivedDate() : genApp.getApplicationSubmittedDate().toLocalDate(),
@@ -126,18 +129,6 @@ class OrderCaseContext {
             genApp.getDraftOrderWording(),
             applicationDocuments(genApp)
         );
-    }
-
-    /** The party by name, with their role on the claim: "Jane Doe (Defendant 1)". */
-    private String partyName(PartyEntity party, ClaimEntity claim) {
-        String name = partyService.getPartyName(party);
-        return Optional.ofNullable(claim).stream()
-            .flatMap(c -> c.getClaimParties().stream())
-            .filter(claimParty -> claimParty.getParty().getId().equals(party.getId()))
-            .findFirst()
-            .map(claimParty -> "%s (%s %d)".formatted(name,
-                StringUtils.capitalize(claimParty.getRole().name().toLowerCase()), claimParty.getRank()))
-            .orElse(name);
     }
 
     /** The application form, then the documents filed with it; the form is also one of them, so each is once. */

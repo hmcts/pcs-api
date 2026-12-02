@@ -182,12 +182,13 @@ class IndividualDetailsFlagMapperTest {
         }
 
         @Test
-        void shouldExcludeSignLanguageInterpreter() {
+        void shouldExcludeSignLanguageInterpreterFromReasonableAdjustmentCodes() {
             IndividualDetails result = underTest.map(List.of(
-                flag("RA0042", "Sign Language Interpreter", "Active", null, true)
+                languageFlag("RA0042", "Sign Language Interpreter", "sign-sse", "Sign Supported English (SSE)", null)
             ));
 
             assertThat(result.getReasonableAdjustments()).isNull();
+            assertThat(result.getInterpreterLanguage()).isEqualTo("sign-sse");
         }
     }
 
@@ -242,6 +243,17 @@ class IndividualDetailsFlagMapperTest {
         }
 
         @Test
+        void shouldNotListSignLanguageInterpreterChosenFromListWithoutComment() {
+            IndividualDetails result = underTest.map(List.of(
+                languageFlag("RA0042", "Sign Language Interpreter", "sign-sse",
+                    "Sign Supported English (SSE)", null)
+            ));
+
+            assertThat(result.getInterpreterLanguage()).isEqualTo("sign-sse");
+            assertThat(result.getOtherReasonableAdjustmentDetails()).isNull();
+        }
+
+        @Test
         void shouldListInterpreterChosenFromListWithComment() {
             IndividualDetails result = underTest.map(List.of(
                 languageFlag("PF0015", "Language Interpreter", "kor", "Korean", "interpreter comment")
@@ -272,7 +284,7 @@ class IndividualDetailsFlagMapperTest {
         }
 
         @Test
-        void shouldListSignLanguageInterpreterUnderPartyFlagsSortedByCode() {
+        void shouldListSignLanguageInterpreterUnderReasonableAdjustmentsWhenTypedIn() {
             IndividualDetails result = underTest.map(List.of(
                 languageFlag("RA0042", "Sign Language Interpreter", null, "Makaton", null),
                 flag("PF0019", "Detained individual", "Active", null, false),
@@ -280,8 +292,35 @@ class IndividualDetailsFlagMapperTest {
             ));
 
             assertThat(result.getOtherReasonableAdjustmentDetails()).isEqualTo(
-                "Reasonable Adjustments: Step free / wheelchair access (Comment: adjustment comment).\n"
-                    + "Party Flags: Detained individual, Sign Language Interpreter (Language entered: Makaton).");
+                "Reasonable Adjustments: Step free / wheelchair access (Comment: adjustment comment),"
+                    + " Sign Language Interpreter (Language entered: Makaton).\n"
+                    + "Party Flags: Detained individual.");
+        }
+
+        @Test
+        void shouldListSignLanguageInterpreterUnderReasonableAdjustmentsWhenCommented() {
+            IndividualDetails result = underTest.map(List.of(
+                languageFlag("RA0042", "Sign Language Interpreter", "sign-sse",
+                    "Sign Supported English (SSE)", "interpreter comment")
+            ));
+
+            assertThat(result.getInterpreterLanguage()).isNull();
+            assertThat(result.getOtherReasonableAdjustmentDetails()).isEqualTo(
+                "Reasonable Adjustments: Sign Language Interpreter"
+                    + " (Language selected: Sign Supported English (SSE), Comment: interpreter comment).");
+        }
+
+        @Test
+        void shouldKeepUnusedSignLanguageInterpreterInOtherDetailsWhenSpokenIsChosen() {
+            IndividualDetails result = underTest.map(List.of(
+                languageFlag("PF0015", "Language Interpreter", "kor", "Korean", null),
+                languageFlag("RA0042", "Sign Language Interpreter", "sign-sse",
+                    "Sign Supported English (SSE)", null)
+            ));
+
+            assertThat(result.getInterpreterLanguage()).isEqualTo("kor");
+            assertThat(result.getOtherReasonableAdjustmentDetails()).isEqualTo(
+                "Reasonable Adjustments: Sign Language Interpreter (Language selected: Sign Supported English (SSE)).");
         }
 
         @Test
