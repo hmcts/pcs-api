@@ -16,11 +16,16 @@ import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class FeeService {
+
+    private static final Duration CACHE_MAX_AGE = Duration.ofHours(25);
 
     private final PCSFeesClient pcsFeesClient;
     private final FeeRegisterCacheRepository feeRegisterCacheRepository;
@@ -29,7 +34,8 @@ public class FeeService {
 
     /**
      * Retrieves fee information from the local fee cache when release 1.4 is enabled, falling back to the Fees
-     * Register when the cache has no row. With the flag off, and for ranged counterclaim fees, the fee is always
+     * Register when the cache has no row or the row is older than 25 hours. With the flag off, and for ranged
+     * counterclaim fees, the fee is always
      * read from the Fees Register and is not cached. The key must exist in {@link FeesConfiguration}; otherwise a
      * {@link FeeNotFoundException} is thrown.
      *
@@ -47,13 +53,24 @@ public class FeeService {
             return FeeDetails.fromFeeLookupResponse(lookupLive(feeType, amountOrVolume));
         }
         return feeRegisterCacheRepository.findByFeeType(feeType.getCode())
+            .filter(this::isFresh)
             .map(this::toFeeDetails)
             .orElseGet(() -> lookupAndCache(feeType, amountOrVolume));
     }
 
+    private boolean isFresh(FeeRegisterCacheEntity row) {
+        LocalDateTime lastRefreshed = row.getLastRefreshed();
+        return lastRefreshed != null
+            && lastRefreshed.isAfter(LocalDateTime.now(ZoneOffset.UTC).minus(CACHE_MAX_AGE));
+    }
+
     private FeeDetails lookupAndCache(FeeType feeType, BigDecimal amountOrVolume) {
         FeeLookupResponseDto lookedUp = lookupLive(feeType, amountOrVolume);
-        feeRegisterCacheRefreshService.saveLookup(feeType, lookedUp);
+        try {
+            feeRegisterCacheRefreshService.saveLookup(feeType, lookedUp);
+        } catch (RuntimeException e) {
+            log.warn("Fee cache write failed for {}", feeType, e);
+        }
         return FeeDetails.fromFeeLookupResponse(lookedUp);
     }
 

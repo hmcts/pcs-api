@@ -3,6 +3,8 @@ package uk.gov.hmcts.reform.pcs.feesandpay.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.reform.fees.client.model.FeeLookupResponseDto;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeeRegisterCacheEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.feeandpay.FeeRegisterCacheRepository;
@@ -39,6 +41,7 @@ public class FeeRegisterCacheRefreshService {
         saveLookup(feeType, pcsFeesClient.lookupFee(feeType));
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void saveLookup(FeeType feeType, FeeLookupResponseDto lookedUp) {
         FeeRegisterCacheEntity row = feeRegisterCacheRepository.findByFeeType(feeType.getCode())
             .orElseGet(() -> FeeRegisterCacheEntity.builder()
