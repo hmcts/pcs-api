@@ -35,7 +35,7 @@ public class HearingView {
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         List<HearingEntity> hearings = pcsCaseEntity.getHearings();
         setHearingFields(pcsCase, hearings);
-        pcsCase.setHearingListMarkdown(pcsCase.makeOrderEnabled() ? renderHearingList(hearings) : null);
+        pcsCase.setHearingListMarkdown(pcsCase.caseManagementR2Enabled() ? renderHearingList(hearings) : null);
     }
 
     private String renderHearingList(List<HearingEntity> hearings) {

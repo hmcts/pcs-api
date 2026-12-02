@@ -19,7 +19,7 @@ import uk.gov.hmcts.reform.pcs.exception.HearingNotFoundException;
 import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 
 @Component
 @AllArgsConstructor
@@ -39,8 +39,9 @@ public class ManageHearingPage implements CcdPageConfiguration, CcdPage {
             .label("manageHearingSeparator", "---")
             .mandatory(PCSCase::getManageHearingOption)
             .readonly(PCSCase::getFeatureFlags, NEVER_SHOW, true)
-            .mandatory(PCSCase::getHearingSelection, ShowConditions.and(ShowConditions.featureFlagsEnabled(MAKE_ORDER),
-                "(manageHearingOption=\"EDIT\" OR manageHearingOption=\"CANCEL\")"), true)
+            .mandatory(PCSCase::getHearingSelection,
+                ShowConditions.and(ShowConditions.featureFlagsEnabled(CASE_MANAGEMENT_R2),
+                    "(manageHearingOption=\"EDIT\" OR manageHearingOption=\"CANCEL\")"), true)
             .readonly(PCSCase::getHearingSummaryLocation, NEVER_SHOW, true)
             .readonly(PCSCase::getSelectedHearingId, NEVER_SHOW, true)
             .readonly(PCSCase::getMhDraftPartyList, NEVER_SHOW, true)
@@ -84,13 +85,14 @@ public class ManageHearingPage implements CcdPageConfiguration, CcdPage {
                 String previousId = caseData.getSelectedHearingId();
                 caseData.setSelectedHearingId(selected.getId().toString());
                 hearingService.initialiseEditableHearing(details.getId(), caseData, previousId);
-                if (caseData.makeOrderEnabled() && caseData.getManageHearingOption() == ManageHearingOption.CANCEL) {
+                if (caseData.caseManagementR2Enabled()
+                        && caseData.getManageHearingOption() == ManageHearingOption.CANCEL) {
                     caseData.getHearing().setCancellationReasonSelection(
                         hearingService.buildCancellationReasonSelection());
                 }
                 caseData.getHearing().setHearingSummaryMarkdown(
                     hearingSummaryRenderer.renderMarkdown(selected, caseData.getHearingSummaryLocation(),
-                        caseData.makeOrderEnabled()));
+                        caseData.caseManagementR2Enabled()));
             } catch (HearingNotFoundException e) {
                 return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
                     .data(caseData).errors(List.of(e.getMessage())).build();

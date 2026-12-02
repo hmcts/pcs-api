@@ -176,7 +176,7 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
 
         builder.tab("caseHearings", "Case hearings")
             .showCondition(ShowConditions.and(ShowConditions.stateNotEquals(AWAITING_SUBMISSION_TO_HMCTS),
-                ShowConditions.featureFlagsEnabled(FeatureFlag.MAKE_ORDER)))
+                ShowConditions.featureFlagsEnabled(FeatureFlag.CASE_MANAGEMENT_R2)))
             .field("hearingListMarkdownLabel")
             .field("hearingListMarkdown", NEVER_SHOW);
 

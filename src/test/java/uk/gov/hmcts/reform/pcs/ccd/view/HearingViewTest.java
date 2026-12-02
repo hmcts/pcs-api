@@ -76,7 +76,7 @@ public class HearingViewTest {
     @Test
     void shouldShowExistingHearingsInDateOrderWithTheirStatus() {
         PCSCase pcsCase = PCSCase.builder()
-            .featureFlags(FeatureFlags.builder().makeOrderEnabled(VerticalYesNo.YES).build())
+            .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
             .build();
         HearingEntity past = HearingEntity.builder()
             .type(HearingType.OTHER)
@@ -107,14 +107,14 @@ public class HearingViewTest {
     @Test
     void shouldShowAnEmptyStateWithTheReleaseFlagOnAndClearItWhenOff() {
         PCSCase pcsCase = PCSCase.builder()
-            .featureFlags(FeatureFlags.builder().makeOrderEnabled(VerticalYesNo.YES).build())
+            .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
             .build();
         PcsCaseEntity caseWithoutHearings = PcsCaseEntity.builder().build();
 
         hearingView.setCaseFields(pcsCase, caseWithoutHearings);
         assertThat(pcsCase.getHearingListMarkdown()).isEqualTo("There are no hearings recorded on this case.");
 
-        pcsCase.getFeatureFlags().setMakeOrderEnabled(VerticalYesNo.NO);
+        pcsCase.getFeatureFlags().setCaseManagementR2Enabled(VerticalYesNo.NO);
         hearingView.setCaseFields(pcsCase, caseWithoutHearings);
         assertThat(pcsCase.getHearingListMarkdown()).isNull();
     }

@@ -76,7 +76,7 @@ public class HearingService {
     public HearingEntity updateHearing(long caseReference, PCSCase pcsCase) {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         HearingEntity hearingEntity = requireAvailableHearing(pcsCaseEntity, pcsCase.getSelectedHearingId(),
-            pcsCase.makeOrderEnabled());
+            pcsCase.caseManagementR2Enabled());
 
         populateHearingEntity(hearingEntity, pcsCase);
         // Edits before the notice is generated keep the same notice number and later edits get the next number
@@ -106,9 +106,9 @@ public class HearingService {
             // A cancellation opened with the previous definition carries only the hearing's ID.
             hearingId = pcsCase.getHearing().getHearingId().toString();
         }
-        HearingEntity hearingEntity = requireAvailableHearing(entity, hearingId, pcsCase.makeOrderEnabled());
+        HearingEntity hearingEntity = requireAvailableHearing(entity, hearingId, pcsCase.caseManagementR2Enabled());
         Hearing form = pcsCase.getHearing();
-        if (pcsCase.makeOrderEnabled()) {
+        if (pcsCase.caseManagementR2Enabled()) {
             hearingEntity.setCaseManagementCancellationReasonKey(requireCancellationReason(form).getCode());
         } else {
             hearingEntity.setCancellationReason(form.getCancellationReason());
@@ -157,7 +157,7 @@ public class HearingService {
 
     public HearingEntity resolveHearingSelection(long caseReference, PCSCase form) {
         PcsCaseEntity pcsCase = pcsCaseService.loadCase(caseReference);
-        if (!form.makeOrderEnabled()) {
+        if (!form.caseManagementR2Enabled()) {
             return findEditableHearing(pcsCase).orElseThrow(HearingService::unavailableHearing);
         }
         String selectedId = form.getHearingSelection() == null ? null : form.getHearingSelection().getValueCode();

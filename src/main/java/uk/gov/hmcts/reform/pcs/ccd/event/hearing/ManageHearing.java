@@ -91,7 +91,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
 
         pcsCase.setSelectedHearingId(null);
         boolean hasHearing;
-        if (pcsCase.makeOrderEnabled()) {
+        if (pcsCase.caseManagementR2Enabled()) {
             var selection = hearingService.buildHearingSelection(pcsCaseEntity);
             pcsCase.setHearingSelection(selection);
             hasHearing = !selection.getListItems().isEmpty();

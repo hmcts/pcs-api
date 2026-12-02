@@ -140,7 +140,7 @@ public class ManageHearingTest extends BaseEventTest {
             // Given
             PCSCase pcsCase = PCSCase.builder()
                 .caseManagementLocation(caseLocation)
-                .featureFlags(FeatureFlags.builder().makeOrderEnabled(VerticalYesNo.YES).build())
+                .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
                 .hearing(new Hearing())
                 .build();
 

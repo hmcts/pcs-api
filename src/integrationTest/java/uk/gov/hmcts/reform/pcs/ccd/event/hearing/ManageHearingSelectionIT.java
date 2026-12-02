@@ -82,7 +82,7 @@ class ManageHearingSelectionIT extends AbstractPostgresContainerIT {
 
     @Test
     void flagOffEditsAndCancelsTheNextHearingWithoutAPicker() {
-        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.MAKE_ORDER);
+        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.CASE_MANAGEMENT_R2);
         form = events.start(reference, "manageHearing").as(staff).startExpectingSuccess().caseData();
         assertThat(form.getHearingSelection()).isNull();
         form.setManageHearingOption(ManageHearingOption.EDIT);
@@ -107,7 +107,7 @@ class ManageHearingSelectionIT extends AbstractPostgresContainerIT {
 
     @Test
     void flagOffSubmissionChangesTheHearingStaffWereShownEvenIfTheNextHearingChanges() {
-        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.MAKE_ORDER);
+        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.CASE_MANAGEMENT_R2);
         form = events.start(reference, "manageHearing").as(staff).startExpectingSuccess().caseData();
         form.setManageHearingOption(ManageHearingOption.EDIT);
         assertThat(continuePage().getErrors()).isNullOrEmpty();
@@ -125,7 +125,7 @@ class ManageHearingSelectionIT extends AbstractPostgresContainerIT {
     @Test
     void disablingTheFlagAfterSelectionChangesOnlyTheChosenHearing() {
         select(later, ManageHearingOption.EDIT);
-        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.MAKE_ORDER);
+        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.CASE_MANAGEMENT_R2);
         form.getHearing().setNotes("Chosen before the flag was disabled");
         events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
 
@@ -135,7 +135,7 @@ class ManageHearingSelectionIT extends AbstractPostgresContainerIT {
 
     @Test
     void cancellationOpenedWithThePreviousDefinitionCancelsOnlyAHearingOnTheCase() {
-        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.MAKE_ORDER);
+        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.CASE_MANAGEMENT_R2);
         form = events.start(reference, "manageHearing").as(staff).startExpectingSuccess().caseData();
         int foreign = cases.hearing(cases.issue(), LocalDateTime.of(2030, 1, 1, 10, 0), false);
         form.setManageHearingOption(ManageHearingOption.CANCEL);

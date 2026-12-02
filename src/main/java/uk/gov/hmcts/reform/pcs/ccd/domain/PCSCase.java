@@ -1267,6 +1267,10 @@ public class PCSCase {
     @CCD(searchable = false)
     private YesOrNo hasUnsubmittedEnforcementData;
 
+    public boolean caseManagementR2Enabled() {
+        return featureFlags != null && featureFlags.getCaseManagementR2Enabled() == VerticalYesNo.YES;
+    }
+
     public boolean makeOrderEnabled() {
         return featureFlags != null && featureFlags.getMakeOrderEnabled() == VerticalYesNo.YES;
     }
