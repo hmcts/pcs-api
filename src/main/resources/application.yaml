@@ -323,6 +323,10 @@ access-code:
 
 bulk-print:
   schedule: ${BULK_PRINT_SCHEDULE:DAILY|02:00}
+  worker:
+    # Whether this instance runs the bulk print sweep. On everywhere by default; where the pcs-bundle-worker
+    # release runs (cnp-flux-config), the API release turns it off so packs are built on the worker.
+    enabled: ${BULK_PRINT_WORKER_ENABLED:true}
   # Claim packs for claims where the claimant said a gen app would follow are held for this long after issue.
   claim-pack-gen-app-expected-hold: ${CLAIM_PACK_GEN_APP_EXPECTED_HOLD:24h}
   blank-forms:
@@ -488,8 +492,9 @@ ccd:
         enabled: ${CASE_BUNDLE_WORKER_ENABLED:false}
         max-concurrent-renders: ${CASE_BUNDLE_WORKER_MAX_CONCURRENT_RENDERS:2}
     docmosis:
-      # Office documents (Word, Excel, ...) are converted through the shared Docmosis service; with
-      # no endpoint configured, such a document gets a page in the bundle saying it is not included.
+      # Bulk print and the case bundle convert office documents (Word, Excel, ...) through the shared
+      # Docmosis service. With no endpoint configured, a bulk print pack holding one fails with
+      # MERGE_FAILED, and the case bundle gets a page saying it is not included.
       convert-endpoint: ${DOCMOSIS_CONVERT_ENDPOINT:}
       access-key: ${DOCMOSIS_ACCESS_KEY:}
 
