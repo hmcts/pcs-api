@@ -17,7 +17,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementT
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.EnumSet;
 import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS;
@@ -30,8 +29,6 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementStat
 @AllArgsConstructor
 public class EnforcementOrderService {
 
-    private static final Set<EnforcementState> DISCARDED_STATES = EnumSet.of(DRAFT_DISCARDED, REQUESTED_FOR_DELETION);
-
     private final EnforcementOrderRepository enforcementOrderRepository;
     private final PcsCaseService pcsCaseService;
     private final DraftCaseDataService draftCaseDataService;
@@ -42,12 +39,14 @@ public class EnforcementOrderService {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         Set<EnforcementOrderEntity> enforcementOrders = pcsCaseEntity.getEnforcementOrders();
         if (!CollectionUtils.isEmpty(enforcementOrders)) {
-            if (enforcementOrders.stream().anyMatch(order -> order.getState() == AWAITING_SUBMISSION_TO_HMCTS)) {
+            if (enforcementOrders.stream().anyMatch(order ->
+                    order.getState() == AWAITING_SUBMISSION_TO_HMCTS)) {
                 return;
             }
 
             EnforcementOrderEntity discardedOrder = enforcementOrders.stream()
-                    .filter(order -> order.getState() == DRAFT_DISCARDED)
+                    .filter(order -> order.getState() == DRAFT_DISCARDED
+                                    && order.getState() != REQUESTED_FOR_DELETION)
                     .findFirst()
                     .orElse(null);
             if (discardedOrder != null) {
@@ -75,7 +74,8 @@ public class EnforcementOrderService {
 
         return enforcementEntitySet
                 .stream()
-                .filter(entity -> !DISCARDED_STATES.contains(entity.getState()))
+                .filter(entity -> entity.getState() != DRAFT_DISCARDED
+                                && entity.getState() != REQUESTED_FOR_DELETION)
                 .map(EnforcementOrderEntity::getEnforcementOrder)
                 .filter(order ->
                         order.getChooseEnforcementType().getValue().getCode().equals(enforcementType.name()))
