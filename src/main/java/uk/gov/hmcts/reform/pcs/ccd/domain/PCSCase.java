@@ -37,8 +37,10 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DraftOrderAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DraftUploadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ExternalCaseFlagAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.GlobalSearchAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.HearingTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalCaseFlagAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalTabAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.StaffTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyVisibleTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PaymentHistoryTabAccess;
@@ -424,6 +426,17 @@ public class PCSCase {
     )
     private String orderListMarkdownLabel;
 
+    @CCD(searchable = false, access = {HearingTabAccess.class})
+    private String hearingListMarkdown;
+
+    @CCD(
+        label = "${hearingListMarkdown}",
+        typeOverride = Label,
+        searchable = false,
+        access = {HearingTabAccess.class}
+    )
+    private String hearingListMarkdownLabel;
+
     @JsonUnwrapped(prefix = "rentArrears_")
     @CCD
     private RentArrearsSection rentArrears;
@@ -718,6 +731,9 @@ public class PCSCase {
     private String formattedDefendantNames;
     private String formattedPropertyAddress;
 
+    @CCD(searchable = false)
+    private YesOrNo hasUnknownDefendants;
+
     @CCD(access = {ClaimantAccess.class, DefendantAccess.class})
     private List<ListValue<ClaimGroundSummary>> claimGroundSummaries;
 
@@ -831,6 +847,17 @@ public class PCSCase {
     @CCD(label = "Note for closing the message", hint = "You can enter up to 250 characters",
         searchable = false, typeOverride = TextArea)
     private String messageClosureNote;
+
+    @CCD(searchable = false, access = {StaffTabAccess.class})
+    private String notificationsMarkdown;
+
+    @CCD(
+        label = "${notificationsMarkdown}",
+        typeOverride = Label,
+        searchable = false,
+        access = {StaffTabAccess.class}
+    )
+    private String notificationsMarkdownLabel;
 
     @CCD(searchable = false, access = {InternalTabAccess.class})
     private String messagesMarkdown;
@@ -1199,8 +1226,16 @@ public class PCSCase {
     @CCD(searchable = false)
     private String selectedHearingId;
 
+    @CCD(label = "Which hearing do you want to manage?", searchable = false,
+        typeOverride = FieldType.DynamicList)
+    private DynamicStringList hearingSelection;
+
     @CCD(searchable = false)
     private String hearingLocation;
+
+    // CCD assigns each event field to one page, so the selection page retains its own copy.
+    @CCD(searchable = false)
+    private String hearingSummaryLocation;
 
     @CCD(
         label = "Which defendant submitted this response?",
@@ -1244,4 +1279,11 @@ public class PCSCase {
     @CCD(searchable = false)
     private YesOrNo hasUnsubmittedEnforcementData;
 
+    public boolean caseManagementR2Enabled() {
+        return featureFlags != null && featureFlags.getCaseManagementR2Enabled() == VerticalYesNo.YES;
+    }
+
+    public boolean makeOrderEnabled() {
+        return featureFlags != null && featureFlags.getMakeOrderEnabled() == VerticalYesNo.YES;
+    }
 }
