@@ -11,12 +11,18 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
+import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.util.Objects;
 import java.util.Optional;
 
+import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenCreatePossessionClaim.SERVICE_NOT_AVAILABLE;
+import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim.CASE_ACCESS_DENIED;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.citizenMakePossessionClaim;
 
 @Service
@@ -27,9 +33,25 @@ public class CitizenPossessionClaimCaseService {
 
     private final CitizenPropertyCheckService citizenPropertyCheckService;
     private final PcsCaseRepository pcsCaseRepository;
+    private final PcsCaseService pcsCaseService;
     private final AddressMapper addressMapper;
     private final DraftCaseDataService draftCaseDataService;
     private final SecurityContextService securityContextService;
+    private final FeatureToggleService featureToggleService;
+
+    /**
+     * The outcome of {@link #accessAsClaimCreator}: the case, or the error code that refuses the event.
+     */
+    public record ClaimCreatorAccess(PcsCaseEntity pcsCase, String error) {
+
+        public static ClaimCreatorAccess refused(String error) {
+            return new ClaimCreatorAccess(null, error);
+        }
+
+        public boolean isRefused() {
+            return error != null;
+        }
+    }
 
     /**
      * Refuses an address without a postcode, then checks the postcode with
@@ -72,6 +94,15 @@ public class CitizenPossessionClaimCaseService {
         draftCaseDataService.patchUnsubmittedEventData(caseReference, draft, citizenMakePossessionClaim);
     }
 
+    /**
+     * The claim with the case's legislative country as its eligibility country, which decides the questions that
+     * apply. Only the case's country counts, whatever a saved draft says.
+     */
+    public static CitizenPossessionClaim withCaseCountry(CitizenPossessionClaim claim, PcsCaseEntity pcsCaseEntity) {
+        claim.setEligibility(withCountry(claim.getEligibility(), pcsCaseEntity.getLegislativeCountry()));
+        return claim;
+    }
+
     private static CitizenClaimEligibility withCountry(CitizenClaimEligibility eligibility,
                                                        LegislativeCountry legislativeCountry) {
         return Optional.ofNullable(eligibility)
@@ -79,6 +110,60 @@ public class CitizenPossessionClaimCaseService {
             .orElseGet(CitizenClaimEligibility::builder)
             .legislativeCountry(legislativeCountry)
             .build();
+    }
+
+    /**
+     * The case a citizen claim event acts on, or the error to refuse it with: the journey is switched off, or the
+     * current user did not create the claim.
+     */
+    public ClaimCreatorAccess accessAsClaimCreator(long caseReference) {
+        if (!featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)) {
+            return ClaimCreatorAccess.refused(SERVICE_NOT_AVAILABLE);
+        }
+        PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
+        if (!isCurrentUserClaimCreator(pcsCaseEntity)) {
+            return ClaimCreatorAccess.refused(CASE_ACCESS_DENIED);
+        }
+        return new ClaimCreatorAccess(pcsCaseEntity, null);
+    }
+
+    public boolean isCurrentUserClaimCreator(PcsCaseEntity pcsCaseEntity) {
+        String currentUserId = securityContextService.getCurrentUserId();
+        if (currentUserId == null) {
+            return false;
+        }
+        return pcsCaseEntity.getParties().stream()
+            .filter(PartyEntity::isClaimCreator)
+            .map(PartyEntity::getIdamId)
+            .filter(Objects::nonNull)
+            .anyMatch(currentUserId::equals);
+    }
+
+    /**
+     * The saved draft, with the property address and country the case was created with, creating an empty
+     * draft first if there is none so that the first save has something to replace.
+     */
+    public CitizenPossessionClaim loadOrInitialiseDraft(PcsCaseEntity pcsCaseEntity) {
+        long caseReference = pcsCaseEntity.getCaseReference();
+        CitizenPossessionClaim draft = loadDraft(caseReference).orElseGet(() -> {
+            draftCaseDataService.patchUnsubmittedEventData(
+                caseReference,
+                PCSCase.builder().citizenPossessionClaim(CitizenPossessionClaim.builder().build()).build(),
+                citizenMakePossessionClaim);
+            return loadDraft(caseReference).orElseGet(() -> CitizenPossessionClaim.builder().build());
+        });
+        draft.setPropertyAddress(caseAddress(pcsCaseEntity));
+        return withCaseCountry(draft, pcsCaseEntity);
+    }
+
+    public Optional<CitizenPossessionClaim> loadDraft(long caseReference) {
+        return draftCaseDataService.getUnsubmittedCaseData(caseReference, citizenMakePossessionClaim)
+            .map(PCSCase::getCitizenPossessionClaim);
+    }
+
+    public AddressUK caseAddress(PcsCaseEntity pcsCaseEntity) {
+        return pcsCaseEntity.getPropertyAddress() != null
+            ? addressMapper.toAddressUK(pcsCaseEntity.getPropertyAddress()) : null;
     }
 
 }
