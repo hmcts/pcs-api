@@ -16,8 +16,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.riskassessment.RiskAssessmentRow;
+import uk.gov.hmcts.reform.pcs.ccd.entity.BailiffNoteEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.renderer.model.BailiffNote;
 import uk.gov.hmcts.reform.pcs.ccd.renderer.tabs.RiskAssessmentRenderer;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
@@ -27,6 +29,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -61,7 +64,10 @@ public class RiskAssessmentView {
     private void setRiskAssessment(PCSCase pcsCase, EnforcementOrderEntity application, boolean claimantView) {
         Instant submittedDate = application.getStatementOfTruth().getCompletedDate().toInstant(ZoneOffset.UTC);
         List<RiskAssessmentRow> rows = buildRows(application.getEnforcementOrder());
-        pcsCase.setRiskAssessmentMarkdown(renderer.render(submittedDate, rows, claimantView));
+
+        List<BailiffNote> bailiffNotes = getBailiffNotes(application, claimantView);
+
+        pcsCase.setRiskAssessmentMarkdown(renderer.render(submittedDate, rows, bailiffNotes, claimantView));
     }
 
     private boolean hasReadAccess(HasAccessControl access, Collection<String> roles) {
@@ -172,5 +178,23 @@ public class RiskAssessmentView {
 
     private List<String> details(String value) {
         return value == null || value.isBlank() ? List.of() : List.of(value);
+    }
+
+    private List<BailiffNote> getBailiffNotes(EnforcementOrderEntity application, boolean claimantView) {
+        if (claimantView) {
+            // Save a further fetch as claimants don't get to see the bailiff notes
+            return List.of();
+        }
+
+        return application.getBailiffNotes().stream()
+            .sorted(Comparator.comparing(BailiffNoteEntity::getCreatedOn).reversed())
+            .map(bailiffNoteEntity -> {
+                return new BailiffNote(
+                    bailiffNoteEntity.getNote(),
+                    bailiffNoteEntity.getCreatedOn(),
+                    bailiffNoteEntity.getUser().getName()
+                );
+            })
+            .toList();
     }
 }

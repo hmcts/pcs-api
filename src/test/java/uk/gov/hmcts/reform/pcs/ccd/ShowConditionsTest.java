@@ -8,6 +8,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -15,31 +16,21 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ASSESS_RISK_LEVEL;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RECORD_WARRANT_RETURN;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1B;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_4;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1B;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.WALES_MAKE_A_CLAIM;
 
 class ShowConditionsTest {
 
-    private static final Map<FeatureFlag, String> CCD_FIELDS_BY_FLAG = Map.of(
-        RELEASE_1_DOT_2, "featureFlags.release1dot2Enabled",
-        RELEASE_1_DOT_3, "featureFlags.release1dot3Enabled",
-        RELEASE_1B, "featureFlags.release1bEnabled",
-        RELEASE_1_DOT_4, "featureFlags.release1dot4Enabled",
-        CASEWORKER_EVENTS, "featureFlags.caseWorkerEventsEnabled",
-        WALES_MAKE_A_CLAIM, "featureFlags.walesMakeAClaimEnabled",
-        CUI_RESPOND_TO_CLAIM_LR, "featureFlags.cuiRespondToClaimLrEnabled",
-        MAKE_ORDER, "featureFlags.makeOrderEnabled",
-        ENFORCEMENT, "featureFlags.enforcementEnabled",
-        RECORD_WARRANT_RETURN, "featureFlags.recordWarrantReturnEnabled"
-    );
+    private static final Map<FeatureFlag, String> CCD_FIELDS_BY_FLAG = getFeatureFlagFieldMap();
 
     @Test
     void shouldCreateShowConditionForStateEquals() {
@@ -161,6 +152,22 @@ class ShowConditionsTest {
         RED,
         GREEN,
         BLUE
+    }
+
+    private static Map<FeatureFlag, String> getFeatureFlagFieldMap() {
+        Map<FeatureFlag, String> flagToFieldMap = new HashMap<>();
+        flagToFieldMap.put(RELEASE_1_DOT_2, "featureFlags.release1dot2Enabled");
+        flagToFieldMap.put(RELEASE_1_DOT_3, "featureFlags.release1dot3Enabled");
+        flagToFieldMap.put(RELEASE_1B, "featureFlags.release1bEnabled");
+        flagToFieldMap.put(RELEASE_1_DOT_4, "featureFlags.release1dot4Enabled");
+        flagToFieldMap.put(CASEWORKER_EVENTS, "featureFlags.caseWorkerEventsEnabled");
+        flagToFieldMap.put(WALES_MAKE_A_CLAIM, "featureFlags.walesMakeAClaimEnabled");
+        flagToFieldMap.put(CUI_RESPOND_TO_CLAIM_LR, "featureFlags.cuiRespondToClaimLrEnabled");
+        flagToFieldMap.put(MAKE_ORDER, "featureFlags.makeOrderEnabled");
+        flagToFieldMap.put(ENFORCEMENT, "featureFlags.enforcementEnabled");
+        flagToFieldMap.put(RECORD_WARRANT_RETURN, "featureFlags.recordWarrantReturnEnabled");
+        flagToFieldMap.put(ASSESS_RISK_LEVEL, "featureFlags.assessRiskLevelEnabled");
+        return flagToFieldMap;
     }
 
 }

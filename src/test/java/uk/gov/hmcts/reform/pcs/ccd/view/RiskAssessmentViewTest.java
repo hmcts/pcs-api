@@ -89,12 +89,12 @@ class RiskAssessmentViewTest {
         stubApplication(application);
         stubInternalUser();
         Instant submittedAt = Instant.parse("2026-06-09T23:30:00Z");
-        when(renderer.render(submittedAt, List.of(), false)).thenReturn("Rendered assessment");
+        when(renderer.render(submittedAt, List.of(), List.of(), false)).thenReturn("Rendered assessment");
 
         view.setCaseFields(pcsCase, entity);
 
         assertThat(pcsCase.getRiskAssessmentMarkdown()).isEqualTo("Rendered assessment");
-        verify(renderer).render(submittedAt, List.of(), false);
+        verify(renderer).render(submittedAt, List.of(), List.of(), false);
         verifyNoMoreInteractions(renderer);
     }
 
@@ -104,12 +104,12 @@ class RiskAssessmentViewTest {
         stubApplication(application(WarrantDetails.builder().build(), null));
         when(userRoleService.getCurrentUserCaseRoles(CASE_REFERENCE))
             .thenReturn(new UserRoles("claimant", List.of(role.getRole())));
-        when(renderer.render(SUBMITTED_AT, List.of(), true)).thenReturn("Claimant assessment");
+        when(renderer.render(SUBMITTED_AT, List.of(), List.of(), true)).thenReturn("Claimant assessment");
 
         view.setCaseFields(pcsCase, entity);
 
         assertThat(pcsCase.getRiskAssessmentMarkdown()).isEqualTo("Claimant assessment");
-        verify(renderer).render(SUBMITTED_AT, List.of(), true);
+        verify(renderer).render(SUBMITTED_AT, List.of(), List.of(), true);
         verify(userRoleService, never()).isCurrentUserInternal();
     }
 
@@ -118,11 +118,11 @@ class RiskAssessmentViewTest {
         stubApplication(application(WarrantDetails.builder().build(), null));
         when(userRoleService.getCurrentUserCaseRoles(CASE_REFERENCE))
             .thenReturn(new UserRoles("claimant", List.of("claimant", "bailiff-admin")));
-        when(renderer.render(SUBMITTED_AT, List.of(), true)).thenReturn("Claimant assessment");
+        when(renderer.render(SUBMITTED_AT, List.of(), List.of(), true)).thenReturn("Claimant assessment");
 
         view.setCaseFields(pcsCase, entity);
 
-        verify(renderer).render(SUBMITTED_AT, List.of(), true);
+        verify(renderer).render(SUBMITTED_AT, List.of(), List.of(), true);
         verify(userRoleService, never()).isCurrentUserInternal();
     }
 
@@ -308,12 +308,12 @@ class RiskAssessmentViewTest {
     private List<RiskAssessmentRow> rowsFor(WarrantDetails warrant, RawWarrantDetails raw) {
         stubApplication(application(warrant, raw));
         stubInternalUser();
-        when(renderer.render(eq(SUBMITTED_AT), anyList(), eq(false))).thenReturn("Rendered assessment");
+        when(renderer.render(eq(SUBMITTED_AT), anyList(), anyList(), eq(false))).thenReturn("Rendered assessment");
 
         view.setCaseFields(pcsCase, entity);
 
         assertThat(pcsCase.getRiskAssessmentMarkdown()).isEqualTo("Rendered assessment");
-        verify(renderer).render(eq(SUBMITTED_AT), rowsCaptor.capture(), eq(false));
+        verify(renderer).render(eq(SUBMITTED_AT), rowsCaptor.capture(), anyList(), eq(false));
         return rowsCaptor.getValue();
     }
 

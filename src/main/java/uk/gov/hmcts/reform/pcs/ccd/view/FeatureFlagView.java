@@ -26,6 +26,7 @@ public class FeatureFlagView {
                                     .makeOrderEnabled(getFlag(FeatureFlag.MAKE_ORDER))
                                     .enforcementEnabled(getFlag(FeatureFlag.ENFORCEMENT))
                                     .recordWarrantReturnEnabled(getFlag(FeatureFlag.RECORD_WARRANT_RETURN))
+                                    .assessRiskLevelEnabled(getFlag(FeatureFlag.ASSESS_RISK_LEVEL))
                                     .build());
     }
 

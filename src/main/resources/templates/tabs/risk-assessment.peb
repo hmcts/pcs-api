@@ -1,4 +1,5 @@
 {% if not claimantView %}
+{% if bailiffNotes is empty %}
 <h2 class="govuk-heading-m">Bailiff note</h2>
 <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible govuk-!-margin-top-0 govuk-!-margin-bottom-0">
 <dl class="govuk-summary-list">
@@ -7,6 +8,49 @@
     <dd class="govuk-summary-list__value">not added yet (click on the 'select action' button above)</dd>
   </div>
 </dl>
+{% else %}
+
+<div class="govuk-!-padding-top-6 govuk-!-padding-bottom-4">
+{% for bailiffNote in bailiffNotes %}
+  <div class="govuk-summary-card">
+    <div class="govuk-summary-card__title-wrapper">
+      <h2 class="govuk-summary-card__title govuk-!-margin-top-0 govuk-!-margin-bottom-0 govuk-!-font-size-19">
+        Bailiff Note {{ loop.revindex + 1}}
+      </h2>
+    </div>
+    <div class="govuk-summary-card__content govuk-!-padding-top-0 govuk-!-padding-bottom-0">
+      <dl class="govuk-summary-list">
+        <div class="govuk-summary-list__row">
+          <dt class="govuk-summary-list__key">
+            Note added
+          </dt>
+          <dd class="govuk-summary-list__value">
+            {{ bailiffNote.noteContent | plaintext }}
+          </dd>
+        </div>
+        <div class="govuk-summary-list__row">
+          <dt class="govuk-summary-list__key">
+            Date added
+          </dt>
+          <dd class="govuk-summary-list__value">
+            {{ bailiffNote.dateAdded | date("d MMM uuuu 'at' h:mma", timeZone="Europe/London")}}
+          </dd>
+        </div>
+        <div class="govuk-summary-list__row">
+          <dt class="govuk-summary-list__key">
+            Note added by
+          </dt>
+          <dd class="govuk-summary-list__value">
+            {{ bailiffNote.addedBy }}
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </div>
+{% endfor %}
+</div>
+
+{% endif %}
 <h2 class="govuk-heading-m">Risk assessment level</h2>
 <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible govuk-!-margin-top-0 govuk-!-margin-bottom-0">
 <dl class="govuk-summary-list">
