@@ -11,7 +11,6 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 
 @Component
 @RequiredArgsConstructor
@@ -20,7 +19,7 @@ public class BreathingSpaceSummaryView {
     private static final String NOT_PROVIDED = "Not provided";
 
     private static final DateTimeFormatter DATE_FORMATTER =
-        DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK);
+        DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final BreathingSpaceService breathingSpaceService;
 

@@ -28,5 +28,4 @@ class LiftBreathingSpaceTest extends BaseEventTest {
             "hasActiveBreathingSpace=\"Yes\""
         ));
     }
-
 }
