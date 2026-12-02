@@ -29,11 +29,10 @@ public class CitizenPossessionClaimValidator {
         if (eligibility == null || eligibility.getClaimantType() != ClaimantType.PRIVATE_LANDLORD) {
             errors.add(CLAIMANT_TYPE_NOT_ELIGIBLE);
         }
-        if (eligibility != null && eligibility.getIsTrespass() == VerticalYesNo.YES) {
+        if (eligibility == null || eligibility.getIsTrespass() != VerticalYesNo.NO) {
             errors.add(CLAIM_AGAINST_TRESPASSERS_NOT_ELIGIBLE);
         }
-        if (eligibility != null && eligibility.getWhoIsClaiming() != null
-            && eligibility.getWhoIsClaiming() != CitizenClaimWhoIsClaiming.MYSELF) {
+        if (eligibility == null || eligibility.getWhoIsClaiming() != CitizenClaimWhoIsClaiming.MYSELF) {
             errors.add(WHO_IS_CLAIMING_NOT_ELIGIBLE);
         }
         return errors;

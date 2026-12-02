@@ -27,4 +27,27 @@ class CitizenPossessionClaimValidatorTest {
         );
     }
 
+    @Test
+    void shouldRefuseAnswersLeftOut() {
+        CitizenClaimEligibility eligibility = CitizenClaimEligibility.builder()
+            .claimantType(ClaimantType.PRIVATE_LANDLORD)
+            .build();
+
+        assertThat(underTest.validateEligibility(eligibility)).containsExactly(
+            CitizenPossessionClaimValidator.CLAIM_AGAINST_TRESPASSERS_NOT_ELIGIBLE,
+            CitizenPossessionClaimValidator.WHO_IS_CLAIMING_NOT_ELIGIBLE
+        );
+    }
+
+    @Test
+    void shouldAcceptAPrivateLandlordClaimingForThemselvesAgainstATenant() {
+        CitizenClaimEligibility eligibility = CitizenClaimEligibility.builder()
+            .claimantType(ClaimantType.PRIVATE_LANDLORD)
+            .isTrespass(VerticalYesNo.NO)
+            .whoIsClaiming(CitizenClaimWhoIsClaiming.MYSELF)
+            .build();
+
+        assertThat(underTest.validateEligibility(eligibility)).isEmpty();
+    }
+
 }

@@ -16,7 +16,9 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimValidator;
@@ -177,6 +179,8 @@ class CitizenCreatePossessionClaimTest extends BaseEventTest {
                                         .propertyAddress(PROPERTY_ADDRESS)
                                         .eligibility(CitizenClaimEligibility.builder()
                                                          .claimantType(claimantType)
+                                                         .isTrespass(VerticalYesNo.NO)
+                                                         .whoIsClaiming(CitizenClaimWhoIsClaiming.MYSELF)
                                                          .build())
                                         .build())
             .build();
