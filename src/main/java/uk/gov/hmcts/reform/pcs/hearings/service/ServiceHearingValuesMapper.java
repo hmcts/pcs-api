@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.BaseCaseFlag;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkReasonEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.CasePartyFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyOrganisationEntity;
@@ -123,7 +124,8 @@ public class ServiceHearingValuesMapper {
             values.setParties(parties);
             values.setCaseFlags(caseFlags(pcsCase, parties));
         }
-        
+
+        values.setCaseInterpreterRequiredFlag(caseInterpreterRequired(pcsCase));
 
         log.info("Built service hearing values for case {}", caseReference);
         return values;
@@ -282,6 +284,28 @@ public class ServiceHearingValuesMapper {
 
     private static List<String> contactList(String value) {
         return value == null || value.isBlank() ? null : List.of(value.strip());
+    }
+
+    private boolean caseInterpreterRequired(PcsCaseEntity pcsCase) {
+        return pcsCase.getParties().stream()
+            .filter(Objects::nonNull)
+            .filter(party -> !party.isRemoved())
+            .map(PartyEntity::getDefendantFlags)
+            .filter(Objects::nonNull)
+            .flatMap(List::stream)
+            .anyMatch(ServiceHearingValuesMapper::isActiveInterpreterFlag);
+    }
+
+    private static boolean isActiveInterpreterFlag(CasePartyFlagEntity flag) {
+        if (flag == null
+            || flag.getFlagRefData() == null
+            || flag.getFlagRefData().getFlagCode() == null
+            || !ACTIVE_FLAG_STATUS.equals(flag.getDefaultStatus())) {
+            return false;
+        }
+        String code = flag.getFlagRefData().getFlagCode();
+        return IndividualDetailsFlagMapper.SPOKEN_LANGUAGE_INTERPRETER.equals(code)
+            || IndividualDetailsFlagMapper.SIGN_LANGUAGE_INTERPRETER.equals(code);
     }
 
     private int numberOfPhysicalAttendees(PcsCaseEntity pcsCase) {
