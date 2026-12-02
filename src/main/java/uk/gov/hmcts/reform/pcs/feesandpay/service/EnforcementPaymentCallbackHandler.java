@@ -58,12 +58,6 @@ public class EnforcementPaymentCallbackHandler implements PaymentCallbackStrateg
                                                      EnforcementState.CASE_PROGRESSION);
     }
 
-    private EnforcementOrderEntity findEnfApplicationEntity(UUID enfAppId) {
-        return enforcementOrderRepository.findById(enfAppId)
-            .orElseThrow(() -> new EnforcementApplicationNotFoundException("Unable to find Enforcement app with ID "
-                                                                               + enfAppId));
-    }
-
     private void scheduleEnforcementDocuments(EnforcementOrderEntity enforcementOrderEntity) {
         if (enforcementOrderEntity.getWritDetails() != null) {
             writOfPossessionScheduler.scheduleWritOfPossessionGeneration(
@@ -78,4 +72,9 @@ public class EnforcementPaymentCallbackHandler implements PaymentCallbackStrateg
         }
     }
 
+    private EnforcementOrderEntity findEnfApplicationEntity(UUID enfAppId) {
+        return enforcementOrderRepository.findById(enfAppId)
+                .orElseThrow(() -> new EnforcementApplicationNotFoundException("Unable to find Enforcement app with ID "
+                        + enfAppId));
+    }
 }
