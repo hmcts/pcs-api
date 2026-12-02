@@ -67,3 +67,19 @@ CREATE TABLE public.planned_hearing_schedule
 
 CREATE INDEX idx_planned_hearing_schedule_planned_hearing_id
   ON public.planned_hearing_schedule (planned_hearing_id);
+
+-- How each party attends each planned hearing day (in person, video, ...), as List Assist planned it.
+CREATE TABLE public.planned_hearing_party
+(
+  id UUID CONSTRAINT planned_hearing_party_pk PRIMARY KEY,
+  planned_hearing_schedule_id UUID NOT NULL
+    CONSTRAINT planned_hearing_party_planned_hearing_schedule_fk
+      REFERENCES public.planned_hearing_schedule (id) ON DELETE CASCADE,
+  hearing_party_id INTEGER NOT NULL
+    CONSTRAINT planned_hearing_party_hearing_party_fk REFERENCES public.hearing_party (id) ON DELETE CASCADE,
+  planned_subchannel_key VARCHAR(64) NOT NULL
+    CONSTRAINT planned_hearing_party_hearing_subchannel_fk REFERENCES public.hearing_subchannel (key),
+  CONSTRAINT planned_hearing_party_uk UNIQUE (planned_hearing_schedule_id, hearing_party_id)
+);
+
+CREATE INDEX idx_planned_hearing_party_hearing_party_id ON public.planned_hearing_party (hearing_party_id);
