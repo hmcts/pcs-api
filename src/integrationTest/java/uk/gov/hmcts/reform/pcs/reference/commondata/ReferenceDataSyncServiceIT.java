@@ -153,8 +153,8 @@ class ReferenceDataSyncServiceIT extends AbstractPostgresContainerIT {
     @Test
     void shouldKeepTheActiveEntryForDuplicateKeysAndTrimPadding() {
         // given
-        stub(lov("AAA3-SLD", "Old", null, 1L, "N"),
-             lov(" AAA3-SLD\u00A0", "\u00A0Social landlord ", null, 1L, "Y"));
+        stub(lov(" AAA3-SLD\u00A0", "\u00A0Social landlord ", null, 1L, "Y"),
+             lov("AAA3-SLD", "Old", null, 1L, "N"));
 
         // when
         underTest.synchronise();

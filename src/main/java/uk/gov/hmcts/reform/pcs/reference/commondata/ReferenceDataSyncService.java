@@ -22,7 +22,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Copies each CRD list of values into its reference-data table. Postgres does the comparison:
@@ -138,13 +140,14 @@ public class ReferenceDataSyncService {
         }
 
         // CRD can return the same key more than once; keep the active entry.
-        Map<String, ListOfValues> byKey = new LinkedHashMap<>();
-        response.listOfValues().stream()
+        return response.listOfValues().stream()
             .filter(Objects::nonNull)
             .map(ReferenceDataSyncService::clean)
             .filter(value -> value.key() != null)
-            .forEach(value -> byKey.merge(value.key(), value, (a, b) -> isActive(a) ? a : b));
-        return byKey.values();
+            .collect(Collectors.toMap(
+                ListOfValues::key, Function.identity(),
+                (a, b) -> isActive(a) ? a : b, LinkedHashMap::new))
+            .values();
     }
 
     private int upsert(ReferenceDataSource source, Collection<ListOfValues> values) {
