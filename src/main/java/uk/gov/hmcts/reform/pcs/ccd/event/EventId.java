@@ -39,10 +39,11 @@ public enum EventId {
     legalRepresentativeContactDetails,
     deleteDraftResponse,
     addJudicialNote,
-    // Must match the system event id CCD data-store sends for CFV moves
+    submitDraftOrder,
     DocumentUpdated,
     resumeEnforcementOrder,
     deleteDraftApplication,
+    enforcementPayment,
     MarkForDisposal,
     ConfirmDisposal,
     deleteThisCase
