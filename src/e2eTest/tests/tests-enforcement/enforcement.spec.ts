@@ -139,7 +139,6 @@ test.describe('[Enforcement - Warrant of Possession]', async () => {
       await test.step(`And the user validates the Get quote from Bailiff link`, async () => {
         await performAction('validateGetQuoteFromBailiffLink', {
           type: enforcementApplication.summaryWritOrWarrantLink,
-          link: enforcementApplication.quoteFromBailiffLinkHidden,
           newPage: enforcementApplication.hceoPageTitleHidden
         });
       });

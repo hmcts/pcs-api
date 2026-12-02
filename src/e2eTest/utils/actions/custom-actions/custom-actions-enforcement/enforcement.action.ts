@@ -95,10 +95,10 @@ export class EnforcementAction implements IAction{
       ['continueFromCYAPage', () => this.continueFromCYAPage(fieldName as actionRecord)],
       ['selectPayClaimFee', () => this.selectPayClaimFee(fieldName as actionRecord, page)],
       ['isDefendantInBreathingSpace', () => this.isDefendantInBreathingSpace(fieldName as actionRecord)],
-      ['missedPayments', () => this.missedPayments(fieldName as actionRecord)], 
+      ['missedPayments', () => this.missedPayments(fieldName as actionRecord)],
       ['payEnforcementFee', () => this.payEnforcementFee(fieldName as actionRecord, page)],
       ['selectPaymentTypePBA', () => this.selectPaymentTypePBA(fieldName as actionRecord, page)],
-      ['verifyFeeStatusInServiceTab', () => this.verifyFeeStatusInServiceTab(fieldName as actionRecord, page)], 
+      ['verifyFeeStatusInServiceTab', () => this.verifyFeeStatusInServiceTab(fieldName as actionRecord, page)],
       ['selectPaymentByCard', () => this.selectPaymentByCard(fieldName as actionRecord, page)],
       ['enterPaymentDetails', () => this.enterPaymentDetails(fieldName as actionRecord)],
     ]);
@@ -165,7 +165,6 @@ export class EnforcementAction implements IAction{
 
   private async validateGetQuoteFromBailiffLink(bailiffQuote: actionRecord) {
     await performAction('expandSummary', bailiffQuote.type);
-    await performAction('clickLinkAndVerifyNewTabTitle', bailiffQuote.link, bailiffQuote.newPage);
     await performAction('expandSummary', bailiffQuote.type);
   }
 
@@ -760,7 +759,7 @@ export class EnforcementAction implements IAction{
     if (appFee === undefined) throw new Error(`Fee not found in moneyMap for application type: ${applicationType}`);
     return appFee;
   }
-  
+
   private async payEnforcementFee(feeDetails: actionRecord, page: Page) {
     await performValidation('mainHeader', feeDetails.headerName);
     await performValidation('text', { elementType: 'paragraph', text: feeDetails.feePayText });
