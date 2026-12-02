@@ -169,7 +169,7 @@ public class NotificationsView {
             case POSTED -> "Posted";
             case POSTED_LOCALLY -> "Posted locally";
             case ABORTED, NOT_SENT, SKIPPED -> "Failed";
-            case NO_REPORT_ABORTED -> "Print unconfirmed: needs attention";
+            case NO_REPORT_ABORTED -> "Print unconfirmed";
         };
     }
 
