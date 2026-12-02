@@ -17,7 +17,6 @@ import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
 import uk.gov.hmcts.reform.pcs.exception.CaseAssignmentException;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.FeePaymentNotFoundException;
-import uk.gov.hmcts.reform.pcs.exception.ServiceRequestChangedException;
 import uk.gov.hmcts.reform.pcs.exception.IdamException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidAccessCodeException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidAuthTokenException;
@@ -75,12 +74,6 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Error> handleCaseAccess(CaseAccessException ex) {
         log.error("Case access denied", ex);
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new Error("Access denied"));
-    }
-
-    @ExceptionHandler(ServiceRequestChangedException.class)
-    public ResponseEntity<Error> handleServiceRequestChanged(ServiceRequestChangedException ex) {
-        log.error("Service request changed before payment started", ex);
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(new Error("Service request has changed"));
     }
 
     @ExceptionHandler(IllegalStateException.class)

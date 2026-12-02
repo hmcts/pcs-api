@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.feesandpay.service;
 
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -41,6 +42,7 @@ public class OutstandingCounterClaimPaymentService {
     private final DefendantAccessValidator defendantAccessValidator;
     private final CounterClaimFeeCalculator counterClaimFeeCalculator;
     private final PaymentService paymentService;
+    private final EntityManager entityManager;
 
     @Transactional(readOnly = true)
     public Optional<OutstandingCounterClaimPayment> findOutstandingPaymentForParty(long caseReference, UUID partyId) {
@@ -94,7 +96,13 @@ public class OutstandingCounterClaimPaymentService {
             || current.getFeeAmount().compareTo(feePayment.getAmount()) == 0) {
             return;
         }
-        paymentService.replaceUnpaidServiceRequest(feePayment, current);
+        try {
+            paymentService.replaceUnpaidServiceRequest(feePayment, current);
+        } catch (RuntimeException e) {
+            log.warn("Could not replace the counterclaim service request. The stored one will be used", e);
+            return;
+        }
+        entityManager.refresh(feePayment);
     }
 
     private static CounterClaim toFeeLookupClaim(CounterClaimEntity counterClaim) {

@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.feesandpay.service;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -61,6 +62,9 @@ class OutstandingCounterClaimPaymentServiceTest {
 
     @Mock
     private PaymentService paymentService;
+
+    @Mock
+    private EntityManager entityManager;
 
     @InjectMocks
     private OutstandingCounterClaimPaymentService underTest;
@@ -221,6 +225,37 @@ class OutstandingCounterClaimPaymentServiceTest {
 
         assertThat(result.getServiceRequestReference()).isEqualTo("SR-NEW");
         assertThat(result.getFeeAmount()).isEqualByComparingTo("455.00");
+        verify(entityManager).refresh(feePayment);
+    }
+
+    @Test
+    void shouldKeepTheStoredServiceRequestWhenTheRowCannotBeLocked() {
+        PcsCaseEntity caseEntity = PcsCaseEntity.builder().caseReference(CASE_REFERENCE).build();
+        PartyEntity defendant = PartyEntity.builder().id(PARTY_ID).idamId(IDAM_USER_ID).build();
+        CounterClaimEntity counterClaim = pendingCounterClaim(null);
+        counterClaim.setClaimType(CounterClaimType.SOMETHING_ELSE);
+        FeePaymentEntity feePayment = FeePaymentEntity.builder()
+            .serviceRequestReference(SERVICE_REQUEST_REFERENCE)
+            .amount(new BigDecimal("404.00"))
+            .build();
+        FeeDetails currentFee = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
+
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(caseEntity);
+        when(defendantAccessValidator.validateAndGetDefendant(caseEntity, IDAM_USER_ID)).thenReturn(defendant);
+        when(counterClaimRepository.findFirstByPcsCaseCaseReferenceAndPartyIdAndStatusOrderByClaimSubmittedDateDesc(
+            CASE_REFERENCE, PARTY_ID, CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED
+        )).thenReturn(Optional.of(counterClaim));
+        when(feePaymentRepository.findByRelatedEntityId(COUNTER_CLAIM_ID)).thenReturn(Optional.of(feePayment));
+        when(counterClaimFeeCalculator.getFeeDetails(any(CounterClaim.class))).thenReturn(currentFee);
+        when(paymentService.replaceUnpaidServiceRequest(feePayment, currentFee))
+            .thenThrow(new RuntimeException("lock timeout"));
+
+        OutstandingCounterClaimPayment result =
+            underTest.getOutstandingForDefendant(CASE_REFERENCE, IDAM_USER_ID);
+
+        assertThat(result.getServiceRequestReference()).isEqualTo(SERVICE_REQUEST_REFERENCE);
+        assertThat(result.getFeeAmount()).isEqualByComparingTo("404.00");
+        verify(entityManager, never()).refresh(any());
     }
 
     @Test

@@ -40,7 +40,6 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.feeandpay.FeePaymentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.FeePaymentNotFoundException;
-import uk.gov.hmcts.reform.pcs.exception.ServiceRequestChangedException;
 import uk.gov.hmcts.reform.pcs.feesandpay.mapper.PaymentRequestMapper;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.CardPaymentStatusResponse;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.CreateCardPaymentRequest;
@@ -62,10 +61,6 @@ import uk.gov.hmcts.reform.pcs.security.IdamTokenProvider;
 
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -102,7 +97,6 @@ class PaymentServiceTest {
     private static final String CALLBACK_URL = "https://etc:123/service-request-update";
     private static final String HMCTS_ORG_ID = "TEST_ORG";
     private static final int FEE_PAYMENT_ID = 42;
-    private static final Instant NOW = Instant.parse("2026-12-02T12:00:00Z");
 
     @Mock
     private PaymentsClient paymentsClient;
@@ -125,8 +119,6 @@ class PaymentServiceTest {
     @Mock
     private TransactionTemplate transactionTemplate;
     @Mock
-    private Clock utcClock;
-    @Mock
     private EntityManager entityManager;
     @Mock
     private User user;
@@ -148,8 +140,6 @@ class PaymentServiceTest {
     @BeforeEach
     void setUp() {
         lenient().when(systemUpdateUserTokenProvider.getAuthToken()).thenReturn(SYSTEM_USER_BEARER);
-        lenient().when(utcClock.instant()).thenReturn(NOW);
-        lenient().when(utcClock.getZone()).thenReturn(ZoneOffset.UTC);
         lenient().when(feePaymentRepository.findCaseReference(anyString())).thenReturn(Optional.of(1234L));
         lenient().when(systemEventExecutor.execute(anyLong(), any(UUID.class), any(SystemEventAction.class)))
             .thenAnswer(invocation -> {
@@ -443,7 +433,6 @@ class PaymentServiceTest {
             FeePaymentEntity feePaymentEntity = mock(FeePaymentEntity.class);
             when(feePaymentRepository.findByServiceRequestReference(serviceRequestReference))
                 .thenReturn(Optional.of(feePaymentEntity));
-            stubPaymentCanBeMarked(feePaymentEntity);
 
             // When
             CreateCardPaymentResponse cardPaymentResponse = underTest.createPaymentRequest(
@@ -465,13 +454,6 @@ class PaymentServiceTest {
             assertThat(cardPaymentResponse.getPaymentReference()).isEqualTo(expectedPaymentReference);
             assertThat(cardPaymentResponse.getStatus()).isEqualTo(expectedPaymentStatus);
             assertThat(cardPaymentResponse.getNextUrl()).isEqualTo(expectedNextUrl);
-            verify(feePaymentRepository).markPaymentStartedIfUnpaid(
-                FEE_PAYMENT_ID,
-                serviceRequestReference,
-                PaymentStatus.PAYMENT_STARTED,
-                LocalDateTime.ofInstant(NOW, ZoneOffset.UTC),
-                List.of(PaymentStatus.PAID, PaymentStatus.PARTIALLY_PAID)
-            );
             verify(feePaymentRepository, never()).save(any());
         }
 
@@ -498,7 +480,6 @@ class PaymentServiceTest {
             FeePaymentEntity feePaymentEntity = mock(FeePaymentEntity.class);
             when(feePaymentRepository.findByServiceRequestReference(serviceRequestReference))
                 .thenReturn(Optional.of(feePaymentEntity));
-            stubPaymentCanBeMarked(feePaymentEntity);
 
             // When
             underTest.createPaymentRequest(serviceRequestReference, cardPaymentRequest);
@@ -556,7 +537,6 @@ class PaymentServiceTest {
             when(feePaymentEntity.getPaymentStatus()).thenReturn(PaymentStatus.NOT_PAID);
             when(feePaymentRepository.findByServiceRequestReference(serviceRequestReference))
                 .thenReturn(Optional.of(feePaymentEntity));
-            stubPaymentCanBeMarked(feePaymentEntity);
             when(paymentsClient.createGovPayCardPaymentRequest(anyString(),
                                                                anyString(),
                                                                any(CardPaymentServiceRequestDTO.class)))
@@ -596,67 +576,6 @@ class PaymentServiceTest {
 
             // Then
             assertThat(throwable).isInstanceOf(IllegalStateException.class);
-        }
-
-        @ParameterizedTest
-        @EnumSource(value = PaymentStatus.class, names = {"PAID", "PARTIALLY_PAID"})
-        void shouldThrowWhenTheRowWasPaidBeforeItCouldBeMarked(PaymentStatus paymentStatus) {
-            String serviceRequestReference = "SR-1234";
-            FeePaymentEntity loaded = FeePaymentEntity.builder()
-                .id(FEE_PAYMENT_ID)
-                .serviceRequestReference(serviceRequestReference)
-                .paymentStatus(PaymentStatus.NOT_PAID)
-                .build();
-            FeePaymentEntity current = FeePaymentEntity.builder()
-                .id(FEE_PAYMENT_ID)
-                .serviceRequestReference(serviceRequestReference)
-                .paymentStatus(paymentStatus)
-                .build();
-            when(feePaymentRepository.findByServiceRequestReference(serviceRequestReference))
-                .thenReturn(Optional.of(loaded));
-            when(feePaymentRepository.markPaymentStartedIfUnpaid(
-                eq(FEE_PAYMENT_ID), eq(serviceRequestReference), eq(PaymentStatus.PAYMENT_STARTED), any(), any()))
-                .thenReturn(0);
-            when(feePaymentRepository.findById(FEE_PAYMENT_ID)).thenReturn(Optional.of(current));
-
-            Throwable throwable = catchThrowable(() -> underTest.createPaymentRequest(
-                serviceRequestReference,
-                mock(CreateCardPaymentRequest.class)
-            ));
-
-            assertThat(throwable).isInstanceOf(IllegalStateException.class);
-            assertThat(throwable).hasMessage(
-                "Service request " + serviceRequestReference + " already has a completed status");
-            verifyNoInteractions(paymentsClient);
-        }
-
-        @Test
-        void shouldRejectPaymentWhenTheServiceRequestWasReplaced() {
-            String serviceRequestReference = "SR-OLD";
-            FeePaymentEntity loaded = FeePaymentEntity.builder()
-                .id(FEE_PAYMENT_ID)
-                .serviceRequestReference(serviceRequestReference)
-                .paymentStatus(null)
-                .build();
-            FeePaymentEntity current = FeePaymentEntity.builder()
-                .id(FEE_PAYMENT_ID)
-                .serviceRequestReference("SR-NEW")
-                .paymentStatus(PaymentStatus.NOT_PAID)
-                .build();
-            when(feePaymentRepository.findByServiceRequestReference(serviceRequestReference))
-                .thenReturn(Optional.of(loaded));
-            when(feePaymentRepository.markPaymentStartedIfUnpaid(
-                eq(FEE_PAYMENT_ID), eq(serviceRequestReference), eq(PaymentStatus.PAYMENT_STARTED), any(), any()))
-                .thenReturn(0);
-            when(feePaymentRepository.findById(FEE_PAYMENT_ID)).thenReturn(Optional.of(current));
-
-            Throwable throwable = catchThrowable(() -> underTest.createPaymentRequest(
-                serviceRequestReference,
-                mock(CreateCardPaymentRequest.class)
-            ));
-
-            assertThat(throwable).isInstanceOf(ServiceRequestChangedException.class);
-            verifyNoInteractions(paymentsClient);
         }
     }
 
@@ -746,7 +665,6 @@ class PaymentServiceTest {
             when(feePaymentRepository.findByServiceRequestReference(serviceRequestReference))
                 .thenReturn(Optional.of(feePaymentEntity));
             when(feePaymentEntity.getPaymentStatus()).thenReturn(PaymentStatus.NOT_PAID);
-            stubPaymentCanBeMarked(feePaymentEntity);
             PbaPaymentRequest pbaPaymentRequest = PbaPaymentRequest.builder()
                 .amount(new BigDecimal("1"))
                 .pbaAccount("pba123")
@@ -911,36 +829,6 @@ class PaymentServiceTest {
         }
 
         @Test
-        void shouldLeaveAStartedServiceRequestUnchanged() {
-            FeePaymentEntity feePayment = lockedFeePayment(PaymentStatus.PAYMENT_STARTED, "404.00");
-            FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
-
-            String reference = underTest.replaceUnpaidServiceRequest(feePayment, updated);
-
-            assertThat(reference).isEqualTo("SR-OLD");
-            assertThat(feePayment.getServiceRequestReference()).isEqualTo("SR-OLD");
-            assertThat(feePayment.getAmount()).isEqualByComparingTo("404.00");
-            verifyNoInteractions(paymentsClient);
-            verify(feePaymentRepository, never()).save(any());
-        }
-
-        @Test
-        void shouldKeepTheReferenceWhenTheRefreshedRowHasStarted() {
-            FeePaymentEntity feePayment = lockedFeePayment(PaymentStatus.NOT_PAID, "404.00");
-            doAnswer(invocation -> {
-                invocation.getArgument(0, FeePaymentEntity.class).setPaymentStatus(PaymentStatus.PAYMENT_STARTED);
-                return null;
-            }).when(entityManager).refresh(feePayment);
-            FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
-
-            String reference = underTest.replaceUnpaidServiceRequest(feePayment, updated);
-
-            assertThat(reference).isEqualTo("SR-OLD");
-            verifyNoInteractions(paymentsClient);
-            verify(feePaymentRepository, never()).save(any());
-        }
-
-        @Test
         void shouldKeepTheReferenceWhenTheAmountIsUnchanged() {
             FeePaymentEntity feePayment = lockedFeePayment(PaymentStatus.NOT_PAID, "455.00");
             FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
@@ -970,6 +858,36 @@ class PaymentServiceTest {
             assertThat(reference).isEqualTo("SR-OLD");
             assertThat(feePayment.getServiceRequestReference()).isEqualTo("SR-OLD");
             verify(feePaymentRepository, never()).save(any());
+        }
+
+        @Test
+        void shouldKeepTheReferenceWhenTheStoredTaskDataCannotBeRead() {
+            FeePaymentEntity feePayment = lockedFeePayment(PaymentStatus.NOT_PAID, "404.00");
+            FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
+
+            String reference = underTest.replaceUnpaidServiceRequest(feePayment, updated);
+
+            assertThat(reference).isEqualTo("SR-OLD");
+            assertThat(feePayment.getServiceRequestReference()).isEqualTo("SR-OLD");
+            verifyNoInteractions(paymentsClient);
+            verify(feePaymentRepository, never()).save(any());
+        }
+
+        @Test
+        void shouldThrowWhenTheFeeRowCannotBeLocked() {
+            FeePaymentEntity feePayment = FeePaymentEntity.builder()
+                .id(FEE_PAYMENT_ID)
+                .serviceRequestReference("SR-OLD")
+                .amount(new BigDecimal("404.00"))
+                .build();
+            when(feePaymentRepository.findByIdForUpdate(FEE_PAYMENT_ID))
+                .thenThrow(new RuntimeException("lock timeout"));
+            FeeDetails updated = FeeDetails.builder().feeAmount(new BigDecimal("455.00")).code("FEE").build();
+
+            assertThatThrownBy(() -> underTest.replaceUnpaidServiceRequest(feePayment, updated))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessage("lock timeout");
+            verifyNoInteractions(paymentsClient);
         }
 
         private FeePaymentEntity lockedFeePayment(PaymentStatus status, String amount) {
@@ -1044,13 +962,6 @@ class PaymentServiceTest {
         assertThat(sent.getFees()).isNotNull();
         assertThat(sent.getFees()).hasSize(1);
         assertThat(sent.getFees()[0]).isEqualTo(createFeeDto(feesAndPayTaskData.getFeeDetails()));
-    }
-
-    private void stubPaymentCanBeMarked(FeePaymentEntity feePaymentEntity) {
-        when(feePaymentEntity.getId()).thenReturn(FEE_PAYMENT_ID);
-        when(feePaymentRepository.markPaymentStartedIfUnpaid(
-            eq(FEE_PAYMENT_ID), anyString(), eq(PaymentStatus.PAYMENT_STARTED), any(), any()))
-            .thenReturn(1);
     }
 
     private static <T> void setPrivateField(T object, String fieldName, Object value) {
