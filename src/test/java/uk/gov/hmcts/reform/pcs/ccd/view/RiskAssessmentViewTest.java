@@ -30,7 +30,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.riskassessment.RiskAssessmentRow;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
-import uk.gov.hmcts.reform.pcs.ccd.renderer.model.BailiffNote;
 import uk.gov.hmcts.reform.pcs.ccd.renderer.tabs.RiskAssessmentRenderer;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoles;
@@ -72,9 +71,6 @@ class RiskAssessmentViewTest {
 
     private final PCSCase pcsCase = PCSCase.builder().build();
     private final PcsCaseEntity entity = PcsCaseEntity.builder().caseReference(CASE_REFERENCE).build();
-
-    @Captor
-    private ArgumentCaptor<List<BailiffNote>> bailiffNoteListCaptor;
 
     @Test
     void shouldSkipUserLookupAndRenderingWithoutAVisibleApplication() {
