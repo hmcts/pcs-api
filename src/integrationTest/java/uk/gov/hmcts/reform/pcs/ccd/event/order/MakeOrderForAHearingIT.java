@@ -409,6 +409,24 @@ class MakeOrderForAHearingIT extends OrderEventIT {
     }
 
     @Test
+    @DisplayName("keeps a note with the judge who wrote it when another judge changes only the hearing's facts")
+    void keepsAnUnchangedNoteWithItsAuthor() {
+        submitForReview(firstJudge, firstHearing, null, facts("900.00"), "Turned up with rent book");
+        Hearing recorded = forHearing(secondJudge, firstHearing).start().hearing();
+
+        submitForReview(secondJudge, firstHearing, recorded.version(), facts("950.00"), "Turned up with rent book");
+
+        assertThat(forHearing(firstJudge, secondHearing).start().hearing().earlierNotes())
+            .singleElement().satisfies(note -> {
+                assertThat(note.by()).isEqualTo("First Judge");
+                assertThat(note.note()).isEqualTo("Turned up with rent book");
+            });
+        assertThat(events.view(caseReference, firstJudge).getJudicialNotesMarkdown())
+            .contains("First Judge")
+            .doesNotContain("Second Judge");
+    }
+
+    @Test
     @DisplayName("only makes orders for the case's own hearings that have not been cancelled")
     void refusesAnotherCasesOrACancelledHearing() {
         int otherCasesHearing = cases.hearing(cases.issue(), FIRST_HEARING, false);
