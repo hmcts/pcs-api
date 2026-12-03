@@ -37,6 +37,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart.Order;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.MoneyJudgment;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderCosts;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentAmendService;
@@ -50,6 +53,7 @@ import uk.gov.hmcts.reform.pcs.config.OrderEventIT;
 import uk.gov.hmcts.reform.pcs.document.model.order.OrderDocumentPayload;
 import uk.gov.hmcts.reform.pcs.document.model.order.OrderDocumentPayload.OrderParty;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -270,6 +274,78 @@ class OrderDocumentIT extends OrderEventIT {
             .containsExactly("Select who to serve the order on");
     }
 
+    @Test
+    @DisplayName("leaves a defendant removed before the order was made out of its parties, judgments, service and "
+        + "caption")
+    void leavesOutAPartyRemovedBeforeTheOrder() {
+        long caseReference = cases.issue();
+        addDefendant(caseReference, "John");
+        removeParty(caseReference, "John");
+        UUID claimant = partyId(caseReference, IssuedCases.CLAIMANT);
+        UUID john = partyId(caseReference, "John");
+
+        Actor judge = events.registerActor("Sarah", "Hughes", "caseworker-pcs", "judiciary");
+        assertThat(events.external(caseReference, MAKE_ORDER).as(judge).start().caseContext().defendants())
+            .extracting(OrderStart.Party::name).containsExactly(IssuedCases.DEFENDANT);
+        var review = submittedForReview(caseReference);
+        assertThat(review.asCaseworker().start().caseContext().defendants())
+            .extracting(OrderStart.Party::name).containsExactly(IssuedCases.DEFENDANT);
+
+        assertThat(review.asCaseworker().submitExpectingRejection(issue(review.order(), false, List.of(john)))
+            .errors()).containsExactly(REMOVED_PARTY);
+        assertThat(review.asCaseworker().submitExpectingRejection(issueWithJudgment(review.order(),
+            List.of(partyId(caseReference, "Jane"), john), List.of(claimant))).errors())
+            .containsExactly(REMOVED_PARTY);
+        assertThat(review.asCaseworker().submitExpectingRejection(issueWithJudgment(review.order(),
+            List.of(claimant), List.of(john))).errors())
+            .containsExactly(REMOVED_PARTY);
+
+        review.asCaseworker().submitExpectingSuccess(issue(review.order(), true, List.of()));
+        assertThat(scheduledGeneration().getPayload().getParties()).containsExactly(
+            new OrderParty(IssuedCases.CLAIMANT, "Claimant"), new OrderParty(IssuedCases.DEFENDANT, "Defendant"));
+    }
+
+    @Test
+    @DisplayName("refuses to issue a judgment against a defendant removed after the judge sent the order for review")
+    void refusesAJudgmentAgainstAPartyRemovedDuringReview() {
+        long caseReference = cases.issue();
+        addDefendant(caseReference, "John");
+        var review = submittedForReview(caseReference);
+        assertThat(review.asCaseworker().start().caseContext().defendants())
+            .extracting(OrderStart.Party::name).containsExactly(IssuedCases.DEFENDANT, "John Smith");
+        List<UUID> defendants = List.of(partyId(caseReference, "Jane"), partyId(caseReference, "John"));
+
+        removeParty(caseReference, "John");
+
+        assertThat(review.asCaseworker().submitExpectingRejection(issueWithJudgment(review.order(), defendants,
+            List.of(partyId(caseReference, IssuedCases.CLAIMANT)))).errors()).containsExactly(REMOVED_PARTY);
+        assertThat(jdbcTemplate.queryForObject("SELECT state FROM orders WHERE id = ?", String.class,
+            review.order().id())).isEqualTo("SUBMITTED_FOR_REVIEW");
+    }
+
+    private void addDefendant(long caseReference, String firstName) {
+        cases.update(caseReference, pcsCase -> {
+            PartyEntity defendant = PartyEntity.builder().firstName(firstName).lastName("Smith").build();
+            pcsCase.addParty(defendant);
+            pcsCase.getClaims().getFirst().addParty(defendant, PartyRole.DEFENDANT);
+        });
+    }
+
+    /** Removes the party from the case, as court staff managing its parties would. */
+    private void removeParty(long caseReference, String name) {
+        cases.update(caseReference, pcsCase -> partyOf(pcsCase, name).setRemoved(true));
+    }
+
+    private static ConfirmOrderReviewRequest issueWithJudgment(Order order, List<UUID> debtors,
+                                                               List<UUID> creditors) {
+        var costs = new MoneyJudgment(null, null, new BigDecimal("355.00"), null, null, null, null, null, null,
+            false, debtors, creditors);
+        return new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), null, null, new Issue(
+            new IssuedOrder(order.orderType(), order.formData(), WORDING, "the order"), List.of(), COUNTY_COURT,
+            true, List.of(), true, ClaimOutcome.of(ClaimOutcome.Kind.OTHER), OrderCosts.CLAIMANT_PAYS_SUMMARY,
+            List.of(costs), true));
+    }
+
     /** A judge's order sent for review, as the caseworker reviewing it has it. */
     private Review submittedForReview(long caseReference) {
         Actor judge = events.registerActor("Sarah", "Hughes", "caseworker-pcs", "judiciary");
@@ -283,6 +359,9 @@ class OrderDocumentIT extends OrderEventIT {
             .withClientContext(Map.of("orderId", orderId.toString()));
         return new Review(asCaseworker, asCaseworker.start().order());
     }
+
+    private static final String REMOVED_PARTY =
+        "A party the order names has been removed from the case. Return the order to the judge to reconsider it";
 
     private record Review(ExternalEvent<OrderStart, ConfirmOrderReviewRequest> asCaseworker, Order order) {
     }
