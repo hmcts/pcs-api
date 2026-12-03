@@ -1703,18 +1703,22 @@ private formatDisplayDate(entered: string): string {
 
   private async makeAnOrderApplicationsSection (page: Page,orderData: actionRecord ): Promise<void> {   
     //await performAction('clickRadioButton', { question: orderData.question, option: orderData.option });
-    await performAction('clickRadioButton', { question: orderData.question, option: 'Adjourned'});
+    await performAction('clickRadioButton', { question: orderData.question, option: 'Listed for a hearing'});
     //const appDecision = orderData.option as string;
-    const appDecision = 'Adjourned'
+    const appDecision = 'Listed for a hearing'
    // const adjournType = makeAnOrder.adjournTypeHiddenOptions[Math.floor(Math.random() * makeAnOrder.adjournTypeHiddenOptions.length)];
     const adjournType = 'Adjourned for further hearing'
 
     switch (appDecision) {
-      case 'Adjourned':
-        await performAction('clickRadioButton', { question: makeAnOrder.adjournmentTypeHiddenQuestion, option: adjournType, index: orderData.index });
-        await this.selectHearingORAdjournDates(page, 'Next available possession list after', orderData.appType as string, 14)
+      // case 'Adjourned':
+      //   await performAction('clickRadioButton', { question: makeAnOrder.adjournmentTypeHiddenQuestion, option: adjournType, index: orderData.index });
+      //   await this.selectHearingORAdjournDates(page, 'Next available possession list after', orderData.appType as string, 14);
         
-        break;
+      //   break;
+      case 'Listed for a hearing':
+        //await performAction('clickRadioButton', { question: makeAnOrder.adjournmentTypeHiddenQuestion, option: adjournType, index: orderData.index });
+        await this.selectHearingORAdjournDates(page, 'Next available possession list after', orderData.appType as string, 28);
+        break
     
       default:
         break;
