@@ -1,8 +1,12 @@
 package uk.gov.hmcts.reform.pcs.feesandpay.service;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.instancio.Instancio;
+import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -278,13 +282,39 @@ class PaymentServiceTest {
                 .payment(Payment.builder().paymentReference(UUID.randomUUID().toString()).build())
                 .build();
             when(feePaymentRepository.findCaseReference(requestReference)).thenReturn(Optional.empty());
+            ListAppender<ILoggingEvent> logs = attachLogAppender();
 
-            // When
-            underTest.processPaymentResponse(paymentStatusCallback);
+            try {
+                underTest.processPaymentResponse(paymentStatusCallback);
 
-            // Then
-            verify(systemEventExecutor, never()).execute(anyLong(), any(UUID.class), any(SystemEventAction.class));
-            verify(feePaymentRepository, never()).save(any(FeePaymentEntity.class));
+                verify(systemEventExecutor, never()).execute(anyLong(), any(UUID.class), any(SystemEventAction.class));
+                verify(feePaymentRepository, never()).save(any(FeePaymentEntity.class));
+                assertUnknownServiceRequestLoggedOnce(logs, requestReference);
+            } finally {
+                detachLogAppender(logs);
+            }
+        }
+
+        @Test
+        void shouldLogTheSameErrorWhenAnUnpaidCallbackMatchesNoFeePayment() {
+            String requestReference = UUID.randomUUID().toString();
+            PaymentStatusCallback callback = PaymentStatusCallback.builder()
+                .serviceRequestReference(requestReference)
+                .serviceRequestStatus(PaymentStatus.NOT_PAID.getValue())
+                .payment(Payment.builder().paymentReference(UUID.randomUUID().toString()).build())
+                .build();
+            when(feePaymentRepository.findByServiceRequestReferenceForUpdate(requestReference))
+                .thenReturn(Optional.empty());
+            ListAppender<ILoggingEvent> logs = attachLogAppender();
+
+            try {
+                underTest.processPaymentResponse(callback);
+
+                verify(feePaymentRepository, never()).save(any(FeePaymentEntity.class));
+                assertUnknownServiceRequestLoggedOnce(logs, requestReference);
+            } finally {
+                detachLogAppender(logs);
+            }
         }
 
         @Test
@@ -300,6 +330,7 @@ class PaymentServiceTest {
                 .claim(new ClaimEntity())
                 .paymentStatus(PaymentStatus.PAID)
                 .serviceRequestReference(requestReference)
+                .externalReference(paymentReference)
                 .paymentCallbackHandlerType(CLAIM)
                 .build();
             when(feePaymentRepository.findByServiceRequestReferenceForUpdate(requestReference))
@@ -319,7 +350,8 @@ class PaymentServiceTest {
         void shouldSkipStrategyAndStillSaveWhenNoStrategyRegisteredForJourneyId() {
             // Given
             String requestReference = UUID.randomUUID().toString();
-            Payment payment = Payment.builder().paymentReference(UUID.randomUUID().toString()).build();
+            String paymentReference = UUID.randomUUID().toString();
+            Payment payment = Payment.builder().paymentReference(paymentReference).build();
             PaymentStatusCallback paymentStatusCallback = PaymentStatusCallback.builder()
                 .serviceRequestReference(requestReference).serviceRequestStatus(PaymentStatus.PAID.getValue())
                 .payment(payment).build();
@@ -327,6 +359,7 @@ class PaymentServiceTest {
                 .claim(new ClaimEntity())
                 .paymentStatus(PaymentStatus.PAID)
                 .serviceRequestReference(requestReference)
+                .externalReference(paymentReference)
                 .paymentCallbackHandlerType(CLAIM)
                 .build();
             when(feePaymentRepository.findByServiceRequestReferenceForUpdate(requestReference))
@@ -338,6 +371,152 @@ class PaymentServiceTest {
 
             // Then
             verify(feePaymentRepository).save(feePaymentEntity);
+        }
+
+        @Test
+        void shouldRecordTheFirstPaymentForTheCurrentBill() {
+            String paymentReference = UUID.randomUUID().toString();
+            PaymentStatusCallback callback = paidCallback(SERVICE_REQUEST_REFERENCE, paymentReference);
+            FeePaymentEntity feePayment = unpaidFeePayment(SERVICE_REQUEST_REFERENCE, new BigDecimal("404.00"));
+            PaymentCallbackStrategy strategy = mock(PaymentCallbackStrategy.class);
+            when(feePaymentRepository.findByServiceRequestReferenceForUpdate(SERVICE_REQUEST_REFERENCE))
+                .thenReturn(Optional.of(feePayment));
+            when(paymentCallbackStrategyFactory.getStrategy(CLAIM)).thenReturn(strategy);
+
+            underTest.processPaymentResponse(callback);
+
+            assertThat(feePayment.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+            assertThat(feePayment.getExternalReference()).isEqualTo(paymentReference);
+            verify(strategy).handle(callback, feePayment, "PENDING_CASE_ISSUED");
+            verify(feePaymentRepository).save(feePayment);
+        }
+
+        @Test
+        void shouldRecordTheFirstPaymentForAReplacedBillAndLogTheOldFee() {
+            String paymentReference = UUID.randomUUID().toString();
+            PaymentStatusCallback callback = paidCallback("SR-OLD", paymentReference);
+            FeePaymentEntity feePayment = unpaidFeePayment(SERVICE_REQUEST_REFERENCE, new BigDecimal("404.00"));
+            feePayment.setId(7);
+            PaymentCallbackStrategy strategy = mock(PaymentCallbackStrategy.class);
+            when(feePaymentRepository.findByServiceRequestReferenceForUpdate("SR-OLD"))
+                .thenReturn(Optional.of(feePayment));
+            when(paymentCallbackStrategyFactory.getStrategy(CLAIM)).thenReturn(strategy);
+            ListAppender<ILoggingEvent> logs = attachLogAppender();
+            try {
+                underTest.processPaymentResponse(callback);
+
+                assertThat(feePayment.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+                assertThat(feePayment.getExternalReference()).isEqualTo(paymentReference);
+                assertThat(feePayment.getServiceRequestReference()).isEqualTo(SERVICE_REQUEST_REFERENCE);
+                verify(strategy).handle(callback, feePayment, "PENDING_CASE_ISSUED");
+                verify(feePaymentRepository).save(feePayment);
+                assertThat(logs.list)
+                    .anyMatch(event -> event.getFormattedMessage().contains("previous fee 404.00")
+                        && event.getFormattedMessage().contains("SR-OLD"));
+            } finally {
+                detachLogAppender(logs);
+            }
+        }
+
+        @Test
+        void shouldLeaveAPaidRowUnchangedWhenADifferentPaymentArrives() {
+            PaymentStatusCallback callback = paidCallback("SR-OLD", "PAY-NEW");
+            FeePaymentEntity feePayment = unpaidFeePayment(SERVICE_REQUEST_REFERENCE, new BigDecimal("404.00"));
+            feePayment.setId(7);
+            feePayment.setPaymentStatus(PaymentStatus.PAID);
+            feePayment.setExternalReference("PAY-RECORDED");
+            when(feePaymentRepository.findByServiceRequestReferenceForUpdate("SR-OLD"))
+                .thenReturn(Optional.of(feePayment));
+            ListAppender<ILoggingEvent> logs = attachLogAppender();
+            try {
+                underTest.processPaymentResponse(callback);
+
+                assertThat(feePayment.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+                assertThat(feePayment.getExternalReference()).isEqualTo("PAY-RECORDED");
+                assertThat(feePayment.getServiceRequestReference()).isEqualTo(SERVICE_REQUEST_REFERENCE);
+                verify(feePaymentRepository, never()).save(any(FeePaymentEntity.class));
+                verify(paymentCallbackStrategyFactory, never()).getStrategy(any());
+                assertThat(logs.list)
+                    .anyMatch(event -> event.getLevel().toString().equals("ERROR")
+                        && event.getFormattedMessage().contains(SERVICE_REQUEST_REFERENCE)
+                        && event.getFormattedMessage().contains("SR-OLD")
+                        && event.getFormattedMessage().contains("PAY-RECORDED")
+                        && event.getFormattedMessage().contains("PAY-NEW"));
+            } finally {
+                detachLogAppender(logs);
+            }
+        }
+
+        @Test
+        void shouldLeaveAPaidRowUnchangedWhenTheCallbackIsNotPaid() {
+            PaymentStatusCallback callback = PaymentStatusCallback.builder()
+                .serviceRequestReference("SR-OLD")
+                .serviceRequestStatus(PaymentStatus.NOT_PAID.getValue())
+                .payment(Payment.builder().paymentReference("PAY-LATER").build())
+                .build();
+            FeePaymentEntity feePayment = unpaidFeePayment(SERVICE_REQUEST_REFERENCE, new BigDecimal("404.00"));
+            feePayment.setId(7);
+            feePayment.setPaymentStatus(PaymentStatus.PAID);
+            feePayment.setExternalReference("PAY-RECORDED");
+            when(feePaymentRepository.findByServiceRequestReferenceForUpdate("SR-OLD"))
+                .thenReturn(Optional.of(feePayment));
+            ListAppender<ILoggingEvent> logs = attachLogAppender();
+            try {
+                underTest.processPaymentResponse(callback);
+
+                assertThat(feePayment.getPaymentStatus()).isEqualTo(PaymentStatus.PAID);
+                assertThat(feePayment.getExternalReference()).isEqualTo("PAY-RECORDED");
+                verify(feePaymentRepository, never()).save(any(FeePaymentEntity.class));
+                verify(paymentCallbackStrategyFactory, never()).getStrategy(any());
+                assertThat(logs.list)
+                    .anyMatch(event -> event.getLevel().toString().equals("ERROR")
+                        && event.getFormattedMessage().contains("SR-OLD")
+                        && event.getFormattedMessage().contains(PaymentStatus.NOT_PAID.getValue()));
+            } finally {
+                detachLogAppender(logs);
+            }
+        }
+
+        private PaymentStatusCallback paidCallback(String serviceRequestReference, String paymentReference) {
+            return PaymentStatusCallback.builder()
+                .serviceRequestReference(serviceRequestReference)
+                .serviceRequestStatus(PaymentStatus.PAID.getValue())
+                .payment(Payment.builder().paymentReference(paymentReference).build())
+                .build();
+        }
+
+        private FeePaymentEntity unpaidFeePayment(String serviceRequestReference, BigDecimal amount) {
+            return FeePaymentEntity.builder()
+                .claim(new ClaimEntity())
+                .paymentStatus(PaymentStatus.NOT_PAID)
+                .serviceRequestReference(serviceRequestReference)
+                .amount(amount)
+                .paymentCallbackHandlerType(CLAIM)
+                .build();
+        }
+
+        private ListAppender<ILoggingEvent> attachLogAppender() {
+            Logger logger = (Logger) LoggerFactory.getLogger(PaymentService.class);
+            ListAppender<ILoggingEvent> appender = new ListAppender<>();
+            appender.start();
+            logger.addAppender(appender);
+            return appender;
+        }
+
+        private void assertUnknownServiceRequestLoggedOnce(
+            ListAppender<ILoggingEvent> logs,
+            String serviceRequestReference
+        ) {
+            assertThat(logs.list)
+                .filteredOn(event -> event.getLevel().toString().equals("ERROR")
+                    && event.getFormattedMessage().contains(serviceRequestReference)
+                    && event.getFormattedMessage().contains("earlier re-price"))
+                .hasSize(1);
+        }
+
+        private void detachLogAppender(ListAppender<ILoggingEvent> appender) {
+            Logger logger = (Logger) LoggerFactory.getLogger(PaymentService.class);
+            logger.detachAppender(appender);
         }
     }
 

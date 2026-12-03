@@ -41,6 +41,7 @@ import uk.gov.hmcts.reform.pcs.security.IdamTokenProvider;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -234,7 +235,7 @@ public class PaymentService {
             String serviceRequestReference = paymentStatusCallback.getServiceRequestReference();
             Optional<Long> caseReference = feePaymentRepository.findCaseReference(serviceRequestReference);
             if (caseReference.isEmpty()) {
-                log.error("Unable to find a payment with the service request reference : {}", serviceRequestReference);
+                logUnknownServiceRequest(serviceRequestReference);
                 return;
             }
             if (feePaymentRepository.existsByServiceRequestReferenceAndPaymentStatusAndExternalReference(
@@ -254,6 +255,29 @@ public class PaymentService {
         return getFeePaymentEntity(paymentStatusCallback.getServiceRequestReference())
             .map(
                 feePaymentEntity -> {
+                    if (isSecondPayment(paymentStatusCallback, feePaymentEntity)) {
+                        log.error(
+                            "Fee payment {} is already paid. Current service request is {},"
+                                + " recorded payment is {}. Callback service request {} with payment {}"
+                                + " is a second payment and needs a refund",
+                            feePaymentEntity.getId(),
+                            feePaymentEntity.getServiceRequestReference(),
+                            feePaymentEntity.getExternalReference(),
+                            paymentStatusCallback.getServiceRequestReference(),
+                            paymentStatusCallback.getPaymentReference()
+                        );
+                        return null;
+                    }
+                    if (isUnpaidCallbackForPaidRow(paymentStatusCallback, feePaymentEntity)) {
+                        log.error(
+                            "Fee payment {} is already paid. Callback for service request {} with status {} was ignored",
+                            feePaymentEntity.getId(),
+                            paymentStatusCallback.getServiceRequestReference(),
+                            paymentStatusCallback.getServiceRequestStatus()
+                        );
+                        return null;
+                    }
+                    logOldFeeWhenReplacedBillIsPaid(paymentStatusCallback, feePaymentEntity);
                     feePaymentEntity.setExternalReference(paymentStatusCallback.getPaymentReference());
                     feePaymentEntity
                         .setPaymentStatus(PaymentStatus.fromValue(paymentStatusCallback.getServiceRequestStatus()));
@@ -265,6 +289,48 @@ public class PaymentService {
                     return result;
                 })
             .orElse(null);
+    }
+
+    private boolean isSecondPayment(
+        PaymentStatusCallback paymentStatusCallback,
+        FeePaymentEntity feePaymentEntity
+    ) {
+        boolean paid = PaymentStatus.PAID.getValue()
+            .equalsIgnoreCase(paymentStatusCallback.getServiceRequestStatus());
+        return paid
+            && feePaymentEntity.getPaymentStatus() == PaymentStatus.PAID
+            && !Objects.equals(
+                feePaymentEntity.getExternalReference(),
+                paymentStatusCallback.getPaymentReference()
+            );
+    }
+
+    private boolean isUnpaidCallbackForPaidRow(
+        PaymentStatusCallback paymentStatusCallback,
+        FeePaymentEntity feePaymentEntity
+    ) {
+        boolean paid = PaymentStatus.PAID.getValue()
+            .equalsIgnoreCase(paymentStatusCallback.getServiceRequestStatus());
+        return feePaymentEntity.getPaymentStatus() == PaymentStatus.PAID && !paid;
+    }
+
+    private void logOldFeeWhenReplacedBillIsPaid(
+        PaymentStatusCallback paymentStatusCallback,
+        FeePaymentEntity feePaymentEntity
+    ) {
+        boolean paid = PaymentStatus.PAID.getValue()
+            .equalsIgnoreCase(paymentStatusCallback.getServiceRequestStatus());
+        boolean notYetPaid = feePaymentEntity.getPaymentStatus() != PaymentStatus.PAID;
+        boolean replacedBill = !paymentStatusCallback.getServiceRequestReference()
+            .equals(feePaymentEntity.getServiceRequestReference());
+        if (paid && notYetPaid && replacedBill) {
+            log.info(
+                "Fee payment {} was paid against replaced service request {}. The amount paid is the previous fee {}",
+                feePaymentEntity.getId(),
+                paymentStatusCallback.getServiceRequestReference(),
+                feePaymentEntity.getAmount()
+            );
+        }
     }
 
     private SystemEventResult callPaymentCallbackHandler(PaymentStatusCallback paymentStatusCallback,
@@ -298,12 +364,20 @@ public class PaymentService {
         feePaymentRepository.save(feePaymentEntity);
     }
 
+    private void logUnknownServiceRequest(String serviceRequestReference) {
+        log.error(
+            "Unable to find a payment with service request reference {}."
+                + " It may have been replaced by an earlier re-price",
+            serviceRequestReference
+        );
+    }
+
     private Optional<FeePaymentEntity> getFeePaymentEntity(String serviceRequestReference) {
         Optional<FeePaymentEntity> optionalFeePaymentEntity = feePaymentRepository
             .findByServiceRequestReferenceForUpdate(serviceRequestReference);
 
         if (optionalFeePaymentEntity.isEmpty()) {
-            log.error("Unable to find a payment with the service request reference : {}", serviceRequestReference);
+            logUnknownServiceRequest(serviceRequestReference);
         }
 
         return optionalFeePaymentEntity;
