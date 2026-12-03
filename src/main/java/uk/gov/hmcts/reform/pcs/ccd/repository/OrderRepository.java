@@ -27,6 +27,9 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID> {
 
     boolean existsByIdAndDocumentIsNotNull(UUID id);
 
+    /** The case's orders in the state whose document has been added to the case. */
+    List<OrderEntity> findByPcsCaseIdAndStateAndDocumentIsNotNull(UUID caseId, OrderState state);
+
     /** Whether an issued order has disposed of the application or finally resolved it, so no other order decides it. */
     @Query(value = "SELECT EXISTS (SELECT 1 FROM order_gen_app WHERE gen_app_id = :genAppId "
         + "AND (decision = 'DISPOSED' OR finally_resolves))", nativeQuery = true)

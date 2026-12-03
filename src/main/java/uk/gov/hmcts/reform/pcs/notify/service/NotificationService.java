@@ -43,6 +43,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.Map;
@@ -327,8 +328,23 @@ public class NotificationService {
     }
 
     public void sendHearingNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role) {
+        sendCaseDocumentEmail(pcsCase, recipient, role, EmailTemplate.NOTICE_OF_HEARING, NotificationClaimType.HEARING,
+            notificationPersonalisationFactory.hearingNotice(),
+            legalRep -> notificationPersonalisationFactory.hearingNotice());
+    }
+
+    /** Tells a party an order has been issued to them, or a defendant's legal representative when they have one. */
+    public void sendOrderIssuedEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role) {
+        sendCaseDocumentEmail(pcsCase, recipient, role, EmailTemplate.ORDER_ISSUED, NotificationClaimType.ORDER,
+            notificationPersonalisationFactory.orderIssued(recipient, pcsCase),
+            legalRep -> notificationPersonalisationFactory.orderIssued(legalRep, pcsCase));
+    }
+
+    private void sendCaseDocumentEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role,
+                                       EmailTemplate template, NotificationClaimType claimType,
+                                       TemplatePersonalisation partyPersonalisation,
+                                       Function<OrganisationEntity, TemplatePersonalisation> legalRepPersonalisation) {
         ClaimEntity claim = pcsCase.getClaims().getFirst();
-        TemplatePersonalisation personalisation = notificationPersonalisationFactory.hearingNotice();
         OrganisationEntity legalRep = role == PartyRole.DEFENDANT ? activeLegalRep(recipient) : null;
 
         if (legalRep != null) {
@@ -336,16 +352,16 @@ public class NotificationService {
             sendEmailForOrganisation(
                 new OrganisationNotificationRecipient(
                     contactDetails != null ? contactDetails.getEmailAddress() : null, recipient, pcsCase, claim),
-                EmailTemplate.NOTICE_OF_HEARING,
-                NotificationClaimType.HEARING,
-                personalisation
+                template,
+                claimType,
+                legalRepPersonalisation.apply(legalRep)
             );
         } else {
             sendEmail(
                 new NotificationRecipient(recipient.getEmailAddress(), recipient, pcsCase, claim, role),
-                EmailTemplate.NOTICE_OF_HEARING,
-                NotificationClaimType.HEARING,
-                personalisation
+                template,
+                claimType,
+                partyPersonalisation
             );
         }
     }
