@@ -29,6 +29,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.exception.HearingNotFoundException;
+import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -66,6 +67,9 @@ public class HearingServiceTest {
     @Mock
     private DocumentRepository documentRepository;
 
+    @Mock
+    private SecurityContextService securityContextService;
+
     private HearingService hearingService;
 
     @BeforeEach
@@ -76,6 +80,7 @@ public class HearingServiceTest {
             partyRepository,
             partyService,
             documentRepository,
+            securityContextService,
             FIXED_UK_CLOCK
         );
     }

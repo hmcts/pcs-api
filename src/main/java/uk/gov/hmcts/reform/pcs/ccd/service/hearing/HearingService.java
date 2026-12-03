@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingAmendmentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingNoticePartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
@@ -25,8 +26,10 @@ import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.exception.CaseDataValidationException;
 import uk.gov.hmcts.reform.pcs.exception.HearingNotFoundException;
+import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -51,6 +54,7 @@ public class HearingService {
     private final PartyRepository partyRepository;
     private final PartyService partyService;
     private final DocumentRepository documentRepository;
+    private final SecurityContextService securityContextService;
     private final Clock ukClock;
 
     public HearingService(PcsCaseService pcsCaseService,
@@ -58,12 +62,14 @@ public class HearingService {
                           PartyRepository partyRepository,
                           PartyService partyService,
                           DocumentRepository documentRepository,
+                          SecurityContextService securityContextService,
                           @Qualifier("ukClock") Clock ukClock) {
         this.pcsCaseService = pcsCaseService;
         this.hearingRepository = hearingRepository;
         this.partyRepository = partyRepository;
         this.partyService = partyService;
         this.documentRepository = documentRepository;
+        this.securityContextService = securityContextService;
         this.ukClock = ukClock;
     }
 
@@ -83,11 +89,17 @@ public class HearingService {
         // Resolve the reason before changing the hearing so its lookup cannot flush a partial amendment
         var amendmentReason = pcsCase.caseManagementR2Enabled()
             ? requireAmendmentReason(pcsCase.getHearing()) : null;
+        var detailsBefore = HearingAmendmentDetails.of(hearingEntity);
         populateHearingEntity(hearingEntity, pcsCase);
         if (amendmentReason != null) {
-            // Every amendment writes the row, so the event's audit records it even when only the reason is given
             hearingEntity.setChangeReasonKey(amendmentReason.getCode());
-            hearingEntity.setLastModifiedDate(LocalDateTime.now(ukClock));
+            hearingEntity.addAmendment(HearingAmendmentEntity.builder()
+                .changeReasonKey(amendmentReason.getCode())
+                .reason(amendmentReason.getLabel())
+                .amendedBy(securityContextService.getCurrentUserDetails().getName())
+                .amendedAt(Instant.now(ukClock))
+                .changes(HearingAmendmentDetails.changes(detailsBefore, HearingAmendmentDetails.of(hearingEntity)))
+                .build());
         }
         // Edits before the notice is generated keep the same notice number and later edits get the next number
         if (hearingEntity.getNoticeNumber() == null
