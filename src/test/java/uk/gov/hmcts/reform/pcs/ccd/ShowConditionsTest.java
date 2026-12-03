@@ -18,12 +18,12 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.DEFENDANT_GENERAL_APPLICATIONS_R_2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_4;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1B;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.WALES_MAKE_A_CLAIM;
 
 class ShowConditionsTest {
@@ -31,7 +31,7 @@ class ShowConditionsTest {
     private static final Map<FeatureFlag, String> CCD_FIELDS_BY_FLAG = Map.of(
         RELEASE_1_DOT_2, "featureFlags.release1dot2Enabled",
         RELEASE_1_DOT_3, "featureFlags.release1dot3Enabled",
-        RELEASE_1B, "featureFlags.release1bEnabled",
+        DEFENDANT_GENERAL_APPLICATIONS_R_2, "featureFlags.defendantGeneralApplicationsR2Enabled",
         RELEASE_1_DOT_4, "featureFlags.release1dot4Enabled",
         CASEWORKER_EVENTS, "featureFlags.caseWorkerEventsEnabled",
         WALES_MAKE_A_CLAIM, "featureFlags.walesMakeAClaimEnabled",
