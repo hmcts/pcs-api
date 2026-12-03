@@ -43,6 +43,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.Map;
@@ -330,14 +331,28 @@ public class NotificationService {
         sendHearingNoticeEmail(pcsCase, recipient, role, EmailTemplate.NOTICE_OF_HEARING);
     }
 
-    // A defendant with an active legal representative is emailed through them; anyone else directly, if they accept
-    // email.
     private void sendHearingNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role,
                                         EmailTemplate template) {
+        sendCaseDocumentEmail(pcsCase, recipient, role, template, NotificationClaimType.HEARING,
+            notificationPersonalisationFactory.hearingNotice(pcsCase, recipient, null),
+            legalRep -> notificationPersonalisationFactory.hearingNotice(pcsCase, recipient, legalRep));
+    }
+
+    /** Tells a party an order has been issued to them, or a defendant's legal representative when they have one. */
+    public void sendOrderIssuedEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role) {
+        sendCaseDocumentEmail(pcsCase, recipient, role, EmailTemplate.ORDER_ISSUED, NotificationClaimType.ORDER,
+            notificationPersonalisationFactory.orderIssued(recipient, pcsCase),
+            legalRep -> notificationPersonalisationFactory.orderIssued(legalRep, pcsCase));
+    }
+
+    // A defendant with an active legal representative is emailed through them; anyone else directly, if they accept
+    // email.
+    private void sendCaseDocumentEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role,
+                                       EmailTemplate template, NotificationClaimType claimType,
+                                       TemplatePersonalisation partyPersonalisation,
+                                       Function<OrganisationEntity, TemplatePersonalisation> legalRepPersonalisation) {
         ClaimEntity claim = pcsCase.getClaims().getFirst();
         OrganisationEntity legalRep = role == PartyRole.DEFENDANT ? activeLegalRep(recipient) : null;
-        TemplatePersonalisation personalisation =
-            notificationPersonalisationFactory.hearingNotice(pcsCase, recipient, legalRep);
 
         if (legalRep != null) {
             ClaimPartyContactDetailsEntity contactDetails = getClaimPartyContactDetailsForCase(legalRep, pcsCase);
@@ -345,15 +360,15 @@ public class NotificationService {
                 new OrganisationNotificationRecipient(
                     contactDetails != null ? contactDetails.getEmailAddress() : null, recipient, pcsCase, claim),
                 template,
-                NotificationClaimType.HEARING,
-                personalisation
+                claimType,
+                legalRepPersonalisation.apply(legalRep)
             );
         } else {
             sendEmail(
                 new NotificationRecipient(recipient.getEmailAddress(), recipient, pcsCase, claim, role),
                 template,
-                NotificationClaimType.HEARING,
-                personalisation
+                claimType,
+                partyPersonalisation
             );
         }
     }

@@ -21,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.CounterclaimPaymentSuccessPersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.CounterclaimPaymentSuccessPersonalisationLegalRep;
+import uk.gov.hmcts.reform.pcs.notify.template.personalisation.OrderIssuedPersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.OrganisationBasePersonalisation;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
@@ -232,6 +233,24 @@ public class NotificationPersonalisationFactory {
                 pcsCaseEntity);
         return HearingNoticePersonalisation.builder()
             .base(base)
+            .loginUrl(frontendUrl)
+            .build();
+    }
+
+    /** An issued order's email to a party: the standard greeting and case details, and a link to the case. */
+    public OrderIssuedPersonalisation orderIssued(PartyEntity recipient, PcsCaseEntity pcsCaseEntity) {
+        return OrderIssuedPersonalisation.builder()
+            .base(buildPersonalisation(recipient, pcsCaseEntity))
+            .loginUrl(frontendUrl)
+            .build();
+    }
+
+    /** An issued order's email to a party's legal representative, addressed to the firm. */
+    public OrderIssuedPersonalisation orderIssued(OrganisationEntity legalRepresentativeOrganisation,
+                                                  PcsCaseEntity pcsCaseEntity) {
+        return OrderIssuedPersonalisation.builder()
+            .base(buildPersonalisation(
+                Objects.toString(legalRepresentativeOrganisation.getOrganisationName(), ""), "", pcsCaseEntity))
             .loginUrl(frontendUrl)
             .build();
     }
