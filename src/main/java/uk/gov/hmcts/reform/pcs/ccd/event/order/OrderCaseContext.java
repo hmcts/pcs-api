@@ -141,11 +141,10 @@ class OrderCaseContext {
         return List.copyOf(documents.values());
     }
 
+    /** The claim's parties in a role that are still on the case: one removed is in no future order. */
     private List<OrderStart.Party> parties(ClaimEntity claim, PartyRole role) {
-        return claim.getClaimParties().stream()
-            .filter(claimParty -> claimParty.getRole() == role)
-            .map(claimParty -> new OrderStart.Party(
-                claimParty.getId().getPartyId().toString(), partyService.getPartyName(claimParty.getParty())))
+        return PartyDisplayMapper.partiesByRole(claim, role).stream()
+            .map(party -> new OrderStart.Party(party.getId().toString(), partyService.getPartyName(party)))
             .toList();
     }
 
