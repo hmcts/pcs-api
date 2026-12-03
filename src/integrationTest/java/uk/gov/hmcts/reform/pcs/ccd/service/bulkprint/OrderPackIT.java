@@ -112,6 +112,7 @@ class OrderPackIT extends OrderEventIT {
             .containsExactly(IssuedCases.CLAIMANT, IssuedCases.DEFENDANT);
         assertThat(recipients).allSatisfy(recipient -> {
             assertThat(recipient.letterType()).isEqualTo(LetterType.ORDER_PACK);
+            assertThat(recipient.letterType().getCode()).isEqualTo("ORD-00-IN0");
             assertThat(recipient.documents()).singleElement()
                 .satisfies(document -> assertThat(document.getId()).isEqualTo(orderDocumentId(orderId)));
         });
