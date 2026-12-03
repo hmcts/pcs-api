@@ -87,17 +87,14 @@ public class UnpaidFeeRepricingService {
         FeesAndPayTaskData updatedTaskData = taskData.toBuilder().feeDetails(updatedFee).build();
         PaymentServiceResponse response = paymentService.createServiceRequestInPayments(updatedTaskData);
         String newReference = response.getServiceRequestReference();
-        log.info("Created service request {} for fee payment {}", newReference, feePaymentId);
-        if (feePayment.getPreviousServiceRequestReference() != null) {
-            log.error(
-                "Fee payment {} already has previous service request reference {}."
-                    + " It will be replaced by {}",
-                feePaymentId,
-                feePayment.getPreviousServiceRequestReference(),
-                feePayment.getServiceRequestReference()
-            );
-        }
-        feePayment.setPreviousServiceRequestReference(feePayment.getServiceRequestReference());
+        String replacedReference = feePayment.getServiceRequestReference();
+        log.info(
+            "Created service request {} for fee payment {}. Keeping replaced service request {}",
+            newReference,
+            feePaymentId,
+            replacedReference
+        );
+        feePayment.keepReplacedServiceRequest(replacedReference);
         feePayment.setServiceRequestReference(newReference);
         feePayment.setAmount(updatedFee.getFeeAmount());
         feePayment.setTaskData(writeTaskData(updatedTaskData));

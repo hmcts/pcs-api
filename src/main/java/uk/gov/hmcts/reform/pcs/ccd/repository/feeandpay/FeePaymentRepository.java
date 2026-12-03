@@ -58,18 +58,47 @@ public interface FeePaymentRepository extends JpaRepository<FeePaymentEntity, In
     /**
      * Adds a write lock on the fee payment row so a duplicate delivery of the same payment webhook
      * waits for the in-flight transaction to commit, rather than reading the same pre-update state.
+     * Matches the current service request or any bill replaced by a re-price.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @QueryHints(@QueryHint(name = "jakarta.persistence.lock.timeout", value = "15000"))
-    @Query("select f from FeePaymentEntity f where f.serviceRequestReference = :serviceRequestReference")
+    @Query("""
+        select f from FeePaymentEntity f
+        where f.serviceRequestReference = :serviceRequestReference
+           or exists (
+               select r from ReplacedServiceRequestEntity r
+               where r.feePayment = f
+                 and r.serviceRequestReference = :serviceRequestReference
+           )
+        """)
     Optional<FeePaymentEntity> findByServiceRequestReferenceForUpdate(
         @Param("serviceRequestReference") String serviceRequestReference);
 
-    @Query("select f.claim.pcsCase.caseReference from FeePaymentEntity f "
-        + "where f.serviceRequestReference = :serviceRequestReference")
+    @Query("""
+        select f.claim.pcsCase.caseReference from FeePaymentEntity f
+        where f.serviceRequestReference = :serviceRequestReference
+           or exists (
+               select r from ReplacedServiceRequestEntity r
+               where r.feePayment = f
+                 and r.serviceRequestReference = :serviceRequestReference
+           )
+        """)
     Optional<Long> findCaseReference(@Param("serviceRequestReference") String serviceRequestReference);
 
+    @Query("""
+        select case when count(f) > 0 then true else false end from FeePaymentEntity f
+        where (f.serviceRequestReference = :serviceRequestReference
+            or exists (
+                select r from ReplacedServiceRequestEntity r
+                where r.feePayment = f
+                  and r.serviceRequestReference = :serviceRequestReference
+            ))
+          and f.paymentStatus = :paymentStatus
+          and f.externalReference = :externalReference
+        """)
     boolean existsByServiceRequestReferenceAndPaymentStatusAndExternalReference(
-        String serviceRequestReference, PaymentStatus paymentStatus, String externalReference);
+        @Param("serviceRequestReference") String serviceRequestReference,
+        @Param("paymentStatus") PaymentStatus paymentStatus,
+        @Param("externalReference") String externalReference);
 
 }

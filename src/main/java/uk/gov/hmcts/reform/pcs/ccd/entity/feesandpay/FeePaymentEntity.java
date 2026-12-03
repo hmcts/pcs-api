@@ -1,6 +1,8 @@
 package uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -10,6 +12,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -28,6 +31,8 @@ import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static jakarta.persistence.FetchType.LAZY;
@@ -62,8 +67,11 @@ public class FeePaymentEntity {
     // Service Request Reference from the createRequest
     private String serviceRequestReference;
 
-    // The reference replaced by a fee re-price. A late callback can still find this row.
-    private String previousServiceRequestReference;
+    // Bills replaced by a fee re-price. A late callback for any of them can still find this row.
+    @OneToMany(mappedBy = "feePayment", cascade = CascadeType.ALL)
+    @Builder.Default
+    @JsonIgnore
+    private List<ReplacedServiceRequestEntity> replacedServiceRequests = new ArrayList<>();
 
     // This is the same as what the user sees - we receive it in the callback so behaves like a correlation id
     private String externalReference;
@@ -89,5 +97,15 @@ public class FeePaymentEntity {
 
     @UpdateTimestamp
     private LocalDateTime lastModified;
+
+    public void keepReplacedServiceRequest(String replacedReference) {
+        if (replacedServiceRequests == null) {
+            replacedServiceRequests = new ArrayList<>();
+        }
+        replacedServiceRequests.add(ReplacedServiceRequestEntity.builder()
+            .feePayment(this)
+            .serviceRequestReference(replacedReference)
+            .build());
+    }
 
 }

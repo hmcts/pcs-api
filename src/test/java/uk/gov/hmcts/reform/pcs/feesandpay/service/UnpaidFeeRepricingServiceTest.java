@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.ReplacedServiceRequestEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.CounterClaimRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.feeandpay.FeePaymentRepository;
@@ -75,7 +76,7 @@ class UnpaidFeeRepricingServiceTest {
 
     @Test
     void shouldSkipAPaidRow() throws Exception {
-        FeePaymentEntity feePayment = claimPayment(PaymentStatus.PAID, "SR-OLD", null);
+        FeePaymentEntity feePayment = claimPayment(PaymentStatus.PAID, "SR-OLD");
         eligible(feePayment);
 
         underTest.repriceUnpaidServiceRequests();
@@ -87,7 +88,7 @@ class UnpaidFeeRepricingServiceTest {
 
     @Test
     void shouldSkipWhenTheAmountAndFeeCodeAlreadyMatch() throws Exception {
-        FeePaymentEntity feePayment = claimPayment(null, "SR-OLD", null);
+        FeePaymentEntity feePayment = claimPayment(null, "SR-OLD");
         eligible(feePayment);
         when(objectMapper.readValue(feePayment.getTaskData(), FeesAndPayTaskData.class))
             .thenReturn(taskData(fee("FEE0412", "404.00", 4), PaymentCallbackHandlerType.CLAIM));
@@ -101,7 +102,8 @@ class UnpaidFeeRepricingServiceTest {
 
     @Test
     void shouldReplaceTheServiceRequestWhenTheClaimFeeChanges() throws Exception {
-        FeePaymentEntity feePayment = claimPayment(PaymentStatus.NOT_PAID, "SR-OLD", "SR-OLDER");
+        FeePaymentEntity feePayment = claimPayment(PaymentStatus.NOT_PAID, "SR-OLD");
+        feePayment.keepReplacedServiceRequest("SR-OLDER");
         FeesAndPayTaskData stored = taskData(fee("FEE0412", "404.00", 4), PaymentCallbackHandlerType.CLAIM);
         FeeDetails updated = fee("FEE0412", "455.00", 5);
         eligible(feePayment);
@@ -114,7 +116,9 @@ class UnpaidFeeRepricingServiceTest {
         underTest.repriceUnpaidServiceRequests();
 
         assertThat(feePayment.getServiceRequestReference()).isEqualTo("SR-NEW");
-        assertThat(feePayment.getPreviousServiceRequestReference()).isEqualTo("SR-OLD");
+        assertThat(feePayment.getReplacedServiceRequests())
+            .extracting(ReplacedServiceRequestEntity::getServiceRequestReference)
+            .containsExactly("SR-OLDER", "SR-OLD");
         assertThat(feePayment.getAmount()).isEqualByComparingTo("455.00");
         assertThat(feePayment.getTaskData()).isEqualTo("{\"fee\":455}");
         verify(feePaymentRepository).save(feePayment);
@@ -153,7 +157,9 @@ class UnpaidFeeRepricingServiceTest {
         assertThat(priced.getValue().getIsClaimAmountKnown()).isEqualTo(VerticalYesNo.YES);
         assertThat(priced.getValue().getClaimAmount()).isEqualByComparingTo("2500.00");
         assertThat(feePayment.getServiceRequestReference()).isEqualTo("SR-CC-NEW");
-        assertThat(feePayment.getPreviousServiceRequestReference()).isEqualTo("SR-CC");
+        assertThat(feePayment.getReplacedServiceRequests())
+            .extracting(ReplacedServiceRequestEntity::getServiceRequestReference)
+            .containsExactly("SR-CC");
     }
 
     @Test
@@ -174,7 +180,7 @@ class UnpaidFeeRepricingServiceTest {
 
     @Test
     void shouldLeaveTheRowWhenCreatingTheServiceRequestFails() throws Exception {
-        FeePaymentEntity feePayment = claimPayment(null, "SR-OLD", null);
+        FeePaymentEntity feePayment = claimPayment(null, "SR-OLD");
         eligible(feePayment);
         when(objectMapper.readValue(feePayment.getTaskData(), FeesAndPayTaskData.class))
             .thenReturn(taskData(fee("FEE0412", "404.00", 4), PaymentCallbackHandlerType.CLAIM));
@@ -184,7 +190,7 @@ class UnpaidFeeRepricingServiceTest {
         underTest.repriceUnpaidServiceRequests();
 
         assertThat(feePayment.getServiceRequestReference()).isEqualTo("SR-OLD");
-        assertThat(feePayment.getPreviousServiceRequestReference()).isNull();
+        assertThat(feePayment.getReplacedServiceRequests()).isEmpty();
         verify(feePaymentRepository, never()).save(any());
     }
 
@@ -193,12 +199,11 @@ class UnpaidFeeRepricingServiceTest {
         when(feePaymentRepository.findByIdForUpdate(FEE_PAYMENT_ID)).thenReturn(Optional.of(feePayment));
     }
 
-    private static FeePaymentEntity claimPayment(PaymentStatus status, String reference, String previousReference) {
+    private static FeePaymentEntity claimPayment(PaymentStatus status, String reference) {
         return FeePaymentEntity.builder()
             .id(FEE_PAYMENT_ID)
             .paymentStatus(status)
             .serviceRequestReference(reference)
-            .previousServiceRequestReference(previousReference)
             .taskData("{}")
             .paymentCallbackHandlerType(PaymentCallbackHandlerType.CLAIM)
             .build();
