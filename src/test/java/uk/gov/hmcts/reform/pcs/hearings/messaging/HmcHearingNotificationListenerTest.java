@@ -36,6 +36,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -107,7 +108,7 @@ class HmcHearingNotificationListenerTest {
 
         // then
         ArgumentCaptor<HmcHearingResponse> captor = ArgumentCaptor.forClass(HmcHearingResponse.class);
-        verify(handler).handle(captor.capture());
+        verify(handler).handle(eq(MESSAGE_ID), captor.capture());
         assertThat(captor.getValue().getHearingID()).isEqualTo("2000000001");
         assertThat(captor.getValue().getCaseRef()).isEqualTo("1234567890123456");
         assertThat(captor.getValue().getHearingUpdate().getHmcStatus()).isEqualTo("LISTED");
@@ -126,7 +127,7 @@ class HmcHearingNotificationListenerTest {
         listener.onMessage(context);
 
         // then
-        inOrder.verify(handler).handle(any());
+        inOrder.verify(handler).handle(any(), any());
         inOrder.verify(context).complete();
     }
 
@@ -201,7 +202,7 @@ class HmcHearingNotificationListenerTest {
         listener.onMessage(context);
 
         // then
-        verify(handler).handle(any());
+        verify(handler).handle(any(), any());
         verify(context, times(1)).complete();
         verify(context, never()).deadLetter(any());
     }
@@ -218,7 +219,7 @@ class HmcHearingNotificationListenerTest {
         listener.onMessage(context);
 
         // then
-        verify(handler).handle(any());
+        verify(handler).handle(any(), any());
         verify(context, times(1)).complete();
         verify(context, never()).deadLetter(any());
     }
@@ -233,7 +234,7 @@ class HmcHearingNotificationListenerTest {
         listener.onMessage(context);
 
         // then
-        verify(handler).handle(any());
+        verify(handler).handle(any(), any());
         verify(context, times(1)).complete();
     }
 
@@ -372,7 +373,7 @@ class HmcHearingNotificationListenerTest {
     void shouldDeadLetterNotificationWhenHmcRejectsPermanently(int status) {
         // given
         givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
-        doThrow(feignException(status)).when(handler).handle(any());
+        doThrow(feignException(status)).when(handler).handle(any(), any());
 
         // when
         listener.onMessage(context);
@@ -390,7 +391,7 @@ class HmcHearingNotificationListenerTest {
     void shouldLeaveNotificationUnsettledWhenHmcFailureMayBeTransient(int status) {
         // given
         givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
-        doThrow(feignException(status)).when(handler).handle(any());
+        doThrow(feignException(status)).when(handler).handle(any(), any());
 
         // when
         listener.onMessage(context);
@@ -403,7 +404,7 @@ class HmcHearingNotificationListenerTest {
     void shouldLeaveNotificationUnsettledWhenProcessingFailsUnexpectedly() {
         // given
         givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
-        doThrow(new IllegalStateException("HMC unavailable")).when(handler).handle(any());
+        doThrow(new IllegalStateException("HMC unavailable")).when(handler).handle(any(), any());
 
         // when
         listener.onMessage(context);
@@ -417,7 +418,7 @@ class HmcHearingNotificationListenerTest {
         // given
         givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
         when(message.getDeliveryCount()).thenReturn((long) MAX_DELIVERY_COUNT - 1);
-        doThrow(feignException(503)).when(handler).handle(any());
+        doThrow(feignException(503)).when(handler).handle(any(), any());
 
         // when
         listener.onMessage(context);
@@ -434,7 +435,7 @@ class HmcHearingNotificationListenerTest {
         // given
         givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
         when(message.getDeliveryCount()).thenReturn((long) MAX_DELIVERY_COUNT);
-        doThrow(new IllegalStateException("HMC unavailable")).when(handler).handle(any());
+        doThrow(new IllegalStateException("HMC unavailable")).when(handler).handle(any(), any());
 
         // when
         listener.onMessage(context);
@@ -450,7 +451,7 @@ class HmcHearingNotificationListenerTest {
         // given
         givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
         when(message.getDeliveryCount()).thenReturn((long) MAX_DELIVERY_COUNT - 2);
-        doThrow(feignException(503)).when(handler).handle(any());
+        doThrow(feignException(503)).when(handler).handle(any(), any());
 
         // when
         listener.onMessage(context);
@@ -469,7 +470,7 @@ class HmcHearingNotificationListenerTest {
         // when
         // then
         assertThatCode(() -> listener.onMessage(context)).doesNotThrowAnyException();
-        verify(handler).handle(any());
+        verify(handler).handle(any(), any());
         verify(context, times(1)).complete();
         verify(context, never()).deadLetter(any());
         ILoggingEvent event = logEvent("Failed to complete");
@@ -543,7 +544,7 @@ class HmcHearingNotificationListenerTest {
     void shouldLogPermanentHmcFailureWithStatusAndWithoutException() {
         // given
         givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
-        doThrow(feignException(404)).when(handler).handle(any());
+        doThrow(feignException(404)).when(handler).handle(any(), any());
 
         // when
         listener.onMessage(context);
@@ -558,7 +559,7 @@ class HmcHearingNotificationListenerTest {
     void shouldLogTransientFailureWhenLeavingMessageForRedelivery() {
         // given
         givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
-        doThrow(feignException(503)).when(handler).handle(any());
+        doThrow(feignException(503)).when(handler).handle(any(), any());
 
         // when
         listener.onMessage(context);

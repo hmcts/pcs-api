@@ -108,7 +108,7 @@ public class HmcHearingNotificationListener {
                          HmcHearingResponse notification) {
         String messageId = message.getMessageId();
         try {
-            handler.handle(notification);
+            handler.handle(messageId, notification);
         } catch (FeignException e) {
             if (isPermanent(e)) {
                 log.error("HMC rejected retrieval of hearing {} for message {} with status {}",
