@@ -8,10 +8,13 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.reform.payments.response.PaymentServiceResponse;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaim;
+import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.CounterClaimRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.GenAppRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.feeandpay.FeePaymentRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppFeeCalculator;
 import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.CounterClaimFeeCalculator;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
@@ -20,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentStatus;
 
 import java.util.Objects;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -27,8 +31,10 @@ public class UnpaidFeeRepricingService {
 
     private final FeePaymentRepository feePaymentRepository;
     private final CounterClaimRepository counterClaimRepository;
+    private final GenAppRepository genAppRepository;
     private final FeeService feeService;
     private final CounterClaimFeeCalculator counterClaimFeeCalculator;
+    private final GenAppFeeCalculator genAppFeeCalculator;
     private final PaymentService paymentService;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
@@ -36,16 +42,20 @@ public class UnpaidFeeRepricingService {
     public UnpaidFeeRepricingService(
         FeePaymentRepository feePaymentRepository,
         CounterClaimRepository counterClaimRepository,
+        GenAppRepository genAppRepository,
         FeeService feeService,
         CounterClaimFeeCalculator counterClaimFeeCalculator,
+        GenAppFeeCalculator genAppFeeCalculator,
         PaymentService paymentService,
         ObjectMapper objectMapper,
         PlatformTransactionManager transactionManager
     ) {
         this.feePaymentRepository = feePaymentRepository;
         this.counterClaimRepository = counterClaimRepository;
+        this.genAppRepository = genAppRepository;
         this.feeService = feeService;
         this.counterClaimFeeCalculator = counterClaimFeeCalculator;
+        this.genAppFeeCalculator = genAppFeeCalculator;
         this.paymentService = paymentService;
         this.objectMapper = objectMapper;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
@@ -68,23 +78,27 @@ public class UnpaidFeeRepricingService {
             || feePayment.getPaymentStatus() == PaymentStatus.PARTIALLY_PAID) {
             return;
         }
-        if (feePayment.getPaymentCallbackHandlerType() == PaymentCallbackHandlerType.GEN_APP_ISSUE
-            || feePayment.getPaymentCallbackHandlerType() == PaymentCallbackHandlerType.ENFORCEMENT) {
+        if (feePayment.getPaymentCallbackHandlerType() == PaymentCallbackHandlerType.ENFORCEMENT) {
+            log.info("Skipping fee payment {} because enforcement is not re-priced", feePaymentId);
+            return;
+        }
+
+        Optional<FeeDetails> updatedFee = currentFee(feePayment);
+        if (updatedFee.isEmpty()) {
             log.info(
-                "Skipping fee payment {} because {} is not re-priced yet",
+                "Skipping fee payment {} because general application {} has no fee",
                 feePaymentId,
-                feePayment.getPaymentCallbackHandlerType()
+                feePayment.getRelatedEntityId()
             );
             return;
         }
 
         FeesAndPayTaskData taskData = readTaskData(feePayment);
-        FeeDetails updatedFee = currentFee(feePayment);
-        if (sameAmountAndCode(taskData.getFeeDetails(), updatedFee)) {
+        if (sameAmountAndCode(taskData.getFeeDetails(), updatedFee.get())) {
             return;
         }
 
-        FeesAndPayTaskData updatedTaskData = taskData.toBuilder().feeDetails(updatedFee).build();
+        FeesAndPayTaskData updatedTaskData = taskData.toBuilder().feeDetails(updatedFee.get()).build();
         PaymentServiceResponse response = paymentService.createServiceRequestInPayments(updatedTaskData);
         String newReference = response.getServiceRequestReference();
         String replacedReference = feePayment.getServiceRequestReference();
@@ -96,16 +110,25 @@ public class UnpaidFeeRepricingService {
         );
         feePayment.keepReplacedServiceRequest(replacedReference);
         feePayment.setServiceRequestReference(newReference);
-        feePayment.setAmount(updatedFee.getFeeAmount());
+        feePayment.setAmount(updatedFee.get().getFeeAmount());
         feePayment.setTaskData(writeTaskData(updatedTaskData));
         feePaymentRepository.save(feePayment);
     }
 
-    private FeeDetails currentFee(FeePaymentEntity feePayment) {
+    private Optional<FeeDetails> currentFee(FeePaymentEntity feePayment) {
         if (feePayment.getPaymentCallbackHandlerType() == PaymentCallbackHandlerType.CLAIM) {
-            return feeService.getFee(FeeType.CASE_ISSUE_FEE);
+            return Optional.of(feeService.getFee(FeeType.CASE_ISSUE_FEE));
         }
-        return counterClaimFeeCalculator.getFeeDetails(counterClaim(feePayment));
+        if (feePayment.getPaymentCallbackHandlerType() == PaymentCallbackHandlerType.GEN_APP_ISSUE) {
+            return genAppFeeCalculator.getApplicationFeeDetails(generalApplication(feePayment));
+        }
+        return Optional.of(counterClaimFeeCalculator.getFeeDetails(counterClaim(feePayment)));
+    }
+
+    private GenAppEntity generalApplication(FeePaymentEntity feePayment) {
+        return genAppRepository.findById(feePayment.getRelatedEntityId())
+            .orElseThrow(() -> new IllegalStateException(
+                "General application " + feePayment.getRelatedEntityId() + " was not found"));
     }
 
     private CounterClaim counterClaim(FeePaymentEntity feePayment) {
