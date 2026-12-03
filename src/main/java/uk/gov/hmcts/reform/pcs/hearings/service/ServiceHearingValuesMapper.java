@@ -329,7 +329,7 @@ public class ServiceHearingValuesMapper {
         if (!flaggedParties.isEmpty()) {
             Map<String, PartyDetails> partiesById = new HashMap<>();
             parties.forEach(party -> partiesById.put(party.getPartyID(), party));
-            Map<String, String> roleNames = roleNames(flaggedParties);
+            Map<String, String> roleNames = roleNames();
 
             flaggedParties.forEach(party -> {
                 String partyId = party.getId().toString();
@@ -382,7 +382,7 @@ public class ServiceHearingValuesMapper {
     }
 
     // English role names from entity_role_code, keyed by entity_role_code key
-    private Map<String, String> roleNames(List<PartyEntity> parties) {
+    private Map<String, String> roleNames() {
         return entityRoleCodeRepository.findAll()
             .stream()
             .filter(roleCode -> roleCode.getValueEn() != null && !roleCode.getValueEn().isBlank())

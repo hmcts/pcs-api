@@ -636,7 +636,7 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
 
     private void givenEntityRoleCode(String key, String valueEn) {
         entityManager.createNativeQuery(
-                "INSERT INTO entity_role_code (key, value_en, active) VALUES (:key, :valueEn, 'YES')")
+                "INSERT INTO entity_role_code (key, value_en, active) VALUES (:key, :valueEn, 'Y')")
             .setParameter("key", key)
             .setParameter("valueEn", valueEn)
             .executeUpdate();

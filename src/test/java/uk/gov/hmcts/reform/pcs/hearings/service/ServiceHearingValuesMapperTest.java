@@ -615,7 +615,7 @@ class ServiceHearingValuesMapperTest {
             .defendantFlags(new ArrayList<>(List.of(partyFlag("RA0026", "Support worker", "Active"))))
             .build();
         givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
-        when(entityRoleCodeRepository.findAllById(List.of("CLAIMANT-ROLE")))
+        when(entityRoleCodeRepository.findAll())
             .thenReturn(List.of(EntityRoleCodeEntity.builder().key("CLAIMANT-ROLE").valueEn("Claimant").build()));
 
         ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
@@ -636,7 +636,7 @@ class ServiceHearingValuesMapperTest {
             .defendantFlags(new ArrayList<>(List.of(partyFlag("RA0026", "Support worker", "Active"))))
             .build();
         givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
-        when(entityRoleCodeRepository.findAllById(List.of("CLAIMANT-ROLE")))
+        when(entityRoleCodeRepository.findAll())
             .thenReturn(List.of(EntityRoleCodeEntity.builder().key("CLAIMANT-ROLE").valueEn(valueEn).build()));
 
         ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
@@ -646,7 +646,7 @@ class ServiceHearingValuesMapperTest {
     }
 
     @Test
-    void shouldNotLookUpRoleNamesWhenNoPartyHasRoleOrFlags() {
+    void shouldUseJustPartyNameWhenFlaggedPartyHasNoRole() {
         PartyEntity flaggedWithoutRole = PartyEntity.builder()
             .id(UUID.randomUUID())
             .firstName("Bob")
@@ -658,11 +658,25 @@ class ServiceHearingValuesMapperTest {
             .entityRoleCodeKey("DEFENDANT-ROLE")
             .build();
         givenCase(caseBuilder().parties(new HashSet<>(Set.of(flaggedWithoutRole, roleWithoutFlags))).build());
+        when(entityRoleCodeRepository.findAll())
+            .thenReturn(List.of(EntityRoleCodeEntity.builder().key("DEFENDANT-ROLE").valueEn("Defendant").build()));
 
         ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
 
         assertThat(values.getCaseFlags().getFlags()).singleElement()
             .satisfies(flag -> assertThat(flag.getPartyName()).isEqualTo("Bob Bobbington"));
+    }
+
+    @Test
+    void shouldNotLookUpRoleNamesWhenNoPartyHasFlags() {
+        PartyEntity roleWithoutFlags = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .entityRoleCodeKey("DEFENDANT-ROLE")
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(roleWithoutFlags))).build());
+
+        underTest.getServiceHearingValues(CASE_REFERENCE);
+
         verifyNoInteractions(entityRoleCodeRepository);
     }
 
