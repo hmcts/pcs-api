@@ -24,6 +24,10 @@ public interface DraftCaseDataRepository extends JpaRepository<DraftCaseDataEnti
 
     // PartyIdIsNull is load-bearing: LR drafts share case/event/org but carry a party;
     // without it a firm's defendant draft matches here (and two defendants -> non-unique).
+    /** The most recently saved draft of the event on the case, whoever owns it. */
+    Optional<DraftCaseDataEntity> findFirstByCaseReferenceAndEventIdOrderByLastModifiedAtDesc(
+        long caseReference, EventId eventId);
+
     Optional<DraftCaseDataEntity> findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
         long caseReference, EventId eventId, String organisationId);
 

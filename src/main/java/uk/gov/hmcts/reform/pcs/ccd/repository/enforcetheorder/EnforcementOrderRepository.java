@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrderEntity, UUID> {
@@ -73,4 +74,30 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrd
     );
 
     int deleteByState(@Param("state") EnforcementState state);
+
+    Optional<EnforcementOrderEntity> findFirstByPcsCaseCaseReferenceAndState(long caseReference,
+                                                                             EnforcementState state);
+
+    /**
+     * Finds applications that are due a draft reminder: last saved before {@code remindIfSavedBefore}, not yet
+     * old enough to have been deleted, and not reminded since they were last saved.
+     */
+    @Query("""
+        select e.id from EnforcementOrderEntity e
+        where e.state in :states
+          and e.lastModifiedAt < :remindIfSavedBefore
+          and e.lastModifiedAt >= :deletedIfSavedBefore
+          and (e.draftReminderSentAt is null or e.draftReminderSentAt < e.lastModifiedAt)
+        """)
+    List<UUID> findIdsDueDraftReminder(@Param("states") Collection<EnforcementState> states,
+                                       @Param("remindIfSavedBefore") Instant remindIfSavedBefore,
+                                       @Param("deletedIfSavedBefore") Instant deletedIfSavedBefore);
+
+    /**
+     * Records that the draft reminder was sent. A bulk update, so {@code lastModifiedAt} is not changed and the
+     * deletion clock is not reset.
+     */
+    @Modifying
+    @Query("update EnforcementOrderEntity e set e.draftReminderSentAt = :sentAt where e.id = :id")
+    int markDraftReminderSent(@Param("id") UUID id, @Param("sentAt") Instant sentAt);
 }
