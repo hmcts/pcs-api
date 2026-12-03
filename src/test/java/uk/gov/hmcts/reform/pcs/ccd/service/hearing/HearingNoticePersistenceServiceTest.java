@@ -233,8 +233,7 @@ class HearingNoticePersistenceServiceTest {
     void shouldAttachEachNoticeToTheHearingAndItsRecipient() {
         HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
 
-        when(hearingRepository.findById(HEARING_ID)).thenReturn(Optional.of(hearing));
-        underTest.attachNoticesAndQueueEmails(HEARING_ID, documentUrls(claimant, defendant1, defendant2));
+        attach(hearing, renderedFrom(hearing));
 
         verify(documentImportService)
             .addDocumentToCase(pcsCase, url(claimant), CaseFileCategory.ORDERS_AND_NOTICE_OF_HEARINGS);
@@ -257,12 +256,48 @@ class HearingNoticePersistenceServiceTest {
     void shouldEmailEveryRecipientWithTheirRole() {
         HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
 
-        when(hearingRepository.findById(HEARING_ID)).thenReturn(Optional.of(hearing));
-        underTest.attachNoticesAndQueueEmails(HEARING_ID, documentUrls(claimant, defendant1, defendant2));
+        attach(hearing, renderedFrom(hearing));
 
         verify(notificationService).sendHearingNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT);
         verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT);
         verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant2, PartyRole.DEFENDANT);
+    }
+
+    @Test
+    void shouldAttachNothingWhenTheHearingChangedAfterTheNoticesWereGenerated() {
+        HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
+        HearingNoticeRevision renderedFrom = renderedFrom(hearing);
+        hearing.setHearingDate(hearing.getHearingDate().plusHours(4));
+
+        assertThat(attach(hearing, renderedFrom)).isFalse();
+
+        assertThat(hearing.getNoticeDocuments()).isEmpty();
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    void shouldAttachNothingWhenTheHearingWasCancelledAfterTheNoticesWereGenerated() {
+        HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
+        HearingNoticeRevision renderedFrom = renderedFrom(hearing);
+        hearing.setCancelled(true);
+
+        assertThat(attach(hearing, renderedFrom)).isFalse();
+
+        assertThat(hearing.getNoticeDocuments()).isEmpty();
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    void shouldAttachNothingWhenTheRecipientsChangedAfterTheNoticesWereGenerated() {
+        HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.YES);
+        hearing.addParty(defendant1);
+        HearingNoticeRevision renderedFrom = renderedFrom(hearing);
+        hearing.addParty(defendant2);
+
+        assertThat(attach(hearing, renderedFrom)).isFalse();
+
+        assertThat(hearing.getNoticeDocuments()).isEmpty();
+        verifyNoInteractions(notificationService);
     }
 
     @Test
@@ -297,6 +332,16 @@ class HearingNoticePersistenceServiceTest {
     private List<HearingNoticeRenderContext> buildNoticeContexts(HearingEntity hearing) {
         when(hearingRepository.findById(HEARING_ID)).thenReturn(Optional.of(hearing));
         return underTest.buildNoticeContexts(HEARING_ID);
+    }
+
+    private HearingNoticeRevision renderedFrom(HearingEntity hearing) {
+        return buildNoticeContexts(hearing).getFirst().revision();
+    }
+
+    private boolean attach(HearingEntity hearing, HearingNoticeRevision renderedFrom) {
+        when(hearingRepository.findById(HEARING_ID)).thenReturn(Optional.of(hearing));
+        return underTest.attachNoticesAndQueueEmails(HEARING_ID, renderedFrom,
+            documentUrls(claimant, defendant1, defendant2));
     }
 
     private static Map<UUID, String> documentUrls(PartyEntity... parties) {

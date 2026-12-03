@@ -95,7 +95,7 @@ public class HearingNoticePersistenceService {
     @Transactional(readOnly = true)
     public List<HearingNoticeRenderContext> buildNoticeContexts(Integer hearingId) {
         HearingEntity hearing = loadHearing(hearingId);
-        if (hearing.getIssueNotice() != VerticalYesNo.YES || Boolean.TRUE.equals(hearing.getCancelled())) {
+        if (!issuesNotice(hearing)) {
             return List.of();
         }
         PcsCaseEntity pcsCase = hearing.getPcsCase();
@@ -107,8 +107,11 @@ public class HearingNoticePersistenceService {
         String allDefendantNames = joinNames(defendants);
         String filenamePrefix = OUTPUT_FILENAME_FORMAT.formatted(hearing.getNoticeNumber());
 
+        List<PartyEntity> recipients = resolveRecipients(hearing, claimants, defendants);
+        HearingNoticeRevision revision = revisionOf(hearing, recipients);
+
         List<HearingNoticeRenderContext> contexts = new ArrayList<>();
-        for (PartyEntity recipient : resolveRecipients(hearing, claimants, defendants)) {
+        for (PartyEntity recipient : recipients) {
             boolean isClaimant = claimants.contains(recipient);
             String recipientName = recipientAddressResolver.resolveDisplayName(recipient);
             // The recipient alone on their own side of the heading, every party on the other side.
@@ -117,7 +120,7 @@ public class HearingNoticePersistenceService {
             HearingNoticePayload payload = buildPayload(pcsCase, hearing, resolveRecipientAddress(pcsCase, recipient,
                 isClaimant), recipientName, claimantName, defendantName, courtName);
             String filename = documentNameService.appendPartyPostfix(filenamePrefix, claim, recipient.getId());
-            contexts.add(new HearingNoticeRenderContext(recipient.getId(), payload, filename));
+            contexts.add(new HearingNoticeRenderContext(recipient.getId(), payload, filename, revision));
         }
         return contexts;
     }
@@ -125,16 +128,24 @@ public class HearingNoticePersistenceService {
     /**
      * Adds each generated notice to the case file, linked to the hearing and its recipient, then queues an email
      * to each recipient. Emails are only queued here, once every notice has been generated, so a failed attempt
-     * emails nobody.
+     * emails nobody. Nothing is attached if, while the notices were generated, the hearing was cancelled, stopped
+     * issuing a notice, or had its listing, notice number or recipients changed.
+     *
+     * @return false if the notices were generated from details that no longer apply, so were not attached
      */
     @Transactional
-    public void attachNoticesAndQueueEmails(Integer hearingId, Map<UUID, String> documentUrlsByPartyId) {
+    public boolean attachNoticesAndQueueEmails(Integer hearingId, HearingNoticeRevision renderedFrom,
+                                               Map<UUID, String> documentUrlsByPartyId) {
         HearingEntity hearing = loadHearing(hearingId);
         PcsCaseEntity pcsCase = hearing.getPcsCase();
         ClaimEntity claim = pcsCase.getMainClaim();
         List<PartyEntity> claimants = partiesByRole(claim, PartyRole.CLAIMANT);
-        List<PartyEntity> recipients = resolveRecipients(hearing, claimants, partiesByRole(claim, PartyRole.DEFENDANT))
-            .stream()
+        List<PartyEntity> currentRecipients =
+            resolveRecipients(hearing, claimants, partiesByRole(claim, PartyRole.DEFENDANT));
+        if (!issuesNotice(hearing) || !revisionOf(hearing, currentRecipients).equals(renderedFrom)) {
+            return false;
+        }
+        List<PartyEntity> recipients = currentRecipients.stream()
             .filter(recipient -> documentUrlsByPartyId.containsKey(recipient.getId()))
             .toList();
 
@@ -148,6 +159,7 @@ public class HearingNoticePersistenceService {
             PartyRole role = claimants.contains(recipient) ? PartyRole.CLAIMANT : PartyRole.DEFENDANT;
             notificationService.sendHearingNoticeEmail(pcsCase, recipient, role);
         }
+        return true;
     }
 
     /** The notice number a generated notice was issued under, read back from the filename it was given. */
@@ -167,6 +179,15 @@ public class HearingNoticePersistenceService {
     private HearingEntity loadHearing(Integer hearingId) {
         return hearingRepository.findById(hearingId)
             .orElseThrow(() -> new IllegalStateException("No hearing found for id: " + hearingId));
+    }
+
+    private static boolean issuesNotice(HearingEntity hearing) {
+        return hearing.getIssueNotice() == VerticalYesNo.YES && !Boolean.TRUE.equals(hearing.getCancelled());
+    }
+
+    private static HearingNoticeRevision revisionOf(HearingEntity hearing, List<PartyEntity> recipients) {
+        return new HearingNoticeRevision(hearing.getHearingDate(), hearing.getNoticeNumber(),
+            recipients.stream().map(PartyEntity::getId).toList());
     }
 
     private String resolveCourtName(PcsCaseEntity pcsCase) {
