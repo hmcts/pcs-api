@@ -24,6 +24,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeScheduler;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
@@ -66,6 +67,9 @@ public class HearingServiceTest {
     @Mock
     private DocumentRepository documentRepository;
 
+    @Mock
+    private HearingNoticeScheduler hearingNoticeScheduler;
+
     private HearingService hearingService;
 
     @BeforeEach
@@ -76,6 +80,7 @@ public class HearingServiceTest {
             partyRepository,
             partyService,
             documentRepository,
+            hearingNoticeScheduler,
             FIXED_UK_CLOCK
         );
     }

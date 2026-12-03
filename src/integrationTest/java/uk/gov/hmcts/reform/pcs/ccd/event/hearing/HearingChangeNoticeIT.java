@@ -53,6 +53,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
@@ -268,6 +269,31 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("an edit made while a change notice is being generated stops that out-of-date notice being filed")
+    void editDuringChangeNoticeGenerationSupersedesIt() {
+        int hearing = listHearing(ORIGINAL, VerticalYesNo.NO);
+        edit(hearing, HearingNoticeWording.ADJ, REPLACEMENT, null);
+        HearingNoticeTaskData changeNotice = changeJob(hearing);
+        AtomicBoolean edited = new AtomicBoolean();
+        when(docAssemblyService.generateDocument(any(), anyString(), any(), anyString())).thenAnswer(invocation -> {
+            if (edited.compareAndSet(false, true)) {
+                // Staff move the hearing again while the change notice is still being generated.
+                edit(hearing, HearingNoticeWording.TPL, LATER, null);
+            }
+            return events.documents().store(invocation.getArgument(3, String.class) + ".pdf").getUrl();
+        });
+
+        hearingNoticeService.generateAndAttach(changeNotice);
+
+        assertThat(changeNotices(courtStaff())).isEmpty();
+        HearingNoticeTaskData noticeOfHearing = noticeOfHearingJobs().getFirst();
+        assertThat(noticeOfHearingJobs()).hasSize(1);
+        assertThat(noticeOfHearing.getNoticeNumber()).isEqualTo(3);
+        hearingNoticeService.generateAndAttach(noticeOfHearing);
+        assertThat(postable()).containsExactly("Notice of hearing 3 - Defendant 1.pdf");
+    }
+
+    @Test
     @DisplayName("an edit made while the hearing's notice job is running still gets its notice")
     void editWhileTheNoticeJobRunsStillIssuesTheNewNotice() {
         int hearing = listHearingWithNotice(ORIGINAL, null);
@@ -389,6 +415,11 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
         assertThat(emails()).extracting(SendEmailTaskData::getEmailAddress, SendEmailTaskData::getTemplateId)
             .containsExactlyInAnyOrder(tuple("jane@example.com", "change-notice-template"),
                 tuple("claimant@example.com", "change-notice-template"));
+        // Everything the template's opening and link need, so Notify accepts the send.
+        assertThat(emails()).allSatisfy(email -> assertThat(email.getPersonalisation()).containsKeys(
+            "firstName", "lastName", "caseNumber", "claimantName", "primaryDefendantName", "loginUrl"));
+        assertThat(emails()).filteredOn(email -> email.getEmailAddress().equals("jane@example.com")).singleElement()
+            .satisfies(email -> assertThat(email.getPersonalisation()).containsEntry("firstName", "Jane"));
     }
 
     @Test

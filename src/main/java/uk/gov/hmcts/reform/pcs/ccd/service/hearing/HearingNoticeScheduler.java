@@ -152,6 +152,26 @@ public class HearingNoticeScheduler {
         );
     }
 
+    /**
+     * Whether a hearing change notice for this notice number is still waiting or being generated. An edit made
+     * meanwhile must take the next number, so the change notice, which describes the listing before the edit, is
+     * not filed or posted.
+     */
+    public boolean isChangeNoticeOutstanding(Integer hearingId, Integer noticeNumber) {
+        if (hearingId == null || noticeNumber == null) {
+            return false;
+        }
+        try {
+            return schedulerClient.getScheduledExecution(TaskInstanceId.of(
+                HearingNoticeGenerationComponent.HEARING_NOTICE_TASK_DESCRIPTOR.getTaskName(),
+                changeNoticeTaskId(hearingId, noticeNumber))).isPresent();
+        } catch (RuntimeException e) {
+            // Taking a new number only ever skips a notice for an out-of-date listing.
+            log.warn("Could not check for a pending hearing change notice for hearing {}", hearingId, e);
+            return true;
+        }
+    }
+
     static String changeNoticeTaskId(Integer hearingId, Integer noticeNumber) {
         return "change-%d-%d".formatted(hearingId, noticeNumber);
     }

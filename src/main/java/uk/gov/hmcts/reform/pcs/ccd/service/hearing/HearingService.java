@@ -57,6 +57,7 @@ public class HearingService {
     private final PartyRepository partyRepository;
     private final PartyService partyService;
     private final DocumentRepository documentRepository;
+    private final HearingNoticeScheduler hearingNoticeScheduler;
     private final Clock ukClock;
 
     public HearingService(PcsCaseService pcsCaseService,
@@ -64,12 +65,14 @@ public class HearingService {
                           PartyRepository partyRepository,
                           PartyService partyService,
                           DocumentRepository documentRepository,
+                          HearingNoticeScheduler hearingNoticeScheduler,
                           @Qualifier("ukClock") Clock ukClock) {
         this.pcsCaseService = pcsCaseService;
         this.hearingRepository = hearingRepository;
         this.partyRepository = partyRepository;
         this.partyService = partyService;
         this.documentRepository = documentRepository;
+        this.hearingNoticeScheduler = hearingNoticeScheduler;
         this.ukClock = ukClock;
     }
 
@@ -106,8 +109,11 @@ public class HearingService {
             newlyIncluded = newlyIncluded(pcsCaseEntity, originalRecipients, updatedRecipients);
         } else if (hearingEntity.getNoticeNumber() == null
             // Edits before the notice is generated keep the same notice number and later edits get the next number,
-            // including edits after a hearing change notice, so no two notices for different listings share one.
-            || documentRepository.existsByHearing_IdAndTypeIn(hearingEntity.getId(), ISSUED_NOTICE_TYPES)) {
+            // including edits after a hearing change notice, even one still being generated, so no two notices for
+            // different listings share one.
+            || documentRepository.existsByHearing_IdAndTypeIn(hearingEntity.getId(), ISSUED_NOTICE_TYPES)
+            || hearingNoticeScheduler.isChangeNoticeOutstanding(hearingEntity.getId(),
+                hearingEntity.getNoticeNumber())) {
             assignNoticeNumber(pcsCaseEntity, hearingEntity);
         }
         return new HearingUpdate(hearingRepository.save(hearingEntity), adjournment, newlyIncluded);
