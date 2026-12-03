@@ -13,6 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.ImmediateSystemEventExecutor;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.document.model.hearingnotice.HearingNoticePayload;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -35,12 +36,13 @@ class HearingNoticeServiceTest {
         .caseReference(1234567812345678L).hearingId(7).build();
     private static final UUID CLAIMANT_ID = UUID.randomUUID();
     private static final UUID DEFENDANT_ID = UUID.randomUUID();
+    private static final LocalDateTime HEARING_DATE = LocalDateTime.of(2030, 1, 2, 10, 0);
     private static final HearingNoticePayload CLAIMANT_PAYLOAD = HearingNoticePayload.builder().build();
     private static final HearingNoticePayload DEFENDANT_PAYLOAD = HearingNoticePayload.builder().build();
     private static final HearingNoticeRenderContext CLAIMANT_CONTEXT = new HearingNoticeRenderContext(
-        CLAIMANT_ID, CLAIMANT_PAYLOAD, "claimant notice", HearingNoticeDocumentGenerator.TEMPLATE_ID);
+        CLAIMANT_ID, CLAIMANT_PAYLOAD, "claimant notice", HearingNoticeDocumentGenerator.TEMPLATE_ID, HEARING_DATE);
     private static final HearingNoticeRenderContext DEFENDANT_CONTEXT = new HearingNoticeRenderContext(
-        DEFENDANT_ID, DEFENDANT_PAYLOAD, "defendant notice", HearingNoticeDocumentGenerator.TEMPLATE_ID);
+        DEFENDANT_ID, DEFENDANT_PAYLOAD, "defendant notice", HearingNoticeDocumentGenerator.TEMPLATE_ID, HEARING_DATE);
 
     @Mock
     private HearingNoticePersistenceService persistenceService;
@@ -67,7 +69,7 @@ class HearingNoticeServiceTest {
         order.verify(documentGenerator).generate(CLAIMANT_CONTEXT);
         order.verify(documentGenerator).generate(DEFENDANT_CONTEXT);
         order.verify(persistenceService)
-            .attachNoticesAndQueueEmails(TASK,
+            .attachNoticesAndQueueEmails(TASK, HEARING_DATE,
                 Map.of(CLAIMANT_ID, "claimant url", DEFENDANT_ID, "defendant url"));
     }
 
@@ -76,7 +78,7 @@ class HearingNoticeServiceTest {
         stubContexts();
         when(documentGenerator.generate(CLAIMANT_CONTEXT)).thenReturn("claimant url");
         when(documentGenerator.generate(DEFENDANT_CONTEXT)).thenReturn("defendant url");
-        when(persistenceService.attachNoticesAndQueueEmails(any(), anyMap())).thenReturn(Set.of(CLAIMANT_ID));
+        when(persistenceService.attachNoticesAndQueueEmails(any(), any(), anyMap())).thenReturn(Set.of(CLAIMANT_ID));
 
         underTest.generateAndAttach(TASK);
 
@@ -91,7 +93,7 @@ class HearingNoticeServiceTest {
         underTest.generateAndAttach(TASK);
 
         verifyNoInteractions(documentGenerator, documentImportService);
-        verify(persistenceService, never()).attachNoticesAndQueueEmails(any(), anyMap());
+        verify(persistenceService, never()).attachNoticesAndQueueEmails(any(), any(), anyMap());
     }
 
     @Test
@@ -103,7 +105,7 @@ class HearingNoticeServiceTest {
 
         assertThatThrownBy(() -> underTest.generateAndAttach(TASK)).isInstanceOf(RuntimeException.class);
 
-        verify(persistenceService, never()).attachNoticesAndQueueEmails(any(), anyMap());
+        verify(persistenceService, never()).attachNoticesAndQueueEmails(any(), any(), anyMap());
         verify(documentImportService).deleteDocument("claimant url");
     }
 
@@ -113,7 +115,7 @@ class HearingNoticeServiceTest {
         when(documentGenerator.generate(CLAIMANT_CONTEXT)).thenReturn("claimant url");
         when(documentGenerator.generate(DEFENDANT_CONTEXT)).thenReturn("defendant url");
         doThrow(new RuntimeException("attach failed"))
-            .when(persistenceService).attachNoticesAndQueueEmails(any(), anyMap());
+            .when(persistenceService).attachNoticesAndQueueEmails(any(), any(), anyMap());
 
         assertThatThrownBy(() -> underTest.generateAndAttach(TASK)).isInstanceOf(RuntimeException.class);
 

@@ -45,7 +45,8 @@ public class HearingNoticeService {
             }
             Set<UUID> attached = new HashSet<>();
             systemEventExecutor.execute(persistenceService.caseReference(hearingId), UUID.randomUUID(), context -> {
-                attached.addAll(persistenceService.attachNoticesAndQueueEmails(task, documentUrlsByPartyId));
+                attached.addAll(persistenceService.attachNoticesAndQueueEmails(task,
+                    contexts.getFirst().hearingDate(), documentUrlsByPartyId));
                 return task.isChangeNotice()
                     ? SystemEventResult.withoutStateTransition("hearingChangeNoticeGenerated",
                         "Hearing change notice issued")
