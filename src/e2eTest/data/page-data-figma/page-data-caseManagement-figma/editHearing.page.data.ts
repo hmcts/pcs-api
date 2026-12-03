@@ -30,6 +30,8 @@ export const editHearing= {
   enterAnyAdditionalInformationTextLabel: `Enter any additional information (Optional)`,
   informationWillBeDisplayedHintText: `This information will be displayed on the hearing notice`,
   additionalInformationTextInput: 14,
+  amendmentReasonLabel: `Why is this hearing being amended?`,
+  amendmentReasonOption: `Admin requested change`,
   continueButton: `Continue`,
   previousButton: `Previous`,
   cancelLink: `Cancel`,
