@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder;
 
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -139,9 +140,12 @@ public class EnforcementApplicationPage implements CcdPageConfiguration {
                 .equals(enforcementOrder.getChooseEnforcementType().getValueCode())) {
             populateWarrantRestDetails(enforcementOrder, details.getId());
         }
+        if (CollectionUtils.isEmpty(errors)) {
+            enforcementOrderService.createEnforcementOrder(details.getId());
+        }
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .data(data)
-            .errors(errors.isEmpty() ? null : errors)
+            .errorMessageOverride(errors.isEmpty() ? null : errors.getFirst())
             .build();
     }
 
