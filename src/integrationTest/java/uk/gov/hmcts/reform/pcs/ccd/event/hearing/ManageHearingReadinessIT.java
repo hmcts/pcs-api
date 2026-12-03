@@ -1,5 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.event.hearing;
 
+import com.launchdarkly.sdk.server.integrations.TestData;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,6 +25,7 @@ import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -51,6 +54,8 @@ class ManageHearingReadinessIT extends AbstractPostgresContainerIT {
     private JdbcTemplate jdbc;
     @Autowired
     private CamundaService camundaService;
+    @Autowired
+    private TestData flags;
 
     private CcdEventTestSupport.Actor staff;
 
@@ -58,6 +63,35 @@ class ManageHearingReadinessIT extends AbstractPostgresContainerIT {
     void registerStaff() {
         clearInvocations(camundaService);
         staff = events.registerActor("Hearing", "Administrator", "caseworker-pcs");
+    }
+
+    @AfterEach
+    void restoreRelease2() {
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(true));
+    }
+
+    @Test
+    void withRelease2OffListingAHearingLeavesTheStateAndTheTaskAlone() {
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(false));
+        long reference = cases.issue();
+
+        var added = addHearing(reference, HearingType.POSSESSION);
+
+        assertThat(added.state()).isEqualTo(CASE_ISSUED);
+        assertThat(historyStates(reference)).containsExactly("manageHearing=" + CASE_ISSUED);
+        verify(camundaService, never()).cancelTask(reference, TaskType.NEW_CLAIM_CREATE_NEW_HEARING);
+    }
+
+    @Test
+    void withRelease2OffCancellingTheOnlyHearingLeavesTheCaseAtHearingReadiness() {
+        long reference = cases.issue();
+        int hearingId = cases.hearing(reference, LocalDateTime.of(2030, 1, 2, 10, 0), false);
+        changeState(reference, HEARING_READINESS);
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(false));
+
+        var cancelled = cancelHearing(reference, hearingId);
+
+        assertThat(cancelled.state()).isEqualTo(HEARING_READINESS);
     }
 
     @Test
