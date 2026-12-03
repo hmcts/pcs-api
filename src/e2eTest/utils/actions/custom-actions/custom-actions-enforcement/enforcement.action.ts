@@ -3,7 +3,6 @@ import path from 'path';
 import { performAction, performActions, performValidation } from '@utils/controller-enforcement';
 import { IAction, actionRecord } from '@utils/interfaces/action.interface';
 import {
-  yourHCEO,
   evidenceUpload
 } from '@data/page-data/page-data-enforcement';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
@@ -35,13 +34,14 @@ import {
   knownDefendantsDOBInformation,
   suspendedOrder,
   confirmHCEOfficer, defendantInBreathingSpace, missedPayments,
-  cannotApplyForWarrantInfo
+  cannotApplyForWarrantInfo, hCEOfficerDetails
 } from '@data/index.selector.enforcement';
 import { deleteThisDraftApplication } from '@data/page-data-figma/page-data-enforcement-figma/deleteThisDraftApplication.page.data';
 import { draftApplicationDeleted } from '@data/page-data-figma/page-data-enforcement-figma/draftApplicationDeleted.page.data';
 import Axios from "axios";
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { actionData } from '../custom-actions-caseManagement/caseManagementUtils.action';
+import {validateHiddenElements} from "@utils/common/hiddenElementValidation.utils";
 
 export const addressInfo = {
   buildingStreet: createCaseApiData.createCasePayload.propertyAddress.AddressLine1,
@@ -90,8 +90,9 @@ export class EnforcementAction implements IAction{
       ['inputErrorValidation', () => this.inputErrorValidation(page, fieldName as actionRecord)],
       ['validatePrePopulatedData', () => this.validatePrePopulatedData(fieldName as actionRecord)],
       ['resumeDraftApplication', () => this.resumeDraftApplication(page)],
-
       ['isDefendantInBreathingSpace', () => this.isDefendantInBreathingSpace(fieldName as actionRecord)],
+      ['youNeedPermissionFromAJudge', () => this.youNeedPermissionFromAJudge(fieldName as actionRecord)],
+      ['uploadStatement', () => this.uploadStatement(fieldName as actionRecord)],
       ['missedPayments', () => this.missedPayments(fieldName as actionRecord)],
       ['payEnforcementFee', () => this.payEnforcementFee(fieldName as actionRecord, page)],
       ['selectPaymentTypePBA', () => this.selectPaymentTypePBA(fieldName as actionRecord, page)],
@@ -162,7 +163,12 @@ export class EnforcementAction implements IAction{
 
   private async validateGetQuoteFromBailiffLink(bailiffQuote: actionRecord) {
     await performAction('expandSummary', bailiffQuote.type);
-    await performAction('clickLinkAndVerifyNewTabTitle', bailiffQuote.link, bailiffQuote.newPage);
+    await validateHiddenElements(
+      bailiffQuote.hiddenElements as {
+        elementType: 'paragraph' | 'listItem';
+        text: string;
+      }[]
+    );
     await performAction('expandSummary', bailiffQuote.type);
   }
 
@@ -201,6 +207,12 @@ export class EnforcementAction implements IAction{
     await performAction('expandSummary', missedPayments.iWantToSaveThisApplicationAndReturnToItLaterLink);
     await performAction('clickRadioButton', { question: missedPayments.haveDefendantsMissedPaymentsQuestion, option: missedPaymentsData.option });
     await performAction('reTryOnCallBackError', missedPayments.continueButton, missedPaymentsData.nextPage as string);
+  }
+
+  private async uploadStatement(uploadStatementData: actionRecord) {
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
+    await performAction('reTryOnCallBackError', uploadStatementData.continueButton, uploadStatementData.nextPage as string);
   }
 
   private async validateCannotApplyForWarrant(cannotApplyForWarrantData: actionRecord) {
@@ -272,7 +284,7 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     await performAction('inputText', nameHCEO.label, nameHCEO.input);
-    await performAction('reTryOnCallBackError', yourHCEO.continueButton, nameHCEO.nextPage as string);
+    await performAction('reTryOnCallBackError', hCEOfficerDetails.continueButton, nameHCEO.nextPage as string);
   }
 
   private async selectNameAndAddressForEviction(nameAndAddress: actionRecord, page: Page) {
@@ -314,6 +326,14 @@ export class EnforcementAction implements IAction{
     await performAction('clickRadioButton', { question: nameAndAddress.question, option: nameAndAddress.option });
     await performAction('reTryOnCallBackError', nameAndAddressForEviction.continueButton, nameAndAddress.nextPage as string);
   }
+
+  private async youNeedPermissionFromAJudge(permissionFromJudgeData: actionRecord) {
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
+    await performAction('reTryOnCallBackError', permissionFromJudgeData.continueButton, permissionFromJudgeData.nextPage as string);
+  }
+
+
 
   private async confirmDefendantsDOB(confirmDefendantsDateOfBirth: actionRecord, page: Page) {
     await this.addFieldsToMap(confirmDefendantsDateOfBirth);

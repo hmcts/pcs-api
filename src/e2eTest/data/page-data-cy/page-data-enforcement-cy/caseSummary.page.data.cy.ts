@@ -35,3 +35,4 @@ export const caseSummary = {
   deleteDraftResponse: 'Delete draft response',
   addJudicialNote: 'Add a judicial note'
 }
+

@@ -105,6 +105,8 @@ export class ActionEnforcementRegistry {
     ['errorValidationMissedPaymentsPage', new ErrorValidationAction()],
     ['cannotApplyForWarrantInfo', new EnforcementAction()],
     ['errorValidationCannotApplyForWarrantPage', new ErrorValidationAction()],
+    ['youNeedPermissionFromAJudge', new EnforcementAction()],
+    ['uploadStatement', new EnforcementAction()],
     ['payEnforcementFee', new EnforcementAction()],
     ['selectPaymentTypePBA', new EnforcementAction()],
     ['verifyFeeStatusInServiceTab', new EnforcementAction()],

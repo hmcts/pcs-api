@@ -38,6 +38,11 @@ export * from '@data/page-data-figma/page-data-enforcement-figma/evictionDate.pa
 export * from '@data/page-data-figma/page-data-enforcement-figma/missedPayments.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/defendantInBreathingSpace.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/cannotApplyForWarrantInfo.page.data';
+export * from '@data/page-data-figma/page-data-enforcement-figma/breathingSpaceNotSure.page.data';
+export * from '@data/page-data-figma/page-data-enforcement-figma/generalApplication.page.data';
+export * from '@data/page-data-figma/page-data-enforcement-figma/uploadStatement.page.data';
+export * from '@data/page-data-figma/page-data-enforcement-figma/breathingSpaceNotSureWrit.page.data';
+export * from '@data/page-data-figma/page-data-enforcement-figma/theNICEWillChooseHCEO.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/enforceTheOrderstatementOfTruth.page.data';
 export * from '@data/page-data-figma/page-data-enforcement-figma/enforceTheOrderstatementOfTruthWrit.page.data';
 
