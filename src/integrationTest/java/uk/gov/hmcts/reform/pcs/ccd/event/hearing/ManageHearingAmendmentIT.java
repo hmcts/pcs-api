@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.event.hearing;
 
 import com.google.common.collect.ImmutableSet;
-import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +16,7 @@ import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.ManageHearingOption;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.page.managehearing.HearingDetailsPage;
@@ -116,10 +116,6 @@ class ManageHearingAmendmentIT extends AbstractPostgresContainerIT {
         assertThat(second.changes("hearing")).singleElement().satisfies(change ->
             assertThat(change.newValues().get("change_reason_key").asText()).isEqualTo("adminerr"));
         assertThat(stored().getChangeReasonKey()).isEqualTo("adminerr");
-        assertThat(storedVersions()).containsExactly(
-            tuple(null, null, LocalDateTime.of(2030, 2, 3, 14, 30)),
-            tuple("Hearing Administrator", "partyreq", LocalDateTime.of(2030, 2, 4, 11, 0)),
-            tuple("Hearing Administrator", "adminerr", LocalDateTime.of(2030, 2, 4, 11, 0)));
         assertThat(stored().getHearingDate()).isEqualTo(LocalDateTime.of(2030, 2, 4, 11, 0));
 
         String hearingsTab = events.view(reference, staff).getHearingListMarkdown();
@@ -130,6 +126,38 @@ class ManageHearingAmendmentIT extends AbstractPostgresContainerIT {
             "Hearing Administrator", "Possession first hearing — 4 February 2030 at 11:00am",
             "Party requested change",
             "Date and time", "Before: 3 February 2030 at 2:30pm", "After: 4 February 2030 at 11:00am");
+    }
+
+    @Test
+    void showsWhoWasAddedToAndRemovedFromAHearingsNoticeRecipients() {
+        serveOn(IssuedCases.DEFENDANT);
+        giveReason("partyreq", "Party requested change");
+        events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
+
+        // The same reason again, changing nothing but who the notice goes to.
+        startAmending();
+        serveOn(IssuedCases.CLAIMANT);
+        giveReason("partyreq", "Party requested change");
+        events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
+
+        String hearingsTab = events.view(reference, staff).getHearingListMarkdown();
+        assertThat(hearingsTab).containsSubsequence(
+            "Hearing amendments",
+            "Party requested change", "Hearing notice recipients",
+            "Added: " + IssuedCases.CLAIMANT, "Removed: " + IssuedCases.DEFENDANT,
+            "Party requested change", "Without notice", "Before: Not recorded", "After: Yes",
+            "Hearing notice recipients", "Added: " + IssuedCases.DEFENDANT);
+        assertThat(hearingsTab.split("Hearing Administrator", -1)).hasSize(3);
+    }
+
+    @Test
+    void showsAmendedTextAsTextNotMarkup() {
+        form.getHearing().setNotes("<b>Bring ID</b>");
+        giveReason("other", "Other");
+        events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
+
+        assertThat(events.view(reference, staff).getHearingListMarkdown())
+            .contains("After: &lt;b&gt;Bring ID&lt;/b&gt;").doesNotContain("<b>Bring ID");
     }
 
     @Test
@@ -202,15 +230,14 @@ class ManageHearingAmendmentIT extends AbstractPostgresContainerIT {
             .filter(candidate -> candidate.getId() == hearing).findFirst().orElseThrow());
     }
 
-    /** Who recorded each version of the hearing, why, and its date. */
-    private List<Tuple> storedVersions() {
-        return transaction.execute(status -> pcsCases.loadCase(reference).getHearings().stream()
-            .filter(candidate -> candidate.getId() == hearing).findFirst().orElseThrow()
-            .getVersions().stream()
-            .map(version -> tuple(version.getUser() == null ? null : version.getUser().getName(),
-                version.getChangeReason() == null ? null : version.getChangeReason().getKey(),
-                version.getHearingDate()))
+    private void serveOn(String... names) {
+        form.getHearing().setIssueNotice(VerticalYesNo.YES);
+        form.getHearing().setIsWithoutNotice(VerticalYesNo.YES);
+        var parties = form.getPartyMultiSelectionList();
+        parties.setValue(parties.getListItems().stream()
+            .filter(item -> List.of(names).stream().anyMatch(name -> item.getLabel().startsWith(name)))
             .toList());
+        assertThat(parties.getValue()).hasSameSizeAs(names);
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})

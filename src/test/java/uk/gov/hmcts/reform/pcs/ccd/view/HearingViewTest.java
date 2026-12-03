@@ -10,9 +10,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingNoticeWording;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.UserNameEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.ChangeReasonEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingVersionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 
 import java.time.Clock;
@@ -29,7 +26,8 @@ public class HearingViewTest {
 
     @BeforeEach
     void setUp() {
-        hearingView = new HearingView(Clock.fixed(Instant.parse("2026-11-26T12:00:00Z"), UK_ZONE_ID));
+        // These cases have no case reference, so the view reads no audit history for them
+        hearingView = new HearingView(Clock.fixed(Instant.parse("2026-11-26T12:00:00Z"), UK_ZONE_ID), null, null);
     }
 
     @Test
@@ -168,76 +166,5 @@ public class HearingViewTest {
         pcsCase.getFeatureFlags().setCaseManagementR2Enabled(VerticalYesNo.NO);
         hearingView.setCaseFields(pcsCase, caseWithoutHearings);
         assertThat(pcsCase.getHearingListMarkdown()).isNull();
-    }
-
-    @Test
-    void shouldShowEachAmendmentNewestFirstWithItsOriginalAndAmendedValues() {
-        HearingEntity hearing = possessionHearing(LocalDateTime.of(2027, 1, 4, 10, 0));
-        hearing.addVersion(version(1, "2026-06-01T08:00:00Z", null, null, hearing));
-        hearing.setHearingDate(LocalDateTime.of(2027, 1, 5, 14, 0));
-        hearing.addVersion(version(2, "2026-07-01T08:30:00Z", "Listing Officer", "Admin error", hearing));
-        hearing.setDurationHours(2);
-        hearing.addVersion(version(3, "2026-11-20T09:15:00Z", "Hearing <Administrator>", "Party requested change",
-            hearing));
-
-        PCSCase pcsCase = r2Case();
-        hearingView.setCaseFields(pcsCase, PcsCaseEntity.builder().hearings(List.of(hearing)).build());
-
-        assertThat(pcsCase.getHearingListMarkdown())
-            .containsSubsequence("Hearing amendments",
-                "20 November 2026 at 9:15am", "Hearing &lt;Administrator&gt;",
-                "Possession first hearing — 5 January 2027 at 2:00pm", "Party requested change",
-                "Duration", "Before: 1 hour", "After: 2 hours",
-                "1 July 2026 at 9:30am", "Listing Officer", "Admin error",
-                "Date and time", "Before: 4 January 2027 at 10:00am", "After: 5 January 2027 at 2:00pm")
-            .doesNotContain("<Administrator>");
-        String earlierAmendment = pcsCase.getHearingListMarkdown().split("Admin error")[1];
-        assertThat(earlierAmendment).doesNotContain("Duration");
-    }
-
-    @Test
-    void shouldSayWhenAnAmendmentChangedNoHearingDetails() {
-        HearingEntity hearing = possessionHearing(LocalDateTime.of(2027, 1, 4, 10, 0));
-        hearing.addVersion(version(1, "2026-06-01T08:00:00Z", null, null, hearing));
-        hearing.addVersion(version(2, "2026-11-20T09:15:00Z", "Listing Officer", "Other", hearing));
-
-        PCSCase pcsCase = r2Case();
-        hearingView.setCaseFields(pcsCase, PcsCaseEntity.builder().hearings(List.of(hearing)).build());
-
-        assertThat(pcsCase.getHearingListMarkdown())
-            .containsSubsequence("Hearing amendments", "Listing Officer", "Other", "No hearing details changed");
-    }
-
-    @Test
-    void shouldNotShowAmendmentsForAHearingThatHasOnlyBeenAdded() {
-        HearingEntity hearing = possessionHearing(LocalDateTime.of(2027, 1, 4, 10, 0));
-        hearing.addVersion(version(1, "2026-06-01T08:00:00Z", "Listing Officer", null, hearing));
-
-        PCSCase pcsCase = r2Case();
-        hearingView.setCaseFields(pcsCase, PcsCaseEntity.builder().hearings(List.of(hearing)).build());
-
-        assertThat(pcsCase.getHearingListMarkdown()).doesNotContain("Hearing amendments");
-    }
-
-    private static PCSCase r2Case() {
-        return PCSCase.builder()
-            .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
-            .build();
-    }
-
-    private static HearingEntity possessionHearing(LocalDateTime date) {
-        return HearingEntity.builder().type(HearingType.POSSESSION).noticeWording(HearingNoticeWording.TPL)
-            .hearingDate(date).durationDays(0).durationHours(1).durationMinutes(0).issueNotice(VerticalYesNo.NO)
-            .build();
-    }
-
-    private static HearingVersionEntity version(int id, String recordedAt, String user, String reason,
-                                                HearingEntity hearing) {
-        HearingVersionEntity version = HearingVersionEntity.of(hearing);
-        version.setId(id);
-        version.setRecordedAt(Instant.parse(recordedAt));
-        version.setUser(user == null ? null : UserNameEntity.builder().name(user).build());
-        version.setChangeReason(reason == null ? null : ChangeReasonEntity.builder().valueEn(reason).build());
-        return version;
     }
 }

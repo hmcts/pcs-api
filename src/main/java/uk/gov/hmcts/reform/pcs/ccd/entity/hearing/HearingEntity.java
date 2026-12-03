@@ -13,7 +13,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
-import jakarta.persistence.OrderBy;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -97,12 +96,6 @@ public class HearingEntity {
     @JsonManagedReference
     private List<DocumentEntity> noticeDocuments = new ArrayList<>();
 
-    @OneToMany(fetch = LAZY, cascade = CascadeType.ALL, mappedBy = "hearing", orphanRemoval = true)
-    @OrderBy("recordedAt, id")
-    @Builder.Default
-    @JsonManagedReference
-    private List<HearingVersionEntity> versions = new ArrayList<>();
-
     private Integer noticeNumber;
 
     private Boolean cancelled;
@@ -170,11 +163,6 @@ public class HearingEntity {
             .build();
         hearingNoticeParties.add(hearingNoticePartyEntity);
         party.getHearingNoticeParties().add(hearingNoticePartyEntity);
-    }
-
-    public void addVersion(HearingVersionEntity version) {
-        versions.add(version);
-        version.setHearing(this);
     }
 
     public void addNoticeDocument(DocumentEntity document) {

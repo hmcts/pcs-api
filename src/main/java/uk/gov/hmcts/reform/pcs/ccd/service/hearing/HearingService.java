@@ -12,20 +12,15 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingNoticeWording;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.UserNameEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.ChangeReasonEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingNoticePartyEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingVersionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
-import uk.gov.hmcts.reform.pcs.ccd.repository.ChangeReasonRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
-import uk.gov.hmcts.reform.pcs.ccd.service.UserNameService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
@@ -34,7 +29,6 @@ import uk.gov.hmcts.reform.pcs.exception.CaseDataValidationException;
 import uk.gov.hmcts.reform.pcs.exception.HearingNotFoundException;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -65,8 +59,6 @@ public class HearingService {
     private final PartyRepository partyRepository;
     private final PartyService partyService;
     private final DocumentRepository documentRepository;
-    private final UserNameService userNameService;
-    private final ChangeReasonRepository changeReasonRepository;
     private final HearingNoticeScheduler hearingNoticeScheduler;
     private final Clock ukClock;
 
@@ -75,8 +67,6 @@ public class HearingService {
                           PartyRepository partyRepository,
                           PartyService partyService,
                           DocumentRepository documentRepository,
-                          UserNameService userNameService,
-                          ChangeReasonRepository changeReasonRepository,
                           HearingNoticeScheduler hearingNoticeScheduler,
                           @Qualifier("ukClock") Clock ukClock) {
         this.pcsCaseService = pcsCaseService;
@@ -84,8 +74,6 @@ public class HearingService {
         this.partyRepository = partyRepository;
         this.partyService = partyService;
         this.documentRepository = documentRepository;
-        this.userNameService = userNameService;
-        this.changeReasonRepository = changeReasonRepository;
         this.hearingNoticeScheduler = hearingNoticeScheduler;
         this.ukClock = ukClock;
     }
@@ -94,7 +82,6 @@ public class HearingService {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         HearingEntity hearingEntity = populateHearingEntity(new HearingEntity(), pcsCase);
         pcsCaseEntity.addHearing(hearingEntity);
-        hearingEntity.addVersion(version(hearingEntity, userNameService.getOrCreateUserNameEntity(), null));
         assignNoticeNumber(pcsCaseEntity, hearingEntity);
         return hearingRepository.save(hearingEntity);
     }
@@ -115,18 +102,9 @@ public class HearingService {
         // Resolve the reason before changing the hearing so its lookup cannot flush a partial amendment
         var amendmentReason = pcsCase.caseManagementR2Enabled()
             ? requireAmendmentReason(pcsCase.getHearing()) : null;
-        final var user = userNameService.getOrCreateUserNameEntity();
-        if (hearingEntity.getVersions().isEmpty()) {
-            // A hearing added before versions were kept starts from its details as they stand
-            hearingEntity.addVersion(version(hearingEntity, null, null));
-        }
         populateHearingEntity(hearingEntity, pcsCase);
-        ChangeReasonEntity changeReason = null;
-        if (amendmentReason != null) {
-            hearingEntity.setChangeReasonKey(amendmentReason.getCode());
-            changeReason = changeReasonRepository.getReferenceById(amendmentReason.getCode());
-        }
-        hearingEntity.addVersion(version(hearingEntity, user, changeReason));
+        // The hearing carries its latest amendment's reason, so the audit of each edit holds that edit's own reason
+        hearingEntity.setChangeReasonKey(amendmentReason == null ? null : amendmentReason.getCode());
         HearingChangeNotice adjournment = null;
         List<UUID> newlyIncluded = List.of();
         if (changeNoticesEnabled && isAdjournment(hearingEntity, originalHearingDate)) {
@@ -199,14 +177,6 @@ public class HearingService {
             return original;
         }
         return original.stream().filter(updated::contains).toList();
-    }
-
-    private HearingVersionEntity version(HearingEntity hearing, UserNameEntity user, ChangeReasonEntity reason) {
-        HearingVersionEntity version = HearingVersionEntity.of(hearing);
-        version.setUser(user);
-        version.setChangeReason(reason);
-        version.setRecordedAt(Instant.now(ukClock));
-        return version;
     }
 
     private static void assignNoticeNumber(PcsCaseEntity pcsCaseEntity, HearingEntity hearingEntity) {

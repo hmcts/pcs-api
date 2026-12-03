@@ -89,6 +89,10 @@ public class PartyService {
     }
 
     public String getPartyName(PartyEntity partyEntity) {
+        return partyName(partyEntity);
+    }
+
+    public static String partyName(PartyEntity partyEntity) {
         if (partyEntity.getNameKnown() == VerticalYesNo.NO) {
             return PERSON_UNKNOWN_NAME;
         }

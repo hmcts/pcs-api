@@ -1,36 +1,49 @@
 package uk.gov.hmcts.reform.pcs.ccd.view;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
 import uk.gov.hmcts.ccd.sdk.api.HasLabel;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.reform.pcs.audit.AuditHistory;
+import uk.gov.hmcts.reform.pcs.audit.AuditedTable;
+import uk.gov.hmcts.reform.pcs.audit.Revision;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingListingStatus;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingNoticeWording;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.ChangeReasonEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingVersionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.ChangeReasonRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.DurationFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
 @Component
 public class HearingView {
 
     private static final String NOT_RECORDED = "Not recorded";
+    private static final String REASON = "change_reason_key";
+    private static final AuditedTable HEARINGS = AuditedTable.table("hearing").withChildren("hearing_notice_party");
     private static final DurationFormatter DURATION_FORMATTER = new DurationFormatter();
     private static final DateTimeFormatter DATE_TIME_FORMAT
         = DateTimeFormatter.ofPattern("d MMMM yyyy 'at' h:mma", Locale.UK);
@@ -45,28 +58,50 @@ public class HearingView {
         .thenComparing(HearingEntity::getId, Comparator.nullsLast(Comparator.<Integer>reverseOrder()));
 
     private final Clock ukClock;
+    private final AuditHistory auditHistory;
+    private final ChangeReasonRepository changeReasons;
 
-    public HearingView(@Qualifier("ukClock") Clock ukClock) {
+    public HearingView(@Qualifier("ukClock") Clock ukClock, AuditHistory auditHistory,
+                       ChangeReasonRepository changeReasons) {
         this.ukClock = ukClock;
+        this.auditHistory = auditHistory;
+        this.changeReasons = changeReasons;
     }
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         List<HearingEntity> hearings = pcsCaseEntity.getHearings();
         setHearingFields(pcsCase, hearings);
         pcsCase.setHearingListMarkdown(pcsCase.caseManagementR2Enabled()
-            ? renderHearingList(hearings) + renderAmendments(hearings) : null);
+            ? renderHearingList(hearings) + renderAmendments(pcsCaseEntity) : null);
     }
 
-    private String renderAmendments(List<HearingEntity> hearings) {
-        String rows = hearings.stream()
-            .flatMap(HearingView::amendments)
-            .sorted(Comparator.comparing((Amendment amendment) -> amendment.after().getRecordedAt())
-                .thenComparing(amendment -> amendment.after().getId()).reversed())
-            .map(this::renderAmendment)
-            .collect(Collectors.joining());
-        if (rows.isEmpty()) {
+    private String renderAmendments(PcsCaseEntity pcsCaseEntity) {
+        if (pcsCaseEntity.getHearings().isEmpty() || pcsCaseEntity.getCaseReference() == null) {
             return "";
         }
+        Map<String, HearingEntity> hearings = pcsCaseEntity.getHearings().stream()
+            .collect(Collectors.toMap(hearing -> String.valueOf(hearing.getId()), Function.identity()));
+        Map<String, String> parties = pcsCaseEntity.getParties().stream()
+            .collect(Collectors.toMap(party -> party.getId().toString(), PartyService::partyName));
+        // The reason each hearing was last given, for an edit that changed only who receives its notice
+        Map<String, String> reasonKeys = new HashMap<>();
+        List<Amendment> amendments = new ArrayList<>();
+        for (Revision revision : auditHistory.history(pcsCaseEntity.getCaseReference(), HEARINGS)) {
+            String hearingId = revision.rowKey().getFirst();
+            if (revision.after() != null) {
+                reasonKeys.put(hearingId, revision.after(REASON));
+            }
+            HearingEntity hearing = hearings.get(hearingId);
+            String changes = changes(revision, parties);
+            if (hearing != null && isEdit(revision) && (revision.changed(REASON) || !changes.isEmpty())) {
+                amendments.add(new Amendment(revision, hearing, reasonKeys.get(hearingId), changes));
+            }
+        }
+        if (amendments.isEmpty()) {
+            return "";
+        }
+        Map<String, String> reasons = changeReasons.findAll().stream()
+            .collect(Collectors.toMap(ChangeReasonEntity::getKey, ChangeReasonEntity::getValueEn));
         return """
             <h2 class="govuk-heading-m">Hearing amendments</h2>
             <table class="govuk-table">
@@ -79,25 +114,19 @@ public class HearingView {
             </tr></thead>
             <tbody class="govuk-table__body">%s</tbody>
             </table>
-            """.formatted(rows);
+            """.formatted(amendments.reversed().stream()
+                .map(amendment -> renderAmendment(amendment, reasons))
+                .collect(Collectors.joining()));
     }
 
-    /** Each edit of a hearing, as the versions either side of it. */
-    private static Stream<Amendment> amendments(HearingEntity hearing) {
-        List<HearingVersionEntity> versions = hearing.getVersions();
-        return IntStream.range(1, versions.size())
-            .mapToObj(index -> new Amendment(hearing, versions.get(index - 1), versions.get(index)));
+    /** An event that changed a hearing or who receives its notice, other than by adding or cancelling it. */
+    private static boolean isEdit(Revision revision) {
+        boolean cancellation = revision.changed("cancelled") && "true".equals(revision.after("cancelled"));
+        return (revision.operation() == null || revision.operation() == Revision.Operation.UPDATE) && !cancellation;
     }
 
-    private String renderAmendment(Amendment amendment) {
-        Map<String, String> before = details(amendment.before());
-        Map<String, String> after = details(amendment.after());
-        String changes = after.entrySet().stream()
-            .filter(detail -> !detail.getValue().equals(before.get(detail.getKey())))
-            .map(detail -> "<p class=\"govuk-body\"><strong>%s</strong><br>Before: %s<br>After: %s</p>"
-                .formatted(escape(detail.getKey()), escape(before.get(detail.getKey())), escape(detail.getValue())))
-            .collect(Collectors.joining());
-        HearingVersionEntity version = amendment.after();
+    private String renderAmendment(Amendment amendment, Map<String, String> reasons) {
+        Revision revision = amendment.revision();
         return """
             <tr class="govuk-table__row">
             <td class="govuk-table__cell">%s</td>
@@ -106,35 +135,80 @@ public class HearingView {
             <td class="govuk-table__cell">%s</td>
             <td class="govuk-table__cell">%s</td>
             </tr>
-            """.formatted(DATE_TIME_FORMAT.format(version.getRecordedAt().atZone(ukClock.getZone())),
-            escape(version.getUser() == null ? NOT_RECORDED : version.getUser().getName()),
+            """.formatted(DATE_TIME_FORMAT.format(revision.at().atZone(ukClock.getZone())),
+            escape(StringUtils.defaultIfBlank(revision.userName(), NOT_RECORDED)),
             escape(hearingType(amendment.hearing())), formatDate(amendment.hearing().getHearingDate()),
-            escape(version.getChangeReason() == null ? NOT_RECORDED : version.getChangeReason().getValueEn()),
-            changes.isEmpty() ? "No hearing details changed" : changes);
+            escape(amendment.reasonKey() == null ? NOT_RECORDED
+                : reasons.getOrDefault(amendment.reasonKey(), amendment.reasonKey())),
+            amendment.changes().isEmpty() ? "No hearing details changed" : amendment.changes());
     }
 
-    private static Map<String, String> details(HearingVersionEntity version) {
+    private static String changes(Revision revision, Map<String, String> parties) {
+        Map<String, String> before = details(revision::before);
+        StringBuilder changes = new StringBuilder();
+        if (revision.operation() == Revision.Operation.UPDATE) {
+            details(revision::after).forEach((detail, value) -> {
+                if (!value.equals(before.get(detail))) {
+                    changes.append("<p class=\"govuk-body\"><strong>%s</strong><br>Before: %s<br>After: %s</p>"
+                        .formatted(escape(detail), escape(before.get(detail)), escape(value)));
+                }
+            });
+        }
+        var recipients = revision.children("hearing_notice_party");
+        String added = partyNames(recipients.added(), parties);
+        String removed = partyNames(recipients.removed(), parties);
+        if (!added.isEmpty() || !removed.isEmpty()) {
+            changes.append("<p class=\"govuk-body\"><strong>Hearing notice recipients</strong>")
+                .append(added.isEmpty() ? "" : "<br>Added: " + escape(added))
+                .append(removed.isEmpty() ? "" : "<br>Removed: " + escape(removed))
+                .append("</p>");
+        }
+        return changes.toString();
+    }
+
+    private static String partyNames(List<JsonNode> recipients, Map<String, String> parties) {
+        return recipients.stream()
+            .map(recipient -> parties.getOrDefault(recipient.path("party_id").asText(), "Unknown party"))
+            .sorted()
+            .collect(Collectors.joining(", "));
+    }
+
+    /** A hearing's details as staff see them, from the columns of an audited hearing row. */
+    private static Map<String, String> details(UnaryOperator<String> column) {
         Map<String, String> details = new LinkedHashMap<>();
-        details.put("Date and time", formatDate(version.getHearingDate()));
-        details.put("Hearing type", version.getType() == HearingType.OTHER
-            && StringUtils.isNotBlank(version.getOtherHearingType())
-            ? StringUtils.normalizeSpace(version.getOtherHearingType()) : label(version.getType()));
-        details.put("Wording for hearing notice", label(version.getNoticeWording()));
+        String date = column.apply("hearing_date");
+        details.put("Date and time", formatDate(date == null ? null : LocalDateTime.parse(date)));
+        String otherType = column.apply("other_hearing_type");
+        details.put("Hearing type", HearingType.OTHER.name().equals(column.apply("type"))
+            && StringUtils.isNotBlank(otherType)
+            ? StringUtils.normalizeSpace(otherType) : label(HearingType.class, column.apply("type")));
+        details.put("Wording for hearing notice", label(HearingNoticeWording.class, column.apply("notice_wording")));
         details.put("Duration", StringUtils.defaultIfEmpty(DURATION_FORMATTER.format(
-            version.getDurationDays(), version.getDurationHours(), version.getDurationMinutes()), NOT_RECORDED));
-        details.put(Hearing.NOTES_LABEL, StringUtils.defaultIfBlank(version.getNotes(), NOT_RECORDED));
-        details.put("Hearing notice to be issued", label(version.getIssueNotice()));
-        details.put("Without notice", label(version.getIsWithoutNotice()));
+            number(column.apply("duration_days")), number(column.apply("duration_hours")),
+            number(column.apply("duration_minutes"))), NOT_RECORDED));
+        details.put(Hearing.NOTES_LABEL, StringUtils.defaultIfBlank(column.apply("notes"), NOT_RECORDED));
+        details.put("Hearing notice to be issued", label(VerticalYesNo.class, column.apply("issue_notice")));
+        details.put("Without notice", label(VerticalYesNo.class, column.apply("is_without_notice")));
         details.put("Additional information",
-            StringUtils.defaultIfBlank(version.getAdditionalInformation(), NOT_RECORDED));
+            StringUtils.defaultIfBlank(column.apply("additional_information"), NOT_RECORDED));
         return details;
     }
 
-    private static String label(HasLabel value) {
-        return value == null ? NOT_RECORDED : value.getLabel();
+    private static Integer number(String value) {
+        return value == null ? null : Integer.valueOf(value);
     }
 
-    private record Amendment(HearingEntity hearing, HearingVersionEntity before, HearingVersionEntity after) {
+    /** The label staff see for a stored enum value, or the stored value when it is no longer one. */
+    private static <E extends Enum<E> & HasLabel> String label(Class<E> type, String stored) {
+        if (stored == null) {
+            return NOT_RECORDED;
+        }
+        return Arrays.stream(type.getEnumConstants())
+            .filter(value -> value.name().equals(stored))
+            .findFirst().map(HasLabel::getLabel).orElse(stored);
+    }
+
+    private record Amendment(Revision revision, HearingEntity hearing, String reasonKey, String changes) {
     }
 
     private String renderHearingList(List<HearingEntity> hearings) {
@@ -165,7 +239,7 @@ public class HearingView {
         if (hearing.getType() == HearingType.OTHER && StringUtils.isNotBlank(hearing.getOtherHearingType())) {
             return StringUtils.normalizeSpace(hearing.getOtherHearingType());
         }
-        return label(hearing.getType());
+        return hearing.getType() == null ? NOT_RECORDED : hearing.getType().getLabel();
     }
 
     private static String escape(String value) {

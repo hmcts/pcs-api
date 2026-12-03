@@ -21,7 +21,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingNoticePartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
-import uk.gov.hmcts.reform.pcs.ccd.repository.ChangeReasonRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
@@ -69,12 +68,6 @@ public class HearingServiceTest {
     private DocumentRepository documentRepository;
 
     @Mock
-    private UserNameService userNameService;
-
-    @Mock
-    private ChangeReasonRepository changeReasonRepository;
-
-    @Mock
     private HearingNoticeScheduler hearingNoticeScheduler;
 
     private HearingService hearingService;
@@ -87,8 +80,6 @@ public class HearingServiceTest {
             partyRepository,
             partyService,
             documentRepository,
-            userNameService,
-            changeReasonRepository,
             hearingNoticeScheduler,
             FIXED_UK_CLOCK
         );
