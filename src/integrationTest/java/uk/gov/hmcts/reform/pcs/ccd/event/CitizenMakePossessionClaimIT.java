@@ -214,9 +214,11 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
                     .address(AddressUK.builder().addressLine1("3 Elsewhere Road").postTown("York")
                                  .postCode("YO1 7HH").build())
                     .build()).build()));
+        withDefendants.setDefendantsConfirmed(VerticalYesNo.NO);
 
         assertThat(saveDraft(withDefendants).getErrors()).isNullOrEmpty();
 
+        assertThat(startedClaim().getDefendantsConfirmed()).isEqualTo(VerticalYesNo.NO);
         List<ListValue<CitizenClaimDefendant>> reread = startedClaim().getDefendants();
         assertThat(reread).extracting(ListValue::getId).containsExactly("1", "2");
         CitizenClaimDefendant named = reread.get(0).getValue();
