@@ -11,10 +11,11 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.CaseBundleRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.SubmittedDraftOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
-import uk.gov.hmcts.reform.pcs.ccd.service.order.CaseCourts;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseBundlesView;
+
+import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
 
 import java.util.List;
 
@@ -40,7 +41,7 @@ class OrderCaseContextTest {
     @Mock
     private CaseBundlesView bundleView;
     @Mock
-    private CaseCourts caseCourts;
+    private LocationReferenceService locationReferenceService;
     @Mock
     private SubmittedDraftOrderRepository submittedDraftOrders;
 
@@ -49,7 +50,7 @@ class OrderCaseContextTest {
     @BeforeEach
     void setUp() {
         underTest = new OrderCaseContext(addressMapper, partyService, caseNameFormatter, orderTasks,
-                                         bundles, bundleView, caseCourts, submittedDraftOrders);
+                                         bundles, bundleView, locationReferenceService, submittedDraftOrders);
     }
 
     @Test

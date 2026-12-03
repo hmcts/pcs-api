@@ -1,13 +1,13 @@
 package uk.gov.hmcts.reform.pcs.ccd.event.order;
 
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.repository.CaseBundleRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.SubmittedDraftOrderRepository;
-import uk.gov.hmcts.reform.pcs.ccd.service.order.CaseCourts;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -19,6 +19,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseBundlesView;
+import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
+import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
 
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -36,6 +38,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.toDoma
  * The case as the order journeys show it: its property, its main claim's parties, its open applications, the drafts
  * the parties have filed, the hearings an order can be made at and the court managing it.
  */
+@Slf4j
 @Component
 @AllArgsConstructor
 class OrderCaseContext {
@@ -46,7 +49,7 @@ class OrderCaseContext {
     private final OrderTasks orderTasks;
     private final CaseBundleRepository bundles;
     private final CaseBundlesView bundleView;
-    private final CaseCourts caseCourts;
+    private final LocationReferenceService locationReferenceService;
     private final SubmittedDraftOrderRepository submittedDraftOrders;
 
     /** The case for the order, which offers the applications no issued order has decided. */
@@ -87,13 +90,27 @@ class OrderCaseContext {
      * placeholder for the judge to fill in.
      */
     private String court(PcsCaseEntity pcsCase) {
-        return caseCourts.of(pcsCase)
+        return venue(pcsCase)
             .map(venue -> Stream.of(venue.courtName(),
                     Optional.ofNullable(venue.externalShortName()).orElse(venue.venueName()))
                 .filter(StringUtils::isNotBlank)
                 .collect(Collectors.joining(" ")))
             .filter(StringUtils::isNotBlank)
             .orElse("[court]");
+    }
+
+    /** A judge can fill in the court themselves, so a failed lookup leaves the placeholder rather than fail. */
+    private Optional<CourtVenue> venue(PcsCaseEntity pcsCase) {
+        if (pcsCase.getCaseManagementLocation() == null) {
+            return Optional.empty();
+        }
+        try {
+            return locationReferenceService.getCourtVenues(List.of(pcsCase.getCaseManagementLocation()))
+                .stream().findFirst();
+        } catch (Exception e) {
+            log.warn("No court venue for case {}", pcsCase.getCaseReference(), e);
+            return Optional.empty();
+        }
     }
 
     /** The case's current bundle, for those given the case's bundles. */
