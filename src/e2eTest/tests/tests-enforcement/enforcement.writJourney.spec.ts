@@ -4,9 +4,6 @@ import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
 import { confirmYourPayment, enterPaymentDetails, serviceRequest } from '@data/page-data';
 import {
-  youCannotApplyForWrit,
-  yourHCEO,
-  theNICEWillChoose,
   checkYourAnswers
 } from '@data/page-data/page-data-enforcement';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
@@ -324,7 +321,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
       option: nameAndAddressForEviction.yesRadioOption,
       defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-      nextPage: defendantInBreathingSpace.mainHeader,       
+      nextPage: defendantInBreathingSpace.mainHeader,
       journey: enforcementApplication.writOfPossessionRadioOption
     });
     await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
