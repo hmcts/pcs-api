@@ -183,8 +183,8 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
                     break;
                 }
                 case CANCEL: {
-                    hearingService.cancelHearing(caseReference, caseData, changeNoticesEnabled)
-                        .ifPresent(notice -> hearingNoticeScheduler.scheduleHearingChangeNotice(caseReference, notice));
+                    // Parties are not sent a notice when a hearing is cancelled: the judge's order gives the reason.
+                    hearingService.cancelHearing(caseReference, caseData);
                     confirmationBody = confirmationBodyRenderer
                         .renderHearingCancelledConfirmationBody(caseData, caseReference);
                     break;

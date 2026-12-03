@@ -49,8 +49,6 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partie
 @Service
 public class HearingService {
 
-    static final String VACATED_REASON = "vacated";
-
     private final PcsCaseService pcsCaseService;
     private final HearingRepository hearingRepository;
     private final PartyRepository partyRepository;
@@ -176,13 +174,7 @@ public class HearingService {
         hearingEntity.setNoticeNumber(latestNoticeNumber + 1);
     }
 
-    /**
-     * Cancels the selected hearing. With hearing change notices enabled, cancelling a hearing that issues notices
-     * for the Vacated reason vacates it: the hearing gets a new notice number and its parties are sent a hearing
-     * change notice. Other reasons send nothing, as before.
-     */
-    public Optional<HearingChangeNotice> cancelHearing(long caseReference, PCSCase pcsCase,
-                                                       boolean changeNoticesEnabled) {
+    public void cancelHearing(long caseReference, PCSCase pcsCase) {
         PcsCaseEntity entity = pcsCaseService.loadCase(caseReference);
         String hearingId = pcsCase.getSelectedHearingId();
         if (hearingId == null && pcsCase.getHearing() != null && pcsCase.getHearing().getHearingId() != null) {
@@ -197,15 +189,6 @@ public class HearingService {
             hearingEntity.setCancellationReason(form.getCancellationReason());
         }
         hearingEntity.setCancelled(true);
-
-        if (!changeNoticesEnabled
-            || !VACATED_REASON.equals(hearingEntity.getCaseManagementCancellationReasonKey())
-            || hearingEntity.getIssueNotice() != VerticalYesNo.YES) {
-            return Optional.empty();
-        }
-        assignNoticeNumber(entity, hearingEntity);
-        return Optional.of(new HearingChangeNotice(hearingEntity.getId(), HearingChange.VACATED,
-            hearingEntity.getNoticeNumber(), hearingEntity.getHearingDate(), withoutNoticeRecipients(hearingEntity)));
     }
 
     public DynamicStringList buildCancellationReasonSelection() {

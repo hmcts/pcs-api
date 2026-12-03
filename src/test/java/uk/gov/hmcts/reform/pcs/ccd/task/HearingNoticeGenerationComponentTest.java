@@ -212,7 +212,7 @@ class HearingNoticeGenerationComponentTest {
         HearingNoticeTaskData changeTask = HearingNoticeTaskData.builder()
             .caseReference(CASE_REFERENCE)
             .hearingId(HEARING_ID)
-            .change(HearingChange.VACATED)
+            .change(HearingChange.ADJOURNED)
             .noticeNumber(2)
             .build();
         when(taskInstance.getData()).thenReturn(changeTask);

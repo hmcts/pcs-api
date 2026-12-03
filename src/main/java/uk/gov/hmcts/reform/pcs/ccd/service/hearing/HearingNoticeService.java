@@ -17,7 +17,7 @@ import java.util.UUID;
 
 /**
  * Generates a notice of hearing for each recipient, e.g. "Notice of hearing 1 - Defendant 1", or a hearing change
- * notice when staff vacate or adjourn the hearing, e.g. "Hearing change notice 2 - Defendant 1", then adds them to
+ * notice when staff adjourn the hearing, e.g. "Hearing change notice 2 - Defendant 1", then adds them to
  * the case file and queues an email to each recipient. The notices are generated outside any transaction so no
  * database connection is held while Docmosis runs.
  */

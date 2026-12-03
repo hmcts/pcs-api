@@ -303,14 +303,15 @@ class HearingNoticePersistenceServiceTest {
     }
 
     @Test
-    void shouldBuildVacatedNoticeForTheOriginalListingForEveryParty() {
+    void shouldBuildAdjournedNoticeWithTheOriginalListingAndTheReplacement() {
         when(recipientAddressResolver.resolveDisplayName(any())).thenReturn("Party");
         HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
-        hearing.setCancelled(true);
+        hearing.setHearingDate(LocalDateTime.of(2026, 9, 1, 10, 0));
         hearing.setNoticeNumber(2);
 
         List<HearingNoticeRenderContext> contexts =
-            buildNoticeContexts(hearing, changeNotice(HearingChange.VACATED, 2, null));
+            buildNoticeContexts(hearing, changeNotice(HearingChange.ADJOURNED, 2, null));
+        HearingNoticePayload payload = contexts.getFirst().payload();
 
         assertThat(contexts).extracting(HearingNoticeRenderContext::partyId)
             .containsExactly(claimant.getId(), defendant1.getId(), defendant2.getId());
@@ -318,25 +319,6 @@ class HearingNoticePersistenceServiceTest {
             .containsOnly("Hearing change notice 2");
         assertThat(contexts).extracting(HearingNoticeRenderContext::templateId)
             .containsOnly("CV-PCS-HNO-ENG-Hearing-Change-Notice.docx");
-        assertThat(contexts.getFirst().payload()).isInstanceOfSatisfying(HearingChangeNoticePayload.class, payload -> {
-            assertThat(payload.getHearingDate()).isEqualTo("15th August 2026");
-            assertThat(payload.getHearingTime()).isEqualTo("3:40pm");
-            assertThat(payload.getHearingChange()).isEqualTo("has been vacated");
-            assertThat(payload.getNextSteps()).isEqualTo("The court will tell you if a new hearing is arranged.");
-            assertThat(payload.getCourtName()).isEqualTo(COURT_NAME);
-        });
-    }
-
-    @Test
-    void shouldBuildAdjournedNoticeWithTheOriginalListingAndTheReplacement() {
-        when(recipientAddressResolver.resolveDisplayName(any())).thenReturn("Party");
-        HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
-        hearing.setHearingDate(LocalDateTime.of(2026, 9, 1, 10, 0));
-        hearing.setNoticeNumber(2);
-
-        HearingNoticePayload payload =
-            buildNoticeContexts(hearing, changeNotice(HearingChange.ADJOURNED, 2, null)).getFirst().payload();
-
         assertThat(payload).isInstanceOfSatisfying(HearingChangeNoticePayload.class, change -> {
             assertThat(change.getHearingDate()).isEqualTo("15th August 2026");
             assertThat(change.getHearingTime()).isEqualTo("3:40pm");
@@ -349,31 +331,29 @@ class HearingNoticePersistenceServiceTest {
     @Test
     void shouldSendAChangeNoticeOnlyToTheRecipientsFixedWhenTheHearingChanged() {
         HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
-        hearing.setCancelled(true);
 
-        assertThat(buildNoticeContexts(hearing, changeNotice(HearingChange.VACATED, 1, List.of(defendant2.getId()))))
+        assertThat(buildNoticeContexts(hearing, changeNotice(HearingChange.ADJOURNED, 1, List.of(defendant2.getId()))))
             .extracting(HearingNoticeRenderContext::partyId)
             .containsExactly(defendant2.getId());
     }
 
     @Test
     void shouldSkipAChangeNoticeTheHearingNoLongerMatches() {
-        HearingEntity vacated = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
-        vacated.setCancelled(true);
-        assertThat(buildNoticeContexts(vacated, changeNotice(HearingChange.ADJOURNED, 1, null))).isEmpty();
-        assertThat(buildNoticeContexts(vacated, changeNotice(HearingChange.VACATED, 2, null))).isEmpty();
+        HearingEntity cancelled = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
+        cancelled.setCancelled(true);
+        assertThat(buildNoticeContexts(cancelled, changeNotice(HearingChange.ADJOURNED, 1, null))).isEmpty();
 
-        HearingEntity live = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
-        assertThat(buildNoticeContexts(live, changeNotice(HearingChange.VACATED, 1, null))).isEmpty();
+        HearingEntity changedAgain = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
+        changedAgain.setNoticeNumber(3);
+        assertThat(buildNoticeContexts(changedAgain, changeNotice(HearingChange.ADJOURNED, 2, null))).isEmpty();
     }
 
     @Test
     void shouldAttachChangeNoticesAndSendTheChangeEmail() {
         HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
-        hearing.setCancelled(true);
         when(hearingRepository.findById(HEARING_ID)).thenReturn(Optional.of(hearing));
 
-        underTest.attachNoticesAndQueueEmails(changeNotice(HearingChange.VACATED, 1, null),
+        underTest.attachNoticesAndQueueEmails(changeNotice(HearingChange.ADJOURNED, 1, null),
             documentUrls(claimant, defendant1));
 
         assertThat(hearing.getNoticeDocuments()).extracting(DocumentEntity::getType)

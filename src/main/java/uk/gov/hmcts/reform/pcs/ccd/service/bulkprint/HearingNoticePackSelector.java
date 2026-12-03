@@ -30,9 +30,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticePersisten
 /**
  * Selects the notices of hearing and hearing change notices to post. A notice is posted only while it is still the
  * notice for its hearing: the hearing still issues a notice, has not taken place, and has not been given a later
- * notice number by an edit or change. A notice of hearing is also never posted for a cancelled hearing, while the
- * change notice for a vacated hearing is, so the parties learn it will not go ahead. Each notice goes to the party
- * it was generated for, when that party is still on the claim,
+ * notice number by an edit or change, and is not cancelled. Each notice goes to the party it was generated for,
+ * when that party is still on the claim,
  * accepts post and is not served through a legal representative. Claimants are left out when the release 1.4 flag
  * excludes them from every pack. A posted notice is never posted again.
  */
@@ -106,7 +105,7 @@ public class HearingNoticePackSelector {
         HearingEntity hearing = notice.getHearing();
         OptionalInt noticeNumber = noticeNumberOf(notice.getFileName());
         return hearing.getIssueNotice() == VerticalYesNo.YES
-            && (notice.getType() == DocumentType.HEARING_CHANGE_NOTICE || !Boolean.TRUE.equals(hearing.getCancelled()))
+            && !Boolean.TRUE.equals(hearing.getCancelled())
             && hearing.getHearingDate() != null
             && !hearing.getHearingDate().isBefore(now)
             && noticeNumber.isPresent()

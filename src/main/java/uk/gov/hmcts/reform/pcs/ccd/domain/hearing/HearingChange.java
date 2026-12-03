@@ -11,7 +11,6 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum HearingChange {
 
-    VACATED("has been vacated"),
     ADJOURNED("has been adjourned");
 
     private final String wording;

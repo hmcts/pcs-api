@@ -1086,7 +1086,7 @@ public class HearingServiceTest {
 
         // When
         hearingService.cancelHearing(12345L,
-            PCSCase.builder().selectedHearingId(String.valueOf(hearingId)).hearing(hearing).build(), false);
+            PCSCase.builder().selectedHearingId(String.valueOf(hearingId)).hearing(hearing).build());
 
         // Then
         assertThat(hearingEntity.getCancelled()).isTrue();
@@ -1106,7 +1106,7 @@ public class HearingServiceTest {
 
         // When
         Throwable throwable = catchThrowable(() -> hearingService.cancelHearing(12345L,
-            PCSCase.builder().selectedHearingId(String.valueOf(hearingId)).hearing(hearing).build(), false));
+            PCSCase.builder().selectedHearingId(String.valueOf(hearingId)).hearing(hearing).build()));
 
         // Then
         assertThat(throwable)

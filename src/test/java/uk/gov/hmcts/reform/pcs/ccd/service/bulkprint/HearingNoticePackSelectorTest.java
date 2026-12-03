@@ -148,28 +148,30 @@ class HearingNoticePackSelectorTest {
     }
 
     @Test
-    void postsTheVacatedNoticeButNotTheNoticeOfHearingItReplaces() {
+    void postsTheAdjournedNoticeButNotTheNoticeOfHearingItReplaces() {
         HearingEntity hearing = hearing(1, NEXT_MONTH, 2);
-        hearing.setCancelled(true);
         notice(hearing, defendant, "Notice of hearing 1 - Defendant 1.pdf", 1);
-        DocumentEntity vacated = notice(hearing, defendant, "Hearing change notice 2 - Defendant 1.pdf", 2);
-        vacated.setType(DocumentType.HEARING_CHANGE_NOTICE);
+        DocumentEntity adjourned = notice(hearing, defendant, "Hearing change notice 2 - Defendant 1.pdf", 2);
+        adjourned.setType(DocumentType.HEARING_CHANGE_NOTICE);
 
         assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).singleElement()
-            .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(vacated));
+            .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(adjourned));
 
-        activityLog.add(sent(defendant, vacated));
+        activityLog.add(sent(defendant, adjourned));
         assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).isEmpty();
     }
 
     @Test
-    void postsNeitherAChangeNoticeALaterChangeReplacedNorOneForAHearingThatHasPassed() {
+    void postsNoChangeNoticeALaterChangeReplacedOrForAHearingThatHasPassedOrBeenCancelled() {
         HearingEntity changedAgain = hearing(1, NEXT_MONTH, 3);
         notice(changedAgain, defendant, "Hearing change notice 2 - Defendant 1.pdf", 1)
             .setType(DocumentType.HEARING_CHANGE_NOTICE);
         HearingEntity past = hearing(2, LocalDateTime.of(2026, 10, 29, 11, 59), 1);
-        past.setCancelled(true);
         notice(past, defendant, "Hearing change notice 1 - Defendant 1.pdf", 1)
+            .setType(DocumentType.HEARING_CHANGE_NOTICE);
+        HearingEntity cancelled = hearing(3, NEXT_MONTH, 1);
+        cancelled.setCancelled(true);
+        notice(cancelled, defendant, "Hearing change notice 1 - Defendant 1.pdf", 1)
             .setType(DocumentType.HEARING_CHANGE_NOTICE);
 
         assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).isEmpty();

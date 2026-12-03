@@ -8,7 +8,7 @@ import lombok.experimental.SuperBuilder;
 /**
  * Docmosis merge-field payload for the hearing change notice, one per recipient. Field names must match
  * {@code CV-PCS-HNO-ENG-Hearing-Change-Notice.docx}. The hearing date and time are the original listing's;
- * {@code hearingChange} completes the sentence about it, e.g. "has been vacated", and {@code nextSteps} is a
+ * {@code hearingChange} completes the sentence about it, e.g. "has been adjourned", and {@code nextSteps} is a
  * complete sentence.
  */
 @Data

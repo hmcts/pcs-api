@@ -8,7 +8,6 @@ import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingChange;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -60,7 +59,6 @@ public class HearingNoticePersistenceService {
     private static final String CHANGE_FILENAME_FORMAT = "Hearing change notice %d";
     private static final Pattern NOTICE_NUMBER_IN_FILENAME =
         Pattern.compile("^(?:Notice of hearing|Hearing change notice) (\\d+)(?:[ .].*)?$");
-    static final String NEXT_STEPS_NOT_RELISTED = "The court will tell you if a new hearing is arranged.";
     static final String NEXT_STEPS_RELISTED = "The hearing will now take place on %s at %s at %s.";
 
     private final HearingRepository hearingRepository;
@@ -195,8 +193,7 @@ public class HearingNoticePersistenceService {
             || task.getNoticeNumber() != null && !task.getNoticeNumber().equals(hearing.getNoticeNumber())) {
             return false;
         }
-        boolean cancelled = Boolean.TRUE.equals(hearing.getCancelled());
-        return task.getChange() == HearingChange.VACATED ? cancelled : !cancelled;
+        return !Boolean.TRUE.equals(hearing.getCancelled());
     }
 
     // A job without a notice number was scheduled with change notices off, and runs as it did before them.
@@ -219,10 +216,8 @@ public class HearingNoticePersistenceService {
             .hearingTime(formatShortTime(original))
             .hearingDate(formatOrdinalDate(original.toLocalDate()))
             .hearingChange(task.getChange().getWording())
-            .nextSteps(task.getChange() == HearingChange.ADJOURNED
-                ? NEXT_STEPS_RELISTED.formatted(formatOrdinalDate(hearing.getHearingDate().toLocalDate()),
-                    formatShortTime(hearing.getHearingDate()), courtName)
-                : NEXT_STEPS_NOT_RELISTED);
+            .nextSteps(NEXT_STEPS_RELISTED.formatted(formatOrdinalDate(hearing.getHearingDate().toLocalDate()),
+                formatShortTime(hearing.getHearingDate()), courtName));
     }
 
     /** The notice number a generated notice was issued under, read back from the filename it was given. */

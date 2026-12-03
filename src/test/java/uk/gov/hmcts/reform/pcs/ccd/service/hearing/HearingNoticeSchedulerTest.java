@@ -89,7 +89,7 @@ class HearingNoticeSchedulerTest {
     @Test
     void schedulesAChangeNoticeUnderItsOwnTask() {
         when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
-        HearingChangeNotice notice = new HearingChangeNotice(HEARING_ID, HearingChange.VACATED, 2,
+        HearingChangeNotice notice = new HearingChangeNotice(HEARING_ID, HearingChange.ADJOURNED, 2,
             LocalDateTime.of(2030, 1, 2, 10, 0), List.of());
 
         scheduler.scheduleHearingChangeNotice(CASE_REFERENCE, notice);
@@ -100,7 +100,7 @@ class HearingNoticeSchedulerTest {
         assertThat((HearingNoticeTaskData) captor.getValue().getTaskInstance().getData())
             .extracting(HearingNoticeTaskData::getChange, HearingNoticeTaskData::getNoticeNumber,
                 HearingNoticeTaskData::getOriginalHearingDate)
-            .containsExactly(HearingChange.VACATED, 2, LocalDateTime.of(2030, 1, 2, 10, 0));
+            .containsExactly(HearingChange.ADJOURNED, 2, LocalDateTime.of(2030, 1, 2, 10, 0));
     }
 
     @Test

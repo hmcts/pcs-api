@@ -43,7 +43,6 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Stream;
 
 import static java.time.Month.JULY;
@@ -95,7 +94,6 @@ public class ManageHearingTest extends BaseEventTest {
         lenient().when(hearingService.addHearing(anyLong(), any())).thenReturn(HearingEntity.builder().build());
         lenient().when(hearingService.updateHearing(anyLong(), any(), anyBoolean()))
             .thenReturn(new HearingUpdate(HearingEntity.builder().build(), null, List.of()));
-        lenient().when(hearingService.cancelHearing(anyLong(), any(), anyBoolean())).thenReturn(Optional.empty());
     }
 
     @Test
@@ -398,7 +396,7 @@ public class ManageHearingTest extends BaseEventTest {
             SubmitResponse<State> submitResponse = callSubmitHandler(pcsCase);
 
             // Then
-            verify(hearingService).cancelHearing(TEST_CASE_REFERENCE, pcsCase, false);
+            verify(hearingService).cancelHearing(TEST_CASE_REFERENCE, pcsCase);
             assertThat(submitResponse.getConfirmationBody()).isEqualTo(expectedConfirmationBody);
             verifyNoInteractions(hearingNoticeScheduler);
         }
@@ -458,26 +456,6 @@ public class ManageHearingTest extends BaseEventTest {
             // Then
             verify(hearingNoticeScheduler).scheduleHearingChangeNotice(TEST_CASE_REFERENCE, adjournment);
             verify(hearingNoticeScheduler, never()).scheduleHearingNoticeGeneration(anyLong(), any(), anyBoolean());
-        }
-
-        @Test
-        void shouldScheduleHearingChangeNoticeForVacatedHearing() {
-            // Given
-            when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(true);
-            PCSCase pcsCase = PCSCase.builder()
-                .hearing(Hearing.builder().build())
-                .manageHearingOption(ManageHearingOption.CANCEL)
-                .showManageHearingPage(VerticalYesNo.YES)
-                .build();
-            HearingChangeNotice vacation = new HearingChangeNotice(2, HearingChange.VACATED, 3,
-                LocalDateTime.of(2030, 1, 2, 10, 0), null);
-            when(hearingService.cancelHearing(TEST_CASE_REFERENCE, pcsCase, true)).thenReturn(Optional.of(vacation));
-
-            // When
-            callSubmitHandler(pcsCase);
-
-            // Then
-            verify(hearingNoticeScheduler).scheduleHearingChangeNotice(TEST_CASE_REFERENCE, vacation);
         }
     }
 
