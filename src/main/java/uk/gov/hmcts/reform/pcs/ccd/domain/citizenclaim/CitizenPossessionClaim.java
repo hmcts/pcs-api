@@ -5,8 +5,10 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.HasDraftVersion;
 
+import java.util.List;
 import java.util.Set;
 
 @Builder(toBuilder = true)
@@ -20,6 +22,8 @@ public class CitizenPossessionClaim implements HasDraftVersion {
     private CitizenClaimEligibility eligibility;
 
     private CitizenClaimClaimant claimant;
+
+    private List<ListValue<CitizenClaimDefendant>> defendants;
 
     // Draft only: the sections whose check your answers page the claimant has continued from
     private Set<CitizenClaimSection> confirmedSections;
