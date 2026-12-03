@@ -1,12 +1,12 @@
 type BreathingSpaceDate = { day: string; month: string; year: string };
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 
-import test, { expect, Page } from '@playwright/test';
+import test, { errors, expect, Page } from '@playwright/test';
 import { waitForSpinner } from '@utils/common/locator.utils';
 import { IAction, actionData, actionRecord } from '@utils/interfaces';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { performAction, performValidation } from '@utils/controller-caseManagement';
-import { VERY_LONG_TIMEOUT, VERY_SHORT_TIMEOUT, actionRetries, waitForPageRedirectionTimeout } from 'playwright.config';
+import { SHORT_TIMEOUT, VERY_LONG_TIMEOUT, VERY_SHORT_TIMEOUT, actionRetries, waitForPageRedirectionTimeout } from 'playwright.config';
 import { caseSummary, home } from '@data/page-data';
 import {formatDateTimeNonBST, generateRandomString} from "@utils/common/string.utils";
 import { performActions } from "@utils/controller";
@@ -90,10 +90,10 @@ export class CaseManagementAction implements IAction {
       ['confirmAddParty', () => this.confirmAddParty(fieldName as actionRecord)],
       ['validateDefendantDetails', () => this.validateDefendantDetails(page, fieldName as actionRecord)],
       ['validateClaimantDetails', () => this.validateClaimantDetails(page, fieldName as actionRecord)],
-      ['selectManageHearing', () => this.selectManageHearing(fieldName as actionRecord)],
+      ['selectManageHearing', () => this.selectManageHearing(page, fieldName as actionRecord)],
       ['addAHearing', () => this.addAHearing(fieldName as actionRecord)],
       ['confirmAddHearing', () => this.confirmAddHearing(fieldName as actionRecord)],
-      ['cancelHearing', () => this.cancelHearing(fieldName as actionRecord)],
+      ['cancelHearing', () => this.cancelHearing(page, fieldName as actionRecord)],
       ['confirmHearingCancelled', () => this.confirmHearingCancelled(fieldName as actionRecord)],
       ['validateCaseNotesDetails', () => this.validateCaseNotesDetails(page, fieldName as actionRecord)],
       ['addJudicialNotes', () => this.addJudicialNotes(fieldName as actionRecord)],
@@ -576,12 +576,26 @@ private formatDisplayDate(entered: string): string {
     await performAction('clickButton', enterGenAppConfirmation.closeAndReturnToCaseOverviewButton);
   }
 
-  private async selectManageHearing(manageHearingOption: actionRecord) {
+  private async selectManageHearing(page: Page, manageHearingOption: actionRecord) {
     await this.validateCaseDetails(manageHearingOption.submitPayload);
     await performAction('clickRadioButton', {
       question: manageHearingOption.question,
       option: manageHearingOption.option,
     });
+    if (manageHearingOption.option === manageHearing.editAHearingRadioOption
+      || manageHearingOption.option === manageHearing.cancelAHearingRadioOption) {
+      const hearingPicker = page.getByRole('combobox', { name: 'Which hearing do you want to manage?' });
+      // The flag-off journey has no picker. Allow the flag-on field time to render after the radio changes.
+      const pickerVisible = await hearingPicker.waitFor({ state: 'visible', timeout: SHORT_TIMEOUT })
+        .then(() => true, error => {
+          if (error instanceof errors.TimeoutError) return false;
+          throw error;
+        });
+      if (pickerVisible) {
+        const seededHearing = hearingPicker.getByRole('option', { name: /^Application hearing — / });
+        await hearingPicker.selectOption(await seededHearing.evaluate((option: HTMLOptionElement) => option.value));
+      }
+    }
     await performAction('reTryOnCallBackError', manageHearing.continueButton, manageHearingOption.nextPage as string);
   }
 
@@ -646,7 +660,7 @@ private formatDisplayDate(entered: string): string {
     await performAction('clickButton', confirmEditHearing.closeAndReturnToCaseOverviewButton);
   }
 
-  private async cancelHearing(cancelHearingData: actionRecord) {
+  private async cancelHearing(page: Page, cancelHearingData: actionRecord) {
     const hearingInfo = manageHearingApiData.AddHearingPayload;
     const formattedHearingDate = formatDateTimeNonBST(hearingInfo.hearing_Date)
       .replace(':00:00AM', ':00am')
@@ -686,7 +700,17 @@ private formatDisplayDate(entered: string): string {
         text: validation.value,
       });
     }
-    await performAction('inputText', cancelHearingData.label, CaseManagementCommonUtils.generateRandomString(cancelHearingData.input as number));
+    const { textLabel, hint, dropdownLabel, option } = cancelHearing.cancellationReason;
+    const dropdown = page.getByRole('combobox', { name: dropdownLabel });
+    const textbox = page.getByRole('textbox', { name: textLabel });
+    await expect(dropdown.or(textbox)).toHaveCount(1);
+    if (await dropdown.isVisible()) {
+      await dropdown.selectOption({ label: option });
+      await expect(dropdown.locator('option:checked')).toHaveText(option);
+    } else {
+      await expect(page.getByText(hint, { exact: true })).toBeVisible();
+      await performAction('inputText', textLabel, CaseManagementCommonUtils.generateRandomString(cancelHearingData.input as number));
+    }
     await performAction('reTryOnCallBackError', cancelHearing.continueButton, cancelHearingData.nextPage as string);
   }
 

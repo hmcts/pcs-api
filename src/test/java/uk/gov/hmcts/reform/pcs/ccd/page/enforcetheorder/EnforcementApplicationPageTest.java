@@ -65,6 +65,7 @@ class EnforcementApplicationPageTest extends BasePageTest {
 
         // Then
         assertThat(response.getErrors()).isNull();
+        verify(enforcementOrderService).createEnforcementOrder(TEST_CASE_REFERENCE);
     }
 
     @Test
@@ -118,12 +119,12 @@ class EnforcementApplicationPageTest extends BasePageTest {
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
 
         // Then
-        assertThat(response.getErrors())
-            .singleElement()
+        assertThat(response.getErrorMessageOverride())
             .isEqualTo(
                 "You cannot continue with this application because your "
                     + "application to transfer to the High Court was unsuccessful"
             );
+        verify(enforcementOrderService, never()).createEnforcementOrder(TEST_CASE_REFERENCE);
     }
 
     @Test
