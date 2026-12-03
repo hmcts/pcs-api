@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/refdata/commondata/lov/categories/HearingChannel"
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "list_of_values": [
+        {"key":"INTER","value_en":"In Person","category_key":"HearingChannel","service_id":"AAA3","active_flag":"Y","lov_order":1,"parent_key":null,"parent_category":"","hint_text_en":"","value_cy":"","hint_text_cy":"","child_nodes":null},
+        {"key":"TEL","value_en":"Telephone","category_key":"HearingChannel","service_id":"AAA3","active_flag":"Y","lov_order":2,"parent_key":null,"parent_category":"","hint_text_en":"","value_cy":"","hint_text_cy":"","child_nodes":null},
+        {"key":"VID","value_en":"Video","category_key":"HearingChannel","service_id":"AAA3","active_flag":"Y","lov_order":3,"parent_key":null,"parent_category":"","hint_text_en":"","value_cy":"","hint_text_cy":"","child_nodes":null},
+        {"key":"NA","value_en":"Not in Attendance","category_key":"HearingChannel","service_id":"AAA3","active_flag":"Y","lov_order":4,"parent_key":null,"parent_category":"","hint_text_en":"","value_cy":"","hint_text_cy":"","child_nodes":null}
+      ]
+    }
+  }
+}

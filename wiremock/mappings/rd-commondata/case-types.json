@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/refdata/commondata/lov/categories/caseType"
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "list_of_values": [
+        {"key":"AAA3-PLD","value_en":"Private landlord","category_key":"caseType","service_id":"AAA3","active_flag":"Y","lov_order":1,"parent_key":null,"parent_category":"","hint_text_en":"","value_cy":"","hint_text_cy":"","child_nodes":null},
+        {"key":"AAA3-SLD","value_en":"Social landlord","category_key":"caseType","service_id":"AAA3","active_flag":"Y","lov_order":2,"parent_key":null,"parent_category":"","hint_text_en":"","value_cy":"","hint_text_cy":"","child_nodes":null},
+        {"key":"AAA3-WSL","value_en":"Community landlord (Wales)","category_key":"caseType","service_id":"AAA3","active_flag":"Y","lov_order":3,"parent_key":null,"parent_category":"","hint_text_en":"","value_cy":"","hint_text_cy":"","child_nodes":null},
+        {"key":"AAA3-WPL","value_en":"Private landlord (Wales)","category_key":"caseType","service_id":"AAA3","active_flag":"Y","lov_order":4,"parent_key":null,"parent_category":"","hint_text_en":"","value_cy":"","hint_text_cy":"","child_nodes":null},
+        {"key":"AAA3-MOR","value_en":"Mortgage lender","category_key":"caseType","service_id":"AAA3","active_flag":"Y","lov_order":5,"parent_key":null,"parent_category":"","hint_text_en":"","value_cy":"","hint_text_cy":"","child_nodes":null},
+        {"key":"AAA3-TCM","value_en":"Trespassers","category_key":"caseType","service_id":"AAA3","active_flag":"Y","lov_order":6,"parent_key":null,"parent_category":"","hint_text_en":"","value_cy":"","hint_text_cy":"","child_nodes":null}
+      ]
+    }
+  }
+}
