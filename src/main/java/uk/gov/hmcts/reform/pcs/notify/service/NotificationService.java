@@ -351,8 +351,8 @@ public class NotificationService {
         }
     }
 
-    public void sendEnforcementSubmittedEmail(PartyEntity claimant, EmailTemplate template, LanguageUsed languageUsed) {
-
+    public void sendEnforcementSubmittedEmail(PartyEntity claimant, EmailTemplate template,
+                                              LanguageUsed languageUsed) {
         sendEmail(
             partyRecipient(claimant),
             template,
@@ -652,9 +652,10 @@ public class NotificationService {
             return null;
         }
 
-        String templateId = languageUsed == null
-            ? templateConfiguration.getTemplateId(template)
-            : templateConfiguration.getTemplateId(template, languageUsed);
+        boolean welsh = languageUsed == LanguageUsed.WELSH || languageUsed == LanguageUsed.ENGLISH_AND_WELSH;
+        String templateId = welsh
+            ? templateConfiguration.getWelshTemplateId(template)
+            : templateConfiguration.getTemplateId(template);
 
         return scheduleEmailNotification(
             buildRequest(

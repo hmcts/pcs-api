@@ -17,9 +17,9 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -1013,17 +1013,14 @@ class NotificationServiceTest {
 
             when(notificationPersonalisationFactory.forParty(claimant, pcsCaseEntity))
                 .thenReturn(personalisation);
-            when(templateConfiguration.getTemplateId(
-                EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED,
-                LanguageUsed.WELSH))
+            when(templateConfiguration.getWelshTemplateId(EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED))
                 .thenReturn(TEMPLATE_ID);
 
             when(notificationRepository.save(any()))
                 .thenReturn(mock(CaseNotification.class));
 
             notificationService.sendEnforcementSubmittedEmail(
-                claimant, EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED,
-                LanguageUsed.WELSH);
+                claimant, EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED, LanguageUsed.WELSH);
 
             verify(schedulerClient).scheduleIfNotExists(schedulableInstanceCaptor.capture());
             SendEmailTaskData actualTaskData = schedulableInstanceCaptor.getValue().getTaskInstance().getData();

@@ -2,10 +2,6 @@ package uk.gov.hmcts.reform.pcs.config;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.NullSource;
-import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
@@ -132,64 +128,48 @@ public class NotificationTemplateConfigurationTest {
         assertTrue(exception.getMessage().contains("Missing legacy template"));
     }
 
-    @ParameterizedTest
-    @EnumSource(value = LanguageUsed.class, names = {"WELSH", "ENGLISH_AND_WELSH"})
-    void givenWelshTemplateConfigured_whenWelshRecipient_thenUseWelshTemplate(LanguageUsed languageUsed) {
+    @Test
+    void givenWelshTemplateConfigured_whenGetWelshTemplateId_thenUseWelshTemplate() {
         config.setTemplates(Map.of(
             "response-no-counterclaim", RELEASE_TEMPLATE_ID,
             "response-no-counterclaim-cy", WELSH_TEMPLATE_ID
         ));
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
 
-        String result = config.getTemplateId(TEST_EMAIL_TEMPLATE, languageUsed);
+        String result = config.getWelshTemplateId(TEST_EMAIL_TEMPLATE);
 
         assertEquals(WELSH_TEMPLATE_ID, result);
     }
 
-    @ParameterizedTest
-    @NullSource
-    @EnumSource(value = LanguageUsed.class, names = "ENGLISH")
-    void givenWelshTemplateConfigured_whenEnglishOrNoLanguage_thenUseEnglishTemplate(LanguageUsed languageUsed) {
-        config.setTemplates(Map.of(
-            "response-no-counterclaim", RELEASE_TEMPLATE_ID,
-            "response-no-counterclaim-cy", WELSH_TEMPLATE_ID
-        ));
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
-
-        String result = config.getTemplateId(TEST_EMAIL_TEMPLATE, languageUsed);
-
-        assertEquals(RELEASE_TEMPLATE_ID, result);
-    }
-
     @Test
-    void givenWelshTemplateNotConfigured_whenWelshRecipient_thenUseEnglishTemplate() {
+    void givenWelshTemplateNotConfigured_whenGetWelshTemplateId_thenUseEnglishTemplate() {
         config.setTemplates(Map.of("response-no-counterclaim", RELEASE_TEMPLATE_ID));
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
 
-        String result = config.getTemplateId(TEST_EMAIL_TEMPLATE, LanguageUsed.WELSH);
+        String result = config.getWelshTemplateId(TEST_EMAIL_TEMPLATE);
 
         assertEquals(RELEASE_TEMPLATE_ID, result);
     }
 
     @Test
-    void givenWelshTemplateBlank_whenWelshRecipient_thenUseEnglishTemplate() {
+    void givenWelshTemplateBlank_whenGetWelshTemplateId_thenUseEnglishTemplate() {
         config.setTemplates(Map.of(
             "response-no-counterclaim", RELEASE_TEMPLATE_ID,
             "response-no-counterclaim-cy", ""
         ));
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
 
-        String result = config.getTemplateId(TEST_EMAIL_TEMPLATE, LanguageUsed.WELSH);
+        String result = config.getWelshTemplateId(TEST_EMAIL_TEMPLATE);
 
         assertEquals(RELEASE_TEMPLATE_ID, result);
     }
 
     @Test
-    void givenReleaseFlagDisabled_whenWelshRecipient_thenUseLegacyTemplate() {
+    void givenReleaseFlagDisabled_whenGetWelshTemplateId_thenUseLegacyTemplate() {
         config.setTemplates(Map.of("response-no-counterclaim-cy", WELSH_TEMPLATE_ID));
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
 
-        String result = config.getTemplateId(TEST_EMAIL_TEMPLATE, LanguageUsed.WELSH);
+        String result = config.getWelshTemplateId(TEST_EMAIL_TEMPLATE);
 
         assertEquals(LEGACY_TEMPLATE_ID, result);
     }
