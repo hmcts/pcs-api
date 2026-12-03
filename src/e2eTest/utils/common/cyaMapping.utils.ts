@@ -13,7 +13,9 @@ export const skipNormalization = new Set([
   'Defendant’s first name',
   'Defendant’s last name',
   'Do you want to use this email address for notifications?',
-  'Enter email address'
+  'Enter email address',
+  'Message',
+  'What does the message relate to?'
 
 ]);
 

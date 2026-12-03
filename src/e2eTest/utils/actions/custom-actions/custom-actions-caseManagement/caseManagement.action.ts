@@ -1150,7 +1150,7 @@ private formatDisplayDate(entered: string): string {
       text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
     });
     await performValidation('mainHeader', confirmSentMessage.mainHeader);
-    await performValidation('text', { elementType: 'inlineText', text: confirmSentMessage.yourMessageSentParagraph});
+    await performValidation('text', { elementType: 'confirmationText', text: confirmSentMessage.yourMessageSentParagraph});
     await performAction('clickButton', confirmSentMessage.closeAndReturnToCaseOverviewButton);
   }
 

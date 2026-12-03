@@ -47,13 +47,20 @@ export class TextValidation implements IValidation {
         await expect(locator).toContainText(String(data.text));
         return;
       }
-      case 'warningText':
+      case 'warningText': {
         const locator = page.locator('.govuk-warning-text__text');
         const actualText = (await locator.textContent())
           ?.replace(/^Warning\s*/, '')
           .trim();
         expect(actualText).toBe(data.text);
         return;
+      }
+      case 'confirmationText': {
+        await expect(
+          page.getByRole('heading', { name: String(data.text) })
+        ).toBeVisible();
+        return;
+      }
     }
     const text = String(data.text);
     const locator = data.elementType === 'p'
@@ -71,8 +78,8 @@ export class TextValidation implements IValidation {
     const locator = page
       .locator('xpath=//a[not(ancestor::*[@hidden])]')
       .filter({ hasText: exactTextWithOptionalWhitespaceRegex(text) })
-        .filter({ visible: true })
-        .first();
+      .filter({ visible: true })
+      .first();
     await locator.scrollIntoViewIfNeeded();
     await locator.waitFor({ state: 'visible' });
   }
