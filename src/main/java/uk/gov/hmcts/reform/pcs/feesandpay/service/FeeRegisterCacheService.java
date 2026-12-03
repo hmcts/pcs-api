@@ -8,12 +8,12 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.reform.fees.client.model.FeeLookupResponseDto;
+import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeeRegisterCacheEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.feeandpay.FeeRegisterCacheRepository;
 import uk.gov.hmcts.reform.pcs.feesandpay.client.PCSFeesClient;
-import uk.gov.hmcts.reform.pcs.feesandpay.entity.FeeRegisterCacheEntity;
 import uk.gov.hmcts.reform.pcs.feesandpay.exception.FeeNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
-import uk.gov.hmcts.reform.pcs.feesandpay.repository.FeeRegisterCacheRepository;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -62,6 +62,21 @@ public class FeeRegisterCacheService {
         } catch (FeignException e) {
             log.error("Failed to retrieve fee for type: {}", feeType, e);
             throw new FeeNotFoundException("Unable to retrieve fee: " + feeType, e);
+        }
+    }
+
+    /**
+     * Looks up every cached flat fee and stores the result. One failed lookup is logged and the
+     * remaining fees are still refreshed. An existing row is left unchanged when its lookup fails.
+     */
+    public void refreshFlatFees() {
+        for (FeeType feeType : FeeService.CACHED_FLAT_FEES) {
+            try {
+                FeeLookupResponseDto response = pcsFeesClient.lookupFee(feeType, null);
+                store(feeType, FeeDetails.fromFeeLookupResponse(response));
+            } catch (RuntimeException e) {
+                log.error("Failed to refresh cached fee {}", feeType, e);
+            }
         }
     }
 

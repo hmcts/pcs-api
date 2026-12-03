@@ -11,12 +11,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import uk.gov.hmcts.reform.fees.client.model.FeeLookupResponseDto;
+import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeeRegisterCacheEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.feeandpay.FeeRegisterCacheRepository;
 import uk.gov.hmcts.reform.pcs.feesandpay.client.PCSFeesClient;
-import uk.gov.hmcts.reform.pcs.feesandpay.entity.FeeRegisterCacheEntity;
 import uk.gov.hmcts.reform.pcs.feesandpay.exception.FeeNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
-import uk.gov.hmcts.reform.pcs.feesandpay.repository.FeeRegisterCacheRepository;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -29,7 +29,10 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -122,6 +125,28 @@ class FeeRegisterCacheServiceTest {
         verify(feeRegisterCacheRepository, never()).upsert(any(), any(), any(), any(), any(), any());
         assertThat(existing.getFeeAmount()).isEqualTo(new BigDecimal("404.00"));
         assertThat(existing.getLastRefreshed()).isEqualTo(LocalDateTime.of(2026, 12, 2, 10, 0));
+    }
+
+    @Test
+    void shouldRefreshTheOtherFlatFeesWhenOneLookupFails() {
+        Request request = Request.create(
+            Request.HttpMethod.GET, "/fees/lookup", new HashMap<>(), null, new RequestTemplate());
+        when(pcsFeesClient.lookupFee(any(FeeType.class), isNull())).thenAnswer(invocation -> {
+            FeeType feeType = invocation.getArgument(0);
+            if (feeType == FeeType.CASE_ISSUE_FEE) {
+                throw new NotFound("Fee not found", request, null, null);
+            }
+            return liveFee();
+        });
+        when(transactionManager.getTransaction(any())).thenAnswer(invocation -> new SimpleTransactionStatus());
+
+        underTest.refreshFlatFees();
+
+        verify(pcsFeesClient, times(FeeService.CACHED_FLAT_FEES.size())).lookupFee(any(FeeType.class), isNull());
+        verify(feeRegisterCacheRepository, never()).upsert(
+            eq(FeeType.CASE_ISSUE_FEE.getCode()), any(), any(), any(), any(), any());
+        verify(feeRegisterCacheRepository, times(FeeService.CACHED_FLAT_FEES.size() - 1))
+            .upsert(any(), any(), any(), any(), any(), any());
     }
 
     private static FeeRegisterCacheEntity cachedRow(LocalDateTime lastRefreshed) {
