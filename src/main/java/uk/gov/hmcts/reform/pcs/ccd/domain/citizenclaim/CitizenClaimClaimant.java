@@ -17,4 +17,6 @@ public class CitizenClaimClaimant {
 
     private String lastName;
 
+    private String organisationName;
+
 }
