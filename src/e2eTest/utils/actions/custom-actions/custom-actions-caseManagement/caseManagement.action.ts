@@ -637,10 +637,10 @@ private formatDisplayDate(entered: string): string {
     }
     await performAction('inputText', editHearingData.additionalInformationLabel, CaseManagementCommonUtils.generateRandomString(editHearingData.input as number));
     // The amendment reason is asked for only when the case management release 2 flag is on.
-    const amendmentReason = page.getByRole('combobox', { name: editHearing.amendmentReasonLabel });
+    const amendmentReason = page.getByRole('combobox', { name: editHearing.amendmentReason.dropdownLabel });
     if (await amendmentReason.isVisible()) {
-      await amendmentReason.selectOption({ label: editHearing.amendmentReasonOption });
-      await expect(amendmentReason.locator('option:checked')).toHaveText(editHearing.amendmentReasonOption);
+      await amendmentReason.selectOption({ label: editHearing.amendmentReason.option });
+      await expect(amendmentReason.locator('option:checked')).toHaveText(editHearing.amendmentReason.option);
     }
     await performAction('reTryOnCallBackError', editHearing.continueButton, editHearingData.nextPage as string);
 
