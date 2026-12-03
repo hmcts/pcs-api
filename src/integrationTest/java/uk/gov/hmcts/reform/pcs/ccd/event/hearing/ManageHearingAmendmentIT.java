@@ -17,6 +17,9 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingNoticeWording;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.ManageHearingOption;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.page.managehearing.HearingDetailsPage;
@@ -148,6 +151,35 @@ class ManageHearingAmendmentIT extends AbstractPostgresContainerIT {
             "Party requested change", "Without notice", "Before: Not recorded", "After: Yes",
             "Hearing notice recipients", "Added: " + IssuedCases.DEFENDANT);
         assertThat(hearingsTab.split("Hearing Administrator", -1)).hasSize(3);
+    }
+
+    @Test
+    void showsEveryHearingDetailAnAmendmentChanges() {
+        Hearing details = form.getHearing();
+        details.setDate(LocalDateTime.of(2030, 3, 4, 9, 15));
+        details.setType(HearingType.OTHER);
+        details.setOtherHearingType("Costs  hearing");
+        details.setNoticeWording(HearingNoticeWording.RES);
+        details.setDurationDays(1);
+        details.setDurationHours(2f);
+        details.setDurationMinutes(30f);
+        details.setNotes("Bring the tenancy agreement");
+        details.setAdditionalInformation("Interpreter booked");
+        serveOn(IssuedCases.DEFENDANT);
+        giveReason("judgereq", "Judge requested change");
+        events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
+
+        assertThat(events.view(reference, staff).getHearingListMarkdown()).containsSubsequence(
+            "Hearing amendments", "Hearing Administrator", "Judge requested change",
+            "Date and time", "Before: 3 February 2030 at 2:30pm", "After: 4 March 2030 at 9:15am",
+            "Hearing type", "Before: Possession first hearing", "After: Costs hearing",
+            "Wording for hearing notice", "Before: TPL - will take place on", "After: RES - has been restored to",
+            "Duration", "Before: 1 hour", "After: 1 day 2 hours 30 minutes",
+            "Hearing notes", "Before: Not recorded", "After: Bring the tenancy agreement",
+            "Hearing notice to be issued", "Before: No", "After: Yes",
+            "Without notice", "Before: Not recorded", "After: Yes",
+            "Additional information", "Before: Not recorded", "After: Interpreter booked",
+            "Hearing notice recipients", "Added: " + IssuedCases.DEFENDANT);
     }
 
     @Test

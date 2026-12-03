@@ -6,6 +6,7 @@ import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.DecentralisedConfigBuilder;
 import uk.gov.hmcts.ccd.sdk.api.Event;
+import uk.gov.hmcts.ccd.sdk.api.EventMetadata;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
@@ -155,6 +156,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
         // Hearing change notices follow the flag as the server has it, not as the case data last reported it.
         boolean changeNoticesEnabled = featureToggleService.isEnabled(CASE_MANAGEMENT_R2);
         String confirmationBody = "";
+        String amendmentReason = null;
         try {
             switch (caseData.getManageHearingOption()) {
                 case ADD: {
@@ -168,6 +170,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
                 case EDIT: {
                     HearingUpdate update = hearingService.updateHearing(caseReference, caseData,
                         changeNoticesEnabled);
+                    amendmentReason = update.amendmentReason();
                     if (update.changeNotice() != null) {
                         hearingNoticeScheduler.scheduleHearingChangeNotice(caseReference, update.changeNotice());
                         if (!update.newlyIncludedPartyIds().isEmpty()) {
@@ -196,6 +199,8 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
 
         return SubmitResponse.<State>builder()
             .confirmationBody(confirmationBody)
+            // The reason is the event's summary: History shows it, and so does each amendment in Case hearings
+            .eventMetadata(amendmentReason == null ? null : EventMetadata.builder().summary(amendmentReason).build())
             .build();
     }
 

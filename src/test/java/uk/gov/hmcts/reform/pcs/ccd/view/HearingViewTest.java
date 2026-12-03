@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.view;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.reform.pcs.audit.Describer.Change;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -11,6 +12,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingNoticeWording;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingAmendment;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingAmendments;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -23,11 +26,17 @@ import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 public class HearingViewTest {
 
     private HearingView hearingView;
+    private List<HearingAmendment> amendments = List.of();
 
     @BeforeEach
     void setUp() {
-        // These cases have no case reference, so the view reads no audit history for them
-        hearingView = new HearingView(Clock.fixed(Instant.parse("2026-11-26T12:00:00Z"), UK_ZONE_ID), null, null);
+        hearingView = new HearingView(Clock.fixed(Instant.parse("2026-11-26T12:00:00Z"), UK_ZONE_ID),
+            new HearingAmendments(null) {
+                @Override
+                public List<HearingAmendment> forCase(PcsCaseEntity pcsCase) {
+                    return amendments;
+                }
+            });
     }
 
     @Test
@@ -166,5 +175,66 @@ public class HearingViewTest {
         pcsCase.getFeatureFlags().setCaseManagementR2Enabled(VerticalYesNo.NO);
         hearingView.setCaseFields(pcsCase, caseWithoutHearings);
         assertThat(pcsCase.getHearingListMarkdown()).isNull();
+    }
+
+    @Test
+    void shouldShowEachAmendmentWithItsReasonAndWhatItChanged() {
+        HearingEntity hearing = possessionHearing(LocalDateTime.of(2027, 1, 5, 14, 0));
+        amendments = List.of(
+            new HearingAmendment(Instant.parse("2026-11-20T09:15:00Z"), "Hearing <Administrator>", hearing,
+                "Party requested change", List.of(new Change("Hearing notes", "Not recorded", "<b>Bring ID</b>")),
+                List.of("Jane Doe", "Acme <Housing>"), List.of()),
+            new HearingAmendment(Instant.parse("2026-07-01T08:30:00Z"), "Listing Officer", hearing, "Admin error",
+                List.of(new Change("Date and time", "4 January 2027 at 10:00am", "5 January 2027 at 2:00pm")),
+                List.of(), List.of("John Smith")));
+
+        PCSCase pcsCase = r2Case();
+        hearingView.setCaseFields(pcsCase, PcsCaseEntity.builder().hearings(List.of(hearing)).build());
+
+        assertThat(pcsCase.getHearingListMarkdown())
+            .containsSubsequence("Hearing amendments",
+                "20 November 2026 at 9:15am", "Hearing &lt;Administrator&gt;",
+                "Possession first hearing — 5 January 2027 at 2:00pm", "Party requested change",
+                "Hearing notes", "Before: Not recorded", "After: &lt;b&gt;Bring ID&lt;/b&gt;",
+                "Hearing notice recipients", "Added: Jane Doe, Acme &lt;Housing&gt;",
+                "1 July 2026 at 9:30am", "Listing Officer", "Admin error",
+                "Date and time", "Before: 4 January 2027 at 10:00am", "After: 5 January 2027 at 2:00pm",
+                "Hearing notice recipients", "Removed: John Smith")
+            .doesNotContain("<Administrator>", "<b>Bring", "<Housing>");
+    }
+
+    @Test
+    void shouldSayWhenAnAmendmentChangedNoHearingDetailsOrGaveNoReason() {
+        HearingEntity hearing = possessionHearing(LocalDateTime.of(2027, 1, 4, 10, 0));
+        amendments = List.of(new HearingAmendment(Instant.parse("2026-11-20T09:15:00Z"), null, hearing, null,
+            List.of(), List.of(), List.of()));
+
+        PCSCase pcsCase = r2Case();
+        hearingView.setCaseFields(pcsCase, PcsCaseEntity.builder().hearings(List.of(hearing)).build());
+
+        assertThat(pcsCase.getHearingListMarkdown().split("Hearing amendments")[1])
+            .containsSubsequence("Not recorded", "Not recorded", "No hearing details changed")
+            .doesNotContain("Hearing notice recipients");
+    }
+
+    @Test
+    void shouldNotShowAmendmentsForACaseWhoseHearingsHaveNotBeenAmended() {
+        PCSCase pcsCase = r2Case();
+        hearingView.setCaseFields(pcsCase, PcsCaseEntity.builder()
+            .hearings(List.of(possessionHearing(LocalDateTime.of(2027, 1, 4, 10, 0)))).build());
+
+        assertThat(pcsCase.getHearingListMarkdown()).doesNotContain("Hearing amendments");
+    }
+
+    private static PCSCase r2Case() {
+        return PCSCase.builder()
+            .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
+            .build();
+    }
+
+    private static HearingEntity possessionHearing(LocalDateTime date) {
+        return HearingEntity.builder().type(HearingType.POSSESSION).noticeWording(HearingNoticeWording.TPL)
+            .hearingDate(date).durationDays(0).durationHours(1).durationMinutes(0).issueNotice(VerticalYesNo.NO)
+            .build();
     }
 }

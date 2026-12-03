@@ -29,7 +29,7 @@ public class AuditHistory {
 
     private static final String CHANGES = """
         SELECT e.id AS event_id, e.event_id AS event_type, e.created_date, e.user_id,
-               e.user_first_name, e.user_last_name,
+               e.user_first_name, e.user_last_name, e.summary, e.description,
                a.table_name, a.operation::text AS operation,
                a.old_values::text AS old_values, a.new_values::text AS new_values
         FROM ccd.case_event e
@@ -37,6 +37,7 @@ public class AuditHistory {
         WHERE e.case_data_id = (SELECT id FROM ccd.case_data WHERE reference = :reference)
           AND a.table_schema = :schema
           AND a.table_name IN (:tables)
+          AND (:anyEvent OR e.event_id IN (:events))
         ORDER BY a.id
         """;
 
@@ -78,7 +79,9 @@ public class AuditHistory {
         jdbc.query(CHANGES, new MapSqlParameterSource()
             .addValue("reference", caseReference)
             .addValue("schema", table.schema())
-            .addValue("tables", Stream.concat(Stream.of(table.name()), table.children().stream()).toList()),
+            .addValue("tables", Stream.concat(Stream.of(table.name()), table.children().stream()).toList())
+            .addValue("anyEvent", table.events().isEmpty())
+            .addValue("events", table.events().isEmpty() ? List.of("") : table.events()),
             row -> {
                 String tableName = row.getString("table_name");
                 Operation operation = Operation.valueOf(row.getString("operation"));
@@ -132,7 +135,7 @@ public class AuditHistory {
             .orElse(null);
         return new Event(row.getLong("event_id"), row.getString("event_type"),
             row.getTimestamp("created_date").toLocalDateTime().toInstant(ZoneOffset.UTC),
-            row.getString("user_id"), name);
+            row.getString("user_id"), name, row.getString("summary"), row.getString("description"));
     }
 
     private JsonNode read(String values) {
@@ -147,7 +150,8 @@ public class AuditHistory {
     private record Keys(List<String> primary, Map<String, List<String>> children) {
     }
 
-    private record Event(long id, String type, Instant at, String userId, String userName) {
+    private record Event(long id, String type, Instant at, String userId, String userName, String summary,
+                         String description) {
     }
 
     /** One event's audit entries for a row and its children, which become a revision. */
@@ -187,8 +191,8 @@ public class AuditHistory {
         }
 
         private Revision revision() {
-            return new Revision(event.id(), event.type(), event.at(), event.userId(), event.userName(), rowKey,
-                operation, before, after, children);
+            return new Revision(event.id(), event.type(), event.at(), event.userId(), event.userName(),
+                event.summary(), event.description(), rowKey, operation, before, after, children);
         }
     }
 }

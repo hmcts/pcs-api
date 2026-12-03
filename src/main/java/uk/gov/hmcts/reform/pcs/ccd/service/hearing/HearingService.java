@@ -103,8 +103,9 @@ public class HearingService {
         var amendmentReason = pcsCase.caseManagementR2Enabled()
             ? requireAmendmentReason(pcsCase.getHearing()) : null;
         populateHearingEntity(hearingEntity, pcsCase);
-        // The hearing carries its latest amendment's reason, so the audit of each edit holds that edit's own reason
-        hearingEntity.setChangeReasonKey(amendmentReason == null ? null : amendmentReason.getCode());
+        if (amendmentReason != null) {
+            hearingEntity.setChangeReasonKey(amendmentReason.getCode());
+        }
         HearingChangeNotice adjournment = null;
         List<UUID> newlyIncluded = List.of();
         if (changeNoticesEnabled && isAdjournment(hearingEntity, originalHearingDate)) {
@@ -123,7 +124,8 @@ public class HearingService {
                 hearingEntity.getNoticeNumber())) {
             assignNoticeNumber(pcsCaseEntity, hearingEntity);
         }
-        return new HearingUpdate(hearingRepository.save(hearingEntity), adjournment, newlyIncluded);
+        return new HearingUpdate(hearingRepository.save(hearingEntity), adjournment, newlyIncluded,
+            amendmentReason == null ? null : amendmentReason.getLabel());
     }
 
     /**
@@ -132,7 +134,12 @@ public class HearingService {
      * the new listing instead.
      */
     public record HearingUpdate(HearingEntity hearing, HearingChangeNotice changeNotice,
-                                List<UUID> newlyIncludedPartyIds) {
+                                List<UUID> newlyIncludedPartyIds, String amendmentReason) {
+
+        public HearingUpdate(HearingEntity hearing, HearingChangeNotice changeNotice,
+                             List<UUID> newlyIncludedPartyIds) {
+            this(hearing, changeNotice, newlyIncludedPartyIds, null);
+        }
     }
 
     // The parties entitled to the new listing who were not entitled to the original one.
