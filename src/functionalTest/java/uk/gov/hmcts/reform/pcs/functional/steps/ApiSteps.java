@@ -18,14 +18,14 @@ import org.hamcrest.Matchers;
 import uk.gov.hmcts.reform.pcs.functional.config.Endpoints;
 import uk.gov.hmcts.reform.pcs.functional.config.TestConstants;
 import uk.gov.hmcts.reform.pcs.functional.testutils.JsonAssertUtils;
-import uk.gov.hmcts.reform.pcs.functional.testutils.PcsIdamTokenClient;
+import uk.gov.hmcts.reform.pcs.functional.testutils.PcsIdamTokenClient.UserType;
 import uk.gov.hmcts.reform.pcs.functional.testutils.ServiceAuthenticationGenerator;
 
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.notNullValue;
 import static uk.gov.hmcts.reform.pcs.functional.testutils.PcsIdamTokenClient.UserType.citizenUser;
-import static uk.gov.hmcts.reform.pcs.functional.testutils.PcsIdamTokenClient.UserType.systemUser;
 import static uk.gov.hmcts.reform.pcs.functional.testutils.PcsIdamTokenClient.UserType.solicitorUser;
+import static uk.gov.hmcts.reform.pcs.functional.testutils.PcsIdamTokenClient.getIdamToken;
 
 public class ApiSteps {
 
@@ -36,9 +36,6 @@ public class ApiSteps {
     public static String pcsApiS2sToken;
     private static String pcsFrontendS2sToken;
     private static String unauthorisedS2sToken;
-    public static String systemUserIdamToken;
-    public static String citizenUserIdamToken;
-    public static String solicitorUserIdamToken;
 
     @Step("Generate S2S tokens")
     public static void setUp() {
@@ -46,10 +43,6 @@ public class ApiSteps {
         pcsApiS2sToken = serviceAuthenticationGenerator.generate();
         pcsFrontendS2sToken = serviceAuthenticationGenerator.generate(TestConstants.PCS_FRONTEND);
         unauthorisedS2sToken = serviceAuthenticationGenerator.generate(TestConstants.CIVIL_SERVICE);
-
-        systemUserIdamToken = PcsIdamTokenClient.generateToken(systemUser);
-        citizenUserIdamToken = PcsIdamTokenClient.generateToken(citizenUser);
-        solicitorUserIdamToken = PcsIdamTokenClient.generateToken(solicitorUser);
 
         SerenityRest.given().baseUri(baseUrl);
     }
@@ -149,12 +142,8 @@ public class ApiSteps {
     }
 
     @Step("the request contains a valid IDAM token")
-    public void theRequestContainsValidIdamToken(PcsIdamTokenClient.UserType user) {
-        String userToken = switch (user) {
-            case systemUser -> systemUserIdamToken;
-            case citizenUser -> citizenUserIdamToken;
-            case solicitorUser -> solicitorUserIdamToken;
-        };
+    public void theRequestContainsValidIdamToken(UserType user) {
+        String userToken = getIdamToken(user);
 
         request = request.header(TestConstants.AUTHORIZATION, "Bearer " + userToken);
     }
@@ -187,12 +176,13 @@ public class ApiSteps {
 
     private Long createCase(String legislativeCountry, boolean issueAndGenerateAccessCodes) {
         final int maxAttempts = 3;
+        String userToken = getIdamToken(solicitorUser);
 
         for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             var response = SerenityRest.given()
                 .baseUri(baseUrl)
                 .contentType(ContentType.JSON)
-                .header(TestConstants.AUTHORIZATION, "Bearer " + solicitorUserIdamToken)
+                .header(TestConstants.AUTHORIZATION, "Bearer " + userToken)
                 .header(TestConstants.SERVICE_AUTHORIZATION, pcsApiS2sToken)
                 .pathParam("legislativeCountry", legislativeCountry)
                 .queryParam("issueAndGenerateAccessCodes", issueAndGenerateAccessCodes)
@@ -247,11 +237,12 @@ public class ApiSteps {
     @Step("access code validated")
     public String validateAccessCode(String caseReference, String accessCode) {
         String idempotencyKey = UUID.randomUUID().toString();
+        String userToken = getIdamToken(citizenUser);
         Callable<String> validateCode = () -> {
             SerenityRest.given()
                 .baseUri(baseUrl)
                 .contentType(ContentType.JSON)
-                .header(TestConstants.AUTHORIZATION, "Bearer " + citizenUserIdamToken)
+                .header(TestConstants.AUTHORIZATION, "Bearer " + userToken)
                 .header(TestConstants.SERVICE_AUTHORIZATION, pcsFrontendS2sToken)
                 .header("Idempotency-Key", idempotencyKey)
                 .pathParam("caseReference", caseReference)
@@ -314,9 +305,10 @@ public class ApiSteps {
     @Step("retrieving internal details from ccd data store")
     public Map<String,String> getInternalCaseDetails(Long caseReference) {
         //NB: event permissions don't apply for this call, any valid IDAM token can be used
+        String userToken = getIdamToken(citizenUser);
         Response response = SerenityRest.given()
             .baseUri(dataStoreUrl)
-            .header(TestConstants.AUTHORIZATION, "Bearer " + citizenUserIdamToken)
+            .header(TestConstants.AUTHORIZATION, "Bearer " + userToken)
             .header(TestConstants.SERVICE_AUTHORIZATION, pcsApiS2sToken)
             .header("Experimental", "True")
             .pathParam("caseReference", caseReference)
@@ -339,14 +331,10 @@ public class ApiSteps {
 
     @Step("Validate event data")
     public Response validateEventData(String caseType,
-                                      PcsIdamTokenClient.UserType userType,
+                                      UserType userType,
                                       String eventPageId,
                                       Object body) {
-        String userToken = switch (userType) {
-            case systemUser -> systemUserIdamToken;
-            case citizenUser -> citizenUserIdamToken;
-            case solicitorUser -> solicitorUserIdamToken;
-        };
+        String userToken = getIdamToken(userType);
         String acceptVal = "application/vnd.uk.gov.hmcts.ccd-data-store-api.case-data-validate.v2+json;charset=UTF-8";
 
         return  SerenityRest.given()

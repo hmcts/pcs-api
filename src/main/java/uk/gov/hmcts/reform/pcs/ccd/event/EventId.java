@@ -43,6 +43,8 @@ public enum EventId {
     DocumentUpdated,
     resumeEnforcementOrder,
     deleteDraftApplication,
+    citizenCreatePossessionClaim,
+    citizenMakePossessionClaim,
     enforcementPayment,
     MarkForDisposal,
     ConfirmDisposal
