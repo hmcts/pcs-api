@@ -26,7 +26,7 @@ variable "pgsql_version" {
   default     = "16"
 }
 
-variable "sku_name" {
+variable "pgsql_sku" {
   description = "The sku of PostgreSQL Flexible Server"
   type        = string
   default     = "GP_Standard_D2ds_v5"
