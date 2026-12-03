@@ -86,7 +86,8 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
     private static final LocalDateTime REPLACEMENT = LocalDateTime.of(2030, 3, 4, 14, 30);
     private static final LocalDateTime LATER = LocalDateTime.of(2030, 5, 6, 11, 0);
     private static final String CHANGE_TEMPLATE = "CV-PCS-HNO-ENG-Hearing-Change-Notice.docx";
-    private static final String NOTICE_TEMPLATE = "CV-PCS-HNO-ENG-Hearing-Notice.docx";
+    // A notice of hearing uses the template for the wording staff chose; these adjournments choose ADJ.
+    private static final String ADJOURNED_TEMPLATE = "CV-PCS-HNO-ENG-Hearing-Notice-Adjourned.docx";
     private static final String ORDERS_AND_NOTICES = "ordersAndNoticeOfHearings";
 
     @RegisterExtension
@@ -352,7 +353,7 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    @DisplayName("parties an adjournment adds are sent a notice of the new listing, not of the one it replaced")
+    @DisplayName("parties an adjournment adds get an adjourned notice of the new listing, not of the one it replaced")
     void adjournmentToAnOnNoticeListingSendsNewPartiesANoticeOfHearing() {
         final Actor claimant = party(IssuedCases.CLAIMANT);
         final Actor defendant = party("Jane");
@@ -367,7 +368,7 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
         noticeJobs().forEach(hearingNoticeService::generateAndAttach);
 
         ArgumentCaptor<FormPayload> payloads = ArgumentCaptor.forClass(FormPayload.class);
-        verify(docAssemblyService).generateDocument(payloads.capture(), eq(NOTICE_TEMPLATE), any(), anyString());
+        verify(docAssemblyService).generateDocument(payloads.capture(), eq(ADJOURNED_TEMPLATE), any(), anyString());
         HearingNoticePayload notice = (HearingNoticePayload) payloads.getValue();
         assertThat(notice.getHearingDate()).isEqualTo("4th March 2030");
         assertThat(notice.getHearingTime()).isEqualTo("2:30pm");
