@@ -223,6 +223,11 @@ public class NotificationPersonalisationFactory {
             .build();
     }
 
+    /** An issued order's email links to the digital case, as a notice of hearing's does. */
+    public HearingNoticePersonalisation orderIssued() {
+        return hearingNotice();
+    }
+
     public NoticeOfChangeCompletedPersonalisation noticeOfChangeCompleted(PartyEntity partyEntity,
                                                                          PcsCaseEntity pcsCaseEntity) {
 

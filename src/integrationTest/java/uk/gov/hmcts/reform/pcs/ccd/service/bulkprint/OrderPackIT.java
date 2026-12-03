@@ -54,8 +54,11 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.order.ConfirmOrderReview.CONFIRM
 import static uk.gov.hmcts.reform.pcs.ccd.event.order.MakeOrder.MAKE_ORDER;
 import static uk.gov.hmcts.reform.pcs.ccd.task.OrderDocumentGenerationComponent.ORDER_DOCUMENT_TASK_DESCRIPTOR;
 
-/** An issued order goes by post to each party it is served on who receives it by post, once its document is ready. */
-@DisplayName("Posting an issued order")
+/**
+ * Once an issued order's document is ready, each party it is served on is emailed that it is on their digital case,
+ * and it goes by post to those who receive it by post.
+ */
+@DisplayName("Sending an issued order")
 class OrderPackIT extends OrderEventIT {
 
     @Autowired
@@ -187,6 +190,68 @@ class OrderPackIT extends OrderEventIT {
 
         assertThat(packRecipientResolver.resolveOrderRecipients(caseId()))
             .extracting(ResolvedRecipient::recipientName).containsExactly(IssuedCases.DEFENDANT);
+    }
+
+    @Test
+    @DisplayName("emails each party an order served on all parties is on their digital case, once")
+    void emailsEachPartyOnce() {
+        givePartiesEmail();
+        issue(true, List.of());
+        assertThat(orderEmails()).as("nothing is emailed before the order's document is ready").isEmpty();
+
+        attachDocument();
+        attachDocument();
+
+        assertThat(orderEmails()).containsExactlyInAnyOrder("claimant@example.com", "jane@example.com");
+    }
+
+    @Test
+    @DisplayName("emails an order served without notice only to the parties court staff chose")
+    void emailsAWithoutNoticeOrderOnlyToTheChosenParties() {
+        givePartiesEmail();
+        issue(false, List.of(partyId("Jane")));
+        attachDocument();
+
+        assertThat(orderEmails()).containsExactly("jane@example.com");
+    }
+
+    @Test
+    @DisplayName("does not email a defendant who has not agreed to be contacted by email")
+    void doesNotEmailADefendantWithoutConsent() {
+        givePartiesEmail();
+        cases.update(caseReference, pcsCase -> partyOf(pcsCase, "Jane").getContactPreferences()
+            .setContactByEmail(VerticalYesNo.NO));
+        issue(true, List.of());
+        attachDocument();
+
+        assertThat(orderEmails()).containsExactly("claimant@example.com");
+    }
+
+    @Test
+    @DisplayName("emails no one on a case needing Welsh documents")
+    void emailsNoOneOnAWelshCase() {
+        givePartiesEmail();
+        cases.update(caseReference, pcsCase -> pcsCase.getMainClaim().setLanguageUsed(LanguageUsed.WELSH));
+        issue(true, List.of());
+        attachDocument();
+
+        assertThat(orderEmails()).isEmpty();
+    }
+
+    private void givePartiesEmail() {
+        cases.update(caseReference, pcsCase -> {
+            partyOf(pcsCase, IssuedCases.CLAIMANT).setEmailAddress("claimant@example.com");
+            PartyEntity defendant = partyOf(pcsCase, "Jane");
+            defendant.setEmailAddress("jane@example.com");
+            defendant.setContactPreferences(ContactPreferencesEntity.builder()
+                .contactByEmail(VerticalYesNo.YES).build());
+        });
+    }
+
+    /** Who has been sent the order issued email on the case. */
+    private List<String> orderEmails() {
+        return jdbcTemplate.queryForList("SELECT recipient FROM case_notification WHERE case_id = ? "
+            + "AND claim_type = 'ORDER'", String.class, caseId());
     }
 
     private void record(ResolvedRecipient recipient, java.util.function.Supplier<SentLetter> send) {

@@ -15,10 +15,12 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderStepEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.model.OrderDocumentTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PackSkipRules;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
@@ -28,17 +30,20 @@ import uk.gov.hmcts.reform.pcs.document.model.order.OrderDocumentPayload;
 import uk.gov.hmcts.reform.pcs.document.model.order.OrderDocumentPayload.OrderParty;
 import uk.gov.hmcts.reform.pcs.document.service.DocAssemblyService;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
+import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState.ISSUED;
+import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
 /**
@@ -66,6 +71,8 @@ public class OrderDocumentService {
     private final AddressFormatter addressFormatter;
     private final CaseReferenceFormatter caseReferenceFormatter;
     private final ClaimActivityLogService claimActivityLogService;
+    private final NotificationService notificationService;
+    private final PackSkipRules packSkipRules;
 
     public void generateAndAttach(OrderDocumentTaskData generation) {
         UUID orderId = generation.getOrderId();
@@ -93,7 +100,25 @@ public class OrderDocumentService {
         order.setDocument(document);
         // Lets the bulk print sweep find the case and post the order to the parties who receive it by post.
         claimActivityLogService.logGenerationSuccess(order.getPcsCase(), null);
+        emailRecipients(order);
         return SystemEventResult.withoutStateTransition("orderDocumentGenerated", "Order document generated");
+    }
+
+    /**
+     * Emails each party the order is served on, or a defendant's legal representative, that it is on their digital
+     * case. Nothing goes out on a case needing Welsh documents, which go to the Welsh Language Unit first.
+     */
+    private void emailRecipients(OrderEntity order) {
+        PcsCaseEntity pcsCase = order.getPcsCase();
+        ClaimEntity claim = pcsCase.getMainClaim();
+        if (claim == null || packSkipRules.shouldSkipOrderPack(pcsCase, claim)) {
+            return;
+        }
+        Set<UUID> servedOn = order.getServedParties().stream().map(PartyEntity::getId).collect(Collectors.toSet());
+        Stream.of(PartyRole.CLAIMANT, PartyRole.DEFENDANT).forEach(role -> partiesByRole(claim, role).stream()
+            .filter(party -> !party.isRemoved())
+            .filter(party -> servedOn.isEmpty() || servedOn.contains(party.getId()))
+            .forEach(party -> notificationService.sendOrderIssuedEmail(pcsCase, party, role)));
     }
 
     private static ActorAttribution caseworker(OrderDocumentTaskData generation) {

@@ -327,8 +327,20 @@ public class NotificationService {
     }
 
     public void sendHearingNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role) {
+        sendCaseDocumentEmail(pcsCase, recipient, role, EmailTemplate.NOTICE_OF_HEARING, NotificationClaimType.HEARING,
+            notificationPersonalisationFactory.hearingNotice());
+    }
+
+    /** Tells a party an order has been issued to them, or a defendant's legal representative when they have one. */
+    public void sendOrderIssuedEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role) {
+        sendCaseDocumentEmail(pcsCase, recipient, role, EmailTemplate.ORDER_ISSUED, NotificationClaimType.ORDER,
+            notificationPersonalisationFactory.orderIssued());
+    }
+
+    private void sendCaseDocumentEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role,
+                                       EmailTemplate template, NotificationClaimType claimType,
+                                       TemplatePersonalisation personalisation) {
         ClaimEntity claim = pcsCase.getClaims().getFirst();
-        TemplatePersonalisation personalisation = notificationPersonalisationFactory.hearingNotice();
         OrganisationEntity legalRep = role == PartyRole.DEFENDANT ? activeLegalRep(recipient) : null;
 
         if (legalRep != null) {
@@ -336,15 +348,15 @@ public class NotificationService {
             sendEmailForOrganisation(
                 new OrganisationNotificationRecipient(
                     contactDetails != null ? contactDetails.getEmailAddress() : null, recipient, pcsCase, claim),
-                EmailTemplate.NOTICE_OF_HEARING,
-                NotificationClaimType.HEARING,
+                template,
+                claimType,
                 personalisation
             );
         } else {
             sendEmail(
                 new NotificationRecipient(recipient.getEmailAddress(), recipient, pcsCase, claim, role),
-                EmailTemplate.NOTICE_OF_HEARING,
-                NotificationClaimType.HEARING,
+                template,
+                claimType,
                 personalisation
             );
         }
