@@ -145,7 +145,7 @@ class SendReplyMessageIT extends OrderEventIT {
 
         assertThat(replyList(judge)).isEmpty();
         List<DynamicListElement> forStaff = replyList(caseworker);
-        events.start(caseReference, sendReplyMessage.name()).as(caseworker).startExpectingSuccess()
+        var closed = events.start(caseReference, sendReplyMessage.name()).as(caseworker).startExpectingSuccess()
             .edit(pcsCase -> {
                 pcsCase.setMessageAction(MessageAction.REPLY);
                 pcsCase.setMessageReplyList(chosen(forStaff));
@@ -153,6 +153,9 @@ class SendReplyMessageIT extends OrderEventIT {
                 pcsCase.setMessageClosureNote("Listed.");
             })
             .as(caseworker).submitExpectingSuccess();
+        // Until the service words what happens next, the confirmation says only that the message is closed.
+        assertThat(closed.confirmationHeader()).isEqualTo("# Message closed");
+        assertThat(closed.confirmationBody()).isNull();
 
         verify(camundaService).cancelMessageTask(caseReference, messageId, TaskType.REVIEW_MESSAGE_STAFF);
         verify(camundaService).createTask(eq(caseReference), eq(TaskType.REVIEW_MESSAGE_JUDGE),
