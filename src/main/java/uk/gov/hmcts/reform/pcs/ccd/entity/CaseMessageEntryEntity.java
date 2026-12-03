@@ -51,10 +51,19 @@ public class CaseMessageEntryEntity {
     @Enumerated(EnumType.STRING)
     private MessageSide senderSide;
 
+    /** The role the sender wrote as, if known: entries written before it was kept have none. */
+    @Enumerated(EnumType.STRING)
+    private MessageRecipient senderRole;
+
     @Enumerated(EnumType.STRING)
     private MessageRecipient recipientRole;
 
     private boolean urgent;
 
     private String body;
+
+    /** Whom a task for the sender is for: their role, or their side if it is not known. */
+    public String senderLabel() {
+        return senderRole != null ? senderRole.getLabel() : senderSide.getLabel();
+    }
 }
