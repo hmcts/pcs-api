@@ -6,6 +6,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
@@ -25,6 +26,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -119,6 +121,21 @@ class EnforcementPaymentCallbackHandlerTest {
     }
 
     @Test
+    void shouldNotScheduleTheWritOfPossessionWhenAlreadyInCaseProgression() {
+        UUID enforcementApplicationId = UUID.randomUUID();
+        FeePaymentEntity feePaymentEntity = feePayment(enforcementApplicationId, PaymentStatus.PAID);
+        EnforcementOrderEntity enforcementOrderEntity = enforcementOrder(
+            enforcementApplicationId, EnforcementState.CASE_PROGRESSION);
+        enforcementOrderEntity.setWritDetails(new WritEntity());
+        when(enforcementOrderRepository.findById(enforcementApplicationId))
+            .thenReturn(Optional.of(enforcementOrderEntity));
+
+        underTest.handle(paymentStatusCallback, feePaymentEntity, null);
+
+        verify(writOfPossessionScheduler, never()).scheduleWritOfPossessionGeneration(anyLong(), any());
+    }
+
+    @Test
     void shouldNotChangeStateWhenPaymentIsPaidButStateIsNotPendingCaseIssued() {
         UUID enforcementApplicationId = UUID.randomUUID();
         FeePaymentEntity feePaymentEntity = feePayment(enforcementApplicationId, PaymentStatus.PAID);
@@ -165,6 +182,7 @@ class EnforcementPaymentCallbackHandlerTest {
         EnforcementOrderEntity entity = new EnforcementOrderEntity();
         entity.setId(id);
         entity.setState(state);
+        entity.setPcsCase(new PcsCaseEntity());
         return entity;
     }
 }

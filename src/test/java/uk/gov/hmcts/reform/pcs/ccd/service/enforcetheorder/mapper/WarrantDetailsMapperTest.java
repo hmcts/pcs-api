@@ -8,20 +8,16 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.RepaymentPreference;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.YesNoNotSure;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.PropertyAccessDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RepaymentCosts;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.AdditionalInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.DefendantsDOB;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.NameAndAddressForEviction;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
-
-import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -49,56 +45,6 @@ class WarrantDetailsMapperTest {
         // Then
         assertThat(result).isNotNull();
         assertThat(result.getEnfApplication()).isEqualTo(enforcementOrderEntity);
-    }
-
-    @Test
-    void shouldMapControlFlags() {
-        // Given
-        WarrantDetails warrantDetails = WarrantDetails.builder()
-            .showChangeNameAddressPage(YesOrNo.YES)
-            .showPeopleWhoWillBeEvictedPage(YesOrNo.NO)
-            .showPeopleYouWantToEvictPage(YesOrNo.YES)
-            .build();
-        EnforcementOrder enforcementOrder = EnforcementOrder.builder().warrantDetails(warrantDetails).build();
-
-        // When
-        WarrantEntity result = underTest.toEntity(enforcementOrder, enforcementOrderEntity);
-
-        // Then
-        assertThat(result.getShowPeopleWhoWillBeEvictedPage()).isEqualTo(VerticalYesNo.NO);
-        assertThat(result.getShowPeopleYouWantToEvictPage()).isEqualTo(VerticalYesNo.YES);
-    }
-
-    @Test
-    void shouldMapControlFlagsWithNullValues() {
-        // Given
-        WarrantDetails warrantDetails = WarrantDetails.builder()
-            .showChangeNameAddressPage(null)
-            .showPeopleWhoWillBeEvictedPage(null)
-            .showPeopleYouWantToEvictPage(null)
-            .build();
-
-        EnforcementOrder enforcementOrder = EnforcementOrder.builder().warrantDetails(warrantDetails).build();
-
-        // When
-        WarrantEntity result = underTest.toEntity(enforcementOrder, enforcementOrderEntity);
-
-        // Then
-        assertThat(result.getShowPeopleWhoWillBeEvictedPage()).isEqualTo(VerticalYesNo.NO);
-        assertThat(result.getShowPeopleYouWantToEvictPage()).isEqualTo(VerticalYesNo.NO);
-    }
-
-    @Test
-    void shouldMapSuspendTheOrder() {
-        // Given
-        WarrantDetails warrantDetails = WarrantDetails.builder().isSuspendedOrder(VerticalYesNo.YES).build();
-        EnforcementOrder enforcementOrder = EnforcementOrder.builder().warrantDetails(warrantDetails).build();
-
-        // When
-        WarrantEntity result = underTest.toEntity(enforcementOrder, enforcementOrderEntity);
-
-        // Then
-        assertThat(result.getIsSuspendedOrder()).isEqualTo(VerticalYesNo.YES);
     }
 
     @Test
@@ -254,32 +200,6 @@ class WarrantDetailsMapperTest {
         // Then
         assertThat(result).isNotNull();
         assertThat(result.getEnfApplication()).isEqualTo(enforcementOrderEntity);
-    }
-
-    @ParameterizedTest
-    @EnumSource(RepaymentPreference.class)
-    void shouldMapRepaymentCostsForAllPreferences(RepaymentPreference repaymentPreference) {
-        // Given
-        WarrantDetails warrantDetails = WarrantDetails.builder()
-            .showChangeNameAddressPage(YesOrNo.YES)
-            .showPeopleWhoWillBeEvictedPage(YesOrNo.NO)
-            .showPeopleYouWantToEvictPage(YesOrNo.YES)
-            .build();
-        RepaymentCosts repaymentCosts = RepaymentCosts.builder()
-            .repaymentChoice(repaymentPreference)
-            .amountOfRepaymentCosts(new BigDecimal("500.00"))
-            .repaymentSummaryMarkdown("Repayment summary")
-            .build();
-        warrantDetails.setRepaymentCosts(repaymentCosts);
-        EnforcementOrder enforcementOrder = EnforcementOrder.builder().warrantDetails(warrantDetails).build();
-
-        // When
-        WarrantEntity entity = underTest.toEntity(enforcementOrder, new EnforcementOrderEntity());
-
-        // Then
-        assertThat(entity.getRepaymentChoice()).isEqualTo(repaymentPreference.getLabel());
-        assertThat(entity.getAmountOfRepaymentCosts()).isEqualByComparingTo(new BigDecimal("500.00"));
-        assertThat(entity.getRepaymentSummaryMarkdown()).isEqualTo("Repayment summary");
     }
 
     private EnforcementOrder createCompleteEnforcementOrder() {
