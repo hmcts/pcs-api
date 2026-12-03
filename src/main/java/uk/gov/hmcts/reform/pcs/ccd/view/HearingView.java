@@ -34,6 +34,15 @@ public class HearingView {
     private static final DateTimeFormatter DATE_TIME_FORMAT
         = DateTimeFormatter.ofPattern("d MMMM yyyy 'at' h:mma", Locale.UK);
 
+    /**
+     * Most recent hearing first. Hearings at the same date and time show the most recently recorded first,
+     * then the latest added, so the order is stable. Hearings without a date or recorded date go last.
+     */
+    private static final Comparator<HearingEntity> NEWEST_FIRST = Comparator
+        .comparing(HearingEntity::getHearingDate, Comparator.nullsLast(Comparator.<LocalDateTime>reverseOrder()))
+        .thenComparing(HearingEntity::getCreatedDate, Comparator.nullsLast(Comparator.<LocalDateTime>reverseOrder()))
+        .thenComparing(HearingEntity::getId, Comparator.nullsLast(Comparator.<Integer>reverseOrder()));
+
     private static final List<String> DURATION_FIELDS = List.of("duration_days", "duration_hours", "duration_minutes");
 
     private final Clock ukClock;
@@ -52,8 +61,9 @@ public class HearingView {
             pcsCase.setHearingListMarkdown(null);
             return;
         }
-        String amendments = hearings.isEmpty() ? ""
-            : renderAmendments(hearingAmendmentRepository.findAmendments(pcsCaseEntity.getCaseReference()));
+        Long caseReference = pcsCaseEntity.getCaseReference();
+        String amendments = hearings.isEmpty() || caseReference == null ? ""
+            : renderAmendments(hearingAmendmentRepository.findAmendments(caseReference));
         pcsCase.setHearingListMarkdown(renderHearingList(hearings) + amendments);
     }
 
@@ -168,9 +178,8 @@ public class HearingView {
         }
 
         LocalDateTime now = LocalDateTime.now(ukClock);
-        Comparator<LocalDateTime> byDate = Comparator.nullsLast(Comparator.naturalOrder());
         String rows = hearings.stream()
-            .sorted(Comparator.comparing(HearingEntity::getHearingDate, byDate))
+            .sorted(NEWEST_FIRST)
             .map(hearing -> renderRow(hearing, now))
             .collect(Collectors.joining());
 

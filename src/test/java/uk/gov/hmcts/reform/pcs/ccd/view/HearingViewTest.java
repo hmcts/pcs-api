@@ -88,7 +88,7 @@ public class HearingViewTest {
     }
 
     @Test
-    void shouldShowExistingHearingsInDateOrderWithTheirStatus() {
+    void shouldShowExistingHearingsMostRecentFirstWithTheirStatus() {
         PCSCase pcsCase = PCSCase.builder()
             .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
             .build();
@@ -113,9 +113,57 @@ public class HearingViewTest {
             .hearings(List.of(cancelled, past, scheduled)).build());
 
         assertThat(pcsCase.getHearingListMarkdown())
-            .containsSubsequence("25 November 2026", "Review &lt;with directions&gt;", ">Past<",
+            .containsSubsequence("1 December 2026", "Relisted case", ">Cancelled<",
                 "30 November 2026", "First listing", ">Scheduled<",
-                "1 December 2026", "Relisted case", ">Cancelled<");
+                "25 November 2026", "Review &lt;with directions&gt;", ">Past<");
+    }
+
+    @Test
+    void shouldShowHearingsAtTheSameTimeMostRecentlyRecordedFirst() {
+        PCSCase pcsCase = PCSCase.builder()
+            .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
+            .build();
+        LocalDateTime sameTime = LocalDateTime.of(2026, 12, 10, 10, 0);
+        HearingEntity recordedFirst = hearing(1, "Recorded first", sameTime, LocalDateTime.of(2026, 11, 1, 9, 0));
+        HearingEntity recordedLast = hearing(2, "Recorded last", sameTime, LocalDateTime.of(2026, 11, 20, 9, 0));
+        HearingEntity addedFirst = hearing(3, "Added first", sameTime, LocalDateTime.of(2026, 11, 10, 9, 0));
+        HearingEntity addedLast = hearing(4, "Added last", sameTime, LocalDateTime.of(2026, 11, 10, 9, 0));
+
+        hearingView.setCaseFields(pcsCase, PcsCaseEntity.builder()
+            .hearings(List.of(addedFirst, recordedFirst, addedLast, recordedLast)).build());
+        String firstRender = pcsCase.getHearingListMarkdown();
+        hearingView.setCaseFields(pcsCase, PcsCaseEntity.builder()
+            .hearings(List.of(recordedLast, addedLast, recordedFirst, addedFirst)).build());
+
+        assertThat(firstRender)
+            .containsSubsequence("Recorded last", "Added last", "Added first", "Recorded first");
+        assertThat(pcsCase.getHearingListMarkdown()).isEqualTo(firstRender);
+    }
+
+    @Test
+    void shouldListHearingsWithoutADateAfterDatedHearings() {
+        PCSCase pcsCase = PCSCase.builder()
+            .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
+            .build();
+        HearingEntity undated = hearing(1, "Undated", null, LocalDateTime.of(2026, 11, 20, 9, 0));
+        HearingEntity older = hearing(2, "Older", LocalDateTime.of(2026, 1, 5, 10, 0), null);
+        HearingEntity newer = hearing(3, "Newer", LocalDateTime.of(2026, 6, 5, 10, 0), null);
+
+        hearingView.setCaseFields(pcsCase, PcsCaseEntity.builder()
+            .hearings(List.of(undated, older, newer)).build());
+
+        assertThat(pcsCase.getHearingListMarkdown())
+            .containsSubsequence("Newer", "Older", "Undated", ">Date not recorded<");
+    }
+
+    private static HearingEntity hearing(int id, String type, LocalDateTime hearingDate, LocalDateTime recorded) {
+        return HearingEntity.builder()
+            .id(id)
+            .type(HearingType.OTHER)
+            .otherHearingType(type)
+            .hearingDate(hearingDate)
+            .createdDate(recorded)
+            .build();
     }
 
     @Test
