@@ -51,6 +51,7 @@ import uk.gov.hmcts.reform.pcs.notify.model.SendEmailTaskData;
 import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.BasePersonalisation;
+import uk.gov.hmcts.reform.pcs.notify.template.personalisation.ClaimBasePersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.ClaimantBasePersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.CounterclaimPaymentRequiredPersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.CounterclaimPaymentSuccessPersonalisation;
@@ -61,8 +62,8 @@ import uk.gov.hmcts.reform.pcs.notify.template.personalisation.NoticeOfChangeCom
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.NoticeOfChangeNoLongerRepresentingPersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.OrganisationBasePersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.TemplatePersonalisation;
-import uk.gov.hmcts.reform.pcs.notify.template.personalisation.ClaimBasePersonalisation;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
+import uk.gov.service.notify.SendEmailResponse;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -261,7 +262,7 @@ class NotificationServiceTest {
             when(notificationRepository.findById(NOTIFICATION_ID)).thenReturn(Optional.of(notification));
             when(notificationRepository.save(any(CaseNotification.class))).thenReturn(notification);
 
-            notificationService.updateNotificationAfterSending(NOTIFICATION_ID, PROVIDER_NOTIFICATION_ID);
+            notificationService.updateNotificationAfterSending(NOTIFICATION_ID, sentEmail());
 
             verify(notificationRepository).findById(NOTIFICATION_ID);
             verify(notificationRepository).save(notification);
@@ -272,6 +273,8 @@ class NotificationServiceTest {
             CaseNotification updatedNotification = notificationCaptor.getValue();
             assertThat(updatedNotification.getStatus()).isEqualTo(NotificationStatus.SUBMITTED);
             assertThat(updatedNotification.getProviderNotificationId()).isEqualTo(PROVIDER_NOTIFICATION_ID);
+            assertThat(updatedNotification.getSubject()).isEqualTo("Notice of hearing");
+            assertThat(updatedNotification.getBody()).isEqualTo("Dear Sam, your hearing is on 3 December.");
         }
 
         @Test
@@ -279,10 +282,20 @@ class NotificationServiceTest {
         void shouldHandleNotificationNotFound() {
             when(notificationRepository.findById(NOTIFICATION_ID)).thenReturn(Optional.empty());
 
-            notificationService.updateNotificationAfterSending(NOTIFICATION_ID, PROVIDER_NOTIFICATION_ID);
+            notificationService.updateNotificationAfterSending(NOTIFICATION_ID, sentEmail());
 
             verify(notificationRepository).findById(NOTIFICATION_ID);
             verify(notificationRepository, never()).save(any(CaseNotification.class));
+        }
+
+        private SendEmailResponse sentEmail() {
+            return new SendEmailResponse("""
+                {
+                  "id": "%s",
+                  "content": {"subject": "Notice of hearing", "body": "Dear Sam, your hearing is on 3 December."},
+                  "template": {"id": "%s", "version": 3, "uri": "https://notify.example/template"}
+                }
+                """.formatted(PROVIDER_NOTIFICATION_ID, UUID.randomUUID()));
         }
     }
 
@@ -978,6 +991,84 @@ class NotificationServiceTest {
 
             // Then
             verify(schedulerClient, never()).scheduleIfNotExists(any());
+        }
+
+        @Test
+        @DisplayName("Should send writ of possession email to the claimant with no personalisation")
+        void shouldSendWritOfPossessionEmail() {
+            // Given
+            String expectedTemplateId = "some template ID";
+            String expectedEmailAddress = "claimant@example.com";
+
+            when(templateConfiguration.getTemplateId(EmailTemplate.WRIT_OF_POSSESSION))
+                .thenReturn(expectedTemplateId);
+            when(templateConfiguration.isRelease14Enabled()).thenReturn(true);
+
+            CaseNotification savedNotification = mock(CaseNotification.class);
+            when(notificationRepository.save(any())).thenReturn(savedNotification);
+
+            PcsCaseEntity pcsCaseEntity = mock(PcsCaseEntity.class);
+            when(pcsCaseEntity.getClaims()).thenReturn(List.of(mock(ClaimEntity.class)));
+
+            PartyEntity claimantParty = mock(PartyEntity.class);
+            when(claimantParty.getPcsCase()).thenReturn(pcsCaseEntity);
+            when(claimantParty.getEmailAddress()).thenReturn(expectedEmailAddress);
+            when(partyService.getPartyRole(claimantParty)).thenReturn(PartyRole.CLAIMANT);
+            when(partyService.canSendEmailNotification(claimantParty, PartyRole.CLAIMANT)).thenReturn(true);
+
+            // When
+            notificationService.sendWritOfPossessionEmail(claimantParty);
+
+            // Then
+            ArgumentCaptor<CaseNotification> notificationCaptor = ArgumentCaptor.forClass(CaseNotification.class);
+            verify(notificationRepository, times(2)).save(notificationCaptor.capture());
+            assertThat(notificationCaptor.getAllValues().get(0).getClaimType())
+                .isEqualTo(NotificationClaimType.ENFORCEMENT);
+
+            verify(schedulerClient).scheduleIfNotExists(schedulableInstanceCaptor.capture());
+            SendEmailTaskData taskData = schedulableInstanceCaptor.getValue().getTaskInstance().getData();
+            assertThat(taskData.getEmailAddress()).isEqualTo(expectedEmailAddress);
+            assertThat(taskData.getTemplateId()).isEqualTo(expectedTemplateId);
+            assertThat(taskData.getPersonalisation()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("Should send warrant of possession email to the claimant with no personalisation")
+        void shouldSendWarrantOfPossessionEmail() {
+            // Given
+            String expectedTemplateId = "some template ID";
+            String expectedEmailAddress = "claimant@example.com";
+
+            when(templateConfiguration.getTemplateId(EmailTemplate.WARRANT_OF_POSSESSION))
+                .thenReturn(expectedTemplateId);
+            when(templateConfiguration.isRelease14Enabled()).thenReturn(true);
+
+            CaseNotification savedNotification = mock(CaseNotification.class);
+            when(notificationRepository.save(any())).thenReturn(savedNotification);
+
+            PcsCaseEntity pcsCaseEntity = mock(PcsCaseEntity.class);
+            when(pcsCaseEntity.getClaims()).thenReturn(List.of(mock(ClaimEntity.class)));
+
+            PartyEntity claimantParty = mock(PartyEntity.class);
+            when(claimantParty.getPcsCase()).thenReturn(pcsCaseEntity);
+            when(claimantParty.getEmailAddress()).thenReturn(expectedEmailAddress);
+            when(partyService.getPartyRole(claimantParty)).thenReturn(PartyRole.CLAIMANT);
+            when(partyService.canSendEmailNotification(claimantParty, PartyRole.CLAIMANT)).thenReturn(true);
+
+            // When
+            notificationService.sendWarrantOfPossessionEmail(claimantParty);
+
+            // Then
+            ArgumentCaptor<CaseNotification> notificationCaptor = ArgumentCaptor.forClass(CaseNotification.class);
+            verify(notificationRepository, times(2)).save(notificationCaptor.capture());
+            assertThat(notificationCaptor.getAllValues().get(0).getClaimType())
+                .isEqualTo(NotificationClaimType.ENFORCEMENT);
+
+            verify(schedulerClient).scheduleIfNotExists(schedulableInstanceCaptor.capture());
+            SendEmailTaskData taskData = schedulableInstanceCaptor.getValue().getTaskInstance().getData();
+            assertThat(taskData.getEmailAddress()).isEqualTo(expectedEmailAddress);
+            assertThat(taskData.getTemplateId()).isEqualTo(expectedTemplateId);
+            assertThat(taskData.getPersonalisation()).isEmpty();
         }
 
         @Test

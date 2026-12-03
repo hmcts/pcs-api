@@ -179,6 +179,8 @@ notify:
     notice-of-change-no-longer-representing: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_NO_LONGER_REPRESENTING:b5223559-6419-4849-a609-aac606b17a86}
     notice-of-change-other-party-represented: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_OTHER_PARTY_REPRESENTED:f7963e8e-c868-42fe-9367-0038552ca851}
     notice-of-hearing: ${NOTIFY_TEMPLATE_NOTICE_OF_HEARING:f2025c6f-0287-4d9d-a447-d7815d33f608}
+    writ-of-possession: ${NOTIFY_TEMPLATE_WRIT_OF_POSSESSION:e9fa05ec-928f-40e5-a353-2912b1999219}
+    warrant-of-possession: ${NOTIFY_TEMPLATE_WARRANT_OF_POSSESSION:c97a7dba-2c44-427a-b1d0-a2ca12e195c9}
   legacy-templates:
     response-no-counterclaim: 8ecf44d2-860f-44e3-a891-c82745f79645
     response-no-counterclaim-legal-rep: 0abc7358-20a7-4d96-b0ab-95c2e40879de
@@ -321,6 +323,10 @@ access-code:
 
 bulk-print:
   schedule: ${BULK_PRINT_SCHEDULE:DAILY|02:00}
+  worker:
+    # Whether this instance runs the bulk print sweep. On everywhere by default; where the pcs-bundle-worker
+    # release runs (cnp-flux-config), the API release turns it off so packs are built on the worker.
+    enabled: ${BULK_PRINT_WORKER_ENABLED:true}
   # Claim packs for claims where the claimant said a gen app would follow are held for this long after issue.
   claim-pack-gen-app-expected-hold: ${CLAIM_PACK_GEN_APP_EXPECTED_HOLD:24h}
   blank-forms:
@@ -330,6 +336,12 @@ bulk-print:
     counterclaim-form-welsh: classpath:forms/ONC-003-counterclaim-welsh.pdf
   # BULK_PRINT_LOOKBACK_HOURS (lower envs only): sweep ignores packs whose documents are older than N hours,
   # so enabling the flag cannot flood send-letter with the historical backlog. Unset in prod = full backlog.
+  status-sync:
+    schedule: ${LETTER_STATUS_SYNC_SCHEDULE:FIXED_DELAY|3600s}
+    batch-size: ${LETTER_STATUS_SYNC_BATCH_SIZE:5000}
+    max-age-days: ${LETTER_STATUS_SYNC_MAX_AGE_DAYS:90}
+    # Letters sent before PCS recorded recipients get them from Send Letter, which deletes PCS letters at 6 months.
+    recipient-max-age-days: ${LETTER_STATUS_SYNC_RECIPIENT_MAX_AGE_DAYS:180}
 
 respond-to-claim-draft-deletion:
   schedule: ${RESPOND_TO_CLAIM_DRAFT_DELETION_SCHEDULE:DAILY|01:00}
@@ -383,6 +395,21 @@ hearing-notice:
   request:
     max-retries: ${HEARING_NOTICE_MAX_RETRIES:5}
     backoff-delay-seconds: ${HEARING_NOTICE_BACKOFF_DELAY_SECONDS:3600s}
+
+writ-of-possession:
+  request:
+    max-retries: ${WRIT_OF_POSSESSION_MAX_RETRIES:5}
+    backoff-delay-seconds: ${WRIT_OF_POSSESSION_BACKOFF_DELAY_SECONDS:3600s}
+
+warrant-of-possession:
+  request:
+    max-retries: ${WARRANT_OF_POSSESSION_MAX_RETRIES:5}
+    backoff-delay-seconds: ${WARRANT_OF_POSSESSION_BACKOFF_DELAY_SECONDS:3600s}
+
+risk-assessment:
+  request:
+    max-retries: ${RISK_ASSESSMENT_MAX_RETRIES:5}
+    backoff-delay-seconds: ${RISK_ASSESSMENT_BACKOFF_DELAY_SECONDS:3600s}
 
 role-assignment:
   request:
@@ -465,8 +492,9 @@ ccd:
         enabled: ${CASE_BUNDLE_WORKER_ENABLED:false}
         max-concurrent-renders: ${CASE_BUNDLE_WORKER_MAX_CONCURRENT_RENDERS:2}
     docmosis:
-      # Office documents (Word, Excel, ...) are converted through the shared Docmosis service; with
-      # no endpoint configured, such a document gets a page in the bundle saying it is not included.
+      # Bulk print and the case bundle convert office documents (Word, Excel, ...) through the shared
+      # Docmosis service. With no endpoint configured, a bulk print pack holding one fails with
+      # MERGE_FAILED, and the case bundle gets a page saying it is not included.
       convert-endpoint: ${DOCMOSIS_CONVERT_ENDPOINT:}
       access-key: ${DOCMOSIS_ACCESS_KEY:}
 
