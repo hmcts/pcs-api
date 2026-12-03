@@ -107,11 +107,14 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         String sending = fieldEquals(MESSAGE_ACTION, MessageAction.SEND);
         String replying = fieldEquals(MESSAGE_ACTION, MessageAction.REPLY);
         PageBuilder pages = new PageBuilder(eventBuilder);
-        pages.page(MESSAGE_ACTION)
+        // Replying asks which message straight away, from those waiting for the user's side.
+        pages.page(MESSAGE_ACTION, this::chooseAction)
             .pageLabel("Send or reply to a message")
             .mandatory(PCSCase::getMessageAction)
+            .mandatory(PCSCase::getMessageReplyList, replying + " AND messageHasOpenMessages=\"Yes\"")
             .readonly(PCSCase::getMessageTaskMessageId, ShowConditions.NEVER_SHOW, true)
-            .readonly(PCSCase::getMessageHasOpenGenApps, ShowConditions.NEVER_SHOW, true);
+            .readonly(PCSCase::getMessageHasOpenGenApps, ShowConditions.NEVER_SHOW, true)
+            .readonly(PCSCase::getMessageHasOpenMessages, ShowConditions.NEVER_SHOW, true);
         pages.page("sendMessage", (details, before) -> respond(details.getData(), messageErrors(details.getData())))
             .showCondition(sending)
             .pageLabel("Send a new message")
@@ -122,10 +125,6 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
             .mandatory(PCSCase::getMessageSubject)
             .mandatory(PCSCase::getMessageUrgent)
             .mandatory(PCSCase::getMessageBody);
-        pages.page("chooseMessage", this::summarise)
-            .showCondition(replying)
-            .pageLabel("Reply to a message")
-            .mandatory(PCSCase::getMessageReplyList);
         pages.page("replyOrClose", (details, before) -> respond(details.getData(), replyErrors(details.getData())))
             .showCondition(replying)
             .pageLabel("Reply to a message")
@@ -165,6 +164,7 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         Optional<DynamicListElement> tasks = choices.stream()
             .filter(choice -> taskMessage.filter(choice.getCode()::equals).isPresent()).findFirst();
         caseData.setMessageReplyList(DynamicList.builder().listItems(choices).value(tasks.orElse(null)).build());
+        caseData.setMessageHasOpenMessages(YesOrNo.from(!choices.isEmpty()));
         if (tasks.isPresent()) {
             caseData.setMessageAction(MessageAction.REPLY);
         }
@@ -179,9 +179,15 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         return errors;
     }
 
+    /** Replying goes on to the message chosen, which sending leaves alone. */
+    private AboutToStartOrSubmitResponse<PCSCase, State> chooseAction(CaseDetails<PCSCase, State> details,
+                                                                      CaseDetails<PCSCase, State> before) {
+        return details.getData().getMessageAction() == MessageAction.REPLY
+            ? summarise(details) : respond(details.getData(), List.of());
+    }
+
     /** The message chosen to reply to, as the next page shows it, with the reply addressed to whoever sent it. */
-    private AboutToStartOrSubmitResponse<PCSCase, State> summarise(CaseDetails<PCSCase, State> details,
-                                                                   CaseDetails<PCSCase, State> before) {
+    private AboutToStartOrSubmitResponse<PCSCase, State> summarise(CaseDetails<PCSCase, State> details) {
         PCSCase caseData = details.getData();
         Optional<CaseMessageEntity> message = chosen(pcsCaseService.loadCase(details.getId()), caseData);
         if (message.isEmpty()) {

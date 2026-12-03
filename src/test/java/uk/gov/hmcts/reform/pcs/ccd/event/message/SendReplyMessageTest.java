@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.api.Field;
+import uk.gov.hmcts.ccd.sdk.api.Field.FieldBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseMessageEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
 
@@ -24,6 +26,20 @@ class SendReplyMessageTest extends BaseEventTest {
     @Test
     void shouldOnlyShowEventWhenMakeOrderIsEnabled() {
         assertConfiguredShowConditions("featureFlags.makeOrderEnabled=\"YES\"");
+    }
+
+    @Test
+    void shouldAskWhichMessageOnTheFirstPageWhenReplying() {
+        Field<?, ?, ?, ?> replyList = configuredEvent.getFields().getFields().stream()
+            .map(FieldBuilder::build)
+            .map(field -> (Field<?, ?, ?, ?>) field)
+            .filter(field -> "messageReplyList".equals(field.getId()))
+            .findFirst().orElseThrow();
+
+        assertThat(replyList.getPage()).isEqualTo("messageAction");
+        assertThat(replyList.getShowCondition())
+            .isEqualTo("messageAction=\"REPLY\" AND messageHasOpenMessages=\"Yes\"");
+        assertThat(configuredEvent.getFields().getPagesToMidEvent()).doesNotContainKey("chooseMessage");
     }
 
     @Test

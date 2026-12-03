@@ -837,6 +837,10 @@ public class PCSCase {
     @CCD(label = "Which message are you replying to?", searchable = false)
     private DynamicList messageReplyList;
 
+    /** Whether a message is waiting for the user's side, which the event asks them to choose only if one is. */
+    @CCD(searchable = false)
+    private YesOrNo messageHasOpenMessages;
+
     @CCD(searchable = false)
     private String messageSummaryMarkdown;
 
