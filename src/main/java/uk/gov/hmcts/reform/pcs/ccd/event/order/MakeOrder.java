@@ -24,16 +24,19 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderLink;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
+import uk.gov.hmcts.reform.pcs.ccd.event.EventStates;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderStepEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
 import uk.gov.hmcts.reform.pcs.ccd.service.message.MessageService;
 import uk.gov.hmcts.reform.pcs.ccd.service.order.OrderSteps;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.idam.IdamUserIds;
+import uk.gov.hmcts.reform.pcs.reference.service.JudicialProfileService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
@@ -69,6 +72,7 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
         ExternalEventId.of("ext:makeOrder", OrderStart.class, MakeOrderRequest.class);
 
     static final String NOT_AVAILABLE = "Making orders is not available";
+    static final String NOT_PERMITTED = "You do not have permission to make an order";
     static final String ALREADY_DECIDED =
         "Another order has decided this application";
     static final String NOT_OPEN = "The application is not open";
@@ -87,25 +91,20 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
     private final PcsCaseRepository pcsCaseRepository;
     private final OrderCaseContext orderCaseContext;
     private final SecurityContextService securityContextService;
+    private final UserRoleService userRoleService;
     private final OrderTasks orderTasks;
     private final TaskCompletionService taskCompletionService;
     private final MessageService messageService;
     private final HearingRecords hearingRecords;
     private final FeatureToggleService featureToggleService;
     private final BankHolidays bankHolidays;
+    private final JudicialProfileService judicialProfiles;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
         configBuilder
             .externalEvent(MAKE_ORDER, this::submit)
-            .forStates(
-                State.CASE_ISSUED,
-                State.CASE_PROGRESSION,
-                State.JUDICIAL_REFERRAL,
-                State.HEARING_READINESS,
-                State.PREPARE_FOR_HEARING_CONDUCT_HEARING,
-                State.DECISION_OUTCOME
-            )
+            .forStates(EventStates.makeOrder())
             .name("Make an order")
             .showCondition(ShowConditions.featureFlagsEnabled(FeatureFlag.MAKE_ORDER))
             .grant(Permission.CRUD,
@@ -120,6 +119,9 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
 
     private ExternalStartResponse<OrderStart> start(ExternalStartRequest start) {
         requireMakeOrder(featureToggleService);
+        if (!userRoleService.isJudge()) {
+            throw ExternalRejection.because(NOT_PERMITTED);
+        }
         long caseReference = start.caseReference();
         String judge = IdamUserIds.normalise(start.user().id());
         PcsCaseEntity pcsCase = findCase(caseReference);
@@ -153,7 +155,7 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
         return ExternalStartResponse.started(new OrderStart(workingOrder, orderCaseContext.of(pcsCase),
             hearing == null ? null : started.getFirst(), started.subList(others, started.size()),
             task == null ? null : task.getId(),
-            OrderStart.judge(securityContextService.getCurrentUserDetails().getName()),
+            judicialProfiles.orderJudgeName(judge).orElse(OrderStart.JUDGE_PLACEHOLDER),
             OrderStart.bankHolidays(bankHolidays)));
     }
 
