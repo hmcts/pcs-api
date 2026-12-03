@@ -226,7 +226,7 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
             .orderType(change.orderType())
             .formData(change.formData())
             .docweaveSnapshot(change.docweaveSnapshot());
-        // The judge's message for court staff goes on the Messages tab with the order it is sent with.
+        // The judge's message for court staff goes in the order's thread on the Messages tab.
         if (request.action() == SUBMIT_FOR_REVIEW) {
             staffMessage(change.formData()).ifPresent(message -> changed.messageEntry(
                 messageService.recordOrderMessage(order, judge, orderTasks.currentUserName("Judge"), message)));

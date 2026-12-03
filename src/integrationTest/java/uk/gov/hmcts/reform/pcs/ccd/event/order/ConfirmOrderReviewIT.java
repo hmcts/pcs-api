@@ -414,15 +414,15 @@ class ConfirmOrderReviewIT extends OrderEventIT {
     }
 
     @Test
-    @DisplayName("keeps each query, and each message the judge sends court staff with the order, on the Messages tab "
-        + "as closed messages that came with the order, and keeps the judge's message on the order to send again")
-    void keepsEachQueryAndJudgesMessageAsClosedMessages() {
+    @DisplayName("keeps each message the judge sends court staff with the order, and each query court staff return it "
+        + "with, in one closed thread for the order on the Messages tab, and keeps the judge's message to send again")
+    void keepsTheOrdersMessagesInOneThread() {
         asJudge.submitExpectingSuccess(startDraft("the judge's order"));
         Order draft = asJudge.start().order();
         asJudge.submitExpectingSuccess(withStaffMessage(draft, "  Serve this by post.\n"));
         // Court staff read it from the order's review task, so it is closed and asks nothing of them.
         assertThat(events.view(caseReference, caseworker).getMessagesMarkdown())
-            .contains("There are no open messages", "Message with the order written ", "Serve this by post.");
+            .contains("There are no open messages", "Review of the order written ", "Serve this by post.");
         assertThat(events.start(caseReference, sendReplyMessage.name()).as(caseworker).startExpectingSuccess()
             .caseData().getMessageReplyList().getListItems()).isEmpty();
         verify(camundaService, never()).createTask(eq(caseReference), eq(TaskType.REVIEW_MESSAGE_STAFF), any(),
@@ -440,17 +440,17 @@ class ConfirmOrderReviewIT extends OrderEventIT {
 
         // The judge's own message is not a query they are asked to answer.
         assertThat(asAuthor.start().order().queryFromCaseworker()).isEqualTo("Which defendant?");
-        assertThat(closedMessages())
-            .extracting(row -> row.get("sender_side"), row -> row.get("body"), row -> row.get("closure_note"))
-            .containsExactly(
-                tuple("JUDGE", "Serve this by post.", "Sent with the order, which went to court staff to review"),
-                tuple("COURT_STAFF", QUERY, "Sent with the order, which went back to its judge"),
-                tuple("JUDGE", "Paragraph 2 means the first defendant.",
-                    "Sent with the order, which went to court staff to review"),
-                tuple("COURT_STAFF", "Which defendant?", "Sent with the order, which went back to its judge"));
+        List<Map<String, Object>> thread = closedMessages();
+        assertThat(thread).extracting(row -> row.get("sender_side"), row -> row.get("body")).containsExactly(
+            tuple("JUDGE", "Serve this by post."),
+            tuple("COURT_STAFF", QUERY),
+            tuple("JUDGE", "Paragraph 2 means the first defendant."),
+            tuple("COURT_STAFF", "Which defendant?"));
+        assertThat(thread).extracting(row -> row.get("id"), row -> row.get("closure_note")).containsOnly(
+            tuple(thread.getFirst().get("id"), "Sent with the order, which went back to its judge"));
         assertThat(events.view(caseReference, caseworker).getMessagesMarkdown())
-            .contains("There are no open messages", "Query on the order written ", QUERY,
-                "Message with the order written ", "Paragraph 2 means the first defendant.");
+            .contains("There are no open messages", "Review of the order written ", QUERY,
+                "Paragraph 2 means the first defendant.");
     }
 
     @Test
@@ -483,9 +483,33 @@ class ConfirmOrderReviewIT extends OrderEventIT {
             draft.id())).hasSize(1);
     }
 
-    /** The case's closed messages, each with its one entry, oldest first. */
+    @Test
+    @DisplayName("notes on the order's thread that court staff issued the order, and starts none for an order no one "
+        + "wrote about")
+    void notesTheIssuedOrderOnItsThread() {
+        Order unwritten = judgeSubmitsOrder("the judge's order");
+        asCaseworker.submitExpectingSuccess(issue(unwritten));
+        assertThat(closedMessages()).isEmpty();
+
+        asJudge.submitExpectingSuccess(startDraft("the judge's next order"));
+        Order draft = asJudge.start().order();
+        asJudge.submitExpectingSuccess(withStaffMessage(draft, "Serve this by post."));
+        choose(draft.id());
+        asCaseworker.submitExpectingSuccess(issue(asCaseworker.start().order()));
+
+        assertThat(closedMessages()).extracting(row -> row.get("body"), row -> row.get("closure_note"))
+            .containsExactly(tuple("Serve this by post.", "The order was issued"));
+    }
+
+    private static ConfirmOrderReviewRequest issue(Order order) {
+        return new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), "staff-review", null, new Issue(
+            new IssuedOrder(OrderType.OUTRIGHT_POSSESSION, Map.of(), WORDING, "wording"), List.of(), HIGH_COURT, true,
+            List.of(), true, OTHER));
+    }
+
+    /** Each entry in the case's closed messages, with its thread, oldest first. */
     private List<Map<String, Object>> closedMessages() {
-        return jdbcTemplate.queryForList("SELECT entry.sender_side, entry.body, message.closure_note "
+        return jdbcTemplate.queryForList("SELECT message.id, entry.sender_side, entry.body, message.closure_note "
             + "FROM case_message message JOIN case_message_entry entry ON entry.message_id = message.id "
             + "JOIN pcs_case pc ON pc.id = message.case_id "
             + "WHERE pc.case_reference = ? AND message.closed_at IS NOT NULL ORDER BY entry.created_at", caseReference);
@@ -510,7 +534,7 @@ class ConfirmOrderReviewIT extends OrderEventIT {
             + "JOIN case_message_entry entry ON entry.message_id = message.id "
             + "JOIN pcs_case pc ON pc.id = message.case_id WHERE pc.case_reference = ?", caseReference))
             .extracting(row -> row.get("subject"), row -> row.get("body"))
-            .containsExactly(tuple("Query on the order written 1 Mar 2026", query));
+            .containsExactly(tuple("Review of the order written 1 Mar 2026", query));
         verify(camundaService).createTask(eq(caseReference), eq(TaskType.REVIEW_ORDER_QUERY),
             argThat(description -> description.contains("Change the order")
                 && description.contains("ext:makeOrder?expected_sub=${[EXPECTED_SUB]}&amp;orderId=" + order.id())

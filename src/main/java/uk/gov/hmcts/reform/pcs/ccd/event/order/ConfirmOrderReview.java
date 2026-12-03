@@ -191,6 +191,9 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
                 .formData(issue.order().formData())
                 .docweaveSnapshot(issue.order().docweaveSnapshot())
                 .orderHtml(issue.order().html()));
+        // After the order is saved, as finding its thread flushes what changed.
+        messageService.orderIssued(order, IdamUserIds.normalise(caseworker.getUid()),
+            orderTasks.currentUserName("Court staff"));
         schedulerClient.scheduleIfNotExists(ORDER_DOCUMENT_TASK_DESCRIPTOR
             .instance(order.getId().toString())
             .data(new OrderDocumentTaskData(order.getId(), order.getPcsCase().getCaseReference(),
