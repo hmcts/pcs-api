@@ -1,9 +1,9 @@
 export const nameAndAddressForEviction = {
   EnforceTheOrderCaption: `Gorfodi'r gorchymyn`,
   mainHeader: `Yr enw a'r cyfeiriad ar gyfer y troi allan`,
-  nameAndAddressCaption:  `Gwiriwch yr enw a'r cyfeiriad ar gyfer y troi allan`,
-  defendantsTableHeader: `Diffynyddion`,
-  addressTableHeader: `Cyfeiriad`,
+  nameAndAddressSubHeader:  `Gwiriwch yr enw a'r cyfeiriad ar gyfer y troi allan`,
+  defendantsSubHeader: `Diffynyddion`,
+  addressSubHeader: `Cyfeiriad`,
   nameAndAddressPageForEvictionQuestion: `A yw'r enw a'r cyfeiriad hwn yn gywir ar gyfer y troi allan?`,
   youCanChooseTheDefendantsHintText: `Gallwch ddewis y diffynyddion rydych eisiau eu troi allan ar y dudalen nesaf`,
   yesRadioOption: `Ydy`,

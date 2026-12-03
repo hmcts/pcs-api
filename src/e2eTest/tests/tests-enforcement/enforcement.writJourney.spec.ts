@@ -5,6 +5,8 @@ import { initializeEnforcementExecutor, performAction, performValidation } from 
 import { confirmYourPayment, enterPaymentDetails, serviceRequest } from '@data/page-data';
 import {
   youCannotApplyForWrit,
+  yourHCEO,
+  theNICEWillChoose,
   checkYourAnswers
 } from '@data/page-data/page-data-enforcement';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
@@ -13,6 +15,7 @@ import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import {
+  cannotApplyForWritInfo,
   changeNameAddress,
   confirmHCEOfficer,
   defendantInBreathingSpace,
@@ -95,8 +98,10 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       ],
     },
     async () => {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-      await performAction('clickButton', caseSummary.go);
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enforceTheOrderEvent,
+        nextPage: enforcementApplication.mainHeader
+      });
       await performValidation('mainHeader', enforcementApplication.mainHeader);
       await performAction('errorValidationYourApplicationPage', enforcementApplication.errorValidation);
       await performAction('validateWritOrWarrantFeeAmount', {
@@ -120,7 +125,8 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
         question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
         option: nameAndAddressForEviction.yesRadioOption,
         defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-        nextPage: defendantInBreathingSpace.mainHeader
+        nextPage: defendantInBreathingSpace.mainHeader,
+        journey: enforcementApplication.writOfPossessionRadioOption
       });
       await performAction('errorValidationIsDefendantInBreathingSpacePage', defendantInBreathingSpace.errorValidation);
       await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
@@ -164,7 +170,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       });
     });
 
-  test('Writ - As a Claimant I complete "Writ of Possession Application" with Fee Validation, Without HCEO, Welsh Language and Legal Representative Statement of Truth @enforcement',
+  test('Writ - As a Claimant I complete "Writ of Possession Application" with Fee Validation, Without HCEO, Welsh Language and Legal Representative Statement of Truth',
     {
       tag: ['@enforcement', '@regression'],
       annotation: [
@@ -196,7 +202,8 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
       option: nameAndAddressForEviction.yesRadioOption,
       defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-      nextPage: defendantInBreathingSpace.mainHeader
+      nextPage: defendantInBreathingSpace.mainHeader,
+      journey: enforcementApplication.writOfPossessionRadioOption
     });
     await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
     await performAction('missedPayments', {option: missedPayments.noRadioOption, nextPage: confirmHCEOfficer.mainHeader});
@@ -317,7 +324,8 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
       option: nameAndAddressForEviction.yesRadioOption,
       defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-      nextPage: defendantInBreathingSpace.mainHeader
+      nextPage: defendantInBreathingSpace.mainHeader,       
+      journey: enforcementApplication.writOfPossessionRadioOption
     });
     await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
     await performAction('missedPayments', {option: missedPayments.noRadioOption, nextPage: confirmHCEOfficer.mainHeader});
@@ -377,7 +385,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
     await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
   });
 
-  test('Writ - As a Claimant I receive an error message when the claim is not transferred to the High Court for a "Writ of Possession Application" @enforcement',
+  test('Writ - As a Claimant I receive an error message when the claim is not transferred to the High Court for a "Writ of Possession Application"',
     {
       tag: ['@enforcement'],
       annotation: [
@@ -395,15 +403,10 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       question1: enforcementApplication.claimTransferredToHighCourtQuestionHidden,
       question2: enforcementApplication.genAppSuccessfulQuestionHidden,
       option1: enforcementApplication.noRadioOptionHidden,
-      nextPage: youCannotApplyForWrit.mainHeader
+      nextPage: cannotApplyForWritInfo.mainHeader
     });
-    await performAction('confirmClaimTransferredToHighCourt', {
-      question: enforcementApplication.claimTransferredToHighCourtQuestionHidden,
-      option: enforcementApplication.noRadioOptionHidden,
-      nextPage: youCannotApplyForWrit.mainHeader
-    });
-    await performAction('clickButton', youCannotApplyForWrit.continueButton);
-    await performValidation('errorMessage', { header: youCannotApplyForWrit.errorMessageHeader, message: youCannotApplyForWrit.errMessage });
+    await performAction('clickButton', cannotApplyForWritInfo.continueButton);
+    await performValidation('errorMessage', { header: cannotApplyForWritInfo.errorMessageHeader, message: cannotApplyForWritInfo.errMessage });
   });
 
   test('Writ - As a Claimant I apply for a "Writ of Possession" through the General Application journey', {
@@ -414,8 +417,10 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       ],
     },
     async () => {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-      await performAction('clickButton', caseSummary.go);
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enforceTheOrderEvent,
+        nextPage: enforcementApplication.mainHeader
+      });
       await performValidation('mainHeader', enforcementApplication.mainHeader);
       await performAction('selectApplicationType', {
         question: enforcementApplication.typeOfApplicationQuestion,
@@ -429,7 +434,8 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
         question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
         option: nameAndAddressForEviction.noRadioOption,
         defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-        nextPage: changeNameAddress.mainHeader
+        nextPage: changeNameAddress.mainHeader,
+        journey: enforcementApplication.writOfPossessionRadioOption
       });
       await performAction('youNeedPermissionFromAJudge', {
         continueButton: changeNameAddress.continueButton,

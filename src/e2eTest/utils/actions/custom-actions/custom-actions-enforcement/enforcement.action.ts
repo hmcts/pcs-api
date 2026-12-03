@@ -106,8 +106,10 @@ export class EnforcementAction implements IAction{
   }
 
   private async deleteDraftApplication(): Promise<void> {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.deleteDraftApplicationEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.deleteDraftApplicationEvent,
+      nextPage: deleteThisDraftApplication.mainHeader
+    });
     await performValidation('mainHeader', deleteThisDraftApplication.mainHeader);
     await performAction('clickButton', deleteThisDraftApplication.continueButton);
     await performValidation('errorMessage', {
@@ -122,8 +124,10 @@ export class EnforcementAction implements IAction{
     await performValidation('mainHeader', reviewSupport.casePartiesHeader);
     await performAction('clickTab', home.caseSummary);
     await performValidation('mainHeader', caseSummary.mainHeader);
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.deleteDraftApplicationEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.deleteDraftApplicationEvent,
+      nextPage: deleteThisDraftApplication.mainHeader
+    });
     await performValidation('mainHeader', deleteThisDraftApplication.mainHeader);
     await performAction('clickRadioButton', {
       question: deleteThisDraftApplication.deleteDraftApplicationQuestion,
@@ -136,8 +140,9 @@ export class EnforcementAction implements IAction{
   }
 
   private async resumeDraftApplication(page: Page): Promise<void> {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.resumeDraftApplicationEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.resumeDraftApplicationEvent
+    });
     await expect(page.getByText('Resume draft application', { exact: true })).toBeVisible();
     await performValidation('mainHeader', enforcementApplication.mainHeader);
   }
@@ -172,13 +177,15 @@ export class EnforcementAction implements IAction{
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
     await performAction('clickRadioButton', { question: applicationType.question, option: applicationType.option });
-    if (applicationType.option === enforcementApplication.writOfPossessionRadioOption && applicationType.option1 !== enforcementApplication.noRadioOptionHidden) {
+    if (applicationType.option === 'Writ of possession' && applicationType.option1 !== 'No') {
       await this.checkClaimTransferredToHighCourt(applicationType.question1 as string, applicationType.question2 as string);
       await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
-    } else if (applicationType.option === enforcementApplication.warrantOfPossessionRadioOption || applicationType.option === enforcementApplication.warrantOfRestitutionRadioOptionDynamic) {
+    } else if (applicationType.option === 'Warrant of possession' || applicationType.option === 'Warrant of restitution') {
+      await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
+    } else if(applicationType.option === 'Writ of possession' && applicationType.option1 === 'No') {
+      await performAction('clickRadioButton', { question: applicationType.question1, option: enforcementApplication.noRadioOptionHidden });
       await performAction('reTryOnCallBackError', enforcementApplication.continueButton, applicationType.nextPage as string);
     }
-
   }
 
   private async isDefendantInBreathingSpace(breathingSpaceData: actionRecord) {
@@ -246,26 +253,22 @@ export class EnforcementAction implements IAction{
       );
     } else {
       originalDefendantDetails.push(
-        `null null`
+        `Person unknown`
       );
     }
 
     if (defendantsDetails.additionalDefendants === 'YES') {
-
       for (const defendant of payLoad.additionalDefendants) {
         if (defendant.value.nameKnown === 'YES') {
           originalDefendantDetails.push(`${defendant.value.firstName} ${defendant.value.lastName}`);
         } else {
           originalDefendantDetails.push(
-            `null null`
+            `Person unknown`
           );
         };
       };
     }
-    defendantDetails = [...new Set(originalDefendantDetails.filter(n => n.trim().toLowerCase() !== "null null")),
-    ...originalDefendantDetails.filter(n => n.trim().toLowerCase() === "null null")
-    ];
-
+    defendantDetails = [...new Set(originalDefendantDetails)];
   }
 
   private async selectHaveHiredHCEO(haveYouHired: actionRecord, page: Page) {
@@ -288,16 +291,38 @@ export class EnforcementAction implements IAction{
     await this.addFieldsToMap(nameAndAddress);
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', { elementType: 'paragraph', text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}` });
-    if (nameAndAddress.defendant1NameKnown === 'YES' && defendantDetails.length) {
-      // HDPI-9502, Defendant name and address are not showing up on Welsh page
-      // await performValidation('formLabelValue', nameAndAddressForEviction.defendantsTableHeader, defendantDetails.join(' '));
-    }
-
-    defendantDetails = defendantDetails.map(fullName =>
-      fullName?.trim().toLowerCase() === 'null null' ? 'Name not known' : fullName
-    );
     // HDPI-9502, Defendant name and address are not showing up on Welsh page
-    // await performValidation('formLabelValue', nameAndAddressForEviction.addressTableHeader, `${addressInfo.buildingStreet} ${addressInfo.addressLine2} ${addressInfo.townCity} ${addressInfo.engOrWalPostcode}`);
+    if (nameAndAddress.defendant1NameKnown === 'YES' && defendantDetails.length) {
+      const defendantField = page.locator(
+        nameAndAddress.journey === enforcementApplication.writOfPossessionRadioOption
+          ? '#nameAndAddressForEvictionWrit-defendants-value'
+          : '#nameAndAddressForEviction-defendants-value'
+      );
+      const unknownDefendantField = page.locator(
+        nameAndAddress.journey === enforcementApplication.writOfPossessionRadioOption
+          ? '#nameAndAddressForEvictionWrit-defendants-unknown'
+          : '#nameAndAddressForEviction-defendants-unknown'
+      );
+      for (const defendant of defendantDetails) {
+        if (defendant.trim() === 'Person unknown') {
+          await expect(unknownDefendantField).toContainText('Person(s) unknown');
+        } else {
+          await expect(defendantField).toContainText(defendant);
+        }
+      }
+    }
+    defendantDetails = defendantDetails.map(fullName =>
+      fullName?.trim() === 'Person unknown' ? 'Name not known' : fullName
+    );
+    const addressField = page.locator(
+      nameAndAddress.journey === enforcementApplication.writOfPossessionRadioOption
+        ? '#nameAndAddressForEvictionWrit-address-value'
+        : '#nameAndAddressForEviction-address-value'
+    );
+    await expect(addressField).toContainText(addressInfo.buildingStreet);
+    await expect(addressField).toContainText(addressInfo.addressLine2);
+    await expect(addressField).toContainText(addressInfo.townCity);
+    await expect(addressField).toContainText(addressInfo.engOrWalPostcode);
     await performAction('clickRadioButton', { question: nameAndAddress.question, option: nameAndAddress.option });
     await performAction('reTryOnCallBackError', nameAndAddressForEviction.continueButton, nameAndAddress.nextPage as string);
   }
@@ -721,7 +746,6 @@ export class EnforcementAction implements IAction{
       }
     if (validationArr.buttonRemove) {
       await performAction('removeFile');
-      await page.waitForTimeout(6000);
     }
   }
 
