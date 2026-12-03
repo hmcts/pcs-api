@@ -235,6 +235,37 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("saves that the defendants list is confirmed, and reopened when a defendant is added")
+    void savesTheConfirmedListOfDefendants() {
+        CitizenPossessionClaim confirmed = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        confirmed.setDefendants(List.of(namedDefendant("1", "Sam"), namedDefendant("2", "Alex")));
+        confirmed.setAdditionalDefendants(VerticalYesNo.YES);
+        confirmed.setDefendantsConfirmed(VerticalYesNo.YES);
+        confirmed.setConfirmedSections(Set.of(CitizenClaimSection.DEFENDANT));
+
+        assertThat(saveDraft(confirmed).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim reread = startedClaim();
+        assertThat(reread.getDefendants()).hasSize(2);
+        assertThat(reread.getAdditionalDefendants()).isEqualTo(VerticalYesNo.YES);
+        assertThat(reread.getDefendantsConfirmed()).isEqualTo(VerticalYesNo.YES);
+        assertThat(reread.getConfirmedSections()).containsExactly(CitizenClaimSection.DEFENDANT);
+        assertThat(storedDraftJson()).contains("\"confirmedSections\":[\"defendant-cya\"]");
+
+        reread.setDefendants(List.of(namedDefendant("1", "Sam"), namedDefendant("2", "Alex"),
+                                     namedDefendant("3", "Jo")));
+        reread.setDefendantsConfirmed(VerticalYesNo.NO);
+        reread.setConfirmedSections(Set.of());
+        assertThat(saveDraft(reread).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim reopened = startedClaim();
+        assertThat(reopened.getDefendants()).hasSize(3);
+        assertThat(reopened.getAdditionalDefendants()).isEqualTo(VerticalYesNo.YES);
+        assertThat(reopened.getDefendantsConfirmed()).isEqualTo(VerticalYesNo.NO);
+        assertThat(reopened.getConfirmedSections()).isEmpty();
+    }
+
+    @Test
     @DisplayName("refuses a save from a page shown before another save, and keeps the answers of the first")
     void refusesASaveFromAStaleVersion() {
         Long shownVersion = startedClaim().getDraftVersion();
@@ -308,6 +339,14 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
                           .build())
             .draftVersion(draftVersion)
             .build();
+    }
+
+    private static ListValue<CitizenClaimDefendant> namedDefendant(String id, String firstName) {
+        return ListValue.<CitizenClaimDefendant>builder().id(id).value(
+            CitizenClaimDefendant.builder()
+                .nameKnown(VerticalYesNo.YES).firstName(firstName).lastName("Smith")
+                .addressKnown(VerticalYesNo.YES).addressSameAsProperty(VerticalYesNo.YES)
+                .build()).build();
     }
 
     private AboutToStartOrSubmitResponse<PCSCase, State> saveDraft(CitizenPossessionClaim claim) {
