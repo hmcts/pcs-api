@@ -38,24 +38,6 @@
                 {{judicialNote.createdOn | date("d MMM yyyy, h:mm:ss a")}}
               </dd>
             </div>
-            {% if judicialNote.amendedBy is not null %}
-            <div class="govuk-summary-list__row">
-              <dt class="govuk-summary-list__key govuk-!-font-size-16">
-                Last amended by
-              </dt>
-              <dd class="govuk-summary-list__value govuk-!-font-size-16">
-                {{judicialNote.amendedBy}}
-              </dd>
-            </div>
-            <div class="govuk-summary-list__row">
-              <dt class="govuk-summary-list__key govuk-!-font-size-16">
-                Last amended on
-              </dt>
-              <dd class="govuk-summary-list__value govuk-!-font-size-16">
-                {{judicialNote.amendedOn | date("d MMM yyyy, h:mm:ss a")}}
-              </dd>
-            </div>
-            {% endif %}
           </dl>
         </div>
       </div>

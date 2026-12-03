@@ -141,12 +141,8 @@ class HearingRecords {
             return null;
         }
         if (recorded != null) {
-            // The note stays its creator's; a judge who changes its text is recorded as amending it.
-            if (!note.equals(recorded.getNote())) {
-                recorded.setNote(note);
-                recorded.setAmendedBy(judge);
-                recorded.setAmendedOn(now);
-            }
+            // The note stays its creator's, whoever saves the hearing.
+            recorded.setNote(note);
             return recorded;
         }
         JudicialNoteEntity created = JudicialNoteEntity.builder().note(note).createdOn(now).build();
