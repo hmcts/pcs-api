@@ -184,6 +184,18 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("saves whether anyone else is claiming with the claimant, which the next start reads")
+    void savesWhetherThereAreOtherClaimants() {
+        CitizenPossessionClaim otherClaimants = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        otherClaimants.getClaimant().setMultipleClaimants(VerticalYesNo.NO);
+
+        assertThat(saveDraft(otherClaimants).getErrors()).isNullOrEmpty();
+
+        assertThat(startedClaim().getClaimant().getMultipleClaimants()).isEqualTo(VerticalYesNo.NO);
+        assertThat(storedDraftJson()).contains("\"multipleClaimants\":\"NO\"");
+    }
+
+    @Test
     @DisplayName("refuses a save from a page shown before another save, and keeps the answers of the first")
     void refusesASaveFromAStaleVersion() {
         Long shownVersion = startedClaim().getDraftVersion();
