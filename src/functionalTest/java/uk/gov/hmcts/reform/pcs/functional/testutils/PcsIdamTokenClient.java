@@ -1,8 +1,10 @@
 package uk.gov.hmcts.reform.pcs.functional.testutils;
 
-import net.serenitybdd.rest.SerenityRest;
+import io.restassured.RestAssured;
+import io.restassured.response.Response;
 import uk.gov.hmcts.reform.pcs.functional.config.TestConstants;
 
+import java.util.EnumMap;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,13 +27,24 @@ public class PcsIdamTokenClient {
     private static final String CLIENT_SECRET =
         TestConstants.SIMULATOR_AUTH ? "simulator" : getEnv("PCS_API_IDAM_SECRET");
 
+    private static final Map<UserType, String> IDAM_TOKENS = new EnumMap<>(UserType.class);
+
     public enum UserType {
         systemUser,
         citizenUser,
         solicitorUser
     }
 
-    public static String generateToken(UserType user) {
+    public static synchronized String getIdamToken(UserType user) {
+        String token = IDAM_TOKENS.get(user);
+        if (token == null) {
+            token = generateToken(user);
+            IDAM_TOKENS.put(user, token);
+        }
+        return token;
+    }
+
+    private static String generateToken(UserType user) {
 
         String username = switch (user) {
             case systemUser -> IDAM_SYSTEM_USERNAME;
@@ -53,23 +66,24 @@ public class PcsIdamTokenClient {
             "grant_type", GRANT_TYPE
         );
 
-        SerenityRest
+        Response response = RestAssured
             .given()
             .baseUri(BASE_URL)
             .contentType(APPLICATION_FORM_URLENCODED_VALUE)
             .formParams(formData)
             .post(ENDPOINT);
 
-        if (SerenityRest.lastResponse().statusCode() != 200) {
+        if (response.statusCode() != 200) {
             throw new RuntimeException(String.format(
-                "Failed to generate IDAM token. Status code: %d%nResponse: %s",
-                SerenityRest.lastResponse().statusCode(),
-                SerenityRest.lastResponse().prettyPrint()
+                "Failed to generate IDAM token for %s. Status code: %d%nResponse: %s",
+                user,
+                response.statusCode(),
+                response.prettyPrint()
             ));
         }
 
-        assertThat(SerenityRest.lastResponse().getStatusCode()).isEqualTo(200);
+        assertThat(response.getStatusCode()).isEqualTo(200);
 
-        return SerenityRest.lastResponse().jsonPath().getString("access_token");
+        return response.jsonPath().getString("access_token");
     }
 }

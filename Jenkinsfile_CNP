@@ -1,6 +1,6 @@
 #!groovy
 
-@Library("Infrastructure@2.14.0")
+@Library("Infrastructure@2.16.0")
 
 import uk.gov.hmcts.contino.AppPipelineConfig
 import uk.gov.hmcts.contino.AppPipelineDsl
@@ -57,6 +57,7 @@ def shutterService = false
 
 withPipeline(type, product, component) {
   def githubApi = new GithubAPI(this)
+  enableParallelTestTrack()
   env.IDAM_S2S_AUTH_URL = "http://rpe-service-auth-provider-aat.service.core-compute-aat.internal"
   env.IDAM_API_URL = "https://idam-api.aat.platform.hmcts.net"
   env.PACT_BROKER_URL = "https://pact-broker.platform.hmcts.net"
@@ -76,9 +77,6 @@ withPipeline(type, product, component) {
   }
 
   onPR() {
-    // On PRs these run in GitHub Actions instead. Master still runs them here.
-    env.INTEGRATION_TESTS_ENABLED = "false"
-
     // Skipping PACT publish on PRs due to Pact Broker 500 error on payment_accounts
     // enablePactAs([
     //   AppPipelineDsl.PactRoles.CONSUMER
@@ -98,9 +96,15 @@ withPipeline(type, product, component) {
       env.IDAM_API_URL = "https://idam-${previewHost}"
       env.IDAM_S2S_AUTH_URL = "https://s2s-${previewHost}"
       env.DATA_STORE_URL_BASE = "https://ccd-data-store-api-${previewHost}"
-      // The Playwright suite signs in through the real IDAM login and creates users in AAT IDAM, neither of
-      // which the simulator supports, so the library's e2eTest task is skipped for these previews.
-      env.SKIP_LIBRARY_E2E = "true"
+      // The Playwright suite runs against the pod only when a PR asks for it with an enable_e2e_* label; its setup
+      // reads these in preference to its AAT defaults.
+      env.IDAM_WEB_URL = "https://idam-${previewHost}"
+      env.IDAM_TESTING_SUPPORT_URL = "https://idam-${previewHost}"
+      env.S2S_URL = "https://s2s-${previewHost}/testing-support/lease"
+      env.CDAM_URL = "https://ccd-case-document-am-api-${previewHost}"
+      if (githubApi.getLabelsbyPattern(env.BRANCH_NAME, "enable_e2e_").size() == 0) {
+        env.SKIP_LIBRARY_E2E = "true"
+      }
     }
     // pr-values:ccd-am is a standalone alternative to pr-values:ccd (brings its own full CCD stack
     // plus RAS/ORM) — apply only one of the two labels to a PR, never both.

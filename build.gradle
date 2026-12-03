@@ -333,10 +333,6 @@ def getCheckedOutGitCommitHash() {
   }.standardOutput.asText.map { it.trim() }.get()
 }
 
-// integration and cftlibTest run in GitHub Actions on CI (see .github/workflows/integration-tests.yml).
-// Unset means they stay wired into check, so a local ./gradlew check still runs everything.
-def integrationTestsEnabled = System.getenv('INTEGRATION_TESTS_ENABLED') != 'false'
-
 jacoco {
   toolVersion = '0.8.16'
 }
@@ -353,14 +349,11 @@ jacocoTestReport {
 }
 
 tasks.named('sonarqube') {
-  // PR checks skip integration, but Sonar needs its coverage before generating the report.
   dependsOn integration, jacocoTestReport
 }
 
-if (integrationTestsEnabled) {
-  tasks.named('check') {
-    dependsOn integration
-  }
+tasks.named('check') {
+  dependsOn integration
 }
 
 sonarqube {
@@ -384,6 +377,7 @@ sonarqube {
       // Covered by MakeOrderIT, which runs in the integration suite rather than before this scan.
       "**/uk/gov/hmcts/reform/pcs/ccd/event/order/**/*.java"
     property "sonar.cpd.exclusions", "**/uk/gov/hmcts/reform/pcs/ccd/entity/enforcetheorder/WarrantEntity.java," +
+      "**/uk/gov/hmcts/reform/pcs/ccd/domain/enforcetheorder/warrant/WarrantDetails," +
       "**/uk/gov/hmcts/reform/pcs/ccd/domain/enforcetheorder/warrant/StatementOfTruthDetails.java," +
       "**/uk/gov/hmcts/reform/pcs/ccd/domain/genapp/*.java," +
       "**/uk/gov/hmcts/reform/pcs/ccd/domain/documentamend/DocumentAmendDetails.java," +
@@ -768,6 +762,9 @@ cftlibTest {
   // Use wiremock spun up by tests (9400) for email and bulk print, so it is isolated and can be queried easily
   environment 'NOTIFY_URL', 'http://localhost:9400'
   environment 'SEND_LETTER_URL', 'http://localhost:9400'
+  // ...and for Docmosis, which converts office documents for bulk print
+  environment 'DOCMOSIS_CONVERT_ENDPOINT', 'http://localhost:9400/rs/convert'
+  environment 'DOCMOSIS_ACCESS_KEY', 'cftlib-docmosis-key'
 
   // Also use wiremock spun up by tests (9400) for doc generation so we can more easily stub dynamic PDF placeholders
   environment 'DOCMOSIS_RENDER_ENDPOINT', 'http://localhost:9400/api/render'
@@ -778,6 +775,8 @@ cftlibTest {
 
   // Override feature flags for tests
   systemProperty 'feature.bulk-print-enabled', 'true'
+  // ...and on the print-ready letter, which bulk print 2 switches on
+  systemProperty 'feature.bulk-print-2-enabled', 'true'
   // Covering letters in defence/gen-app packs are gated on release 1.4
   systemProperty 'feature.release-1.4-enabled', 'true'
 
@@ -797,10 +796,7 @@ tasks.register('e2eTest') {
 }
 
 
-// Ensure a local check covers Cftlib dev & test. See integrationTestsEnabled above.
-if (integrationTestsEnabled) {
-  check.dependsOn cftlibTest
-}
+check.dependsOn cftlibTest
 
 // Add wiremock docker compose dependency
 // The preview pod runs cftlib inside a container that has no docker, with its dependencies as sibling containers
