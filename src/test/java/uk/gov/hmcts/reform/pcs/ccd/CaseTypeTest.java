@@ -139,7 +139,7 @@ class CaseTypeTest {
         final TabBuilder<PCSCase, AccessProfile> ordersTabBuilder = TabBuilder.builder(PCSCase.class, utils);
         when(builder.tab("orders", "Orders")).thenReturn(ordersTabBuilder);
         final TabBuilder<PCSCase, AccessProfile> caseHearingsTabBuilder = TabBuilder.builder(PCSCase.class, utils);
-        when(builder.tab("caseHearings", "Case hearings")).thenReturn(caseHearingsTabBuilder);
+        when(builder.tab("caseHearings", "Hearings")).thenReturn(caseHearingsTabBuilder);
         when(builder.tab("judicialNotes", "Judicial notes")).thenReturn(judicialNotesTabBuilder);
         when(builder.categories(AccessProfile.GA_CLAIMANT_SOLICITOR))
             .thenReturn(CaseCategory.CaseCategoryBuilder.builder(AccessProfile.GA_CLAIMANT_SOLICITOR));
@@ -309,7 +309,7 @@ class CaseTypeTest {
         when(builder.tab("Messages", "Messages")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("notifications", "Notifications")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("orders", "Orders")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
-        when(builder.tab("caseHearings", "Case hearings")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
+        when(builder.tab("caseHearings", "Hearings")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("caseDetails", "Case Details")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("judicialNotes", "Judicial notes")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.categories(AccessProfile.GA_CLAIMANT_SOLICITOR))
