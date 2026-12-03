@@ -122,6 +122,11 @@ export class ActionCMRegistry {
     ['sendOrReplyMessage', new CaseManagementAction()],
     ['sendNewMessage', new CaseManagementAction()],
     ['confirmSentMessage', new CaseManagementAction()],
+    ['verifyOpenMessageDetails', new CaseManagementAction()],
+    ['selectReplyToMessage', new CaseManagementAction()],
+    ['replyToMessageWithDetails', new CaseManagementAction()],
+    ['confirmReplyMessage', new CaseManagementAction()],
+
   ]);
 
   static getAction(actionName: string): IAction {

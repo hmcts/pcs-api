@@ -41,7 +41,7 @@ import {
   checkFullPartyDetails,
   enterBreathingSpace,
   enterBreathingSpacecheckYourAnswers, sendAndReplyMessage,
-  confirmSentMessage, sendNewMessage
+  confirmSentMessage, sendNewMessage, replyToMessage, confirmReplyMessage
 } from '@data/page-data-figma/page-data-caseManagement-figma';
 import { caseInfo } from '../createCaseAPI.action';
 import { CaseManagementCommonUtils } from './caseManagementUtils.action';
@@ -124,9 +124,13 @@ export class CaseManagementAction implements IAction {
       ['submitCheckYourAnswers', () => this.submitCheckYourAnswers()],
       ['clickPreviousAndValidateAnswersRetained', () => this.clickPreviousAndValidateAnswersRetained()],
       ['cancelCheckYourAnswersAndValidate', () => this.cancelCheckYourAnswersAndValidate(fieldName as any)],
-      ['sendOrReplyMessage',()=> this.sendOrReplyMessage(fieldName as actionRecord)],
-      ['sendNewMessage',()=> this.sendNewMessage(fieldName as actionRecord)],
-      ['confirmSentMessage',()=> this.confirmSentMessage()]
+      ['sendOrReplyMessage', ()=> this.sendOrReplyMessage(fieldName as actionRecord)],
+      ['sendNewMessage', ()=> this.sendNewMessage(fieldName as actionRecord)],
+      ['confirmSentMessage',()=> this.confirmSentMessage()],
+      ['verifyOpenMessageDetails', ()=> this.verifyOpenMessageDetails(page, fieldName as actionRecord)],
+      ['selectReplyToMessage', () => this.selectReplyToMessage(fieldName as actionRecord)],
+      ['replyToMessageWithDetails', ()=> this.replyToMessageWithDetails(fieldName as actionRecord)],
+      ['confirmReplyMessage', () => this.confirmReplyMessage()],
     ]);
 
 
@@ -1229,6 +1233,44 @@ private formatDisplayDate(entered: string): string {
     await performAction('signOutAction');
   }
 
+  private async selectReplyToMessage(optionData: actionRecord): Promise<void> {
+    await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid});
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+    });
+    await performAction('select', optionData.dropQn, optionData.dropDownOptions);
+    await performAction('reTryOnCallBackError', replyToMessage.continueButton, optionData.nextPage as string);
+  }
+
+  private async replyToMessageWithDetails(replyMessageData: actionRecord): Promise<void> {
+    await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid});
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+    });
+    await performAction('clickRadioButton', {
+      question: replyMessageData.question1,
+      option: replyMessageData.option1,
+    });
+    await performAction('clickRadioButton', {
+      question: replyMessageData.question2,
+      option: replyMessageData.option2,
+    });
+    await performAction('inputText', replyMessageData.label2, CaseManagementCommonUtils.generateRandomString(replyMessageData.input as number));
+    await performAction('reTryOnCallBackError', replyToMessage.continueButton, replyMessageData.nextPage as string);
+  }
+
+  private async confirmReplyMessage(): Promise<void> {
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+    });
+    await performValidation('mainHeader', confirmReplyMessage.mainHeader);
+    await performValidation('text', { elementType: 'inlineText', text: confirmReplyMessage.replySentParagraph});
+    await performAction('clickButton', confirmReplyMessage.closeAndReturnToCaseOverviewButton);
+  }
 
   private async inputErrorValidation(page: Page, validationArr: actionRecord) {
     if (Array.isArray(validationArr.inputArray)) {
