@@ -7,11 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
@@ -25,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.testcasesupport.TestCaseSupportHelper;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeService;
@@ -42,7 +39,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.CASE_ISSUED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.PENDING_CASE_ISSUED;
 import static uk.gov.hmcts.reform.pcs.ccd.event.TestCaseGeneration.ENFORCEMENT_CASE_GENERATOR;
@@ -56,13 +52,10 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.TestCaseGeneration.NO_NON_PROD_C
  * journey is required and a capture of the json from the draft_case_data BEFORE submit of that event need to be made
  * and replace the existing json within the relevant file.
  */
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles({"integration"})
+@PcsCcdEventTest
 @DisplayName("TestCaseGenerationIT Integration Tests")
 public class TestCaseGenerationIT extends AbstractPostgresContainerIT {
 
-    private static final String SYSTEM_USER_ID_STUB = "system-user-id-token";
     private static final UUID USER_ID = UUID.fromString("123e4567-e89b-12d3-a456-426614174001");
     private static final long CASE_REFERENCE = 1234567890123456L;
     private static final String ORGANISATION_ID = "TEST-123";
@@ -79,24 +72,22 @@ public class TestCaseGenerationIT extends AbstractPostgresContainerIT {
     private EntityManager entityManager;
     @MockitoBean
     private FeeService feeService;
-    @MockitoBean
-    private OAuth2AuthorizedClientManager authorizedClientManager;
-    @MockitoBean
+    @Autowired
     private IdamClient idamClient;
-    @MockitoBean
+    @Autowired
     private OrganisationService organisationService;
     @MockitoSpyBean
     private FeatureToggleService featureToggleService;
 
     @BeforeEach
     void setUp() {
-        idamHelper.setUpAuthenticatedUser(authorizedClientManager, SYSTEM_USER_ID_STUB, USER_ID, idamClient);
+        idamHelper.setUpAuthenticatedUser(USER_ID, idamClient);
         FeeDetails feeDetails = FeeDetails.builder().code("FEE0001").feeAmount(new BigDecimal("123.45")).build();
-        when(feeService.getFee(any(FeeType.class))).thenReturn(feeDetails);
+        doReturn(feeDetails).when(feeService).getFee(any(FeeType.class));
         OrganisationDetailsResponse orgDetails = new OrganisationDetailsResponse();
         orgDetails.setOrganisationIdentifier(ORGANISATION_ID);
         orgDetails.setOrganisationProfileIds(List.of("SOLICITOR_PROFILE"));
-        when(organisationService.getOrganisationDetailsForCurrentUser()).thenReturn(orgDetails);
+        doReturn(orgDetails).when(organisationService).getOrganisationDetailsForCurrentUser();
         givenHmcIntegrationEnabled(true);
     }
 
