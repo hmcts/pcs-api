@@ -1134,13 +1134,13 @@ private formatDisplayDate(entered: string): string {
       option: sendMessageData.option1,
     });
     await performAction('select', sendMessageData.dropQn, sendMessageData.dropDownOptions);
-    await performAction('inputText', sendMessageData.label1, CaseManagementCommonUtils.generateRandomString(sendMessageData.input1 as number));
+    await performAction('inputText', sendMessageData.label1,sendMessageData.input1) ;
     await performAction('clickRadioButton', {
       question: sendMessageData.question2,
       option: sendMessageData.option2,
     });
     await performAction('inputText', sendMessageData.label2, CaseManagementCommonUtils.generateRandomString(sendMessageData.input2 as number));
-   // await performAction('reTryOnCallBackError', sendNewMessage.continueButton, sendMessageData.nextPage as string);
+    await performAction('reTryOnCallBackError', sendNewMessage.continueButton, sendMessageData.nextPage as string);
   }
 
   private async confirmSentMessage(): Promise<void> {
@@ -1171,6 +1171,7 @@ private formatDisplayDate(entered: string): string {
     await expect(messageDetails).toContainText(`From ${from}`);
     await expect(messageDetails).toContainText(`to ${to}`);
     await expect(messageDetails).toContainText(`sent ${sentDateTime}`);
+    await performAction('signOutAction');
   }
 
 

@@ -82,7 +82,7 @@ test.use({ storageState: undefined })
               nextPage:checkYourAnswersSendNewMessage.mainHeader
             });
           });
-         await performAction('clickButton', checkYourAnswersSendNewMessage.saveAndContinueButton);
+          await performAction('clickButton', checkYourAnswersSendNewMessage.saveAndContinueButton);
 
           await test.step(`And the user confirms the message has been sent successfully`, async () => {
             await performAction('confirmSentMessage');
@@ -98,6 +98,32 @@ test.use({ storageState: undefined })
               sentDateTime: currentTime
             });
           });
+          await test.step('Given the user navigates to the Manage Cases application', async () => {
+            await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+          });
+          await test.step('When the user logs in as Judge user', async () => {
+            await performAction('login', user.judicialJudgeUser);
+          });
+          await test.step('Then the user navigates to the case summary page', async () => {
+            await performAction('navigateToSummaryPage');
+          });
+          await test.step(`Then the user verifies the Open Messages is displayed on the Messages tab`, async () => {
+              await performAction('clickTab', home.messagesTab);
+          });
+
+          await test.step(`Given the user selects the "Add a judicial note" event from the event dropdown`, async () => {
+            await performAction('selectAnEvent', {eventType: caseSummary.sendAndReplyMessage});
+            await performValidation('mainHeader', sendAndReplyMessage.mainHeader);
+          });
+          await test.step(`When the Judge user selects send a new message radioOption`, async () => {
+            await performAction('sendOrReplyMessage', {
+              question: sendAndReplyMessage.doYouWantToSendOrReplyQuestion,
+              option: sendAndReplyMessage.replyToMessageRadioOptions,
+              nextPage:sendNewMessage.mainHeader
+            });
+          });
+
     });
     });
+
 
