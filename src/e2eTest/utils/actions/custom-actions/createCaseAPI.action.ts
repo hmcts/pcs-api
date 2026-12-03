@@ -152,21 +152,23 @@ export class CreateCaseAPIAction implements IAction {
     try {
       process.env.ENFORCE_EVENT_TOKEN = (await this.apiRetry(() => enforceCaseApi.get(enforceOrderEventTokenApiData.enforceEventTokenApiEndPoint()))).data.token;
       const enforceCasePayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
-      const enforceResponse = await this.apiRetry(() => enforceCaseApi.post(enforceWarrantApiData.enforceCaseDraftApiEndPoint(), {
+      const requestBody = {
+        event: { id: enforceWarrantApiData.enforceCaseEventName },
+        event_token: process.env.ENFORCE_EVENT_TOKEN,
+        case_reference: process.env.CASE_NUMBER,
+      };
+      
+      const draftResponse = await this.apiRetry(() => enforceCaseApi.post(enforceWarrantApiData.enforceCaseDraftApiEndPoint(), {
         event_data: enforceCasePayloadData,
-        event: { id: enforceWarrantApiData.enforceCaseEventName },
-        event_token: process.env.ENFORCE_EVENT_TOKEN,
-        case_reference: process.env.CASE_NUMBER,
+        ...requestBody
       }));
-      console.log(`\n✅ ENFORCEMENT DRAFT APPLICATION SUCCESSFUL WITH STATUS: ${enforceResponse.status}`);
+      console.log(`\n✅ ENFORCEMENT DRAFT APPLICATION SUCCESSFUL WITH STATUS: ${draftResponse.status}`);
 
-      const enforceSubmission = await this.apiRetry(() => enforceCaseApi.post(enforceWarrantApiData.enforceCaseSubmissionApiEndPoint(), {
+      const submitResponse = await this.apiRetry(() => enforceCaseApi.post(enforceWarrantApiData.enforceCaseSubmissionApiEndPoint(), {
         data: enforceCasePayloadData,
-        event: { id: enforceWarrantApiData.enforceCaseEventName },
-        event_token: process.env.ENFORCE_EVENT_TOKEN,
-        case_reference: process.env.CASE_NUMBER,
+        ...requestBody
       }));
-      console.log(`\n✅ ENFORCEMENT APPLICATION SUBMISSION SUCCESSFUL WITH STATUS: ${enforceSubmission.status}`);
+      console.log(`\n✅ ENFORCEMENT APPLICATION SUBMISSION SUCCESSFUL WITH STATUS: ${submitResponse.status}`);
     } catch (error: any) {
       const status = error?.response?.status;
       const responseBody = error?.response?.data;
