@@ -7,9 +7,7 @@
     "status": 200,
     "headers": { "Content-Type": "application/json" },
     "jsonBody": {
-      "list_of_values": [
-
-      ]
+      "list_of_values": []
     }
   }
 }
