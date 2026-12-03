@@ -13,7 +13,7 @@ import uk.gov.hmcts.ccd.sdk.type.Flags;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.service.LanguageFlagDuplicateValidator;
+import uk.gov.hmcts.reform.pcs.ccd.service.PartyFlagDuplicateValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 
 import java.util.List;
@@ -31,7 +31,7 @@ class ManageFlagsTest extends BaseEventTest {
     @Mock
     private PcsCaseService pcsCaseService;
     @Mock
-    private LanguageFlagDuplicateValidator languageFlagDuplicateValidator;
+    private PartyFlagDuplicateValidator partyFlagDuplicateValidator;
 
     @InjectMocks
     private ManageFlags underTest;
@@ -64,11 +64,11 @@ class ManageFlagsTest extends BaseEventTest {
     }
 
     @Test
-    void shouldReturnLanguageFlagErrorsWithoutSavingFlags() {
+    void shouldReturnDuplicateFlagErrorsWithoutSavingFlags() {
         // Given
         PCSCase pcsCase = PCSCase.builder().build();
-        List<String> duplicateErrors = List.of("More than one language cannot be added");
-        when(languageFlagDuplicateValidator.validatePartyLanguageFlags(pcsCase.getParties()))
+        List<String> duplicateErrors = List.of("More than one of the same flag cannot be added");
+        when(partyFlagDuplicateValidator.validatePartyFlags(pcsCase.getParties()))
             .thenReturn(duplicateErrors);
 
         // When
@@ -80,10 +80,10 @@ class ManageFlagsTest extends BaseEventTest {
     }
 
     @Test
-    void shouldSaveFlagsWhenThereAreNoLanguageFlagErrors() {
+    void shouldSaveFlagsWhenThereAreNoDuplicateFlagErrors() {
         // Given
         PCSCase pcsCase = PCSCase.builder().build();
-        when(languageFlagDuplicateValidator.validatePartyLanguageFlags(pcsCase.getParties()))
+        when(partyFlagDuplicateValidator.validatePartyFlags(pcsCase.getParties()))
             .thenReturn(List.of());
 
         // When
@@ -95,12 +95,12 @@ class ManageFlagsTest extends BaseEventTest {
     }
 
     @Test
-    void shouldShowLanguageFlagErrorsWhenContinuingFromTheFlagsPage() {
+    void shouldShowDuplicateFlagErrorsWhenContinuingFromTheFlagsPage() {
         // Given
         PCSCase pcsCase = PCSCase.builder().build();
         AboutToStartOrSubmitResponse<PCSCase, State> validationResponse =
             AboutToStartOrSubmitResponse.<PCSCase, State>builder().build();
-        when(languageFlagDuplicateValidator.validateFlagsPage(any(), isNull()))
+        when(partyFlagDuplicateValidator.validateFlagsPage(any(), isNull()))
             .thenReturn(validationResponse);
 
         // When
@@ -108,17 +108,17 @@ class ManageFlagsTest extends BaseEventTest {
 
         // Then
         assertThat(response).isSameAs(validationResponse);
-        verify(languageFlagDuplicateValidator).validateFlagsPage(any(), isNull());
+        verify(partyFlagDuplicateValidator).validateFlagsPage(any(), isNull());
         verify(pcsCaseService, never()).patchCaseFlags(TEST_CASE_REFERENCE, pcsCase);
     }
 
     @Test
-    void shouldContinueFromTheFlagsPageWhenThereAreNoLanguageFlagErrors() {
+    void shouldContinueFromTheFlagsPageWhenThereAreNoDuplicateFlagErrors() {
         // Given
         PCSCase pcsCase = PCSCase.builder().build();
         AboutToStartOrSubmitResponse<PCSCase, State> validationResponse =
             AboutToStartOrSubmitResponse.<PCSCase, State>builder().data(pcsCase).build();
-        when(languageFlagDuplicateValidator.validateFlagsPage(any(), isNull()))
+        when(partyFlagDuplicateValidator.validateFlagsPage(any(), isNull()))
             .thenReturn(validationResponse);
 
         // When
@@ -126,7 +126,7 @@ class ManageFlagsTest extends BaseEventTest {
 
         // Then
         assertThat(response).isSameAs(validationResponse);
-        verify(languageFlagDuplicateValidator).validateFlagsPage(any(), isNull());
+        verify(partyFlagDuplicateValidator).validateFlagsPage(any(), isNull());
     }
 
     @Test

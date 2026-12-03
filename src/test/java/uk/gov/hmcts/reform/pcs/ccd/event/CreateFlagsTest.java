@@ -15,7 +15,7 @@ import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.service.LanguageFlagDuplicateValidator;
+import uk.gov.hmcts.reform.pcs.ccd.service.PartyFlagDuplicateValidator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseFlagsView;
@@ -37,7 +37,7 @@ class CreateFlagsTest extends  BaseEventTest {
     @Mock
     private PcsCaseService pcsCaseService;
     @Mock
-    private LanguageFlagDuplicateValidator languageFlagDuplicateValidator;
+    private PartyFlagDuplicateValidator partyFlagDuplicateValidator;
     @Mock
     private CaseFlagsView caseFlagsView;
 
@@ -89,11 +89,11 @@ class CreateFlagsTest extends  BaseEventTest {
     }
 
     @Test
-    void shouldReturnLanguageFlagErrorsWithoutSavingFlags() {
+    void shouldReturnDuplicateFlagErrorsWithoutSavingFlags() {
         // Given
         PCSCase pcsCase = PCSCase.builder().build();
-        List<String> duplicateErrors = List.of("More than one spoken language cannot be added");
-        when(languageFlagDuplicateValidator.validatePartyLanguageFlags(pcsCase.getAllDefendants()))
+        List<String> duplicateErrors = List.of("More than one of the same flag cannot be added");
+        when(partyFlagDuplicateValidator.validatePartyFlags(pcsCase.getAllDefendants()))
             .thenReturn(duplicateErrors);
 
         // When
@@ -105,10 +105,10 @@ class CreateFlagsTest extends  BaseEventTest {
     }
 
     @Test
-    void shouldSaveFlagsWhenThereAreNoLanguageFlagErrors() {
+    void shouldSaveFlagsWhenThereAreNoDuplicateFlagErrors() {
         // Given
         PCSCase pcsCase = PCSCase.builder().build();
-        when(languageFlagDuplicateValidator.validatePartyLanguageFlags(pcsCase.getAllDefendants()))
+        when(partyFlagDuplicateValidator.validatePartyFlags(pcsCase.getAllDefendants()))
             .thenReturn(List.of());
 
         // When
@@ -120,12 +120,12 @@ class CreateFlagsTest extends  BaseEventTest {
     }
 
     @Test
-    void shouldShowLanguageFlagErrorsWhenContinuingFromTheFlagsPage() {
+    void shouldShowDuplicateFlagErrorsWhenContinuingFromTheFlagsPage() {
         // Given
         PCSCase pcsCase = PCSCase.builder().build();
         AboutToStartOrSubmitResponse<PCSCase, State> validationResponse =
             AboutToStartOrSubmitResponse.<PCSCase, State>builder().build();
-        when(languageFlagDuplicateValidator.validateFlagsPage(any(), isNull()))
+        when(partyFlagDuplicateValidator.validateFlagsPage(any(), isNull()))
             .thenReturn(validationResponse);
 
         // When
@@ -133,17 +133,17 @@ class CreateFlagsTest extends  BaseEventTest {
 
         // Then
         assertThat(response).isSameAs(validationResponse);
-        verify(languageFlagDuplicateValidator).validateFlagsPage(any(), isNull());
+        verify(partyFlagDuplicateValidator).validateFlagsPage(any(), isNull());
         verify(pcsCaseService, never()).patchCaseFlags(TEST_CASE_REFERENCE, pcsCase);
     }
 
     @Test
-    void shouldContinueFromTheFlagsPageWhenThereAreNoLanguageFlagErrors() {
+    void shouldContinueFromTheFlagsPageWhenThereAreNoDuplicateFlagErrors() {
         // Given
         PCSCase pcsCase = PCSCase.builder().build();
         AboutToStartOrSubmitResponse<PCSCase, State> validationResponse =
             AboutToStartOrSubmitResponse.<PCSCase, State>builder().data(pcsCase).build();
-        when(languageFlagDuplicateValidator.validateFlagsPage(any(), isNull()))
+        when(partyFlagDuplicateValidator.validateFlagsPage(any(), isNull()))
             .thenReturn(validationResponse);
 
         // When
@@ -151,7 +151,7 @@ class CreateFlagsTest extends  BaseEventTest {
 
         // Then
         assertThat(response).isSameAs(validationResponse);
-        verify(languageFlagDuplicateValidator).validateFlagsPage(any(), isNull());
+        verify(partyFlagDuplicateValidator).validateFlagsPage(any(), isNull());
     }
 
     @Test

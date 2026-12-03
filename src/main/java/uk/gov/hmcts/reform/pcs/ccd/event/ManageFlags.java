@@ -14,7 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.service.LanguageFlagDuplicateValidator;
+import uk.gov.hmcts.reform.pcs.ccd.service.PartyFlagDuplicateValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 
 import java.util.List;
@@ -26,7 +26,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUD
 @AllArgsConstructor
 public class ManageFlags implements CCDConfig<PCSCase, State, UserRole> {
     private  final PcsCaseService pcsCaseService;
-    private final LanguageFlagDuplicateValidator languageFlagDuplicateValidator;
+    private final PartyFlagDuplicateValidator partyFlagDuplicateValidator;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -42,7 +42,7 @@ public class ManageFlags implements CCDConfig<PCSCase, State, UserRole> {
                                    UserRole.HEARING_CENTRE_ADMIN,
                                    UserRole.HEARING_CENTRE_TEAM_LEADER)
                             .grantHistoryOnly(JUDICIAL_HISTORY_ROLES))
-            .page("caseworkerCaseFlag", languageFlagDuplicateValidator::validateFlagsPage)
+            .page("caseworkerCaseFlag", partyFlagDuplicateValidator::validateFlagsPage)
             .pageLabel("Manage case flags")
             .label("caseworkerCaseFlag-lineSeparator", "---")
             .optional(PCSCase::getCaseFlags, ShowConditions.NEVER_SHOW, true, true)
@@ -61,7 +61,7 @@ public class ManageFlags implements CCDConfig<PCSCase, State, UserRole> {
 
         log.debug("Caseworker updated case flag for {}", caseReference);
 
-        List<String> errors = languageFlagDuplicateValidator.validatePartyLanguageFlags(pcsCase.getParties());
+        List<String> errors = partyFlagDuplicateValidator.validatePartyFlags(pcsCase.getParties());
         if (!errors.isEmpty()) {
             return SubmitResponse.<State>builder().errors(errors).build();
         }
