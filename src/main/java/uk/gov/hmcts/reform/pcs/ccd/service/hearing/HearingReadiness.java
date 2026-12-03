@@ -8,7 +8,6 @@ import uk.gov.hmcts.reform.pcs.camunda.TaskType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
-import uk.gov.hmcts.reform.pcs.ccd.repository.CaseStateRepository;
 
 import java.util.EnumSet;
 import java.util.Optional;
@@ -31,12 +30,10 @@ public class HearingReadiness {
     private static final Set<HearingType> MAIN_CLAIM_HEARINGS = EnumSet.of(HearingType.POSSESSION,
                                                                            HearingType.ADJOURNED);
 
-    private final CaseStateRepository caseStates;
     private final CamundaService camundaService;
 
     /** The state the case moves to now that this hearing has been added, if it moves at all. */
-    public Optional<State> afterAdding(long caseReference, HearingEntity hearing) {
-        State current = caseStates.currentState(caseReference);
+    public Optional<State> afterAdding(long caseReference, State current, HearingEntity hearing) {
         if (!isMainClaim(hearing) || NOT_MOVED_BY_A_HEARING.contains(current)) {
             log.info("Case {} stays in {} after a {} hearing was added", caseReference, current, hearing.getType());
             return Optional.empty();
@@ -46,10 +43,9 @@ public class HearingReadiness {
     }
 
     /** The state the case moves to now that this hearing has been cancelled, if it moves at all. */
-    public Optional<State> afterCancelling(long caseReference, HearingEntity cancelled) {
+    public Optional<State> afterCancelling(long caseReference, State current, HearingEntity cancelled) {
         boolean mainClaimHearingRemains = cancelled.getPcsCase().getHearings().stream()
             .anyMatch(hearing -> isMainClaim(hearing) && !Boolean.TRUE.equals(hearing.getCancelled()));
-        State current = caseStates.currentState(caseReference);
         if (mainClaimHearingRemains || current != State.HEARING_READINESS) {
             log.info("Case {} stays in {} after a {} hearing was cancelled", caseReference, current,
                      cancelled.getType());

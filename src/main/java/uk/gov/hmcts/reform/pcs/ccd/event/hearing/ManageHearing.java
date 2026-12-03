@@ -144,6 +144,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
 
     private SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
         long caseReference = eventPayload.caseReference();
+        State currentState = eventPayload.state();
         PCSCase caseData = eventPayload.caseData();
 
         if (caseData.getShowManageHearingPage() != VerticalYesNo.YES) {
@@ -157,7 +158,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
                 case ADD: {
                     HearingEntity addedHearing = hearingService.addHearing(caseReference, caseData);
                     hearingNoticeScheduler.scheduleHearingNoticeGeneration(caseReference, addedHearing.getId());
-                    nextState = hearingReadiness.afterAdding(caseReference, addedHearing).orElse(null);
+                    nextState = hearingReadiness.afterAdding(caseReference, currentState, addedHearing).orElse(null);
                     confirmationBody = confirmationBodyRenderer
                         .renderHearingAddedConfirmationBody(caseData, caseReference);
                     break;
@@ -171,7 +172,8 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
                 }
                 case CANCEL: {
                     HearingEntity cancelledHearing = hearingService.cancelHearing(caseReference, caseData);
-                    nextState = hearingReadiness.afterCancelling(caseReference, cancelledHearing).orElse(null);
+                    nextState = hearingReadiness.afterCancelling(caseReference, currentState, cancelledHearing)
+                        .orElse(null);
                     confirmationBody = confirmationBodyRenderer
                         .renderHearingCancelledConfirmationBody(caseData, caseReference);
                     break;
