@@ -41,8 +41,10 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -220,10 +222,16 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
         OrderState to = request.action() == SUBMIT_FOR_REVIEW ? SUBMITTED_FOR_REVIEW : order.getState();
         // Two pages saving the judge's first draft at the same moment both pass the check above; the one draft index
         // refuses the second, which fails as any other database error does.
-        final OrderStepEntity step = orderSteps.append(order, to, judge, OrderStepEntity.builder()
+        OrderStepEntity.OrderStepEntityBuilder changed = OrderStepEntity.builder()
             .orderType(change.orderType())
             .formData(change.formData())
-            .docweaveSnapshot(change.docweaveSnapshot()));
+            .docweaveSnapshot(change.docweaveSnapshot());
+        // The judge's message for court staff goes on the Messages tab with the order it is sent with.
+        if (request.action() == SUBMIT_FOR_REVIEW) {
+            staffMessage(change.formData()).ifPresent(message -> changed.messageEntry(
+                messageService.recordOrderMessage(order, judge, orderTasks.currentUserName("Judge"), message)));
+        }
+        final OrderStepEntity step = orderSteps.append(order, to, judge, changed);
         if (request.action() != SUBMIT_FOR_REVIEW) {
             return ExternalSubmitResponse.accepted("Order draft saved", "Saved an order as a draft");
         }
@@ -233,6 +241,17 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
         orderTasks.askStaffToReview(caseReference, step, resubmitted);
         return ExternalSubmitResponse.accepted(
             "Order submitted for review", "Submitted an order for caseworker review");
+    }
+
+    /** The judge's message for court staff, as the page holds it: ticked, with something written. */
+    static Optional<String> staffMessage(Map<String, Object> formData) {
+        Object ticked = formData == null ? null : formData.get("staff-message");
+        if (!(ticked instanceof Collection<?> values ? values.contains("yes") : "yes".equals(ticked))) {
+            return Optional.empty();
+        }
+        Object text = formData.get("staff-message-text");
+        String message = text instanceof String written ? written.strip() : "";
+        return message.isEmpty() ? Optional.empty() : Optional.of(message);
     }
 
     /** Refuses the order events while making orders is off, as their show condition only hides them in XUI. */
