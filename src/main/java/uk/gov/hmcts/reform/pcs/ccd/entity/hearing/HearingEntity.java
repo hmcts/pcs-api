@@ -98,10 +98,10 @@ public class HearingEntity {
     private List<DocumentEntity> noticeDocuments = new ArrayList<>();
 
     @OneToMany(fetch = LAZY, cascade = CascadeType.ALL, mappedBy = "hearing", orphanRemoval = true)
-    @OrderBy("amendedAt DESC, id DESC")
+    @OrderBy("recordedAt, id")
     @Builder.Default
     @JsonManagedReference
-    private List<HearingAmendmentEntity> amendments = new ArrayList<>();
+    private List<HearingVersionEntity> versions = new ArrayList<>();
 
     private Integer noticeNumber;
 
@@ -172,9 +172,9 @@ public class HearingEntity {
         party.getHearingNoticeParties().add(hearingNoticePartyEntity);
     }
 
-    public void addAmendment(HearingAmendmentEntity amendment) {
-        amendments.add(0, amendment);
-        amendment.setHearing(this);
+    public void addVersion(HearingVersionEntity version) {
+        versions.add(version);
+        version.setHearing(this);
     }
 
     public void addNoticeDocument(DocumentEntity document) {

@@ -10,8 +10,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingNoticeWording;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingAmendmentEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingAmendmentEntity.Change;
+import uk.gov.hmcts.reform.pcs.ccd.entity.UserNameEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.ChangeReasonEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingVersionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 
 import java.time.Clock;
@@ -170,17 +171,16 @@ public class HearingViewTest {
     }
 
     @Test
-    void shouldShowEachAmendmentNewestFirstWithItsReasonAuthorAndChanges() {
-        PCSCase pcsCase = PCSCase.builder()
-            .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
-            .build();
-        HearingEntity hearing = HearingEntity.builder().type(HearingType.POSSESSION)
-            .hearingDate(LocalDateTime.of(2027, 1, 5, 14, 0)).build();
-        hearing.addAmendment(amendment(1, "2026-07-01T08:30:00Z", "Listing Officer", "Admin error",
-            new Change("Date and time", "4 January 2027 at 10:00am", "5 January 2027 at 2:00pm")));
-        hearing.addAmendment(amendment(2, "2026-11-20T09:15:00Z", "Hearing <Administrator>",
-            "Party requested change", new Change("Duration", "1 hour", "2 hours")));
+    void shouldShowEachAmendmentNewestFirstWithItsOriginalAndAmendedValues() {
+        HearingEntity hearing = possessionHearing(LocalDateTime.of(2027, 1, 4, 10, 0));
+        hearing.addVersion(version(1, "2026-06-01T08:00:00Z", null, null, hearing));
+        hearing.setHearingDate(LocalDateTime.of(2027, 1, 5, 14, 0));
+        hearing.addVersion(version(2, "2026-07-01T08:30:00Z", "Listing Officer", "Admin error", hearing));
+        hearing.setDurationHours(2);
+        hearing.addVersion(version(3, "2026-11-20T09:15:00Z", "Hearing <Administrator>", "Party requested change",
+            hearing));
 
+        PCSCase pcsCase = r2Case();
         hearingView.setCaseFields(pcsCase, PcsCaseEntity.builder().hearings(List.of(hearing)).build());
 
         assertThat(pcsCase.getHearingListMarkdown())
@@ -191,37 +191,53 @@ public class HearingViewTest {
                 "1 July 2026 at 9:30am", "Listing Officer", "Admin error",
                 "Date and time", "Before: 4 January 2027 at 10:00am", "After: 5 January 2027 at 2:00pm")
             .doesNotContain("<Administrator>");
+        String earlierAmendment = pcsCase.getHearingListMarkdown().split("Admin error")[1];
+        assertThat(earlierAmendment).doesNotContain("Duration");
     }
 
     @Test
     void shouldSayWhenAnAmendmentChangedNoHearingDetails() {
-        PCSCase pcsCase = PCSCase.builder()
-            .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
-            .build();
-        HearingEntity hearing = HearingEntity.builder().type(HearingType.OTHER).otherHearingType("Review").build();
-        hearing.addAmendment(amendment(1, "2026-11-20T09:15:00Z", "Listing Officer", "Other"));
+        HearingEntity hearing = possessionHearing(LocalDateTime.of(2027, 1, 4, 10, 0));
+        hearing.addVersion(version(1, "2026-06-01T08:00:00Z", null, null, hearing));
+        hearing.addVersion(version(2, "2026-11-20T09:15:00Z", "Listing Officer", "Other", hearing));
 
+        PCSCase pcsCase = r2Case();
         hearingView.setCaseFields(pcsCase, PcsCaseEntity.builder().hearings(List.of(hearing)).build());
 
         assertThat(pcsCase.getHearingListMarkdown())
-            .containsSubsequence("Hearing amendments", "Review — Not recorded", "Other", "No hearing details changed");
+            .containsSubsequence("Hearing amendments", "Listing Officer", "Other", "No hearing details changed");
     }
 
     @Test
-    void shouldNotShowAmendmentsWhenNoHearingHasBeenAmended() {
-        PCSCase pcsCase = PCSCase.builder()
-            .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
-            .build();
+    void shouldNotShowAmendmentsForAHearingThatHasOnlyBeenAdded() {
+        HearingEntity hearing = possessionHearing(LocalDateTime.of(2027, 1, 4, 10, 0));
+        hearing.addVersion(version(1, "2026-06-01T08:00:00Z", "Listing Officer", null, hearing));
 
-        hearingView.setCaseFields(pcsCase, PcsCaseEntity.builder()
-            .hearings(List.of(HearingEntity.builder().type(HearingType.POSSESSION).build())).build());
+        PCSCase pcsCase = r2Case();
+        hearingView.setCaseFields(pcsCase, PcsCaseEntity.builder().hearings(List.of(hearing)).build());
 
         assertThat(pcsCase.getHearingListMarkdown()).doesNotContain("Hearing amendments");
     }
 
-    private static HearingAmendmentEntity amendment(int id, String amendedAt, String amendedBy, String reason,
-                                                    Change... changes) {
-        return HearingAmendmentEntity.builder().id(id).amendedAt(Instant.parse(amendedAt)).amendedBy(amendedBy)
-            .reason(reason).changes(List.of(changes)).build();
+    private static PCSCase r2Case() {
+        return PCSCase.builder()
+            .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
+            .build();
+    }
+
+    private static HearingEntity possessionHearing(LocalDateTime date) {
+        return HearingEntity.builder().type(HearingType.POSSESSION).noticeWording(HearingNoticeWording.TPL)
+            .hearingDate(date).durationDays(0).durationHours(1).durationMinutes(0).issueNotice(VerticalYesNo.NO)
+            .build();
+    }
+
+    private static HearingVersionEntity version(int id, String recordedAt, String user, String reason,
+                                                HearingEntity hearing) {
+        HearingVersionEntity version = HearingVersionEntity.of(hearing);
+        version.setId(id);
+        version.setRecordedAt(Instant.parse(recordedAt));
+        version.setUser(user == null ? null : UserNameEntity.builder().name(user).build());
+        version.setChangeReason(reason == null ? null : ChangeReasonEntity.builder().valueEn(reason).build());
+        return version;
     }
 }

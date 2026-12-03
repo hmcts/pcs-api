@@ -21,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingNoticePartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
+import uk.gov.hmcts.reform.pcs.ccd.repository.ChangeReasonRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
@@ -29,7 +30,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.exception.HearingNotFoundException;
-import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -68,7 +68,10 @@ public class HearingServiceTest {
     private DocumentRepository documentRepository;
 
     @Mock
-    private SecurityContextService securityContextService;
+    private UserNameService userNameService;
+
+    @Mock
+    private ChangeReasonRepository changeReasonRepository;
 
     private HearingService hearingService;
 
@@ -80,7 +83,8 @@ public class HearingServiceTest {
             partyRepository,
             partyService,
             documentRepository,
-            securityContextService,
+            userNameService,
+            changeReasonRepository,
             FIXED_UK_CLOCK
         );
     }

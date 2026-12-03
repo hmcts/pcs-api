@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.event.hearing;
 
 import com.google.common.collect.ImmutableSet;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,7 @@ import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -114,6 +116,10 @@ class ManageHearingAmendmentIT extends AbstractPostgresContainerIT {
         assertThat(second.changes("hearing")).singleElement().satisfies(change ->
             assertThat(change.newValues().get("change_reason_key").asText()).isEqualTo("adminerr"));
         assertThat(stored().getChangeReasonKey()).isEqualTo("adminerr");
+        assertThat(storedVersions()).containsExactly(
+            tuple(null, null, LocalDateTime.of(2030, 2, 3, 14, 30)),
+            tuple("Hearing Administrator", "partyreq", LocalDateTime.of(2030, 2, 4, 11, 0)),
+            tuple("Hearing Administrator", "adminerr", LocalDateTime.of(2030, 2, 4, 11, 0)));
         assertThat(stored().getHearingDate()).isEqualTo(LocalDateTime.of(2030, 2, 4, 11, 0));
 
         String hearingsTab = events.view(reference, staff).getHearingListMarkdown();
@@ -194,6 +200,17 @@ class ManageHearingAmendmentIT extends AbstractPostgresContainerIT {
     private HearingEntity stored() {
         return transaction.execute(status -> pcsCases.loadCase(reference).getHearings().stream()
             .filter(candidate -> candidate.getId() == hearing).findFirst().orElseThrow());
+    }
+
+    /** Who recorded each version of the hearing, why, and its date. */
+    private List<Tuple> storedVersions() {
+        return transaction.execute(status -> pcsCases.loadCase(reference).getHearings().stream()
+            .filter(candidate -> candidate.getId() == hearing).findFirst().orElseThrow()
+            .getVersions().stream()
+            .map(version -> tuple(version.getUser() == null ? null : version.getUser().getName(),
+                version.getChangeReason() == null ? null : version.getChangeReason().getKey(),
+                version.getHearingDate()))
+            .toList());
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
