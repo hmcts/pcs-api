@@ -23,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.page.managehearing.ManageHearingConfigurer;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeScheduler;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingReadiness;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingService;
 import uk.gov.hmcts.reform.pcs.exception.CaseDataValidationException;
 import uk.gov.hmcts.reform.pcs.exception.HearingNotFoundException;
@@ -49,13 +50,15 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
     private final PcsCaseService pcsCaseService;
     private final ConfirmationBodyRenderer confirmationBodyRenderer;
     private final HearingNoticeScheduler hearingNoticeScheduler;
+    private final HearingReadiness hearingReadiness;
 
     public ManageHearing(ManageHearingConfigurer manageHearingConfigurer,
                          HearingService hearingService,
                          LocationReferenceService locationReferenceService,
                          PcsCaseService pcsCaseService,
                          ConfirmationBodyRenderer confirmationBodyRenderer,
-                         HearingNoticeScheduler hearingNoticeScheduler) {
+                         HearingNoticeScheduler hearingNoticeScheduler,
+                         HearingReadiness hearingReadiness) {
 
         this.manageHearingConfigurer = manageHearingConfigurer;
         this.hearingService = hearingService;
@@ -63,6 +66,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
         this.pcsCaseService = pcsCaseService;
         this.confirmationBodyRenderer = confirmationBodyRenderer;
         this.hearingNoticeScheduler = hearingNoticeScheduler;
+        this.hearingReadiness = hearingReadiness;
     }
 
     @Override
@@ -147,11 +151,13 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
         }
 
         String confirmationBody = "";
+        State nextState = null;
         try {
             switch (caseData.getManageHearingOption()) {
                 case ADD: {
                     HearingEntity addedHearing = hearingService.addHearing(caseReference, caseData);
                     hearingNoticeScheduler.scheduleHearingNoticeGeneration(caseReference, addedHearing.getId());
+                    nextState = hearingReadiness.afterAdding(caseReference, addedHearing).orElse(null);
                     confirmationBody = confirmationBodyRenderer
                         .renderHearingAddedConfirmationBody(caseData, caseReference);
                     break;
@@ -175,6 +181,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
         }
 
         return SubmitResponse.<State>builder()
+            .state(nextState)
             .confirmationBody(confirmationBody)
             .build();
     }

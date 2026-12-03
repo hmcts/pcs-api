@@ -1,0 +1,180 @@
+package uk.gov.hmcts.reform.pcs.ccd.event.hearing;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CaseStateOption;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingNoticeWording;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.ManageHearingOption;
+import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.IssuedCases;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
+import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.State.CASE_ISSUED;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.State.HEARING_READINESS;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.State.JUDICIAL_REFERRAL;
+
+@PcsCcdEventTest
+class ManageHearingReadinessIT extends AbstractPostgresContainerIT {
+
+    @Autowired
+    private CcdEventTestSupport<PCSCase, State> events;
+    @Autowired
+    private IssuedCases cases;
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private CcdEventTestSupport.Actor staff;
+
+    @BeforeEach
+    void registerStaff() {
+        staff = events.registerActor("Hearing", "Administrator", "caseworker-pcs");
+    }
+
+    @Test
+    void listingAPossessionHearingOnAnIssuedCaseMovesItToHearingReadiness() {
+        long reference = cases.issue();
+
+        var added = addHearing(reference, HearingType.POSSESSION);
+
+        assertThat(added.state()).isEqualTo(HEARING_READINESS);
+        assertThat(stateOf(reference)).isEqualTo(HEARING_READINESS);
+    }
+
+    @Test
+    void caseHistoryRecordsTheMoveAgainstTheHearingEventAndKeepsThePreviousState() {
+        long reference = cases.issue();
+        changeState(reference, JUDICIAL_REFERRAL);
+
+        addHearing(reference, HearingType.POSSESSION);
+
+        assertThat(historyStates(reference)).containsExactly(
+            "changeCaseState=" + JUDICIAL_REFERRAL, "manageHearing=" + HEARING_READINESS);
+    }
+
+    @Test
+    void listingAnAdjournedHearingOnACaseReferredToAJudgeMovesItToHearingReadiness() {
+        long reference = cases.issue();
+        changeState(reference, JUDICIAL_REFERRAL);
+
+        var added = addHearing(reference, HearingType.ADJOURNED);
+
+        assertThat(added.state()).isEqualTo(HEARING_READINESS);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = HearingType.class, names = {"APPLICATION", "OTHER"})
+    void hearingsThatAreNotForTheMainClaimLeaveTheCaseWhereItIs(HearingType type) {
+        long reference = cases.issue();
+
+        var added = addHearing(reference, type);
+
+        assertThat(added.state()).isEqualTo(CASE_ISSUED);
+    }
+
+    @Test
+    void listingAFurtherHearingKeepsACaseAtHearingReadiness() {
+        long reference = cases.issue();
+        addHearing(reference, HearingType.POSSESSION);
+
+        var second = addHearing(reference, HearingType.ADJOURNED);
+
+        assertThat(second.state()).isEqualTo(HEARING_READINESS);
+        assertThat(historyStates(reference)).containsExactly(
+            "manageHearing=" + HEARING_READINESS, "manageHearing=" + HEARING_READINESS);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = State.class, names = {
+        "CASE_PROGRESSION", "BREATHING_SPACE", "PREPARE_FOR_HEARING_CONDUCT_HEARING", "DECISION_OUTCOME",
+        "ALL_FINAL_ORDERS_ISSUED"})
+    void listingAHearingNeverMovesACaseOutOfAnyOtherState(State state) {
+        long reference = cases.issue();
+        changeState(reference, state);
+
+        var added = addHearing(reference, HearingType.POSSESSION);
+
+        assertThat(added.state()).isEqualTo(state);
+    }
+
+    @Test
+    void editingAHearingLeavesTheStateAlone() {
+        long reference = cases.issue();
+        int hearingId = cases.hearing(reference, LocalDateTime.of(2030, 1, 2, 10, 0), false);
+
+        var form = hearingForm(reference, HearingType.POSSESSION);
+        form.setManageHearingOption(ManageHearingOption.EDIT);
+        form.setSelectedHearingId(String.valueOf(hearingId));
+        var edited = events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
+
+        assertThat(edited.state()).isEqualTo(CASE_ISSUED);
+    }
+
+    @Test
+    void rejectedHearingSubmissionLeavesTheStateAndHistoryUnchanged() {
+        long reference = cases.issue();
+        var form = hearingForm(reference, HearingType.POSSESSION);
+        form.setManageHearingOption(ManageHearingOption.EDIT);
+        form.setSelectedHearingId("999999");
+
+        var rejected = events.event(reference, "manageHearing", form).as(staff).submitExpectingErrors();
+
+        assertThat(rejected.state()).isEqualTo(CASE_ISSUED);
+        assertThat(stateOf(reference)).isEqualTo(CASE_ISSUED);
+        assertThat(events.history(reference)).isEmpty();
+    }
+
+    private CcdEventTestSupport<PCSCase, State>.Accepted addHearing(long reference, HearingType type) {
+        return events.event(reference, "manageHearing", hearingForm(reference, type)).as(staff)
+            .submitExpectingSuccess();
+    }
+
+    private PCSCase hearingForm(long reference, HearingType type) {
+        return PCSCase.builder()
+            .featureFlags(events.start(reference, "manageHearing").as(staff).startExpectingSuccess()
+                .caseData().getFeatureFlags())
+            .showManageHearingPage(VerticalYesNo.YES)
+            .manageHearingOption(ManageHearingOption.ADD)
+            .hearing(Hearing.builder().type(type)
+                .otherHearingType(type == HearingType.OTHER ? "Case management" : null)
+                .noticeWording(HearingNoticeWording.TPL)
+                .date(LocalDateTime.of(2030, 1, 2, 10, 0)).durationDays(0).durationHours(1f)
+                .durationMinutes(0f).issueNotice(VerticalYesNo.NO).build())
+            .build();
+    }
+
+    /** Moves the case as a caseworker would, with Change case state. */
+    private void changeState(long reference, State state) {
+        var form = PCSCase.builder()
+            .propertyAddress(cases.claim(LegislativeCountry.ENGLAND).getPropertyAddress())
+            .targetState(CaseStateOption.valueOf(state.name()))
+            .build();
+        events.event(reference, "changeCaseState", form).as(staff).submitExpectingSuccess();
+    }
+
+    private State stateOf(long reference) {
+        return State.valueOf(jdbc.queryForObject(
+            "SELECT state FROM ccd.case_data WHERE reference = ?", String.class, reference));
+    }
+
+    private List<String> historyStates(long reference) {
+        return jdbc.queryForList(
+            "SELECT ce.event_id || '=' || ce.state_id FROM ccd.case_event ce"
+                + " JOIN ccd.case_data cd ON cd.id = ce.case_data_id WHERE cd.reference = ? ORDER BY ce.id",
+            String.class, reference);
+    }
+}

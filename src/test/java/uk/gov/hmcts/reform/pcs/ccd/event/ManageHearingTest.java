@@ -30,6 +30,7 @@ import uk.gov.hmcts.reform.pcs.ccd.event.hearing.ManageHearing;
 import uk.gov.hmcts.reform.pcs.ccd.page.managehearing.ManageHearingConfigurer;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeScheduler;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingReadiness;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
@@ -73,6 +74,8 @@ public class ManageHearingTest extends BaseEventTest {
     private HearingNoticeScheduler hearingNoticeScheduler;
     @Mock
     private PcsCaseEntity pcsCaseEntity;
+    @Mock
+    private HearingReadiness hearingReadiness;
 
     @InjectMocks
     private ManageHearing underTest;
@@ -81,7 +84,7 @@ public class ManageHearingTest extends BaseEventTest {
     void setUp() {
         underTest = new ManageHearing(manageHearingConfigurer, hearingService, locationReferenceService,
                                       pcsCaseService, confirmationBodyRenderer,
-                                      hearingNoticeScheduler);
+                                      hearingNoticeScheduler, hearingReadiness);
         setEventUnderTest(underTest);
         lenient().when(hearingService.addHearing(anyLong(), any())).thenReturn(HearingEntity.builder().build());
         lenient().when(hearingService.updateHearing(anyLong(), any())).thenReturn(HearingEntity.builder().build());
