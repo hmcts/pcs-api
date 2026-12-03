@@ -23,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.OrderChange;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderLink;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
+import uk.gov.hmcts.reform.pcs.ccd.entity.CaseMessageEntryEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventStates;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderEntity;
@@ -222,16 +223,11 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
         OrderState to = request.action() == SUBMIT_FOR_REVIEW ? SUBMITTED_FOR_REVIEW : order.getState();
         // Two pages saving the judge's first draft at the same moment both pass the check above; the one draft index
         // refuses the second, which fails as any other database error does.
-        OrderStepEntity.OrderStepEntityBuilder changed = OrderStepEntity.builder()
+        final OrderStepEntity step = orderSteps.append(order, to, judge, OrderStepEntity.builder()
             .orderType(change.orderType())
             .formData(change.formData())
-            .docweaveSnapshot(change.docweaveSnapshot());
-        // The judge's message for court staff goes in the order's thread on the Messages tab.
-        if (request.action() == SUBMIT_FOR_REVIEW) {
-            staffMessage(change.formData()).ifPresent(message -> changed.messageEntry(
-                messageService.recordOrderMessage(order, judge, orderTasks.currentUserName("Judge"), message)));
-        }
-        final OrderStepEntity step = orderSteps.append(order, to, judge, changed);
+            .docweaveSnapshot(change.docweaveSnapshot())
+            .messageEntry(staffMessageEntry(order, judge, request)));
         if (request.action() != SUBMIT_FOR_REVIEW) {
             return ExternalSubmitResponse.accepted("Order draft saved", "Saved an order as a draft");
         }
@@ -243,9 +239,26 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
             "Order submitted for review", "Submitted an order for caseworker review");
     }
 
+    /**
+     * The judge's message for court staff, if they send one with the order for review, kept in the order's thread on
+     * the Messages tab.
+     */
+    private CaseMessageEntryEntity staffMessageEntry(OrderEntity order, String judge, MakeOrderRequest request) {
+        if (request.action() != SUBMIT_FOR_REVIEW) {
+            return null;
+        }
+        return staffMessage(request.order().formData())
+            .map(message -> messageService.recordOrderMessage(order, judge, orderTasks.currentUserName("Judge"),
+                message))
+            .orElse(null);
+    }
+
     /** The judge's message for court staff, as the page holds it: ticked, with something written. */
     static Optional<String> staffMessage(Map<String, Object> formData) {
-        Object ticked = formData == null ? null : formData.get("staff-message");
+        if (formData == null) {
+            return Optional.empty();
+        }
+        Object ticked = formData.get("staff-message");
         if (!(ticked instanceof Collection<?> values ? values.contains("yes") : "yes".equals(ticked))) {
             return Optional.empty();
         }
