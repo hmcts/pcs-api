@@ -795,7 +795,8 @@ public class PCSCase {
     )
     private DynamicList partyRadioList;
 
-    @CCD(label = "Do you want to send or reply to a message?",
+    // No label: XUI would add "(Optional)" to it, so the page shows the question as a label of its own.
+    @CCD(label = "",
         searchable = false,
         typeOverride = FieldType.FixedRadioList,
         typeParameterOverride = "MessageAction"

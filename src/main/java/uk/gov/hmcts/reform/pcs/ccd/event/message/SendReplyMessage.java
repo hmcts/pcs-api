@@ -113,7 +113,10 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         // Replying asks which message straight away, from those waiting for the user's side.
         pages.page(MESSAGE_ACTION, this::chooseAction)
             .pageLabel("Send or reply to a message")
-            .optional(PCSCase::getMessageAction)
+            // The question is a label, as XUI marks an optional field's own label "(Optional)".
+            .label("messageActionQuestion",
+                "<span class=\"form-label\">Do you want to send or reply to a message?</span>")
+            .optionalNoSummary(PCSCase::getMessageAction)
             .mandatory(PCSCase::getMessageReplyList, replying + " AND messageHasOpenMessages=\"Yes\"")
             .readonly(PCSCase::getMessageTaskMessageId, ShowConditions.NEVER_SHOW, true)
             .readonly(PCSCase::getMessageHasOpenGenApps, ShowConditions.NEVER_SHOW, true)
