@@ -208,6 +208,31 @@ public class NotificationService {
         }
     }
 
+    /**
+     * Emails whoever last saved a draft enforcement application that it will be deleted soon, recording the
+     * email against the application.
+     */
+    public EmailNotificationResponse sendEnforcementDraftReminderEmailNotification(
+        EnforcementOrderEntity enfApplication,
+        EmailTemplate template,
+        TemplatePersonalisation personalisation
+    ) {
+        String email = enfApplication.getLastSavedByEmail();
+        if (isBlank(email)) {
+            log.info("Skipping enforcement draft reminder for application {}: no saver email",
+                     enfApplication.getId());
+            return null;
+        }
+
+        return scheduleEmailNotification(
+            buildRequest(template, email, NotificationClaimType.ENFORCEMENT, personalisation),
+            enfApplication.getPcsCase(),
+            null,
+            null,
+            enfApplication
+        );
+    }
+
     public EmailNotificationResponse sendClaimantDefendantHasMadeCounterclaimEmailNotification(ClaimEntity claim) {
         return sendEmail(
             claimantRecipient(claim),

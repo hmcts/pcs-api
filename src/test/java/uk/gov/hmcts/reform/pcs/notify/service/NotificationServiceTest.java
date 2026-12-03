@@ -1642,6 +1642,54 @@ class NotificationServiceTest {
     }
 
     @Nested
+    @DisplayName("Enforcement draft reminder")
+    class EnforcementDraftReminderTests {
+
+        @Test
+        void shouldEmailWhoeverLastSavedTheApplicationAndLinkTheNotificationToIt() {
+            PcsCaseEntity pcsCase = createCase();
+            EnforcementOrderEntity enfApplication = EnforcementOrderEntity.builder()
+                .pcsCase(pcsCase)
+                .lastSavedByEmail("saver@example.com")
+                .build();
+            when(templateConfiguration.getTemplateId(EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WRIT))
+                .thenReturn(TEMPLATE_ID);
+            when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
+            when(notificationRepository.save(any())).thenReturn(createCaseNotification());
+
+            EmailNotificationResponse response = notificationService.sendEnforcementDraftReminderEmailNotification(
+                enfApplication,
+                EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WRIT,
+                () -> Map.of("caseNumber", "1234")
+            );
+
+            assertThat(response).isNotNull();
+            ArgumentCaptor<CaseNotification> captor = ArgumentCaptor.forClass(CaseNotification.class);
+            verify(notificationRepository, times(2)).save(captor.capture());
+            CaseNotification saved = captor.getAllValues().getFirst();
+            assertThat(saved.getRecipient()).isEqualTo("saver@example.com");
+            assertThat(saved.getEnfApplication()).isSameAs(enfApplication);
+            assertThat(saved.getPcsCase()).isSameAs(pcsCase);
+            assertThat(saved.getTemplate()).isEqualTo("enforcement-draft-reminder-writ");
+            assertThat(saved.getClaimType()).isEqualTo(NotificationClaimType.ENFORCEMENT);
+        }
+
+        @Test
+        void shouldSkipWhenNobodyIsRecordedAsHavingSavedTheApplication() {
+            EnforcementOrderEntity enfApplication = EnforcementOrderEntity.builder().pcsCase(createCase()).build();
+
+            EmailNotificationResponse response = notificationService.sendEnforcementDraftReminderEmailNotification(
+                enfApplication,
+                EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WRIT,
+                mock(TemplatePersonalisation.class)
+            );
+
+            assertThat(response).isNull();
+            verify(notificationRepository, never()).save(any());
+        }
+    }
+
+    @Nested
     @DisplayName("Send Email Tests")
     class SendEmailTests {
 
