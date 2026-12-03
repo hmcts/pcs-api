@@ -46,7 +46,6 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforceme
 import static uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDataUtil.buildEnforcementOrderWithSpecifiedType;
 import static uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDataUtil.buildPcsCaseEntity;
 
-
 @ExtendWith(MockitoExtension.class)
 class EnforcementOrderServiceTest {
 
@@ -102,9 +101,9 @@ class EnforcementOrderServiceTest {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
         final EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
-            .enforcementOrder(buildEnforcementOrderWithSpecifiedType(WARRANT))
-            .state(DRAFT_DISCARDED)
-            .build();
+                .enforcementOrder(buildEnforcementOrderWithSpecifiedType(WARRANT))
+                .state(DRAFT_DISCARDED)
+                .build();
         pcsCaseEntity.setEnforcementOrders(Set.of(enforcementOrderEntity));
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
@@ -164,9 +163,9 @@ class EnforcementOrderServiceTest {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
         final EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
-            .pcsCase(pcsCaseEntity)
-            .state(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS)
-            .build();
+                .pcsCase(pcsCaseEntity)
+                .state(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS)
+                .build();
         pcsCaseEntity.setEnforcementOrders(Set.of(enforcementOrderEntity));
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
@@ -183,10 +182,10 @@ class EnforcementOrderServiceTest {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
         final EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
-            .pcsCase(pcsCaseEntity)
-            .enforcementOrder(buildEnforcementOrderWithSpecifiedType(WARRANT))
-            .state(DRAFT_DISCARDED)
-            .build();
+                .pcsCase(pcsCaseEntity)
+                .enforcementOrder(buildEnforcementOrderWithSpecifiedType(WARRANT))
+                .state(DRAFT_DISCARDED)
+                .build();
         pcsCaseEntity.setEnforcementOrders(new HashSet<>(Set.of(enforcementOrderEntity)));
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
@@ -204,9 +203,9 @@ class EnforcementOrderServiceTest {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
         final EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
-            .pcsCase(pcsCaseEntity)
-            .state(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS)
-            .build();
+                .pcsCase(pcsCaseEntity)
+                .state(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS)
+                .build();
         pcsCaseEntity.setEnforcementOrders(new HashSet<>(Set.of(enforcementOrderEntity)));
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
