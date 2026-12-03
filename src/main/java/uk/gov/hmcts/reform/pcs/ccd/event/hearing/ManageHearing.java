@@ -170,7 +170,8 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
                     break;
                 }
                 case CANCEL: {
-                    hearingService.cancelHearing(caseReference, caseData);
+                    HearingEntity cancelledHearing = hearingService.cancelHearing(caseReference, caseData);
+                    nextState = hearingReadiness.afterCancelling(caseReference, cancelledHearing).orElse(null);
                     confirmationBody = confirmationBodyRenderer
                         .renderHearingCancelledConfirmationBody(caseData, caseReference);
                     break;

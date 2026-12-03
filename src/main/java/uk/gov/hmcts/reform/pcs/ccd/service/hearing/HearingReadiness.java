@@ -12,15 +12,17 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Listing the first hearing on the main claim moves a case from Case Issued or Judicial Referral to
- * Hearing Readiness. A case already at Hearing Readiness or beyond stays where it is, and a hearing
- * for an application or of another type does not move the main claim.
+ * Listing a hearing on the main claim moves a case to Hearing Readiness, unless the case is in
+ * Breathing Space or is stayed. A hearing for an application or of another type does not move the
+ * main claim. Cancelling the last main-claim hearing of a case in Hearing Readiness moves it to Case
+ * Progression to wait for the next action; a case already moved on by a judicial order stays put.
  */
 @Component
 @RequiredArgsConstructor
 public class HearingReadiness {
 
-    private static final Set<State> AWAITING_A_HEARING = EnumSet.of(State.CASE_ISSUED, State.JUDICIAL_REFERRAL);
+    private static final Set<State> NOT_MOVED_BY_A_HEARING = EnumSet.of(
+        State.HEARING_READINESS, State.BREATHING_SPACE, State.CASE_STAYED);
     private static final Set<HearingType> MAIN_CLAIM_HEARINGS = EnumSet.of(HearingType.POSSESSION,
                                                                            HearingType.ADJOURNED);
 
@@ -28,10 +30,23 @@ public class HearingReadiness {
 
     /** The state the case moves to now that this hearing has been added, if it moves at all. */
     public Optional<State> afterAdding(long caseReference, HearingEntity hearing) {
-        if (!MAIN_CLAIM_HEARINGS.contains(hearing.getType())
-            || !AWAITING_A_HEARING.contains(caseStates.currentState(caseReference))) {
+        if (!isMainClaim(hearing) || NOT_MOVED_BY_A_HEARING.contains(caseStates.currentState(caseReference))) {
             return Optional.empty();
         }
         return Optional.of(State.HEARING_READINESS);
+    }
+
+    /** The state the case moves to now that this hearing has been cancelled, if it moves at all. */
+    public Optional<State> afterCancelling(long caseReference, HearingEntity cancelled) {
+        boolean mainClaimHearingRemains = cancelled.getPcsCase().getHearings().stream()
+            .anyMatch(hearing -> isMainClaim(hearing) && !Boolean.TRUE.equals(hearing.getCancelled()));
+        if (mainClaimHearingRemains || caseStates.currentState(caseReference) != State.HEARING_READINESS) {
+            return Optional.empty();
+        }
+        return Optional.of(State.CASE_PROGRESSION);
+    }
+
+    private static boolean isMainClaim(HearingEntity hearing) {
+        return MAIN_CLAIM_HEARINGS.contains(hearing.getType());
     }
 }

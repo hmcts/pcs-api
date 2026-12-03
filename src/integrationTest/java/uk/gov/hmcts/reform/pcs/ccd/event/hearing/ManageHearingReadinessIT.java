@@ -15,6 +15,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingNoticeWording;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.ManageHearingOption;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
@@ -24,7 +26,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.State.BREATHING_SPACE;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.CASE_ISSUED;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.State.CASE_PROGRESSION;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.HEARING_READINESS;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.JUDICIAL_REFERRAL;
 
@@ -100,15 +104,86 @@ class ManageHearingReadinessIT extends AbstractPostgresContainerIT {
 
     @ParameterizedTest
     @EnumSource(value = State.class, names = {
-        "CASE_PROGRESSION", "BREATHING_SPACE", "PREPARE_FOR_HEARING_CONDUCT_HEARING", "DECISION_OUTCOME",
-        "ALL_FINAL_ORDERS_ISSUED"})
-    void listingAHearingNeverMovesACaseOutOfAnyOtherState(State state) {
+        "CASE_PROGRESSION", "PREPARE_FOR_HEARING_CONDUCT_HEARING", "DECISION_OUTCOME", "ALL_FINAL_ORDERS_ISSUED"})
+    void listingAMainClaimHearingMovesACaseOnFromALaterState(State state) {
         long reference = cases.issue();
         changeState(reference, state);
 
         var added = addHearing(reference, HearingType.POSSESSION);
 
-        assertThat(added.state()).isEqualTo(state);
+        assertThat(added.state()).isEqualTo(HEARING_READINESS);
+    }
+
+    @Test
+    void listingAHearingDuringBreathingSpaceLeavesTheCaseInBreathingSpace() {
+        long reference = cases.issue();
+        changeState(reference, BREATHING_SPACE);
+
+        var added = addHearing(reference, HearingType.POSSESSION);
+
+        assertThat(added.state()).isEqualTo(BREATHING_SPACE);
+    }
+
+    @Test
+    void cancellingTheOnlyHearingMovesACaseAtHearingReadinessToCaseProgression() {
+        long reference = cases.issue();
+        int hearingId = cases.hearing(reference, LocalDateTime.of(2030, 1, 2, 10, 0), false);
+        changeState(reference, HEARING_READINESS);
+
+        var cancelled = cancelHearing(reference, hearingId);
+
+        assertThat(cancelled.state()).isEqualTo(CASE_PROGRESSION);
+        assertThat(historyStates(reference)).containsExactly(
+            "changeCaseState=" + HEARING_READINESS, "manageHearing=" + CASE_PROGRESSION);
+    }
+
+    @Test
+    void cancellingOneOfTwoMainClaimHearingsKeepsTheCaseAtHearingReadiness() {
+        long reference = cases.issue();
+        int first = cases.hearing(reference, LocalDateTime.of(2030, 1, 2, 10, 0), false);
+        cases.hearing(reference, LocalDateTime.of(2030, 2, 2, 10, 0), false);
+        changeState(reference, HEARING_READINESS);
+
+        var cancelled = cancelHearing(reference, first);
+
+        assertThat(cancelled.state()).isEqualTo(HEARING_READINESS);
+    }
+
+    @Test
+    void anApplicationHearingLeftOnTheCaseDoesNotKeepItAtHearingReadiness() {
+        long reference = cases.issue();
+        int possession = cases.hearing(reference, LocalDateTime.of(2030, 1, 2, 10, 0), false);
+        changeState(reference, HEARING_READINESS);
+        addHearing(reference, HearingType.APPLICATION);
+
+        var cancelled = cancelHearing(reference, possession);
+
+        assertThat(cancelled.state()).isEqualTo(CASE_PROGRESSION);
+    }
+
+    @Test
+    void cancellingAnApplicationHearingKeepsTheCaseAtHearingReadiness() {
+        long reference = cases.issue();
+        addHearing(reference, HearingType.POSSESSION);
+        addHearing(reference, HearingType.APPLICATION);
+
+        var cancelled = cancelHearing(reference, latestHearingId());
+
+        assertThat(cancelled.state()).isEqualTo(HEARING_READINESS);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = State.class, names = {"DECISION_OUTCOME", "JUDICIAL_REFERRAL", "CASE_ISSUED"})
+    void cancellingTheOnlyHearingOutsideHearingReadinessLeavesTheStateAlone(State state) {
+        long reference = cases.issue();
+        int hearingId = cases.hearing(reference, LocalDateTime.of(2030, 1, 2, 10, 0), false);
+        if (state != CASE_ISSUED) {
+            changeState(reference, state);
+        }
+
+        var cancelled = cancelHearing(reference, hearingId);
+
+        assertThat(cancelled.state()).isEqualTo(state);
     }
 
     @Test
@@ -141,6 +216,20 @@ class ManageHearingReadinessIT extends AbstractPostgresContainerIT {
     private CcdEventTestSupport<PCSCase, State>.Accepted addHearing(long reference, HearingType type) {
         return events.event(reference, "manageHearing", hearingForm(reference, type)).as(staff)
             .submitExpectingSuccess();
+    }
+
+    private CcdEventTestSupport<PCSCase, State>.Accepted cancelHearing(long reference, int hearingId) {
+        var form = hearingForm(reference, HearingType.POSSESSION);
+        form.setManageHearingOption(ManageHearingOption.CANCEL);
+        form.setSelectedHearingId(String.valueOf(hearingId));
+        form.getHearing().setCancellationReasonSelection(DynamicStringList.builder()
+            .value(new DynamicStringListElement("jodir", "Judicial direction")).build());
+        form.getHearing().setCancellationReason("Judicial direction");
+        return events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
+    }
+
+    private int latestHearingId() {
+        return jdbc.queryForObject("SELECT max(id) FROM hearing", Integer.class);
     }
 
     private PCSCase hearingForm(long reference, HearingType type) {
