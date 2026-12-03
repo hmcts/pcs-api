@@ -62,6 +62,9 @@ public class FeePaymentEntity {
     // Service Request Reference from the createRequest
     private String serviceRequestReference;
 
+    // The reference replaced by a fee re-price. A late callback can still find this row.
+    private String previousServiceRequestReference;
+
     // This is the same as what the user sees - we receive it in the callback so behaves like a correlation id
     private String externalReference;
 
