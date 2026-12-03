@@ -36,7 +36,7 @@ public class WiremockConfiguration {
         WireMockServer wireMockServer = new WireMockServer(
             WireMockConfiguration.options()
                 .port(WIREMOCK_PORT)
-                // dm-store does not compress documents; CDAM relays a compressed response with its encoding headers
+                // dm-store does not compress documents. CDAM unzips a compressed one but forwards its Content-Encoding and Content-Length
                 .gzipDisabled(true)
                 .usingFilesUnderDirectory(wiremockWorkingDirectory.toString())
                 .extensions(
