@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.breathingspace.BreathingSpaceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.breathingspace.BreathingSpaceRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.exception.ActiveBreathingSpaceExistsException;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -54,8 +55,7 @@ public class BreathingSpaceService {
     }
 
     private Optional<BreathingSpaceEntity> getActiveBreathingSpaceEntity(long caseReference) {
-        return breathingSpaceRepository
-            .findFirstByPcsCaseCaseReferenceAndLiftedAtIsNullOrderByStartDateDesc(caseReference);
+        return breathingSpaceRepository.findFirstByPcsCaseCaseReferenceAndLiftedAtIsNull(caseReference);
     }
 
     private BreathingSpaceEntity createBreathingSpaceEntity(
@@ -73,6 +73,9 @@ public class BreathingSpaceService {
 
     @Transactional
     public void enterBreathingSpace(long caseReference, BreathingSpaceDetails breathingSpaceDetails) {
+        if (getActiveBreathingSpace(caseReference).isPresent()) {
+            throw new ActiveBreathingSpaceExistsException(caseReference);
+        }
         createBreathingSpace(caseReference, breathingSpaceDetails);
         enforcementOrderService.updateStatesForBreathingSpace(caseReference);
     }

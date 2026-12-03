@@ -27,10 +27,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import org.mockito.InOrder;
-import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
-
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.inOrder;
+import org.mockito.InOrder;
+import uk.gov.hmcts.reform.pcs.exception.ActiveBreathingSpaceExistsException;
+import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 
 @ExtendWith(MockitoExtension.class)
 class BreathingSpaceServiceTest {
@@ -112,7 +113,7 @@ class BreathingSpaceServiceTest {
             .expectedEndDate(EXPECTED_END_DATE)
             .build();
         when(breathingSpaceRepository
-                 .findFirstByPcsCaseCaseReferenceAndLiftedAtIsNullOrderByStartDateDesc(CASE_REFERENCE))
+                 .findFirstByPcsCaseCaseReferenceAndLiftedAtIsNull(CASE_REFERENCE))
             .thenReturn(Optional.of(entity));
 
         // When
@@ -126,7 +127,7 @@ class BreathingSpaceServiceTest {
     void shouldReturnEmptyWhenNoActiveBreathingSpace() {
         // Given
         when(breathingSpaceRepository
-                 .findFirstByPcsCaseCaseReferenceAndLiftedAtIsNullOrderByStartDateDesc(CASE_REFERENCE))
+                 .findFirstByPcsCaseCaseReferenceAndLiftedAtIsNull(CASE_REFERENCE))
             .thenReturn(Optional.empty());
 
         // When
@@ -141,7 +142,7 @@ class BreathingSpaceServiceTest {
         // Given
         BreathingSpaceEntity entity = BreathingSpaceEntity.builder().build();
         when(breathingSpaceRepository
-                 .findFirstByPcsCaseCaseReferenceAndLiftedAtIsNullOrderByStartDateDesc(CASE_REFERENCE))
+                 .findFirstByPcsCaseCaseReferenceAndLiftedAtIsNull(CASE_REFERENCE))
             .thenReturn(Optional.of(entity));
 
         // When
@@ -156,7 +157,7 @@ class BreathingSpaceServiceTest {
     void shouldThrowWhenNoActiveBreathingSpaceToLift() {
         // Given
         when(breathingSpaceRepository
-                 .findFirstByPcsCaseCaseReferenceAndLiftedAtIsNullOrderByStartDateDesc(CASE_REFERENCE))
+                 .findFirstByPcsCaseCaseReferenceAndLiftedAtIsNull(CASE_REFERENCE))
             .thenReturn(Optional.empty());
 
         // When / Then
@@ -165,6 +166,23 @@ class BreathingSpaceServiceTest {
             .hasMessageContaining(String.valueOf(CASE_REFERENCE));
 
         verify(breathingSpaceRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldThrowWhenEnteringBreathingSpaceAndOneIsAlreadyActive() {
+        // Given
+        when(breathingSpaceRepository.findFirstByPcsCaseCaseReferenceAndLiftedAtIsNull(CASE_REFERENCE))
+            .thenReturn(Optional.of(BreathingSpaceEntity.builder().build()));
+
+        BreathingSpaceDetails details = stub();
+
+        // When / Then
+        assertThatThrownBy(() -> underTest.enterBreathingSpace(CASE_REFERENCE, details))
+            .isInstanceOf(ActiveBreathingSpaceExistsException.class)
+            .hasMessageContaining(String.valueOf(CASE_REFERENCE));
+
+        verify(breathingSpaceRepository, never()).save(any());
+        verifyNoInteractions(pcsCaseService, enforcementOrderService);
     }
 
     @Test

@@ -8,6 +8,6 @@ import java.util.UUID;
 
 public interface BreathingSpaceRepository extends JpaRepository<BreathingSpaceEntity, UUID> {
 
-    Optional<BreathingSpaceEntity> findFirstByPcsCaseCaseReferenceAndLiftedAtIsNullOrderByStartDateDesc(
+    Optional<BreathingSpaceEntity> findFirstByPcsCaseCaseReferenceAndLiftedAtIsNull(
         long caseReference);
 }
