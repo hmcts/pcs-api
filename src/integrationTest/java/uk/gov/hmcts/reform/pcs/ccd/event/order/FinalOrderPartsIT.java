@@ -41,6 +41,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.PENDING_CASE_ISSUED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState.GEN_APP_ISSUED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState.PENDING_GEN_APP_ISSUED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType.ADJOURN;
@@ -196,6 +198,9 @@ class FinalOrderPartsIT extends OrderEventIT {
             addWarrant(pcsCase, warrant(), LocalDateTime.of(2026, 11, 2, 10, 0));
             // Stored without its type answer, as older records may be.
             addWarrant(pcsCase, EnforcementOrder.builder().build(), LocalDateTime.of(2026, 11, 3, 9, 0));
+            // A draft the claimant has not submitted is not a part of the case.
+            pcsCase.getEnforcementOrders().add(EnforcementOrderEntity.builder().pcsCase(pcsCase)
+                .state(AWAITING_SUBMISSION_TO_HMCTS).enforcementOrder(warrant()).build());
         });
         judgeSubmitsOrder();
 
@@ -257,8 +262,8 @@ class FinalOrderPartsIT extends OrderEventIT {
         var statementOfTruth = StatementOfTruthEntity.builder().accepted(YesOrNo.YES).fullName("A Solicitor")
             .completedDate(submitted).build();
         entityManager.persist(statementOfTruth);
-        pcsCase.getMainClaim().getEnforcementOrders().add(EnforcementOrderEntity.builder()
-            .claim(pcsCase.getMainClaim()).statementOfTruth(statementOfTruth).enforcementOrder(answers).build());
+        pcsCase.getEnforcementOrders().add(EnforcementOrderEntity.builder().pcsCase(pcsCase)
+            .state(PENDING_CASE_ISSUED).statementOfTruth(statementOfTruth).enforcementOrder(answers).build());
     }
 
     private static EnforcementOrder warrant() {

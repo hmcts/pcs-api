@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.external.ExternalRejection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.CasePart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.CasePart.Kind;
@@ -23,6 +24,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -54,6 +57,9 @@ class LiveCaseParts {
         "A part of the case you selected is no longer open. Reload the order and choose the parts again";
 
     private static final DateTimeFormatter SUBMITTED_ON = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK);
+    /** Enforcement applications the claimant has submitted; drafts and discarded ones are not parts of the case. */
+    private static final Set<EnforcementState> SUBMITTED_ENFORCEMENT = EnumSet.of(
+        EnforcementState.PENDING_CASE_ISSUED, EnforcementState.CASE_PROGRESSION, EnforcementState.BREATHING_SPACE);
 
     private final OrderTasks orderTasks;
     private final OrderRepository orderRepository;
@@ -78,7 +84,7 @@ class LiveCaseParts {
                     .map(counterClaim -> new LivePart(Kind.COUNTERCLAIM, counterClaim.getId(), "Counterclaim%s - %s"
                         .formatted(Optional.ofNullable(counterClaim.getRank()).map(rank -> " CC" + rank).orElse(""),
                             party(claim, counterClaim.getParty())))),
-                enforcements(claim))
+                enforcements(pcsCase))
             .flatMap(parts -> parts)
             .filter(part -> !resolved.contains(part.part()))
             .toList();
@@ -118,14 +124,15 @@ class LiveCaseParts {
     }
 
     /**
-     * The claim's enforcement applications, earliest first, each numbered among those of its type in the order they
-     * were submitted, as "Warrant of possession 2 - submitted 2 November 2026", so two made the same day differ and
-     * keep their labels as more are made.
+     * The case's submitted enforcement applications, earliest first, each numbered among those of its type in the
+     * order they were submitted, as "Warrant of possession 2 - submitted 2 November 2026", so two made the same day
+     * differ and keep their labels as more are made.
      */
-    private static Stream<LivePart> enforcements(ClaimEntity claim) {
+    private static Stream<LivePart> enforcements(PcsCaseEntity pcsCase) {
         Map<String, Integer> counts = new HashMap<>();
         List<LivePart> parts = new ArrayList<>();
-        claim.getEnforcementOrders().stream()
+        pcsCase.getEnforcementOrders().stream()
+            .filter(enforcement -> SUBMITTED_ENFORCEMENT.contains(enforcement.getState()))
             .sorted(Comparator.comparing(LiveCaseParts::submitted, nullsLast(naturalOrder()))
                 .thenComparing(EnforcementOrderEntity::getId))
             .forEach(enforcement -> {

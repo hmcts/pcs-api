@@ -11,8 +11,8 @@ CREATE TABLE order_final_part (
                          REFERENCES general_application(id),
     counter_claim_id UUID GENERATED ALWAYS AS (CASE WHEN kind = 'COUNTERCLAIM' THEN part_id END) STORED
                          REFERENCES counter_claim(id),
-    enf_case_id      UUID GENERATED ALWAYS AS (CASE WHEN kind = 'ENFORCEMENT' THEN part_id END) STORED
-                         REFERENCES enf_case(id),
+    enf_app_id       UUID GENERATED ALWAYS AS (CASE WHEN kind = 'ENFORCEMENT' THEN part_id END) STORED
+                         REFERENCES enf_application(id),
     PRIMARY KEY (order_id, kind, part_id)
 );
 
