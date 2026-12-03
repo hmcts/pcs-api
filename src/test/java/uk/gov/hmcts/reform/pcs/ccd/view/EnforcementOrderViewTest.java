@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.SuspendedOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -37,6 +38,9 @@ class EnforcementOrderViewTest {
 
     @Mock
     private SuspendedOrderService suspendedOrderService;
+
+    @Mock
+    private AddressFormatter addressFormatter;
 
     @InjectMocks
     private EnforcementOrderView underTest;

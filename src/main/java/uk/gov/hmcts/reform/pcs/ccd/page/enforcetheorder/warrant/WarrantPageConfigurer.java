@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageConfigurer;
 @AllArgsConstructor
 public class WarrantPageConfigurer implements PageConfigurer {
 
+    private final NameAndAddressForEvictionPage nameAndAddressForEvictionPage;
     private final ViolentAggressiveRiskPage violentAggressiveRiskPage;
     private final VerbalOrWrittenThreatsRiskPage verbalOrWrittenThreatsRiskPage;
     private final ProtestorGroupRiskPage protestorGroupRiskPage;
@@ -19,13 +20,12 @@ public class WarrantPageConfigurer implements PageConfigurer {
     private final PropertyAccessDetailsPage propertyAccessDetailsPage;
     private final VulnerableAdultsChildrenPage vulnerableAdultsChildrenPage;
     private final AdditionalInformationPage additionalInformationPage;
-    private final LandRegistryFeesPage landRegistryFeesPage;
     private final DefendantsDOBPage defendantsDOBPage;
 
     @Override
     public void configurePages(PageBuilder pageBuilder) {
         pageBuilder
-            .add(new NameAndAddressForEvictionPage())
+            .add(nameAndAddressForEvictionPage)
             .add(new ChangeNameAddressPage())
             .add(new GenAppHoldingPage())
             .add(new BreathingSpacePage())
@@ -35,8 +35,6 @@ public class WarrantPageConfigurer implements PageConfigurer {
             .add(new UploadStatementPage())
             .add(new ConfirmIfDOBKnownPage())
             .add(defendantsDOBPage)
-            .add(new PeopleWhoWillBeEvictedPage())
-            .add(new PeopleYouWantToEvictPage())
             .add(new LivingInThePropertyPage())
             .add(new EvictionDelayWarningPage())
             .add(new EvictionRisksPosedPage())
@@ -50,10 +48,6 @@ public class WarrantPageConfigurer implements PageConfigurer {
             .add(vulnerableAdultsChildrenPage)
             .add(propertyAccessDetailsPage)
             .add(additionalInformationPage)
-            .add(new MoneyOwedPage())
-            .add(new LegalCostsPage())
-            .add(landRegistryFeesPage)
-            .add(new RepaymentsPage())
             .add(new LanguageUsedPage())
             .add(new StatementOfTruthPage());
     }

@@ -32,6 +32,7 @@ import java.util.Set;
 @JsonNaming(PropertyNamingStrategies.UpperCamelCaseStrategy.class)
 @NoArgsConstructor
 @AllArgsConstructor
+@SuppressWarnings({"java:S1133", "java:S6355"})
 public class WarrantDetails {
 
     @JsonUnwrapped
@@ -53,8 +54,14 @@ public class WarrantDetails {
     )
     private VerticalYesNo defendantMissedPayments;
 
+    /**
+     * Not needed in R1.4
+     *
+     * @deprecated This model is retained only for backwards compatibility.
+     */
     @JsonUnwrapped
     @CCD
+    @Deprecated
     private PeopleToEvict peopleToEvict;
 
     @CCD(
@@ -74,9 +81,21 @@ public class WarrantDetails {
     @CCD(searchable = false)
     private YesOrNo showChangeNameAddressPage;
 
+    /**
+     * Not needed in R1.4
+     *
+     * @deprecated This field is retained only for backwards compatibility.
+     */
+    @Deprecated
     @CCD(searchable = false)
     private YesOrNo showPeopleWhoWillBeEvictedPage;
 
+    /**
+     * Not needed in R1.4
+     *
+     * @deprecated This field is retained only for backwards compatibility.
+     */
+    @Deprecated
     @CCD(searchable = false)
     private YesOrNo showPeopleYouWantToEvictPage;
 
@@ -102,18 +121,42 @@ public class WarrantDetails {
     @CCD
     private PropertyAccessDetails propertyAccessDetails;
 
+    /**
+     * This field is retained only for backwards compatibility.
+     *
+     * @deprecated As of release 1.4
+     */
+    @Deprecated
     @JsonUnwrapped
     @CCD
     private LegalCosts legalCosts;
 
+    /**
+     * This field is retained only for backwards compatibility.
+     *
+     * @deprecated As of release 1.4
+     */
+    @Deprecated
     @JsonUnwrapped
     @CCD
     private MoneyOwedByDefendants moneyOwedByDefendants;
 
+    /**
+     * This field is retained only for backwards compatibility.
+     *
+     * @deprecated As of release 1.4
+     */
+    @Deprecated
     @JsonUnwrapped
     @CCD
     private LandRegistryFees landRegistryFees;
 
+    /**
+     * This field is retained only for backwards compatibility.
+     *
+     * @deprecated As of release 1.4
+     */
+    @Deprecated
     @JsonUnwrapped
     @CCD
     private RepaymentCosts repaymentCosts;
