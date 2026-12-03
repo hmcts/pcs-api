@@ -15,18 +15,21 @@ import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseBundlesView;
 
+import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
 import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class OrderCaseContextTest {
 
     private static final long CASE_REFERENCE = 1234L;
+    private static final int COURT = 20262;
 
     @Mock
     private AddressMapper addressMapper;
@@ -58,12 +61,14 @@ class OrderCaseContextTest {
         // Given
         String expectedCaseName = "some case name";
         when(caseNameFormatter.formatCaseName(anyList(), anyList())).thenReturn(expectedCaseName);
+        when(locationReferenceService.getCourtVenues(List.of(COURT))).thenReturn(List.of(mock(CourtVenue.class)));
 
         ClaimEntity mainClaim = ClaimEntity.builder()
             .build();
 
         PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder()
             .caseReference(CASE_REFERENCE)
+            .caseManagementLocation(COURT)
             .claims(List.of(mainClaim))
             .build();
 

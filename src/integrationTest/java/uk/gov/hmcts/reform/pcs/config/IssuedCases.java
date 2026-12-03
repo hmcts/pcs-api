@@ -37,7 +37,7 @@ public class IssuedCases {
 
     public static final String CLAIMANT = "Possession Claims Solicitor Org";
     public static final String DEFENDANT = "Jane Doe";
-    // The court managing every issued case, which OrderEventIT has location reference data answer for.
+    // The court managing every issued case, which AbstractPostgresContainerIT has location reference data answer for.
     public static final int COURT_EPIMMS_ID = 20262;
 
     private final CcdEventTestSupport<PCSCase, State> events;
