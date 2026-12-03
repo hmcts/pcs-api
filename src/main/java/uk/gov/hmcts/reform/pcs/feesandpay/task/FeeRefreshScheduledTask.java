@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeRegisterCacheService;
+import uk.gov.hmcts.reform.pcs.feesandpay.service.UnpaidFeeRepricingService;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Duration;
@@ -25,6 +26,7 @@ public class FeeRefreshScheduledTask {
     private final int maxRetries;
     private final Duration backoffDelay;
     private final FeeRegisterCacheService feeRegisterCacheService;
+    private final UnpaidFeeRepricingService unpaidFeeRepricingService;
     private final FeatureToggleService featureToggleService;
 
     public FeeRefreshScheduledTask(
@@ -32,12 +34,14 @@ public class FeeRefreshScheduledTask {
         @Value("${fee-refresh.request.max-retries:3}") int maxRetries,
         @Value("${fee-refresh.request.backoff-delay-seconds:10s}") Duration backoffDelay,
         FeeRegisterCacheService feeRegisterCacheService,
+        UnpaidFeeRepricingService unpaidFeeRepricingService,
         FeatureToggleService featureToggleService
     ) {
         this.schedule = schedule;
         this.maxRetries = maxRetries;
         this.backoffDelay = backoffDelay;
         this.feeRegisterCacheService = feeRegisterCacheService;
+        this.unpaidFeeRepricingService = unpaidFeeRepricingService;
         this.featureToggleService = featureToggleService;
     }
 
@@ -57,6 +61,7 @@ public class FeeRefreshScheduledTask {
         }
         log.info("Fee refresh starting.");
         feeRegisterCacheService.refreshFlatFees();
+        unpaidFeeRepricingService.repriceUnpaidServiceRequests();
         log.info("Fee refresh finished.");
     }
 

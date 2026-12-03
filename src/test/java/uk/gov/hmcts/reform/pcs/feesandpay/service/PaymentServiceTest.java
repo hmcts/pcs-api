@@ -216,7 +216,6 @@ class PaymentServiceTest {
             when(mapper.writeValueAsString(any())).thenThrow(new JsonProcessingException("Unable to write to json") {});
             setPrivateField(underTest, "objectMapper", mapper);
             FeesAndPayTaskData feesAndPayTaskData = createFeesAndPayTaskData(feeDetails);
-            paymentsClientDependencies(feeDetails);
 
             // When / Then
             assertThatExceptionOfType(PaymentException.class)

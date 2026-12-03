@@ -5,14 +5,17 @@ import com.github.kagkarlsson.scheduler.task.helper.RecurringTask;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeRegisterCacheService;
+import uk.gov.hmcts.reform.pcs.feesandpay.service.UnpaidFeeRepricingService;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,6 +29,8 @@ class FeeRefreshScheduledTaskTest {
     @Mock
     private FeeRegisterCacheService feeRegisterCacheService;
     @Mock
+    private UnpaidFeeRepricingService unpaidFeeRepricingService;
+    @Mock
     private FeatureToggleService featureToggleService;
 
     private FeeRefreshScheduledTask underTest;
@@ -33,7 +38,8 @@ class FeeRefreshScheduledTaskTest {
     @BeforeEach
     void setUp() {
         underTest = new FeeRefreshScheduledTask(
-            "DAILY|00:10", 3, Duration.ofSeconds(10), feeRegisterCacheService, featureToggleService);
+            "DAILY|00:10", 3, Duration.ofSeconds(10),
+            feeRegisterCacheService, unpaidFeeRepricingService, featureToggleService);
     }
 
     @Test
@@ -43,6 +49,7 @@ class FeeRefreshScheduledTaskTest {
         underTest.run();
 
         verify(feeRegisterCacheService, never()).refreshFlatFees();
+        verify(unpaidFeeRepricingService, never()).repriceUnpaidServiceRequests();
     }
 
     @Test
@@ -51,7 +58,9 @@ class FeeRefreshScheduledTaskTest {
 
         underTest.feeRefreshTask().execute(new TaskInstance<>(TASK_NAME, RecurringTask.INSTANCE), null);
 
-        verify(feeRegisterCacheService).refreshFlatFees();
+        InOrder order = inOrder(feeRegisterCacheService, unpaidFeeRepricingService);
+        order.verify(feeRegisterCacheService).refreshFlatFees();
+        order.verify(unpaidFeeRepricingService).repriceUnpaidServiceRequests();
     }
 
     @Test

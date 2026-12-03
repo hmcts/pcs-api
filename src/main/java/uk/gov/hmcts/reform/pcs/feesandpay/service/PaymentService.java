@@ -102,11 +102,24 @@ public class PaymentService {
     @Transactional
     public PaymentServiceResponse createServiceRequest(FeesAndPayTaskData feesAndPayTaskData) {
         log.info("Building payload for caseReference: {}", feesAndPayTaskData);
+        long caseReference = feesAndPayTaskData.getCaseReference();
+        String feesAndPayTaskDataAsString = writeAsString(feesAndPayTaskData);
+        PaymentServiceResponse paymentServiceResponse = createServiceRequestInPayments(feesAndPayTaskData);
+        ClaimEntity claimEntity = pcsCaseService.retrieveClaimEntity(caseReference);
+        log.info("Response received for caseReference: {} - Response : {}", caseReference, paymentServiceResponse);
+        saveNewFeePayment(feesAndPayTaskDataAsString, feesAndPayTaskData, claimEntity,
+                          paymentServiceResponse.getServiceRequestReference());
+        return paymentServiceResponse;
+    }
+
+    /**
+     * Creates the service request in Payments and does not insert a fee_payment row.
+     */
+    public PaymentServiceResponse createServiceRequestInPayments(FeesAndPayTaskData feesAndPayTaskData) {
         FeeDto feeDto = paymentRequestMapper.toFeeDto(feesAndPayTaskData.getFeeDetails(),
                                                       feesAndPayTaskData.getVolume());
         CasePaymentRequestDto casePaymentRequest = paymentRequestMapper.toCasePaymentRequest(
             feesAndPayTaskData.getResponsiblePartyName());
-
         long caseReference = feesAndPayTaskData.getCaseReference();
         CreateServiceRequestDTO requestDto = CreateServiceRequestDTO.builder()
             .callBackUrl(callbackUrl)
@@ -116,16 +129,9 @@ public class PaymentService {
             .fees(new FeeDto[]{feeDto})
             .hmctsOrgId(hmctsOrgId)
             .build();
-        String feesAndPayTaskDataAsString = writeAsString(feesAndPayTaskData);
         log.info("Calling ServiceCreateRequest with callback url: {} using hmctsOrgId: {} for caseReference: {}",
                  callbackUrl, hmctsOrgId, caseReference);
-        PaymentServiceResponse paymentServiceResponse = paymentsClient.createServiceRequest(
-            systemUpdateUserTokenProvider.getAuthToken(), requestDto);
-        ClaimEntity claimEntity = pcsCaseService.retrieveClaimEntity(caseReference);
-        log.info("Response received for caseReference: {} - Response : {}", caseReference, paymentServiceResponse);
-        saveNewFeePayment(feesAndPayTaskDataAsString, feesAndPayTaskData, claimEntity,
-                          paymentServiceResponse.getServiceRequestReference());
-        return paymentServiceResponse;
+        return paymentsClient.createServiceRequest(systemUpdateUserTokenProvider.getAuthToken(), requestDto);
     }
 
     public CreateCardPaymentResponse createPaymentRequest(String serviceRequestReference,
