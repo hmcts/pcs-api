@@ -25,6 +25,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.ChangeReasonRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeScheduler;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
@@ -73,6 +74,9 @@ public class HearingServiceTest {
     @Mock
     private ChangeReasonRepository changeReasonRepository;
 
+    @Mock
+    private HearingNoticeScheduler hearingNoticeScheduler;
+
     private HearingService hearingService;
 
     @BeforeEach
@@ -85,6 +89,7 @@ public class HearingServiceTest {
             documentRepository,
             userNameService,
             changeReasonRepository,
+            hearingNoticeScheduler,
             FIXED_UK_CLOCK
         );
     }
@@ -317,7 +322,7 @@ public class HearingServiceTest {
         when(partyRepository.findAllById(Set.of(partyId))).thenReturn(List.of(partyEntity));
 
         // When
-        hearingService.updateHearing(caseReference, pcsCase);
+        hearingService.updateHearing(caseReference, pcsCase, false);
 
         ArgumentCaptor<HearingEntity> hearingEntityCaptor = ArgumentCaptor.forClass(HearingEntity.class);
         verify(hearingRepository).save(hearingEntityCaptor.capture());
@@ -387,7 +392,7 @@ public class HearingServiceTest {
             .build();
 
         // When
-        hearingService.updateHearing(caseReference, pcsCase);
+        hearingService.updateHearing(caseReference, pcsCase, false);
 
         ArgumentCaptor<HearingEntity> hearingEntityCaptor = ArgumentCaptor.forClass(HearingEntity.class);
         verify(hearingRepository).save(hearingEntityCaptor.capture());
@@ -1020,7 +1025,7 @@ public class HearingServiceTest {
             .build();
 
         // When
-        hearingService.updateHearing(caseReference, pcsCase);
+        hearingService.updateHearing(caseReference, pcsCase, false);
 
         ArgumentCaptor<HearingEntity> hearingEntityCaptor = ArgumentCaptor.forClass(HearingEntity.class);
         verify(hearingRepository).save(hearingEntityCaptor.capture());
@@ -1070,7 +1075,7 @@ public class HearingServiceTest {
             .hearing(hearing)
             .build();
 
-        hearingService.updateHearing(caseReference, pcsCase);
+        hearingService.updateHearing(caseReference, pcsCase, false);
 
         verify(hearingRepository).save(selectedHearing);
         assertThat(selectedHearing.getHearingNoticeParties())
@@ -1194,7 +1199,7 @@ public class HearingServiceTest {
         when(partyRepository.findAllById(Set.of(newPartyId))).thenReturn(List.of(partyEntity2));
 
         // When
-        hearingService.updateHearing(caseReference, pcsCase);
+        hearingService.updateHearing(caseReference, pcsCase, false);
 
         ArgumentCaptor<HearingEntity> hearingEntityCaptor = ArgumentCaptor.forClass(HearingEntity.class);
         verify(hearingRepository).save(hearingEntityCaptor.capture());
@@ -1245,10 +1250,11 @@ public class HearingServiceTest {
             .build();
         long caseReference = 12345L;
         when(pcsCaseService.loadCase(caseReference)).thenReturn(pcsCaseEntity);
-        when(documentRepository.existsByHearing_IdAndType(1, DocumentType.NOTICE_OF_HEARING)).thenReturn(true);
+        when(documentRepository.existsByHearing_IdAndTypeIn(1,
+            List.of(DocumentType.NOTICE_OF_HEARING, DocumentType.HEARING_CHANGE_NOTICE))).thenReturn(true);
 
         // When
-        hearingService.updateHearing(caseReference, pcsCase);
+        hearingService.updateHearing(caseReference, pcsCase, false);
 
         // Then
         assertThat(editedHearing.getNoticeNumber()).isEqualTo(3);
@@ -1278,10 +1284,11 @@ public class HearingServiceTest {
             .build();
         long caseReference = 12345L;
         when(pcsCaseService.loadCase(caseReference)).thenReturn(pcsCaseEntity);
-        when(documentRepository.existsByHearing_IdAndType(1, DocumentType.NOTICE_OF_HEARING)).thenReturn(false);
+        when(documentRepository.existsByHearing_IdAndTypeIn(1,
+            List.of(DocumentType.NOTICE_OF_HEARING, DocumentType.HEARING_CHANGE_NOTICE))).thenReturn(false);
 
         // When
-        hearingService.updateHearing(caseReference, pcsCase);
+        hearingService.updateHearing(caseReference, pcsCase, false);
 
         // Then
         assertThat(editedHearing.getNoticeNumber()).isEqualTo(1);

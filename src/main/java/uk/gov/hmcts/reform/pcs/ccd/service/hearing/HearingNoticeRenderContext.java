@@ -8,5 +8,6 @@ import java.util.UUID;
  * Everything needed to generate one recipient's notice, loaded inside the read-only transaction so the
  * generation itself runs with no transaction and no lazy JPA access.
  */
-public record HearingNoticeRenderContext(UUID partyId, HearingNoticePayload payload, String filename) {
+public record HearingNoticeRenderContext(UUID partyId, HearingNoticePayload payload, String filename,
+                                         String templateId) {
 }
