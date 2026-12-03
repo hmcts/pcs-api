@@ -73,8 +73,6 @@ class DeleteDraftApplicationTest extends BaseEventTest {
 
         // Then
         verify(enforcementOrderService).requestDraftDeletion(TEST_CASE_REFERENCE);
-        verify(enforcementOrderService, never()).markEnforcementApplicationAsDraftDiscarded(TEST_CASE_REFERENCE);
-
         assertThat(submitResponse.getConfirmationBody())
                 .contains("Draft application deleted");
     }
@@ -93,8 +91,6 @@ class DeleteDraftApplicationTest extends BaseEventTest {
 
         // Then
         verify(enforcementOrderService, never()).requestDraftDeletion(TEST_CASE_REFERENCE);
-        verify(enforcementOrderService, never()).markEnforcementApplicationAsDraftDiscarded(TEST_CASE_REFERENCE);
-
         assertThat(submitResponse.getConfirmationBody()).isNull();
     }
 }

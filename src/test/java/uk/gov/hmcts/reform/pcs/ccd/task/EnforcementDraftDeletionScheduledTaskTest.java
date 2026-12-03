@@ -63,7 +63,9 @@ class EnforcementDraftDeletionScheduledTaskTest {
         underTest.runSweep();
 
         // Then
-        verify(draftEnforcementDeletionService, never()).deleteExpiredDraftEnforcementApplications(DISCARD_AFTER_DAYS);
+        verify(draftEnforcementDeletionService, never()).markExpiredCasesAsDraftDiscarded(DISCARD_AFTER_DAYS);
+        verify(draftEnforcementDeletionService, never()).markCasesRequestedForDeletionAsDraftDiscarded();
+        verify(draftEnforcementDeletionService, never()).deleteCasesMarkedAsDraftDiscarded(DISCARD_AFTER_DAYS);
     }
 
     @Test
@@ -72,7 +74,10 @@ class EnforcementDraftDeletionScheduledTaskTest {
         underTest.runSweep();
 
         // Then
-        verify(draftEnforcementDeletionService).deleteExpiredDraftEnforcementApplications(DISCARD_AFTER_DAYS);
+        verify(draftEnforcementDeletionService).markExpiredCasesAsDraftDiscarded(DISCARD_AFTER_DAYS);
+        verify(draftEnforcementDeletionService)
+                .markCasesRequestedForDeletionAsDraftDiscarded();
+        verify(draftEnforcementDeletionService).deleteCasesMarkedAsDraftDiscarded(DISCARD_AFTER_DAYS);
     }
 
     @Test
@@ -81,12 +86,12 @@ class EnforcementDraftDeletionScheduledTaskTest {
         RuntimeException exception = new RuntimeException("Deletion failed");
         doThrow(exception)
                 .when(draftEnforcementDeletionService)
-                .deleteExpiredDraftEnforcementApplications(DISCARD_AFTER_DAYS);
+                .markExpiredCasesAsDraftDiscarded(DISCARD_AFTER_DAYS);
 
         // When
         RuntimeException thrown = assertThrows(RuntimeException.class, () -> underTest.runSweep());
 
-        verify(draftEnforcementDeletionService).deleteExpiredDraftEnforcementApplications(DISCARD_AFTER_DAYS);
+        verify(draftEnforcementDeletionService).markExpiredCasesAsDraftDiscarded(DISCARD_AFTER_DAYS);
         assertSame(exception, thrown);
     }
 
@@ -125,7 +130,10 @@ class EnforcementDraftDeletionScheduledTaskTest {
         task.execute(taskInstance(), null);
 
         // Then
-        verify(draftEnforcementDeletionService).deleteExpiredDraftEnforcementApplications(DISCARD_AFTER_DAYS);
+        verify(draftEnforcementDeletionService).markExpiredCasesAsDraftDiscarded(DISCARD_AFTER_DAYS);
+        verify(draftEnforcementDeletionService)
+                .markCasesRequestedForDeletionAsDraftDiscarded();
+        verify(draftEnforcementDeletionService).deleteCasesMarkedAsDraftDiscarded(DISCARD_AFTER_DAYS);
     }
 
     @Test

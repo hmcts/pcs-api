@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DraftCaseDataRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 
@@ -26,40 +27,30 @@ public class DraftEnforcementDeletionService {
     private final EnforcementOrderRepository enforcementOrderRepository;
 
     @Transactional
-    public void deleteExpiredDraftEnforcementApplications(long discardDays) {
-        deleteFromDraftTable(discardDays);
-        deleteFromEnforcementApplicationTable(discardDays);
+    public void markExpiredCasesAsDraftDiscarded(long discardDays) {
+        Instant cutoff = Instant.now().minus(discardDays, ChronoUnit.DAYS);
+        log.info("Marking expired enforcement applications as discarded before {}", cutoff);
+        int expiredUnsubmittedDraftApplications = enforcementOrderRepository.updateStateForExpiredUnsubmittedDrafts(
+                cutoff,
+                AWAITING_SUBMISSION_TO_HMCTS,
+                DRAFT_DISCARDED,
+                enforceTheOrder
+        );
+        int expiredSubmittedDraftApplications = enforcementOrderRepository.updateStateForExpiredSubmittedDrafts(
+                cutoff,
+                PENDING_CASE_ISSUED,
+                DRAFT_DISCARDED
+        );
+        log.info(
+                "Marked {} expired awaiting and {} expired pending enforcement applications as discarded.",
+                expiredUnsubmittedDraftApplications,
+                expiredSubmittedDraftApplications
+        );
     }
 
     @Transactional
-    public void deleteDraftEnforcementApplicationsMarkedForDeletion() {
-        deleteFromDraftTableByState();
-    }
-
-    private void deleteFromDraftTable(long discardDays) {
-        Instant cutoff = Instant.now().minus(discardDays, ChronoUnit.DAYS);
-        log.info("Running deletion of Enforcement Drafts at a cut off of {}", cutoff);
-        int numberRemoved = draftCaseDataRepository
-                .deleteByEventIdAndCutoff(enforceTheOrder, cutoff);
-        log.info("Removed: {} cases.", numberRemoved);
-    }
-
-    private void deleteFromEnforcementApplicationTable(long discardDays) {
-        Instant cutoff = Instant.now().minus(discardDays, ChronoUnit.DAYS);
-        log.info("Running deletion of Draft Enforcement Applications at a cut off of {}", cutoff);
-        int numberRemoved = enforcementOrderRepository.deleteByLastModifiedAtBeforeAndStateIn(
-                cutoff,
-                List.of(
-                        DRAFT_DISCARDED,
-                        AWAITING_SUBMISSION_TO_HMCTS,
-                        PENDING_CASE_ISSUED
-                )
-        );
-        log.info("Removed: {} draft enforcement applications.", numberRemoved);
-    }
-
-    private void deleteFromDraftTableByState() {
-        List<Long> caseReferences = findCaseReferencesRequestedForDeletion();
+    public void markCasesRequestedForDeletionAsDraftDiscarded() {
+        List<Long> caseReferences = enforcementOrderRepository.findCaseReferencesByState(REQUESTED_FOR_DELETION);
         if (caseReferences.isEmpty()) {
             log.info("No enforcement applications are marked for deletion.");
             return;
@@ -69,7 +60,7 @@ public class DraftEnforcementDeletionService {
                 enforceTheOrder,
                 caseReferences
         );
-        log.info("Removed: {} cases from draft table.", numberRemoved);
+        log.info("Removed {} enforcement drafts marked for deletion.", numberRemoved);
         int numberUpdated = enforcementOrderRepository.updateStateByCaseReferenceInAndState(
                 caseReferences,
                 REQUESTED_FOR_DELETION,
@@ -78,7 +69,18 @@ public class DraftEnforcementDeletionService {
         log.info("Marked {} enforcement applications as draft discarded.", numberUpdated);
     }
 
-    private List<Long> findCaseReferencesRequestedForDeletion() {
-        return enforcementOrderRepository.findCaseReferencesByState(REQUESTED_FOR_DELETION);
+    @Transactional
+    public void deleteCasesMarkedAsDraftDiscarded(int discardDays) {
+        deleteFromDraftTable(discardDays);
+        int numberRemoved = enforcementOrderRepository.deleteByState(EnforcementState.DRAFT_DISCARDED);
+        log.info("Deleted {} enforcement applications marked as draft discarded.", numberRemoved);
+    }
+
+    private void deleteFromDraftTable(int discardDays) {
+        Instant cutoff = Instant.now().minus(discardDays, ChronoUnit.DAYS);
+        log.info("Running deletion of Enforcement Drafts at a cut off of {}", cutoff);
+        int numberRemoved = draftCaseDataRepository
+                .deleteByEventIdAndCutoff(enforceTheOrder, cutoff);
+        log.info("Removed: {} draft cases.", numberRemoved);
     }
 }
