@@ -20,6 +20,7 @@ import uk.gov.hmcts.reform.pcs.ccd.model.OrderDocumentTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
+import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
@@ -125,11 +126,13 @@ public class OrderDocumentService {
             .build();
     }
 
-    /** The claim's parties in a role, numbered when there is more than one: "Defendant 1", "Defendant 2". */
+    /**
+     * The claim's parties in a role still on the case, numbered when there is more than one: "Defendant 1",
+     * "Defendant 2".
+     */
     private Stream<OrderParty> parties(ClaimEntity claim, PartyRole role, String label) {
-        List<String> names = claim.getClaimParties().stream()
-            .filter(claimParty -> claimParty.getRole() == role)
-            .map(claimParty -> partyService.getPartyName(claimParty.getParty()))
+        List<String> names = PartyDisplayMapper.partiesByRole(claim, role).stream()
+            .map(partyService::getPartyName)
             .toList();
         return IntStream.range(0, names.size())
             .mapToObj(i -> new OrderParty(names.get(i), names.size() == 1 ? label : label + " " + (i + 1)));
