@@ -56,6 +56,7 @@ import uk.gov.hmcts.reform.pcs.document.model.order.OrderDocumentPayload.OrderPa
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import java.util.Map;
@@ -171,7 +172,8 @@ class OrderDocumentIT extends OrderEventIT {
             .clock(new SettableClock())
             .serializer(new JacksonSerializer(objectMapper))
             .build();
-        scheduler.setTime(Instant.now());
+        // Whole milliseconds, which the database stores exactly, so a job due an hour on is due after an hour's tick.
+        scheduler.setTime(Instant.now().truncatedTo(ChronoUnit.MILLIS));
         final byte[] payload = scheduledGenerationRow().getRawData();
 
         for (int attempt = 0; attempt < 8; attempt++) {
