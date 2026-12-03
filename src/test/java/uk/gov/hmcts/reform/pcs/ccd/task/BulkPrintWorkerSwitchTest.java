@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.ClaimPackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.DefencePackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.GenAppPackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HearingNoticePackSender;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.OrderPackSender;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,6 +24,7 @@ class BulkPrintWorkerSwitchTest {
         .withBean(DefencePackSender.class, () -> mock(DefencePackSender.class))
         .withBean(GenAppPackSender.class, () -> mock(GenAppPackSender.class))
         .withBean(HearingNoticePackSender.class, () -> mock(HearingNoticePackSender.class))
+        .withBean(OrderPackSender.class, () -> mock(OrderPackSender.class))
         .withUserConfiguration(BulkPrintScheduledTask.class)
         .withPropertyValues("bulk-print.schedule=DAILY|02:00");
 
