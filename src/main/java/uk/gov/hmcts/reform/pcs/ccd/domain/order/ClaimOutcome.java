@@ -12,7 +12,6 @@ import java.time.LocalTime;
 /**
  * What an issued order decides about the claim, the same however its wording was written: the frontend derives it
  * from the judge's answers for an order its form generated, and court staff record it for one the judge wrote.
- * Whether it finally resolves the claim is court staff's answer when they issue it, never the client's to send.
  */
 @Embeddable
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -22,16 +21,10 @@ public record ClaimOutcome(@Enumerated(EnumType.STRING) Kind kind,
                            @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "HH:mm") LocalTime possessionTime,
                            @Enumerated(EnumType.STRING) Grounds grounds,
                            String groundsDetails,
-                           Boolean warrantOnNotice,
-                           Boolean finallyResolves) {
+                           Boolean warrantOnNotice) {
 
     public static ClaimOutcome of(Kind kind) {
-        return new ClaimOutcome(kind, null, null, null, null, null, null, null);
-    }
-
-    public ClaimOutcome withFinallyResolves(Boolean resolves) {
-        return new ClaimOutcome(kind, possessionForthwith, possessionDate, possessionTime, grounds, groundsDetails,
-            warrantOnNotice, resolves);
+        return new ClaimOutcome(kind, null, null, null, null, null, null);
     }
 
     /**

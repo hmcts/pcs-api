@@ -68,7 +68,7 @@ class ConfirmOrderReviewIT extends OrderEventIT {
 
     private static final ClaimOutcome OTHER = ClaimOutcome.of(ClaimOutcome.Kind.OTHER);
     private static final ClaimOutcome OUTRIGHT = new ClaimOutcome(ClaimOutcome.Kind.OUTRIGHT_POSSESSION, true, null,
-        null, ClaimOutcome.Grounds.MANDATORY, null, null, null);
+        null, ClaimOutcome.Grounds.MANDATORY, null, null);
 
     private static final String QUERY = "Which defendant does paragraph 2 mean?";
 
@@ -235,8 +235,10 @@ class ConfirmOrderReviewIT extends OrderEventIT {
         assertThat(issued.state()).isEqualTo(ISSUED);
         assertThat(issued.seal()).isEqualTo("HIGH_COURT");
         // Older clients omit both review answers.
-        assertThat(jdbcTemplate.queryForMap("SELECT final_order, enforcement_transferred FROM orders WHERE id = ?",
-            order.id())).containsEntry("final_order", null).containsEntry("enforcement_transferred", null);
+        assertThat(jdbcTemplate.queryForMap("SELECT o.final_order, oc.finally_resolves, oc.enforcement_transferred "
+            + "FROM orders o JOIN order_claim oc ON oc.order_id = o.id WHERE o.id = ?", order.id()))
+            .containsEntry("final_order", null).containsEntry("finally_resolves", null)
+            .containsEntry("enforcement_transferred", null);
         assertThat(outcome.audit().summary()).isEqualTo("Order issued");
         PCSCase view = events.view(caseReference, caseworker);
         assertThat(view.getOrderListMarkdown()).contains("Suspended possession", "Issued");
@@ -256,7 +258,7 @@ class ConfirmOrderReviewIT extends OrderEventIT {
         Order order = judgeSubmitsOrder("the judge's order");
         var freeForm = new IssuedOrder(OrderType.FREE_FORM, Map.of(), WORDING, "the judge's wording");
         var outright = new ClaimOutcome(ClaimOutcome.Kind.OUTRIGHT_POSSESSION, false, LocalDate.of(2026, 12, 4),
-            LocalTime.of(16, 0), ClaimOutcome.Grounds.MANDATORY, "Ground 8", null, null);
+            LocalTime.of(16, 0), ClaimOutcome.Grounds.MANDATORY, "Ground 8", null);
 
         assertThat(asCaseworker.submitExpectingRejection(new ConfirmOrderReviewRequest(ISSUE, order.id(),
             order.version(), "staff-review", null,
@@ -363,8 +365,8 @@ class ConfirmOrderReviewIT extends OrderEventIT {
         Order transferOnly = judgeSubmitsOrder("the judge's next order", OrderType.FREE_FORM);
         asCaseworker.submitExpectingSuccess(issuingOutright(transferOnly, OUTRIGHT, false, List.of(), true));
 
-        assertThat(jdbcTemplate.queryForList("SELECT id, final_order, enforcement_transferred FROM orders "
-            + "WHERE id IN (?, ?)", finalOnly.id(), transferOnly.id()))
+        assertThat(jdbcTemplate.queryForList("SELECT o.id, o.final_order, oc.enforcement_transferred FROM orders o "
+            + "JOIN order_claim oc ON oc.order_id = o.id WHERE o.id IN (?, ?)", finalOnly.id(), transferOnly.id()))
             .extracting(row -> row.get("id"), row -> row.get("final_order"), row -> row.get("enforcement_transferred"))
             .containsExactlyInAnyOrder(tuple(finalOnly.id(), true, false), tuple(transferOnly.id(), false, true));
     }
@@ -380,7 +382,7 @@ class ConfirmOrderReviewIT extends OrderEventIT {
             .errors()).containsExactly(ConfirmOrderReview.NOT_TRANSFERABLE);
 
         asCaseworker.submitExpectingSuccess(issuingOutright(freeForm, OTHER, null, null, null));
-        assertThat(jdbcTemplate.queryForObject("SELECT enforcement_transferred FROM orders WHERE id = ?",
+        assertThat(jdbcTemplate.queryForObject("SELECT enforcement_transferred FROM order_claim WHERE order_id = ?",
             Boolean.class, freeForm.id())).isNull();
     }
 

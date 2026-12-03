@@ -19,19 +19,23 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ReviewDate;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.ApplicationDecision;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.CasePart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.Issue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.IssuedOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.ReviewDateEntry;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.GenAppDecision;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MoneyJudgment;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderLink;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.MoneyJudgmentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.OrderClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.OrderGenApp;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderStepEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -49,9 +53,12 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
@@ -160,6 +167,38 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
         return ExternalSubmitResponse.accepted("Order returned to judge", "Returned an order to the judge");
     }
 
+    /**
+     * Records what the order says about each part of the case: what it decides about the claim and each application,
+     * as issued, and whether court staff said it finally resolves the part. Their answer stands apart from the
+     * decision, so a part the order decides nothing about is recorded only when they chose it, and each answer is
+     * unknown when an older client did not say whether the order is final.
+     */
+    private static void recordParts(OrderEntity order, Issue issue, Set<CasePart> resolves) {
+        Function<CasePart, Boolean> resolved = part -> issue.finalOrder() == null ? null : resolves.contains(part);
+        Map<UUID, GenAppDecision> decisions = issue.order().applicationDecisions().stream()
+            .collect(Collectors.toMap(ApplicationDecision::genAppId, ApplicationDecision::decision, (a, b) -> b));
+        Stream.concat(decisions.keySet().stream(), ids(resolves, CasePart.Kind.GENERAL_APPLICATION)).distinct()
+            .forEach(genAppId -> order.getGenApps().put(genAppId, new OrderGenApp(decisions.get(genAppId),
+                resolved.apply(new CasePart(CasePart.Kind.GENERAL_APPLICATION, genAppId)))));
+        ClaimEntity claim = order.getPcsCase().getMainClaim();
+        if (claim != null) {
+            // An order making no order on the claim records no outcome for it.
+            ClaimOutcome outcome = issue.claimOutcome().kind() == ClaimOutcome.Kind.NO_ORDER
+                ? null : issue.claimOutcome();
+            Boolean resolvesClaim = resolved.apply(new CasePart(CasePart.Kind.MAIN_CLAIM, claim.getId()));
+            if (outcome != null || Boolean.TRUE.equals(resolvesClaim)) {
+                order.getClaims().put(claim.getId(),
+                    new OrderClaim(outcome, resolvesClaim, issue.enforcementTransferred()));
+            }
+        }
+        ids(resolves, CasePart.Kind.COUNTERCLAIM).forEach(order.getResolvedCounterClaims()::add);
+        ids(resolves, CasePart.Kind.ENFORCEMENT).forEach(order.getResolvedEnforcements()::add);
+    }
+
+    private static Stream<UUID> ids(Set<CasePart> parts, CasePart.Kind kind) {
+        return parts.stream().filter(part -> part.kind() == kind).map(CasePart::id);
+    }
+
     private ExternalSubmitResponse<State> issue(OrderEntity order, OrderStepEntity submitted, Issue issue,
                                                 UserInfo caseworker) {
         // The review page posts the wording its script built, as Docweave and as the HTML the document is made from.
@@ -182,24 +221,15 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
         // Which of the case's applications the order disposes of or lists, as issued: each still the order's to decide.
         orderTasks.requireDecidable(order.getPcsCase(), issuing.applicationDecisions(), RETURN_TO_JUDGE_TO_DECIDE);
         // Checked against the case as it is before this order decides anything on it.
-        final Set<CasePart> resolves = liveCaseParts.chosen(order.getPcsCase(), issue.finalOrder(), issue.finalParts());
-        issuing.applicationDecisions()
-            .forEach(decided -> order.getGenAppDecisions().put(decided.genAppId(), decided.decision()));
+        recordParts(order, issue, liveCaseParts.chosen(order.getPcsCase(), issue.finalOrder(), issue.finalParts()));
         order.setSeal(issue.seal());
         order.setMadeOn(OrderStart.Order.madeOn(order, submitted));
-        // What it decides about the case's claim; an order making no order on it records nothing.
-        ClaimEntity claim = order.getPcsCase().getMainClaim();
-        if (claim != null && issue.claimOutcome().kind() != ClaimOutcome.Kind.NO_ORDER) {
-            order.getClaimOutcomes().put(claim.getId(), issue.claimOutcome());
-        }
-        liveCaseParts.resolve(order, issue.finalOrder(), resolves);
         if (!issue.serveAllParties()) {
             order.getServedParties().addAll(partiesToServe(order, issue.partiesToServe()));
         }
         order.setCosts(issue.costs());
         order.setRestitutionPermitted(issue.restitutionPermitted());
         order.setFinalOrder(issue.finalOrder());
-        order.setEnforcementTransferred(issue.enforcementTransferred());
         issue.moneyJudgments().stream()
             .map(judgment -> MoneyJudgmentEntity.of(order, validJudgment(order, judgment)))
             .forEach(order.getMoneyJudgments()::add);
