@@ -335,8 +335,9 @@ public class NotificationService {
     private void sendHearingNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role,
                                         EmailTemplate template) {
         ClaimEntity claim = pcsCase.getClaims().getFirst();
-        TemplatePersonalisation personalisation = notificationPersonalisationFactory.hearingNotice();
         OrganisationEntity legalRep = role == PartyRole.DEFENDANT ? activeLegalRep(recipient) : null;
+        TemplatePersonalisation personalisation =
+            notificationPersonalisationFactory.hearingNotice(pcsCase, recipient, legalRep);
 
         if (legalRep != null) {
             ClaimPartyContactDetailsEntity contactDetails = getClaimPartyContactDetailsForCase(legalRep, pcsCase);

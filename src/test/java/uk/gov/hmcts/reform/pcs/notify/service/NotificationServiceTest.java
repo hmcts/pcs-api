@@ -1813,8 +1813,11 @@ class NotificationServiceTest {
             pcsCase = PcsCaseEntity.builder().id(UUID.randomUUID()).claims(List.of(ClaimEntity.builder().build()))
                 .build();
             party = PartyEntity.builder().id(UUID.randomUUID()).emailAddress(PARTY_EMAIL).build();
-            lenient().when(notificationPersonalisationFactory.hearingNotice())
-                .thenReturn(HearingNoticePersonalisation.builder().loginUrl("https://pcs.example").build());
+            lenient().when(notificationPersonalisationFactory.hearingNotice(any(), any(), any()))
+                .thenReturn(HearingNoticePersonalisation.builder()
+                    .base(BasePersonalisation.builder().firstName("A").lastName("B").caseNumber("1").caseName("")
+                        .claimantName("C").primaryDefendantName("D").build())
+                    .loginUrl("https://pcs.example").build());
             lenient().when(templateConfiguration.getTemplateId(EmailTemplate.NOTICE_OF_HEARING))
                 .thenReturn(HEARING_TEMPLATE_ID);
             CaseNotification savedNotification = createCaseNotification();
