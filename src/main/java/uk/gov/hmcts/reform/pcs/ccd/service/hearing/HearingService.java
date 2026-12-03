@@ -102,7 +102,10 @@ public class HearingService {
         // Resolve the reason before changing the hearing so its lookup cannot flush a partial amendment
         var amendmentReason = pcsCase.caseManagementR2Enabled()
             ? requireAmendmentReason(pcsCase.getHearing()) : null;
+        Map<String, String> originalDetails = HearingChanges.details(hearingEntity, recipientNames(hearingEntity));
         populateHearingEntity(hearingEntity, pcsCase);
+        final String changes = HearingChanges.describe(originalDetails,
+            HearingChanges.details(hearingEntity, recipientNames(hearingEntity)));
         if (amendmentReason != null) {
             hearingEntity.setChangeReasonKey(amendmentReason.getCode());
         }
@@ -125,7 +128,7 @@ public class HearingService {
             assignNoticeNumber(pcsCaseEntity, hearingEntity);
         }
         return new HearingUpdate(hearingRepository.save(hearingEntity), adjournment, newlyIncluded,
-            amendmentReason == null ? null : amendmentReason.getLabel());
+            amendmentReason == null ? null : amendmentReason.getLabel(), changes);
     }
 
     /**
@@ -134,12 +137,20 @@ public class HearingService {
      * the new listing instead.
      */
     public record HearingUpdate(HearingEntity hearing, HearingChangeNotice changeNotice,
-                                List<UUID> newlyIncludedPartyIds, String amendmentReason) {
+                                List<UUID> newlyIncludedPartyIds, String amendmentReason, String changes) {
 
         public HearingUpdate(HearingEntity hearing, HearingChangeNotice changeNotice,
                              List<UUID> newlyIncludedPartyIds) {
-            this(hearing, changeNotice, newlyIncludedPartyIds, null);
+            this(hearing, changeNotice, newlyIncludedPartyIds, null, null);
         }
+    }
+
+    private List<String> recipientNames(HearingEntity hearing) {
+        return hearing.getHearingNoticeParties().stream()
+            .map(recipient -> partyService.getPartyName(recipient.getParty()))
+            .filter(Objects::nonNull)
+            .sorted()
+            .toList();
     }
 
     // The parties entitled to the new listing who were not entitled to the original one.

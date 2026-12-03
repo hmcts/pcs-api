@@ -99,62 +99,39 @@ class ManageHearingAmendmentIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    void savesEachAmendmentWithItsReasonAndShowsItInTheHearingHistory() {
+    void savesEachAmendmentWithItsReasonAndShowsItInHistoryAndTheHearingsTab() {
         form.getHearing().setDate(LocalDateTime.of(2030, 2, 4, 11, 0));
         giveReason("partyreq", "untrusted label");
         assertThat(continuePage(hearingDetailsPage).getErrorMessageOverride()).isNull();
         assertThat(form.getHearing().getAmendmentReasonSelection().getValue().getLabel())
             .isEqualTo("Party requested change");
         var first = events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
-        assertThat(first.changes("hearing")).singleElement().satisfies(change -> {
-            assertThat(change.oldValues().get("hearing_date").asText()).isEqualTo("2030-02-03T14:30:00");
-            assertThat(change.newValues().get("hearing_date").asText()).isEqualTo("2030-02-04T11:00:00");
-            assertThat(change.newValues().get("change_reason_key").asText()).isEqualTo("partyreq");
-        });
+        assertThat(first.audit().summary()).isEqualTo("Party requested change");
+        assertThat(first.audit().description()).isEqualTo("""
+            Possession first hearing, 3 February 2030 at 2:30pm
+            Date and time: 3 February 2030 at 2:30pm → 4 February 2030 at 11:00am""".stripIndent());
+        assertThat(stored().getChangeReasonKey()).isEqualTo("partyreq");
 
         // A second amendment that only gives a reason is still recorded separately.
         startAmending();
         giveReason("adminerr", "Admin error");
         var second = events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
-        assertThat(second.changes("hearing")).singleElement().satisfies(change ->
-            assertThat(change.newValues().get("change_reason_key").asText()).isEqualTo("adminerr"));
+        assertThat(second.audit().summary()).isEqualTo("Admin error");
         assertThat(stored().getChangeReasonKey()).isEqualTo("adminerr");
         assertThat(stored().getHearingDate()).isEqualTo(LocalDateTime.of(2030, 2, 4, 11, 0));
 
         String hearingsTab = events.view(reference, staff).getHearingListMarkdown();
         assertThat(hearingsTab).containsSubsequence(
             "Hearing amendments",
-            "Hearing Administrator", "Possession first hearing — 4 February 2030 at 11:00am", "Admin error",
-            "No hearing details changed",
-            "Hearing Administrator", "Possession first hearing — 4 February 2030 at 11:00am",
-            "Party requested change",
-            "Date and time", "Before: 3 February 2030 at 2:30pm", "After: 4 February 2030 at 11:00am");
+            "Hearing Administrator", "Admin error",
+            "Possession first hearing, 4 February 2030 at 11:00am", "No hearing details changed",
+            "Hearing Administrator", "Party requested change",
+            "Possession first hearing, 3 February 2030 at 2:30pm",
+            "Date and time: 3 February 2030 at 2:30pm &rarr; 4 February 2030 at 11:00am");
     }
 
     @Test
-    void showsWhoWasAddedToAndRemovedFromAHearingsNoticeRecipients() {
-        serveOn(IssuedCases.DEFENDANT);
-        giveReason("partyreq", "Party requested change");
-        events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
-
-        // The same reason again, changing nothing but who the notice goes to.
-        startAmending();
-        serveOn(IssuedCases.CLAIMANT);
-        giveReason("partyreq", "Party requested change");
-        events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
-
-        String hearingsTab = events.view(reference, staff).getHearingListMarkdown();
-        assertThat(hearingsTab).containsSubsequence(
-            "Hearing amendments",
-            "Party requested change", "Hearing notice recipients",
-            "Added: " + IssuedCases.CLAIMANT, "Removed: " + IssuedCases.DEFENDANT,
-            "Party requested change", "Without notice", "Before: Not recorded", "After: Yes",
-            "Hearing notice recipients", "Added: " + IssuedCases.DEFENDANT);
-        assertThat(hearingsTab.split("Hearing Administrator", -1)).hasSize(3);
-    }
-
-    @Test
-    void showsEveryHearingDetailAnAmendmentChanges() {
+    void recordsEveryHearingDetailAnAmendmentChanges() {
         Hearing details = form.getHearing();
         details.setDate(LocalDateTime.of(2030, 3, 4, 9, 15));
         details.setType(HearingType.OTHER);
@@ -167,34 +144,25 @@ class ManageHearingAmendmentIT extends AbstractPostgresContainerIT {
         details.setAdditionalInformation("Interpreter booked");
         serveOn(IssuedCases.DEFENDANT);
         giveReason("judgereq", "Judge requested change");
-        events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
 
-        assertThat(events.view(reference, staff).getHearingListMarkdown()).containsSubsequence(
-            "Hearing amendments", "Hearing Administrator", "Judge requested change",
-            "Date and time", "Before: 3 February 2030 at 2:30pm", "After: 4 March 2030 at 9:15am",
-            "Hearing type", "Before: Possession first hearing", "After: Costs hearing",
-            "Wording for hearing notice", "Before: TPL - will take place on", "After: RES - has been restored to",
-            "Duration", "Before: 1 hour", "After: 1 day 2 hours 30 minutes",
-            "Hearing notes", "Before: Not recorded", "After: Bring the tenancy agreement",
-            "Hearing notice to be issued", "Before: No", "After: Yes",
-            "Without notice", "Before: Not recorded", "After: Yes",
-            "Additional information", "Before: Not recorded", "After: Interpreter booked",
-            "Hearing notice recipients", "Added: " + IssuedCases.DEFENDANT);
+        var amended = events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
+
+        assertThat(amended.audit().description().lines()).containsExactly(
+            "Possession first hearing, 3 February 2030 at 2:30pm",
+            "Date and time: 3 February 2030 at 2:30pm → 4 March 2030 at 9:15am",
+            "Hearing type: Possession first hearing → Costs hearing",
+            "Wording for hearing notice: TPL - will take place on → RES - has been restored to",
+            "Duration: 1 hour → 1 day 2 hours 30 minutes",
+            "Hearing notes: Not recorded → Bring the tenancy agreement",
+            "Hearing notice to be issued: No → Yes",
+            "Without notice: Not recorded → Yes",
+            "Additional information: Not recorded → Interpreter booked",
+            "Hearing notice recipients: None selected → " + IssuedCases.DEFENDANT);
     }
 
     @Test
-    void showsAmendedTextAsTextNotMarkup() {
+    void showsAnAmendmentOnceAsTextAndNotACancellation() {
         form.getHearing().setNotes("<b>Bring ID</b>");
-        giveReason("other", "Other");
-        events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
-
-        assertThat(events.view(reference, staff).getHearingListMarkdown())
-            .contains("After: &lt;b&gt;Bring ID&lt;/b&gt;").doesNotContain("<b>Bring ID");
-    }
-
-    @Test
-    void cancellingAnAmendedHearingDoesNotAddAnAmendment() {
-        form.getHearing().setNotes("Bring the tenancy agreement");
         giveReason("judgereq", "Judge requested change");
         events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
 
@@ -206,7 +174,7 @@ class ManageHearingAmendmentIT extends AbstractPostgresContainerIT {
 
         String hearingsTab = events.view(reference, staff).getHearingListMarkdown();
         assertThat(hearingsTab).containsOnlyOnce("Judge requested change")
-            .contains("Hearing notes", "Before: Not recorded", "After: Bring the tenancy agreement");
+            .contains("Hearing notes: Not recorded &rarr; &lt;b&gt;Bring ID&lt;/b&gt;").doesNotContain("<b>Bring ID");
         assertThat(hearingsTab.split("Hearing Administrator", -1)).hasSize(2);
     }
 

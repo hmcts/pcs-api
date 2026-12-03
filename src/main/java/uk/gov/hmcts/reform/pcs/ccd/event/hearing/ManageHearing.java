@@ -156,7 +156,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
         // Hearing change notices follow the flag as the server has it, not as the case data last reported it.
         boolean changeNoticesEnabled = featureToggleService.isEnabled(CASE_MANAGEMENT_R2);
         String confirmationBody = "";
-        String amendmentReason = null;
+        EventMetadata amendment = null;
         try {
             switch (caseData.getManageHearingOption()) {
                 case ADD: {
@@ -170,7 +170,9 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
                 case EDIT: {
                     HearingUpdate update = hearingService.updateHearing(caseReference, caseData,
                         changeNoticesEnabled);
-                    amendmentReason = update.amendmentReason();
+                    // Shown in History as the event's Summary and Comment
+                    amendment = EventMetadata.builder().summary(update.amendmentReason())
+                        .description(update.changes()).build();
                     if (update.changeNotice() != null) {
                         hearingNoticeScheduler.scheduleHearingChangeNotice(caseReference, update.changeNotice());
                         if (!update.newlyIncludedPartyIds().isEmpty()) {
@@ -199,8 +201,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
 
         return SubmitResponse.<State>builder()
             .confirmationBody(confirmationBody)
-            // The reason is the event's summary: History shows it, and so does each amendment in Case hearings
-            .eventMetadata(amendmentReason == null ? null : EventMetadata.builder().summary(amendmentReason).build())
+            .eventMetadata(amendment)
             .build();
     }
 
