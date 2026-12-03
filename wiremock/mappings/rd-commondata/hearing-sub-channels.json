@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/refdata/commondata/lov/categories/HearingSubChannel"
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "list_of_values": [
+        {"key":"INTER","value_en":"In Person","category_key":"HearingSubChannel","service_id":"AAA3","active_flag":"Y","lov_order":1,"parent_key":null,"parent_category":"","hint_text_en":"","value_cy":"","hint_text_cy":"","child_nodes":null},
+        {"key":"TELOTHER","value_en":"Telephone - Other","category_key":"HearingSubChannel","service_id":"AAA3","active_flag":"Y","lov_order":2,"parent_key":null,"parent_category":"","hint_text_en":"","value_cy":"","hint_text_cy":"","child_nodes":null},
+        {"key":"VIDOTHER","value_en":"Video - Other","category_key":"HearingSubChannel","service_id":"AAA3","active_flag":"Y","lov_order":3,"parent_key":null,"parent_category":"","hint_text_en":"","value_cy":"","hint_text_cy":"","child_nodes":null}
+      ]
+    }
+  }
+}

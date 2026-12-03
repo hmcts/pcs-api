@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import uk.gov.hmcts.reform.pcs.hearings.model.DeleteHearingRequest;
-import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingsResponse;
+import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingRequest;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.UpdateHearingRequest;
@@ -63,10 +63,10 @@ public class HearingsController {
     }
 
     @GetMapping(value = "/{id}")
-    GetHearingsResponse getHearing(
+    GetHearingResponse getHearing(
         @RequestHeader(AUTHORIZATION) String authorisation,
         @RequestHeader(SERVICE_AUTHORIZATION) String serviceAuthorization,
         @PathVariable("id") String id) {
-        return hmcHearingService.getHearing(id);
+        return hmcHearingService.getHearing(null, id);
     }
 }

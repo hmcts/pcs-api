@@ -6,7 +6,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.hearings.model.DeleteHearingRequest;
-import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingsResponse;
+import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingRequest;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.UpdateHearingRequest;
@@ -69,13 +69,13 @@ class HearingsControllerTest {
 
     @Test
     void shouldGetHearing() {
-        GetHearingsResponse response = new GetHearingsResponse();
+        GetHearingResponse response = new GetHearingResponse();
 
-        when(hmcHearingService.getHearing("123")).thenReturn(response);
+        when(hmcHearingService.getHearing(null, "123")).thenReturn(response);
 
-        GetHearingsResponse result = hearingsController.getHearing(AUTH_HEADER, SERVICE_AUTH_HEADER, "123");
+        GetHearingResponse result = hearingsController.getHearing(AUTH_HEADER, SERVICE_AUTH_HEADER, "123");
 
         assertThat(result).isEqualTo(response);
-        verify(hmcHearingService).getHearing("123");
+        verify(hmcHearingService).getHearing(null, "123");
     }
 }

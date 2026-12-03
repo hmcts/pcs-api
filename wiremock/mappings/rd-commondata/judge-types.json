@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/refdata/commondata/lov/categories/JudgeType"
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "list_of_values": [
+        {"key":"DJ","value_en":"District Judge","category_key":"JudgeType","service_id":"AAA3","active_flag":"Y","lov_order":1,"parent_key":null,"parent_category":"","hint_text_en":"","value_cy":"","hint_text_cy":"","child_nodes":null},
+        {"key":"CJ","value_en":"Circuit Judge","category_key":"JudgeType","service_id":"AAA3","active_flag":"Y","lov_order":2,"parent_key":null,"parent_category":"","hint_text_en":"","value_cy":"","hint_text_cy":"","child_nodes":null}
+      ]
+    }
+  }
+}
