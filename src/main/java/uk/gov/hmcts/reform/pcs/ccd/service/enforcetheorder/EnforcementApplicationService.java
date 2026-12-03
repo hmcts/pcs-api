@@ -18,7 +18,10 @@ import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategyFactory;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
+import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.Set;
 
@@ -36,6 +39,7 @@ public class EnforcementApplicationService {
     private final PcsCaseService pcsCaseService;
     private final DraftCaseDataService draftCaseDataService;
     private final EnforcementTypeStrategyFactory strategyFactory;
+    private final SecurityContextService securityContextService;
 
     @Transactional
     public void createEnforcementApplication(long caseReference) {
@@ -164,6 +168,8 @@ public class EnforcementApplicationService {
                 .process(enfEntity, enforcementOrder);
         enfEntity.setRank(nextRankForType(pcsCaseEntity, enfEntity));
 
+        recordLastSavedBy(enfEntity);
+
         DraftCaseDataEntity draftCaseData = enfEntity.getDraftCaseData();
         if (draftCaseData != null) {
             enfEntity.setDraftCaseData(null);
@@ -191,6 +197,33 @@ public class EnforcementApplicationService {
         DraftCaseDataEntity draftCaseDataEntity = enfEntity.getDraftCaseData();
         return draftCaseDataEntity == null
                 ? null : draftCaseDataService.parseCaseDataJson(draftCaseDataEntity.getCaseData());
+    }
+
+    /**
+     * Records that the current user has just saved the case's draft enforcement application: who saved it, so the
+     * draft reminder goes to them, and when, which restarts the time until the draft is deleted. Does nothing until
+     * the application has been created, when the enforcement type is chosen.
+     */
+    @Transactional
+    public void recordDraftSaved(long caseReference) {
+        enforcementOrderRepository
+            .findFirstByPcsCaseCaseReferenceAndState(caseReference, AWAITING_SUBMISSION_TO_HMCTS)
+            .ifPresent(enfEntity -> {
+                recordLastSavedBy(enfEntity);
+                enfEntity.setLastModifiedAt(Instant.now());
+                enforcementOrderRepository.save(enfEntity);
+            });
+    }
+
+    private void recordLastSavedBy(EnforcementOrderEntity enfEntity) {
+        UserInfo user = securityContextService.getCurrentUserDetails();
+        if (user == null) {
+            return;
+        }
+        enfEntity.setLastSavedByUserId(securityContextService.toUserId(user.getUid()));
+        enfEntity.setLastSavedByEmail(user.getSub());
+        enfEntity.setLastSavedByFirstName(user.getGivenName());
+        enfEntity.setLastSavedByLastName(user.getFamilyName());
     }
 
     private EnforcementApplicationEntity findDraftEnforcementApplicationEntity(PcsCaseEntity pcsCaseEntity) {

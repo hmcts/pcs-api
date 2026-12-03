@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.OrganisationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
@@ -43,9 +44,12 @@ import uk.gov.hmcts.reform.pcs.notify.template.personalisation.HearingNoticePers
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.NoticeOfChangeCompletedPersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.NoticeOfChangeNoLongerRepresentingPersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.ClaimBasePersonalisation;
+import uk.gov.hmcts.reform.pcs.notify.template.personalisation.EnforcementDraftReminderPersonalisation;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -194,6 +198,27 @@ public class NotificationPersonalisationFactory {
             .build();
     }
 
+    /**
+     * Personalisation for the draft enforcement application reminder, addressed to whoever last saved the draft.
+     *
+     * @param deletionDate the date the draft will be deleted
+     * @param locale the language of the email, used for the month in the deletion date
+     */
+    public EnforcementDraftReminderPersonalisation enforcementDraftReminder(EnforcementOrderEntity enfApplication,
+                                                                            LocalDate deletionDate,
+                                                                            Locale locale) {
+        PcsCaseEntity pcsCase = enfApplication.getPcsCase();
+        String caseReference = pcsCase.getCaseReference().toString();
+
+        return EnforcementDraftReminderPersonalisation.builder()
+            .firstName(enfApplication.getLastSavedByFirstName())
+            .lastName(enfApplication.getLastSavedByLastName())
+            .caseNumber(formatCaseReference(caseReference))
+            .caseName(getFormattedCaseName(pcsCase))
+            .deletionDate(DateTimeFormatter.ofPattern("d MMMM yyyy", locale).format(deletionDate))
+            .nextStepUrl(manageCaseDetailsUrl(caseReference))
+            .build();
+    }
 
     public BasePersonalisation forParty(PartyEntity partyEntity, PcsCaseEntity pcsCaseEntity) {
         return buildPersonalisation(partyEntity, pcsCaseEntity);
@@ -491,6 +516,10 @@ public class NotificationPersonalisationFactory {
             .map(PartyDisplayMapper::toDomainParty).toList();
 
         return caseNameFormatter.formatCaseName(claimants, defendants);
+    }
+
+    private String manageCaseDetailsUrl(String caseReference) {
+        return String.format("%s/cases/case-details/PCS/PCS/%s", manageCaseUrl, caseReference);
     }
 
     private String manageCaseTabUrl(String caseReference, String tab) {
