@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ReviewDate;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.CasePart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.Issue;
@@ -181,7 +182,7 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
         // Which of the case's applications the order disposes of or lists, as issued: each still the order's to decide.
         orderTasks.requireDecidable(order.getPcsCase(), issuing.applicationDecisions(), RETURN_TO_JUDGE_TO_DECIDE);
         // Checked against the case as it is before this order decides anything on it.
-        order.getFinalParts().addAll(liveCaseParts.chosen(order.getPcsCase(), issue.finalOrder(), issue.finalParts()));
+        final Set<CasePart> resolves = liveCaseParts.chosen(order.getPcsCase(), issue.finalOrder(), issue.finalParts());
         issuing.applicationDecisions()
             .forEach(decided -> order.getGenAppDecisions().put(decided.genAppId(), decided.decision()));
         order.setSeal(issue.seal());
@@ -191,6 +192,7 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
         if (claim != null && issue.claimOutcome().kind() != ClaimOutcome.Kind.NO_ORDER) {
             order.getClaimOutcomes().put(claim.getId(), issue.claimOutcome());
         }
+        liveCaseParts.resolve(order, issue.finalOrder(), resolves);
         if (!issue.serveAllParties()) {
             order.getServedParties().addAll(partiesToServe(order, issue.partiesToServe()));
         }

@@ -23,7 +23,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import uk.gov.hmcts.reform.pcs.ccd.domain.order.CasePart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.GenAppDecision;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderCosts;
@@ -102,12 +101,21 @@ public class OrderEntity {
     @Setter(AccessLevel.NONE)
     private Map<UUID, ClaimOutcome> claimOutcomes = new HashMap<>();
 
-    /** The parts of the case the order finally resolves, recorded when court staff issue it as a final order. */
+    /** The counterclaims the order finally resolves, by id, recorded when court staff issue it. */
     @ElementCollection
-    @CollectionTable(name = "order_final_part", joinColumns = @JoinColumn(name = "order_id"))
+    @CollectionTable(name = "order_counter_claim", joinColumns = @JoinColumn(name = "order_id"))
+    @Column(name = "counter_claim_id")
     @Builder.Default
     @Setter(AccessLevel.NONE)
-    private Set<CasePart> finalParts = new HashSet<>();
+    private Set<UUID> resolvedCounterClaims = new HashSet<>();
+
+    /** The enforcement applications the order finally resolves, by id, recorded when court staff issue it. */
+    @ElementCollection
+    @CollectionTable(name = "order_enf_application", joinColumns = @JoinColumn(name = "order_id"))
+    @Column(name = "enf_app_id")
+    @Builder.Default
+    @Setter(AccessLevel.NONE)
+    private Set<UUID> resolvedEnforcements = new HashSet<>();
 
     /** The sums the order says one side pays the other, recorded when it is issued. */
     @OneToMany(mappedBy = "order", cascade = ALL)
@@ -122,8 +130,8 @@ public class OrderEntity {
     private Boolean restitutionPermitted;
 
     /**
-     * Whether court staff recorded that the order finally resolves any part of the case, naming at least one of
-     * {@link #finalParts}. Orders issued before they answered have none.
+     * Whether court staff recorded that the order finally resolves any part of the case, naming at least one. Orders
+     * issued before they answered have none.
      */
     private Boolean finalOrder;
 

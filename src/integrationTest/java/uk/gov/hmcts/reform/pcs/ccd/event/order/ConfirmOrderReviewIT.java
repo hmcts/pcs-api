@@ -68,7 +68,7 @@ class ConfirmOrderReviewIT extends OrderEventIT {
 
     private static final ClaimOutcome OTHER = ClaimOutcome.of(ClaimOutcome.Kind.OTHER);
     private static final ClaimOutcome OUTRIGHT = new ClaimOutcome(ClaimOutcome.Kind.OUTRIGHT_POSSESSION, true, null,
-        null, ClaimOutcome.Grounds.MANDATORY, null, null);
+        null, ClaimOutcome.Grounds.MANDATORY, null, null, null);
 
     private static final String QUERY = "Which defendant does paragraph 2 mean?";
 
@@ -256,7 +256,7 @@ class ConfirmOrderReviewIT extends OrderEventIT {
         Order order = judgeSubmitsOrder("the judge's order");
         var freeForm = new IssuedOrder(OrderType.FREE_FORM, Map.of(), WORDING, "the judge's wording");
         var outright = new ClaimOutcome(ClaimOutcome.Kind.OUTRIGHT_POSSESSION, false, LocalDate.of(2026, 12, 4),
-            LocalTime.of(16, 0), ClaimOutcome.Grounds.MANDATORY, "Ground 8", null);
+            LocalTime.of(16, 0), ClaimOutcome.Grounds.MANDATORY, "Ground 8", null, null);
 
         assertThat(asCaseworker.submitExpectingRejection(new ConfirmOrderReviewRequest(ISSUE, order.id(),
             order.version(), "staff-review", null,

@@ -37,9 +37,23 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID> {
         + "AND decision = 'LISTED')", nativeQuery = true)
     boolean isGenAppListed(UUID genAppId);
 
-    /** The parts of the case its issued orders have finally resolved. */
-    @Query("select part from OrderEntity o join o.finalParts part where o.pcsCase.id = :caseId")
-    List<CasePart> findFinalPartsByCaseId(UUID caseId);
+    /**
+     * The case's claims, counterclaims and enforcement applications its issued orders have finally resolved, as kind
+     * and id. An application an order disposed of is closed, as {@link #isGenAppDecided} says.
+     */
+    @Query(value = "SELECT 'MAIN_CLAIM', oc.claim_id FROM order_claim oc JOIN orders o ON o.id = oc.order_id "
+        + "WHERE o.case_id = :caseId AND oc.finally_resolves "
+        + "UNION ALL SELECT 'COUNTERCLAIM', occ.counter_claim_id FROM order_counter_claim occ "
+        + "JOIN orders o ON o.id = occ.order_id WHERE o.case_id = :caseId "
+        + "UNION ALL SELECT 'ENFORCEMENT', oea.enf_app_id FROM order_enf_application oea "
+        + "JOIN orders o ON o.id = oea.order_id WHERE o.case_id = :caseId", nativeQuery = true)
+    List<Object[]> findResolvedPartRows(UUID caseId);
+
+    default List<CasePart> findResolvedParts(UUID caseId) {
+        return findResolvedPartRows(caseId).stream()
+            .map(row -> new CasePart(CasePart.Kind.valueOf((String) row[0]), (UUID) row[1]))
+            .toList();
+    }
 
     /**
      * The recipients of each generated without-notice order among the documents, by document id, in one query;

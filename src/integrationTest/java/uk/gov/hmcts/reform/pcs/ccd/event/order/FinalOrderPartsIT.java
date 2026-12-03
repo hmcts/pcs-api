@@ -50,7 +50,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.order.CasePart.Kind.COUNTERCLAI
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.CasePart.Kind.GENERAL_APPLICATION;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.CasePart.Kind.MAIN_CLAIM;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.Action.ISSUE;
-import static uk.gov.hmcts.reform.pcs.ccd.domain.order.GenAppDecision.DISPOSED;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.order.GenAppDecision.LISTED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.Action.SUBMIT_FOR_REVIEW;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderSeal.COUNTY_COURT;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState.COUNTER_CLAIM_ISSUED;
@@ -107,16 +107,36 @@ class FinalOrderPartsIT extends OrderEventIT {
             tuple(CasePart.Kind.ENFORCEMENT, "Warrant of possession 1 - submitted 2 November 2026"));
         CasePart ga2 = live.get(2).part();
         CasePart counterclaim = live.get(3).part();
-        // The order disposes of the application it finally resolves; a part sent twice is recorded once.
-        asCaseworker.submitExpectingSuccess(issuing(order, true, List.of(ga2, counterclaim, ga2),
-            List.of(new ApplicationDecision(ga2.id(), DISPOSED))));
+        CasePart warrant = live.get(4).part();
+        // An application the order finally resolves is one it disposes of; a part sent twice is recorded once.
+        asCaseworker.submitExpectingSuccess(issuing(order, true, List.of(ga2, counterclaim, warrant, ga2)));
 
-        assertThat(finalParts(order)).containsExactlyInAnyOrder(ga2, counterclaim);
+        assertThat(finalParts(order)).containsExactlyInAnyOrder(ga2, counterclaim, warrant);
+        assertThat(claimFinallyResolved(order)).isFalse();
         // Once resolved, a part is not offered again.
         judgeSubmitsOrder();
         assertThat(asCaseworker.start().caseContext().liveParts())
-            .extracting(LivePart::label).containsExactly("Main claim", "General application GA1 - Defendant 1",
-                "Warrant of possession 1 - submitted 2 November 2026");
+            .extracting(LivePart::label).containsExactly("Main claim", "General application GA1 - Defendant 1");
+    }
+
+    @Test
+    @DisplayName("refuses to resolve a claim the order makes no order on, or an application it lists for a hearing")
+    void refusesPartsTheOrderDoesNotDecide() {
+        cases.update(caseReference, pcsCase -> pcsCase.addGenApp(
+            adjournment(party(pcsCase, IssuedCases.DEFENDANT), GEN_APP_ISSUED)));
+        Order order = judgeSubmitsOrder();
+        List<LivePart> live = asCaseworker.start().caseContext().liveParts();
+        CasePart mainClaim = live.getFirst().part();
+        CasePart ga1 = live.get(1).part();
+
+        assertThat(asCaseworker.submitExpectingRejection(issuing(order, true, List.of(mainClaim), List.of(),
+            ClaimOutcome.of(ClaimOutcome.Kind.NO_ORDER))).errors()).containsExactly(LiveCaseParts.NO_ORDER_ON_CLAIM);
+        assertThat(asCaseworker.submitExpectingRejection(issuing(order, true, List.of(ga1),
+            List.of(new ApplicationDecision(ga1.id(), LISTED)))).errors())
+            .containsExactly(LiveCaseParts.LISTED_NOT_RESOLVED);
+
+        assertThat(finalParts(order)).isEmpty();
+        assertThat(asCaseworker.start().order().id()).isEqualTo(order.id());
     }
 
     @Test
@@ -130,6 +150,7 @@ class FinalOrderPartsIT extends OrderEventIT {
 
         assertThat(finalParts(order)).containsExactly(live.getFirst().part());
         assertThat(finalOrder(order)).isTrue();
+        assertThat(claimFinallyResolved(order)).isTrue();
     }
 
     @Test
@@ -144,6 +165,7 @@ class FinalOrderPartsIT extends OrderEventIT {
 
         assertThat(finalOrder(order)).isFalse();
         assertThat(finalParts(order)).isEmpty();
+        assertThat(claimFinallyResolved(order)).isFalse();
     }
 
     @Test
@@ -188,6 +210,7 @@ class FinalOrderPartsIT extends OrderEventIT {
 
         assertThat(finalOrder(order)).isNull();
         assertThat(finalParts(order)).isEmpty();
+        assertThat(claimFinallyResolved(order)).isNull();
     }
 
     @Test
@@ -228,21 +251,35 @@ class FinalOrderPartsIT extends OrderEventIT {
 
     private static ConfirmOrderReviewRequest issuing(Order order, Boolean finalOrder, List<CasePart> parts,
                                                      List<ApplicationDecision> decisions) {
+        return issuing(order, finalOrder, parts, decisions, ClaimOutcome.of(ClaimOutcome.Kind.OTHER));
+    }
+
+    private static ConfirmOrderReviewRequest issuing(Order order, Boolean finalOrder, List<CasePart> parts,
+                                                     List<ApplicationDecision> decisions, ClaimOutcome outcome) {
         var issued = new IssuedOrder(OrderType.FREE_FORM, Map.of(), WORDING, "the order", decisions);
         return new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), null, null, new Issue(issued,
-            List.of(), COUNTY_COURT, true, List.of(), true, ClaimOutcome.of(ClaimOutcome.Kind.OTHER), null, null,
-            false, finalOrder, parts, null));
+            List.of(), COUNTY_COURT, true, List.of(), true, outcome, null, null, false, finalOrder, parts, null));
     }
 
     private Boolean finalOrder(Order order) {
         return jdbcTemplate.queryForObject("SELECT final_order FROM orders WHERE id = ?", Boolean.class, order.id());
     }
 
+    /** The parts the order finally resolves, each read from the record of what the order decides about it. */
     private List<CasePart> finalParts(Order order) {
-        return jdbcTemplate.query("SELECT kind, part_id FROM order_final_part WHERE order_id = ?",
-            (row, i) -> new CasePart(CasePart.Kind.valueOf(row.getString("kind")),
-                row.getObject("part_id", UUID.class)),
-            order.id());
+        return jdbcTemplate.query("SELECT 'MAIN_CLAIM' AS kind, claim_id AS id FROM order_claim "
+                + "WHERE order_id = ? AND finally_resolves "
+                + "UNION ALL SELECT 'GENERAL_APPLICATION', gen_app_id FROM order_gen_app "
+                + "WHERE order_id = ? AND decision = 'DISPOSED' "
+                + "UNION ALL SELECT 'COUNTERCLAIM', counter_claim_id FROM order_counter_claim WHERE order_id = ? "
+                + "UNION ALL SELECT 'ENFORCEMENT', enf_app_id FROM order_enf_application WHERE order_id = ?",
+            (row, i) -> new CasePart(CasePart.Kind.valueOf(row.getString("kind")), row.getObject("id", UUID.class)),
+            order.id(), order.id(), order.id(), order.id());
+    }
+
+    private Boolean claimFinallyResolved(Order order) {
+        return jdbcTemplate.queryForObject("SELECT finally_resolves FROM order_claim WHERE order_id = ?",
+            Boolean.class, order.id());
     }
 
     private static PartyEntity party(PcsCaseEntity pcsCase, String name) {

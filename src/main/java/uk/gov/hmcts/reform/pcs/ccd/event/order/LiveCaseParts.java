@@ -8,9 +8,11 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.CasePart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.CasePart.Kind;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.GenAppDecision;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart.LivePart;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.OrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -40,7 +42,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterC
 
 /**
  * The parts of a case still open, which an order can finally resolve: its main claim, the applications an order can
- * still decide, its issued counterclaims and the enforcement applications on its claim, less any part an issued order
+ * still decide, its issued counterclaims and its submitted enforcement applications, less any part an issued order
  * has already finally resolved. Nothing else yet closes a part.
  */
 @Component
@@ -54,6 +56,9 @@ class LiveCaseParts {
     static final String NOT_FINAL = "Only a final order says which parts of the case it resolves";
     static final String NO_LONGER_LIVE =
         "A part of the case you selected is no longer open. Reload the order and choose the parts again";
+    static final String NO_ORDER_ON_CLAIM = "An order that makes no order on the claim does not finally resolve it";
+    static final String LISTED_NOT_RESOLVED =
+        "An order that lists an application for a hearing does not finally resolve it";
 
     private static final DateTimeFormatter SUBMITTED_ON = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK);
     /** Enforcement applications the claimant has submitted; drafts and discarded ones are not parts of the case. */
@@ -69,7 +74,7 @@ class LiveCaseParts {
         if (claim == null) {
             return List.of();
         }
-        Set<CasePart> resolved = Set.copyOf(orderRepository.findFinalPartsByCaseId(pcsCase.getId()));
+        Set<CasePart> resolved = Set.copyOf(orderRepository.findResolvedParts(pcsCase.getId()));
         return Stream.of(
                 Stream.of(new LivePart(Kind.MAIN_CLAIM, claim.getId(), "Main claim")),
                 pcsCase.getGenApps().stream()
@@ -108,6 +113,33 @@ class LiveCaseParts {
             throw ExternalRejection.because(NO_LONGER_LIVE);
         }
         return new LinkedHashSet<>(chosen);
+    }
+
+    /**
+     * Records the chosen parts on the order, each with what the order decides about it: the claim it makes an order
+     * on, an application it disposes of, and the counterclaims and enforcement applications it resolves. The claim
+     * outcome records whether it is resolved, unknown when an older client did not say whether the order is final.
+     */
+    public void resolve(OrderEntity order, Boolean finalOrder, Set<CasePart> parts) {
+        order.getClaimOutcomes().replaceAll((claimId, outcome) -> outcome.withFinallyResolves(
+            finalOrder == null ? null : parts.contains(new CasePart(Kind.MAIN_CLAIM, claimId))));
+        for (CasePart part : parts) {
+            switch (part.kind()) {
+                case MAIN_CLAIM -> {
+                    if (!order.getClaimOutcomes().containsKey(part.id())) {
+                        throw ExternalRejection.because(NO_ORDER_ON_CLAIM);
+                    }
+                }
+                case GENERAL_APPLICATION -> {
+                    if (order.getGenAppDecisions().put(part.id(), GenAppDecision.DISPOSED) == GenAppDecision.LISTED) {
+                        throw ExternalRejection.because(LISTED_NOT_RESOLVED);
+                    }
+                }
+                case COUNTERCLAIM -> order.getResolvedCounterClaims().add(part.id());
+                case ENFORCEMENT -> order.getResolvedEnforcements().add(part.id());
+                default -> throw new IllegalStateException("Unknown part " + part.kind());
+            }
+        }
     }
 
     /**
