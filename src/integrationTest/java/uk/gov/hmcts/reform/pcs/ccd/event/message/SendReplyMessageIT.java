@@ -1,9 +1,16 @@
 package uk.gov.hmcts.reform.pcs.ccd.event.message;
 
+import com.google.common.collect.ImmutableSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import uk.gov.hmcts.ccd.sdk.ConfigBuilderImpl;
+import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
+import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
+import uk.gov.hmcts.ccd.sdk.api.Event;
+import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
+import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport.Actor;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport.UnexpectedResponse;
@@ -11,6 +18,7 @@ import uk.gov.hmcts.ccd.sdk.type.DynamicList;
 import uk.gov.hmcts.ccd.sdk.type.DynamicListElement;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.camunda.TaskType;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -68,6 +76,8 @@ class SendReplyMessageIT extends OrderEventIT {
     private CcdEventTestSupport<PCSCase, State> events;
     @Autowired
     private IssuedCases cases;
+    @Autowired
+    private SendReplyMessage sendReplyMessageEvent;
 
     private long caseReference;
     private Actor caseworker;
@@ -325,6 +335,19 @@ class SendReplyMessageIT extends OrderEventIT {
     }
 
     @Test
+    @DisplayName("asks whether to send or reply when neither is chosen, on its page and on submit")
+    void asksWhetherToSendOrReply() {
+        PCSCase chosen = PCSCase.builder().build();
+
+        assertThat(continueFirstPage(chosen).getErrors()).containsExactly(SendReplyMessage.NO_ACTION);
+        assertThat(events.event(caseReference, sendReplyMessage.name(), chosen).as(caseworker)
+            .submitExpectingErrors().errors()).containsExactly(SendReplyMessage.NO_ACTION);
+
+        chosen.setMessageAction(MessageAction.SEND);
+        assertThat(continueFirstPage(chosen).getErrors()).isEmpty();
+    }
+
+    @Test
     @DisplayName("shows a message on the Messages tab as typed, not as markdown or with the case's fields in it")
     void showsAMessageAsTyped() {
         PCSCase message = PCSCase.builder().messageAction(MessageAction.SEND)
@@ -338,6 +361,17 @@ class SendReplyMessageIT extends OrderEventIT {
             .contains("&#42;Re&#42; &#36;&#123;caseTitleMarkdown&#125;",
                 "They ask for:<br><br>1. more time<br><br>2. a hearing<br><br>    &#91;a link&#93;(http://x)")
             .doesNotContain("${");
+    }
+
+    /** Continues from the event's first page, whose check CCD calls as a mid-event that the test support skips. */
+    @SuppressWarnings("unchecked")
+    private AboutToStartOrSubmitResponse<PCSCase, State> continueFirstPage(PCSCase caseData) {
+        ConfigBuilderImpl<PCSCase, State, UserRole> config = new ConfigBuilderImpl<>(new ResolvedCCDConfig<>(
+            PCSCase.class, State.class, UserRole.class, Map.of(), ImmutableSet.of()));
+        sendReplyMessageEvent.configureDecentralised(config);
+        Event<PCSCase, UserRole, State> event = config.build().getEvents().get(sendReplyMessage.name());
+        MidEvent<PCSCase, State> firstPage = event.getFields().getPagesToMidEvent().get("messageAction");
+        return firstPage.handle(CaseDetails.<PCSCase, State>builder().id(caseReference).data(caseData).build(), null);
     }
 
     /** Court staff send the judges an urgent message about the case's application, and return it. */
