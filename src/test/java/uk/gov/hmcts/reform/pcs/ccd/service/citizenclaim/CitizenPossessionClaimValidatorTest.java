@@ -166,6 +166,25 @@ class CitizenPossessionClaimValidatorTest {
     }
 
     @Test
+    void shouldRefuseAnOrganisationAsAnAdditionalClaimant() {
+        CitizenClaimAdditionalClaimant organisation = additionalIndividual();
+        organisation.setIndividualOrOrganisation(CitizenClaimantKind.ORGANISATION);
+        organisation.setOrganisationName("Joint Lettings Ltd");
+        CitizenPossessionClaim claim = claimWithAdditionalClaimant(organisation);
+
+        assertThat(validate(claim)).containsExactly("REQUIRED:additionalClaimants[0].individualOrOrganisation");
+    }
+
+    @Test
+    void shouldIgnoreAdditionalClaimantsWhenTheClaimantIsAnOrganisation() {
+        CitizenPossessionClaim claim = claimWithAdditionalClaimant(CitizenClaimAdditionalClaimant.builder().build());
+        claim.getClaimant().setIndividualOrOrganisation(CitizenClaimantKind.ORGANISATION);
+        claim.getClaimant().setOrganisationName("Landlord Lettings Ltd");
+
+        assertThat(validate(claim)).isEmpty();
+    }
+
+    @Test
     void shouldIgnoreAdditionalClaimantsWhenThereAreNoOtherClaimants() {
         CitizenPossessionClaim claim = claimWithAdditionalClaimant(CitizenClaimAdditionalClaimant.builder().build());
         claim.getClaimant().setMultipleClaimants(VerticalYesNo.NO);

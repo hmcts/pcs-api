@@ -71,22 +71,40 @@ class CitizenPossessionClaimApplicableAnswersTest {
         claim.getClaimant().setMultipleClaimants(VerticalYesNo.YES);
         claim.setAdditionalClaimants(List.of(ListValue.<CitizenClaimAdditionalClaimant>builder().id("1").value(
             CitizenClaimAdditionalClaimant.builder()
-                .individualOrOrganisation(CitizenClaimantKind.ORGANISATION)
-                .firstName("Left").lastName("Over").organisationName("Joint Lettings Ltd")
+                .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL)
+                .firstName("Sam").lastName("Sharer").organisationName("Left Over Ltd")
                 .contactByPhone(VerticalYesNo.NO).phoneNumber("07700900000")
                 .contactByText(VerticalYesNo.NO).textMessageNumber("07700900001")
                 .build()).build()));
 
         CitizenClaimAdditionalClaimant kept = underTest.of(claim).getAdditionalClaimants().getFirst().getValue();
 
-        assertThat(kept.getOrganisationName()).isEqualTo("Joint Lettings Ltd");
-        assertThat(kept.getFirstName()).isNull();
-        assertThat(kept.getLastName()).isNull();
+        assertThat(kept.getFirstName()).isEqualTo("Sam");
+        assertThat(kept.getLastName()).isEqualTo("Sharer");
+        assertThat(kept.getOrganisationName()).isNull();
         assertThat(kept.getPhoneNumber()).isNull();
         assertThat(kept.getTextMessageNumber()).isNull();
 
         claim.getClaimant().setMultipleClaimants(VerticalYesNo.NO);
         assertThat(underTest.of(claim).getAdditionalClaimants()).isNull();
+    }
+
+    @Test
+    void shouldDropAdditionalClaimantsWhenTheClaimantIsAnOrganisation() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getClaimant().setIndividualOrOrganisation(CitizenClaimantKind.ORGANISATION);
+        claim.getClaimant().setOrganisationName("Landlord Lettings Ltd");
+        claim.getClaimant().setMultipleClaimants(VerticalYesNo.YES);
+        claim.setAdditionalClaimants(List.of(ListValue.<CitizenClaimAdditionalClaimant>builder().id("1").value(
+            CitizenClaimAdditionalClaimant.builder()
+                .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL)
+                .firstName("Sam").lastName("Sharer")
+                .build()).build()));
+
+        CitizenPossessionClaim applicable = underTest.of(claim);
+
+        assertThat(applicable.getClaimant().getMultipleClaimants()).isNull();
+        assertThat(applicable.getAdditionalClaimants()).isNull();
     }
 
     @Test

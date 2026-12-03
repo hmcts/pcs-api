@@ -162,6 +162,12 @@ public class CitizenPossessionClaimValidator {
 
     private static void validateAdditionalClaimant(String path, CitizenClaimAdditionalClaimant claimant,
                                                    List<String> errors) {
+        // Additional claimants are always individuals: the journey records each one as INDIVIDUAL
+        // on its name page, so a company is refused as an unanswered type, which routes back there
+        if (claimant.getIndividualOrOrganisation() == CitizenClaimantKind.ORGANISATION) {
+            errors.add(required(path + ".individualOrOrganisation"));
+            return;
+        }
         validateClaimantIdentity(path, claimant, errors);
         maxLength(errors, path + ".emailAddress", claimant.getEmailAddress(), EMAIL_MAX);
         if (claimant.getContactByPhone() == null) {

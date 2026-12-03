@@ -67,6 +67,11 @@ public class CitizenPossessionClaimApplicableAnswers {
     }
 
     private static void reduceAdditionalClaimants(CitizenPossessionClaim claim) {
+        // A company claims alone, so it is never asked about other claimants
+        if (claim.getClaimant() != null
+            && claim.getClaimant().getIndividualOrOrganisation() == CitizenClaimantKind.ORGANISATION) {
+            claim.getClaimant().setMultipleClaimants(null);
+        }
         if (claim.getClaimant() == null || claim.getClaimant().getMultipleClaimants() != VerticalYesNo.YES) {
             claim.setAdditionalClaimants(null);
             return;
