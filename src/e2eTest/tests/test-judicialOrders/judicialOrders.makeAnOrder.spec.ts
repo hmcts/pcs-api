@@ -193,7 +193,15 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
             appType: `GA${index + 1}: Adjourn the hearing`,
             index: index
           });
-        }
+        };
+
+         await performAction('makeAnOrderClaimSection', {
+          question: makeAnOrder.makeAnOrderOnTheClaimQuestion,
+          option: makeAnOrder.claimOrderRadioOption,
+          decision: 'Adjournment',
+          adjournQuestion: makeAnOrder.whatIsAdjourned,
+          adjournOption: makeAnOrder.adjournedOption
+        });
 
       });
       // await test.step(`And the user verify order preview section displays the expected numbered list in sequence`, async () => {

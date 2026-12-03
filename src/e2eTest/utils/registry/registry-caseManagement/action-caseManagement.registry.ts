@@ -120,7 +120,8 @@ export class ActionCMRegistry {
     ['clickPreviousAndValidateAnswersRetained', new CaseManagementAction()],
     ['cancelCheckYourAnswersAndValidate', new CaseManagementAction()],
     ['makeAnOrderRecitalSection', new CaseManagementAction()],
-    ['makeAnOrderApplicationsSection', new CaseManagementAction() ],
+    ['makeAnOrderApplicationsSection', new CaseManagementAction()],
+    ['makeAnOrderClaimSection', new CaseManagementAction()],
       ]);
 
   static getAction(actionName: string): IAction {

@@ -48,6 +48,10 @@ export const makeAnOrder = {
   staffMessageCheckBox: `Staff message`,
   messageForCourtStaffHiddenTextLabel: `Message for court staff`,
   messageForCourtStaffHiddenTextInput: 20,
+  makeAnOrderOnTheClaimQuestion: `Do you wish to make an order on the main claim?`,
+  claimOrderRadioOption: `Yes, make an order on the claim`,
+  whatIsAdjourned: `What is adjourned`,
+  adjournedOption: `Claim`,
   saveAsDraftButton: `Save as draft`,
 
 };

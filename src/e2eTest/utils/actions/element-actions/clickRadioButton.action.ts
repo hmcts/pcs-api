@@ -8,17 +8,18 @@ export class ClickRadioButtonAction implements IAction {
     const idx = params.index !== undefined ? Number(params.index) : 0;
     const question = params.question as string;
     const option = params.option as string;
+    const last = params?.nth as string
     const isAttendanceRow = Boolean(question) && await page.locator('[data-attendance-row]').count() > 0;
 
     const patterns = [
       ...(isAttendanceRow
         ? [() => this.radioPattern6(page, question, option, idx)]
         : []),
-      () => this.radioPattern1(page, question, option, idx),
-      () => this.radioPattern2(page, question, option, idx),
-      () => this.radioPattern4(page, question, option, idx),
-      () => this.radioPattern3(page, question, option, idx),
-      () => this.radioPattern5(page, question, option, idx),
+      () => this.radioPattern1(page, question, option, idx,last),
+      () => this.radioPattern2(page, question, option, idx,last),
+      () => this.radioPattern4(page, question, option, idx,last),
+      () => this.radioPattern3(page, question, option, idx,last),
+      () => this.radioPattern5(page, question, option, idx,last),
     ];
 
     // count() below never retries, so wait for a settled DOM first. Only the
@@ -67,38 +68,40 @@ export class ClickRadioButtonAction implements IAction {
     return radioIsChecked;
   }
 
-  private radioPattern1(page: Page, question: string, option: string, idx: number) {
-    return page.locator(`legend:has-text("${question}")`)
-      .nth(idx)
+  private radioPattern1(page: Page, question: string, option: string, idx: number, nth?: string) {
+    const legend = page.locator(`legend:has-text("${question}")`);
+    return (nth === 'last' ? legend.last() : legend.nth(idx))
       .locator('..')
       .getByRole('radio', { name: option as string, exact: true });
   }
 
-  private radioPattern2(page: Page, question: string, option: string, idx: number) {
+  private radioPattern2(page: Page, question: string, option: string, idx: number,nth?: string) {
     return page.locator(`//span[text()="${question}"]/ancestor::fieldset[1]//child::label[text()="${option}"]/preceding-sibling::input[@type='radio']`);
   }
 
-  private radioPattern4(page: Page, question: string, option: string, idx: number) {
-    return page.locator(`fieldset:has-text("${question}")`).nth(idx)
+  private radioPattern4(page: Page, question: string, option: string, idx: number, nth?: string) {
+    const fieldset = page.locator(`fieldset:has-text("${question}")`);
+
+    return (nth === 'last' ? fieldset.last() : fieldset.nth(idx))
       .locator('label', { hasText: option })
-      .locator('input[type="radio"]');
+      .locator('input[type="radio"]');;
   }
 
-  private radioPattern3(page: Page, question: string, option: string, idx: number) {
+  private radioPattern3(page: Page, question: string, option: string, idx: number,nth?: string) {
     return page.locator(`label >> text=${option}`);
   }
 
-  private radioPattern5(page: Page, question: string, option: string, idx: number) {
+  private radioPattern5(page: Page, question: string, option: string, idx: number,nth?: string) {
     return page.getByLabel(option, { exact: true });
   }
 
-  private radioPattern6(page: Page, question: string, option: string, idx: number) {
-    return page.locator('[data-attendance-row]')
-      .filter({ has: page.getByText(question, { exact: true }) })
-      .nth(idx)
-      .locator('.govuk-radios__item')
-      .filter({ has: page.locator('label').getByText(option, { exact: true }) })
-      .locator('input[type="radio"]');
+  private radioPattern6(page: Page, question: string, option: string, idx: number,nth?: string) {
+    const rows = page.locator('[data-attendance-row]')
+    .filter({ has: page.getByText(question, { exact: true }) });
+    return (nth === 'last' ? rows.last() : rows.nth(idx))
+    .locator('.govuk-radios__item')
+    .filter({ has: page.locator('label').getByText(option, { exact: true }) })
+    .locator('input[type="radio"]');
 
   }
 }
