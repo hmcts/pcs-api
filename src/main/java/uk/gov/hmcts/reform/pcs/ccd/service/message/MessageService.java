@@ -32,10 +32,9 @@ import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 /**
  * Messages between court staff and judges on a case. Sending or replying gives the recipient role's pool a task to
  * review the message; closing one without a reply gives the pool of whoever wrote its latest message a task to see
- * that it is closed. What a judge and court staff write to each other as an order goes between them, the judge's
- * message submitting it and court staff's query returning it, goes in an open thread for the order, each entry pointed
- * at by the step it came with, until the order is issued. Those entries give no task, as the order's own task asks
- * the other side to act on it; either side may still reply in the thread, as in any other.
+ * that it is closed. Court staff's query on an order they return is kept as a closed message, pointed at by the step
+ * that returned it: the judge answers it by changing the order, from the order's own task, so it gives no task here.
+ * Likewise the judge's message for court staff on an order they submit, which court staff read from its review task.
  */
 @Service
 @RequiredArgsConstructor
@@ -124,21 +123,32 @@ public class MessageService {
     }
 
     /**
-     * Court staff's query on the order they return to its judge, kept in the order's thread. Saved so the returning
-     * step can point at it.
+     * Court staff's query on the order they return to its judge, kept on the Messages tab as a closed message that says
+     * it came with the order and when the judge wrote it. Saved so the returning step can point at it.
      */
     public CaseMessageEntryEntity recordOrderQuery(OrderEntity order, Instant written, String staffIdamUserId,
                                                    String staffName, String query) {
         // Signed with the role if IDAM gave them no name.
         String name = staffName == null || staffName.isBlank() ? MessageRecipient.COURT_STAFF.getLabel() : staffName;
-        return writeAboutOrder(order, written, new Writing(staffIdamUserId, name, MessageSide.COURT_STAFF,
-            MessageRecipient.DISTRICT_JUDGE, false, query));
+        CaseMessageEntity message = CaseMessageEntity.builder()
+            .subject("Query on the order written " + WRITTEN.format(written.atZone(UK_ZONE_ID)))
+            .categories(EnumSet.of(MessageCategory.OTHER))
+            .build();
+        CaseMessageEntryEntity entry = entry(new Writing(staffIdamUserId, name, MessageSide.COURT_STAFF,
+            MessageRecipient.DISTRICT_JUDGE, false, query), Instant.now(utcClock));
+        message.addEntry(entry);
+        close(message, staffIdamUserId, name, "Sent with the order, which went back to its judge");
+        order.getPcsCase().addMessage(message);
+        // The case cascades to its messages, so flushing inserts the entry the step is about to point at.
+        orderStepRepository.flush();
+        return entry;
     }
 
     /**
-     * The judge's message for court staff, sent with the order they submit for review, kept in the order's thread. An
-     * order resubmitted with the message it was last submitted with keeps that one, so the thread shows it once. Saved
-     * so the submitting step can point at it.
+     * The judge's message for court staff, sent with the order they submit for review, kept on the Messages tab as a
+     * closed message that says it came with the order and when they wrote it. Court staff answer it by issuing or
+     * returning the order, from its review task, so it gives no task here. An order resubmitted with the message it was
+     * last submitted with keeps that one, so the tab shows it once. Saved so the submitting step can point at it.
      */
     public CaseMessageEntryEntity recordOrderMessage(OrderEntity order, String judgeIdamUserId, String judgeName,
                                                      String body) {
@@ -149,51 +159,18 @@ public class MessageService {
         if (last.isPresent() && last.get().getBody().equals(body)) {
             return last.get();
         }
-        return writeAboutOrder(order, Instant.now(utcClock),
-            new Writing(judgeIdamUserId, judgeName, MessageSide.JUDGE, MessageRecipient.COURT_STAFF, false, body));
-    }
-
-    /** Closes the order's thread, if it has an open one, once court staff issue the order. */
-    public void orderIssued(OrderEntity order, String staffIdamUserId, String staffName) {
-        String name = staffName == null || staffName.isBlank() ? MessageRecipient.COURT_STAFF.getLabel() : staffName;
-        thread(order).filter(CaseMessageEntity::isOpen).ifPresent(thread -> {
-            cancelTaskOf(thread, thread.latest().getRecipientRole().isJudicial());
-            close(thread, staffIdamUserId, name, "The order was issued");
-        });
-    }
-
-    /** The order's thread on the Messages tab, if a judge or court staff have written in it. */
-    private Optional<CaseMessageEntity> thread(OrderEntity order) {
-        return order.getId() == null ? Optional.empty()
-            : orderStepRepository.findFirstByOrderIdAndMessageEntryIsNotNullOrderByIdDesc(order.getId())
-                .map(step -> step.getMessageEntry().getMessage());
-    }
-
-    /**
-     * Adds to the order's open thread, or starts one, named for when the order was written, if no one has written in it
-     * yet or someone closed it. A reply in the thread that waits for the writer is answered by the order they send.
-     */
-    private CaseMessageEntryEntity writeAboutOrder(OrderEntity order, Instant written, Writing writing) {
-        Optional<CaseMessageEntity> open = thread(order).filter(CaseMessageEntity::isOpen);
-        open.filter(thread -> thread.latest().getRecipientRole().isJudicial() == writing.senderSide().isJudicial())
-            .ifPresent(thread -> cancelTaskOf(thread, writing.senderSide().isJudicial()));
-        CaseMessageEntity thread = open.orElseGet(() -> {
-            CaseMessageEntity started = CaseMessageEntity.builder()
-                .subject("Review of the order written " + WRITTEN.format(written.atZone(UK_ZONE_ID)))
-                .categories(EnumSet.of(MessageCategory.OTHER))
-                .build();
-            order.getPcsCase().addMessage(started);
-            return started;
-        });
-        CaseMessageEntryEntity entry = entry(writing, Instant.now(utcClock));
-        thread.addEntry(entry);
-        // The case cascades to its messages, so flushing inserts the entry the step is about to point at.
+        Instant now = Instant.now(utcClock);
+        CaseMessageEntity message = CaseMessageEntity.builder()
+            .subject("Message with the order written " + WRITTEN.format(now.atZone(UK_ZONE_ID)))
+            .categories(EnumSet.of(MessageCategory.OTHER))
+            .build();
+        CaseMessageEntryEntity entry = entry(new Writing(judgeIdamUserId, judgeName, MessageSide.JUDGE,
+            MessageRecipient.COURT_STAFF, false, body), now);
+        message.addEntry(entry);
+        close(message, judgeIdamUserId, judgeName, "Sent with the order, which went to court staff to review");
+        order.getPcsCase().addMessage(message);
         orderStepRepository.flush();
         return entry;
-    }
-
-    private void cancelTaskOf(CaseMessageEntity thread, boolean judicial) {
-        camundaService.cancelMessageTask(thread.getPcsCase().getCaseReference(), thread.getId(), taskFor(judicial));
     }
 
     /**

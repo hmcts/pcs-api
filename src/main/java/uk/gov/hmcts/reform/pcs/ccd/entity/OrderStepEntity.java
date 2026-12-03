@@ -73,8 +73,8 @@ public class OrderStepEntity {
     private String orderHtml;
 
     /**
-     * What came with the step, in the order's thread: court staff's query on returning the order to its judge, or the
-     * judge's message for court staff on submitting it for review.
+     * Kept as a closed message: court staff's query on returning the order to its judge, or the judge's message for
+     * court staff on submitting it for review.
      */
     @ManyToOne(fetch = LAZY)
     @JoinColumn(name = "message_entry_id")

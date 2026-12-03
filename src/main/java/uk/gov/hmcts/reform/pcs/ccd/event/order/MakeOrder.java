@@ -240,8 +240,7 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
     }
 
     /**
-     * The judge's message for court staff, if they send one with the order for review, kept in the order's thread on
-     * the Messages tab.
+     * The judge's message for court staff, if they send one with the order for review, kept on the Messages tab.
      */
     private CaseMessageEntryEntity staffMessageEntry(OrderEntity order, String judge, MakeOrderRequest request) {
         if (request.action() != SUBMIT_FOR_REVIEW) {
