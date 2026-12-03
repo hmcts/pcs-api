@@ -138,7 +138,8 @@ public class HearingNoticePersistenceService {
             addRecipientAndCase(payload, pcsCase, resolveRecipientAddress(pcsCase, recipient, isClaimant),
                 recipientName, claimantName, defendantName, courtName);
             String filename = documentNameService.appendPartyPostfix(filenamePrefix, claim, recipient.getId());
-            contexts.add(new HearingNoticeRenderContext(recipient.getId(), payload.build(), filename, templateId));
+            contexts.add(new HearingNoticeRenderContext(recipient.getId(), payload.build(), filename, templateId,
+                hearing.getHearingDate()));
         }
         return contexts;
     }
@@ -146,14 +147,16 @@ public class HearingNoticePersistenceService {
     /**
      * Adds each generated notice to the case file, linked to the hearing and its recipient, then queues an email
      * to each recipient. Emails are only queued here, once every notice has been generated, so a failed attempt
-     * emails nobody. Nothing is attached if staff changed the hearing again while the notices were generated.
+     * emails nobody. Nothing is attached if staff cancelled the hearing, renumbered its notice or moved it from
+     * the date the notices were built for while they were generated; the edit schedules its own notice.
      *
      * @return the recipients whose notice was attached
      */
     @Transactional
-    public Set<UUID> attachNoticesAndQueueEmails(HearingNoticeTaskData task, Map<UUID, String> documentUrlsByPartyId) {
+    public Set<UUID> attachNoticesAndQueueEmails(HearingNoticeTaskData task, LocalDateTime renderedHearingDate,
+                                                 Map<UUID, String> documentUrlsByPartyId) {
         HearingEntity hearing = loadHearing(task.getHearingId());
-        if (!describesHearing(task, hearing)) {
+        if (!describesHearing(task, hearing) || !hearing.getHearingDate().equals(renderedHearingDate)) {
             return Set.of();
         }
         PcsCaseEntity pcsCase = hearing.getPcsCase();
