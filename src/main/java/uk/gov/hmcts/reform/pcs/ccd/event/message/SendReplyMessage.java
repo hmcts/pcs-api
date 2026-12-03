@@ -103,7 +103,8 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
             .showCondition(ShowConditions.featureFlagsEnabled(FeatureFlag.MAKE_ORDER))
             .grant(Permission.CRU, CASEWORKER_ROLES)
             .grant(Permission.CRU, JUDGE_ROLES)
-            .showSummary();
+            .showSummary()
+            .endButtonLabel("Submit");
 
         String sending = fieldEquals(MESSAGE_ACTION, MessageAction.SEND);
         String replying = fieldEquals(MESSAGE_ACTION, MessageAction.REPLY);
