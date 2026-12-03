@@ -135,7 +135,7 @@ class SendReplyMessageIT extends OrderEventIT {
 
         assertThat(replyList(judge)).isEmpty();
         List<DynamicListElement> forStaff = replyList(caseworker);
-        events.start(caseReference, sendReplyMessage.name()).as(caseworker).startExpectingSuccess()
+        var closed = events.start(caseReference, sendReplyMessage.name()).as(caseworker).startExpectingSuccess()
             .edit(pcsCase -> {
                 pcsCase.setMessageAction(MessageAction.REPLY);
                 pcsCase.setMessageReplyList(chosen(forStaff));
@@ -143,6 +143,9 @@ class SendReplyMessageIT extends OrderEventIT {
                 pcsCase.setMessageClosureNote("Listed.");
             })
             .as(caseworker).submitExpectingSuccess();
+        // Until the service words what happens next, the confirmation says only that the message is closed.
+        assertThat(closed.confirmationHeader()).isEqualTo("# Message closed");
+        assertThat(closed.confirmationBody()).isNull();
 
         verify(camundaService).cancelMessageTask(caseReference, messageId, TaskType.REVIEW_MESSAGE_STAFF);
         verify(camundaService).createTask(eq(caseReference), eq(TaskType.REVIEW_MESSAGE_JUDGE),
@@ -158,25 +161,6 @@ class SendReplyMessageIT extends OrderEventIT {
             .containsExactly(List.of(caseworker.uid(), "COURT_STAFF"), List.of(judge.uid(), "JUDGE"));
         assertThat(jdbcTemplate.queryForObject("SELECT closed_by_idam_user_id FROM case_message WHERE id = ?",
             String.class, messageId)).isEqualTo(caseworker.uid());
-    }
-
-    @Test
-    @DisplayName("closed without a reply, names the rank of the judge whose message it was, or says Judge if their "
-        + "roles give none")
-    void namesTheJudgesRankWhenClosed() {
-        Actor circuitJudge = events.registerActor("Ann", "Circuit", "caseworker-pcs", "judiciary", "circuit-judge");
-        Actor districtJudge = events.registerActor("Dan", "District", "caseworker-pcs", "judiciary", "judge");
-        judgeToJudge(circuitJudge, "From the circuit judge");
-        judgeToJudge(judge, "From a judge of no known rank");
-
-        assertThat(closeAs(districtJudge, "From the circuit judge"))
-            .isEqualTo("A task has been created for Circuit Judge to review.");
-        assertThat(closeAs(districtJudge, "From a judge of no known rank"))
-            .isEqualTo("A task has been created for Judge to review.");
-        assertThat(jdbcTemplate.queryForList("SELECT e.sender_role FROM case_message_entry e "
-            + "JOIN case_message m ON m.id = e.message_id JOIN pcs_case c ON c.id = m.case_id "
-            + "WHERE c.case_reference = ? ORDER BY e.created_at", String.class, caseReference))
-            .containsExactly("CIRCUIT_JUDGE", null);
     }
 
     @Test
@@ -375,28 +359,6 @@ class SendReplyMessageIT extends OrderEventIT {
             })
             .as(caseworker).submitExpectingSuccess();
         return applications.getFirst().getCode();
-    }
-
-    /** A judge sends the district judges a message with the given subject. */
-    private void judgeToJudge(Actor sender, String subject) {
-        PCSCase message = PCSCase.builder().messageAction(MessageAction.SEND)
-            .messageCategories(Set.of(MessageCategory.OTHER)).messageRecipient(MessageRecipient.DISTRICT_JUDGE)
-            .messageSubject(subject).messageUrgent(VerticalYesNo.NO).messageBody("Body").build();
-        events.event(caseReference, sendReplyMessage.name(), message).as(sender).submitExpectingSuccess();
-    }
-
-    /** The judge closes the message with the given subject without a reply, returning what happens next. */
-    private String closeAs(Actor closer, String subject) {
-        List<DynamicListElement> messages = replyList(closer);
-        DynamicListElement chosen = messages.stream()
-            .filter(item -> item.getLabel().startsWith(subject)).findFirst().orElseThrow();
-        return events.start(caseReference, sendReplyMessage.name()).as(closer).startExpectingSuccess()
-            .edit(pcsCase -> {
-                pcsCase.setMessageAction(MessageAction.REPLY);
-                pcsCase.setMessageReplyList(DynamicList.builder().value(chosen).listItems(messages).build());
-                pcsCase.setMessageNeedReply(VerticalYesNo.NO);
-            })
-            .as(closer).submitExpectingSuccess().confirmationBody();
     }
 
     private List<DynamicListElement> replyList(Actor actor) {

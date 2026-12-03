@@ -45,12 +45,9 @@ public class MessageService {
     private final OrderStepRepository orderStepRepository;
     private final Clock utcClock;
 
-    /**
-     * What someone writes in a message: who, on which side and as which role if known, to whom, whether it is
-     * urgent, and what it says.
-     */
+    /** What someone writes in a message: who, on which side, to whom, whether it is urgent, and what it says. */
     public record Writing(String senderIdamUserId, String senderName, MessageSide senderSide,
-                          MessageRecipient senderRole, MessageRecipient recipient, boolean urgent, String body) {
+                          MessageRecipient recipient, boolean urgent, String body) {
     }
 
     /** The case's open messages whose latest message is for the user's side: a judge's, or court staff's. */
@@ -109,18 +106,16 @@ public class MessageService {
         message.setClosureNote(note);
     }
 
-    /** Closes the message without a reply, telling the side that wrote its latest message, which it returns. */
-    public CaseMessageEntryEntity closeWithoutReply(CaseMessageEntity message, String closedByIdamUserId,
-                                                    String closedBy, String note, boolean fromItsTask) {
+    /** Closes the message without a reply, telling the side that wrote its latest message. */
+    public void closeWithoutReply(CaseMessageEntity message, String closedByIdamUserId, String closedBy,
+                                         String note, boolean fromItsTask) {
         closeTaskUnlessFrom(message, fromItsTask);
         close(message, closedByIdamUserId, closedBy, note);
-        CaseMessageEntryEntity told = message.latest();
+        MessageSide told = message.latest().getSenderSide();
         long caseReference = message.getPcsCase().getCaseReference();
         String description = taskDescriptionService.createReviewClosedMessageDescription(closedBy,
             message.getSubject(), note, caseReference);
-        camundaService.createTask(caseReference, taskFor(told.getSenderSide().isJudicial()), description, false,
-            null);
-        return told;
+        camundaService.createTask(caseReference, taskFor(told.isJudicial()), description, false, null);
     }
 
     /**
@@ -136,7 +131,7 @@ public class MessageService {
             .categories(EnumSet.of(MessageCategory.OTHER))
             .build();
         CaseMessageEntryEntity entry = entry(new Writing(staffIdamUserId, name, MessageSide.COURT_STAFF,
-            MessageRecipient.COURT_STAFF, MessageRecipient.DISTRICT_JUDGE, false, query), Instant.now(utcClock));
+            MessageRecipient.DISTRICT_JUDGE, false, query), Instant.now(utcClock));
         message.addEntry(entry);
         close(message, staffIdamUserId, name, "Sent with the order, which went back to its judge");
         order.getPcsCase().addMessage(message);
@@ -192,7 +187,6 @@ public class MessageService {
             .senderIdamUserId(writing.senderIdamUserId())
             .senderName(writing.senderName())
             .senderSide(writing.senderSide())
-            .senderRole(writing.senderRole())
             .recipientRole(writing.recipient())
             .urgent(writing.urgent())
             .body(writing.body())

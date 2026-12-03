@@ -213,14 +213,10 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         PCSCase caseData = eventPayload.caseData();
         PcsCaseEntity pcsCase = pcsCaseService.loadCase(eventPayload.caseReference());
         MessageSide side = MessageSide.of(userRoleService.isJudge());
-        // A judge writes as their rank, if their roles give one, so a task for them can name it.
-        MessageRecipient role = side.isJudicial()
-            ? MessageRecipient.judgeOf(userRoleService.getCurrentUserOrganisationalRoles().roles()).orElse(null)
-            : MessageRecipient.COURT_STAFF;
         UserInfo user = securityContextService.getCurrentUserDetails();
         // A message is signed with the sender's name, or their side if IDAM gives none.
         String name = Optional.ofNullable(user.getName()).filter(given -> !given.isBlank()).orElse(side.getLabel());
-        Sender sender = new Sender(IdamUserIds.normalise(user.getUid()), name, side, role);
+        Sender sender = new Sender(IdamUserIds.normalise(user.getUid()), name, side);
 
         // The pages check these as the user goes; an event submitted without them is checked here.
         boolean sending = caseData.getMessageAction() == MessageAction.SEND;
@@ -242,8 +238,8 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         return response;
     }
 
-    /** Who is writing: their IDAM id, the name they sign with, their side, and their role if known. */
-    private record Sender(String idamUserId, String name, MessageSide side, MessageRecipient role) {
+    /** Who is writing: their IDAM id, the name they sign with, and their side. */
+    private record Sender(String idamUserId, String name, MessageSide side) {
     }
 
     private SubmitResponse<State> answer(PcsCaseEntity pcsCase, PCSCase caseData, Sender sender,
@@ -254,19 +250,17 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         }
         if (caseData.getMessageNeedReply() == VerticalYesNo.YES) {
             messageService.reply(message.get(), new Writing(sender.idamUserId(), sender.name(), sender.side(),
-                sender.role(), caseData.getMessageReplyRecipient(),
-                caseData.getMessageReplyUrgent() == VerticalYesNo.YES, caseData.getMessageReply().trim()),
-                fromItsTask);
+                caseData.getMessageReplyRecipient(), caseData.getMessageReplyUrgent() == VerticalYesNo.YES,
+                caseData.getMessageReply().trim()), fromItsTask);
             return confirmed("Reply sent",
                 "A task to review the reply has been created for " + caseData.getMessageReplyRecipient().getLabel()
                     + ".");
         }
         String note = caseData.getMessageClosureNote() == null || caseData.getMessageClosureNote().isBlank()
             ? null : caseData.getMessageClosureNote().trim();
-        CaseMessageEntryEntity told = messageService.closeWithoutReply(message.get(), sender.idamUserId(),
-            sender.name(), note, fromItsTask);
-        return confirmed("Message closed",
-            "A task has been created for " + told.senderLabel() + " to review.");
+        messageService.closeWithoutReply(message.get(), sender.idamUserId(), sender.name(), note, fromItsTask);
+        // What happens next is for the service to word, so for now the confirmation says only that it is closed.
+        return confirmed("Message closed", null);
     }
 
     private SubmitResponse<State> send(PcsCaseEntity pcsCase, PCSCase caseData, Sender sender) {
@@ -278,9 +272,8 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
             return rejected(List.of("Choose the open application the message is about"));
         }
         messageService.send(pcsCase, caseData.getMessageSubject().trim(), categories, genApp,
-            new Writing(sender.idamUserId(), sender.name(), sender.side(), sender.role(),
-                caseData.getMessageRecipient(), caseData.getMessageUrgent() == VerticalYesNo.YES,
-                caseData.getMessageBody().trim()));
+            new Writing(sender.idamUserId(), sender.name(), sender.side(), caseData.getMessageRecipient(),
+                caseData.getMessageUrgent() == VerticalYesNo.YES, caseData.getMessageBody().trim()));
         return confirmed("Your message has been sent",
             "A task to review the message has been created for " + caseData.getMessageRecipient().getLabel() + ".");
     }
