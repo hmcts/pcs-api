@@ -22,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.CasePartyFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkReasonEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.FlagRefDataEntity;
@@ -48,6 +49,7 @@ import java.util.stream.Stream;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
@@ -357,6 +359,37 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
         }
 
         @Test
+        @DisplayName("returns active and requested case-level and party flags in caseFlags")
+        void shouldReturnActiveAndRequestedCaseAndPartyFlags() throws Exception {
+            givenEntityRoleCode("TEST-DEFENDANT-ROLE", "Defendant");
+            PcsCaseEntity pcsCase = newCase(CASE_REFERENCE, null);
+            addCaseFlag(pcsCase, refData("CF0002", "Complex case"), "Active", null);
+            PartyEntity defendant = partyWithFirstName(pcsCase, "John");
+            defendant.setEntityRoleCodeKey("TEST-DEFENDANT-ROLE");
+            addPartyFlag(defendant, refData("RA0026", "Support worker or carer with me"), "Active", "brings a carer");
+            addPartyFlag(defendant, refData("PF0002", "Vulnerable user"), "Requested", null);
+            addPartyFlag(defendant, refData("PF0004", "Unaccompanied minor"), "Inactive", null);
+            persist(pcsCase);
+
+            String carerFlag = "$.caseFlags.flags[?(@.flagId == 'RA0026')]";
+            String caseLevelFlag = "$.caseFlags.flags[?(@.flagId == 'CF0002')]";
+            postFor(HEARING_VALUES_PATH, CASE_REFERENCE)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.caseFlags.flagAmendURL")
+                    .value("/cases/case-details/" + CASE_REFERENCE + "#Case%20flags"))
+                .andExpect(jsonPath("$.caseFlags.flags[*].flagId", containsInAnyOrder("CF0002", "RA0026", "PF0002")))
+                .andExpect(jsonPath(caseLevelFlag + ".partyID", empty()))
+                .andExpect(jsonPath(caseLevelFlag + ".partyName", empty()))
+                .andExpect(jsonPath(caseLevelFlag + ".flagStatus", contains("Active")))
+                .andExpect(jsonPath("$.caseFlags.flags[?(@.flagId == 'PF0002')].flagStatus", contains("Requested")))
+                .andExpect(jsonPath(carerFlag + ".partyID", hasSize(1)))
+                .andExpect(jsonPath(carerFlag + ".partyName", contains("John Doe - Defendant")))
+                .andExpect(jsonPath(carerFlag + ".flagDescription", contains("Support worker or carer with me")))
+                .andExpect(jsonPath(carerFlag + ".flagStatus", contains("Active")))
+                .andExpect(jsonPath(carerFlag + ".flagComment", contains("brings a carer")));
+        }
+
+        @Test
         @DisplayName("ignores fields it does not recognise in the request")
         void shouldIgnoreUnknownRequestFields() throws Exception {
             persist(newCase(CASE_REFERENCE, null));
@@ -598,8 +631,14 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
 
     // entity_role_code has no seed data, and party.entity_role_code_key references it
     private void givenEntityRoleCode(String key) {
-        entityManager.createNativeQuery("INSERT INTO entity_role_code (key, active) VALUES (:key, 'YES')")
+        givenEntityRoleCode(key, null);
+    }
+
+    private void givenEntityRoleCode(String key, String valueEn) {
+        entityManager.createNativeQuery(
+                "INSERT INTO entity_role_code (key, value_en, active) VALUES (:key, :valueEn, 'Y')")
             .setParameter("key", key)
+            .setParameter("valueEn", valueEn)
             .executeUpdate();
     }
 
@@ -621,6 +660,18 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
         flag.setVisibility("Internal");
         flag.setPcsCase(pcsCase);
         pcsCase.getCaseFlags().add(flag);
+    }
+
+    private static void addPartyFlag(PartyEntity party, FlagRefDataEntity refData,
+                                     String status, String comment) {
+        CasePartyFlagEntity flag = new CasePartyFlagEntity();
+        flag.setFlagRefData(refData);
+        flag.setDefaultStatus(status);
+        flag.setFlagComment(comment);
+        flag.setPaths(":Party");
+        flag.setVisibility("Internal");
+        flag.setParty(party);
+        party.getDefendantFlags().add(flag);
     }
 
     /** Adds an application made by the case's first party; type, rank, case and party are the NOT NULL columns. */

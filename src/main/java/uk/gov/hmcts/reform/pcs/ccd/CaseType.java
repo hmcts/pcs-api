@@ -49,7 +49,7 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
 
     static final AccessProfile[] NON_INTERNAL_HISTORY_ROLES = nonInternalHistoryRoles();
 
-    @Value("${hmcts.hmctsOrgId}")
+    @Value("${hmcts.serviceId}")
     private String hmctsServiceId;
 
     @Value("${caseApi.url}")
