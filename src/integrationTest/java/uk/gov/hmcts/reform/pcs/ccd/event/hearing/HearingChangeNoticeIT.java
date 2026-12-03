@@ -468,6 +468,8 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
         form.setSelectedHearingId(String.valueOf(hearing));
         form.setHearing(hearingForm(wording, date,
             withoutNoticeParty == null ? VerticalYesNo.NO : VerticalYesNo.YES));
+        form.getHearing().setAmendmentReasonSelection(DynamicStringList.builder()
+            .value(new DynamicStringListElement("partyreq", "Party requested change")).build());
         if (withoutNoticeParty != null) {
             selectParties(form, withoutNoticeParty);
         }

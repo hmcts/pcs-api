@@ -109,8 +109,8 @@ public class HearingService {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         HearingEntity hearingEntity = requireAvailableHearing(pcsCaseEntity, pcsCase.getSelectedHearingId(),
             pcsCase.caseManagementR2Enabled());
-        LocalDateTime originalHearingDate = hearingEntity.getHearingDate();
-        List<UUID> originalRecipients = withoutNoticeRecipients(hearingEntity);
+        final LocalDateTime originalHearingDate = hearingEntity.getHearingDate();
+        final List<UUID> originalRecipients = withoutNoticeRecipients(hearingEntity);
 
         // Resolve the reason before changing the hearing so its lookup cannot flush a partial amendment
         var amendmentReason = pcsCase.caseManagementR2Enabled()
