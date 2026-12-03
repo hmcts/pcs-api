@@ -119,7 +119,7 @@ public class HearingNoticePersistenceService {
         String filenamePrefix = (task.isChangeNotice() ? CHANGE_FILENAME_FORMAT : OUTPUT_FILENAME_FORMAT)
             .formatted(hearing.getNoticeNumber());
         String templateId = task.isChangeNotice()
-            ? HearingNoticeDocumentGenerator.CHANGE_TEMPLATE_ID : HearingNoticeDocumentGenerator.TEMPLATE_ID;
+            ? HearingNoticeDocumentGenerator.CHANGE_TEMPLATE_ID : noticeOfHearingTemplate(hearing);
 
         List<HearingNoticeRenderContext> contexts = new ArrayList<>();
         for (PartyEntity recipient : resolveRecipients(task, hearing, claimants, defendants)) {
@@ -138,7 +138,8 @@ public class HearingNoticePersistenceService {
             addRecipientAndCase(payload, pcsCase, resolveRecipientAddress(pcsCase, recipient, isClaimant),
                 recipientName, claimantName, defendantName, courtName);
             String filename = documentNameService.appendPartyPostfix(filenamePrefix, claim, recipient.getId());
-            contexts.add(new HearingNoticeRenderContext(recipient.getId(), payload.build(), filename, templateId));
+            contexts.add(new HearingNoticeRenderContext(recipient.getId(), payload.build(), filename, templateId,
+                hearing.getHearingDate()));
         }
         return contexts;
     }
@@ -146,14 +147,16 @@ public class HearingNoticePersistenceService {
     /**
      * Adds each generated notice to the case file, linked to the hearing and its recipient, then queues an email
      * to each recipient. Emails are only queued here, once every notice has been generated, so a failed attempt
-     * emails nobody. Nothing is attached if staff changed the hearing again while the notices were generated.
+     * emails nobody. Nothing is attached if staff cancelled the hearing, renumbered its notice or moved it from
+     * the date the notices were built for while they were generated; the edit schedules its own notice.
      *
      * @return the recipients whose notice was attached
      */
     @Transactional
-    public Set<UUID> attachNoticesAndQueueEmails(HearingNoticeTaskData task, Map<UUID, String> documentUrlsByPartyId) {
+    public Set<UUID> attachNoticesAndQueueEmails(HearingNoticeTaskData task, LocalDateTime renderedHearingDate,
+                                                 Map<UUID, String> documentUrlsByPartyId) {
         HearingEntity hearing = loadHearing(task.getHearingId());
-        if (!describesHearing(task, hearing)) {
+        if (!describesHearing(task, hearing) || !hearing.getHearingDate().equals(renderedHearingDate)) {
             return Set.of();
         }
         PcsCaseEntity pcsCase = hearing.getPcsCase();
@@ -232,6 +235,12 @@ public class HearingNoticePersistenceService {
     @Transactional(readOnly = true)
     public long caseReference(Integer hearingId) {
         return loadHearing(hearingId).getPcsCase().getCaseReference();
+    }
+
+    // Each wording has its own template; a hearing with no wording uses the default.
+    private static String noticeOfHearingTemplate(HearingEntity hearing) {
+        return hearing.getNoticeWording() != null
+            ? hearing.getNoticeWording().getTemplateId() : HearingNoticeDocumentGenerator.TEMPLATE_ID;
     }
 
     private HearingEntity loadHearing(Integer hearingId) {

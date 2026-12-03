@@ -138,6 +138,23 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("saves a registered company claimant's name, which the next start reads")
+    void savesACompanyClaimantsName() {
+        CitizenPossessionClaim company = claimFrom(startedClaim().getDraftVersion(), null);
+        company.setClaimant(CitizenClaimClaimant.builder()
+                                .individualOrOrganisation(CitizenClaimantKind.ORGANISATION)
+                                .organisationName("Landlord Lettings Ltd")
+                                .build());
+
+        assertThat(saveDraft(company).getErrors()).isNullOrEmpty();
+
+        CitizenClaimClaimant reread = startedClaim().getClaimant();
+        assertThat(reread.getIndividualOrOrganisation()).isEqualTo(CitizenClaimantKind.ORGANISATION);
+        assertThat(reread.getOrganisationName()).isEqualTo("Landlord Lettings Ltd");
+        assertThat(reread.getFirstName()).isNull();
+    }
+
+    @Test
     @DisplayName("refuses a save from a page shown before another save, and keeps the answers of the first")
     void refusesASaveFromAStaleVersion() {
         Long shownVersion = startedClaim().getDraftVersion();

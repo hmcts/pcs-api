@@ -1,6 +1,5 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.hearing;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.kagkarlsson.scheduler.SchedulerClient;
 import com.github.kagkarlsson.scheduler.task.SchedulableInstance;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,7 +43,7 @@ class HearingNoticeSchedulerTest {
 
     @BeforeEach
     void setUp() {
-        scheduler = new HearingNoticeScheduler(schedulerClient, featureToggleService, new ObjectMapper());
+        scheduler = new HearingNoticeScheduler(schedulerClient, featureToggleService);
         lenient().when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)).thenReturn(true);
     }
 

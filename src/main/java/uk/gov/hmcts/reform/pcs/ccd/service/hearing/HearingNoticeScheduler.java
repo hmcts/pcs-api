@@ -1,9 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.hearing;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.kagkarlsson.scheduler.ScheduledExecution;
 import com.github.kagkarlsson.scheduler.SchedulerClient;
-import com.github.kagkarlsson.scheduler.serializer.JacksonSerializer;
 import com.github.kagkarlsson.scheduler.task.SchedulableInstance;
 import com.github.kagkarlsson.scheduler.task.TaskInstanceId;
 import lombok.extern.slf4j.Slf4j;
@@ -16,7 +14,6 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -26,13 +23,10 @@ public class HearingNoticeScheduler {
 
     private final SchedulerClient schedulerClient;
     private final FeatureToggleService featureToggleService;
-    private final JacksonSerializer serializer;
 
-    public HearingNoticeScheduler(SchedulerClient schedulerClient, FeatureToggleService featureToggleService,
-                                  ObjectMapper objectMapper) {
+    public HearingNoticeScheduler(SchedulerClient schedulerClient, FeatureToggleService featureToggleService) {
         this.schedulerClient = schedulerClient;
         this.featureToggleService = featureToggleService;
-        this.serializer = new JacksonSerializer(objectMapper);
     }
 
     /**
@@ -77,8 +71,8 @@ public class HearingNoticeScheduler {
         SchedulableInstance<HearingNoticeTaskData> instance =
             noticeOfHearingTask(String.valueOf(hearing.getId()), taskData);
         if (!schedulerClient.scheduleIfNotExists(instance) && !refreshPendingTask(instance)) {
-            // The hearing's job is already running. If it is for an earlier notice number it will be skipped as
-            // stale, so this notice gets a job of its own that runs once it is picked up.
+            // The hearing's job is already running, possibly from details this change replaced, which it will then
+            // discard. This notice gets a job of its own that runs once it is picked up.
             schedulerClient.scheduleIfNotExists(
                 noticeOfHearingTask(followUpTaskId(hearing.getId(), hearing.getNoticeNumber()), taskData));
         }
@@ -93,8 +87,8 @@ public class HearingNoticeScheduler {
     }
 
     /**
-     * Points a job still waiting for an earlier version of the hearing at this version. Returns false only when
-     * the existing job is already running for a different notice number, so a follow-up job is needed.
+     * Points a job still waiting for an earlier version of the hearing at this version. Returns false when the
+     * existing job is already running, so a follow-up job is needed.
      */
     private boolean refreshPendingTask(SchedulableInstance<HearingNoticeTaskData> instance) {
         try {
@@ -107,17 +101,11 @@ public class HearingNoticeScheduler {
                 schedulerClient.reschedule(instance);
                 return true;
             }
-            // One running for this same number reads the hearing as it now is, as it did before change notices.
-            Integer noticeNumber = instance.getTaskInstance().getData().getNoticeNumber();
-            return Objects.equals(noticeNumberOf(existing.get()), noticeNumber);
+            return false;
         } catch (RuntimeException e) {
             log.warn("Could not update the pending notice of hearing task {}", instance.getId(), e);
             return false;
         }
-    }
-
-    private Integer noticeNumberOf(ScheduledExecution<Object> execution) {
-        return serializer.deserialize(HearingNoticeTaskData.class, execution.getRawData()).getNoticeNumber();
     }
 
     static String followUpTaskId(Integer hearingId, Integer noticeNumber) {
