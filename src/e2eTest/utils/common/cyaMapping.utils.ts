@@ -14,8 +14,8 @@ export const skipNormalization = new Set([
   'Defendant’s last name',
   'Do you want to use this email address for notifications?',
   'Enter email address',
-  'Message',
-  'What does the message relate to?'
+  'Do you want to tell us anything else that could help with the eviction?',
+  'Tell us anything else that could help with the eviction'
 
 ]);
 

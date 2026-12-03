@@ -1,6 +1,7 @@
 import { Page, expect } from '@playwright/test';
 import { IValidation, validationRecord } from '@utils/interfaces';
 import { exactTextWithOptionalWhitespaceRegex } from '@utils/common/string.utils';
+import { readPageHeading } from '@utils/common/locator.utils';
 
 export class TextValidation implements IValidation {
   async validate(page: Page, validation: string, fieldName: string, data: validationRecord): Promise<void> {
@@ -47,8 +48,9 @@ export class TextValidation implements IValidation {
         await expect(locator).toContainText(String(data.text));
         return;
       }
-      case 'warningText': {
-        const locator = page.locator('.govuk-warning-text__text');
+      case 'warningText':
+        const locator = page.locator('.govuk-warning-text__text').filter({ visible: true }).first();
+        await locator.waitFor({ state: 'visible' });
         const actualText = (await locator.textContent())
           ?.replace(/^Warning\s*/, '')
           .trim();
@@ -66,7 +68,20 @@ export class TextValidation implements IValidation {
     const locator = data.elementType === 'p'
       ? page.getByText(text, { exact: true }).filter({ visible: true }).first()
       : page.locator(`${data.elementType}:text-is("${data.text}")`).filter({ visible: true }).first();
-    await locator.waitFor({ state: 'visible' });
+    try {
+      await locator.waitFor({ state: 'visible' });
+    } catch (error) {
+      const heading = await readPageHeading(page).catch(() => '');
+      const sample = (await page.locator(String(data.elementType)).filter({ visible: true })
+        .allInnerTexts().catch(() => []))
+        .map(s => s.replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+        .slice(0, 5);
+      console.warn(`[text] expected ${data.elementType} "${text}" but it never appeared`
+        + `${heading ? ` on page "${heading}"` : ''}`
+        + `${sample.length ? `; visible ${data.elementType} text: ${sample.map(s => `"${s.slice(0, 80)}"`).join(', ')}` : `; no visible ${data.elementType} elements`}`);
+      throw error;
+    }
     const actual = await locator.innerText();
     const normalized = (s: string) => (s ?? '').replace(/\s+/g, ' ').trim();
     expect(normalized(actual ?? ''), `Expected text "${text}"`).toBe(normalized(text));
