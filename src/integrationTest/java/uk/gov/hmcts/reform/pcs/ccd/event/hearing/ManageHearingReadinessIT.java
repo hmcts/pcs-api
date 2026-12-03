@@ -7,6 +7,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
+import uk.gov.hmcts.reform.pcs.camunda.CamundaService;
+import uk.gov.hmcts.reform.pcs.camunda.TaskType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseStateOption;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
@@ -26,9 +28,15 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.BREATHING_SPACE;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.CASE_ISSUED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.CASE_PROGRESSION;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.State.CASE_STAYED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.HEARING_READINESS;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.JUDICIAL_REFERRAL;
 
@@ -41,11 +49,14 @@ class ManageHearingReadinessIT extends AbstractPostgresContainerIT {
     private IssuedCases cases;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private CamundaService camundaService;
 
     private CcdEventTestSupport.Actor staff;
 
     @BeforeEach
     void registerStaff() {
+        clearInvocations(camundaService);
         staff = events.registerActor("Hearing", "Administrator", "caseworker-pcs");
     }
 
@@ -78,6 +89,25 @@ class ManageHearingReadinessIT extends AbstractPostgresContainerIT {
         var added = addHearing(reference, HearingType.ADJOURNED);
 
         assertThat(added.state()).isEqualTo(HEARING_READINESS);
+    }
+
+    @Test
+    void movingToHearingReadinessClosesTheRequestToListAHearingOnce() {
+        long reference = cases.issue();
+
+        addHearing(reference, HearingType.POSSESSION);
+        addHearing(reference, HearingType.ADJOURNED);
+
+        verify(camundaService, times(1)).cancelTask(reference, TaskType.NEW_CLAIM_CREATE_NEW_HEARING);
+    }
+
+    @Test
+    void hearingThatDoesNotMoveTheCaseLeavesTheRequestToListAHearingOpen() {
+        long reference = cases.issue();
+
+        addHearing(reference, HearingType.APPLICATION);
+
+        verify(camundaService, never()).cancelTask(reference, TaskType.NEW_CLAIM_CREATE_NEW_HEARING);
     }
 
     @ParameterizedTest
@@ -122,6 +152,21 @@ class ManageHearingReadinessIT extends AbstractPostgresContainerIT {
         var added = addHearing(reference, HearingType.POSSESSION);
 
         assertThat(added.state()).isEqualTo(BREATHING_SPACE);
+    }
+
+    @Test
+    void listingAHearingOnAStayedCaseLeavesItStayed() {
+        long reference = cases.issue();
+        int hearingId = cases.hearing(reference, LocalDateTime.of(2030, 1, 2, 10, 0), false);
+        var form = cancelForm(reference, hearingId);
+        changeState(reference, CASE_STAYED);
+        form.setManageHearingOption(ManageHearingOption.ADD);
+        form.setSelectedHearingId(null);
+
+        assertThatThrownBy(() -> events.event(reference, "manageHearing", form).as(staff).submit())
+            .hasMessageContaining("unavailable in state CASE_STAYED");
+
+        assertThat(stateOf(reference)).isEqualTo(CASE_STAYED);
     }
 
     @Test
@@ -219,13 +264,18 @@ class ManageHearingReadinessIT extends AbstractPostgresContainerIT {
     }
 
     private CcdEventTestSupport<PCSCase, State>.Accepted cancelHearing(long reference, int hearingId) {
+        return events.event(reference, "manageHearing", cancelForm(reference, hearingId)).as(staff)
+            .submitExpectingSuccess();
+    }
+
+    private PCSCase cancelForm(long reference, int hearingId) {
         var form = hearingForm(reference, HearingType.POSSESSION);
         form.setManageHearingOption(ManageHearingOption.CANCEL);
         form.setSelectedHearingId(String.valueOf(hearingId));
         form.getHearing().setCancellationReasonSelection(DynamicStringList.builder()
             .value(new DynamicStringListElement("jodir", "Judicial direction")).build());
         form.getHearing().setCancellationReason("Judicial direction");
-        return events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
+        return form;
     }
 
     private int latestHearingId() {
