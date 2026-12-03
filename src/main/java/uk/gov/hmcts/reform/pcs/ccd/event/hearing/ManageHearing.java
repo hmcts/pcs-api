@@ -170,6 +170,10 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
                         changeNoticesEnabled);
                     if (update.changeNotice() != null) {
                         hearingNoticeScheduler.scheduleHearingChangeNotice(caseReference, update.changeNotice());
+                        if (!update.newlyIncludedPartyIds().isEmpty()) {
+                            hearingNoticeScheduler.scheduleNoticeOfHearingFor(caseReference, update.hearing(),
+                                update.newlyIncludedPartyIds());
+                        }
                     } else {
                         hearingNoticeScheduler.scheduleHearingNoticeGeneration(caseReference, update.hearing(),
                             changeNoticesEnabled);

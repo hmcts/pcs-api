@@ -14,6 +14,7 @@ import java.util.UUID;
  * Payload for the hearing-notice-generation db-scheduler task. A notice of hearing carries only the case and the
  * hearing, as jobs scheduled before hearing change notices did. A hearing change notice also carries the change,
  * the notice number it was issued under, the listing it changes and, for a without-notice hearing, its recipients.
+ * A notice of hearing for the parties an adjournment adds also names its recipients.
  */
 @Data
 @Builder

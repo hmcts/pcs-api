@@ -45,6 +45,7 @@ import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.NotificationTemplateConfiguration;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.document.model.hearingnotice.HearingChangeNoticePayload;
+import uk.gov.hmcts.reform.pcs.document.model.hearingnotice.HearingNoticePayload;
 import uk.gov.hmcts.reform.pcs.document.service.DocAssemblyService;
 import uk.gov.hmcts.reform.pcs.notify.model.SendEmailTaskData;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
@@ -84,6 +85,7 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
     private static final LocalDateTime REPLACEMENT = LocalDateTime.of(2030, 3, 4, 14, 30);
     private static final LocalDateTime LATER = LocalDateTime.of(2030, 5, 6, 11, 0);
     private static final String CHANGE_TEMPLATE = "CV-PCS-HNO-ENG-Hearing-Change-Notice.docx";
+    private static final String NOTICE_TEMPLATE = "CV-PCS-HNO-ENG-Hearing-Notice.docx";
     private static final String ORDERS_AND_NOTICES = "ordersAndNoticeOfHearings";
 
     @RegisterExtension
@@ -318,7 +320,34 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    @DisplayName("a without-notice hearing's notice of hearing is seen only by the party it was served on")
+    @DisplayName("parties an adjournment adds are sent a notice of the new listing, not of the one it replaced")
+    void adjournmentToAnOnNoticeListingSendsNewPartiesANoticeOfHearing() {
+        final Actor claimant = party(IssuedCases.CLAIMANT);
+        final Actor defendant = party("Jane");
+        int hearing = listHearingWithNotice(ORIGINAL, "Jane");
+
+        edit(hearing, HearingNoticeWording.ADJ, REPLACEMENT, null);
+
+        assertThat(changeJob(hearing).getRecipientPartyIds()).hasSize(1);
+        assertThat(noticeOfHearingJobs()).singleElement()
+            .satisfies(job -> assertThat(job.getNoticeNumber()).isEqualTo(2));
+        clearInvocations(docAssemblyService);
+        noticeJobs().forEach(hearingNoticeService::generateAndAttach);
+
+        ArgumentCaptor<FormPayload> payloads = ArgumentCaptor.forClass(FormPayload.class);
+        verify(docAssemblyService).generateDocument(payloads.capture(), eq(NOTICE_TEMPLATE), any(), anyString());
+        HearingNoticePayload notice = (HearingNoticePayload) payloads.getValue();
+        assertThat(notice.getHearingDate()).isEqualTo("4th March 2030");
+        assertThat(notice.getHearingTime()).isEqualTo("2:30pm");
+        assertThat(noticesOfHearing(claimant)).containsExactly("Notice of hearing 2 - Claimant 1.pdf");
+        assertThat(changeNotices(claimant)).isEmpty();
+        assertThat(changeNotices(defendant)).containsExactly("Hearing change notice 2 - Defendant 1.pdf");
+        assertThat(noticesOfHearing(defendant)).containsExactly("Notice of hearing 1 - Defendant 1.pdf");
+        assertThat(postable()).containsExactly("Hearing change notice 2 - Defendant 1.pdf");
+    }
+
+    @Test
+    @DisplayName("each notice of hearing is seen only by the party it was served on")
     void withoutNoticeNoticeOfHearingReachesOnlyTheSelectedParty() {
         final Actor claimant = party(IssuedCases.CLAIMANT);
         final Actor defendant = party("Jane");
@@ -326,10 +355,8 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
         listHearingWithNotice(LocalDateTime.of(2030, 6, 7, 10, 0), null);
 
         assertThat(noticesOfHearing(defendant)).containsExactlyInAnyOrder(
-            "Notice of hearing 1 - Defendant 1.pdf", "Notice of hearing 2 - Claimant 1.pdf",
-            "Notice of hearing 2 - Defendant 1.pdf");
-        assertThat(noticesOfHearing(claimant)).containsExactlyInAnyOrder(
-            "Notice of hearing 2 - Claimant 1.pdf", "Notice of hearing 2 - Defendant 1.pdf");
+            "Notice of hearing 1 - Defendant 1.pdf", "Notice of hearing 2 - Defendant 1.pdf");
+        assertThat(noticesOfHearing(claimant)).containsExactly("Notice of hearing 2 - Claimant 1.pdf");
         assertThat(noticesOfHearing(courtStaff())).hasSize(3);
     }
 

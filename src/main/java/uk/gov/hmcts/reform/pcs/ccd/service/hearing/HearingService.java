@@ -42,6 +42,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
 
 @Service
 public class HearingService {
@@ -92,21 +95,41 @@ public class HearingService {
 
         populateHearingEntity(hearingEntity, pcsCase);
         HearingChangeNotice adjournment = null;
+        List<UUID> newlyIncluded = List.of();
         if (changeNoticesEnabled && isAdjournment(hearingEntity, originalHearingDate)) {
             assignNoticeNumber(pcsCaseEntity, hearingEntity);
+            List<UUID> updatedRecipients = withoutNoticeRecipients(hearingEntity);
             adjournment = new HearingChangeNotice(hearingEntity.getId(), HearingChange.ADJOURNED,
                 hearingEntity.getNoticeNumber(), originalHearingDate,
-                recipientsOfBoth(originalRecipients, withoutNoticeRecipients(hearingEntity)));
+                recipientsOfBoth(originalRecipients, updatedRecipients));
+            newlyIncluded = newlyIncluded(pcsCaseEntity, originalRecipients, updatedRecipients);
         } else if (hearingEntity.getNoticeNumber() == null
             // Edits before the notice is generated keep the same notice number and later edits get the next number.
             || documentRepository.existsByHearing_IdAndType(hearingEntity.getId(), DocumentType.NOTICE_OF_HEARING)) {
             assignNoticeNumber(pcsCaseEntity, hearingEntity);
         }
-        return new HearingUpdate(hearingRepository.save(hearingEntity), adjournment);
+        return new HearingUpdate(hearingRepository.save(hearingEntity), adjournment, newlyIncluded);
     }
 
-    /** A hearing staff saved, and the hearing change notice the change needs, if any. */
-    public record HearingUpdate(HearingEntity hearing, HearingChangeNotice changeNotice) {
+    /**
+     * A hearing staff saved, and the hearing change notice the change needs, if any. Parties an adjournment adds to
+     * a without-notice hearing were never told of the original listing, so they are sent a notice of hearing for
+     * the new listing instead.
+     */
+    public record HearingUpdate(HearingEntity hearing, HearingChangeNotice changeNotice,
+                                List<UUID> newlyIncludedPartyIds) {
+    }
+
+    // The parties entitled to the new listing who were not entitled to the original one.
+    private static List<UUID> newlyIncluded(PcsCaseEntity pcsCase, List<UUID> original, List<UUID> updated) {
+        if (original == null) {
+            return List.of();
+        }
+        List<UUID> entitled = updated != null ? updated : Stream.of(PartyRole.CLAIMANT, PartyRole.DEFENDANT)
+            .flatMap(role -> partiesByRole(pcsCase.getMainClaim(), role).stream())
+            .map(PartyEntity::getId)
+            .toList();
+        return entitled.stream().filter(party -> !original.contains(party)).toList();
     }
 
     private static boolean isAdjournment(HearingEntity hearing, LocalDateTime originalHearingDate) {

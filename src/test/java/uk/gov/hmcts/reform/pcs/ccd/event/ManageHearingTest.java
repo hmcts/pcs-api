@@ -94,7 +94,7 @@ public class ManageHearingTest extends BaseEventTest {
         setEventUnderTest(underTest);
         lenient().when(hearingService.addHearing(anyLong(), any())).thenReturn(HearingEntity.builder().build());
         lenient().when(hearingService.updateHearing(anyLong(), any(), anyBoolean()))
-            .thenReturn(new HearingUpdate(HearingEntity.builder().build(), null));
+            .thenReturn(new HearingUpdate(HearingEntity.builder().build(), null, List.of()));
         lenient().when(hearingService.cancelHearing(anyLong(), any(), anyBoolean())).thenReturn(Optional.empty());
     }
 
@@ -429,7 +429,7 @@ public class ManageHearingTest extends BaseEventTest {
                 .build();
             HearingEntity updatedHearing = HearingEntity.builder().id(2).build();
             when(hearingService.updateHearing(TEST_CASE_REFERENCE, pcsCase, false))
-                .thenReturn(new HearingUpdate(updatedHearing, null));
+                .thenReturn(new HearingUpdate(updatedHearing, null, List.of()));
 
             // When
             callSubmitHandler(pcsCase);
@@ -450,7 +450,7 @@ public class ManageHearingTest extends BaseEventTest {
             HearingChangeNotice adjournment = new HearingChangeNotice(2, HearingChange.ADJOURNED, 3,
                 LocalDateTime.of(2030, 1, 2, 10, 0), null);
             when(hearingService.updateHearing(TEST_CASE_REFERENCE, pcsCase, true))
-                .thenReturn(new HearingUpdate(HearingEntity.builder().id(2).build(), adjournment));
+                .thenReturn(new HearingUpdate(HearingEntity.builder().id(2).build(), adjournment, List.of()));
 
             // When
             callSubmitHandler(pcsCase);

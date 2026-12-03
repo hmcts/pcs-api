@@ -15,8 +15,10 @@ import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 @Slf4j
 @Component
@@ -48,11 +50,30 @@ public class HearingNoticeScheduler {
                 HearingNoticeTaskData.builder().caseReference(caseReference).hearingId(hearing.getId()).build()));
             return;
         }
-        HearingNoticeTaskData taskData = HearingNoticeTaskData.builder()
+        scheduleNumberedNoticeOfHearing(HearingNoticeTaskData.builder()
             .caseReference(caseReference)
             .hearingId(hearing.getId())
             .noticeNumber(hearing.getNoticeNumber())
-            .build();
+            .build(), hearing);
+    }
+
+    /**
+     * Schedules a notice of hearing for the hearing as it now stands, sent only to the given parties: those an
+     * adjournment adds to a without-notice hearing, who are told of the new listing but not the one it replaced.
+     */
+    public void scheduleNoticeOfHearingFor(long caseReference, HearingEntity hearing, List<UUID> recipientPartyIds) {
+        if (!featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)) {
+            return;
+        }
+        scheduleNumberedNoticeOfHearing(HearingNoticeTaskData.builder()
+            .caseReference(caseReference)
+            .hearingId(hearing.getId())
+            .noticeNumber(hearing.getNoticeNumber())
+            .recipientPartyIds(recipientPartyIds)
+            .build(), hearing);
+    }
+
+    private void scheduleNumberedNoticeOfHearing(HearingNoticeTaskData taskData, HearingEntity hearing) {
         SchedulableInstance<HearingNoticeTaskData> instance =
             noticeOfHearingTask(String.valueOf(hearing.getId()), taskData);
         if (!schedulerClient.scheduleIfNotExists(instance) && !refreshPendingTask(instance)) {

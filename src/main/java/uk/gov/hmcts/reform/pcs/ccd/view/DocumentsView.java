@@ -7,7 +7,6 @@ import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
@@ -135,10 +134,9 @@ public class DocumentsView {
                     .isWithoutNoticeVisibleToUser(party, userRoles.userId(), organisationId, userRoles.roles()));
         }
 
-        if (documentEntity.getType() == DocumentType.HEARING_CHANGE_NOTICE
-            || isWithoutNoticeHearingNotice(documentEntity)) {
-            // Each recipient's copy is theirs alone, so a without-notice hearing, or a change to one, reaches no
-            // other party.
+        if (isHearingNotice(documentEntity)) {
+            // Each recipient's copy is theirs alone. A hearing can move between without-notice and on-notice
+            // listings, so a notice never becomes visible to a party it was not served on.
             return genAppVisibilityService.isWithoutNoticeVisibleToUser(documentEntity.getParty(),
                 userRoles.userId(), organisationId, userRoles.roles());
         }
@@ -151,10 +149,9 @@ public class DocumentsView {
         return true;
     }
 
-    private static boolean isWithoutNoticeHearingNotice(DocumentEntity document) {
-        return document.getType() == DocumentType.NOTICE_OF_HEARING
-            && document.getHearing() != null
-            && document.getHearing().getIsWithoutNotice() == VerticalYesNo.YES;
+    private static boolean isHearingNotice(DocumentEntity document) {
+        return document.getType() == DocumentType.HEARING_CHANGE_NOTICE
+            || document.getType() == DocumentType.NOTICE_OF_HEARING && document.getParty() != null;
     }
 
     public static boolean isDescriptionEmpty(DocumentEntity documentEntity) {

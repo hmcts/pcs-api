@@ -265,10 +265,12 @@ public class HearingNoticePersistenceService {
                                                 List<PartyEntity> claimants, List<PartyEntity> defendants) {
         List<PartyEntity> allParties = new ArrayList<>(claimants);
         allParties.addAll(defendants);
+        List<UUID> selected = task.getRecipientPartyIds();
+        if (selected != null) {
+            return allParties.stream().filter(party -> selected.contains(party.getId())).toList();
+        }
         if (task.isChangeNotice()) {
-            List<UUID> selected = task.getRecipientPartyIds();
-            return selected == null ? allParties
-                : allParties.stream().filter(party -> selected.contains(party.getId())).toList();
+            return allParties;
         }
         if (hearing.getIsWithoutNotice() == VerticalYesNo.YES) {
             return hearing.getHearingNoticeParties().stream()
