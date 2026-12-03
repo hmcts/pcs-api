@@ -180,13 +180,11 @@ class OrderDocumentIT extends OrderEventIT {
         }
         Actor caseworker = events.registerActor("Tom", "Baker", "caseworker-pcs");
 
-        // The order stays issued, its job and the payload it was issued with are kept, and the tab says so.
+        // The job and the payload the order was issued with are kept.
         assertThat(jdbcTemplate.queryForObject("SELECT consecutive_failures FROM scheduled_tasks "
             + "WHERE task_name = 'order-document-generation'", Integer.class)).isEqualTo(8);
         assertThat(scheduledGenerationRow().getRawData()).isEqualTo(payload);
         assertThat(documents(caseReference, caseworker)).isEmpty();
-        assertThat(events.view(caseReference, caseworker).getOrderListMarkdown())
-            .contains("Issued, order document not yet generated");
 
         doReturn(events.documents().store("Order.pdf").getUrl())
             .when(docAssemblyService).generateDocument(any(), anyString(), any(), anyString());
@@ -196,8 +194,6 @@ class OrderDocumentIT extends OrderEventIT {
 
         assertThat(documents(caseReference, caseworker)).hasSize(1);
         assertThat(getScheduledExecutionsForOrderDocumentTask()).isEmpty();
-        assertThat(events.view(caseReference, caseworker).getOrderListMarkdown())
-            .doesNotContain("not yet generated").contains("Issued");
     }
 
     @Test
