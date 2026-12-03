@@ -200,6 +200,29 @@ class ConfirmOrderReviewIT extends OrderEventIT {
     }
 
     @Test
+    @DisplayName("refuses to issue an order that still names its judge by the placeholder, until the name is given")
+    void refusesToIssueAnOrderWithoutTheJudgesName() {
+        Order order = judgeSubmitsOrder("the judge's order");
+        String unnamed = "<p>This order is made by [judge’s name and title] on 1 October 2026 at the court.</p>";
+
+        assertThat(asCaseworker.submitExpectingRejection(new ConfirmOrderReviewRequest(ISSUE, order.id(),
+            order.version(), "staff-review", null, new Issue(
+                new IssuedOrder(order.orderType(), order.formData(), WORDING, unnamed), List.of(), HIGH_COURT, true,
+                List.of(), true, OTHER)))
+            .errors()).containsExactly(ConfirmOrderReview.NO_JUDGE);
+        assertThat(asCaseworker.start().order().id()).isEqualTo(order.id());
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM scheduled_tasks "
+            + "WHERE task_name = 'order-document-generation'", Integer.class)).isZero();
+
+        asCaseworker.submitExpectingSuccess(new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(),
+            "staff-review", null, new Issue(new IssuedOrder(order.orderType(), order.formData(), WORDING,
+                unnamed.replace("[judge’s name and title]", "District Judge Hughes")), List.of(), HIGH_COURT, true,
+            List.of(), true, OTHER)));
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM scheduled_tasks "
+            + "WHERE task_name = 'order-document-generation'", Integer.class)).isOne();
+    }
+
+    @Test
     @DisplayName("dates an order made without a hearing the day its judge sent it, however much later it is reviewed")
     void datesTheOrderTheDayItWasSent() {
         Order sent = judgeSubmitsOrder("the judge's order");

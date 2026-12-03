@@ -72,6 +72,8 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
     public static final ExternalEventId<OrderStart, ConfirmOrderReviewRequest> CONFIRM_ORDER_REVIEW =
         ExternalEventId.of("ext:confirmOrderReview", OrderStart.class, ConfirmOrderReviewRequest.class);
     static final String NO_WORDING = "The order's wording did not load. Reload the review and issue the order again";
+    static final String NO_JUDGE = "Replace " + OrderStart.JUDGE_PLACEHOLDER
+        + " in the order with the judge’s name and title, or return the order to the judge with a query";
     static final String NO_PARTY_TO_SERVE = "Select who to serve the order on";
     static final String NO_CLAIM_OUTCOME = "Record what the order does";
     static final String INCOMPLETE_MONEY_JUDGMENT =
@@ -159,6 +161,10 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
         if (issuing == null || issuing.docweaveSnapshot() == null || issuing.docweaveSnapshot().isNull()
             || issuing.html() == null || issuing.html().isBlank()) {
             throw ExternalRejection.because(NO_WORDING);
+        }
+        // Made with no judicial profile to name the judge by, the wording names them by a placeholder until replaced.
+        if (issuing.html().contains(OrderStart.JUDGE_PLACEHOLDER)) {
+            throw ExternalRejection.because(NO_JUDGE);
         }
         if (!issue.nextStepsComplete()) {
             throw ExternalRejection.because(TASKS_OUTSTANDING);
