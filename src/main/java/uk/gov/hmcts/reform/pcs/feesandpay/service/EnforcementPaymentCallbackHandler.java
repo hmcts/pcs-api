@@ -100,7 +100,8 @@ public class EnforcementPaymentCallbackHandler implements PaymentCallbackStrateg
     private static EmailTemplate submittedEmailTemplate(SelectEnforcementType enforcementType) {
         return switch (enforcementType) {
             case WARRANT -> EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED;
-            case WRIT, WARRANT_OF_RESTITUTION, WRIT_OF_RESTITUTION -> null;
+            case WRIT -> EmailTemplate.WRIT_OF_POSSESSION_SUBMITTED;
+            case WARRANT_OF_RESTITUTION, WRIT_OF_RESTITUTION -> null;
         };
     }
 }
