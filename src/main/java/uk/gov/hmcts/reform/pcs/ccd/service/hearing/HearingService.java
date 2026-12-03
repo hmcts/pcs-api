@@ -184,7 +184,7 @@ public class HearingService {
         hearingEntity.setNoticeNumber(latestNoticeNumber + 1);
     }
 
-    public void cancelHearing(long caseReference, PCSCase pcsCase) {
+    public HearingEntity cancelHearing(long caseReference, PCSCase pcsCase) {
         PcsCaseEntity entity = pcsCaseService.loadCase(caseReference);
         String hearingId = pcsCase.getSelectedHearingId();
         if (hearingId == null && pcsCase.getHearing() != null && pcsCase.getHearing().getHearingId() != null) {
@@ -199,6 +199,7 @@ public class HearingService {
             hearingEntity.setCancellationReason(form.getCancellationReason());
         }
         hearingEntity.setCancelled(true);
+        return hearingEntity;
     }
 
     public DynamicStringList buildCancellationReasonSelection() {

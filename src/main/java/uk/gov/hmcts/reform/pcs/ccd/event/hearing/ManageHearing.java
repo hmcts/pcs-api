@@ -23,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.page.managehearing.ManageHearingConfigurer;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeScheduler;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingReadiness;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingService;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingService.HearingUpdate;
 import uk.gov.hmcts.reform.pcs.exception.CaseDataValidationException;
@@ -52,6 +53,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
     private final PcsCaseService pcsCaseService;
     private final ConfirmationBodyRenderer confirmationBodyRenderer;
     private final HearingNoticeScheduler hearingNoticeScheduler;
+    private final HearingReadiness hearingReadiness;
     private final FeatureToggleService featureToggleService;
 
     public ManageHearing(ManageHearingConfigurer manageHearingConfigurer,
@@ -60,6 +62,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
                          PcsCaseService pcsCaseService,
                          ConfirmationBodyRenderer confirmationBodyRenderer,
                          HearingNoticeScheduler hearingNoticeScheduler,
+                         HearingReadiness hearingReadiness,
                          FeatureToggleService featureToggleService) {
 
         this.manageHearingConfigurer = manageHearingConfigurer;
@@ -68,6 +71,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
         this.pcsCaseService = pcsCaseService;
         this.confirmationBodyRenderer = confirmationBodyRenderer;
         this.hearingNoticeScheduler = hearingNoticeScheduler;
+        this.hearingReadiness = hearingReadiness;
         this.featureToggleService = featureToggleService;
     }
 
@@ -146,6 +150,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
 
     private SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
         long caseReference = eventPayload.caseReference();
+        State currentState = eventPayload.state();
         PCSCase caseData = eventPayload.caseData();
 
         if (caseData.getShowManageHearingPage() != VerticalYesNo.YES) {
@@ -155,12 +160,14 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
         // Hearing change notices follow the flag as the server has it, not as the case data last reported it.
         boolean changeNoticesEnabled = featureToggleService.isEnabled(CASE_MANAGEMENT_R2);
         String confirmationBody = "";
+        State nextState = null;
         try {
             switch (caseData.getManageHearingOption()) {
                 case ADD: {
                     HearingEntity addedHearing = hearingService.addHearing(caseReference, caseData);
                     hearingNoticeScheduler.scheduleHearingNoticeGeneration(caseReference, addedHearing,
                         changeNoticesEnabled);
+                    nextState = hearingReadiness.afterAdding(caseReference, currentState, addedHearing).orElse(null);
                     confirmationBody = confirmationBodyRenderer
                         .renderHearingAddedConfirmationBody(caseData, caseReference);
                     break;
@@ -184,7 +191,9 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
                 }
                 case CANCEL: {
                     // Parties are not sent a notice when a hearing is cancelled: the judge's order gives the reason.
-                    hearingService.cancelHearing(caseReference, caseData);
+                    HearingEntity cancelledHearing = hearingService.cancelHearing(caseReference, caseData);
+                    nextState = hearingReadiness.afterCancelling(caseReference, currentState, cancelledHearing)
+                        .orElse(null);
                     confirmationBody = confirmationBodyRenderer
                         .renderHearingCancelledConfirmationBody(caseData, caseReference);
                     break;
@@ -195,6 +204,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
         }
 
         return SubmitResponse.<State>builder()
+            .state(nextState)
             .confirmationBody(confirmationBody)
             .build();
     }
