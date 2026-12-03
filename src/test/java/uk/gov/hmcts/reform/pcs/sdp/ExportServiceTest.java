@@ -79,7 +79,7 @@ class ExportServiceTest {
     }
 
     private ExportService exportService(Optional<BlobUploader> uploader) {
-        return exportService(uploader, "local", "claim_snapshot_");
+        return exportService(uploader, "local", "claim_snapshot_delta_");
     }
 
     private ExportService exportService(Optional<BlobUploader> uploader, String environment, String filenamePrefix) {
@@ -103,7 +103,7 @@ class ExportServiceTest {
         ExportResult result = exportService.exportClaims();
 
         assertThat(result.recordCount()).isEqualTo(1);
-        assertThat(result.filename()).isEqualTo("claim_snapshot_2026-03-08.json");
+        assertThat(result.filename()).isEqualTo("claim_snapshot_delta_2026-03-08.json");
 
         String json = uploadedJson();
         assertThat(json).contains(
@@ -127,7 +127,7 @@ class ExportServiceTest {
             "\"published_date\":\"2026-03-09T12:00:00Z\""
         );
         assertThat(json).doesNotContain("\"party_language\"");
-        verify(blobUploader).upload(eq("claim_snapshot_2026-03-08.json"), any(Path.class));
+        verify(blobUploader).upload(eq("claim_snapshot_delta_2026-03-08.json"), any(Path.class));
     }
 
     @Test
@@ -172,9 +172,9 @@ class ExportServiceTest {
         ExportResult result = exportService.exportClaims();
 
         assertThat(result.recordCount()).isEqualTo(1);
-        assertThat(result.filename()).isEqualTo("claim_snapshot_2026-03-08.json");
+        assertThat(result.filename()).isEqualTo("claim_snapshot_delta_2026-03-08.json");
         assertThat(uploadedJson()).contains("\"snapshot_version\":1");
-        verify(blobUploader).upload(eq("claim_snapshot_2026-03-08.json"), any(Path.class));
+        verify(blobUploader).upload(eq("claim_snapshot_delta_2026-03-08.json"), any(Path.class));
         verify(sdpClaimSnapshotJdbcRepository).upsertSnapshots(savedCaptor.capture());
         assertThat(savedCaptor.getValue()).singleElement().satisfies(saved -> {
             assertThat(saved.getClaimId()).isEqualTo(CLAIM_ID);
@@ -241,7 +241,7 @@ class ExportServiceTest {
         ExportResult result = exportService.exportClaims();
 
         assertThat(result.recordCount()).isZero();
-        assertThat(result.filename()).isEqualTo("claim_snapshot_2026-03-08.json");
+        assertThat(result.filename()).isEqualTo("claim_snapshot_delta_2026-03-08.json");
         verifyNoInteractions(blobUploader);
     }
 
