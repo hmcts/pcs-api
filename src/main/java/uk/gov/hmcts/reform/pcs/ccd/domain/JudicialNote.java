@@ -19,4 +19,8 @@ public class JudicialNote {
 
     private LocalDateTime createdOn;
 
+    private String amendedBy;
+
+    private LocalDateTime amendedOn;
+
 }

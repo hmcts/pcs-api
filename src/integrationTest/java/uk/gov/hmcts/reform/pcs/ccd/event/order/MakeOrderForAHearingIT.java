@@ -409,6 +409,46 @@ class MakeOrderForAHearingIT extends OrderEventIT {
     }
 
     @Test
+    @DisplayName("keeps a note with the judge who wrote it when another judge changes only the hearing's facts")
+    void keepsAnUnchangedNoteWithItsAuthor() {
+        submitForReview(firstJudge, firstHearing, null, facts("900.00"), "Turned up with rent book");
+        Hearing recorded = forHearing(secondJudge, firstHearing).start().hearing();
+
+        submitForReview(secondJudge, firstHearing, recorded.version(), facts("950.00"), "Turned up with rent book");
+
+        assertThat(forHearing(firstJudge, secondHearing).start().hearing().earlierNotes())
+            .singleElement().satisfies(note -> {
+                assertThat(note.by()).isEqualTo("First Judge");
+                assertThat(note.note()).isEqualTo("Turned up with rent book");
+            });
+        assertThat(events.view(caseReference, firstJudge).getJudicialNotesMarkdown())
+            .contains("First Judge")
+            .doesNotContain("Second Judge")
+            .doesNotContain("Last amended by");
+    }
+
+    @Test
+    @DisplayName("records a judge who changes another judge's note as amending it, keeping its creator")
+    void recordsWhoAmendedANote() {
+        submitForReview(firstJudge, firstHearing, null, facts("900.00"), "Turned up with rent book");
+        Hearing recorded = forHearing(secondJudge, firstHearing).start().hearing();
+
+        submitForReview(secondJudge, firstHearing, recorded.version(), facts("900.00"), "Rent book was incomplete");
+
+        assertThat(forHearing(firstJudge, secondHearing).start().hearing().earlierNotes())
+            .singleElement().satisfies(note -> {
+                assertThat(note.by()).isEqualTo("First Judge");
+                assertThat(note.note()).isEqualTo("Rent book was incomplete");
+            });
+        String tab = events.view(caseReference, firstJudge).getJudicialNotesMarkdown();
+        assertThat(tab.indexOf("First Judge")).as("created by the first judge").isPositive();
+        assertThat(tab.indexOf("Second Judge"))
+            .as("amended by the second judge, after the creator")
+            .isGreaterThan(tab.indexOf("Last amended by"))
+            .isGreaterThan(tab.indexOf("First Judge"));
+    }
+
+    @Test
     @DisplayName("only makes orders for the case's own hearings that have not been cancelled")
     void refusesAnotherCasesOrACancelledHearing() {
         int otherCasesHearing = cases.hearing(cases.issue(), FIRST_HEARING, false);

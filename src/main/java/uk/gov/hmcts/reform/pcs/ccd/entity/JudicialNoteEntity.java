@@ -47,4 +47,11 @@ public class JudicialNoteEntity {
 
     private String note;
 
+    /** The judge who last changed the note's text, if anyone has since it was created. */
+    @ManyToOne(fetch = LAZY)
+    @JoinColumn(name = "amended_by_user_id")
+    private UserNameEntity amendedBy;
+
+    private Instant amendedOn;
+
 }

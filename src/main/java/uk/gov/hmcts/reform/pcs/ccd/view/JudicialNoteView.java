@@ -43,11 +43,15 @@ public class JudicialNoteView {
         );
 
         UserNameEntity userNameEntity = entity.getUser();
+        UserNameEntity amendedBy = entity.getAmendedBy();
 
         return JudicialNote.builder()
             .note(entity.getNote())
             .createdBy(userNameEntity.getName())
             .createdOn(ukDateTime)
+            .amendedBy(amendedBy == null ? null : amendedBy.getName())
+            .amendedOn(entity.getAmendedOn() == null ? null
+                : LocalDateTime.ofInstant(entity.getAmendedOn(), UK_ZONE_ID))
             .build();
     }
 
