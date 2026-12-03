@@ -1,0 +1,245 @@
+package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
+
+import com.github.kagkarlsson.scheduler.SchedulerClient;
+import com.github.kagkarlsson.scheduler.serializer.JacksonSerializer;
+import jakarta.persistence.EntityManager;
+import org.awaitility.Awaitility;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
+import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.Issue;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.IssuedOrder;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.OrderChange;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderType;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyOrganisationEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.OrganisationEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.model.OrderDocumentTaskData;
+import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.order.OrderDocumentService;
+import uk.gov.hmcts.reform.pcs.config.IssuedCases;
+import uk.gov.hmcts.reform.pcs.config.OrderEventIT;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityStatus;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.Action.ISSUE;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.Action.SUBMIT_FOR_REVIEW;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderSeal.COUNTY_COURT;
+import static uk.gov.hmcts.reform.pcs.ccd.event.order.ConfirmOrderReview.CONFIRM_ORDER_REVIEW;
+import static uk.gov.hmcts.reform.pcs.ccd.event.order.MakeOrder.MAKE_ORDER;
+import static uk.gov.hmcts.reform.pcs.ccd.task.OrderDocumentGenerationComponent.ORDER_DOCUMENT_TASK_DESCRIPTOR;
+
+/** An issued order goes by post to each party it is served on who receives it by post, once its document is ready. */
+@DisplayName("Posting an issued order")
+class OrderPackIT extends OrderEventIT {
+
+    @Autowired
+    private CcdEventTestSupport<PCSCase, State> events;
+    @Autowired
+    private IssuedCases cases;
+    @Autowired
+    private OrderDocumentService orderDocumentService;
+    @Autowired
+    private SchedulerClient schedulerClient;
+    @Autowired
+    private PackRecipientResolver packRecipientResolver;
+    @Autowired
+    private PackSendRecorder packSendRecorder;
+    @Autowired
+    private ClaimActivityLogRepository claimActivityLogRepository;
+    @Autowired
+    private EntityManager entityManager;
+
+    private long caseReference;
+
+    @BeforeEach
+    void setUp() {
+        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.RELEASE_1_DOT_4);
+        caseReference = cases.issue();
+    }
+
+    @Test
+    @DisplayName("posts an order served on all parties to each party, once its document is on the case")
+    void postsAnOrderServedOnAllPartiesToEachParty() {
+        final UUID orderId = issue(true, List.of());
+        assertThat(packRecipientResolver.resolveOrderRecipients(caseId()))
+            .as("nothing is posted before the order's document is ready").isEmpty();
+
+        attachDocument();
+
+        assertThat(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
+            ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).contains(caseId());
+        List<ResolvedRecipient> recipients = packRecipientResolver.resolveOrderRecipients(caseId());
+        assertThat(recipients).extracting(ResolvedRecipient::recipientName)
+            .containsExactly(IssuedCases.CLAIMANT, IssuedCases.DEFENDANT);
+        assertThat(recipients).allSatisfy(recipient -> {
+            assertThat(recipient.letterType()).isEqualTo(LetterType.ORDER_PACK);
+            assertThat(recipient.documents()).singleElement()
+                .satisfies(document -> assertThat(document.getId()).isEqualTo(orderDocumentId(orderId)));
+        });
+        // The defendant's is the property; the seeded claimant organisation has none, which posting records as failed.
+        assertThat(recipients.getLast().address().getPostCode()).isEqualTo("W3 7RX");
+    }
+
+    @Test
+    @DisplayName("posts an order served without notice only to the parties court staff chose")
+    void postsAWithoutNoticeOrderOnlyToTheChosenParties() {
+        issue(false, List.of(partyId("Jane")));
+        attachDocument();
+
+        assertThat(packRecipientResolver.resolveOrderRecipients(caseId()))
+            .extracting(ResolvedRecipient::recipientName).containsExactly(IssuedCases.DEFENDANT);
+    }
+
+    @Test
+    @DisplayName("leaves claimants out when the release excludes them from every pack")
+    void leavesClaimantsOutWhenExcluded() {
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.RELEASE_1_DOT_4);
+        issue(true, List.of());
+        attachDocument();
+
+        assertThat(packRecipientResolver.resolveOrderRecipients(caseId()))
+            .extracting(ResolvedRecipient::recipientName).containsExactly(IssuedCases.DEFENDANT);
+    }
+
+    @Test
+    @DisplayName("does not post to a defendant served through their legal representative")
+    void doesNotPostToARepresentedDefendant() {
+        cases.update(caseReference, pcsCase -> {
+            OrganisationEntity firm = OrganisationEntity.builder()
+                .organisationId("DEF-FIRM").organisationName("Defendant firm")
+                .organisationProfileId("SOLICITOR_PROFILE").createdDate(LocalDateTime.now()).build();
+            entityManager.persist(firm);
+            PartyEntity defendant = partyOf(pcsCase, "Jane");
+            ClaimPartyOrganisationEntity representation = ClaimPartyOrganisationEntity.builder()
+                .party(defendant).organisation(firm).active(YesOrNo.YES)
+                .startDate(Instant.parse("2026-01-01T00:00:00Z")).build();
+            entityManager.persist(representation);
+            defendant.getClaimPartyOrganisationList().add(representation);
+        });
+        issue(true, List.of());
+        attachDocument();
+
+        assertThat(packRecipientResolver.resolveOrderRecipients(caseId()))
+            .extracting(ResolvedRecipient::recipientName).containsExactly(IssuedCases.CLAIMANT);
+    }
+
+    @Test
+    @DisplayName("does not post to a party who has asked not to be contacted by post")
+    void doesNotPostToAPartyWhoOptedOutOfPost() {
+        cases.update(caseReference, pcsCase -> partyOf(pcsCase, "Jane")
+            .setContactPreferences(ContactPreferencesEntity.builder().contactByPost(VerticalYesNo.NO).build()));
+        issue(true, List.of());
+        attachDocument();
+
+        assertThat(packRecipientResolver.resolveOrderRecipients(caseId()))
+            .extracting(ResolvedRecipient::recipientName).containsExactly(IssuedCases.CLAIMANT);
+    }
+
+    @Test
+    @DisplayName("posts nothing on a case needing Welsh documents")
+    void postsNothingOnAWelshCase() {
+        cases.update(caseReference, pcsCase -> pcsCase.getMainClaim().setLanguageUsed(LanguageUsed.WELSH));
+        issue(true, List.of());
+        attachDocument();
+
+        assertThat(packRecipientResolver.resolveOrderRecipients(caseId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("posts an order to a party once, and again on the next sweep only if posting it failed")
+    void postsAnOrderToAPartyOnce() {
+        issue(true, List.of());
+        attachDocument();
+        List<ResolvedRecipient> recipients = packRecipientResolver.resolveOrderRecipients(caseId());
+        ResolvedRecipient claimant = recipients.getFirst();
+        ResolvedRecipient defendant = recipients.getLast();
+
+        record(claimant, () -> new SentLetter(UUID.randomUUID(), claimant.recipientName(), List.of()));
+        record(defendant, () -> {
+            throw new IllegalStateException("Send Letter unavailable");
+        });
+
+        assertThat(packRecipientResolver.resolveOrderRecipients(caseId()))
+            .extracting(ResolvedRecipient::recipientName).containsExactly(IssuedCases.DEFENDANT);
+    }
+
+    private void record(ResolvedRecipient recipient, java.util.function.Supplier<SentLetter> send) {
+        packSendRecorder.sendAndRecord(recipient.pcsCase(), recipient.recipient(), recipient.letterType(),
+            recipient.documents(), send);
+    }
+
+    /** A judge's order sent for review and issued by court staff, served as they chose; gives the order's id. */
+    private UUID issue(boolean serveAllParties, List<UUID> partiesToServe) {
+        var judge = events.registerActor("Sarah", "Hughes", "caseworker-pcs", "judiciary");
+        var caseworker = events.registerActor("Tom", "Baker", "caseworker-pcs");
+        events.external(caseReference, MAKE_ORDER).as(judge).submitExpectingSuccess(new MakeOrderRequest(
+            SUBMIT_FOR_REVIEW, new OrderChange(null, 0, OrderType.FREE_FORM, Map.of(), WORDING), null));
+        UUID orderId = jdbcTemplate.queryForObject("SELECT id FROM orders WHERE case_id = ?", UUID.class, caseId());
+        var asCaseworker = events.external(caseReference, CONFIRM_ORDER_REVIEW).as(caseworker)
+            .withClientContext(Map.of("orderId", orderId.toString()));
+        var order = asCaseworker.start().order();
+        asCaseworker.submitExpectingSuccess(new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), null,
+            null, new Issue(new IssuedOrder(order.orderType(), order.formData(), WORDING, "the order"), List.of(),
+                COUNTY_COURT, serveAllParties, partiesToServe, true, ClaimOutcome.of(ClaimOutcome.Kind.OTHER))));
+        return orderId;
+    }
+
+    /** Runs the job the issue scheduled, which adds the order's document to the case. */
+    private void attachDocument() {
+        when(docAssemblyService.generateDocument(any(), anyString(), any(), anyString()))
+            .thenReturn(events.documents().store("Order.pdf").getUrl());
+        Awaitility.await().atMost(Duration.ofSeconds(20)).pollInterval(Duration.ofMillis(500))
+            .until(() -> !schedulerClient.getScheduledExecutionsForTask(
+                ORDER_DOCUMENT_TASK_DESCRIPTOR.getTaskName()).isEmpty());
+        byte[] data = schedulerClient.getScheduledExecutionsForTask(ORDER_DOCUMENT_TASK_DESCRIPTOR.getTaskName())
+            .getFirst().getRawData();
+        orderDocumentService.generateAndAttach(new JacksonSerializer().deserialize(OrderDocumentTaskData.class, data));
+    }
+
+    private UUID caseId() {
+        return jdbcTemplate.queryForObject("SELECT id FROM pcs_case WHERE case_reference = ?", UUID.class,
+            caseReference);
+    }
+
+    private UUID orderDocumentId(UUID orderId) {
+        return jdbcTemplate.queryForObject("SELECT document_id FROM orders WHERE id = ?", UUID.class, orderId);
+    }
+
+    private UUID partyId(String name) {
+        UUID[] id = new UUID[1];
+        cases.update(caseReference, pcsCase -> id[0] = partyOf(pcsCase, name).getId());
+        return id[0];
+    }
+
+    private static PartyEntity partyOf(PcsCaseEntity pcsCase, String name) {
+        return pcsCase.getParties().stream()
+            .filter(party -> name.equals(party.getOrgName()) || name.equals(party.getFirstName()))
+            .findFirst().orElseThrow();
+    }
+}

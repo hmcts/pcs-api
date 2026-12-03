@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.model.OrderDocumentTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
@@ -64,6 +65,7 @@ public class OrderDocumentService {
     private final AddressMapper addressMapper;
     private final AddressFormatter addressFormatter;
     private final CaseReferenceFormatter caseReferenceFormatter;
+    private final ClaimActivityLogService claimActivityLogService;
 
     public void generateAndAttach(OrderDocumentTaskData generation) {
         UUID orderId = generation.getOrderId();
@@ -89,6 +91,8 @@ public class OrderDocumentService {
         // The order is issued, so its latest step is the issuing one.
         document.setIssueDate(orderSteps.latest(order).getCreatedAt().atZone(UK_ZONE_ID).toLocalDate());
         order.setDocument(document);
+        // Lets the bulk print sweep find the case and post the order to the parties who receive it by post.
+        claimActivityLogService.logGenerationSuccess(order.getPcsCase(), null);
         return SystemEventResult.withoutStateTransition("orderDocumentGenerated", "Order document generated");
     }
 
