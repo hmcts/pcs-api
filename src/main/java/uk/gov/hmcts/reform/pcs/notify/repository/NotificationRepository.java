@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.notify.repository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import uk.gov.hmcts.reform.pcs.notify.entities.CaseNotification;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,8 +16,7 @@ public interface NotificationRepository extends JpaRepository<CaseNotification, 
      */
     Optional<CaseNotification> findByProviderNotificationId(UUID providerNotificationId);
 
-    /**
-     * Deletes all notifications for a case, including claim-less rows that claim cascade never sees.
-     */
+    List<CaseNotification> findAllByPcsCase_Id(UUID caseId);
+
     void deleteByPcsCase_Id(UUID caseId);
 }
