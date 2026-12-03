@@ -230,7 +230,6 @@ class WarrantOfRestitutionMapperTest {
     private EnforcementOrder createCompleteEnforcementOrder() {
         WarrantDetails warrantDetails = WarrantDetails.builder()
                 .showChangeNameAddressPage(YesOrNo.YES)
-                .isSuspendedOrder(VerticalYesNo.NO)
                 .additionalInformation(AdditionalInformation.builder()
                         .additionalInformationSelect(VerticalYesNo.YES)
                         .additionalInformationDetails("Details")

@@ -8,7 +8,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.StatementOfTrut
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.ShowConditionsEnforcementType;
 
-import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent.SAVE_AND_RETURN;
 
 public class StatementOfTruthPage implements CcdPageConfiguration {
@@ -25,7 +24,6 @@ public class StatementOfTruthPage implements CcdPageConfiguration {
             .complex(PCSCase::getEnforcementOrder)
                 .complex(EnforcementOrder::getWarrantDetails)
                     .label("statementOfTruth-lineSeparator", "---")
-                    .readonly(WarrantDetails::getIsSuspendedOrder, NEVER_SHOW)
                     .complex(WarrantDetails::getStatementOfTruth)
                         .mandatory(StatementOfTruthDetailsEnforcement::getCertification)
                         .label("statementOfTruth-cert-suspended",
@@ -40,7 +38,7 @@ public class StatementOfTruthPage implements CcdPageConfiguration {
                             </ul>
                             </div>
                             """,
-                            "warrantIsSuspendedOrder=\"YES\""
+                            ShowConditionsEnforcementType.SUSPENDED_ORDER
                         )
                         .label("statementOfTruth-cert-not-suspended",
                             """
@@ -51,7 +49,7 @@ public class StatementOfTruthPage implements CcdPageConfiguration {
                             </ul>
                             </div>
                             """,
-                            "warrantIsSuspendedOrder=\"NO\""
+                            ShowConditionsEnforcementType.NOT_SUSPENDED_ORDER
                         )
                     .done()
                     .complex(WarrantDetails::getStatementOfTruth)

@@ -37,10 +37,6 @@ public class WarrantDetailsMapper {
             convertYesOrNoToVerticalYesNo(warrantDetails.getShowPeopleYouWantToEvictPage()));
     }
 
-    private void suspendTheOrder(WarrantEntity warrantEntity, WarrantDetails warrantDetails) {
-        warrantEntity.setIsSuspendedOrder(warrantDetails.getIsSuspendedOrder());
-    }
-
     private void breathingSpace(WarrantEntity warrantEntity, WarrantDetails warrantDetails) {
         warrantEntity.setDefendantInBreathingSpace(warrantDetails.getDefendantInBreathingSpace());
     }

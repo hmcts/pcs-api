@@ -3,21 +3,28 @@ package uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.SelectedDefendantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.StatementOfTruthService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.RiskProfileService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.SuspendedOrderService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.SelectedDefendantsMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.WarrantDetailsMapper;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -27,6 +34,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class WarrantStrategyTest {
 
+    private static final UUID CASE_ID = UUID.randomUUID();
+
     @Mock
     private RiskProfileService riskProfileService;
     @Mock
@@ -35,6 +44,8 @@ class WarrantStrategyTest {
     private SelectedDefendantsMapper selectedDefendantsMapper;
     @Mock
     private WarrantDetailsMapper warrantDetailsMapper;
+    @Mock
+    private SuspendedOrderService suspendedOrderService;
 
     @InjectMocks
     private WarrantStrategy underTest;
@@ -46,6 +57,9 @@ class WarrantStrategyTest {
     @BeforeEach
     void setUp() {
         enforcementOrderEntity = new EnforcementOrderEntity();
+        enforcementOrderEntity.setClaim(ClaimEntity.builder()
+            .pcsCase(PcsCaseEntity.builder().id(CASE_ID).build())
+            .build());
         enforcementOrder = EnforcementOrder.builder()
                 .warrantDetails(WarrantDetails.builder().build())
                 .build();
@@ -90,5 +104,19 @@ class WarrantStrategyTest {
         // Then
         verify(selectedDefendantsMapper).mapToEntities(enforcementOrderEntity);
         assertThat(enforcementOrderEntity.getSelectedDefendants()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true, YES", "false, NO"})
+    void shouldRecordWhetherTheOrderIsSuspended(boolean suspended, VerticalYesNo expected) {
+        // Given
+        when(suspendedOrderService.isSuspendedOrder(CASE_ID)).thenReturn(suspended);
+        when(selectedDefendantsMapper.mapToEntities(enforcementOrderEntity)).thenReturn(Collections.emptyList());
+
+        // When
+        underTest.process(enforcementOrderEntity, enforcementOrder);
+
+        // Then
+        assertThat(enforcementOrderEntity.getWarrantDetails().getIsSuspendedOrder()).isEqualTo(expected);
     }
 }
