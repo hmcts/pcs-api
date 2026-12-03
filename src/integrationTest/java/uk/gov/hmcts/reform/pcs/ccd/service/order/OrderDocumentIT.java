@@ -1,6 +1,11 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.order;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.kagkarlsson.scheduler.ScheduledExecution;
+import com.github.kagkarlsson.scheduler.task.helper.CustomTask;
+import com.github.kagkarlsson.scheduler.testhelper.ManualScheduler;
+import com.github.kagkarlsson.scheduler.testhelper.SettableClock;
+import com.github.kagkarlsson.scheduler.testhelper.TestHelper;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,9 +51,11 @@ import uk.gov.hmcts.reform.pcs.document.model.order.OrderDocumentPayload;
 import uk.gov.hmcts.reform.pcs.document.model.order.OrderDocumentPayload.OrderParty;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.Map;
+import javax.sql.DataSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -79,6 +86,12 @@ class OrderDocumentIT extends OrderEventIT {
     private SchedulerClient schedulerClient;
     @Autowired
     private DocumentAmendService documentAmendService;
+    @Autowired
+    private CustomTask<OrderDocumentTaskData> orderDocumentGenerationTask;
+    @Autowired
+    private DataSource dataSource;
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Test
     @DisplayName("renders the issued order's wording with the case, its parties and the judge, and adds it to the case")
@@ -138,6 +151,49 @@ class OrderDocumentIT extends OrderEventIT {
         orderDocumentService.generateAndAttach(job);
         verify(docAssemblyService).generateDocument(any(), anyString(), any(), anyString());
         assertThat(documents(caseReference, caseworker)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("keeps retrying an issued order's document past its first attempts, then adds it once the renderer "
+        + "is back")
+    void keepsAnIssuedOrdersDocumentJobUntilItIsGenerated() {
+        long caseReference = cases.issue();
+        var review = submittedForReview(caseReference);
+        when(docAssemblyService.generateDocument(any(), anyString(), any(), anyString()))
+            .thenThrow(new IllegalStateException("Doc Assembly is down"));
+        review.asCaseworker().submitExpectingSuccess(issue(review.order(), true, List.of()));
+        ManualScheduler scheduler = (ManualScheduler) TestHelper
+            .createManualScheduler(dataSource, orderDocumentGenerationTask)
+            .clock(new SettableClock())
+            .serializer(new JacksonSerializer(objectMapper))
+            .build();
+        scheduler.setTime(Instant.now());
+        final byte[] payload = scheduledGenerationRow().getRawData();
+
+        for (int attempt = 0; attempt < 8; attempt++) {
+            scheduler.runAnyDueExecutions();
+            scheduler.tick(Duration.ofHours(1));
+        }
+        Actor caseworker = events.registerActor("Tom", "Baker", "caseworker-pcs");
+
+        // The order stays issued, its job and the payload it was issued with are kept, and the tab says so.
+        assertThat(jdbcTemplate.queryForObject("SELECT consecutive_failures FROM scheduled_tasks "
+            + "WHERE task_name = 'order-document-generation'", Integer.class)).isEqualTo(8);
+        assertThat(scheduledGenerationRow().getRawData()).isEqualTo(payload);
+        assertThat(documents(caseReference, caseworker)).isEmpty();
+        assertThat(events.view(caseReference, caseworker).getOrderListMarkdown())
+            .contains("Issued, order document not yet generated");
+
+        doReturn(events.documents().store("Order.pdf").getUrl())
+            .when(docAssemblyService).generateDocument(any(), anyString(), any(), anyString());
+        scheduler.runAnyDueExecutions();
+        scheduler.tick(Duration.ofHours(1));
+        scheduler.runAnyDueExecutions();
+
+        assertThat(documents(caseReference, caseworker)).hasSize(1);
+        assertThat(getScheduledExecutionsForOrderDocumentTask()).isEmpty();
+        assertThat(events.view(caseReference, caseworker).getOrderListMarkdown())
+            .doesNotContain("not yet generated").contains("Issued");
     }
 
     @Test
@@ -272,15 +328,16 @@ class OrderDocumentIT extends OrderEventIT {
 
     /** The document generation the issuing event left for the scheduler. */
     private OrderDocumentTaskData scheduledGeneration() {
+        return new JacksonSerializer().deserialize(OrderDocumentTaskData.class, scheduledGenerationRow().getRawData());
+    }
+
+    private ScheduledExecution<Object> scheduledGenerationRow() {
         Awaitility.await()
             .atMost(Duration.ofSeconds(20))
             .pollInterval(Duration.ofMillis(500))
             .ignoreExceptions()
             .until(() -> !getScheduledExecutionsForOrderDocumentTask().isEmpty());
-
-        byte[] data = getScheduledExecutionsForOrderDocumentTask()
-            .getFirst().getRawData();
-        return new JacksonSerializer().deserialize(OrderDocumentTaskData.class, data);
+        return getScheduledExecutionsForOrderDocumentTask().getFirst();
     }
 
     private List<ScheduledExecution<Object>> getScheduledExecutionsForOrderDocumentTask() {

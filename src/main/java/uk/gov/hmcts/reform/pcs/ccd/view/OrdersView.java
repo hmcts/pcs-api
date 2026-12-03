@@ -26,6 +26,8 @@ public class OrdersView {
         OrderState.ISSUED, "Issued"
     );
 
+    static final String ISSUED_WITHOUT_DOCUMENT = "Issued, order document not yet generated";
+
     private final OrderStepRepository orderStepRepository;
     private final FeatureToggleService featureToggleService;
 
@@ -56,6 +58,12 @@ public class OrdersView {
             <tr class="govuk-table__row">
             <td class="govuk-table__cell">%s</td>
             <td class="govuk-table__cell">%s</td>
-            </tr>""".formatted(order.getOrderType().getLabel(), STATES.get(order.getState()));
+            </tr>""".formatted(order.getOrderType().getLabel(), status(order));
+    }
+
+    /** An issued order whose document has not been added yet says so, rather than look complete. */
+    private static String status(OrderStepEntity order) {
+        return order.getState() == OrderState.ISSUED && order.getOrder().getDocument() == null
+            ? ISSUED_WITHOUT_DOCUMENT : STATES.get(order.getState());
     }
 }
