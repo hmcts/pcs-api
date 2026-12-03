@@ -53,6 +53,7 @@ public class ExportService {
     private final Clock utcClock;
     private final String environment;
     private final String filenamePrefix;
+    private final String fullFilenamePrefix;
     static final int EXPORT_CHUNK_SIZE = 200;
     private static final String JSON_EXTENSION = ".json";
 
@@ -63,7 +64,8 @@ public class ExportService {
                          ObjectMapper objectMapper,
                          @Qualifier("utcClock") Clock utcClock,
                          @Value("${sdp.export.environment}") String environment,
-                         @Value("${sdp.export.filename-prefix}") String filenamePrefix) {
+                         @Value("${sdp.export.filename-prefix}") String filenamePrefix,
+                         @Value("${sdp.export.full-filename-prefix}") String fullFilenamePrefix) {
         this.sdpClaimSnapshotJdbcRepository = sdpClaimSnapshotJdbcRepository;
         this.claimSnapshotMapper = claimSnapshotMapper;
         this.claimSnapshotFileWriter = claimSnapshotFileWriter;
@@ -72,15 +74,26 @@ public class ExportService {
         this.utcClock = utcClock;
         this.environment = environment;
         this.filenamePrefix = filenamePrefix;
+        this.fullFilenamePrefix = fullFilenamePrefix;
     }
 
     public ExportResult exportClaims() {
+        return runExport(filenamePrefix);
+    }
+
+    public ExportResult exportAllClaims() {
+        int deleted = sdpClaimSnapshotJdbcRepository.deleteAllSnapshots();
+        log.info("SDP claim snapshot full export cleared {} bookmark(s)", deleted);
+        return runExport(fullFilenamePrefix);
+    }
+
+    private ExportResult runExport(String exportFilenamePrefix) {
         String extractDate = LocalDate.now(utcClock).minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
         List<UUID> ids = sdpClaimSnapshotJdbcRepository.findIdsForExport();
         log.info("SDP claim snapshot export started: {} claim(s)", ids.size());
         final String publishedDate = Instant.now(utcClock).toString();
         LocalDateTime now = LocalDateTime.now(utcClock);
-        String filename = snapshotFilename(extractDate);
+        String filename = snapshotFilename(exportFilenamePrefix, extractDate);
         Path snapshotFile = createSnapshotFile();
         try {
             List<SdpClaimSnapshotEntity> changed = writeSnapshotFile(
@@ -96,8 +109,8 @@ public class ExportService {
         }
     }
 
-    private String snapshotFilename(String extractDate) {
-        return filenamePrefix + extractDate + JSON_EXTENSION;
+    private String snapshotFilename(String exportFilenamePrefix, String extractDate) {
+        return exportFilenamePrefix + extractDate + JSON_EXTENSION;
     }
 
     private List<SdpClaimSnapshotEntity> writeSnapshotFile(Path snapshotFile,
