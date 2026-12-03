@@ -159,7 +159,8 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
             switch (caseData.getManageHearingOption()) {
                 case ADD: {
                     HearingEntity addedHearing = hearingService.addHearing(caseReference, caseData);
-                    hearingNoticeScheduler.scheduleHearingNoticeGeneration(caseReference, addedHearing);
+                    hearingNoticeScheduler.scheduleHearingNoticeGeneration(caseReference, addedHearing,
+                        changeNoticesEnabled);
                     confirmationBody = confirmationBodyRenderer
                         .renderHearingAddedConfirmationBody(caseData, caseReference);
                     break;
@@ -170,7 +171,8 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
                     if (update.changeNotice() != null) {
                         hearingNoticeScheduler.scheduleHearingChangeNotice(caseReference, update.changeNotice());
                     } else {
-                        hearingNoticeScheduler.scheduleHearingNoticeGeneration(caseReference, update.hearing());
+                        hearingNoticeScheduler.scheduleHearingNoticeGeneration(caseReference, update.hearing(),
+                            changeNoticesEnabled);
                     }
                     confirmationBody = confirmationBodyRenderer
                         .renderHearingEditedConfirmationBody(caseData, caseReference);

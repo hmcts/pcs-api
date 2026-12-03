@@ -389,9 +389,11 @@ class HearingNoticePersistenceServiceTest {
         hearing.addNoticeDocument(DocumentEntity.builder().type(DocumentType.NOTICE_OF_HEARING).party(claimant)
             .fileName("Notice of hearing 1 - Claimant.pdf").build());
 
-        assertThat(buildNoticeContexts(hearing)).extracting(HearingNoticeRenderContext::partyId)
+        HearingNoticeTaskData task = HearingNoticeTaskData.builder().hearingId(HEARING_ID).noticeNumber(1).build();
+
+        assertThat(buildNoticeContexts(hearing, task)).extracting(HearingNoticeRenderContext::partyId)
             .containsExactly(defendant1.getId(), defendant2.getId());
-        underTest.attachNoticesAndQueueEmails(NOTICE_OF_HEARING, documentUrls(claimant, defendant1));
+        underTest.attachNoticesAndQueueEmails(task, documentUrls(claimant, defendant1));
         verify(notificationService, never()).sendHearingNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT);
         verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT);
     }

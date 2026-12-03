@@ -417,7 +417,7 @@ public class ManageHearingTest extends BaseEventTest {
             callSubmitHandler(pcsCase);
 
             // Then
-            verify(hearingNoticeScheduler).scheduleHearingNoticeGeneration(TEST_CASE_REFERENCE, addedHearing);
+            verify(hearingNoticeScheduler).scheduleHearingNoticeGeneration(TEST_CASE_REFERENCE, addedHearing, false);
         }
 
         @Test
@@ -435,7 +435,7 @@ public class ManageHearingTest extends BaseEventTest {
             callSubmitHandler(pcsCase);
 
             // Then
-            verify(hearingNoticeScheduler).scheduleHearingNoticeGeneration(TEST_CASE_REFERENCE, updatedHearing);
+            verify(hearingNoticeScheduler).scheduleHearingNoticeGeneration(TEST_CASE_REFERENCE, updatedHearing, false);
             verify(hearingNoticeScheduler, never()).scheduleHearingChangeNotice(anyLong(), any());
         }
 
@@ -457,7 +457,7 @@ public class ManageHearingTest extends BaseEventTest {
 
             // Then
             verify(hearingNoticeScheduler).scheduleHearingChangeNotice(TEST_CASE_REFERENCE, adjournment);
-            verify(hearingNoticeScheduler, never()).scheduleHearingNoticeGeneration(anyLong(), any());
+            verify(hearingNoticeScheduler, never()).scheduleHearingNoticeGeneration(anyLong(), any(), anyBoolean());
         }
 
         @Test

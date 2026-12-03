@@ -82,6 +82,7 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
     private static final int BASE_LOCATION = 20262;
     private static final LocalDateTime ORIGINAL = LocalDateTime.of(2030, 1, 2, 10, 0);
     private static final LocalDateTime REPLACEMENT = LocalDateTime.of(2030, 3, 4, 14, 30);
+    private static final LocalDateTime LATER = LocalDateTime.of(2030, 5, 6, 11, 0);
     private static final String CHANGE_TEMPLATE = "CV-PCS-HNO-ENG-Hearing-Change-Notice.docx";
     private static final String ORDERS_AND_NOTICES = "ordersAndNoticeOfHearings";
 
@@ -246,6 +247,48 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("an edit made while the hearing's notice job is running still gets its notice")
+    void editWhileTheNoticeJobRunsStillIssuesTheNewNotice() {
+        int hearing = listHearingWithNotice(ORIGINAL, null);
+        edit(hearing, HearingNoticeWording.TPL, REPLACEMENT, null);
+        final HearingNoticeTaskData running = noticeOfHearingJobs().getFirst();
+        markRunning(hearing);
+
+        edit(hearing, HearingNoticeWording.TPL, LATER, null);
+
+        // The running job is no longer listed as waiting; the new notice has a job of its own.
+        HearingNoticeTaskData followUp = noticeOfHearingJobs().getFirst();
+        assertThat(noticeOfHearingJobs()).hasSize(1);
+        assertThat(followUp.getNoticeNumber()).isEqualTo(3);
+
+        hearingNoticeService.generateAndAttach(running);
+        hearingNoticeService.generateAndAttach(followUp);
+
+        assertThat(running.getNoticeNumber()).isEqualTo(2);
+        assertThat(noticesOfHearing(courtStaff())).containsExactlyInAnyOrder(
+            "Notice of hearing 1 - Claimant 1.pdf", "Notice of hearing 1 - Defendant 1.pdf",
+            "Notice of hearing 3 - Claimant 1.pdf", "Notice of hearing 3 - Defendant 1.pdf");
+    }
+
+    @Test
+    @DisplayName("with the flag off, an edit while the notice job runs is left to that job, as before")
+    void flagOffEditWhileTheNoticeJobRunsKeepsTheExistingJob() {
+        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.CASE_MANAGEMENT_R2);
+        int hearing = listHearingWithNotice(ORIGINAL, null);
+        edit(hearing, HearingNoticeWording.TPL, REPLACEMENT, null);
+        HearingNoticeTaskData running = noticeOfHearingJobs().getFirst();
+        assertThat(running.getNoticeNumber()).isNull();
+        markRunning(hearing);
+
+        edit(hearing, HearingNoticeWording.TPL, LATER, null);
+
+        assertThat(noticeOfHearingJobs()).isEmpty();
+        hearingNoticeService.generateAndAttach(running);
+        assertThat(noticesOfHearing(courtStaff()))
+            .contains("Notice of hearing 3 - Claimant 1.pdf", "Notice of hearing 3 - Defendant 1.pdf");
+    }
+
+    @Test
     @DisplayName("with the flag off, cancelling a hearing sends no hearing change notice")
     void flagOffCancellationSendsNothing() {
         int hearing = listHearingWithNotice(ORIGINAL, null);
@@ -272,6 +315,22 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
         assertThat(changeNotices(defendant)).containsExactly("Hearing change notice 2 - Defendant 1.pdf");
         assertThat(changeNotices(claimant)).isEmpty();
         assertThat(changeNotices(courtStaff())).containsExactly("Hearing change notice 2 - Defendant 1.pdf");
+    }
+
+    @Test
+    @DisplayName("a without-notice hearing's notice of hearing is seen only by the party it was served on")
+    void withoutNoticeNoticeOfHearingReachesOnlyTheSelectedParty() {
+        final Actor claimant = party(IssuedCases.CLAIMANT);
+        final Actor defendant = party("Jane");
+        listHearingWithNotice(ORIGINAL, "Jane");
+        listHearingWithNotice(LocalDateTime.of(2030, 6, 7, 10, 0), null);
+
+        assertThat(noticesOfHearing(defendant)).containsExactlyInAnyOrder(
+            "Notice of hearing 1 - Defendant 1.pdf", "Notice of hearing 2 - Claimant 1.pdf",
+            "Notice of hearing 2 - Defendant 1.pdf");
+        assertThat(noticesOfHearing(claimant)).containsExactlyInAnyOrder(
+            "Notice of hearing 2 - Claimant 1.pdf", "Notice of hearing 2 - Defendant 1.pdf");
+        assertThat(noticesOfHearing(courtStaff())).hasSize(3);
     }
 
     @Test
@@ -330,6 +389,13 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
         events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
         return jdbc.queryForObject("SELECT h.id FROM hearing h JOIN pcs_case c ON c.id = h.case_id "
             + "WHERE c.case_reference = ? ORDER BY h.id DESC LIMIT 1", Integer.class, reference);
+    }
+
+    /** Another instance has picked up the hearing's notice of hearing job and is still generating it. */
+    private void markRunning(int hearing) {
+        jdbc.update("UPDATE scheduled_tasks SET picked = true, picked_by = 'other-instance', last_heartbeat = now() "
+            + "WHERE task_name = ? AND task_instance = ?", HEARING_NOTICE_TASK_DESCRIPTOR.getTaskName(),
+            String.valueOf(hearing));
     }
 
     private void edit(int hearing, HearingNoticeWording wording, LocalDateTime date, String withoutNoticeParty) {
@@ -425,6 +491,11 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
 
     private List<Document> documents(Actor viewer) {
         return events.view(reference, viewer).getAllDocuments().stream().map(ListValue::getValue).toList();
+    }
+
+    private List<String> noticesOfHearing(Actor viewer) {
+        return documents(viewer).stream().map(Document::getFilename)
+            .filter(name -> name.startsWith("Notice of hearing")).toList();
     }
 
     private List<String> changeNotices(Actor viewer) {

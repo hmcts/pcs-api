@@ -199,7 +199,11 @@ public class HearingNoticePersistenceService {
         return task.getChange() == HearingChange.VACATED ? cancelled : !cancelled;
     }
 
+    // A job without a notice number was scheduled with change notices off, and runs as it did before them.
     private static boolean alreadyIssued(HearingNoticeTaskData task, HearingEntity hearing, PartyEntity recipient) {
+        if (task.getNoticeNumber() == null) {
+            return false;
+        }
         DocumentType type = documentType(task);
         return hearing.getNoticeDocuments().stream()
             .filter(document -> document.getType() == type)

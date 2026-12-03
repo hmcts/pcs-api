@@ -7,6 +7,7 @@ import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
@@ -134,8 +135,10 @@ public class DocumentsView {
                     .isWithoutNoticeVisibleToUser(party, userRoles.userId(), organisationId, userRoles.roles()));
         }
 
-        if (documentEntity.getType() == DocumentType.HEARING_CHANGE_NOTICE) {
-            // Each recipient's copy is theirs alone, so a change to a without-notice hearing reaches no other party.
+        if (documentEntity.getType() == DocumentType.HEARING_CHANGE_NOTICE
+            || isWithoutNoticeHearingNotice(documentEntity)) {
+            // Each recipient's copy is theirs alone, so a without-notice hearing, or a change to one, reaches no
+            // other party.
             return genAppVisibilityService.isWithoutNoticeVisibleToUser(documentEntity.getParty(),
                 userRoles.userId(), organisationId, userRoles.roles());
         }
@@ -146,6 +149,12 @@ public class DocumentsView {
         }
 
         return true;
+    }
+
+    private static boolean isWithoutNoticeHearingNotice(DocumentEntity document) {
+        return document.getType() == DocumentType.NOTICE_OF_HEARING
+            && document.getHearing() != null
+            && document.getHearing().getIsWithoutNotice() == VerticalYesNo.YES;
     }
 
     public static boolean isDescriptionEmpty(DocumentEntity documentEntity) {

@@ -1,6 +1,9 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.hearing;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.kagkarlsson.scheduler.ScheduledExecution;
 import com.github.kagkarlsson.scheduler.SchedulerClient;
+import com.github.kagkarlsson.scheduler.serializer.JacksonSerializer;
 import com.github.kagkarlsson.scheduler.task.SchedulableInstance;
 import com.github.kagkarlsson.scheduler.task.TaskInstanceId;
 import lombok.extern.slf4j.Slf4j;
@@ -12,6 +15,8 @@ import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Instant;
+import java.util.Objects;
+import java.util.Optional;
 
 @Slf4j
 @Component
@@ -19,18 +24,28 @@ public class HearingNoticeScheduler {
 
     private final SchedulerClient schedulerClient;
     private final FeatureToggleService featureToggleService;
+    private final JacksonSerializer serializer;
 
-    public HearingNoticeScheduler(SchedulerClient schedulerClient, FeatureToggleService featureToggleService) {
+    public HearingNoticeScheduler(SchedulerClient schedulerClient, FeatureToggleService featureToggleService,
+                                  ObjectMapper objectMapper) {
         this.schedulerClient = schedulerClient;
         this.featureToggleService = featureToggleService;
+        this.serializer = new JacksonSerializer(objectMapper);
     }
 
     /**
-     * Schedules the notice of hearing for the hearing as it now stands. The task records the notice number it is
-     * for, so it is skipped if a later change gives the hearing a new number before it runs.
+     * Schedules the notice of hearing for the hearing as it now stands. With hearing change notices off this is
+     * unchanged: one job per hearing, carrying only the case and the hearing. With them on, the job records the
+     * notice number it is for, so it is skipped if a later change gives the hearing a new number before it runs.
      */
-    public void scheduleHearingNoticeGeneration(long caseReference, HearingEntity hearing) {
+    public void scheduleHearingNoticeGeneration(long caseReference, HearingEntity hearing,
+                                                boolean changeNoticesEnabled) {
         if (!featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)) {
+            return;
+        }
+        if (!changeNoticesEnabled) {
+            schedulerClient.scheduleIfNotExists(noticeOfHearingTask(String.valueOf(hearing.getId()),
+                HearingNoticeTaskData.builder().caseReference(caseReference).hearingId(hearing.getId()).build()));
             return;
         }
         HearingNoticeTaskData taskData = HearingNoticeTaskData.builder()
@@ -38,27 +53,54 @@ public class HearingNoticeScheduler {
             .hearingId(hearing.getId())
             .noticeNumber(hearing.getNoticeNumber())
             .build();
-
         SchedulableInstance<HearingNoticeTaskData> instance =
-            HearingNoticeGenerationComponent.HEARING_NOTICE_TASK_DESCRIPTOR
-            .instance(String.valueOf(hearing.getId()))
-            .data(taskData)
-            .scheduledTo(Instant.now());
-        if (!schedulerClient.scheduleIfNotExists(instance)) {
-            // A notice still waiting for an earlier version of the hearing now generates this version's notice.
-            refreshPendingTask(instance);
+            noticeOfHearingTask(String.valueOf(hearing.getId()), taskData);
+        if (!schedulerClient.scheduleIfNotExists(instance) && !refreshPendingTask(instance)) {
+            // The hearing's job is already running. If it is for an earlier notice number it will be skipped as
+            // stale, so this notice gets a job of its own that runs once it is picked up.
+            schedulerClient.scheduleIfNotExists(
+                noticeOfHearingTask(followUpTaskId(hearing.getId(), hearing.getNoticeNumber()), taskData));
         }
     }
 
-    private void refreshPendingTask(SchedulableInstance<HearingNoticeTaskData> instance) {
+    private static SchedulableInstance<HearingNoticeTaskData> noticeOfHearingTask(String id,
+                                                                                HearingNoticeTaskData data) {
+        return HearingNoticeGenerationComponent.HEARING_NOTICE_TASK_DESCRIPTOR
+            .instance(id)
+            .data(data)
+            .scheduledTo(Instant.now());
+    }
+
+    /**
+     * Points a job still waiting for an earlier version of the hearing at this version. Returns false only when
+     * the existing job is already running for a different notice number, so a follow-up job is needed.
+     */
+    private boolean refreshPendingTask(SchedulableInstance<HearingNoticeTaskData> instance) {
         try {
-            if (schedulerClient.getScheduledExecution(instance)
-                .filter(execution -> !execution.isPicked()).isPresent()) {
-                schedulerClient.reschedule(instance);
+            Optional<ScheduledExecution<Object>> existing = schedulerClient.getScheduledExecution(instance);
+            if (existing.isEmpty()) {
+                // It finished between the two calls, so the job can be scheduled again as normal.
+                return schedulerClient.scheduleIfNotExists(instance);
             }
+            if (!existing.get().isPicked()) {
+                schedulerClient.reschedule(instance);
+                return true;
+            }
+            // One running for this same number reads the hearing as it now is, as it did before change notices.
+            Integer noticeNumber = instance.getTaskInstance().getData().getNoticeNumber();
+            return Objects.equals(noticeNumberOf(existing.get()), noticeNumber);
         } catch (RuntimeException e) {
             log.warn("Could not update the pending notice of hearing task {}", instance.getId(), e);
+            return false;
         }
+    }
+
+    private Integer noticeNumberOf(ScheduledExecution<Object> execution) {
+        return serializer.deserialize(HearingNoticeTaskData.class, execution.getRawData()).getNoticeNumber();
+    }
+
+    static String followUpTaskId(Integer hearingId, Integer noticeNumber) {
+        return "%d-%d".formatted(hearingId, noticeNumber);
     }
 
     /**
