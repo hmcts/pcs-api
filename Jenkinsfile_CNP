@@ -248,6 +248,16 @@ withPipeline(type, product, component) {
     }
   }
 
+  // A rebuild of a commit whose image already exists skips the Docker Build stage, and so the hook above; the image
+  // it built for that commit is still in the registry.
+  before('akschartsinstall') {
+    onPR {
+      if (env.CFTLIB_ENABLED == "true" && !env.CFTLIB_IMAGE_TAG) {
+        env.CFTLIB_IMAGE_TAG = "pr-${CHANGE_ID}-cftlib-${env.GIT_COMMIT.substring(0, 7)}"
+      }
+    }
+  }
+
   before('smoketest:preview') {
     if (env.CCD_ENABLED == "true" && env.CFTLIB_ENABLED != "true") {
       sh "./bin/trigger-global-search-index.sh"
