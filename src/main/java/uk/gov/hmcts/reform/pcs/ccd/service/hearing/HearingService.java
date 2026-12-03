@@ -49,6 +49,9 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partie
 @Service
 public class HearingService {
 
+    private static final List<DocumentType> ISSUED_NOTICE_TYPES =
+        List.of(DocumentType.NOTICE_OF_HEARING, DocumentType.HEARING_CHANGE_NOTICE);
+
     private final PcsCaseService pcsCaseService;
     private final HearingRepository hearingRepository;
     private final PartyRepository partyRepository;
@@ -102,8 +105,9 @@ public class HearingService {
                 recipientsOfBoth(originalRecipients, updatedRecipients));
             newlyIncluded = newlyIncluded(pcsCaseEntity, originalRecipients, updatedRecipients);
         } else if (hearingEntity.getNoticeNumber() == null
-            // Edits before the notice is generated keep the same notice number and later edits get the next number.
-            || documentRepository.existsByHearing_IdAndType(hearingEntity.getId(), DocumentType.NOTICE_OF_HEARING)) {
+            // Edits before the notice is generated keep the same notice number and later edits get the next number,
+            // including edits after a hearing change notice, so no two notices for different listings share one.
+            || documentRepository.existsByHearing_IdAndTypeIn(hearingEntity.getId(), ISSUED_NOTICE_TYPES)) {
             assignNoticeNumber(pcsCaseEntity, hearingEntity);
         }
         return new HearingUpdate(hearingRepository.save(hearingEntity), adjournment, newlyIncluded);

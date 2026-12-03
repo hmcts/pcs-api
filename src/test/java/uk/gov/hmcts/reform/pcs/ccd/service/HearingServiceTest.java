@@ -1236,7 +1236,8 @@ public class HearingServiceTest {
             .build();
         long caseReference = 12345L;
         when(pcsCaseService.loadCase(caseReference)).thenReturn(pcsCaseEntity);
-        when(documentRepository.existsByHearing_IdAndType(1, DocumentType.NOTICE_OF_HEARING)).thenReturn(true);
+        when(documentRepository.existsByHearing_IdAndTypeIn(1,
+            List.of(DocumentType.NOTICE_OF_HEARING, DocumentType.HEARING_CHANGE_NOTICE))).thenReturn(true);
 
         // When
         hearingService.updateHearing(caseReference, pcsCase, false);
@@ -1269,7 +1270,8 @@ public class HearingServiceTest {
             .build();
         long caseReference = 12345L;
         when(pcsCaseService.loadCase(caseReference)).thenReturn(pcsCaseEntity);
-        when(documentRepository.existsByHearing_IdAndType(1, DocumentType.NOTICE_OF_HEARING)).thenReturn(false);
+        when(documentRepository.existsByHearing_IdAndTypeIn(1,
+            List.of(DocumentType.NOTICE_OF_HEARING, DocumentType.HEARING_CHANGE_NOTICE))).thenReturn(false);
 
         // When
         hearingService.updateHearing(caseReference, pcsCase, false);

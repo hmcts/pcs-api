@@ -250,6 +250,24 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("an ordinary edit after a hearing change notice issues a notice under the next number")
+    void editAfterAChangeNoticeGetsTheNextNoticeNumber() {
+        int hearing = listHearingWithNotice(ORIGINAL, null);
+        edit(hearing, HearingNoticeWording.ADJ, REPLACEMENT, null);
+        hearingNoticeService.generateAndAttach(changeJob(hearing));
+        jdbc.update("DELETE FROM scheduled_tasks WHERE task_name = ?", HEARING_NOTICE_TASK_DESCRIPTOR.getTaskName());
+
+        edit(hearing, HearingNoticeWording.TPL, LATER, null);
+
+        assertThat(changeJobs()).isEmpty();
+        noticeOfHearingJobs().forEach(hearingNoticeService::generateAndAttach);
+        assertThat(noticesOfHearing(courtStaff())).containsExactlyInAnyOrder(
+            "Notice of hearing 1 - Claimant 1.pdf", "Notice of hearing 1 - Defendant 1.pdf",
+            "Notice of hearing 3 - Claimant 1.pdf", "Notice of hearing 3 - Defendant 1.pdf");
+        assertThat(postable()).containsExactly("Notice of hearing 3 - Defendant 1.pdf");
+    }
+
+    @Test
     @DisplayName("an edit made while the hearing's notice job is running still gets its notice")
     void editWhileTheNoticeJobRunsStillIssuesTheNewNotice() {
         int hearing = listHearingWithNotice(ORIGINAL, null);
