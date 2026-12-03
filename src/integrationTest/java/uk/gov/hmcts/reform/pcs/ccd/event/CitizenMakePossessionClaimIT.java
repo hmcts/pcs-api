@@ -155,6 +155,35 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("saves the claimant's postal address and contact preferences, which the next start reads")
+    void savesTheClaimantsContactDetails() {
+        CitizenPossessionClaim contactDetails = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        contactDetails.getClaimant().setAddress(AddressUK.builder()
+                                                    .addressLine1("2 Landlord Lane").postTown("Leeds")
+                                                    .postCode("LS1 1AA").build());
+        contactDetails.getClaimant().setContactByEmail(VerticalYesNo.NO);
+        contactDetails.getClaimant().setEmailAddress("lettings@example.com");
+        contactDetails.getClaimant().setContactByPhone(VerticalYesNo.YES);
+        contactDetails.getClaimant().setPhoneNumber("01234 567890");
+        contactDetails.getClaimant().setContactByText(VerticalYesNo.YES);
+        contactDetails.getClaimant().setTextMessageNumber("07700 900123");
+
+        assertThat(saveDraft(contactDetails).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim reread = startedClaim();
+        CitizenClaimClaimant claimant = reread.getClaimant();
+        assertThat(claimant.getAddress().getAddressLine1()).isEqualTo("2 Landlord Lane");
+        assertThat(claimant.getAddress().getPostCode()).isEqualTo("LS1 1AA");
+        assertThat(claimant.getContactByEmail()).isEqualTo(VerticalYesNo.NO);
+        assertThat(claimant.getEmailAddress()).isEqualTo("lettings@example.com");
+        assertThat(claimant.getContactByPhone()).isEqualTo(VerticalYesNo.YES);
+        assertThat(claimant.getPhoneNumber()).isEqualTo("01234 567890");
+        assertThat(claimant.getContactByText()).isEqualTo(VerticalYesNo.YES);
+        assertThat(claimant.getTextMessageNumber()).isEqualTo("07700 900123");
+        assertThat(reread.getPropertyAddress().getPostCode()).isEqualTo("BD10 0JB");
+    }
+
+    @Test
     @DisplayName("refuses a save from a page shown before another save, and keeps the answers of the first")
     void refusesASaveFromAStaleVersion() {
         Long shownVersion = startedClaim().getDraftVersion();
