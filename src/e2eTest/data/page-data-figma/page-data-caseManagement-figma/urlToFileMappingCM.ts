@@ -37,7 +37,6 @@ export default {
   'enterBreathingSpacebreathingSpaceApplication': 'enterBreathingSpace',
   'sendReplyMessagemessageAction': 'sendAndReplyMessage',
   'sendReplyMessagesendMessage': 'sendNewMessage',
-  'sendReplyMessage/confirm': 'confirmSentMessage',
   'sendReplyMessagechooseMessage': 'replyToMessage',
   'sendReplyMessagereplyOrClose': 'replyToMessageDetails',
   'sendReplyMessage/submit': 'checkYourAnswersSendNewMessage'

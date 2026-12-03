@@ -41,7 +41,7 @@ import {
   checkFullPartyDetails,
   enterBreathingSpace,
   enterBreathingSpacecheckYourAnswers, sendAndReplyMessage,
-  confirmSentMessage, sendNewMessage, replyToMessage, confirmReplyMessage
+  confirmSentMessage, sendNewMessage, confirmReplyMessage, replyToMessage, replyToMessageDetails
 } from '@data/page-data-figma/page-data-caseManagement-figma';
 import { caseInfo } from '../createCaseAPI.action';
 import { CaseManagementCommonUtils } from './caseManagementUtils.action';
@@ -1214,22 +1214,22 @@ private formatDisplayDate(entered: string): string {
   }
 
   private async verifyOpenMessageDetails(page: Page, messageData: actionRecord): Promise<void> {
-
     const {messageTitle,
       from,
       to,
-      sentDateTime
+      sentDateTime,lastUpdatedDateTime
     } = messageData;
-
-    await expect(page.getByRole('link', {name: messageTitle as string, exact: true})).toBeVisible();
+    await expect(
+      page.locator('.govuk-details__summary-text')
+    ).toHaveText(messageTitle as string);
     const messageDetails = page.locator('span.govuk-body-s').filter({
       hasText: `From ${from} to ${to}`
     });
-
     await expect(messageDetails).toBeVisible();
     await expect(messageDetails).toContainText(`From ${from}`);
     await expect(messageDetails).toContainText(`to ${to}`);
     await expect(messageDetails).toContainText(`sent ${sentDateTime}`);
+    await expect(messageDetails).toContainText(`last updated ${lastUpdatedDateTime}`);
     await performAction('signOutAction');
   }
 
@@ -1257,8 +1257,8 @@ private formatDisplayDate(entered: string): string {
       question: replyMessageData.question2,
       option: replyMessageData.option2,
     });
-    await performAction('inputText', replyMessageData.label2, CaseManagementCommonUtils.generateRandomString(replyMessageData.input as number));
-    await performAction('reTryOnCallBackError', replyToMessage.continueButton, replyMessageData.nextPage as string);
+    await performAction('inputText', replyMessageData.label, CaseManagementCommonUtils.generateRandomString(replyMessageData.input as number));
+    await performAction('reTryOnCallBackError', replyToMessageDetails.continueButton, replyMessageData.nextPage as string);
   }
 
   private async confirmReplyMessage(): Promise<void> {
@@ -1268,7 +1268,7 @@ private formatDisplayDate(entered: string): string {
       text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
     });
     await performValidation('mainHeader', confirmReplyMessage.mainHeader);
-    await performValidation('text', { elementType: 'inlineText', text: confirmReplyMessage.replySentParagraph});
+    await performValidation('text', { elementType: 'confirmationText', text: confirmReplyMessage.replySentParagraph});
     await performAction('clickButton', confirmReplyMessage.closeAndReturnToCaseOverviewButton);
   }
 

@@ -6,7 +6,7 @@ import { PageContentValidation } from '@utils/validations/element-validations/pa
 import {caseSummary, home, user} from '@data/page-data';
 import { initializeCMExecutor, performAction } from '@utils/controller-caseManagement';
 import {
-  checkYourAnswersSendNewMessage, sendAndReplyMessage, sendNewMessage, replyToMessage, replyToMessageDetails
+  checkYourAnswersSendNewMessage, sendAndReplyMessage, sendNewMessage, replyToMessageDetails, replyToMessage
 } from "@data/page-data-figma/page-data-caseManagement-figma";
 import {getCurrentBSTTime} from "@utils/common/string.utils";
 
@@ -50,17 +50,17 @@ test.use({ storageState: undefined })
           ],
         },
         async () => {
-          const currentTime = getCurrentBSTTime();
+          const currentTime = getCurrentBSTTime().replace(/(\d{1,2}:\d{2}):\d{2}/, '$1');
         await test.step(`Given the user selects the "Send and Reply Messages" event from the event dropdown`, async () => {
             await performAction('selectAnEvent', {eventType: caseSummary.sendAndReplyMessage});
             await performValidation('mainHeader', sendAndReplyMessage.mainHeader);
           });
 
-          await test.step(`And the user validates the error messages on Send or reply to a message screen`, async () => {
+          await test.step(`And the Case Worker validates the error messages on Send or reply to a message screen`, async () => {
             await performAction('errorValidationSendReplyMessages', sendAndReplyMessage.errorValidation);
           });
 
-          await test.step(`When the user selects send a new message radioOption`, async () => {
+          await test.step('When the Case Worker selects the "Send a new message" radio option', async () => {
             await performAction('sendOrReplyMessage', {
               question: sendAndReplyMessage.doYouWantToSendOrReplyQuestion,
               option: sendAndReplyMessage.sendANewMessageRadioOptions,
@@ -68,7 +68,7 @@ test.use({ storageState: undefined })
             });
           });
 
-          await test.step(`And the user provide inputs details in the Send a new message screen`, async () => {
+          await test.step('And the Case Worker enters the required details on the Send a New Message screen', async () => {
             await performAction('sendNewMessage', {
               question1: sendNewMessage.messageRelateToQuestion,
               option1: sendNewMessage.applicationCheckBox,
@@ -82,81 +82,90 @@ test.use({ storageState: undefined })
               input2: sendNewMessage.messageTextInput,
               nextPage:checkYourAnswersSendNewMessage.mainHeader
             });
+          });
+
+          await test.step('And the Case Worker saves and continues from the Check Your Answers screen', async () => {
           await performAction('clickButton', checkYourAnswersSendNewMessage.saveAndContinueButton);
           });
 
-          await test.step(`And the user confirms the message has been sent successfully`, async () => {
+          await test.step('Then the Case Worker confirms that the message has been sent successfully', async () => {
             await performAction('confirmSentMessage');
             await performValidation('bannerAlert', 'Case #.* has been updated with event: Send and reply to messages');
           });
 
-          await test.step(`Then the user verifies the Open Messages is displayed on the Messages tab`, async () => {
+          await test.step('And the Case Worker verifies that the sent message is displayed in the Open Messages section of the Messages tab', async () => {
             await performAction('clickTab', home.messagesTab);
             await performAction('verifyOpenMessageDetails', {
               messageTitle: sendNewMessage.subjectTextInput,
               from: user.hearingCenterAdmin.userName,
               to: sendNewMessage.messageDropDownOptions[1],
-              sentDateTime: currentTime
+              sentDateTime: currentTime,
+              lastUpdatedDateTime: currentTime
             });
           });
 
-          await test.step('Given the user navigates to the Manage Cases application', async () => {
+          await test.step('Given the Judge navigates to the Manage Cases application', async () => {
             await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
           });
-          await test.step('When the user logs in as Judge user', async () => {
+
+          await test.step('And the Judge logs in to the Manage Cases application', async () => {
             await performAction('login', user.judicialJudgeUser);
           });
-          await test.step('Then the user navigates to the case summary page', async () => {
+
+          await test.step('And the Judge navigates to the case summary page', async () => {
             await performAction('navigateToSummaryPage');
           });
-          await test.step(`Then the user verifies the Open Messages is displayed on the Messages tab`, async () => {
-              await performAction('clickTab', home.messagesTab);
-          });
 
-          await test.step(`And the user selects the "Send and Reply Messages" event from the event dropdown`, async () => {
+          await test.step('When the Judge selects the "Send and Reply to Messages" event from the event dropdown', async () => {
             await performAction('selectAnEvent', {eventType: caseSummary.sendAndReplyMessage});
             await performValidation('mainHeader', sendAndReplyMessage.mainHeader);
           });
-          await test.step(`When the Judge user selects send a new message radioOption`, async () => {
+
+          await test.step('And the Judge selects the "Reply to a message" radio option', async () => {
             await performAction('sendOrReplyMessage', {
               question: sendAndReplyMessage.doYouWantToSendOrReplyQuestion,
               option: sendAndReplyMessage.replyToMessageRadioOptions,
               nextPage:replyToMessage.mainHeader
             });
           });
-          await test.step(`And the user selects the messages in a reply to message screen`, async () => {
+
+          await test.step('And the Judge selects the message they want to reply to from the dropdown', async () => {
             await performAction('selectReplyToMessage', {
-              dropQn: replyToMessage.replyMessageQuestion,
+              dropQn: replyToMessage.whichMessageYouReplyQuestion,
               dropDownOptions: 1,
-              nextPage:replyToMessage.mainHeader
+              nextPage:replyToMessageDetails.mainHeader
           });
           });
 
-          await test.step(`And the user provide inputs details in the reply tp message screen`, async () => {
+          await test.step('And the Judge enters the required details on the Reply to a Message screen', async () => {
               await performAction('replyToMessageWithDetails', {
                 question1: replyToMessageDetails.doYouNeedToReplyQuestion,
                 option1: replyToMessageDetails.yesRadioOption,
-                question2: replyToMessageDetails.replyUrgentQuestion,
-                option2: replyToMessageDetails.noRadioOption,
-                label: replyToMessageDetails.replyTextLabel,
-                input: replyToMessageDetails.replyTextLabelInput,
+                question2: replyToMessageDetails.replyUrgentHiddenQuestion,
+                option2: replyToMessageDetails.noHiddenRadioOption,
+                label: replyToMessageDetails.replyHiddenTextArea,
+                input: replyToMessageDetails.replyHiddenTextAreaInput,
                 nextPage:checkYourAnswersSendNewMessage.mainHeader
               });
+          });
+
+          await test.step('And the Judge saves and continues from the Check Your Answers screen', async () => {
               await performAction('clickButton', checkYourAnswersSendNewMessage.saveAndContinueButton);
           });
 
-          await test.step(`And the user confirms the message has been reply successfully`, async () => {
+          await test.step('Then the Judge confirms that the reply has been sent successfully', async () => {
             await performAction('confirmReplyMessage');
             await performValidation('bannerAlert', 'Case #.* has been updated with event: Send and reply to messages');
           });
 
-          await test.step(`Then the user verifies the reply Messages is displayed on the Messages tab`, async () => {
+          await test.step('And the Judge verifies that the replied message is displayed in the Open Messages section of the Messages tab', async () => {
             await performAction('clickTab', home.messagesTab);
             await performAction('verifyOpenMessageDetails', {
               messageTitle: sendNewMessage.subjectTextInput,
               from: user.hearingCenterAdmin.userName,
               to: sendNewMessage.messageDropDownOptions[1],
-              sentDateTime: currentTime
+              sentDateTime: currentTime,
+              lastUpdatedDateTime: currentTime
             });
           });
         });

@@ -46,7 +46,7 @@ export * from './sendAndReplyMessage.page.data';
 export * from './sendNewMessage.page.data';
 export * from './checkYourAnswersSendNewMessage.page.data';
 export * from './confirmSentMessage.page.data';
-export * from './replyToMessage..page.data';
+export * from './replyToMessage.page.data';
 export * from './replyToMessageDetails.page.data';
 export * from './confirmReplyMessage.page.data';
 
