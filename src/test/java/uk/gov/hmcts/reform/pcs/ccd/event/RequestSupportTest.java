@@ -6,6 +6,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.FlagDetail;
 import uk.gov.hmcts.ccd.sdk.type.Flags;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
@@ -14,13 +15,16 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PartySupport;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.service.PartyFlagDuplicateValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ExternalCaseFlagRoles.DEFENDANT_SUPPORT_REQUEST_ROLES;
 
 @ExtendWith(MockitoExtension.class)
@@ -28,6 +32,8 @@ class RequestSupportTest extends BaseEventTest {
 
     @Mock
     private PcsCaseService pcsCaseService;
+    @Mock
+    private PartyFlagDuplicateValidator partyFlagDuplicateValidator;
 
     @InjectMocks
     private RequestSupport underTest;
@@ -54,6 +60,37 @@ class RequestSupportTest extends BaseEventTest {
         callSubmitHandler(pcsCase);
 
         // Then
+        verify(pcsCaseService).patchSupportFlags(TEST_CASE_REFERENCE, pcsCase);
+    }
+
+    @Test
+    void shouldReturnDuplicateFlagErrorsWithoutSavingSupportFlags() {
+        // Given
+        PCSCase pcsCase = PCSCase.builder().build();
+        List<String> duplicateErrors = List.of("More than one of the same flag cannot be added");
+        when(partyFlagDuplicateValidator.validatePartySupportFlags(pcsCase.getPartySupport()))
+            .thenReturn(duplicateErrors);
+
+        // When
+        SubmitResponse<State> response = callSubmitHandler(pcsCase);
+
+        // Then
+        assertThat(response.getErrors()).isEqualTo(duplicateErrors);
+        verify(pcsCaseService, never()).patchSupportFlags(TEST_CASE_REFERENCE, pcsCase);
+    }
+
+    @Test
+    void shouldSaveSupportFlagsWhenThereAreNoDuplicateFlagErrors() {
+        // Given
+        PCSCase pcsCase = PCSCase.builder().build();
+        when(partyFlagDuplicateValidator.validatePartySupportFlags(pcsCase.getPartySupport()))
+            .thenReturn(List.of());
+
+        // When
+        SubmitResponse<State> response = callSubmitHandler(pcsCase);
+
+        // Then
+        assertThat(response.getErrors()).isNullOrEmpty();
         verify(pcsCaseService).patchSupportFlags(TEST_CASE_REFERENCE, pcsCase);
     }
 
