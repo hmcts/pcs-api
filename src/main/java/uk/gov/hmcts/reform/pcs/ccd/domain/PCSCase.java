@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
@@ -102,7 +103,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.Collection;
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.DynamicRadioList;
@@ -706,6 +709,14 @@ public class PCSCase {
         searchable = false
     )
     private CitizenPossessionClaim citizenPossessionClaim;
+
+    /**
+     * The draft journeys' answer roots on this case data that carry a draft version.
+     */
+    @JsonIgnore
+    public Stream<HasDraftVersion> draftVersionedAnswers() {
+        return Stream.of(possessionClaimResponse, citizenPossessionClaim).filter(Objects::nonNull);
+    }
 
     @JsonUnwrapped
     private DefendantPaperResponseRequest defendantPaperResponse;
