@@ -1,5 +1,8 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.kagkarlsson.scheduler.SchedulerClient;
 import com.github.kagkarlsson.scheduler.serializer.JacksonSerializer;
 import jakarta.persistence.EntityManager;
@@ -22,6 +25,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.OrderChange;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyContactDetailsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyOrganisationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.OrganisationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
@@ -35,14 +39,17 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityStatus;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.hmcts.reform.pcs.notify.service.NotificationPersonalisationFactory.formatCaseReference;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doReturn;
@@ -77,12 +84,15 @@ class OrderPackIT extends OrderEventIT {
     private ClaimActivityLogRepository claimActivityLogRepository;
     @Autowired
     private EntityManager entityManager;
+    @Autowired
+    private ObjectMapper objectMapper;
 
     private long caseReference;
 
     @BeforeEach
     void setUp() {
         doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.RELEASE_1_DOT_4);
+        jdbcTemplate.update("DELETE FROM scheduled_tasks WHERE task_name = 'send-email-task'");
         caseReference = cases.issue();
     }
 
@@ -133,18 +143,7 @@ class OrderPackIT extends OrderEventIT {
     @Test
     @DisplayName("does not post to a defendant served through their legal representative")
     void doesNotPostToARepresentedDefendant() {
-        cases.update(caseReference, pcsCase -> {
-            OrganisationEntity firm = OrganisationEntity.builder()
-                .organisationId("DEF-FIRM").organisationName("Defendant firm")
-                .organisationProfileId("SOLICITOR_PROFILE").createdDate(LocalDateTime.now()).build();
-            entityManager.persist(firm);
-            PartyEntity defendant = partyOf(pcsCase, "Jane");
-            ClaimPartyOrganisationEntity representation = ClaimPartyOrganisationEntity.builder()
-                .party(defendant).organisation(firm).active(YesOrNo.YES)
-                .startDate(Instant.parse("2026-01-01T00:00:00Z")).build();
-            entityManager.persist(representation);
-            defendant.getClaimPartyOrganisationList().add(representation);
-        });
+        representDefendant(null);
         issue(true, List.of());
         attachDocument();
 
@@ -236,6 +235,75 @@ class OrderPackIT extends OrderEventIT {
         attachDocument();
 
         assertThat(orderEmails()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("addresses the order email to the party, with the case number and case name")
+    void addressesTheEmailToTheParty() {
+        givePartiesEmail();
+        issue(false, List.of(partyId("Jane")));
+        attachDocument();
+
+        assertThat(emailPersonalisation("jane@example.com"))
+            .containsEntry("firstName", "Jane")
+            .containsEntry("lastName", "Doe")
+            .containsEntry("caseNumber", formatCaseReference(String.valueOf(caseReference)))
+            .containsEntry("claimantName", IssuedCases.CLAIMANT.toUpperCase(Locale.ROOT))
+            .containsKeys("primaryDefendantName", "loginUrl");
+    }
+
+    @Test
+    @DisplayName("addresses the order email for a represented defendant to their legal representative's firm")
+    void addressesTheEmailToTheLegalRepresentativesFirm() {
+        givePartiesEmail();
+        representDefendant("cases@defendant-firm.example");
+        issue(false, List.of(partyId("Jane")));
+        attachDocument();
+
+        assertThat(emailPersonalisation("cases@defendant-firm.example"))
+            .containsEntry("firstName", "Defendant firm")
+            .containsEntry("lastName", "")
+            .containsEntry("caseNumber", formatCaseReference(String.valueOf(caseReference)))
+            .containsKeys("claimantName", "primaryDefendantName", "loginUrl");
+    }
+
+    private void representDefendant(String firmEmail) {
+        cases.update(caseReference, pcsCase -> {
+            OrganisationEntity firm = OrganisationEntity.builder()
+                .organisationId("DEF-FIRM").organisationName("Defendant firm")
+                .organisationProfileId("SOLICITOR_PROFILE").createdDate(LocalDateTime.now()).build();
+            if (firmEmail != null) {
+                firm.addClaimPartyContactDetails(ClaimPartyContactDetailsEntity.builder()
+                    .pcsCase(pcsCase).emailAddress(firmEmail).build());
+            }
+            entityManager.persist(firm);
+            PartyEntity defendant = partyOf(pcsCase, "Jane");
+            ClaimPartyOrganisationEntity representation = ClaimPartyOrganisationEntity.builder()
+                .party(defendant).organisation(firm).active(YesOrNo.YES)
+                .startDate(Instant.parse("2026-01-01T00:00:00Z")).build();
+            entityManager.persist(representation);
+            defendant.getClaimPartyOrganisationList().add(representation);
+        });
+    }
+
+    /** The personalisation queued for GOV.UK Notify in the email to the given address. */
+    private Map<String, Object> emailPersonalisation(String emailAddress) {
+        return jdbcTemplate.queryForList("SELECT task_data FROM scheduled_tasks WHERE task_name = 'send-email-task'",
+                byte[].class).stream()
+            .map(this::readJson)
+            .filter(task -> emailAddress.equals(task.path("emailAddress").asText()))
+            .map(task -> objectMapper.convertValue(task.path("personalisation"),
+                new TypeReference<Map<String, Object>>() { }))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("No email queued to " + emailAddress));
+    }
+
+    private JsonNode readJson(byte[] data) {
+        try {
+            return objectMapper.readTree(data);
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private void givePartiesEmail() {
