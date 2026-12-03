@@ -199,27 +199,6 @@ class EnforcementOrderServiceTest {
     }
 
     @Test
-    void shouldReuseDraftDiscardedEnforcementOrderWhenCreatingEnforcementOrder() {
-        // Given
-        final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
-        final EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
-                .pcsCase(pcsCaseEntity)
-                .enforcementOrder(buildEnforcementOrderWithSpecifiedType(WARRANT))
-                .state(DRAFT_DISCARDED)
-                .build();
-        pcsCaseEntity.setEnforcementOrders(new HashSet<>(Set.of(enforcementOrderEntity)));
-        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
-
-        // When
-        enforcementOrderService.createEnforcementOrder(CASE_REFERENCE);
-
-        // Then
-        assertThat(pcsCaseEntity.getEnforcementOrders()).containsExactly(enforcementOrderEntity);
-        assertThat(enforcementOrderEntity.getState()).isEqualTo(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS);
-        verify(enforcementOrderRepository).save(enforcementOrderEntity);
-    }
-
-    @Test
     void shouldNotCreateAnotherEnforcementOrderWhenOneIsAwaitingSubmission() {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);

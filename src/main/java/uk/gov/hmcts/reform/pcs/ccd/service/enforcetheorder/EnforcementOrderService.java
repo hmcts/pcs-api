@@ -37,12 +37,13 @@ public class EnforcementOrderService {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         Set<EnforcementOrderEntity> enforcementOrders = pcsCaseEntity.getEnforcementOrders();
         if (!CollectionUtils.isEmpty(enforcementOrders)) {
-            if (enforcementOrders.stream().anyMatch(order -> order.getState() == AWAITING_SUBMISSION_TO_HMCTS)) {
+            if (enforcementOrders.stream().anyMatch(order ->
+                    order.getState() == AWAITING_SUBMISSION_TO_HMCTS)) {
                 return;
             }
 
             EnforcementOrderEntity discardedOrder = enforcementOrders.stream()
-                    .filter(order -> order.getState() == DRAFT_DISCARDED)
+                    .filter(order -> order.getState() == REQUESTED_FOR_DELETION)
                     .findFirst()
                     .orElse(null);
             if (discardedOrder != null) {
@@ -70,7 +71,8 @@ public class EnforcementOrderService {
 
         return enforcementEntitySet
                 .stream()
-                .filter(entity -> entity.getState() != DRAFT_DISCARDED)
+                .filter(entity -> entity.getState() != DRAFT_DISCARDED
+                                && entity.getState() != REQUESTED_FOR_DELETION)
                 .map(EnforcementOrderEntity::getEnforcementOrder)
                 .filter(order ->
                         order.getChooseEnforcementType().getValue().getCode().equals(enforcementType.name()))
