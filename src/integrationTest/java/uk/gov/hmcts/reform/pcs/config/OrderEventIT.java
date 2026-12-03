@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.config;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -19,6 +20,10 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.Action.SAVE_DRAFT;
 
 /**
@@ -41,6 +46,21 @@ public abstract class OrderEventIT extends AbstractPostgresContainerIT {
     protected JdbcTemplate jdbcTemplate;
     @Autowired
     protected FeatureToggleService featureToggleService;
+
+    protected static final String COURT_NAME = "Central London County Court";
+    protected static final String COURT_ADDRESS = "Thomas More Building, Royal Courts of Justice, Strand, London";
+    protected static final String COURT_POSTCODE = "WC2A 2LL";
+
+    /** Location reference data knows the court managing the case, as an order's document names it. */
+    @BeforeEach
+    protected void courtIsKnown() {
+        LOCATION_REFERENCE_DATA.resetAll();
+        LOCATION_REFERENCE_DATA.stubFor(get(urlPathEqualTo("/refdata/location/court-venues"))
+            .withQueryParam("epimms_id", equalTo(String.valueOf(IssuedCases.COURT_EPIMMS_ID)))
+            .willReturn(okJson("""
+                [{"epimms_id": "%d", "court_name": "%s", "court_address": "%s", "postcode": "%s"}]
+                """.formatted(IssuedCases.COURT_EPIMMS_ID, COURT_NAME, COURT_ADDRESS, COURT_POSTCODE))));
+    }
 
     /** The jobs a test's events scheduled are its own, not the next test's. */
     @AfterEach

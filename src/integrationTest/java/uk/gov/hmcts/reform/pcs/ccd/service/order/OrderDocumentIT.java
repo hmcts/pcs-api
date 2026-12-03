@@ -50,6 +50,9 @@ import java.util.List;
 import java.util.UUID;
 import java.util.Map;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.serviceUnavailable;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
@@ -118,6 +121,9 @@ class OrderDocumentIT extends OrderEventIT {
         assertThat(issued.getOrderDate()).isEqualTo("1 October 2026");
         assertThat(jdbcTemplate.queryForObject("SELECT made_on::text FROM orders WHERE id = ?", String.class,
             submitted.id())).isEqualTo("2026-10-01");
+        assertThat(issued.getCourtName()).isEqualTo(COURT_NAME);
+        assertThat(issued.getCourtAddress()).isEqualTo(COURT_ADDRESS + ", " + COURT_POSTCODE);
+        assertThat(issued.getSealName()).isEqualTo(COURT_NAME);
         assertThat(issued.isCountyCourtSeal()).isTrue();
         assertThat(issued.isHighCourtSeal()).isFalse();
         assertThat(issued.getOrderHtml()).isEqualTo("the caseworker's wording");
@@ -138,6 +144,29 @@ class OrderDocumentIT extends OrderEventIT {
         orderDocumentService.generateAndAttach(job);
         verify(docAssemblyService).generateDocument(any(), anyString(), any(), anyString());
         assertThat(documents(caseReference, caseworker)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("refuses to issue an order while the court's name and address cannot be found, and issues it with "
+        + "them once they can")
+    void refusesToIssueWithoutTheCourtsAddress() {
+        long caseReference = cases.issue();
+        var review = submittedForReview(caseReference);
+        LOCATION_REFERENCE_DATA.resetAll();
+        LOCATION_REFERENCE_DATA.stubFor(get(urlPathEqualTo("/refdata/location/court-venues"))
+            .willReturn(serviceUnavailable()));
+
+        assertThat(review.asCaseworker().submitExpectingRejection(issue(review.order(), true, List.of())).errors())
+            .containsExactly(OrderDocumentService.NO_COURT);
+        assertThat(getScheduledExecutionsForOrderDocumentTask()).isEmpty();
+        assertThat(review.asCaseworker().start().order().id()).isEqualTo(review.order().id());
+
+        courtIsKnown();
+        review.asCaseworker().submitExpectingSuccess(issue(review.order(), true, List.of()));
+
+        OrderDocumentPayload issued = scheduledGeneration().getPayload();
+        assertThat(issued.getCourtName()).isEqualTo(COURT_NAME);
+        assertThat(issued.getCourtAddress()).isEqualTo(COURT_ADDRESS + ", " + COURT_POSTCODE);
     }
 
     @Test

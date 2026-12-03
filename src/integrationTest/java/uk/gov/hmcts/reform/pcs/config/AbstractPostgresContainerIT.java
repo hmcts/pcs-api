@@ -10,6 +10,7 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMoc
 public abstract class AbstractPostgresContainerIT {
 
     protected static final WireMockServer JUDICIAL_REFERENCE_DATA = new WireMockServer(wireMockConfig().dynamicPort());
+    protected static final WireMockServer LOCATION_REFERENCE_DATA = new WireMockServer(wireMockConfig().dynamicPort());
 
     static final PostgreSQLContainer<?> postgres =
         new PostgreSQLContainer<>("postgres:16-alpine")
@@ -18,12 +19,14 @@ public abstract class AbstractPostgresContainerIT {
     static {
         postgres.start();
         JUDICIAL_REFERENCE_DATA.start();
+        LOCATION_REFERENCE_DATA.start();
     }
 
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry registry) {
         registry.add("rd-judicial.enabled", () -> "true");
         registry.add("rd-judicial.api-url", JUDICIAL_REFERENCE_DATA::baseUrl);
+        registry.add("location-reference.api-url", LOCATION_REFERENCE_DATA::baseUrl);
         registry.add("spring.flyway.locations", () -> "classpath:db/migration");
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);

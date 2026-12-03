@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.ActorAttribution;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
 import uk.gov.hmcts.ccd.sdk.SystemEventResult;
+import uk.gov.hmcts.ccd.sdk.api.external.ExternalRejection;
 import uk.gov.hmcts.reform.docassembly.domain.OutputType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
@@ -51,6 +52,8 @@ import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 public class OrderDocumentService {
 
     static final String TEMPLATE_ID = "CV-PCS-GOR-ENG-Order.docx";
+    public static final String NO_COURT = "The court’s name and address could not be found to put on the order. "
+        + "Try issuing the order again later";
 
     private static final DateTimeFormatter ORDER_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK);
 
@@ -101,14 +104,18 @@ public class OrderDocumentService {
     public OrderDocumentPayload payload(OrderEntity order, OrderStepEntity issued) {
         PcsCaseEntity pcsCase = order.getPcsCase();
         Optional<ClaimEntity> claim = pcsCase.getClaims().stream().findFirst();
-        Optional<CourtVenue> court = caseCourts.of(pcsCase);
-        String courtName = court.map(CourtVenue::courtName).orElse(null);
+        // The order tells the parties which court made it and where its office is: never issued without them.
+        CourtVenue court = caseCourts.of(pcsCase)
+            .filter(venue -> venue.courtName() != null && !venue.courtName().isBlank())
+            .filter(venue -> venue.courtAddress() != null && !venue.courtAddress().isBlank())
+            .orElseThrow(() -> ExternalRejection.because(NO_COURT));
+        String courtName = court.courtName();
         return OrderDocumentPayload.builder()
             .caseNumber(caseReferenceFormatter.formatCaseReferenceWithDashes(pcsCase.getCaseReference()))
             .courtName(courtName)
-            .courtAddress(court.map(venue -> Stream.of(venue.courtAddress(), venue.postcode())
+            .courtAddress(Stream.of(court.courtAddress(), court.postcode())
                 .filter(part -> part != null && !part.isBlank())
-                .collect(Collectors.joining(", "))).orElse(null))
+                .collect(Collectors.joining(", ")))
             .orderTitle(issued.getOrderType().getDocumentTitle())
             .parties(claim.map(c -> Stream.concat(
                 parties(c, PartyRole.CLAIMANT, "Claimant"), parties(c, PartyRole.DEFENDANT, "Defendant")).toList())
@@ -118,8 +125,7 @@ public class OrderDocumentService {
             .judgeName(Optional.ofNullable(order.getAuthorName()).orElse("the Judge"))
             .orderDate(ORDER_DATE.format(order.getMadeOn()))
             .orderHtml(issued.getOrderHtml())
-            .sealName(order.getSeal() == OrderSeal.HIGH_COURT
-                ? "High Court" : Optional.ofNullable(courtName).orElse("County Court"))
+            .sealName(order.getSeal() == OrderSeal.HIGH_COURT ? "High Court" : courtName)
             .countyCourtSeal(order.getSeal() == OrderSeal.COUNTY_COURT)
             .highCourtSeal(order.getSeal() == OrderSeal.HIGH_COURT)
             .build();
