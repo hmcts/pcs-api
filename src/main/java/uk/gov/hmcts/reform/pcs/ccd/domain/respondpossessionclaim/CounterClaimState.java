@@ -10,7 +10,8 @@ public enum CounterClaimState implements HasLabel {
 
     PENDING_COUNTER_CLAIM_ISSUED("Pending counter claim issued"),
     PENDING_REVIEW("Pending review"),
-    COUNTER_CLAIM_ISSUED("Counter claim issued");
+    COUNTER_CLAIM_ISSUED("Counter claim issued"),
+    DRAFT_DISCARDED("Draft discarded");
 
     private final String label;
 }

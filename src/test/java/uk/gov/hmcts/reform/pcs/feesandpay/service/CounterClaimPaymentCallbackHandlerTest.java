@@ -52,6 +52,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState.COUNTER_CLAIM_ISSUED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED;
@@ -164,6 +165,38 @@ class CounterClaimPaymentCallbackHandlerTest {
         assertThat(result.summary()).hasValue("Counterclaim " + counterClaimId);
         assertThat(counterClaimEntity.getStatus()).isEqualTo(CounterClaimState.COUNTER_CLAIM_ISSUED);
         assertThat(counterClaimEntity.getClaimIssuedDate()).isEqualTo(existingIssuedDate);
+    }
+
+    @Test
+    void shouldNotIssueCounterClaimWhenPaidAfterItWasDiscarded() throws Exception {
+        UUID counterClaimId = UUID.randomUUID();
+        UUID partyId = UUID.randomUUID();
+
+        CounterClaimEntity counterClaimEntity =
+            createCounterClaimEntity(counterClaimId, CounterClaimState.DRAFT_DISCARDED, partyId);
+
+        FeesAndPayTaskData taskData = createFeesAndPayTaskData(partyId, counterClaimId);
+
+        FeePaymentEntity feePaymentEntity = FeePaymentEntity.builder()
+            .paymentStatus(PaymentStatus.PAID)
+            .serviceRequestReference("2026-1234567890123")
+            .taskData("task-data")
+            .build();
+
+        PaymentStatusCallback callback = PaymentStatusCallback.builder()
+            .serviceRequestStatus(PaymentStatus.PAID.getValue())
+            .payment(Payment.builder().paymentReference("RC-127").build())
+            .build();
+
+        when(counterClaimRepository.findById(counterClaimId)).thenReturn(Optional.of(counterClaimEntity));
+        when(objectMapper.readValue(anyString(), eq(FeesAndPayTaskData.class))).thenReturn(taskData);
+
+        SystemEventResult result = underTest.handle(callback, feePaymentEntity, null);
+
+        assertThat(result.summary()).hasValue("Counterclaim " + counterClaimId);
+        assertThat(counterClaimEntity.getStatus()).isEqualTo(CounterClaimState.DRAFT_DISCARDED);
+        assertThat(counterClaimEntity.getClaimIssuedDate()).isNull();
+        verifyNoInteractions(schedulerClient, counterClaimFormScheduler, translationWAService);
     }
 
     @Test
