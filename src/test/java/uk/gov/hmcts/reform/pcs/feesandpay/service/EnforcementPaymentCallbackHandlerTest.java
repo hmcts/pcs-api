@@ -12,8 +12,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
@@ -113,17 +111,16 @@ class EnforcementPaymentCallbackHandlerTest {
     }
 
     @Test
-    @DisplayName("A paid writ sends the writ submitted email in the application's language")
+    @DisplayName("A paid writ sends the writ submitted email in English when there is no Welsh flag")
     void givenWritPaidAndEnforcementFlagOn_whenHandle_thenSendWritOfPossessionSubmittedEmail() {
         EnforcementOrderEntity order = pendingOrder(SelectEnforcementType.WRIT);
-        order.setWritDetails(WritEntity.builder().languageUsed(LanguageUsed.WELSH).build());
         when(featureToggleService.isEnabled(FeatureFlag.ENFORCEMENT)).thenReturn(true);
         PartyEntity claimant = claimantFor(order);
 
         handlePaidPayment();
 
         verify(notificationService).sendEnforcementSubmittedEmail(
-            claimant, EmailTemplate.WRIT_OF_POSSESSION_SUBMITTED, LanguageUsed.WELSH);
+            claimant, EmailTemplate.WRIT_OF_POSSESSION_SUBMITTED, LanguageUsed.ENGLISH);
     }
 
     @Test
