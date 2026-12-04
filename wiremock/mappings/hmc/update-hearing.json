@@ -1,0 +1,13 @@
+{
+  "request": { "method": "PUT", "urlPathPattern": "/hearing/[^/]+" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "hearingRequestId": 2000000001,
+      "status": "UPDATE_REQUESTED",
+      "timeStamp": "2026-01-01T00:00:00",
+      "versionNumber": 2
+    }
+  }
+}

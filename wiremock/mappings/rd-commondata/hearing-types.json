@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/refdata/commondata/lov/categories/HearingType"
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "list_of_values": [
+        {"category_key":"HearingType","key":"AAA3-FPH","value_en":"First Possession Hearing","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":1,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"HearingType","key":"AAA3-AFP","value_en":"Adjourned First Possession Hearing","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":2,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"HearingType","key":"AAA3-DIR","value_en":"Directions Hearing","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":3,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"HearingType","key":"AAA3-APP","value_en":"Application Hearing","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":4,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"HearingType","key":"AAA3-TRI","value_en":"Trial","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":5,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"HearingType","key":"AAA3-LTA","value_en":"Leave To Appeal Hearing","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":6,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"HearingType","key":"AAA3-ALL","value_en":"Allocation Hearing","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":7,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"HearingType","key":"AAA3-CMC","value_en":"Case Management Conference","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":8,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"HearingType","key":"AAA3-CCM","value_en":"Costs and Case Management Conference","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":9,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"HearingType","key":"AAA3-DIS","value_en":"Disposal Hearing","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":10,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"HearingType","key":"AAA3-DRH","value_en":"Dispute Resolution Hearing","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":11,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"HearingType","key":"AAA3-PTR","value_en":"Pre-trial Review","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":12,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null}
+      ]
+    }
+  }
+}
