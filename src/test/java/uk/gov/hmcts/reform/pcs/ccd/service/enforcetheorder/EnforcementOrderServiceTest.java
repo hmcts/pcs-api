@@ -21,9 +21,13 @@ import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategy;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategyFactory;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
+import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -35,8 +39,10 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.DRAFT_DISCARDED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.REQUESTED_FOR_DELETION;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType.WARRANT;
@@ -55,6 +61,8 @@ class EnforcementOrderServiceTest {
     private PcsCaseService pcsCaseService;
     @Mock
     private EnforcementTypeStrategyFactory strategyFactory;
+    @Mock
+    private SecurityContextService securityContextService;
     @InjectMocks
     private EnforcementOrderService enforcementOrderService;
 
@@ -217,6 +225,99 @@ class EnforcementOrderServiceTest {
         assertThat(savedEntity.getEnforcementOrder()).isEqualTo(enforcementOrder);
         assertThat(savedEntity.getState()).isEqualTo(EnforcementState.PENDING_CASE_ISSUED);
         assertThat(result).isSameAs(savedEntity);
+    }
+
+    @Test
+    void shouldRecordWhoSubmittedTheApplication() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
+        final EnforcementOrder enforcementOrder = buildEnforcementOrderWithSpecifiedType(WARRANT);
+        EnforcementOrderEntity draft = EnforcementOrderEntity.builder().state(AWAITING_SUBMISSION_TO_HMCTS).build();
+        pcsCaseEntity.setEnforcementOrders(new HashSet<>(Set.of(draft)));
+
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+        when(strategyFactory.getStrategy(WARRANT)).thenReturn(mock(EnforcementTypeStrategy.class));
+        when(enforcementOrderRepository.save(any(EnforcementOrderEntity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        stubCurrentUser();
+
+        // When
+        enforcementOrderService.submitEnforcementOrder(CASE_REFERENCE, enforcementOrder);
+
+        // Then
+        assertLastSavedByCurrentUser(draft);
+    }
+
+    @Test
+    void shouldRecordWhoSavedTheDraftWithoutChangingItsLastModifiedTime() {
+        // Given
+        Instant previouslySaved = Instant.parse("2026-01-01T10:00:00Z");
+        EnforcementOrderEntity draft = EnforcementOrderEntity.builder()
+                .state(AWAITING_SUBMISSION_TO_HMCTS)
+                .lastModifiedAt(previouslySaved)
+                .build();
+        when(enforcementOrderRepository
+                .findFirstByPcsCaseCaseReferenceAndState(CASE_REFERENCE, AWAITING_SUBMISSION_TO_HMCTS))
+                .thenReturn(Optional.of(draft));
+        stubCurrentUser();
+
+        // When
+        enforcementOrderService.recordDraftSaved(CASE_REFERENCE);
+
+        // Then
+        verify(enforcementOrderRepository).save(draft);
+        assertLastSavedByCurrentUser(draft);
+        assertThat(draft.getLastModifiedAt()).isEqualTo(previouslySaved);
+    }
+
+    @Test
+    void shouldDoNothingWhenDraftSavedBeforeTheApplicationIsCreated() {
+        // Given
+        when(enforcementOrderRepository
+                .findFirstByPcsCaseCaseReferenceAndState(CASE_REFERENCE, AWAITING_SUBMISSION_TO_HMCTS))
+                .thenReturn(Optional.empty());
+
+        // When
+        enforcementOrderService.recordDraftSaved(CASE_REFERENCE);
+
+        // Then
+        verify(enforcementOrderRepository, never()).save(any(EnforcementOrderEntity.class));
+        verifyNoMoreInteractions(securityContextService);
+    }
+
+    @Test
+    void shouldNotRecordSaverWhenThereIsNoCurrentUser() {
+        // Given
+        EnforcementOrderEntity draft = EnforcementOrderEntity.builder().state(AWAITING_SUBMISSION_TO_HMCTS).build();
+        when(enforcementOrderRepository
+                .findFirstByPcsCaseCaseReferenceAndState(CASE_REFERENCE, AWAITING_SUBMISSION_TO_HMCTS))
+                .thenReturn(Optional.of(draft));
+        when(securityContextService.getCurrentUserDetails()).thenReturn(null);
+
+        // When
+        enforcementOrderService.recordDraftSaved(CASE_REFERENCE);
+
+        // Then
+        assertThat(draft.getLastSavedByEmail()).isNull();
+        verify(enforcementOrderRepository).save(draft);
+    }
+
+    private void stubCurrentUser() {
+        UserInfo user = UserInfo.builder()
+                .uid("user-id")
+                .sub("saver@example.com")
+                .givenName("Sam")
+                .familyName("Saver")
+                .build();
+        when(securityContextService.getCurrentUserDetails()).thenReturn(user);
+        when(securityContextService.toUserId("user-id")).thenReturn("user-id");
+    }
+
+    private static void assertLastSavedByCurrentUser(EnforcementOrderEntity entity) {
+        assertThat(entity.getLastSavedByUserId()).isEqualTo("user-id");
+        assertThat(entity.getLastSavedByEmail()).isEqualTo("saver@example.com");
+        assertThat(entity.getLastSavedByFirstName()).isEqualTo("Sam");
+        assertThat(entity.getLastSavedByLastName()).isEqualTo("Saver");
     }
 
     private static Stream<Arguments> enforcementOrderTypes() {
