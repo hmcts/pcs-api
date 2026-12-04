@@ -1,14 +1,12 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
 import org.springframework.stereotype.Service;
-import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
@@ -88,7 +86,7 @@ public class GenAppPackSelector {
             List<DocumentEntity> evidence = supportingEvidence(genApp, document);
             for (PartyEntity party : candidateParties) {
                 if (isExcludedRecipient(party, roleByPartyId)
-                    || !wantsPost(party) || sent.contains(key(party, document))) {
+                    || !PostalPreferences.wantsPost(party) || sent.contains(key(party, document))) {
                     continue;
                 }
                 List<DocumentEntity> pack = new ArrayList<>();
@@ -146,21 +144,7 @@ public class GenAppPackSelector {
     }
 
     private boolean isExcludedRecipient(PartyEntity party, Map<UUID, PartyRole> roleByPartyId) {
-        return roleByPartyId.get(party.getId()) == PartyRole.DEFENDANT && isRepresented(party);
-    }
-
-    private boolean isRepresented(PartyEntity party) {
-        return party.getClaimPartyOrganisationList() != null
-            && party.getClaimPartyOrganisationList().stream()
-                .anyMatch(link -> YesOrNo.YES.equals(link.getActive()));
-    }
-
-    private boolean wantsPost(PartyEntity party) {
-        ContactPreferencesEntity preferences = party.getContactPreferences();
-        if (preferences == null || preferences.getContactByPost() == null) {
-            return true;
-        }
-        return preferences.getContactByPost() != VerticalYesNo.NO;
+        return roleByPartyId.get(party.getId()) == PartyRole.DEFENDANT && PostalPreferences.isRepresented(party);
     }
 
     private String key(PartyEntity party, DocumentEntity document) {

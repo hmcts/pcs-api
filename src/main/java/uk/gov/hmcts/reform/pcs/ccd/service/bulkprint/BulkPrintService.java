@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Assembles one pack — coversheet then documents, made into a single print-ready PDF by
@@ -79,7 +80,7 @@ public class BulkPrintService {
         this.documentIdExtractor = documentIdExtractor;
     }
 
-    public UUID sendPack(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
+    public SentLetter sendPack(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
                          String recipientName, AddressUK address, List<DocumentEntity> documents) {
         requirePostalAddress(address, recipient);
         String caseReference = caseReferenceFormatter.formatCaseReferenceWithDashes(pcsCase.getCaseReference());
@@ -100,9 +101,11 @@ public class BulkPrintService {
             : mergeAsUploaded(coversheet, letterDocuments);
         Document mergedLetter = new Document(Base64.getEncoder().encodeToString(letterPdf), SINGLE_COPY);
 
+        List<String> addressLines = addressLines(address);
         LetterV3 letter = new LetterV3(letterType.getCode(), List.of(mergedLetter),
-            additionalData(caseReference, recipientName, address));
-        return sendLetterApi.sendLetter(authTokenGenerator.generate(), letter).letterId;
+            additionalData(caseReference, recipientName, addressLines));
+        UUID letterId = sendLetterApi.sendLetter(authTokenGenerator.generate(), letter).letterId;
+        return new SentLetter(letterId, recipientName, addressLines);
     }
 
     // Defence, counterclaim and later-linked uploads are saved without the store ID, only the URL, whose last
@@ -158,27 +161,21 @@ public class BulkPrintService {
         }
     }
 
-    private Map<String, Object> additionalData(String caseReference, String recipientName, AddressUK address) {
+    private Map<String, Object> additionalData(String caseReference, String recipientName,
+                                               List<String> addressLines) {
+        List<String> recipients = new ArrayList<>();
+        recipients.add(recipientName);
+        recipients.addAll(addressLines);
         Map<String, Object> additionalData = new HashMap<>();
         additionalData.put(CASE_REFERENCE, caseReference);
-        additionalData.put(RECIPIENTS, recipients(recipientName, address));
+        additionalData.put(RECIPIENTS, recipients);
         return additionalData;
     }
 
-    private List<String> recipients(String recipientName, AddressUK address) {
-        List<String> recipients = new ArrayList<>();
-        recipients.add(recipientName);
-        addIfPresent(recipients, address.getAddressLine1());
-        addIfPresent(recipients, address.getAddressLine2());
-        addIfPresent(recipients, address.getAddressLine3());
-        addIfPresent(recipients, address.getPostTown());
-        addIfPresent(recipients, address.getPostCode());
-        return recipients;
-    }
-
-    private void addIfPresent(List<String> recipients, String value) {
-        if (StringUtils.isNotBlank(value)) {
-            recipients.add(value);
-        }
+    private List<String> addressLines(AddressUK address) {
+        return Stream.of(address.getAddressLine1(), address.getAddressLine2(), address.getAddressLine3(),
+                address.getPostTown(), address.getPostCode())
+            .filter(StringUtils::isNotBlank)
+            .toList();
     }
 }

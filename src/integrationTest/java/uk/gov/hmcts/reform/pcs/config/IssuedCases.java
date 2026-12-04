@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
@@ -36,6 +37,8 @@ public class IssuedCases {
 
     public static final String CLAIMANT = "Possession Claims Solicitor Org";
     public static final String DEFENDANT = "Jane Doe";
+    // The court managing every issued case, which AbstractPostgresContainerIT has location reference data answer for.
+    public static final int COURT_EPIMMS_ID = 20262;
 
     private final CcdEventTestSupport<PCSCase, State> events;
     private final PcsCaseRepository pcsCases;
@@ -44,6 +47,7 @@ public class IssuedCases {
     private final AddressMapper addresses;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transaction;
+    private final JdbcTemplate jdbc;
 
     /** The claim pcs-api's testing support creates cases with, for a test to adjust before issuing it. */
     @SneakyThrows
@@ -98,7 +102,15 @@ public class IssuedCases {
                 .build();
             pcsCase.addHearing(hearing);
             // The case is managed here, so flushing persists the hearing itself and gives it its id.
-            pcsCases.flush();
+            // Fixture inserts run outside a CCD event; restore auditing before exercising application events.
+            String previous = jdbc.queryForObject("SELECT current_setting('ccd.audit_disabled', true)", String.class);
+            jdbc.execute("SET LOCAL ccd.audit_disabled = 'true'");
+            try {
+                pcsCases.flush();
+            } finally {
+                jdbc.queryForObject("SELECT set_config('ccd.audit_disabled', ?, true)", String.class,
+                    previous == null ? "" : previous);
+            }
             return hearing.getId();
         });
     }
@@ -107,6 +119,7 @@ public class IssuedCases {
         PcsCaseEntity pcsCase = new PcsCaseEntity();
         pcsCase.setCaseReference(reference);
         pcsCase.setLegislativeCountry(claim.getLegislativeCountry());
+        pcsCase.setCaseManagementLocation(COURT_EPIMMS_ID);
         pcsCase.setPropertyAddress(addresses.toAddressEntityAndNormalise(claim.getPropertyAddress()));
         pcsCase.setTenancyLicence(tenancies.createTenancyLicenceEntity(claim));
         ClaimEntity mainClaim = claims.createMainClaimEntity(claim);
