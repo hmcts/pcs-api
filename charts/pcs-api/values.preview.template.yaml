@@ -8,6 +8,8 @@ cftlib:
   ingressHost: ${SERVICE_FQDN}
   applicationPort: 3206
   serviceAccountName: pcs
+  # The pcs vault holds copies of aat-env and the wa and hmc secrets, as hmcts/chart-cftlib's README lists.
+  vault: pcs
   features: [${CFTLIB_FEATURES}]
   keyVaults:
     pcs:
