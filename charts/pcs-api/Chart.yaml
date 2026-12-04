@@ -58,6 +58,6 @@ dependencies:
     condition: wa.enabled
 #    Single-pod preview: pcs-api, CCD, XUI, WA and HMC under cftlib.
   - name: cftlib
-    version: 0.1.2
+    version: 0.1.3
     repository: 'oci://hmctsprod.azurecr.io/helm'
     condition: cftlib.enabled
