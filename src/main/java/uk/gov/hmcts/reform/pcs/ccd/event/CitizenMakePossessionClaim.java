@@ -1,5 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.event;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -16,21 +18,28 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimSubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.RespondToClaimCallbackError;
 import uk.gov.hmcts.reform.pcs.ccd.page.citizenmakepossessionclaim.CitizenMakePossessionClaimDraftSavePage;
+import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenClaimPaymentUnavailableException;
+import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimApplicableAnswers;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService.ClaimCreatorAccess;
+import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimSubmitService;
+import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimSubmitService.SubmittedClaim;
+import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimValidator;
 
 import java.util.List;
+import java.util.Optional;
 
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
-import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenCreatePossessionClaim.SERVICE_NOT_AVAILABLE;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.citizenMakePossessionClaim;
 
 /**
- * The claim a citizen private landlord is making: starting it checks they created the claim and reads its draft, and
- * its single page saves the draft as a mid-event. Submitting the claim is not yet offered, so a submit is refused.
+ * Draft saves (mid-event on the single page) and final submit for a citizen private-landlord claim.
+ * As for respondPossessionClaim, the submit always reads the saved draft.
  */
 @Slf4j
 @Component
@@ -38,10 +47,16 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.citizenMakePossessionCla
 public class CitizenMakePossessionClaim implements CCDConfig<PCSCase, State, UserRole> {
 
     public static final String CASE_ACCESS_DENIED = "CASE_ACCESS_DENIED";
+    public static final String DRAFT_NOT_FOUND = "DRAFT_NOT_FOUND";
     public static final String DRAFT_CHANGED = RespondToClaimCallbackError.DRAFT_CHANGED;
+    public static final String PAYMENT_SERVICE_UNAVAILABLE = "PAYMENT_SERVICE_UNAVAILABLE";
 
     private final CitizenPossessionClaimCaseService citizenPossessionClaimCaseService;
+    private final CitizenPossessionClaimValidator citizenPossessionClaimValidator;
+    private final CitizenPossessionClaimApplicableAnswers citizenPossessionClaimApplicableAnswers;
+    private final CitizenPossessionClaimSubmitService citizenPossessionClaimSubmitService;
     private final CitizenMakePossessionClaimDraftSavePage draftSavePage;
+    private final ObjectMapper objectMapper;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -81,9 +96,62 @@ public class CitizenMakePossessionClaim implements CCDConfig<PCSCase, State, Use
         if (access.isRefused()) {
             return refuse(List.of(access.error()));
         }
+        PcsCaseEntity pcsCaseEntity = access.pcsCase();
 
-        log.info("Refusing citizen claim submit for case {}: submitting a claim is not available yet", caseReference);
-        return refuse(List.of(SERVICE_NOT_AVAILABLE));
+        Optional<CitizenPossessionClaim> draft = citizenPossessionClaimCaseService.loadDraft(caseReference);
+        if (draft.isEmpty()) {
+            return refuse(List.of(DRAFT_NOT_FOUND));
+        }
+
+        CitizenPossessionClaim claim = CitizenPossessionClaimCaseService.withCaseCountry(draft.get(), pcsCaseEntity);
+        Long reviewedVersion = reviewedVersion(eventPayload);
+        if (reviewedVersion == null || !reviewedVersion.equals(claim.getDraftVersion())) {
+            log.warn("Refusing citizen claim submit for case {}: reviewed draft version {} but stored draft is at {}",
+                     caseReference, reviewedVersion, claim.getDraftVersion());
+            return refuse(List.of(DRAFT_CHANGED));
+        }
+
+        CitizenPossessionClaim applicable = citizenPossessionClaimApplicableAnswers.of(claim);
+        List<String> errors = citizenPossessionClaimValidator.validateForSubmit(applicable);
+        if (!errors.isEmpty()) {
+            log.info("Refusing citizen claim submit for case {}: {}", caseReference, errors);
+            return refuse(errors);
+        }
+
+        SubmittedClaim submitted;
+        try {
+            submitted = citizenPossessionClaimSubmitService.submit(pcsCaseEntity, claim, applicable);
+        } catch (CitizenClaimPaymentUnavailableException e) {
+            log.error("Refusing citizen claim submit for case {}: Payments unavailable", caseReference, e);
+            return refuse(List.of(PAYMENT_SERVICE_UNAVAILABLE));
+        }
+        citizenPossessionClaimCaseService.deleteDraft(caseReference);
+
+        return SubmitResponse.<State>builder()
+            .confirmationBody(confirmationBody(submitted))
+            .state(State.PENDING_CASE_ISSUED)
+            .build();
+    }
+
+    private static Long reviewedVersion(EventPayload<PCSCase, State> eventPayload) {
+        return Optional.ofNullable(eventPayload.caseData())
+            .map(PCSCase::getCitizenPossessionClaim)
+            .map(CitizenPossessionClaim::getDraftVersion)
+            .orElse(null);
+    }
+
+
+
+    private String confirmationBody(SubmittedClaim submitted) {
+        CitizenPossessionClaimSubmitResponse response = CitizenPossessionClaimSubmitResponse.builder()
+            .serviceRequestReference(submitted.serviceRequestReference())
+            .feeAmount(submitted.feeDetails().getFeeAmount().movePointRight(2).toBigInteger().toString())
+            .build();
+        try {
+            return objectMapper.writeValueAsString(response);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Unable to serialise citizen claim submit response", e);
+        }
     }
 
     private static AboutToStartOrSubmitResponse<PCSCase, State> startError(String error) {

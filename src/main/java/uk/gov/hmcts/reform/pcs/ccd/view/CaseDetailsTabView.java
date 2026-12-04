@@ -23,6 +23,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.ClaimGroundSummary;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.ActionsTakenTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.AntisocialAndConductTabDetails;
@@ -54,6 +56,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PeriodicContractTermsWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.AdditionalDefendantInformationTabDetailsBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.view.builder.CitizenClaimTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.ClaimantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.DefendantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.GroundsBuilder;
@@ -91,6 +94,7 @@ public class CaseDetailsTabView {
     private final RequiredDocumentsTabDetailsBuilder requiredDocumentsTabDetailsBuilder;
     private final UploadedDocumentsChecklistTabDetailsBuilder uploadedDocumentsChecklistTabDetailsBuilder;
     private final NoticeDetailsBuilder noticeDetailsBuilder;
+    private final CitizenClaimTabDetailsBuilder citizenClaimTabDetailsBuilder;
 
     public CaseDetailsTab buildCaseDetailsTab(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity, boolean isSubmitted) {
         ClaimTabDetails claimTabDetails = buildClaimTabDetails(pcsCase);
@@ -100,6 +104,7 @@ public class CaseDetailsTabView {
         ActionsTakenTabDetails actionsTakenTabDetails = buildActionsTakenTabDetails(pcsCase);
         RentArrearsTabDetails rentArrearsTabDetails =
             rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, isSubmitted);
+        citizenClaimTabDetailsBuilder.addRentArrearsDetails(rentArrearsTabDetails, pcsCaseEntity);
         ReasonsForPossessionTabDetails reasonsForPossessionTabDetails =
             reasonsForPossessionTabDetailsBuilder.buildDetailsReasonsForPossession(pcsCase);
         ApplicationsTabDetails applicationsTabDetails = buildApplicationsTabDetails(pcsCase);
@@ -166,6 +171,7 @@ public class CaseDetailsTabView {
             caseDetailsTab.setMortgageDetails(underlesseeMortgageTabDetailsList);
         }
 
+        citizenClaimTabDetailsBuilder.addCaseDetails(caseDetailsTab, pcsCaseEntity);
         return caseDetailsTab;
     }
 
@@ -210,6 +216,14 @@ public class CaseDetailsTabView {
                         return claimGroundSummary.getCode().equals(AssuredAdditionalOtherGround.OTHER.name());
                     })
                 .map(ListValue::getValue)
+                .map(ClaimGroundSummary::getDescription)
+                .findFirst()
+                .orElse("");
+        } else if (pcsCase.getLegislativeCountry() == LegislativeCountry.WALES) {
+            otherGroundsDescription = groundSummaries.stream()
+                .map(ListValue::getValue)
+                .filter(summary -> summary.getCategory() == ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_OTHER
+                    && PrivateLandlordAssuredGround.OTHER.name().equals(summary.getCode()))
                 .map(ClaimGroundSummary::getDescription)
                 .findFirst()
                 .orElse("");

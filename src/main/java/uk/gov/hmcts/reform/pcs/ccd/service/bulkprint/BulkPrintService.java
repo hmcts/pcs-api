@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
@@ -32,6 +33,7 @@ import java.util.stream.Stream;
  * The Welsh pack appends each Welsh form after its English one.
  */
 @Service
+@Slf4j
 public class BulkPrintService {
 
     private static final int SINGLE_COPY = 1;
@@ -42,6 +44,7 @@ public class BulkPrintService {
     private static final String BLANK_RESPONSE_FORM_WELSH_NAME = "ONC-002RW-defence-form-welsh.pdf";
     private static final String BLANK_COUNTERCLAIM_FORM_NAME = "ONC-003-counterclaim.pdf";
     private static final String BLANK_COUNTERCLAIM_FORM_WELSH_NAME = "ONC-003-counterclaim-welsh.pdf";
+    private static final String HLPAS_LEAFLET_NAME = "hlpas-legal-advice-leaflet.pdf";
 
     private final CoversheetProvider coversheetProvider;
     private final CoveringLetterProvider coveringLetterProvider;
@@ -53,6 +56,7 @@ public class BulkPrintService {
     private final CaseReferenceFormatter caseReferenceFormatter;
     private final FeatureToggleService featureToggleService;
     private final BlankClaimPackFormsProvider blankClaimPackFormsProvider;
+    private final HlpasLeafletProvider hlpasLeafletProvider;
 
     public BulkPrintService(CoversheetProvider coversheetProvider,
                             CoveringLetterProvider coveringLetterProvider,
@@ -63,7 +67,8 @@ public class BulkPrintService {
                             AuthTokenGenerator authTokenGenerator,
                             CaseReferenceFormatter caseReferenceFormatter,
                             FeatureToggleService featureToggleService,
-                            BlankClaimPackFormsProvider blankClaimPackFormsProvider) {
+                            BlankClaimPackFormsProvider blankClaimPackFormsProvider,
+                            HlpasLeafletProvider hlpasLeafletProvider) {
         this.coversheetProvider = coversheetProvider;
         this.coveringLetterProvider = coveringLetterProvider;
         this.letterDocumentFetcher = letterDocumentFetcher;
@@ -74,10 +79,17 @@ public class BulkPrintService {
         this.caseReferenceFormatter = caseReferenceFormatter;
         this.featureToggleService = featureToggleService;
         this.blankClaimPackFormsProvider = blankClaimPackFormsProvider;
+        this.hlpasLeafletProvider = hlpasLeafletProvider;
     }
 
     public SentLetter sendPack(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
                          String recipientName, AddressUK address, List<DocumentEntity> documents) {
+        return sendPack(pcsCase, recipient, letterType, recipientName, address, documents, false);
+    }
+
+    public SentLetter sendPack(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
+                         String recipientName, AddressUK address, List<DocumentEntity> documents,
+                         boolean includeHlpasLeaflet) {
         requirePostalAddress(address, recipient);
         String caseReference = caseReferenceFormatter.formatCaseReferenceWithDashes(pcsCase.getCaseReference());
         final byte[] coversheet = coversheetProvider.render(recipientName, address, caseReference);
@@ -92,6 +104,9 @@ public class BulkPrintService {
             document.getFileName(), document.getContentType(),
             letterDocumentFetcher.fetchBytes(document.getDocumentId()))));
         addBlankForms(letterDocuments, letterType);
+        if (includeHlpasLeaflet) {
+            addHlpasLeaflet(letterDocuments, caseReference);
+        }
         byte[] letterPdf = featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)
             ? letterAssembler.assemble(letterType.getCode() + " " + caseReference, coversheet, letterDocuments)
             : mergeAsUploaded(coversheet, letterDocuments);
@@ -115,7 +130,7 @@ public class BulkPrintService {
         return pdfMerger.merge(pdfs);
     }
 
-    // Blank forms always go last, however many documents come before them; each Welsh form follows its English one.
+    // Blank forms follow every document and precede only the HLPAS leaflet; each Welsh form follows its English one.
     private void addBlankForms(List<BulkPrintLetterAssembler.LetterDocument> letterDocuments, LetterType letterType) {
         if (letterType == LetterType.DEFENDANT_CLAIM_PACK) {
             addBlankForm(letterDocuments, BLANK_RESPONSE_FORM_NAME,
@@ -132,6 +147,14 @@ public class BulkPrintService {
             addBlankForm(letterDocuments, BLANK_COUNTERCLAIM_FORM_WELSH_NAME,
                 blankClaimPackFormsProvider.getBlankCounterclaimFormWelsh());
         }
+    }
+
+    private void addHlpasLeaflet(List<BulkPrintLetterAssembler.LetterDocument> letterDocuments,
+                                 String caseReference) {
+        hlpasLeafletProvider.getLeaflet().ifPresentOrElse(
+            leaflet -> addBlankForm(letterDocuments, HLPAS_LEAFLET_NAME, leaflet),
+            () -> log.warn("Claim pack for case {} posted without the HLPAS legal advice leaflet: none configured",
+                caseReference));
     }
 
     private void addBlankForm(List<BulkPrintLetterAssembler.LetterDocument> letterDocuments,

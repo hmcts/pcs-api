@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -52,6 +53,7 @@ public class CitizenPossessionClaimCaseService {
             return error != null;
         }
     }
+
 
     /**
      * Refuses an address without a postcode, then checks the postcode with
@@ -187,10 +189,20 @@ public class CitizenPossessionClaimCaseService {
     }
 
     public static CitizenPossessionClaim withoutServerOwnedFields(CitizenPossessionClaim claim) {
+        CitizenClaimSubmission submission = claim.getSubmission();
         return claim.toBuilder()
             .propertyAddress(null)
             .draftVersion(null)
+            .submission(submission == null ? null : submission.toBuilder()
+                .serviceRequestReference(null)
+                .feeAmount(null)
+                .paymentStatus(null)
+                .build())
             .build();
+    }
+
+    public void deleteDraft(long caseReference) {
+        draftCaseDataService.deleteUnsubmittedCaseData(caseReference, citizenMakePossessionClaim);
     }
 
 }

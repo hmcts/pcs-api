@@ -32,6 +32,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.ClaimGroundSummary;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.CaseDetailsTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.NoticeTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.AdditionalDefendantInformationTabDetails;
@@ -47,6 +49,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WalesDocuments;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.AdditionalDefendantInformationTabDetailsBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.view.builder.CitizenClaimTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.ClaimantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.DefendantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.GroundsBuilder;
@@ -102,6 +105,9 @@ class CaseDetailsTabViewTest {
 
     @Spy
     private UploadedDocumentsChecklistTabDetailsBuilder uploadedDocumentsChecklistTabDetailsBuilder;
+
+    @Mock
+    private CitizenClaimTabDetailsBuilder citizenClaimTabDetailsBuilder;
 
     @InjectMocks
     private CaseDetailsTabView caseDetailsTabView;
@@ -551,6 +557,42 @@ class CaseDetailsTabViewTest {
 
         assertThat(caseDetailsTab.getGroundsForPossessionDetails().getOtherGroundsDescription())
             .isEqualTo("description");
+    }
+
+    @Test
+    void shouldSetOtherGroundsDescriptionForAPrivateLandlordClaimInWales() {
+        PCSCase pcsCase = PCSCase.builder()
+            .legislativeCountry(LegislativeCountry.WALES)
+            .claimGroundSummaries(List.of(
+                listValue(ClaimGroundSummary.builder()
+                              .category(ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_OTHER)
+                              .label("Other grounds")
+                              .description("The tenant sublet")
+                              .code(PrivateLandlordAssuredGround.OTHER.name())
+                              .build())))
+            .build();
+
+        CaseDetailsTab caseDetailsTab = caseDetailsTabView.buildCaseDetailsTab(pcsCase, null, false);
+
+        assertThat(caseDetailsTab.getGroundsForPossessionDetails().getOtherGroundsDescription())
+            .isEqualTo("The tenant sublet");
+    }
+
+    @Test
+    void shouldLeaveTheOtherGroundsDescriptionEmptyInWalesWithoutAPrivateLandlordOtherGround() {
+        PCSCase pcsCase = PCSCase.builder()
+            .legislativeCountry(LegislativeCountry.WALES)
+            .claimGroundSummaries(List.of(
+                listValue(ClaimGroundSummary.builder()
+                              .category(ClaimGroundCategory.WALES_STANDARD_OTHER_MANDATORY)
+                              .label("Rent arrears (serious) (section 181)")
+                              .code("SERIOUS_RENT_ARREARS_S181")
+                              .build())))
+            .build();
+
+        CaseDetailsTab caseDetailsTab = caseDetailsTabView.buildCaseDetailsTab(pcsCase, null, false);
+
+        assertThat(caseDetailsTab.getGroundsForPossessionDetails().getOtherGroundsDescription()).isEmpty();
     }
 
     @Test

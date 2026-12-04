@@ -16,4 +16,7 @@ public class ClaimTabDetails {
 
     @CCD(label = "Is your claim a trespass claim?")
     private String trespassClaim;
+
+    @CCD(label = "Language used to complete the claim")
+    private String languageUsed;
 }
