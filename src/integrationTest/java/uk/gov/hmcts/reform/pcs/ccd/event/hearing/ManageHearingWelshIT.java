@@ -182,10 +182,12 @@ class ManageHearingWelshIT extends AbstractPostgresContainerIT {
         needWelsh();
         submit(hearingForm(ManageHearingOption.ADD, null));
         runNoticeJob();
-        int firstNotice = noticeNumber();
+        final int firstNotice = noticeNumber();
 
         PCSCase change = hearingForm(ManageHearingOption.EDIT, hearingId());
         change.getHearing().setDate(HEARING_DATE.plusDays(7));
+        change.getHearing().setAmendmentReasonSelection(DynamicStringList.builder()
+            .value(new DynamicStringListElement("adminerr", "Admin error")).build());
         submit(change);
 
         verify(camundaService).cancelTaskInCategory(reference, TaskType.TRANSLATE_HEARING_NOTICE,

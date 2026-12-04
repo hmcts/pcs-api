@@ -34,6 +34,7 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class TaskDescriptionService {
 
+    private static final String ORDER_TYPE = "orderType";
     private static final DateTimeFormatter HEARING_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy 'at' HH:mm",
         Locale.UK);
 
@@ -224,7 +225,7 @@ public class TaskDescriptionService {
                                                       boolean resubmitted) {
         Map<String, Object> context = Map.of(
             "judgeName", judgeName,
-            "orderType", orderType,
+            ORDER_TYPE, orderType,
             "reviewUrl", reviewUrl,
             "resubmitted", resubmitted
         );
@@ -243,7 +244,7 @@ public class TaskDescriptionService {
     }
 
     public String createTranslateOrderDescription(long caseReference, String orderType) {
-        return renderTemplate("translate-order", Map.of("caseReference", caseReference, "orderType", orderType));
+        return renderTemplate("translate-order", Map.of("caseReference", caseReference, ORDER_TYPE, orderType));
     }
 
     public String createReviewOrderQueryDescription(String caseworkerName,
@@ -251,7 +252,7 @@ public class TaskDescriptionService {
                                                     String changeUrl) {
         Map<String, Object> context = Map.of(
             "caseworkerName", caseworkerName,
-            "orderType", orderType,
+            ORDER_TYPE, orderType,
             "changeUrl", changeUrl
         );
 

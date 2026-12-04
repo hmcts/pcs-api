@@ -78,12 +78,14 @@ public class UploadWelshTranslation implements CCDConfig<PCSCase, State, UserRol
 
     private SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
         WelshTranslationUpload upload = eventPayload.caseData().getWelshTranslationUpload();
-        Optional<UUID> originalId = Optional.ofNullable(upload)
-            .map(WelshTranslationUpload::getOriginal)
+        if (upload == null || upload.getTranslation() == null) {
+            return SubmitResponse.<State>builder().errors(List.of(NOTHING_HELD)).build();
+        }
+        Optional<UUID> originalId = Optional.ofNullable(upload.getOriginal())
             .map(DynamicStringList::getValue)
             .map(DynamicStringListElement::getCode)
             .map(UUID::fromString);
-        if (originalId.isEmpty() || upload.getTranslation() == null) {
+        if (originalId.isEmpty()) {
             return SubmitResponse.<State>builder().errors(List.of(NOTHING_HELD)).build();
         }
         PcsCaseEntity pcsCase = pcsCaseService.loadCase(eventPayload.caseReference());

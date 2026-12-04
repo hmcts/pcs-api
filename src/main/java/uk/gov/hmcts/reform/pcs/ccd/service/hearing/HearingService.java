@@ -49,6 +49,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partie
 @Service
 public class HearingService {
 
+    public static final String AMENDMENT_REASON_REQUIRED = "Select a reason for amending the hearing";
+
     private static final List<DocumentType> ISSUED_NOTICE_TYPES =
         List.of(DocumentType.NOTICE_OF_HEARING, DocumentType.HEARING_CHANGE_NOTICE);
 
@@ -94,13 +96,22 @@ public class HearingService {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         HearingEntity hearingEntity = requireAvailableHearing(pcsCaseEntity, pcsCase.getSelectedHearingId(),
             pcsCase.caseManagementR2Enabled());
-        LocalDateTime originalHearingDate = hearingEntity.getHearingDate();
-        List<UUID> originalRecipients = withoutNoticeRecipients(hearingEntity);
+        final LocalDateTime originalHearingDate = hearingEntity.getHearingDate();
+        final List<UUID> originalRecipients = withoutNoticeRecipients(hearingEntity);
         // The notice the hearing issued before this change, which a change may replace.
-        Integer previousNoticeNumber = hearingEntity.getIssueNotice() == VerticalYesNo.YES
+        final Integer previousNoticeNumber = hearingEntity.getIssueNotice() == VerticalYesNo.YES
             ? hearingEntity.getNoticeNumber() : null;
 
+        // Resolve the reason before changing the hearing so its lookup cannot flush a partial amendment
+        var amendmentReason = pcsCase.caseManagementR2Enabled()
+            ? requireAmendmentReason(pcsCase.getHearing()) : null;
+        Map<String, String> originalDetails = HearingChanges.details(hearingEntity, recipientNames(hearingEntity));
         populateHearingEntity(hearingEntity, pcsCase);
+        final String changes = HearingChanges.describe(originalDetails,
+            HearingChanges.details(hearingEntity, recipientNames(hearingEntity)));
+        if (amendmentReason != null) {
+            hearingEntity.setChangeReasonKey(amendmentReason.getCode());
+        }
         HearingChangeNotice adjournment = null;
         List<UUID> newlyIncluded = List.of();
         if (changeNoticesEnabled && isAdjournment(hearingEntity, originalHearingDate)) {
@@ -120,7 +131,7 @@ public class HearingService {
             assignNoticeNumber(pcsCaseEntity, hearingEntity);
         }
         return new HearingUpdate(hearingRepository.save(hearingEntity), adjournment, newlyIncluded,
-            previousNoticeNumber);
+            amendmentReason == null ? null : amendmentReason.getLabel(), changes, previousNoticeNumber);
     }
 
     /**
@@ -129,12 +140,21 @@ public class HearingService {
      * the new listing instead.
      */
     public record HearingUpdate(HearingEntity hearing, HearingChangeNotice changeNotice,
-                                List<UUID> newlyIncludedPartyIds, Integer previousNoticeNumber) {
+                                List<UUID> newlyIncludedPartyIds, String amendmentReason, String changes,
+                                Integer previousNoticeNumber) {
 
         public HearingUpdate(HearingEntity hearing, HearingChangeNotice changeNotice,
                              List<UUID> newlyIncludedPartyIds) {
-            this(hearing, changeNotice, newlyIncludedPartyIds, null);
+            this(hearing, changeNotice, newlyIncludedPartyIds, null, null, null);
         }
+    }
+
+    private List<String> recipientNames(HearingEntity hearing) {
+        return hearing.getHearingNoticeParties().stream()
+            .map(recipient -> partyService.getPartyName(recipient.getParty()))
+            .filter(Objects::nonNull)
+            .sorted()
+            .toList();
     }
 
     // The parties entitled to the new listing who were not entitled to the original one.
@@ -229,6 +249,28 @@ public class HearingService {
             }
         }
         throw new CaseDataValidationException("Select a valid reason for cancellation");
+    }
+
+    public DynamicStringList buildAmendmentReasonSelection(DynamicStringList current) {
+        String selectedCode = current == null ? null : current.getValueCode();
+        var options = hearingRepository.findActiveChangeReasons().stream()
+            .map(reason -> new DynamicStringListElement(reason.getCode(), reason.getLabel()))
+            .toList();
+        var selected = options.stream().filter(option -> option.getCode().equals(selectedCode)).findFirst();
+        return DynamicStringList.builder().listItems(options).value(selected.orElse(null)).build();
+    }
+
+    public HearingRepository.ChangeReason requireAmendmentReason(Hearing form) {
+        var selection = form == null ? null : form.getAmendmentReasonSelection();
+        String code = selection == null ? null : selection.getValueCode();
+        if (code != null) {
+            for (var reason : hearingRepository.findActiveChangeReasons()) {
+                if (code.equals(reason.getCode())) {
+                    return reason;
+                }
+            }
+        }
+        throw new CaseDataValidationException(AMENDMENT_REASON_REQUIRED);
     }
 
     public DynamicStringList buildHearingSelection(PcsCaseEntity pcsCaseEntity) {
@@ -545,6 +587,7 @@ public class HearingService {
             .isWithoutNotice(hearing.getIsWithoutNotice())
             .additionalInformation(hearing.getAdditionalInformation())
             .cancellationReason(hearing.getCancellationReason())
+            .amendmentReasonSelection(hearing.getAmendmentReasonSelection())
             .build();
     }
 

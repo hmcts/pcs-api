@@ -201,8 +201,8 @@ public class CamundaService {
     }
 
     void handleRequest(CamundaRequestTaskData taskData) {
-        switch (taskData.getAction()) {
-            case CREATE -> requestTaskCreation(
+        if (taskData.getAction() == Action.CREATE) {
+            requestTaskCreation(
                 taskData.getCaseReference(),
                 taskData.getTaskType(),
                 taskData.getTaskDescription(),
@@ -213,7 +213,8 @@ public class CamundaService {
                 taskData.getMessageId(),
                 taskData.getProcessCategory()
             );
-            case CANCEL -> requestTaskCancellation(
+        } else if (taskData.getAction() == Action.CANCEL) {
+            requestTaskCancellation(
                 taskData.getCaseReference(),
                 taskData.getTaskType(),
                 Stream.of(taskData.getTaskType() == null ? null : taskData.getTaskType().getId(),
