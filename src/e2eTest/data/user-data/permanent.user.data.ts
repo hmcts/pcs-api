@@ -19,7 +19,8 @@ export const user = {
   },
   hearingCenterAdmin:  {
     email: 'pcs-hearing-centre-administrator-01@justice.gov.uk',
-    password: process.env.IDAM_PCS_USER_PASSWORD
+    password: process.env.IDAM_PCS_USER_PASSWORD,
+    userName: 'pcs hearing centre administrator first'
   },
   defendantSolicitor2:  {
     email: 'pcs-defendant-solicitor2@test.com',

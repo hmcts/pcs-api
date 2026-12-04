@@ -5,7 +5,7 @@ import {
   addHearing, cancelHearing,
   addReviewDates, changeCaseState, enterGenappApplication, enterGenAppapplicationFee,
   enterGenAppConsentAndNotice, enterGenAppHearingDate, manageHearing, selectDocument, uploadADocument,
-  enterGenAppUploadGeneralApplication, addJudicialNotes
+  enterGenAppUploadGeneralApplication, addJudicialNotes, sendAndReplyMessage
 } from '@data/page-data-figma/page-data-caseManagement-figma';
 import { allPartyDetails } from './caseManagement.action';
 import { CaseManagementCommonUtils } from './caseManagementUtils.action';
@@ -28,6 +28,7 @@ export class ErrorValidationAction implements IAction {
       ['errorValidationCancelHearing', () => this.errorValidationCancelHearing(page, errorFlag as string)],
       ['errorValidationUploadGenAppsFile', () => this.errorValidationUploadGenAppsFile(errorFlag as string)],
       ['errorValidationAddJudicialNotes', () => this.errorValidationAddJudicialNotes(errorFlag as string)],
+      ['errorValidationSendReplyMessages', () => this.errorValidationSendReplyMessages(errorFlag as string)],
     ]);
     const actionToPerform = actionsMap.get(action);
     if (!actionToPerform) throw new Error(`No action found for '${action}'`);
@@ -264,7 +265,7 @@ export class ErrorValidationAction implements IAction {
         validationType: addHearing.errorValidationType.two,
         inputArray: addHearing.errorValidationField.errorRadioOption1,
         question: addHearing.typeOfHearingQuestion,
-        option:  addHearing.typeOfHearingOption[0],
+        option: addHearing.typeOfHearingOption[0],
         button: addHearing.continueButton
       });
       await performAction('inputErrorValidation', {
@@ -291,7 +292,7 @@ export class ErrorValidationAction implements IAction {
         validationType: addHearing.errorValidationType.two,
         inputArray: addHearing.errorValidationField.errorRadioOption2,
         question: addHearing.hearingNoticeQuestion,
-        option:  addHearing.hearingNoticeNoRadioOption,
+        option: addHearing.hearingNoticeNoRadioOption,
         button: addHearing.continueButton
       });
 
@@ -301,11 +302,12 @@ export class ErrorValidationAction implements IAction {
         // header: addHearing.eventCouldNotBeCreatedErrorMessageHeader,
         label1: addHearing.daysTextLabel,
         label: addHearing.hoursTextLabel,
-        labelMulti :addHearing.minutesTextLabel,
+        labelMulti: addHearing.minutesTextLabel,
         button: addHearing.continueButton
       });
     }
   }
+
   private async errorValidationManageHearing(validationReq: string) {
     if (validationReq === 'YES') {
       await performAction('inputErrorValidation', {
@@ -353,4 +355,17 @@ export class ErrorValidationAction implements IAction {
       });
     }
   }
+
+  private async errorValidationSendReplyMessages(validationReq: string) {
+      if (validationReq === 'YES') {
+        await performAction('inputErrorValidation', {
+          validationType: sendAndReplyMessage.errorValidationType.two,
+          inputArray: sendAndReplyMessage.errorValidationField.errorRadioOption,
+          question: sendAndReplyMessage.doYouWantToSendOrReplyQuestion,
+          option: sendAndReplyMessage.replyToMessageRadioOptions,
+          button: sendAndReplyMessage.continueButton
+        });
+      }
+    }
+
 }
