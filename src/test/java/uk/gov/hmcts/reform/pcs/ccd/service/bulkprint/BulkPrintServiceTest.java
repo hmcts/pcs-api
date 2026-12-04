@@ -10,6 +10,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.service.coverletter.CoveringLetterProvider;
@@ -19,6 +20,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentIdExtractor;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import uk.gov.hmcts.reform.sendletter.api.SendLetterApi;
@@ -62,6 +64,8 @@ class BulkPrintServiceTest {
     private FeatureToggleService featureToggleService;
     @Mock
     private BlankClaimPackFormsProvider blankClaimPackFormsProvider;
+    @Spy
+    private DocumentIdExtractor documentIdExtractor = new DocumentIdExtractor();
     @Mock
     private PdfMerger pdfMerger;
 
@@ -443,6 +447,61 @@ class BulkPrintServiceTest {
         verify(pdfMerger).merge(pdfsCaptor.capture());
         assertThat(pdfsCaptor.getValue()).containsExactly(coversheetBytes, letterBytes, defenceBytes);
         verifyNoInteractions(letterAssembler);
+    }
+
+    @Test
+    @DisplayName("Fetches a document by the ID at the end of its URL when no store ID was recorded")
+    void shouldFallBackToUrlWhenDocumentIdMissing() {
+        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)).thenReturn(true);
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
+        byte[] coversheetBytes = "coversheet".getBytes();
+        stubSend(coversheetBytes);
+        UUID storeId = UUID.randomUUID();
+        byte[] uploadBytes = "upload".getBytes();
+        when(letterDocumentFetcher.fetchBytes(storeId)).thenReturn(uploadBytes);
+        when(letterAssembler.assemble(any(), eq(coversheetBytes), any())).thenReturn("merged-pdf".getBytes());
+        DocumentEntity upload = DocumentEntity.builder().id(UUID.randomUUID())
+            .url("http://dm-store/documents/" + storeId).fileName("photo.jpg").contentType("image/jpeg").build();
+
+        underTest.sendPack(pcsCase, recipient, LetterType.DEFENCE_PACK, "Jane Doe", address(), List.of(upload));
+
+        verify(letterDocumentFetcher).fetchBytes(storeId);
+        verify(letterAssembler).assemble(any(), eq(coversheetBytes), documentsCaptor.capture());
+        assertThat(documentsCaptor.getValue()).singleElement()
+            .satisfies(packDocument -> assertThat(packDocument.content()).isEqualTo(uploadBytes));
+    }
+
+    @Test
+    @DisplayName("Throws and sends nothing when a document has neither a store ID nor a URL")
+    void shouldThrowWhenDocumentHasNoIdOrUrl() {
+        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)).thenReturn(true);
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
+        DocumentEntity upload = DocumentEntity.builder().id(UUID.randomUUID()).build();
+
+        assertThatThrownBy(() -> underTest.sendPack(
+            pcsCase, recipient, LetterType.DEFENCE_PACK, "Jane Doe", address(), List.of(upload)))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining(upload.getId().toString());
+
+        verifyNoInteractions(letterDocumentFetcher, letterAssembler, sendLetterApi);
+    }
+
+    @Test
+    @DisplayName("Fetches by the recorded store ID only, not the URL, when bulk print 2 is off")
+    void shouldNotFallBackToUrlWhenBulkPrint2IsOff() {
+        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)).thenReturn(false);
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
+        byte[] coversheetBytes = "coversheet".getBytes();
+        stubSend(coversheetBytes);
+        when(pdfMerger.merge(any())).thenReturn("merged-pdf".getBytes());
+        DocumentEntity document = DocumentEntity.builder().id(UUID.randomUUID())
+            .url("http://dm-store/documents/" + UUID.randomUUID()).fileName("form.pdf")
+            .contentType("application/pdf").build();
+
+        underTest.sendPack(pcsCase, recipient, LetterType.DEFENCE_PACK, "Jane Doe", address(), List.of(document));
+
+        verify(letterDocumentFetcher).fetchBytes(null);
+        verifyNoInteractions(documentIdExtractor);
     }
 
     private void stubSend(byte[] coversheetBytes) {
