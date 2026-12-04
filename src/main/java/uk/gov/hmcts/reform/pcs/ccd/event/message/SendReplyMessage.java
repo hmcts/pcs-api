@@ -268,9 +268,10 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         }
         String note = caseData.getMessageClosureNote() == null || caseData.getMessageClosureNote().isBlank()
             ? null : caseData.getMessageClosureNote().trim();
-        messageService.closeWithoutReply(message.get(), sender.idamUserId(), sender.name(), note, fromItsTask);
-        // What happens next is for the service to word, so for now the confirmation says only that it is closed.
-        return confirmed("Message closed", null);
+        MessageSide told = messageService.closeWithoutReply(message.get(), sender.idamUserId(), sender.name(), note,
+            fromItsTask);
+        return confirmed("Message closed",
+            "A task has been created for " + told.getLabel() + " to review.");
     }
 
     private SubmitResponse<State> send(PcsCaseEntity pcsCase, PCSCase caseData, Sender sender) {

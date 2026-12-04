@@ -109,8 +109,8 @@ public class MessageService {
         message.setClosureNote(note);
     }
 
-    /** Closes the message without a reply, telling the side that wrote its latest message. */
-    public void closeWithoutReply(CaseMessageEntity message, String closedByIdamUserId, String closedBy,
+    /** Closes the message without a reply, telling the side that wrote its latest message, whose side it returns. */
+    public MessageSide closeWithoutReply(CaseMessageEntity message, String closedByIdamUserId, String closedBy,
                                          String note, boolean fromItsTask) {
         closeTaskUnlessFrom(message, fromItsTask);
         close(message, closedByIdamUserId, closedBy, note);
@@ -119,6 +119,7 @@ public class MessageService {
         String description = taskDescriptionService.createReviewClosedMessageDescription(closedBy,
             message.getSubject(), note, caseReference);
         camundaService.createTask(caseReference, taskFor(told.isJudicial()), description, false, null);
+        return told;
     }
 
     /**
