@@ -175,12 +175,12 @@ public class HearingViewTest {
     private static final class NoEventHistory implements CaseEventHistory {
 
         @Override
-        public List<CaseHistoryEvent> events(long caseReference) {
+        public List<CaseHistoryEvent> eventMetadata(long caseReference) {
             return List.of();
         }
 
         @Override
-        public List<CaseHistoryEvent> events(long caseReference, Collection<String> eventIds) {
+        public List<CaseHistoryEvent> eventMetadata(long caseReference, Collection<String> eventIds) {
             return List.of();
         }
     }

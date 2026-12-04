@@ -51,7 +51,7 @@ public class HearingView {
 
     /** The case's Manage hearing events that edited a hearing, which record what changed as their description. */
     private List<CaseHistoryEvent> amendments(long caseReference) {
-        return caseEventHistory.events(caseReference, List.of(EventId.manageHearing.name())).stream()
+        return caseEventHistory.eventMetadata(caseReference, List.of(EventId.manageHearing.name())).stream()
             .filter(event -> StringUtils.isNotBlank(event.description()))
             .toList();
     }
