@@ -48,6 +48,8 @@ public interface LetterRepository extends JpaRepository<LetterEntity, UUID> {
                         @Param("recipientName") String recipientName,
                         @Param("recipientAddress") String[] recipientAddress);
 
+    List<LetterEntity> findAllByClaimActivity_PcsCase_Id(UUID caseId);
+
     @Query("select letter.claimActivity.pcsCase.caseReference from LetterEntity letter "
         + "where letter.letterId = :letterId")
     Long findCaseReference(@Param("letterId") UUID letterId);
