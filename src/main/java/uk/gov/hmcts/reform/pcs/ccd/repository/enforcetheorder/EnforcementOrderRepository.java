@@ -79,23 +79,53 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrd
                                                                              EnforcementState state);
 
     /**
-     * Finds applications that are due a draft reminder: last saved before {@code remindIfSavedBefore}, not yet
-     * old enough to have been deleted, and not reminded since they were last saved.
+     * Applications awaiting submission that are due a draft reminder. Counted as the deletion job counts it
+     * ({@link #updateStateForExpiredUnsubmittedDrafts}), from the oldest enforcement draft on the case: last saved
+     * before {@code remindIfSavedBefore}, not yet old enough to have been discarded, and not reminded since.
      */
     @Query("""
-        select e.id from EnforcementOrderEntity e
-        where e.state in :states
-          and e.lastModifiedAt < :remindIfSavedBefore
-          and e.lastModifiedAt >= :deletedIfSavedBefore
-          and (e.draftReminderSentAt is null or e.draftReminderSentAt < e.lastModifiedAt)
+        select application.id from EnforcementOrderEntity application
+        where application.state = :awaitingState
+          and (select min(draft.lastModifiedAt) from DraftCaseDataEntity draft
+               where draft.caseReference = application.pcsCase.caseReference
+                 and draft.eventId = :eventId) < :remindIfSavedBefore
+          and (select min(draft.lastModifiedAt) from DraftCaseDataEntity draft
+               where draft.caseReference = application.pcsCase.caseReference
+                 and draft.eventId = :eventId) >= :deletedIfSavedBefore
+          and (application.draftReminderSentAt is null
+               or application.draftReminderSentAt < (select min(draft.lastModifiedAt) from DraftCaseDataEntity draft
+                                                      where draft.caseReference = application.pcsCase.caseReference
+                                                        and draft.eventId = :eventId))
         """)
-    List<UUID> findIdsDueDraftReminder(@Param("states") Collection<EnforcementState> states,
-                                       @Param("remindIfSavedBefore") Instant remindIfSavedBefore,
-                                       @Param("deletedIfSavedBefore") Instant deletedIfSavedBefore);
+    List<UUID> findIdsOfAwaitingApplicationsDueDraftReminder(
+        @Param("awaitingState") EnforcementState awaitingState,
+        @Param("eventId") EventId eventId,
+        @Param("remindIfSavedBefore") Instant remindIfSavedBefore,
+        @Param("deletedIfSavedBefore") Instant deletedIfSavedBefore
+    );
 
     /**
-     * Records that the draft reminder was sent. A bulk update, so {@code lastModifiedAt} is not changed and the
-     * deletion clock is not reset.
+     * Submitted applications not yet paid for that are due a draft reminder. Counted as the deletion job counts it
+     * ({@link #updateStateForExpiredSubmittedDrafts}), from the application's own {@code lastModifiedAt}, which is
+     * set when it is submitted.
+     */
+    @Query("""
+        select application.id from EnforcementOrderEntity application
+        where application.state = :pendingState
+          and application.lastModifiedAt < :remindIfSavedBefore
+          and application.lastModifiedAt >= :deletedIfSavedBefore
+          and (application.draftReminderSentAt is null
+               or application.draftReminderSentAt < application.lastModifiedAt)
+        """)
+    List<UUID> findIdsOfSubmittedApplicationsDueDraftReminder(
+        @Param("pendingState") EnforcementState pendingState,
+        @Param("remindIfSavedBefore") Instant remindIfSavedBefore,
+        @Param("deletedIfSavedBefore") Instant deletedIfSavedBefore
+    );
+
+    /**
+     * Records that the draft reminder was sent. A bulk update, so {@code lastModifiedAt} is not changed: for a
+     * submitted application that would restart the deletion clock.
      */
     @Modifying
     @Query("update EnforcementOrderEntity e set e.draftReminderSentAt = :sentAt where e.id = :id")

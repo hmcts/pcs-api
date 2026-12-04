@@ -117,24 +117,31 @@ class EnforcementDraftReminderServiceTest {
     @Test
     void shouldLookForApplicationsSavedBetweenSixteenAndThirtyDaysAgoInDraftStates() {
         // Given
-        when(enforcementOrderRepository.findIdsDueDraftReminder(any(), any(), any())).thenReturn(List.of());
+        noneDue();
 
         // When
         int sent = underTest.sendDraftRemindersBatch(DISCARD_AFTER_DAYS, REMIND_DAYS_BEFORE_DELETION);
 
         // Then
         assertThat(sent).isZero();
-        verify(enforcementOrderRepository).findIdsDueDraftReminder(
-            List.of(AWAITING_SUBMISSION_TO_HMCTS, PENDING_CASE_ISSUED),
+        verify(enforcementOrderRepository).findIdsOfAwaitingApplicationsDueDraftReminder(
+            AWAITING_SUBMISSION_TO_HMCTS,
+            EventId.enforceTheOrder,
+            Instant.parse("2026-11-17T02:00:00Z"),
+            Instant.parse("2026-11-03T02:00:00Z")
+        );
+        verify(enforcementOrderRepository).findIdsOfSubmittedApplicationsDueDraftReminder(
+            PENDING_CASE_ISSUED,
             Instant.parse("2026-11-17T02:00:00Z"),
             Instant.parse("2026-11-03T02:00:00Z")
         );
     }
 
     @Test
-    void shouldRemindAwaitingSubmissionApplicationUsingTheTypeInTheDraft() {
-        // Given
+    void shouldRemindAwaitingSubmissionApplicationUsingTheTypeAndSaveTimeOfTheDraft() {
+        // Given: the application row changed recently, but the deletion clock runs from the draft
         EnforcementOrderEntity application = application(AWAITING_SUBMISSION_TO_HMCTS, emptyEnforcementOrder());
+        application.setLastModifiedAt(NOW);
         dueApplications(application);
         draftWithType(WRIT);
         EnforcementDraftReminderPersonalisation personalisation = personalisationFor(application, Locale.UK);
@@ -226,6 +233,22 @@ class EnforcementDraftReminderServiceTest {
     }
 
     @Test
+    void shouldSkipAwaitingApplicationWithNoSavedDraft() {
+        // Given
+        EnforcementOrderEntity application = application(AWAITING_SUBMISSION_TO_HMCTS, enforcementOrder(WARRANT));
+        dueApplications(application);
+        when(draftCaseDataRepository.findEarliestLastModifiedAt(CASE_REFERENCE, EventId.enforceTheOrder))
+            .thenReturn(Optional.empty());
+
+        // When
+        int sent = underTest.sendDraftRemindersBatch(DISCARD_AFTER_DAYS, REMIND_DAYS_BEFORE_DELETION);
+
+        // Then
+        assertThat(sent).isZero();
+        verify(notificationService, never()).sendEnforcementDraftReminderEmailNotification(any(), any(), any());
+    }
+
+    @Test
     void shouldNotMarkReminderSentWhenNoEmailWasScheduled() {
         // Given
         EnforcementOrderEntity application = application(PENDING_CASE_ISSUED, enforcementOrder(WARRANT));
@@ -269,7 +292,10 @@ class EnforcementDraftReminderServiceTest {
     void shouldSkipApplicationDeletedBeforeItWasReminded() {
         // Given
         UUID id = UUID.randomUUID();
-        when(enforcementOrderRepository.findIdsDueDraftReminder(any(), any(), any())).thenReturn(List.of(id));
+        when(enforcementOrderRepository.findIdsOfAwaitingApplicationsDueDraftReminder(any(), any(), any(), any()))
+            .thenReturn(List.of(id));
+        when(enforcementOrderRepository.findIdsOfSubmittedApplicationsDueDraftReminder(any(), any(), any()))
+            .thenReturn(List.of());
         when(enforcementOrderRepository.findById(id)).thenReturn(Optional.empty());
 
         // When
@@ -324,12 +350,36 @@ class EnforcementDraftReminderServiceTest {
         return EnforcementOrder.builder().chooseEnforcementType(buildEnforcementTypes(type)).build();
     }
 
+    private void noneDue() {
+        when(enforcementOrderRepository.findIdsOfAwaitingApplicationsDueDraftReminder(any(), any(), any(), any()))
+            .thenReturn(List.of());
+        when(enforcementOrderRepository.findIdsOfSubmittedApplicationsDueDraftReminder(any(), any(), any()))
+            .thenReturn(List.of());
+    }
+
+    /**
+     * Returns the applications from the finder for their state. An awaiting application's draft was last saved at
+     * {@link #LAST_SAVED}.
+     */
     private void dueApplications(EnforcementOrderEntity... applications) {
-        when(enforcementOrderRepository.findIdsDueDraftReminder(any(), any(), any()))
-            .thenReturn(Stream.of(applications).map(EnforcementOrderEntity::getId).toList());
+        when(enforcementOrderRepository.findIdsOfAwaitingApplicationsDueDraftReminder(any(), any(), any(), any()))
+            .thenReturn(idsInState(AWAITING_SUBMISSION_TO_HMCTS, applications));
+        when(enforcementOrderRepository.findIdsOfSubmittedApplicationsDueDraftReminder(any(), any(), any()))
+            .thenReturn(idsInState(PENDING_CASE_ISSUED, applications));
         for (EnforcementOrderEntity application : applications) {
             when(enforcementOrderRepository.findById(application.getId())).thenReturn(Optional.of(application));
+            if (application.getState() == AWAITING_SUBMISSION_TO_HMCTS) {
+                lenient().when(draftCaseDataRepository.findEarliestLastModifiedAt(
+                    CASE_REFERENCE, EventId.enforceTheOrder)).thenReturn(Optional.of(LAST_SAVED));
+            }
         }
+    }
+
+    private static List<UUID> idsInState(EnforcementState state, EnforcementOrderEntity... applications) {
+        return Stream.of(applications)
+            .filter(application -> application.getState() == state)
+            .map(EnforcementOrderEntity::getId)
+            .toList();
     }
 
     private void draftWithType(SelectEnforcementType type) {

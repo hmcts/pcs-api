@@ -17,7 +17,6 @@ import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
-import java.time.Instant;
 import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS;
@@ -121,9 +120,10 @@ public class EnforcementOrderService {
     }
 
     /**
-     * Records that the current user has just saved the case's draft enforcement application: who saved it, so the
-     * draft reminder goes to them, and when, which restarts the time until the draft is deleted. Does nothing until
-     * the application has been created, when the enforcement type is chosen.
+     * Records who has just saved the case's draft enforcement application, so the draft reminder goes to them.
+     * The time until the draft is deleted is counted from the draft itself (HDPI-9684), so it is not changed here,
+     * and saving again as the same user writes nothing. Does nothing until the application has been created, when
+     * the enforcement type is chosen.
      */
     @Transactional
     public void recordDraftSaved(long caseReference) {
@@ -131,7 +131,6 @@ public class EnforcementOrderService {
             .findFirstByPcsCaseCaseReferenceAndState(caseReference, AWAITING_SUBMISSION_TO_HMCTS)
             .ifPresent(enfEntity -> {
                 recordLastSavedBy(enfEntity);
-                enfEntity.setLastModifiedAt(Instant.now());
                 enforcementOrderRepository.save(enfEntity);
             });
     }

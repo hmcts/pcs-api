@@ -249,7 +249,7 @@ class EnforcementOrderServiceTest {
     }
 
     @Test
-    void shouldRecordWhoSavedTheDraftAndRestartTheDeletionClock() {
+    void shouldRecordWhoSavedTheDraftWithoutChangingItsLastModifiedTime() {
         // Given
         Instant previouslySaved = Instant.parse("2026-01-01T10:00:00Z");
         EnforcementOrderEntity draft = EnforcementOrderEntity.builder()
@@ -267,7 +267,7 @@ class EnforcementOrderServiceTest {
         // Then
         verify(enforcementOrderRepository).save(draft);
         assertLastSavedByCurrentUser(draft);
-        assertThat(draft.getLastModifiedAt()).isAfter(previouslySaved);
+        assertThat(draft.getLastModifiedAt()).isEqualTo(previouslySaved);
     }
 
     @Test
