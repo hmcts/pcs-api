@@ -38,5 +38,6 @@ export const orderReferredToJudge = {
 export const confirmOrderReviewTask = {
   tasksTab: `Tasks`,
   assignToMeLink: `Assign to me`,
-  reviewOrderLink: /^Review the .+ order$/,
+  // pcs-api words the order type in the task link (OrderTasks.inWords): "free form" for a free form order.
+  reviewOrderLink: `Review the free form order`,
 };

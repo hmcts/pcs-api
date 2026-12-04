@@ -1,4 +1,4 @@
-import test from '@playwright/test';
+import { test } from '@utils/test-fixtures';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { caseSummary, user } from '@data/page-data';
 import { staff } from '@data/user-data/staff.user.data';
