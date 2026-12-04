@@ -22,7 +22,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Copies each CRD list of values into its reference-data table. Postgres does the comparison:
@@ -35,7 +37,7 @@ public class ReferenceDataSyncService {
 
     private static final String UPSERT = """
         INSERT INTO public.%s AS t (key, value_en, value_cy, lov_order, parent_category, parent_key, active)
-        VALUES (?, ?, ?, ?, ?, ?, ?::public.yes_no)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (key) DO UPDATE
         SET value_en = EXCLUDED.value_en,
             value_cy = EXCLUDED.value_cy,
@@ -52,8 +54,8 @@ public class ReferenceDataSyncService {
 
     private static final String DEACTIVATE_MISSING = """
         UPDATE public.%s
-        SET active = 'NO', last_modified_date = now()
-        WHERE active = 'YES' AND key <> ALL (?)
+        SET active = 'N', last_modified_date = now()
+        WHERE active <> 'N' AND key <> ALL (?)
         """;
 
     // Table names can't be bind parameters, so each statement is built once here from the fixed set of
@@ -138,13 +140,14 @@ public class ReferenceDataSyncService {
         }
 
         // CRD can return the same key more than once; keep the active entry.
-        Map<String, ListOfValues> byKey = new LinkedHashMap<>();
-        response.listOfValues().stream()
+        return response.listOfValues().stream()
             .filter(Objects::nonNull)
             .map(ReferenceDataSyncService::clean)
             .filter(value -> value.key() != null)
-            .forEach(value -> byKey.merge(value.key(), value, (a, b) -> isActive(a) ? a : b));
-        return byKey.values();
+            .collect(Collectors.toMap(
+                ListOfValues::key, Function.identity(),
+                (a, b) -> isActive(a) ? a : b, LinkedHashMap::new))
+            .values();
     }
 
     private int upsert(ReferenceDataSource source, Collection<ListOfValues> values) {
@@ -156,7 +159,7 @@ public class ReferenceDataSyncService {
             ps.setObject(4, value.lovOrder() == null ? null : value.lovOrder().intValue(), Types.INTEGER);
             ps.setString(5, value.parentCategory());
             ps.setString(6, value.parentKey());
-            ps.setString(7, isActive(value) ? "YES" : "NO");
+            ps.setString(7, value.activeFlag());
         });
         int total = 0;
         for (int[] batch : counts) {

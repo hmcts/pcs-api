@@ -75,8 +75,21 @@ class ReferenceDataSyncServiceIT extends AbstractPostgresContainerIT {
         assertThat(row("AAA3-SLD")).containsEntry("value_en", "Social landlord")
             .containsEntry("value_cy", "Landlord cymdeithasol")
             .containsEntry("lov_order", 1)
-            .containsEntry("active", "YES");
-        assertThat(row("AAA3-OLD")).containsEntry("active", "NO");
+            .containsEntry("active", "Y");
+        assertThat(row("AAA3-OLD")).containsEntry("active", "N");
+    }
+
+    @Test
+    void shouldHaveMigratedSeededActiveValuesToCrdFlags() {
+        // then: V038 seeded judge_type with 9 rows, all 'YES' while active was the yes_no enum
+        assertThat(jdbcTemplate.queryForList("SELECT DISTINCT active FROM public.judge_type", String.class))
+            .containsExactly("Y");
+        assertThat(jdbcTemplate.queryForMap(
+            "SELECT data_type, character_maximum_length, is_nullable FROM information_schema.columns "
+                + "WHERE table_schema = 'public' AND table_name = 'judge_type' AND column_name = 'active'"))
+            .containsEntry("data_type", "character varying")
+            .containsEntry("character_maximum_length", 1)
+            .containsEntry("is_nullable", "NO");
     }
 
     @Test
@@ -118,8 +131,8 @@ class ReferenceDataSyncServiceIT extends AbstractPostgresContainerIT {
         underTest.synchronise();
 
         // then
-        assertThat(row("AAA3-WSL")).containsEntry("active", "NO");
-        assertThat(row("AAA3-SLD")).containsEntry("active", "YES");
+        assertThat(row("AAA3-WSL")).containsEntry("active", "N");
+        assertThat(row("AAA3-SLD")).containsEntry("active", "Y");
     }
 
     @Test
@@ -134,20 +147,20 @@ class ReferenceDataSyncServiceIT extends AbstractPostgresContainerIT {
         underTest.synchronise();
 
         // then
-        assertThat(row("AAA3-SLD")).containsEntry("active", "YES");
+        assertThat(row("AAA3-SLD")).containsEntry("active", "Y");
     }
 
     @Test
     void shouldKeepTheActiveEntryForDuplicateKeysAndTrimPadding() {
         // given
-        stub(lov("AAA3-SLD", "Old", null, 1L, "N"),
-             lov(" AAA3-SLD\u00A0", "\u00A0Social landlord ", null, 1L, "Y"));
+        stub(lov(" AAA3-SLD\u00A0", "\u00A0Social landlord ", null, 1L, "Y"),
+             lov("AAA3-SLD", "Old", null, 1L, "N"));
 
         // when
         underTest.synchronise();
 
         // then
-        assertThat(row("AAA3-SLD")).containsEntry("value_en", "Social landlord").containsEntry("active", "YES");
+        assertThat(row("AAA3-SLD")).containsEntry("value_en", "Social landlord").containsEntry("active", "Y");
     }
 
     private void stub(ListOfValues... values) {
@@ -157,7 +170,7 @@ class ReferenceDataSyncServiceIT extends AbstractPostgresContainerIT {
 
     private Map<String, Object> row(String key) {
         return jdbcTemplate.queryForMap(
-            "SELECT value_en, value_cy, lov_order, active::text AS active FROM public.claim_type WHERE key = ?", key);
+            "SELECT value_en, value_cy, lov_order, active FROM public.claim_type WHERE key = ?", key);
     }
 
     private Timestamp lastModified(String key) {
