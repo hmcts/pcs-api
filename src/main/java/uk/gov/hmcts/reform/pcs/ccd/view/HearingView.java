@@ -17,7 +17,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingFormat;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -71,8 +70,7 @@ public class HearingView {
                 <td class="govuk-table__cell">%s</td>
                 </tr>
                 """.formatted(
-                HearingFormat.dateTime(amendment.createdDate().atOffset(ZoneOffset.UTC)
-                    .atZoneSameInstant(ukClock.getZone()).toLocalDateTime()),
+                HearingFormat.dateTime(amendment.createdAt().atZone(ukClock.getZone()).toLocalDateTime()),
                 escape(amendedBy(amendment)), escape(amendment.summary()),
                 escape(amendment.description()).replace("\n", "<br>")))
             .collect(Collectors.joining());
