@@ -6,14 +6,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestConstructor;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -21,10 +15,10 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.DefendantRespon
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.PaymentAgreementEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DefendantResponseRepository;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.notify.model.EmailNotificationRequest;
 import uk.gov.hmcts.reform.pcs.notify.model.EmailNotificationResponse;
 import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
-import uk.gov.hmcts.reform.pcs.util.IdamHelper;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -34,15 +28,13 @@ import java.util.UUID;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("integration")
+@PcsCcdEventTest
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
 @DisplayName("NotifyController Integration Tests")
 class NotifyControllerIT extends AbstractPostgresContainerIT {
@@ -50,22 +42,15 @@ class NotifyControllerIT extends AbstractPostgresContainerIT {
     private static final String SCHEDULED_STATUS = "SCHEDULED";
     private static final String AUTH_HEADER = "Bearer token";
     private static final String SERVICE_AUTH_HEADER = "ServiceAuthToken";
-    private static final String SYSTEM_USER_ID_TOKEN = "system-user-id-token";
     private static final String SERVICE_AUTHORIZATION = "ServiceAuthorization";
 
     private final MockMvc mockMvc;
     private final ObjectMapper objectMapper;
 
-    @Autowired
-    private IdamHelper idamHelper;
 
-    @MockitoBean
-    private AuthTokenGenerator authTokenGenerator;
-    @MockitoBean
-    private OAuth2AuthorizedClientManager authorizedClientManager;
-    @MockitoBean
+    @Autowired
     private NotificationService notificationService;
-    @MockitoBean
+    @Autowired
     private DefendantResponseRepository defendantResponseRepository;
 
     public NotifyControllerIT(MockMvc mockMvc, ObjectMapper objectMapper) {
@@ -75,19 +60,17 @@ class NotifyControllerIT extends AbstractPostgresContainerIT {
 
     @BeforeEach
     void setUp() {
-        idamHelper.stubIdamSystemUser(authorizedClientManager, SYSTEM_USER_ID_TOKEN);
-
         EmailNotificationResponse mockResponse = new EmailNotificationResponse();
         mockResponse.setTaskId("task-123");
         mockResponse.setStatus(SCHEDULED_STATUS);
         mockResponse.setNotificationId(1);
 
-        when(notificationService.scheduleEmailNotification(
+        doReturn(mockResponse).when(notificationService).scheduleEmailNotification(
             any(EmailNotificationRequest.class),
             any(PcsCaseEntity.class),
             any(ClaimEntity.class),
             any(PartyEntity.class)
-        )).thenReturn(mockResponse);
+        );
     }
 
     @Nested
@@ -114,25 +97,22 @@ class NotifyControllerIT extends AbstractPostgresContainerIT {
             defendantResponse.setPcsCase(pcsCase);
             defendantResponse.setPaymentAgreement(paymentAgreement);
 
-            Integer defendantResponseId = 1;
-            when(defendantResponseRepository.findById(defendantResponseId))
-                .thenReturn(Optional.of(defendantResponse));
+            Integer defendantResponseId = Integer.MAX_VALUE;
+            doReturn(Optional.of(defendantResponse)).when(defendantResponseRepository).findById(defendantResponseId);
 
             EmailNotificationResponse response = new EmailNotificationResponse();
             response.setTaskId("task-123");
             response.setStatus(SCHEDULED_STATUS);
             response.setNotificationId(1);
 
-            when(notificationService.sendDefendantResponseNoCounterclaimEmailNotification(defendantResponse))
-                .thenReturn(response);
-            when(notificationService
-                     .sendDefendantResponseCounterclaimPaymentRequiredEmailNotification(defendantResponse)
-            ).thenReturn(response);
-            when(notificationService.sendDefendantResponseCounterclaimPaymentSuccessEmailNotification(any(), any())
-            ).thenReturn(response);
-            when(notificationService
-                     .sendDefendantResponseCounterclaimNoPaymentRequiredEmailNotification(defendantResponse)
-            ).thenReturn(response);
+            doReturn(response).when(notificationService)
+                .sendDefendantResponseNoCounterclaimEmailNotification(defendantResponse);
+            doReturn(response).when(notificationService)
+                .sendDefendantResponseCounterclaimPaymentRequiredEmailNotification(defendantResponse);
+            doReturn(response).when(notificationService)
+                .sendDefendantResponseCounterclaimPaymentSuccessEmailNotification(any(), any());
+            doReturn(response).when(notificationService)
+                .sendDefendantResponseCounterclaimNoPaymentRequiredEmailNotification(defendantResponse);
 
             mockMvc.perform(post("/testing-support/send-defendant-response-emails")
                                 .param("defendantResponseId", defendantResponseId.toString())
@@ -147,10 +127,7 @@ class NotifyControllerIT extends AbstractPostgresContainerIT {
         @Test
         @DisplayName("Should return 404 when defendant response not found")
         void shouldReturn404WhenDefendantResponseNotFound() throws Exception {
-            Integer defendantResponseId = 1;
-
-            when(defendantResponseRepository.findById(defendantResponseId))
-                .thenReturn(Optional.empty());
+            Integer defendantResponseId = Integer.MAX_VALUE;
 
             mockMvc.perform(post("/testing-support/send-defendant-response-emails")
                                 .param("defendantResponseId", defendantResponseId.toString())

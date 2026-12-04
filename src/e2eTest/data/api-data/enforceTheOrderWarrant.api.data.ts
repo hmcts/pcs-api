@@ -22,8 +22,8 @@ export const enforceWarrantApiData = {
       ],
       valueCode: "WARRANT"
     },
-    warrantFeeAmount: "£148",
-    writFeeAmount: "£80",
+    warrantFeeAmount: "£152",
+    writFeeAmount: "£82",
     warrantCorrectNameAndAddress: "YES",
     warrantDefendantsDOBKnown: "YES",
     warrantDefendantsDOBDetails: "tewt",
@@ -60,12 +60,14 @@ export const enforceWarrantApiData = {
     warrantCertification: [
       "CERTIFY"
     ],
-    warrantCompletedBy: "CLAIMANT",
-    warrantAgreementClaimant: [
-      "BELIEVE_TRUE"
-    ],
-    warrantFullNameParty: "Full name",
-    warrantPositionParty: "Position or office held"
+    warrantStatementOfTruth: {
+      completedBy: "CLAIMANT",
+      agreementClaimant: [
+        "BELIEVE_TRUE"
+      ],
+      fullNameParty: "Full name",
+      positionParty: "Position or office held"
+    }
 
   },
   enforceCasePayloadNoJourney: {
@@ -90,8 +92,8 @@ export const enforceWarrantApiData = {
       ],
       valueCode: "WARRANT"
     },
-    warrantFeeAmount: "£148",
-    writFeeAmount: "£80",
+    warrantFeeAmount: "£152",
+    writFeeAmount: "£82",
     warrantCorrectNameAndAddress: "YES",
     warrantDefendantsDOBKnown: "NO",
     warrantDefendantsDOBDetails: "tewt",
@@ -118,12 +120,14 @@ export const enforceWarrantApiData = {
     warrantCertification: [
       "CERTIFY"
     ],
-    warrantCompletedBy: "CLAIMANT",
-    warrantAgreementClaimant: [
-      "BELIEVE_TRUE"
-    ],
-    warrantFullNameParty: "Full name",
-    warrantPositionParty: "Position or office held"
+    warrantStatementOfTruth: {
+      completedBy: "CLAIMANT",
+      agreementClaimant: [
+        "BELIEVE_TRUE"
+      ],
+      fullNameParty: "Full name",
+      positionParty: "Position or office held"
+    }
 
   },
   enforceCaseApiEndPoint: () =>
