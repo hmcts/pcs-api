@@ -29,9 +29,9 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partie
 /**
  * Selects gen-app envelopes per recipient. Issued with-notice defendant self-serve GAs (made through
  * pcs-frontend by the defendant or their legal rep) with a submission PDF go to every claim party whose
- * contact preferences include post (or are unset), except the applicant and any LR-represented defendant,
- * who are served digitally through their legal rep, and except claimants when the release 1.4 flag is
- * enabled. Without-notice GAs, non-defendant-applicant GAs and caseworker-entered GAs (those with an
+ * contact preferences include post (or are unset), the applicant included, except any LR-represented
+ * defendant, who is served digitally through their legal rep, and except claimants when the release 1.4 flag
+ * is enabled. Without-notice GAs, non-defendant-applicant GAs and caseworker-entered GAs (those with an
  * application received date) produce no candidates. When bulk print 2 is on, the uploads from the application
  * journey follow the generated form on that same send.
  */
@@ -85,10 +85,9 @@ public class GenAppPackSelector {
                 continue;
             }
             DocumentEntity document = genApp.getSubmissionDocument();
-            PartyEntity applicant = genApp.getParty();
             List<DocumentEntity> evidence = supportingEvidence(genApp, document);
             for (PartyEntity party : candidateParties) {
-                if (isExcludedRecipient(party, applicant, roleByPartyId)
+                if (isExcludedRecipient(party, roleByPartyId)
                     || !wantsPost(party) || sent.contains(key(party, document))) {
                     continue;
                 }
@@ -146,11 +145,7 @@ public class GenAppPackSelector {
             .toList();
     }
 
-    private boolean isExcludedRecipient(PartyEntity party, PartyEntity applicant,
-                                        Map<UUID, PartyRole> roleByPartyId) {
-        if (applicant != null && party.getId().equals(applicant.getId())) {
-            return true;
-        }
+    private boolean isExcludedRecipient(PartyEntity party, Map<UUID, PartyRole> roleByPartyId) {
         return roleByPartyId.get(party.getId()) == PartyRole.DEFENDANT && isRepresented(party);
     }
 
