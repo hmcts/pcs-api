@@ -78,18 +78,21 @@ public class ExportService {
     }
 
     public ExportResult exportClaims() {
-        return runExport(filenamePrefix);
+        return runExport(filenamePrefix, sdpClaimSnapshotJdbcRepository.findIdsForExport(), false);
     }
 
+    /**
+     * Full baseline at version 1. Slim claim-id list first (no early bookmark delete),
+     * same chunked reads as delta. Bookmarks replaced only after a successful upload.
+     */
     public ExportResult exportAllClaims() {
-        int deleted = sdpClaimSnapshotJdbcRepository.deleteAllSnapshots();
-        log.info("SDP claim snapshot full export cleared {} bookmark(s)", deleted);
-        return runExport(fullFilenamePrefix);
+        List<UUID> ids = sdpClaimSnapshotJdbcRepository.findAllClaimIds();
+        log.info("SDP claim snapshot full export selecting {} claim id(s)", ids.size());
+        return runExport(fullFilenamePrefix, ids, true);
     }
 
-    private ExportResult runExport(String exportFilenamePrefix) {
+    private ExportResult runExport(String exportFilenamePrefix, List<UUID> ids, boolean baselineReset) {
         String extractDate = LocalDate.now(utcClock).minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
-        List<UUID> ids = sdpClaimSnapshotJdbcRepository.findIdsForExport();
         log.info("SDP claim snapshot export started: {} claim(s)", ids.size());
         final String publishedDate = Instant.now(utcClock).toString();
         LocalDateTime now = LocalDateTime.now(utcClock);
@@ -97,9 +100,13 @@ public class ExportService {
         Path snapshotFile = createSnapshotFile();
         try {
             List<SdpClaimSnapshotEntity> changed = writeSnapshotFile(
-                snapshotFile, ids, extractDate, publishedDate, now);
+                snapshotFile, ids, extractDate, publishedDate, now, baselineReset);
             if (!changed.isEmpty()) {
                 blobUploader.ifPresent(uploader -> uploader.upload(filename, snapshotFile));
+            }
+            if (baselineReset) {
+                sdpClaimSnapshotJdbcRepository.replaceAllSnapshots(changed);
+            } else if (!changed.isEmpty()) {
                 sdpClaimSnapshotJdbcRepository.upsertSnapshots(changed);
             }
             log.info("SDP claim snapshot export complete: {} record(s) -> {}", changed.size(), filename);
@@ -117,7 +124,8 @@ public class ExportService {
                                                            List<UUID> ids,
                                                            String extractDate,
                                                            String publishedDate,
-                                                           LocalDateTime now) {
+                                                           LocalDateTime now,
+                                                           boolean baselineReset) {
         try (OutputStream out = Files.newOutputStream(snapshotFile);
              JsonGenerator generator = objectMapper.getFactory().createGenerator(out)) {
             claimSnapshotFileWriter.writeStartArray(generator);
@@ -144,7 +152,8 @@ public class ExportService {
                         publishedDate,
                         now,
                         generator,
-                        changed
+                        changed,
+                        baselineReset
                     );
                 }
                 log.info(
@@ -169,10 +178,13 @@ public class ExportService {
                                 String publishedDate,
                                 LocalDateTime now,
                                 JsonGenerator generator,
-                                List<SdpClaimSnapshotEntity> changed) throws IOException {
+                                List<SdpClaimSnapshotEntity> changed,
+                                boolean baselineReset) throws IOException {
         ClaimSnapshotRecord snapshotRecord = mapClaim(header, parties, payments, grounds, responses,
             extractDate, publishedDate);
-        int version = header.snapshotVersion() == null ? 1 : header.snapshotVersion() + 1;
+        // Full baseline ignores existing bookmark versions and always emits 1.
+        int version = baselineReset ? 1
+            : header.snapshotVersion() == null ? 1 : header.snapshotVersion() + 1;
         changed.add(SdpClaimSnapshotEntity.builder()
             .claimId(header.claimId())
             .snapshotVersion(version)

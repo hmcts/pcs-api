@@ -92,6 +92,12 @@ public class SdpClaimSnapshotJdbcRepository {
         ORDER BY c.id
         """;
 
+    private static final String ALL_CLAIM_IDS_SQL = """
+        SELECT c.id AS claim_id
+        FROM claim c
+        ORDER BY c.id
+        """;
+
     // Clear bookmarks so the next export treats every claim as new (snapshot_version 1).
     private static final String DELETE_ALL_SNAPSHOTS_SQL = """
         DELETE FROM sdp_claim_snapshot
@@ -172,8 +178,25 @@ public class SdpClaimSnapshotJdbcRepository {
         );
     }
 
+    public List<UUID> findAllClaimIds() {
+        return jdbcTemplate.query(
+            ALL_CLAIM_IDS_SQL,
+            new MapSqlParameterSource(),
+            (rs, rowNum) -> rs.getObject(CLAIM_ID, UUID.class)
+        );
+    }
+
     public int deleteAllSnapshots() {
         return jdbcTemplate.update(DELETE_ALL_SNAPSHOTS_SQL, new MapSqlParameterSource());
+    }
+
+    /**
+     * After a successful full upload: drop every bookmark, then insert the exported set.
+     */
+    @Transactional
+    public void replaceAllSnapshots(List<SdpClaimSnapshotEntity> snapshots) {
+        deleteAllSnapshots();
+        upsertSnapshots(snapshots);
     }
 
     public List<SdpClaimSnapshotHeader> findHeadersByClaimId(Collection<UUID> ids) {

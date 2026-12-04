@@ -174,31 +174,42 @@ class ExportServiceTest {
     }
 
     @Test
-    void shouldDeleteBookmarksThenExportAllClaimsWithFullFilename() {
-        stubDefaultClaim();
-        when(sdpClaimSnapshotJdbcRepository.deleteAllSnapshots()).thenReturn(2);
+    void shouldExportAllClaimsAsVersionOneThenReplaceBookmarksAfterUpload() {
+        // Existing bookmark version must be ignored for the full baseline
+        stubClaimsForExport(
+            List.of(header(CLAIM_ID, 7)),
+            List.of(new SdpClaimSnapshotParty(CLAIM_ID, PARTY_ID, PartyRole.DEFENDANT.name(), false)),
+            List.of(),
+            List.of(),
+            List.of()
+        );
 
         ExportResult result = exportService.exportAllClaims();
 
         assertThat(result.filename()).isEqualTo("claim_snapshot_full_2026-03-08.json");
         assertThat(result.recordCount()).isEqualTo(1);
         assertThat(uploadedJson()).contains("\"snapshot_version\":1");
-        verify(sdpClaimSnapshotJdbcRepository).deleteAllSnapshots();
-        verify(sdpClaimSnapshotJdbcRepository).findIdsForExport();
+        verify(sdpClaimSnapshotJdbcRepository).findAllClaimIds();
+        verify(sdpClaimSnapshotJdbcRepository, never()).findIdsForExport();
+        verify(sdpClaimSnapshotJdbcRepository, never()).deleteAllSnapshots();
         verify(blobUploader).upload(eq("claim_snapshot_full_2026-03-08.json"), any(Path.class));
-        verify(sdpClaimSnapshotJdbcRepository).upsertSnapshots(anyList());
+        verify(sdpClaimSnapshotJdbcRepository).replaceAllSnapshots(savedCaptor.capture());
+        assertThat(savedCaptor.getValue()).singleElement().satisfies(saved -> {
+            assertThat(saved.getClaimId()).isEqualTo(CLAIM_ID);
+            assertThat(saved.getSnapshotVersion()).isEqualTo(1);
+        });
     }
 
     @Test
-    void shouldNotUpsertWhenFullExportUploadFails() {
+    void shouldNotReplaceBookmarksWhenFullExportUploadFails() {
         stubDefaultClaim();
-        when(sdpClaimSnapshotJdbcRepository.deleteAllSnapshots()).thenReturn(1);
         doThrow(new IllegalStateException("upload failed"))
             .when(blobUploader).upload(any(), any(Path.class));
 
         assertThatThrownBy(() -> exportService.exportAllClaims())
             .isInstanceOf(IllegalStateException.class);
-        verify(sdpClaimSnapshotJdbcRepository).deleteAllSnapshots();
+        verify(sdpClaimSnapshotJdbcRepository, never()).deleteAllSnapshots();
+        verify(sdpClaimSnapshotJdbcRepository, never()).replaceAllSnapshots(anyList());
         verify(sdpClaimSnapshotJdbcRepository, never()).upsertSnapshots(anyList());
     }
 
@@ -508,7 +519,8 @@ class ExportServiceTest {
                                      List<SdpClaimSnapshotGround> grounds,
                                      List<SdpClaimSnapshotResponse> responses) {
         List<UUID> ids = headers.stream().map(SdpClaimSnapshotHeader::claimId).toList();
-        when(sdpClaimSnapshotJdbcRepository.findIdsForExport()).thenReturn(ids);
+        lenient().when(sdpClaimSnapshotJdbcRepository.findIdsForExport()).thenReturn(ids);
+        lenient().when(sdpClaimSnapshotJdbcRepository.findAllClaimIds()).thenReturn(ids);
         if (!ids.isEmpty()) {
             when(sdpClaimSnapshotJdbcRepository.findHeadersByClaimId(any())).thenReturn(headers);
             when(sdpClaimSnapshotJdbcRepository.findPartiesByClaimId(any())).thenReturn(parties);
