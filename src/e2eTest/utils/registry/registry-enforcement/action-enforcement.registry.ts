@@ -3,6 +3,7 @@ import { ClickTabAction } from '@utils/actions/element-actions/clickTab.action';
 import { InputTextAction } from '@utils/actions/element-actions/inputText.action';
 import { CheckAction } from '@utils/actions/element-actions/check.action';
 import { SelectAction } from '@utils/actions/element-actions/select.action';
+import { SelectEventAndGoAction } from '@utils/actions/custom-actions/selectEventAndGo.action';
 import { NavigateToUrlAction } from '@utils/actions/custom-actions/navigateToUrl.action';
 import { ClickButtonAction } from '@utils/actions/element-actions/clickButton.action';
 import { ClickRadioButtonAction } from '@utils/actions/element-actions/clickRadioButton.action';
@@ -25,6 +26,7 @@ export class ActionEnforcementRegistry {
     ['inputText', new InputTextAction()],
     ['check', new CheckAction()],
     ['select', new SelectAction()],
+    ['selectEventAndGo', new SelectEventAndGoAction()],
     ['login', new LoginAction()],
     ['navigateToUrl', new NavigateToUrlAction()],
     ['clickRadioButton', new ClickRadioButtonAction()],
@@ -56,7 +58,6 @@ export class ActionEnforcementRegistry {
     ['createCaseAPI', new CreateCaseAPIAction()],
     ['submitCaseAPI', new CreateCaseAPIAction()],
     ['deleteCaseRole', new CreateCaseAPIAction()],
-    ['updatePaymentAPI', new CreateCaseAPIAction()],
     ['enforceCaseAPI', new CreateCaseAPIAction()],
     ['provideMoneyOwed', new EnforcementAction()],
     ['provideLegalCosts', new EnforcementAction()],
@@ -94,15 +95,18 @@ export class ActionEnforcementRegistry {
     ['errorValidationPeopleWhoWillBeEvictedPage', new ErrorValidationAction()],
     ['uploadFile', new UploadFileAction()],
     ['validatePrePopulatedData', new EnforcementAction()],
-    ['isDefendantInBreathingSpace', new EnforcementAction()],
-    ['missedPayments', new EnforcementAction()],
     ['updatePaymentAPI', new CreateCaseAPIAction()],
+    ['isDefendantInBreathingSpace', new EnforcementAction()],
+    ['isDefendantInBreathingSpace', new EnforcementAction()],
+    ['continueFromCYAPage', new EnforcementAction()],
+    ['selectPayClaimFee', new EnforcementAction()],
     ['resumeDraftApplication', new EnforcementAction()],
     ['getCaseAPI', new CreateCaseAPIAction()],
     ['errorValidationIsDefendantInBreathingSpacePage', new ErrorValidationAction()],
     ['errorValidationMissedPaymentsPage', new ErrorValidationAction()],
     ['cannotApplyForWarrantInfo', new EnforcementAction()],
     ['errorValidationCannotApplyForWarrantPage', new ErrorValidationAction()],
+    ['missedPayments', new EnforcementAction()],
     ['payEnforcementFee', new EnforcementAction()],
     ['selectPaymentTypePBA', new EnforcementAction()],
     ['verifyFeeStatusInServiceTab', new EnforcementAction()],
