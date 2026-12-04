@@ -14,6 +14,8 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.accesscode.AccessCodeLetterLanguage;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -32,6 +34,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partie
  * uploaded with the claim, then the access-code letter, and is posted with the HLPAS legal advice leaflet.
  * Only documents not covered by a {@code PACK_SENT}
  * success row are included, so a failed access-code letter self-heals without re-sending the claim form.
+ * When bulk print 2 is on, English defendants also receive the application uploads, after the claim
+ * form, on that same send.
  */
 @Service
 @Slf4j
@@ -47,13 +51,16 @@ public class ClaimPackSelector {
     private final ClaimActivityLogRepository claimActivityLogRepository;
     private final SentPackDocuments sentPackDocuments;
     private final PackSkipRules packSkipRules;
+    private final FeatureToggleService featureToggleService;
 
     public ClaimPackSelector(ClaimActivityLogRepository claimActivityLogRepository,
                              SentPackDocuments sentPackDocuments,
-                             PackSkipRules packSkipRules) {
+                             PackSkipRules packSkipRules,
+                             FeatureToggleService featureToggleService) {
         this.claimActivityLogRepository = claimActivityLogRepository;
         this.sentPackDocuments = sentPackDocuments;
         this.packSkipRules = packSkipRules;
+        this.featureToggleService = featureToggleService;
     }
 
     public List<ClaimPackCandidate> findClaimPackCandidates(PcsCaseEntity pcsCase) {
@@ -97,7 +104,7 @@ public class ClaimPackSelector {
                                         DefendantPack pack, Set<String> sent) {
         boolean wales = pcsCase.getLegislativeCountry() == LegislativeCountry.WALES;
         for (PartyEntity defendant : partiesByRole(claim, PartyRole.DEFENDANT)) {
-            ClaimPackCandidate candidate = defendantCandidate(pcsCase, defendant, pack, sent, wales);
+            ClaimPackCandidate candidate = defendantCandidate(pcsCase, claim, defendant, pack, sent, wales);
             if (candidate != null) {
                 candidates.add(candidate);
             }
@@ -116,7 +123,7 @@ public class ClaimPackSelector {
         }
     }
 
-    private ClaimPackCandidate defendantCandidate(PcsCaseEntity pcsCase, PartyEntity defendant,
+    private ClaimPackCandidate defendantCandidate(PcsCaseEntity pcsCase, ClaimEntity claim, PartyEntity defendant,
                                                   DefendantPack pack, Set<String> sent, boolean wales) {
         DocumentEntity accessCode = accessCodeDocument(pcsCase, defendant, false);
         if (accessCode == null) {
@@ -139,6 +146,9 @@ public class ClaimPackSelector {
         }
         if (!pack.citizenClaim()) {
             ordered.add(pack.claimForm());
+            if (!sent.contains(key(defendant, pack.claimForm()))) {
+                addUnsentEvidence(ordered, pcsCase, claim, defendant, sent);
+            }
         }
         List<DocumentEntity> unsent = ordered.stream()
             .filter(document -> !sent.contains(key(defendant, document)))
@@ -179,6 +189,20 @@ public class ClaimPackSelector {
     }
 
     private record DefendantPack(DocumentEntity claimForm, List<DocumentEntity> uploads, boolean citizenClaim) {
+    }
+
+    private void addUnsentEvidence(List<DocumentEntity> unsent, PcsCaseEntity pcsCase, ClaimEntity claim,
+                                   PartyEntity defendant, Set<String> sent) {
+        if (!featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)
+            || pcsCase.getLegislativeCountry() != LegislativeCountry.ENGLAND) {
+            return;
+        }
+        claim.getClaimDocuments().stream()
+            .map(ClaimDocumentEntity::getDocument)
+            .sorted(Comparator.comparing(DocumentEntity::getSubmittedDate,
+                Comparator.nullsLast(Comparator.naturalOrder())))
+            .filter(evidence -> !sent.contains(key(defendant, evidence)))
+            .forEach(unsent::add);
     }
 
     private DocumentEntity accessCodeDocument(PcsCaseEntity pcsCase, PartyEntity defendant, boolean welsh) {
