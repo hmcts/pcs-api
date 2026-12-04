@@ -34,7 +34,7 @@ class DraftResponseDeletionServiceTest {
     }
 
     @Test
-    void shouldDeleteRespondPossessionClaimDraftsOlderThanDiscardDays() {
+    void shouldDeleteRespondPossessionClaimDraftsNotUpdatedWithinDiscardDays() {
         // Given
         long discardDays = 30L;
         Instant beforeInvocation = Instant.now();
@@ -45,8 +45,8 @@ class DraftResponseDeletionServiceTest {
         // Then
         Instant afterInvocation = Instant.now();
         ArgumentCaptor<Instant> cutoffCaptor = ArgumentCaptor.forClass(Instant.class);
-        verify(draftCaseDataRepository).deleteByEventIdAndCutoff(eq(EventId.respondPossessionClaim),
-                                                                 cutoffCaptor.capture()
+        verify(draftCaseDataRepository).deleteByEventIdAndLastModifiedBefore(eq(EventId.respondPossessionClaim),
+                                                                             cutoffCaptor.capture()
         );
 
         Instant cutoff = cutoffCaptor.getValue();
@@ -66,7 +66,7 @@ class DraftResponseDeletionServiceTest {
         // Then
         Instant afterInvocation = Instant.now();
         ArgumentCaptor<Instant> cutoffCaptor = ArgumentCaptor.forClass(Instant.class);
-        verify(draftCaseDataRepository).deleteByEventIdAndCutoff(eq(EventId.respondPossessionClaim),
+        verify(draftCaseDataRepository).deleteByEventIdAndLastModifiedBefore(eq(EventId.respondPossessionClaim),
             cutoffCaptor.capture()
         );
 
