@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.event.enforcetheorder;
 import com.github.kagkarlsson.scheduler.SchedulerClient;
 import com.github.kagkarlsson.scheduler.task.SchedulableInstance;
 import com.github.kagkarlsson.scheduler.task.TaskInstance;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -29,6 +30,7 @@ import uk.gov.hmcts.reform.pcs.feesandpay.model.FeesAndPayTaskData;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeService;
 
 import java.util.UUID;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,11 +38,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType.ENFORCEMENT;
 
 @ExtendWith(MockitoExtension.class)
 class EnforcementSubmitEventTest {
+
+    private static final String REFUSAL_EXPECTED_STRING = "This action is not available";
 
     @Mock
     private EnforcementOrderService enforcementOrderService;
@@ -56,6 +61,8 @@ class EnforcementSubmitEventTest {
     private PartyService partyService;
     @Mock
     private SchedulerClient schedulerClient;
+    @Mock
+    private EnforcementFlagGuard enforcementFlagGuard;
     @Captor
     private ArgumentCaptor<SchedulableInstance<FeesAndPayTaskData>> schedulableInstanceCaptor;
 
@@ -124,6 +131,40 @@ class EnforcementSubmitEventTest {
         assertThatThrownBy(() -> event.submit(payload))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessage("Unimplemented enforcement type: " + enforcementType);
+    }
+
+    @Test
+    void givenEnforcementFlagOff_whenSubmit_thenReturnRefusalError() {
+
+        when(enforcementFlagGuard.isOff()).thenReturn(true);
+        when(enforcementFlagGuard.refused()).thenCallRealMethod();
+        List<String> expectedErrors = List.of(REFUSAL_EXPECTED_STRING);
+
+        SubmitResponse<State> actualResponse = event.submit(payload);
+
+        assertThat(actualResponse.getErrors()).isEqualTo(expectedErrors);
+    }
+
+    @Test
+    void givenEnforcementFlagOff_whenSubmit_thenDoNotCallEnforcementOrderService() {
+
+        when(enforcementFlagGuard.isOff()).thenReturn(true);
+        when(enforcementFlagGuard.refused()).thenCallRealMethod();
+
+
+        event.submit(payload);
+
+        verifyNoInteractions(enforcementOrderService);
+    }
+
+    @Test
+    void givenEnforcementFlagOff_whenSubmit_thenLeaveStateUnchanged() {
+        when(enforcementFlagGuard.isOff()).thenReturn(true);
+        when(enforcementFlagGuard.refused()).thenCallRealMethod();
+
+        SubmitResponse<State> actualResponse = event.submit(payload);
+
+        assertThat(actualResponse.getState()).isNull();
     }
 
 }
