@@ -98,7 +98,7 @@ class GenAppPackSelectorTest {
     }
 
     @Test
-    @DisplayName("Defendant self-serve with-notice GAs produce one candidate per postal party, including the applicant")
+    @DisplayName("Defendant self-serve with-notice GAs produce one candidate per postal party, excluding the applicant")
     void shouldProduceOneCandidatePerPartyForDefendantSelfServeWithNoticeApplications() {
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
 
@@ -106,11 +106,9 @@ class GenAppPackSelectorTest {
             List.of(defendantSelfServeWithNoticeGa(withNoticePdf, defendant)), claimant, defendant, coDefendant));
 
         assertThat(result).extracting(candidate -> candidate.recipient().getId())
-            .containsExactly(claimant.getId(), defendant.getId(), coDefendant.getId());
+            .containsExactly(claimant.getId(), coDefendant.getId());
         assertThat(candidateFor(result, claimant).role()).isEqualTo(PartyRole.CLAIMANT);
         assertThat(candidateFor(result, claimant).documents()).containsExactly(withNoticePdf);
-        assertThat(candidateFor(result, defendant).role()).isEqualTo(PartyRole.DEFENDANT);
-        assertThat(candidateFor(result, defendant).documents()).containsExactly(withNoticePdf);
         assertThat(candidateFor(result, coDefendant).role()).isEqualTo(PartyRole.DEFENDANT);
         assertThat(candidateFor(result, coDefendant).documents()).containsExactly(withNoticePdf);
     }
@@ -172,7 +170,7 @@ class GenAppPackSelectorTest {
         GenAppEntity genApp = defendantSelfServeWithNoticeGa(withNoticePdf, defendant);
         genApp.setDocuments(List.of(upload(Instant.parse("2026-10-01T10:00:00Z"))));
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(
-            List.of(sent(claimant, withNoticePdf), sent(defendant, withNoticePdf), sent(coDefendant, withNoticePdf)));
+            List.of(sent(claimant, withNoticePdf), sent(coDefendant, withNoticePdf)));
 
         assertThat(underTest.findGenAppPackCandidates(
             caseWith(List.of(genApp), claimant, defendant, coDefendant))).isEmpty();
@@ -188,29 +186,12 @@ class GenAppPackSelectorTest {
             List.of(defendantSelfServeWithNoticeGa(withNoticePdf, defendant)), claimant, defendant, coDefendant));
 
         assertThat(result).extracting(candidate -> candidate.recipient().getId())
-            .containsExactly(claimant.getId(), defendant.getId());
+            .containsExactly(claimant.getId());
     }
 
     @Test
-    @DisplayName("Sends an unrepresented applicant a copy of their own application")
-    void shouldSendTheUnrepresentedApplicantTheirOwnApplication() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
-        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
-
-        List<GenAppPackCandidate> result = underTest.findGenAppPackCandidates(caseWith(
-            List.of(defendantSelfServeWithNoticeGa(withNoticePdf, defendant)), claimant, defendant));
-
-        assertThat(result).singleElement().satisfies(candidate -> {
-            assertThat(candidate.recipient().getId()).isEqualTo(defendant.getId());
-            assertThat(candidate.documents()).containsExactly(withNoticePdf);
-        });
-    }
-
-    @Test
-    @DisplayName("Excludes the applicant when they have a legal rep")
-    void shouldExcludeARepresentedApplicant() {
-        defendant.setClaimPartyOrganisationList(List.of(
-            ClaimPartyOrganisationEntity.builder().active(YesOrNo.YES).build()));
+    @DisplayName("Excludes the applicant (the defendant whose LR made the application) from the postal parties")
+    void shouldExcludeTheApplicant() {
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
 
         List<GenAppPackCandidate> result = underTest.findGenAppPackCandidates(caseWith(
@@ -218,26 +199,6 @@ class GenAppPackSelectorTest {
 
         assertThat(result).extracting(candidate -> candidate.recipient().getId())
             .containsExactly(claimant.getId(), coDefendant.getId());
-    }
-
-    @Test
-    @DisplayName("Sends each defendant's application to both defendants")
-    void shouldSendEachDefendantsApplicationToBothDefendants() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
-        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
-        GenAppEntity byDefendant = defendantSelfServeWithNoticeGa(withNoticePdf, defendant);
-        byDefendant.setRank(1);
-        GenAppEntity byCoDefendant = defendantSelfServeWithNoticeGa(secondGaPdf, coDefendant);
-        byCoDefendant.setRank(2);
-
-        List<GenAppPackCandidate> result = underTest.findGenAppPackCandidates(caseWith(
-            List.of(byDefendant, byCoDefendant), claimant, defendant, coDefendant));
-
-        assertThat(result).hasSize(4);
-        assertThat(candidatesFor(result, defendant)).extracting(GenAppPackCandidate::documents)
-            .containsExactly(List.of(withNoticePdf), List.of(secondGaPdf));
-        assertThat(candidatesFor(result, coDefendant)).extracting(GenAppPackCandidate::documents)
-            .containsExactly(List.of(withNoticePdf), List.of(secondGaPdf));
     }
 
     @Test
@@ -251,7 +212,7 @@ class GenAppPackSelectorTest {
             List.of(defendantSelfServeWithNoticeGa(withNoticePdf, defendant)), claimant, defendant, coDefendant));
 
         assertThat(result).extracting(candidate -> candidate.recipient().getId())
-            .containsExactly(claimant.getId(), defendant.getId());
+            .containsExactly(claimant.getId());
     }
 
     @Test
@@ -265,7 +226,7 @@ class GenAppPackSelectorTest {
             List.of(defendantSelfServeWithNoticeGa(withNoticePdf, defendant)), claimant, defendant, coDefendant));
 
         assertThat(result).extracting(candidate -> candidate.recipient().getId())
-            .containsExactly(claimant.getId(), defendant.getId(), coDefendant.getId());
+            .containsExactly(claimant.getId(), coDefendant.getId());
     }
 
     @Test
@@ -292,7 +253,7 @@ class GenAppPackSelectorTest {
             List.of(defendantSelfServeWithNoticeGa(withNoticePdf, defendant)), claimant, defendant, coDefendant));
 
         assertThat(result).extracting(candidate -> candidate.recipient().getId())
-            .containsExactly(claimant.getId(), defendant.getId(), coDefendant.getId());
+            .containsExactly(claimant.getId(), coDefendant.getId());
     }
 
     @Test
@@ -329,7 +290,7 @@ class GenAppPackSelectorTest {
             List.of(defendantSelfServeWithNoticeGa(withNoticePdf, defendant)), claimant, defendant, coDefendant));
 
         assertThat(result).extracting(candidate -> candidate.recipient().getId())
-            .containsExactly(defendant.getId(), coDefendant.getId());
+            .containsExactly(coDefendant.getId());
     }
 
     @Test
@@ -360,8 +321,6 @@ class GenAppPackSelectorTest {
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
 
         GenAppEntity lrGa = defendantLrWithNoticeGa(withNoticePdf, defendant);
-        defendant.setClaimPartyOrganisationList(List.of(
-            ClaimPartyOrganisationEntity.builder().active(YesOrNo.YES).build()));
 
         List<GenAppPackCandidate> result = underTest.findGenAppPackCandidates(caseWith(
             List.of(lrGa), claimant, defendant, coDefendant));
@@ -407,10 +366,8 @@ class GenAppPackSelectorTest {
         List<GenAppPackCandidate> result = underTest.findGenAppPackCandidates(caseWith(
             List.of(first, second), claimant, defendant, coDefendant));
 
-        assertThat(result).hasSize(6);
+        assertThat(result).hasSize(4);
         assertThat(candidatesFor(result, claimant)).extracting(GenAppPackCandidate::documents)
-            .containsExactly(List.of(withNoticePdf), List.of(secondGaPdf));
-        assertThat(candidatesFor(result, defendant)).extracting(GenAppPackCandidate::documents)
             .containsExactly(List.of(withNoticePdf), List.of(secondGaPdf));
         assertThat(candidatesFor(result, coDefendant)).extracting(GenAppPackCandidate::documents)
             .containsExactly(List.of(withNoticePdf), List.of(secondGaPdf));
@@ -524,9 +481,9 @@ class GenAppPackSelectorTest {
         List<GenAppPackCandidate> result = underTest.findGenAppPackCandidates(caseWith(
             List.of(welshGa, englishGa), claimant, defendant, coDefendant));
 
-        assertThat(result).hasSize(3);
+        assertThat(result).hasSize(2);
         assertThat(result).extracting(GenAppPackCandidate::documents)
-            .containsExactly(List.of(secondGaPdf), List.of(secondGaPdf), List.of(secondGaPdf));
+            .containsExactly(List.of(secondGaPdf), List.of(secondGaPdf));
     }
 
     @Test
@@ -561,9 +518,8 @@ class GenAppPackSelectorTest {
 
         List<GenAppPackCandidate> result = underTest.findGenAppPackCandidates(pcsCase);
 
-        assertThat(result).extracting(candidate -> candidate.recipient().getId())
-            .containsExactly(defendant.getId(), coDefendant.getId());
-        assertThat(result).allSatisfy(candidate -> {
+        assertThat(result).singleElement().satisfies(candidate -> {
+            assertThat(candidate.recipient().getId()).isEqualTo(coDefendant.getId());
             assertThat(candidate.role()).isEqualTo(PartyRole.DEFENDANT);
             assertThat(candidate.documents()).containsExactly(withNoticePdf);
         });
@@ -610,10 +566,11 @@ class GenAppPackSelectorTest {
 
         List<GenAppPackCandidate> result = underTest.findGenAppPackCandidates(pcsCase);
 
-        // Both defendants, the applicant included, receive it regardless of the release 1.4 claimant rule.
+        // The applicant defendant who made the GA is served digitally and is never a pack recipient; a
+        // non-applicant defendant (coDefendant) still receives it regardless of the release 1.4 claimant rule.
         assertThat(result).extracting(GenAppPackCandidate::recipient)
             .containsExactlyElementsOf(release14Enabled
-                   ? List.of(defendant, coDefendant) : List.of(claimant, defendant, coDefendant));
+                   ? List.of(coDefendant) : List.of(claimant, coDefendant));
         assertThat(candidateFor(result, coDefendant).role()).isEqualTo(PartyRole.DEFENDANT);
         assertThat(candidateFor(result, coDefendant).documents()).containsExactly(withNoticePdf);
     }
