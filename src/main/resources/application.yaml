@@ -184,8 +184,8 @@ notify:
     notice-of-hearing: ${NOTIFY_TEMPLATE_NOTICE_OF_HEARING:f2025c6f-0287-4d9d-a447-d7815d33f608}
     hearing-change-notice: ${NOTIFY_TEMPLATE_HEARING_CHANGE_NOTICE:f6d18c5a-4a6c-4ecf-aef7-3a298773db0c}
     order-issued: ${NOTIFY_TEMPLATE_ORDER_ISSUED:3b781b38-23ad-44b9-9c24-d865ac199fa2}
-    # TODO HDPI-2544: default to the Notify template IDs once the templates are created
-    enforcement-draft-reminder-warrant: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WARRANT:}
+    # TODO HDPI-2544: default the remaining reminder templates to their Notify IDs once they are created
+    enforcement-draft-reminder-warrant: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WARRANT:3eef1fa5-beae-466b-a348-d9fe430d1f78}
     enforcement-draft-reminder-warrant-welsh: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WARRANT_WELSH:}
     enforcement-draft-reminder-writ: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WRIT:}
     enforcement-draft-reminder-writ-welsh: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WRIT_WELSH:}
@@ -208,6 +208,7 @@ notify:
     notice-of-change-no-longer-representing: dd033fbc-e0a2-4d13-b591-33d71c66c868
     notice-of-change-other-party-represented: 726a86a9-8f1d-4ca0-aaf9-846fd4d10342
     order-issued: 3b781b38-23ad-44b9-9c24-d865ac199fa2
+    enforcement-draft-reminder-warrant: 3eef1fa5-beae-466b-a348-d9fe430d1f78
 
 testing-support:
   enabled: ${ENABLE_TESTING_SUPPORT:false}
