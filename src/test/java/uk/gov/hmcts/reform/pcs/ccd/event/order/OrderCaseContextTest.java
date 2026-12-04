@@ -10,7 +10,9 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.CaseBundleRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.SubmittedDraftOrderRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.WelshLanguageUnit;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseBundlesView;
@@ -53,7 +55,9 @@ class OrderCaseContextTest {
     @BeforeEach
     void setUp() {
         underTest = new OrderCaseContext(addressMapper, partyService, caseNameFormatter, orderTasks,
-                                         bundles, bundleView, locationReferenceService, submittedDraftOrders);
+                                         bundles, bundleView, locationReferenceService, submittedDraftOrders,
+                                         new WelshLanguageUnit(new CaseFlagService(null, null, null, null, null),
+                                             null, null));
     }
 
     @Test

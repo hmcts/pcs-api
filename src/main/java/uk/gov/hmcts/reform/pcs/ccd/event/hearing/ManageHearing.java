@@ -27,6 +27,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeScheduler;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingReadiness;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingService;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingService.HearingUpdate;
+import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.WelshLanguageUnit;
 import uk.gov.hmcts.reform.pcs.exception.CaseDataValidationException;
 import uk.gov.hmcts.reform.pcs.exception.HearingNotFoundException;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
@@ -56,6 +57,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
     private final HearingNoticeScheduler hearingNoticeScheduler;
     private final HearingReadiness hearingReadiness;
     private final FeatureToggleService featureToggleService;
+    private final WelshLanguageUnit welshLanguageUnit;
 
     public ManageHearing(ManageHearingConfigurer manageHearingConfigurer,
                          HearingService hearingService,
@@ -64,7 +66,8 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
                          ConfirmationBodyRenderer confirmationBodyRenderer,
                          HearingNoticeScheduler hearingNoticeScheduler,
                          HearingReadiness hearingReadiness,
-                         FeatureToggleService featureToggleService) {
+                         FeatureToggleService featureToggleService,
+                         WelshLanguageUnit welshLanguageUnit) {
 
         this.manageHearingConfigurer = manageHearingConfigurer;
         this.hearingService = hearingService;
@@ -74,6 +77,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
         this.hearingNoticeScheduler = hearingNoticeScheduler;
         this.hearingReadiness = hearingReadiness;
         this.featureToggleService = featureToggleService;
+        this.welshLanguageUnit = welshLanguageUnit;
     }
 
     @Override
@@ -170,6 +174,7 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
                     hearingNoticeScheduler.scheduleHearingNoticeGeneration(caseReference, addedHearing,
                         changeNoticesEnabled);
                     nextState = hearingReadiness.afterAdding(caseReference, currentState, addedHearing).orElse(null);
+                    welshLanguageUnit.referHearingNotice(addedHearing.getPcsCase(), addedHearing, null, "listed");
                     confirmationBody = confirmationBodyRenderer
                         .renderHearingAddedConfirmationBody(caseData, caseReference);
                     break;
@@ -190,6 +195,8 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
                         hearingNoticeScheduler.scheduleHearingNoticeGeneration(caseReference, update.hearing(),
                             changeNoticesEnabled);
                     }
+                    welshLanguageUnit.referHearingNotice(update.hearing().getPcsCase(), update.hearing(),
+                        update.previousNoticeNumber(), "changed");
                     confirmationBody = confirmationBodyRenderer
                         .renderHearingEditedConfirmationBody(caseData, caseReference);
                     break;
@@ -197,6 +204,8 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
                 case CANCEL: {
                     // Parties are not sent a notice when a hearing is cancelled: the judge's order gives the reason.
                     HearingEntity cancelledHearing = hearingService.cancelHearing(caseReference, caseData);
+                    // Its notice no longer goes out, so the Welsh Language Unit need not translate it.
+                    welshLanguageUnit.hearingCancelled(cancelledHearing);
                     nextState = hearingReadiness.afterCancelling(caseReference, currentState, cancelledHearing)
                         .orElse(null);
                     confirmationBody = confirmationBodyRenderer
@@ -214,5 +223,6 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
             .eventMetadata(amendment)
             .build();
     }
+
 
 }

@@ -38,4 +38,10 @@ public class CamundaRequestTaskData {
     /** The message the task is about, which the configuration DMN gives the task, so its event acts on that one. */
     private final String messageId;
 
+    /**
+     * A process category of its own, such as the document the task is about, so the task can be cancelled alone; null
+     * if it has none.
+     */
+    private final String processCategory;
+
 }

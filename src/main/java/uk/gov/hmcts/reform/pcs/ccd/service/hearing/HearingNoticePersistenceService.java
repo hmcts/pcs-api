@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WelshTranslation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
@@ -21,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
+import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.WelshLanguageUnit;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentNameService;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.DefenceCorrespondenceAddressResolver;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.RecipientAddressResolver;
@@ -71,6 +73,7 @@ public class HearingNoticePersistenceService {
     private final DefenceCorrespondenceAddressResolver defenceCorrespondenceAddressResolver;
     private final AddressMapper addressMapper;
     private final NotificationService notificationService;
+    private final WelshLanguageUnit welshLanguageUnit;
     private final String portalUrl;
 
     public HearingNoticePersistenceService(HearingRepository hearingRepository,
@@ -83,6 +86,7 @@ public class HearingNoticePersistenceService {
                                            DefenceCorrespondenceAddressResolver defenceCorrespondenceAddressResolver,
                                            AddressMapper addressMapper,
                                            NotificationService notificationService,
+                                           WelshLanguageUnit welshLanguageUnit,
                                            @Value("${frontend.url}") String portalUrl) {
         this.hearingRepository = hearingRepository;
         this.locationReferenceService = locationReferenceService;
@@ -94,6 +98,7 @@ public class HearingNoticePersistenceService {
         this.defenceCorrespondenceAddressResolver = defenceCorrespondenceAddressResolver;
         this.addressMapper = addressMapper;
         this.notificationService = notificationService;
+        this.welshLanguageUnit = welshLanguageUnit;
         this.portalUrl = portalUrl;
     }
 
@@ -169,21 +174,37 @@ public class HearingNoticePersistenceService {
             .filter(recipient -> !alreadyIssued(task, hearing, recipient))
             .toList();
 
+        // On a case needing Welsh every copy is held for the Welsh Language Unit, so all parties get it at once.
+        boolean holdForWelsh = welshLanguageUnit.needsWelsh(pcsCase);
         for (PartyEntity recipient : recipients) {
             DocumentEntity notice = documentImportService.addDocumentToCase(
                 pcsCase, documentUrlsByPartyId.get(recipient.getId()), CaseFileCategory.ORDERS_AND_NOTICE_OF_HEARINGS);
             notice.setType(documentType(task));
             notice.setParty(recipient);
             hearing.addNoticeDocument(notice);
-            claimActivityLogService.logGenerationSuccess(pcsCase, recipient);
-            PartyRole role = claimants.contains(recipient) ? PartyRole.CLAIMANT : PartyRole.DEFENDANT;
-            if (task.isChangeNotice()) {
-                notificationService.sendHearingChangeNoticeEmail(pcsCase, recipient, role);
+            if (holdForWelsh) {
+                notice.setWelshTranslation(WelshTranslation.AWAITING);
             } else {
-                notificationService.sendHearingNoticeEmail(pcsCase, recipient, role);
+                send(pcsCase, notice);
             }
         }
         return recipients.stream().map(PartyEntity::getId).collect(Collectors.toSet());
+    }
+
+    /**
+     * Lets the bulk print sweep post a notice to its recipient, if they receive post, and emails them it is on their
+     * case: as it is attached, or once the Welsh Language Unit has translated it.
+     */
+    public void send(PcsCaseEntity pcsCase, DocumentEntity notice) {
+        PartyEntity recipient = notice.getParty();
+        claimActivityLogService.logGenerationSuccess(pcsCase, recipient);
+        PartyRole role = partiesByRole(pcsCase.getMainClaim(), PartyRole.CLAIMANT).contains(recipient)
+            ? PartyRole.CLAIMANT : PartyRole.DEFENDANT;
+        if (notice.getType() == DocumentType.HEARING_CHANGE_NOTICE) {
+            notificationService.sendHearingChangeNoticeEmail(pcsCase, recipient, role);
+        } else {
+            notificationService.sendHearingNoticeEmail(pcsCase, recipient, role);
+        }
     }
 
     public static DocumentType documentType(HearingNoticeTaskData task) {

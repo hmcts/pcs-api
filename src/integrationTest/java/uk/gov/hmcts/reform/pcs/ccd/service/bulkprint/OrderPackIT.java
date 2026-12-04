@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WelshTranslationUpload;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.Issue;
@@ -33,6 +34,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.model.OrderDocumentTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.order.OrderDocumentService;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.OrderEventIT;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityStatus;
@@ -172,6 +174,43 @@ class OrderPackIT extends OrderEventIT {
         attachDocument();
 
         assertThat(packRecipientResolver.resolveOrderRecipients(caseId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("does not post an order the Welsh Language Unit holds, even once the case no longer needs Welsh")
+    void doesNotPostAHeldOrder() {
+        cases.update(caseReference, pcsCase -> pcsCase.getMainClaim().setLanguageUsed(LanguageUsed.WELSH));
+        issue(true, List.of());
+        attachDocument();
+        cases.update(caseReference, pcsCase -> pcsCase.getMainClaim().setLanguageUsed(LanguageUsed.ENGLISH));
+
+        assertThat(packRecipientResolver.resolveOrderRecipients(caseId())).isEmpty();
+        assertThat(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
+            ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).doesNotContain(caseId());
+    }
+
+    @Test
+    @DisplayName("posts and emails an order with its Welsh version once the Welsh Language Unit uploads it")
+    void sendsAnOrderWithItsWelshVersionOnceReleased() {
+        givePartiesEmail();
+        cases.update(caseReference, pcsCase -> pcsCase.getMainClaim().setLanguageUsed(LanguageUsed.WELSH));
+        issue(true, List.of());
+        attachDocument();
+        var unit = events.registerActor("Welsh", "Translator", "caseworker-pcs");
+        DynamicStringList held = events.start(caseReference, "uploadWelshTranslation").as(unit)
+            .startExpectingSuccess().caseData().getWelshTranslationUpload().getOriginal();
+
+        events.event(caseReference, "uploadWelshTranslation", PCSCase.builder()
+            .welshTranslationUpload(WelshTranslationUpload.builder()
+                .original(DynamicStringList.builder().value(held.getListItems().getFirst())
+                    .listItems(held.getListItems()).build())
+                .translation(events.documents().store("Gorchymyn.pdf")).build()).build())
+            .as(unit).submitExpectingSuccess();
+
+        assertThat(orderEmails()).containsExactlyInAnyOrder("claimant@example.com", "jane@example.com");
+        assertThat(packRecipientResolver.resolveOrderRecipients(caseId())).isNotEmpty().allSatisfy(recipient ->
+            assertThat(recipient.documents()).extracting(document -> document.getFileName())
+                .containsExactly("Order.pdf", "Gorchymyn.pdf"));
     }
 
     @Test

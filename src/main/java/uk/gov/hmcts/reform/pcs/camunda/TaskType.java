@@ -122,6 +122,23 @@ public enum TaskType {
             taken.
             """
     ),
+    TRANSLATE_HEARING_NOTICE(
+        "TranslateHearingNotice",
+        "Translate hearing notice",
+        """
+            A hearing has been listed or changed on a case where a party needs communications in Welsh. Translate the
+            notice of hearing and arrange any Welsh language support. Only mark the task as complete once the
+            translation has been completed.
+            """
+    ),
+    TRANSLATE_ORDER(
+        "TranslateOrder",
+        "Translate order",
+        """
+            An order has been issued on a case where a party needs communications in Welsh. It has not been sent to
+            the parties. Translate the order. Only mark the task as complete once the translation has been completed.
+            """
+    ),
     CONFIRM_ORDER_REVIEW(
         "ConfirmOrderReview",
         "Confirm order review",

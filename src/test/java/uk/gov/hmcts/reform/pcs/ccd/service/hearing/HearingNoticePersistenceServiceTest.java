@@ -6,6 +6,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
+import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.WelshLanguageUnit;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -98,7 +100,7 @@ class HearingNoticePersistenceServiceTest {
         underTest = new HearingNoticePersistenceService(hearingRepository, locationReferenceService,
             documentImportService, documentNameService, claimActivityLogService, new CaseReferenceFormatter(),
             recipientAddressResolver, defenceCorrespondenceAddressResolver, addressMapper, notificationService,
-            PORTAL_URL);
+            new WelshLanguageUnit(new CaseFlagService(null, null, null, null, null), null, null), PORTAL_URL);
         ClaimEntity claim = ClaimEntity.builder().claimParties(List.of(
             ClaimPartyEntity.builder().party(claimant).role(PartyRole.CLAIMANT).rank(1).build(),
             ClaimPartyEntity.builder().party(defendant1).role(PartyRole.DEFENDANT).rank(1).build(),

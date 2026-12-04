@@ -3,7 +3,9 @@ package uk.gov.hmcts.reform.pcs.ccd.view;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WelshTranslation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderStepEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.OrderStepRepository;
@@ -56,6 +58,16 @@ public class OrdersView {
             <tr class="govuk-table__row">
             <td class="govuk-table__cell">%s</td>
             <td class="govuk-table__cell">%s</td>
-            </tr>""".formatted(order.getOrderType().getLabel(), STATES.get(order.getState()));
+            </tr>""".formatted(order.getOrderType().getLabel(), status(order));
+    }
+
+    /** An issued order the Welsh Language Unit holds says so, until the unit releases it. */
+    private static String status(OrderStepEntity order) {
+        DocumentEntity document = order.getOrder() == null ? null : order.getOrder().getDocument();
+        if (order.getState() == OrderState.ISSUED && document != null
+            && document.getWelshTranslation() == WelshTranslation.AWAITING) {
+            return "Issued, with the Welsh Language Unit";
+        }
+        return STATES.get(order.getState());
     }
 }

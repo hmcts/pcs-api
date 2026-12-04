@@ -146,6 +146,34 @@ public class CamundaService {
     }
 
     /**
+     * Creates a task in a process category of its own as well as its type's, so {@link #cancelTaskInCategory(long,
+     * TaskType, String)} can cancel it without its type's other tasks on the case.
+     */
+    public void createTaskInCategory(long caseId, TaskType taskType, String taskDescription, String processCategory) {
+        CamundaRequestTaskData taskData = CamundaRequestTaskData.builder()
+            .action(Action.CREATE)
+            .caseReference(caseId)
+            .taskType(taskType)
+            .taskDescription(taskDescription)
+            .idempotencyKey(UUID.randomUUID())
+            .taskDetails(Map.of())
+            .processCategory(processCategory)
+            .build();
+        scheduleCamundaRequest(taskData, Instant.now(utcClock));
+    }
+
+    /** Cancels the case's tasks of the type created in the process category, leaving its type's others alone. */
+    public void cancelTaskInCategory(long caseId, TaskType taskType, String processCategory) {
+        CamundaRequestTaskData taskData = CamundaRequestTaskData.builder()
+            .action(Action.CANCEL)
+            .caseReference(caseId)
+            .taskType(taskType)
+            .processCategory(processCategory)
+            .build();
+        scheduleCamundaRequest(taskData, Instant.now(utcClock));
+    }
+
+    /**
      * Cancels one side's task about the message, once the message is answered without it. The other side's task about
      * the same message, such as the one the answer creates, is left alone.
      */
@@ -173,8 +201,8 @@ public class CamundaService {
     }
 
     void handleRequest(CamundaRequestTaskData taskData) {
-        switch (taskData.getAction()) {
-            case CREATE -> requestTaskCreation(
+        if (taskData.getAction() == Action.CREATE) {
+            requestTaskCreation(
                 taskData.getCaseReference(),
                 taskData.getTaskType(),
                 taskData.getTaskDescription(),
@@ -182,13 +210,16 @@ public class CamundaService {
                 taskData.getTaskDetails(),
                 taskData.getAssignee(),
                 taskData.getUrgent(),
-                taskData.getMessageId()
+                taskData.getMessageId(),
+                taskData.getProcessCategory()
             );
-            case CANCEL -> requestTaskCancellation(
+        } else if (taskData.getAction() == Action.CANCEL) {
+            requestTaskCancellation(
                 taskData.getCaseReference(),
                 taskData.getTaskType(),
                 Stream.of(taskData.getTaskType() == null ? null : taskData.getTaskType().getId(),
-                        taskData.getMessageId() == null ? null : messageCategory(taskData.getMessageId()))
+                        taskData.getMessageId() == null ? null : messageCategory(taskData.getMessageId()),
+                        taskData.getProcessCategory())
                     .filter(Objects::nonNull).toList()
             );
         }
@@ -214,7 +245,8 @@ public class CamundaService {
         Map<String, Object> taskDetails,
         String assignee,
         Boolean urgent,
-        String messageId
+        String messageId,
+        String processCategory
     ) {
         if (!featureToggleService.isEnabled(FeatureFlag.CASEWORKER_WA)) {
             log.info("Skipped creating task for {}", caseId);
@@ -260,6 +292,10 @@ public class CamundaService {
             processVariables.put("messageId", dmnStringValue(messageId));
             // So the task can be cancelled on its own when its message is closed without it.
             processVariables.put(PROCESS_CATEGORY + messageCategory(messageId), dmnBooleanValue(true));
+        }
+
+        if (processCategory != null) {
+            processVariables.put(PROCESS_CATEGORY + processCategory, dmnBooleanValue(true));
         }
 
         // Default values - WA task due date is configured in configuration dmn

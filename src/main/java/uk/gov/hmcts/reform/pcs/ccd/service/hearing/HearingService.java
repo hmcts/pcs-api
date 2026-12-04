@@ -98,6 +98,9 @@ public class HearingService {
             pcsCase.caseManagementR2Enabled());
         final LocalDateTime originalHearingDate = hearingEntity.getHearingDate();
         final List<UUID> originalRecipients = withoutNoticeRecipients(hearingEntity);
+        // The notice the hearing issued before this change, which a change may replace.
+        final Integer previousNoticeNumber = hearingEntity.getIssueNotice() == VerticalYesNo.YES
+            ? hearingEntity.getNoticeNumber() : null;
 
         // Resolve the reason before changing the hearing so its lookup cannot flush a partial amendment
         var amendmentReason = pcsCase.caseManagementR2Enabled()
@@ -128,7 +131,7 @@ public class HearingService {
             assignNoticeNumber(pcsCaseEntity, hearingEntity);
         }
         return new HearingUpdate(hearingRepository.save(hearingEntity), adjournment, newlyIncluded,
-            amendmentReason == null ? null : amendmentReason.getLabel(), changes);
+            amendmentReason == null ? null : amendmentReason.getLabel(), changes, previousNoticeNumber);
     }
 
     /**
@@ -137,11 +140,12 @@ public class HearingService {
      * the new listing instead.
      */
     public record HearingUpdate(HearingEntity hearing, HearingChangeNotice changeNotice,
-                                List<UUID> newlyIncludedPartyIds, String amendmentReason, String changes) {
+                                List<UUID> newlyIncludedPartyIds, String amendmentReason, String changes,
+                                Integer previousNoticeNumber) {
 
         public HearingUpdate(HearingEntity hearing, HearingChangeNotice changeNotice,
                              List<UUID> newlyIncludedPartyIds) {
-            this(hearing, changeNotice, newlyIncludedPartyIds, null, null);
+            this(hearing, changeNotice, newlyIncludedPartyIds, null, null, null);
         }
     }
 

@@ -20,9 +20,12 @@ import java.io.IOException;
 import java.io.StringWriter;
 import java.io.Writer;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -30,6 +33,10 @@ import java.util.stream.Stream;
 @Service
 @RequiredArgsConstructor
 public class TaskDescriptionService {
+
+    private static final String ORDER_TYPE = "orderType";
+    private static final DateTimeFormatter HEARING_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy 'at' HH:mm",
+        Locale.UK);
 
     private final PartyService partyService;
     private final PebbleEngine pebbleEngine;
@@ -218,7 +225,7 @@ public class TaskDescriptionService {
                                                       boolean resubmitted) {
         Map<String, Object> context = Map.of(
             "judgeName", judgeName,
-            "orderType", orderType,
+            ORDER_TYPE, orderType,
             "reviewUrl", reviewUrl,
             "resubmitted", resubmitted
         );
@@ -227,12 +234,25 @@ public class TaskDescriptionService {
         return renderTemplate(templateName, context);
     }
 
+    public String createTranslateHearingNoticeDescription(long caseReference, String action,
+                                                          LocalDateTime hearingDate) {
+        Map<String, Object> context = new HashMap<>();
+        context.put("caseReference", caseReference);
+        context.put("action", action);
+        context.put("hearingDate", hearingDate == null ? null : HEARING_DATE.format(hearingDate));
+        return renderTemplate("translate-hearing-notice", context);
+    }
+
+    public String createTranslateOrderDescription(long caseReference, String orderType) {
+        return renderTemplate("translate-order", Map.of("caseReference", caseReference, ORDER_TYPE, orderType));
+    }
+
     public String createReviewOrderQueryDescription(String caseworkerName,
                                                     String orderType,
                                                     String changeUrl) {
         Map<String, Object> context = Map.of(
             "caseworkerName", caseworkerName,
-            "orderType", orderType,
+            ORDER_TYPE, orderType,
             "changeUrl", changeUrl
         );
 
