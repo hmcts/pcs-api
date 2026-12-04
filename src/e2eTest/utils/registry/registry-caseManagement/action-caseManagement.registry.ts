@@ -1,5 +1,7 @@
 import { LoginAction, NavigateToUrlAction, CreateCaseAPIAction, CreateCaseAction } from "@utils/actions/custom-actions";
-import { CaseManagementAction } from "@utils/actions/custom-actions/custom-actions-caseManagement";
+import { CaseManagementAction, OrderReviewAction } from "@utils/actions/custom-actions/custom-actions-caseManagement";
+import { signOutAction } from "@utils/actions/custom-actions/signOut.action";
+import { LaunchDarklyAction } from "@utils/actions/custom-actions/launchDarkly.action";
 import { ErrorValidationAction } from "@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementErrorValidation.action";
 import { LinkSolicitorAPIAction } from "@utils/actions/custom-actions/linkSolicitorAPI.action";
 import { CheckAction, ClickButtonAction, ClickRadioButtonAction, ClickTabAction, InputDateAction, InputTextAction, SelectAction, UploadFileAction } from "@utils/actions/element-actions";
@@ -27,6 +29,21 @@ export class ActionCMRegistry {
     ['selectEventAndGo', new SelectEventAndGoAction()],
     ['uploadFile', new UploadFileAction()],
     ['login', new LoginAction()],
+    ['signOut', new signOutAction()],
+    ['skipTestIfLdFlagDisabled', new LaunchDarklyAction()],
+    ['judgeSendsFreeFormOrderForReview', new OrderReviewAction()],
+    ['openOrderReviewTask', new OrderReviewAction()],
+    ['validateReviewCaseDetails', new OrderReviewAction()],
+    ['validateJudgesOrderAndWarnings', new OrderReviewAction()],
+    ['editOrderWording', new OrderReviewAction()],
+    ['restoreJudgesWording', new OrderReviewAction()],
+    ['continueToRecordAndIssue', new OrderReviewAction()],
+    ['returnOrderToJudge', new OrderReviewAction()],
+    ['validateOrderReferredToJudge', new OrderReviewAction()],
+    ['validateReturnToJudgeErrors', new OrderReviewAction()],
+    ['cancelOrderReview', new OrderReviewAction()],
+    ['validateOrderReviewTaskStillOpen', new OrderReviewAction()],
+    ['auditReviewPageAccessibility', new OrderReviewAction()],
     ['createUser', new LoginAction()],
     ['navigateToUrl', new NavigateToUrlAction()],
     ['createCaseAPI', new CreateCaseAPIAction()],
