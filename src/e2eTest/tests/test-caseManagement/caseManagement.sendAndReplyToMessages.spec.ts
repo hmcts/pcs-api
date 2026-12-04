@@ -9,6 +9,7 @@ import {
   checkYourAnswersSendNewMessage, sendAndReplyMessage, sendNewMessage, replyToMessageDetails, replyToMessage
 } from "@data/page-data-figma/page-data-caseManagement-figma";
 import {getCurrentBSTTime} from "@utils/common/string.utils";
+import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 
 
 test.use({ storageState: undefined })
@@ -103,6 +104,8 @@ test.use({ storageState: undefined })
               lastUpdatedDateTime: currentTime
             });
           });
+
+          CYAStore.getInstance().clearAll();
 
           await test.step('Given the Judge navigates to the Manage Cases application', async () => {
             await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
