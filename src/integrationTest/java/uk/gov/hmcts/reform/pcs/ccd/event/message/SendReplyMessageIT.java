@@ -193,7 +193,7 @@ class SendReplyMessageIT extends OrderEventIT {
         AboutToStartOrSubmitResponse<PCSCase, State> continued = continueFirstPage(judge, form);
 
         assertThat(continued.getErrors()).isEmpty();
-        assertThat(continued.getData().getMessageSummaryMarkdown()).startsWith("### Decide GA1");
+        assertThat(continued.getData().getMessageReplySubject()).isEqualTo("Decide GA1");
         assertThat(continued.getData().getMessageHistory())
             .contains("Please decide this before the hearing on Friday.");
         assertThat(continued.getData().getMessageReplyRecipient()).isEqualTo(MessageRecipient.COURT_STAFF);

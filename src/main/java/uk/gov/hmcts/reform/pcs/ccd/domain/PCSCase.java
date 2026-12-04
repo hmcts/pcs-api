@@ -848,6 +848,10 @@ public class PCSCase {
     @CCD(searchable = false)
     private String messageTaskMessageId;
 
+    /** The subject of the message being replied to, which the reply page and check your answers show. */
+    @CCD(label = "Message subject", searchable = false)
+    private String messageReplySubject;
+
     @CCD(label = "Message history", searchable = false, typeOverride = TextArea)
     private String messageHistory;
 

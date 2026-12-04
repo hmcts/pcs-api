@@ -28,7 +28,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.CaseMessageEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseMessageEntryEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.pebble.PlainTextFilter;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
@@ -130,6 +129,7 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
             .showCondition(replying)
             .pageLabel("Reply to a message")
             .readonly(PCSCase::getMessageSummaryMarkdown, ShowConditions.NEVER_SHOW, true)
+            .readonly(PCSCase::getMessageReplySubject)
             .label("replyOrClose-summary", "${messageSummaryMarkdown}")
             .readonly(PCSCase::getMessageHistory)
             .mandatory(PCSCase::getMessageNeedReply)
@@ -194,6 +194,7 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         if (message.isEmpty()) {
             return respond(caseData, List.of(NO_MESSAGES));
         }
+        caseData.setMessageReplySubject(message.get().getSubject());
         caseData.setMessageSummaryMarkdown(summary(message.get()));
         caseData.setMessageHistory(history(message.get()));
         // A reply goes back to court staff, or to a judge of whichever rank the replier chooses.
@@ -325,8 +326,7 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
 
     /** The message's subject and what it is about, heading the reply page, the subject as written, not as markdown. */
     static String summary(CaseMessageEntity message) {
-        return "### " + PlainTextFilter.encode(message.getSubject()) + "\n\n**What it relates to:** "
-            + message.categoryLabels();
+        return "**What it relates to:** " + message.categoryLabels();
     }
 
     /** Every message so far, which the reply page and check your answers play back. */

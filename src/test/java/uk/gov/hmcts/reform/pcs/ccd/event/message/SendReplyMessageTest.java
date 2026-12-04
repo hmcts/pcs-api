@@ -8,8 +8,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.api.DisplayContext;
 import uk.gov.hmcts.ccd.sdk.api.Field;
 import uk.gov.hmcts.ccd.sdk.api.Field.FieldBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.domain.message.MessageCategory;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseMessageEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
+
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -50,13 +53,17 @@ class SendReplyMessageTest extends BaseEventTest {
     }
 
     @Test
-    void shouldShowTheSubjectAsWrittenNotAsMarkdownOrHtml() {
+    void shouldKeepTheSubjectOutOfTheMarkdownSummary() {
         CaseMessageEntity message = CaseMessageEntity.builder()
-            .subject("<img src=x> [GA1](x) *now* #2 O'Neil's ${caseTitleMarkdown}").build();
+            .subject("<img src=x> [GA1](x) *now*").categories(Set.of(MessageCategory.HEARING)).build();
 
-        assertThat(SendReplyMessage.summary(message)).startsWith(
-            "### &#60;img src=x&#62; &#91;GA1&#93;(x) &#42;now&#42; &#35;2 O&#39;Neil&#39;s "
-                + "&#36;&#123;caseTitleMarkdown&#125;\n\n");
+        assertThat(SendReplyMessage.summary(message)).isEqualTo("**What it relates to:** A hearing");
+    }
+
+    @Test
+    void shouldShowTheSubjectOnTheReplyPageAsItsOwnField() {
+        assertThat(field("messageReplySubject").getPage()).isEqualTo("replyOrClose");
+        assertThat(field("messageReplySubject").getContext()).isEqualTo(DisplayContext.ReadOnly);
     }
 
     private Field<?, ?, ?, ?> field(String id) {
