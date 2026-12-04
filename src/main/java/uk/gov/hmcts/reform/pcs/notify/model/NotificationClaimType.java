@@ -10,7 +10,8 @@ public enum NotificationClaimType {
     GENERAL_APPLICATION("general_application"),
     NOTICE_OF_CHANGE("notice_of_change"),
     HEARING("hearing"),
-    ENFORCEMENT("enforcement");
+    ENFORCEMENT("enforcement"),
+    ORDER("order");
 
     private final String value;
 

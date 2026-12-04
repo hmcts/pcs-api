@@ -37,6 +37,8 @@ public class IssuedCases {
 
     public static final String CLAIMANT = "Possession Claims Solicitor Org";
     public static final String DEFENDANT = "Jane Doe";
+    // The court managing every issued case, which AbstractPostgresContainerIT has location reference data answer for.
+    public static final int COURT_EPIMMS_ID = 20262;
 
     private final CcdEventTestSupport<PCSCase, State> events;
     private final PcsCaseRepository pcsCases;
@@ -117,6 +119,7 @@ public class IssuedCases {
         PcsCaseEntity pcsCase = new PcsCaseEntity();
         pcsCase.setCaseReference(reference);
         pcsCase.setLegislativeCountry(claim.getLegislativeCountry());
+        pcsCase.setCaseManagementLocation(COURT_EPIMMS_ID);
         pcsCase.setPropertyAddress(addresses.toAddressEntityAndNormalise(claim.getPropertyAddress()));
         pcsCase.setTenancyLicence(tenancies.createTenancyLicenceEntity(claim));
         ClaimEntity mainClaim = claims.createMainClaimEntity(claim);

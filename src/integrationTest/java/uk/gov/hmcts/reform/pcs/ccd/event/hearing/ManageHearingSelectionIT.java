@@ -229,6 +229,10 @@ class ManageHearingSelectionIT extends AbstractPostgresContainerIT {
             assertThat(change.newValues().get("case_management_cancellation_reason_key").asText())
                 .isEqualTo("settled");
         });
+        // No cancellation notice is generated, so staff are told to inform the parties rather than promised one.
+        assertThat(cancelledEvent.confirmationBody())
+            .contains("A cancellation notice will not be sent to the parties.", "you will need to tell them")
+            .doesNotContain("A cancellation notice will be sent");
 
         assertThat(stored(later).getCancelled()).isTrue();
         assertThat(stored(later).getCaseManagementCancellationReasonKey()).isEqualTo("settled");
