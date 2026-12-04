@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -179,7 +180,7 @@ public class HearingViewTest {
         }
 
         @Override
-        public List<CaseHistoryEvent> events(long caseReference, String eventId) {
+        public List<CaseHistoryEvent> events(long caseReference, Collection<String> eventIds) {
             return List.of();
         }
     }

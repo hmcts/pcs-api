@@ -1,24 +1,15 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.hearing;
 
-import org.apache.commons.lang3.StringUtils;
-import uk.gov.hmcts.ccd.sdk.api.HasLabel;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing;
-import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /** What an edit changed about a hearing, in the words staff see, for the event's description in History. */
 final class HearingChanges {
-
-    private static final String NOT_RECORDED = "Not recorded";
-    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("d MMMM yyyy 'at' h:mma", Locale.UK);
-    private static final DurationFormatter DURATION = new DurationFormatter();
 
     private HearingChanges() {
     }
@@ -26,19 +17,14 @@ final class HearingChanges {
     /** The hearing's details as they stand, by the label staff know each by. */
     static Map<String, String> details(HearingEntity hearing, List<String> noticeRecipients) {
         Map<String, String> details = new LinkedHashMap<>();
-        details.put("Date and time", hearing.getHearingDate() == null ? NOT_RECORDED
-            : DATE_TIME.format(hearing.getHearingDate()));
-        details.put("Hearing type", hearing.getType() == HearingType.OTHER
-            && StringUtils.isNotBlank(hearing.getOtherHearingType())
-            ? StringUtils.normalizeSpace(hearing.getOtherHearingType()) : label(hearing.getType()));
-        details.put("Wording for hearing notice", label(hearing.getNoticeWording()));
-        details.put("Duration", StringUtils.defaultIfEmpty(DURATION.format(hearing.getDurationDays(),
-            hearing.getDurationHours(), hearing.getDurationMinutes()), NOT_RECORDED));
-        details.put(Hearing.NOTES_LABEL, StringUtils.defaultIfBlank(hearing.getNotes(), NOT_RECORDED));
-        details.put("Hearing notice to be issued", label(hearing.getIssueNotice()));
-        details.put("Without notice", label(hearing.getIsWithoutNotice()));
-        details.put("Additional information",
-            StringUtils.defaultIfBlank(hearing.getAdditionalInformation(), NOT_RECORDED));
+        details.put("Date and time", HearingFormat.dateTime(hearing.getHearingDate()));
+        details.put("Hearing type", HearingFormat.type(hearing));
+        details.put("Wording for hearing notice", HearingFormat.label(hearing.getNoticeWording()));
+        details.put("Duration", HearingFormat.duration(hearing));
+        details.put(Hearing.NOTES_LABEL, HearingFormat.text(hearing.getNotes()));
+        details.put("Hearing notice to be issued", HearingFormat.label(hearing.getIssueNotice()));
+        details.put("Without notice", HearingFormat.label(hearing.getIsWithoutNotice()));
+        details.put("Additional information", HearingFormat.text(hearing.getAdditionalInformation()));
         details.put("Hearing notice recipients", noticeRecipients.isEmpty() ? "None selected"
             : String.join(", ", noticeRecipients));
         return details;
@@ -57,9 +43,5 @@ final class HearingChanges {
             lines.add("No hearing details changed");
         }
         return String.join("\n", lines);
-    }
-
-    private static String label(HasLabel value) {
-        return value == null ? NOT_RECORDED : value.getLabel();
     }
 }

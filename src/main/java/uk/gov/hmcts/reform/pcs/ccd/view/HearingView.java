@@ -10,26 +10,21 @@ import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingListingStatus;
-import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingFormat;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @Component
 public class HearingView {
-
-    private static final DateTimeFormatter DATE_TIME_FORMAT
-        = DateTimeFormatter.ofPattern("d MMMM yyyy 'at' h:mma", Locale.UK);
 
     /**
      * Most recent hearing first. Hearings at the same date and time show the most recently recorded first,
@@ -57,7 +52,7 @@ public class HearingView {
 
     /** The case's Manage hearing events that edited a hearing, which record what changed as their description. */
     private List<CaseHistoryEvent> amendments(long caseReference) {
-        return caseEventHistory.events(caseReference, EventId.manageHearing.name()).stream()
+        return caseEventHistory.events(caseReference, List.of(EventId.manageHearing.name())).stream()
             .filter(event -> StringUtils.isNotBlank(event.description()))
             .toList();
     }
@@ -76,8 +71,8 @@ public class HearingView {
                 <td class="govuk-table__cell">%s</td>
                 </tr>
                 """.formatted(
-                DATE_TIME_FORMAT.format(amendment.createdDate().atOffset(ZoneOffset.UTC)
-                    .atZoneSameInstant(ukClock.getZone())),
+                HearingFormat.dateTime(amendment.createdDate().atOffset(ZoneOffset.UTC)
+                    .atZoneSameInstant(ukClock.getZone()).toLocalDateTime()),
                 escape(amendedBy(amendment)), escape(amendment.summary()),
                 escape(amendment.description()).replace("\n", "<br>")))
             .collect(Collectors.joining());
@@ -102,7 +97,7 @@ public class HearingView {
     }
 
     private static String escape(String value) {
-        return HtmlUtils.htmlEscape(StringUtils.defaultIfBlank(value, "Not recorded"));
+        return HtmlUtils.htmlEscape(HearingFormat.text(value));
     }
 
     private String renderHearingList(List<HearingEntity> hearings) {
@@ -130,11 +125,6 @@ public class HearingView {
     }
 
     private static String renderRow(HearingEntity hearing, LocalDateTime now) {
-        String type = hearing.getType() == null ? "Not recorded" : hearing.getType().getLabel();
-        if (hearing.getType() == HearingType.OTHER && StringUtils.isNotBlank(hearing.getOtherHearingType())) {
-            type = StringUtils.normalizeSpace(hearing.getOtherHearingType());
-        }
-
         return """
             <tr class="govuk-table__row">
             <td class="govuk-table__cell">%s</td>
@@ -142,8 +132,9 @@ public class HearingView {
             <td class="govuk-table__cell">%s</td>
             <td class="govuk-table__cell">%s</td>
             </tr>
-            """.formatted(formatDate(hearing.getHearingDate()), HtmlUtils.htmlEscape(type),
-            hearingStatus(hearing, now), formatDate(hearing.getCreatedDate()));
+            """.formatted(HearingFormat.dateTime(hearing.getHearingDate()),
+            HtmlUtils.htmlEscape(HearingFormat.type(hearing)), hearingStatus(hearing, now),
+            HearingFormat.dateTime(hearing.getCreatedDate()));
     }
 
     private static String hearingStatus(HearingEntity hearing, LocalDateTime now) {
@@ -155,10 +146,6 @@ public class HearingView {
             return "Date not recorded";
         }
         return hearingDate.isBefore(now) ? "Past" : "Scheduled";
-    }
-
-    private static String formatDate(LocalDateTime date) {
-        return date == null ? "Not recorded" : DATE_TIME_FORMAT.format(date);
     }
 
     private void setHearingFields(PCSCase pcsCase, List<HearingEntity> hearingEntities) {
