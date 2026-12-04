@@ -8,9 +8,6 @@
     "headers": {
       "Content-Type": "application/json"
     },
-    "transformers": [
-      "response-template"
-    ],
     "jsonBody": {
       "status": "{{ regexExtract request.path.internalReference 'internal-ref-for-(.+)' 'status'}}{{ status.0 }}"
     }

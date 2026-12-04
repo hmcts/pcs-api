@@ -1,0 +1,235 @@
+# Image of the consumer's cftlib build, containing the compiled service and a warm Gradle cache. Required.
+image: ""
+imagePullPolicy: IfNotPresent
+
+# Host of the preview environment. The application is served on it, and each publicHosts entry on <prefix><host>. Required.
+ingressHost: ""
+ingressClass: traefik
+ingressAnnotations: {}
+
+# Port of the consumer's application, served on ingressHost.
+applicationPort: 8080
+
+# Service account whose workload identity reads the key vaults. Defaults to the one named after the namespace,
+# as for the java chart.
+serviceAccountName: ""
+# Set to skip looking the service account's client id up on the cluster.
+workloadIdentityClientId: ""
+
+# Command and arguments of the cftlib container.
+command:
+  - ./gradlew
+  - --offline
+  - --no-daemon
+  - --console=plain
+  - bootWithCCD
+args: []
+workingDir: /app
+
+# Features cftlib runs in its JVM, passed as RSE_LIB_FEATURES: camunda, servicebus, localServices, wa, hmc.
+features: []
+
+# aat or local, passed as RSE_LIB_AUTH_MODE, which overrides the consumer's authMode for the run.
+authMode: aat
+
+# Heap for cftlib's JVM. maxHeapEnv is the variable the consumer's build reads it from.
+maxHeap: 8g
+maxHeapEnv: CFTLIB_MAX_HEAP
+
+# Environment of the cftlib container, for the team's own settings. Values are templated.
+env: {}
+
+# Environment variables set to the URL of the wiremock pod, so that the service calls its stubs instead of
+# the real dependency. An entry is a name, or a map of name and path to append to the URL.
+# Needs wiremock.enabled and the consumer's stub mappings ConfigMap, see the README.
+stubbed: []
+# Where stubbed variables point. Defaults to the service of the wiremock subchart.
+stubbedUrl: ""
+
+# Key vaults mounted as files under /mnt/secrets/<vault>, in the shape of the java chart's keyVaults:
+#   <vault>:
+#     excludeEnvironmentSuffix: false   # the vault is <vault>-<global.environment> unless true
+#     mountPath: /mnt/secrets/<vault>
+#     disabled: false
+#     secrets:
+#       - name: secret-name
+#         alias: FILE_NAME
+keyVaults: {}
+
+# Pod-wide readiness: a file the consumer's CFTLibConfigurer writes once the service is configured, whose
+# path is passed in readyFileEnv. The startup window is periodSeconds x failureThreshold, 1000s. It is shorter than the
+# 1220s the CNP library's helm install waits for the rollout, so scheduling, the image pulls (3.6 GB for the cftlib
+# image, plus the Service Bus images) and the init container fit in the rest.
+readyFile: /tmp/cftlib-configured
+readyFileEnv: CFTLIB_READY_FILE
+startupProbe:
+  periodSeconds: 10
+  failureThreshold: 100
+readinessProbe:
+  periodSeconds: 15
+livenessProbe:
+  enabled: true
+  periodSeconds: 30
+  failureThreshold: 6
+
+resources:
+  requests:
+    memory: 12Gi
+    cpu: "2"
+  limits:
+    memory: 14Gi
+    cpu: "7"
+
+# Runs as the user the consumer's image was built for.
+securityContext:
+  runAsUser: 1000
+  runAsGroup: 1000
+  allowPrivilegeEscalation: false
+podSecurityContext:
+  fsGroup: 1000
+terminationGracePeriodSeconds: 30
+nodeSelector: {}
+tolerations: []
+
+# cftlib keeps the embedded postgres data under build/cftlib/postgres/<port>. Without a volume it sits in
+# the container filesystem, which a restart of the cftlib container replaces while the rest of the pod keeps running.
+postgresDataPath: /app/build/cftlib/postgres
+
+# Real AAT IDAM and S2S (authMode aat), with the service secrets of cftlib's AAT mode read from the aat-env secret
+# of the rse-cft-lib key vault. The file is mounted at <cftlibDir>/.aat-env-<version>, where
+# CftlibExec looks for it before calling az. Values in it win over env. CI must not be set in the container.
+aatEnv:
+  enabled: true
+  keyVault: rse-cft-lib
+  secret: aat-env
+  # The version pinned in CftlibExec.fetchAndSetAATSecrets. Change it with the rse-cft-lib release.
+  version: 9965bd45e4b9480fbcef609a8a0151f3
+  cftlibDir: /app/build/cftlib
+
+# Endpoints of AAT for the services in cftlib's JVM, from global.environment.
+aat:
+  s2sUrl: "http://rpe-service-auth-provider-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal"
+  idamApiUrl: "https://idam-web-public.{{ .Values.global.environment }}.platform.hmcts.net"
+  # cftlib defaults the token issuers AAT deploys (HMC's OIDC_ISSUER*, WA's IDAM_SECURITY_ALLOWED_ISSUER_0 and _1).
+  # Variables set here, such as OIDC_ISSUER_WEB_PUBLIC, replace them.
+  issuers: {}
+  # IDAM clients the wa and hmc features sign their system users in with. The secrets come from platformKeyVaults.
+  waIdamClientId: wa
+  hmcIdamClientId: hmc_hmi_inbound_adapter
+
+# Secrets for the services cftlib runs in its JVM, read from the AAT vaults the deployed services use and
+# exposed to the cftlib container as environment variables by their alias. An entry applies when its feature
+# is in features. Anything aat-env already carries wins over these, so disable an entry, or replace its
+# secrets, where it does. Vaults are <vault>-<global.environment>.
+platformKeyVaults:
+  wa:
+    feature: wa
+    vault: wa
+    secrets:
+      - name: s2s-secret-case-event-handler
+        alias: S2S_SECRET_CASE_EVENT_HANDLER
+      - name: s2s-secret-workflow-api
+        alias: S2S_SECRET_WORKFLOW_API
+      - name: s2s-secret-task-monitor
+        alias: S2S_SECRET_TASK_MONITOR
+      - name: s2s-secret-task-management-api
+        alias: S2S_SECRET_TASK_MANAGEMENT_API
+      - name: wa-system-username
+        alias: RSE_LIB_WA_SYSTEM_USERNAME
+      - name: wa-system-password
+        alias: RSE_LIB_WA_SYSTEM_PASSWORD
+      - name: wa-idam-client-secret
+        alias: RSE_LIB_WA_IDAM_CLIENT_SECRET
+  hmc:
+    feature: hmc
+    vault: hmc
+    secrets:
+      - name: hmc-cft-hearing-service-s2s-secret
+        alias: IDAM_KEY_CFT_HEARING_SERVICE
+      - name: hmc-hmi-inbound-adapter-s2s-secret
+        alias: IDAM_KEY_HMI_INBOUND_ADAPTER
+      - name: idam-hmc-system-user-username
+        alias: RSE_LIB_HMC_SYSTEM_USERNAME
+      - name: idam-hmc-system-user-password
+        alias: RSE_LIB_HMC_SYSTEM_PASSWORD
+      - name: idam-hmc-hmi-inbound-adapter-client-secret
+        alias: RSE_LIB_HMC_IDAM_CLIENT_SECRET
+
+# The Service Bus emulator and its SQL Server run as containers of the pod when features has hmc or servicebus.
+# The images are the MCR ones, so a cluster that cannot pull from MCR needs them imported into
+# hmctsprod.azurecr.io/imported and the image values changed to match.
+serviceBus:
+  # Where the consumer's image holds the Config.json written by `./gradlew writeServiceBusConfig`. An init container
+  # copies it into the volume the emulator reads it from.
+  configPath: /app/build/cftlib/servicebus/Config.json
+  # Leave empty to follow the features, or set to force the emulator on or off.
+  enabled: ""
+  init:
+    resources:
+      requests:
+        memory: 32Mi
+        cpu: 10m
+      limits:
+        memory: 128Mi
+        cpu: 100m
+  sql:
+    # amd64 only.
+    image: mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
+    memoryLimitMb: "1536"
+    securityContext:
+      runAsUser: 10001
+      runAsGroup: 0
+      allowPrivilegeEscalation: false
+    resources:
+      requests:
+        memory: 2Gi
+        cpu: 250m
+      limits:
+        memory: 3Gi
+        cpu: "1"
+  emulator:
+    image: mcr.microsoft.com/azure-messaging/servicebus-emulator:2.0.1
+    sqlWaitInterval: "60"
+    securityContext:
+      allowPrivilegeEscalation: false
+    resources:
+      requests:
+        memory: 384Mi
+        cpu: 100m
+      limits:
+        memory: 1Gi
+        cpu: 500m
+
+# The cftlib services published on <prefix><ingressHost>, each at the port it listens on in the pod. An entry
+# with a feature applies when that feature is in features. Replace the list to change it.
+publicHosts:
+  - prefix: xui-
+    port: 3000
+  - prefix: ccd-data-store-api-
+    port: 4452
+  - prefix: ccd-definition-store-
+    port: 4451
+  - prefix: ccd-case-document-am-api-
+    port: 4455
+  - prefix: am-role-assignment-service-
+    port: 4096
+  - prefix: wa-task-management-api-
+    port: 8087
+    feature: wa
+  - prefix: wa-task-monitor-
+    port: 8077
+    feature: wa
+
+# Optional wiremock pod for dependencies the service cannot reach from Preview. The stub mappings ConfigMap
+# is the consumer's, as a subchart cannot read the consumer's files.
+wiremock:
+  enabled: false
+  image: wiremock/wiremock
+  applicationPort: 8080
+  releaseNameOverride: "{{ .Release.Name }}-wiremock"
+
+global:
+  environment: aat
+  tenantId: ""
+  enableKeyVaults: true
+  disableTraefikTls: false

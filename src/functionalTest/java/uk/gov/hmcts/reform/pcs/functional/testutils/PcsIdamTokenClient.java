@@ -18,14 +18,9 @@ import static uk.gov.hmcts.reform.pcs.functional.testutils.EnvUtils.getEnv;
 public class PcsIdamTokenClient {
 
     private static final String BASE_URL = getEnv("IDAM_API_URL");
-    private static final String IDAM_SYSTEM_USERNAME =
-        TestConstants.SIMULATOR_AUTH ? "pcs-system-user@localhost" : getEnv("IDAM_SYSTEM_USERNAME");
-    private static final String IDAM_SYSTEM_PASSWORD =
-        TestConstants.SIMULATOR_AUTH ? "password" : getEnv("IDAM_SYSTEM_USER_PASSWORD");
     private static final String GENERIC_PASSWORD = TestConstants.GENERIC_PASSWORD;
     private static final String SOLICITOR_USERNAME = TestConstants.PCS_SOLICITOR_USER;
-    private static final String CLIENT_SECRET =
-        TestConstants.SIMULATOR_AUTH ? "simulator" : getEnv("PCS_API_IDAM_SECRET");
+    private static final String CLIENT_SECRET = getEnv("PCS_API_IDAM_SECRET");
 
     private static final Map<UserType, String> IDAM_TOKENS = new EnumMap<>(UserType.class);
 
@@ -47,13 +42,13 @@ public class PcsIdamTokenClient {
     private static String generateToken(UserType user) {
 
         String username = switch (user) {
-            case systemUser -> IDAM_SYSTEM_USERNAME;
+            case systemUser -> getEnv("IDAM_SYSTEM_USERNAME");
             case citizenUser -> CitizenUserGenerator.createCitizenUser();
             case solicitorUser -> SOLICITOR_USERNAME;
         };
 
         String password = switch (user) {
-            case systemUser -> IDAM_SYSTEM_PASSWORD;
+            case systemUser -> getEnv("IDAM_SYSTEM_USER_PASSWORD");
             case citizenUser, solicitorUser -> GENERIC_PASSWORD;
         };
 

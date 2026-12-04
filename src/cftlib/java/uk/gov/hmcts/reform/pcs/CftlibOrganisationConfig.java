@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs;
 
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.GroupAccessType.SOLICITOR_ORG_CLAIMANT_ACCESS;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -11,7 +12,8 @@ import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import java.util.List;
 
 /**
- * Stubs organisation lookups for local and CFTLib test runs.
+ * Stubs organisation lookups for local and CFTLib test runs. With AAT auth (the preview pod) the real rd-professional
+ * in AAT answers instead, and the pod's role assignments are seeded from its organisations.
  *
  * <p>PRD (rd-professional) is not bundled in CFTLib, so any call through
  * {@link OrganisationService} would fail with a connection error. This {@code @Primary}
@@ -20,6 +22,7 @@ import java.util.List;
  * the {@code caseAccessGroupId} configured in {@code cftlib-am-role-assignments.json}.</p>
  */
 @Configuration
+@ConditionalOnExpression("'${RSE_LIB_AUTH_MODE:local}'.toLowerCase() != 'aat'")
 public class CftlibOrganisationConfig {
 
     /**

@@ -1,0 +1,45 @@
+{{- $name := include "cftlib.name" . -}}
+{{- $host := required "ingressHost is required" (tpl .Values.ingressHost .) -}}
+{{- $global := .Values.global | default dict -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "cftlib.labels" . | nindent 4 }}
+  annotations:
+    {{- if not $global.disableTraefikTls }}
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    {{- end }}
+    {{- range $key, $value := .Values.ingressAnnotations }}
+    {{ $key }}: {{ $value | quote }}
+    {{- end }}
+spec:
+  {{- with .Values.ingressClass }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  rules:
+    - host: {{ $host | lower }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $name }}
+                port:
+                  number: 80
+    {{- range .Values.publicHosts }}
+    {{- if or (not .feature) (include "cftlib.hasFeature" (dict "root" $ "feature" .feature)) }}
+    - host: {{ printf "%s%s" .prefix $host | lower }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $name }}
+                port:
+                  number: {{ ternary 80 (int .port) (eq (int .port) (int $.Values.applicationPort)) }}
+    {{- end }}
+    {{- end }}

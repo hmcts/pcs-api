@@ -1,0 +1,29 @@
+{{- $name := include "cftlib.name" . -}}
+{{- $ports := dict -}}
+{{- range .Values.publicHosts }}
+{{- if or (not .feature) (include "cftlib.hasFeature" (dict "root" $ "feature" .feature)) }}
+{{- if ne (int .port) (int $.Values.applicationPort) }}
+{{- $_ := set $ports (toString .port) (int .port) }}
+{{- end }}
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "cftlib.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "cftlib.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: {{ .Values.applicationPort }}
+    {{- range $key := keys $ports | sortAlpha }}
+    - name: p{{ $key }}
+      protocol: TCP
+      port: {{ index $ports $key }}
+      targetPort: {{ index $ports $key }}
+    {{- end }}

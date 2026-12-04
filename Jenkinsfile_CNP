@@ -82,29 +82,17 @@ withPipeline(type, product, component) {
     //   AppPipelineDsl.PactRoles.CONSUMER
     // ])
     setPreviewEnvVars(githubApi)
-    // A preview with no pr-values label runs pcs-api, CCD, XUI, the IDAM simulator and Work Allocation
-    // as one pod from the cftlib image (Dockerfile.cftlib). Any pr-values label keeps the java chart
-    // deployment of the plain image, with the labelled dependencies layered on top. A paired pcs-frontend PR also keeps
-    // the java chart, since that frontend signs in against AAT IDAM, which the simulator pod does not stand in for.
+    // A preview with no pr-values label runs pcs-api, CCD, XUI, Work Allocation and hearings as one pod from the cftlib
+    // image (Dockerfile.cftlib), signing in against AAT's IDAM and S2S. Any pr-values label keeps the java chart
+    // deployment of the plain image, with the labelled dependencies layered on top, as does a paired pcs-frontend PR.
     def cftlibPreview = githubApi.getLabelsbyPattern(env.BRANCH_NAME, "pr-values:").size() == 0 && !env.PCS_FRONTEND_CHANGE_ID
     env.CFTLIB_ENABLED = cftlibPreview ? "true" : "false"
     env.PCS_API_JAVA_ENABLED = cftlibPreview ? "false" : "true"
     if (cftlibPreview) {
-      // The preview's IDAM and S2S are the simulators in the pod, reached on their own hosts, and the
-      // tests need the pod's CCD data store. None of these are overwritten by the vault secrets.
+      // IDAM and S2S stay AAT's. The tests need the pod's own data store and CDAM, whose cases and documents are not in AAT.
       def previewHost = "pcs-api-pr-${CHANGE_ID}.preview.platform.hmcts.net"
-      env.IDAM_API_URL = "https://idam-${previewHost}"
-      env.IDAM_S2S_AUTH_URL = "https://s2s-${previewHost}"
       env.DATA_STORE_URL_BASE = "https://ccd-data-store-api-${previewHost}"
-      // The Playwright suite runs against the pod only when a PR asks for it with an enable_e2e_* label; its setup
-      // reads these in preference to its AAT defaults.
-      env.IDAM_WEB_URL = "https://idam-${previewHost}"
-      env.IDAM_TESTING_SUPPORT_URL = "https://idam-${previewHost}"
-      env.S2S_URL = "https://s2s-${previewHost}/testing-support/lease"
       env.CDAM_URL = "https://ccd-case-document-am-api-${previewHost}"
-      if (githubApi.getLabelsbyPattern(env.BRANCH_NAME, "enable_e2e_").size() == 0) {
-        env.SKIP_LIBRARY_E2E = "true"
-      }
     }
     // pr-values:ccd-am is a standalone alternative to pr-values:ccd (brings its own full CCD stack
     // plus RAS/ORM) — apply only one of the two labels to a PR, never both.
@@ -234,9 +222,10 @@ withPipeline(type, product, component) {
   before('dockerbuild') {
     onPR {
       if (env.CFTLIB_ENABLED == "true") {
-        // GIT_COMMIT is only known once the checkout has run, and the deploy stages read the tag from here
+        // GIT_COMMIT is only known once the checkout has run, and the deploy stages read the image from here
         env.CFTLIB_IMAGE_TAG = "pr-${CHANGE_ID}-cftlib-${env.GIT_COMMIT.substring(0, 7)}"
         def registry = env.TEAM_CONTAINER_REGISTRY ?: env.REGISTRY_NAME
+        env.CFTLIB_IMAGE = "${registry}.azurecr.io/pcs/api:${env.CFTLIB_IMAGE_TAG}"
         // az sends the context filtered by .dockerignore, which the production image keeps as an allowlist.
         sh "cp .dockerignore .dockerignore.production && cp Dockerfile.cftlib.dockerignore .dockerignore"
         try {
@@ -249,11 +238,13 @@ withPipeline(type, product, component) {
   }
 
   // A rebuild of a commit whose image already exists skips the Docker Build stage, and so the hook above; the image
-  // it built for that commit is still in the registry.
+  // it built for that commit is still in the registry. The registry variables are only set inside the library's ACR
+  // steps, so outside them it is the team's registry, hmctsprod otherwise.
   before('akschartsinstall') {
     onPR {
-      if (env.CFTLIB_ENABLED == "true" && !env.CFTLIB_IMAGE_TAG) {
-        env.CFTLIB_IMAGE_TAG = "pr-${CHANGE_ID}-cftlib-${env.GIT_COMMIT.substring(0, 7)}"
+      if (env.CFTLIB_ENABLED == "true" && !env.CFTLIB_IMAGE) {
+        def registry = env.TEAM_CONTAINER_REGISTRY ?: env.REGISTRY_NAME ?: "hmctsprod"
+        env.CFTLIB_IMAGE = "${registry}.azurecr.io/pcs/api:pr-${CHANGE_ID}-cftlib-${env.GIT_COMMIT.substring(0, 7)}"
       }
     }
   }

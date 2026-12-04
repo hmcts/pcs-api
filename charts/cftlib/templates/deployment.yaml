@@ -1,0 +1,244 @@
+{{- $name := include "cftlib.name" . -}}
+{{- $values := .Values -}}
+{{- $global := $values.global | default dict -}}
+{{- $vaults := include "cftlib.vaultsEnabled" . -}}
+{{- $serviceBus := include "cftlib.serviceBusEnabled" . -}}
+{{- $platform := include "cftlib.platformVaults" . | fromJsonArray -}}
+{{- $aatEnvFile := printf "%s/.aat-env-%s" (trimSuffix "/" $values.aatEnv.cftlibDir) $values.aatEnv.version -}}
+{{- $sqlSecret := printf "%s-servicebus-sql" $name -}}
+{{- $env := dict -}}
+{{- $_ := set $env "RSE_LIB_DEPENDENCY_MODE" (dict "value" "process") -}}
+{{- if $values.features }}{{- $_ := set $env "RSE_LIB_FEATURES" (dict "value" (join "," $values.features)) }}{{ end -}}
+{{- $_ := set $env "RSE_LIB_AUTH_MODE" (dict "value" (lower $values.authMode)) -}}
+{{- $_ := set $env $values.maxHeapEnv (dict "value" $values.maxHeap) -}}
+{{- $_ := set $env $values.readyFileEnv (dict "value" $values.readyFile) -}}
+{{- if eq (lower $values.authMode) "aat" }}
+{{- $_ := set $env "S2S_URL" (dict "value" (tpl $values.aat.s2sUrl .)) -}}
+{{- $_ := set $env "IDAM_API_URL" (dict "value" (tpl $values.aat.idamApiUrl .)) -}}
+{{- range $key, $issuer := $values.aat.issuers }}{{- $_ := set $env $key (dict "value" (tpl $issuer $)) }}{{ end -}}
+{{- if include "cftlib.hasFeature" (dict "root" . "feature" "wa") }}{{- $_ := set $env "RSE_LIB_WA_IDAM_CLIENT_ID" (dict "value" $values.aat.waIdamClientId) }}{{ end -}}
+{{- if include "cftlib.hasFeature" (dict "root" . "feature" "hmc") }}{{- $_ := set $env "RSE_LIB_HMC_IDAM_CLIENT_ID" (dict "value" $values.aat.hmcIdamClientId) }}{{ end -}}
+{{- end }}
+{{- if $serviceBus }}
+{{- $_ := set $env "RSE_LIB_SERVICEBUS" (dict "value" "external") -}}
+{{- $_ := set $env "RSE_LIB_SERVICEBUS_HOST" (dict "value" "localhost") -}}
+{{- end }}
+{{- range $platform }}
+{{- $key := .key }}
+{{- range .info.secrets }}
+{{- $secret := ternary . (dict "name" .) (kindIs "map" .) }}
+{{- $var := default $secret.name $secret.alias }}
+{{- $_ := set $env $var (dict "valueFrom" (dict "secretKeyRef" (dict "name" (printf "%s-platform-%s" $name $key) "key" $var))) }}
+{{- end }}
+{{- end }}
+{{- $stubbedUrl := include "cftlib.stubbedUrl" . }}
+{{- range $values.stubbed }}
+{{- $stub := ternary . (dict "name" .) (kindIs "map" .) }}
+{{- $_ := set $env $stub.name (dict "value" (printf "%s%s" $stubbedUrl ($stub.path | default ""))) }}
+{{- end }}
+{{- range $key, $value := $values.env }}
+{{- $_ := set $env $key (dict "value" (tpl (toString $value) $)) }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "cftlib.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  revisionHistoryLimit: 0
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "cftlib.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "cftlib.labels" . | nindent 8 }}
+        azure.workload.identity/use: "true"
+    spec:
+      serviceAccountName: {{ include "cftlib.serviceAccountName" . }}
+      terminationGracePeriodSeconds: {{ $values.terminationGracePeriodSeconds }}
+      {{- with $values.podSecurityContext }}
+      securityContext:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      volumes:
+        - name: postgres-data
+          emptyDir: {}
+        {{- if $serviceBus }}
+        - name: servicebus-config
+          emptyDir: {}
+        - name: servicebus-sql-data
+          emptyDir: {}
+        {{- end }}
+        {{- if include "cftlib.aatEnvEnabled" . }}
+        - name: aat-env
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ $name }}-aat-env
+        {{- end }}
+        {{- range $vault, $info := (ternary $values.keyVaults (dict) (eq $vaults "true")) }}
+        {{- if not $info.disabled }}
+        - name: vault-{{ $vault }}
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ $name }}-{{ $vault }}
+        {{- end }}
+        {{- end }}
+        {{- range $platform }}
+        - name: platform-{{ .key }}
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              secretProviderClass: {{ $name }}-platform-{{ .key }}
+        {{- end }}
+      {{- if $serviceBus }}
+      initContainers:
+        - name: servicebus-config
+          image: {{ required "image is required" $values.image | quote }}
+          imagePullPolicy: {{ $values.imagePullPolicy }}
+          securityContext:
+            {{- toYaml $values.securityContext | nindent 12 }}
+          command:
+            - cp
+            - {{ $values.serviceBus.configPath | quote }}
+            - /config/Config.json
+          volumeMounts:
+            - name: servicebus-config
+              mountPath: /config
+          resources:
+            {{- toYaml $values.serviceBus.init.resources | nindent 12 }}
+      {{- end }}
+      containers:
+        - name: cftlib
+          image: {{ required "image is required" $values.image | quote }}
+          imagePullPolicy: {{ $values.imagePullPolicy }}
+          securityContext:
+            {{- toYaml $values.securityContext | nindent 12 }}
+          workingDir: {{ $values.workingDir }}
+          {{- with $values.command }}
+          command:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $values.args }}
+          args:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          ports:
+            - containerPort: {{ $values.applicationPort }}
+              name: http
+          env:
+            {{- range $key := keys $env | sortAlpha }}
+            - name: {{ $key }}
+              {{- toYaml (index $env $key) | nindent 14 }}
+            {{- end }}
+          volumeMounts:
+            - name: postgres-data
+              mountPath: {{ $values.postgresDataPath }}
+            {{- if include "cftlib.aatEnvEnabled" . }}
+            - name: aat-env
+              mountPath: {{ $aatEnvFile }}
+              subPath: {{ $values.aatEnv.secret }}
+              readOnly: true
+            {{- end }}
+            {{- range $vault, $info := (ternary $values.keyVaults (dict) (eq $vaults "true")) }}
+            {{- if not $info.disabled }}
+            - name: vault-{{ $vault }}
+              mountPath: {{ default (printf "/mnt/secrets/%s" $vault) $info.mountPath }}
+              readOnly: true
+            {{- end }}
+            {{- end }}
+            {{- range $platform }}
+            - name: platform-{{ .key }}
+              mountPath: /mnt/secrets/platform-{{ .key }}
+              readOnly: true
+            {{- end }}
+          startupProbe:
+            exec:
+              command: ["test", "-f", {{ $values.readyFile | quote }}]
+            {{- toYaml $values.startupProbe | nindent 12 }}
+          readinessProbe:
+            exec:
+              command: ["test", "-f", {{ $values.readyFile | quote }}]
+            {{- toYaml $values.readinessProbe | nindent 12 }}
+          {{- if $values.livenessProbe.enabled }}
+          livenessProbe:
+            tcpSocket:
+              port: {{ $values.applicationPort }}
+            {{- toYaml (omit $values.livenessProbe "enabled") | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml $values.resources | nindent 12 }}
+        {{- if $serviceBus }}
+        - name: servicebus-sql
+          image: {{ $values.serviceBus.sql.image | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- toYaml $values.serviceBus.sql.securityContext | nindent 12 }}
+          env:
+            - name: ACCEPT_EULA
+              value: "Y"
+            - name: MSSQL_MEMORY_LIMIT_MB
+              value: {{ $values.serviceBus.sql.memoryLimitMb | quote }}
+            - name: MSSQL_SA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $sqlSecret }}
+                  key: MSSQL_SA_PASSWORD
+          volumeMounts:
+            - name: servicebus-sql-data
+              mountPath: /var/opt/mssql
+          startupProbe:
+            tcpSocket:
+              port: 1433
+            periodSeconds: 5
+            failureThreshold: 60
+          resources:
+            {{- toYaml $values.serviceBus.sql.resources | nindent 12 }}
+        - name: servicebus-emulator
+          image: {{ $values.serviceBus.emulator.image | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- toYaml $values.serviceBus.emulator.securityContext | nindent 12 }}
+          env:
+            - name: ACCEPT_EULA
+              value: "Y"
+            - name: SQL_SERVER
+              value: localhost
+            - name: SQL_WAIT_INTERVAL
+              value: {{ $values.serviceBus.emulator.sqlWaitInterval | quote }}
+            - name: MSSQL_SA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $sqlSecret }}
+                  key: MSSQL_SA_PASSWORD
+          volumeMounts:
+            - name: servicebus-config
+              mountPath: /ServiceBus_Emulator/ConfigFiles/Config.json
+              subPath: Config.json
+              readOnly: true
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 5300
+            periodSeconds: 10
+            failureThreshold: 60
+          resources:
+            {{- toYaml $values.serviceBus.emulator.resources | nindent 12 }}
+        {{- end }}

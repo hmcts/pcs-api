@@ -1,7 +1,6 @@
-# Preview image: pcs-api running under cftlib (CCD, AM, XUI, IDAM and S2S simulators) in one container.
-# Camunda, wa-workflow-api, wa-task-monitor, dm-store and azurite run as sibling containers in the same pod; the
-# pod's command and environment come from the Helm template (charts/pcs-api/templates/cftlib.yaml).
-# AAT and production use the plain Dockerfile.
+# Preview image: pcs-api under cftlib, with CCD, AM, XUI, Work Allocation and hearings in one JVM, run by the cftlib
+# chart (charts/cftlib) against AAT's IDAM and S2S. The Service Bus emulator and its SQL Server run as sibling containers
+# of the pod. AAT and production use the plain Dockerfile.
 FROM hmctsprod.azurecr.io/imported/eclipse-temurin:21
 
 USER root
@@ -12,13 +11,11 @@ RUN apt-get update \
 # XUI is built on the host's node by cftlib; its engines range needs a recent 24.
 COPY --from=hmctsprod.azurecr.io/base/node:24-debian /usr/local/bin/node /usr/local/bin/node
 
-ARG WA_BPMN_REF=master
+RUN mkdir -p /app && chown -R 1000:1000 /app /home/ubuntu
 
-RUN mkdir -p /app /opt/wa-bpmn/resources \
- && git clone --quiet --depth 1 --branch "${WA_BPMN_REF}" https://github.com/hmcts/wa-standalone-task-bpmn.git /tmp/wa-bpmn \
- && cp /tmp/wa-bpmn/src/main/resources/*.bpmn /opt/wa-bpmn/resources/ \
- && rm -rf /tmp/wa-bpmn \
- && chown -R 1000:1000 /app /opt/wa-bpmn /home/ubuntu
+# The features the pod runs with, which the chart sets as RSE_LIB_FEATURES (values.preview.template.yaml). They shape
+# the Service Bus emulator's config written below.
+ARG CFTLIB_FEATURES=wa,hmc,localServices,camunda
 
 ENV HOME=/home/ubuntu \
     GRADLE_OPTS="-Xmx384m"
@@ -26,6 +23,6 @@ ENV HOME=/home/ubuntu \
 USER 1000
 WORKDIR /app
 COPY --chown=1000:1000 . /app
-RUN /app/bin/cftlib-pod/warm.sh
+RUN CFTLIB_FEATURES="${CFTLIB_FEATURES}" /app/bin/cftlib-pod/warm.sh
 
-EXPOSE 3206 3000 4451 4452 4455 5062 8087 8489
+EXPOSE 3206 3000 4096 4451 4452 4455 8077 8087

@@ -32,17 +32,44 @@ import static java.util.stream.Collectors.toCollection;
 public class CftlibConfig implements CFTLibConfigurer {
 
     private final CCDDefinitionGenerator configWriter;
-    private final CftlibWorkAllocationBootstrap workAllocationBootstrap;
+    private final CftlibWorkAllocation workAllocation;
+    private final CftlibAatUsers aatUsers;
 
     public CftlibConfig(@Lazy CCDDefinitionGenerator configWriter,
-                        CftlibWorkAllocationBootstrap workAllocationBootstrap) {
+                        CftlibWorkAllocation workAllocation,
+                        CftlibAatUsers aatUsers) {
         this.configWriter = configWriter;
-        this.workAllocationBootstrap = workAllocationBootstrap;
+        this.workAllocation = workAllocation;
+        this.aatUsers = aatUsers;
     }
 
     @Override
     public void configure(CFTLib lib) throws Exception {
+        if (CftlibFeatures.aatAuth()) {
+            aatUsers.seed(lib);
+        } else {
+            createSimulatorUsers(lib);
+        }
 
+        createAccessProfiles(lib);
+        if (!CftlibFeatures.aatAuth()) {
+            createRoleAssignments(lib);
+        }
+
+        // Generate CCD definitions
+        configWriter.generateAllCaseTypesToJSON(new File("build/definitions"));
+
+        // Import CCD definitions
+        lib.importJsonDefinition(new File("build/definitions/" + CaseType.getCaseType()));
+
+        if (workAllocation.isEnabled()) {
+            workAllocation.deployDmnsAndScheduleTermination(lib);
+        }
+
+        signalConfigured();
+    }
+
+    private void createSimulatorUsers(CFTLib lib) {
         var users = new HashMap<String, List<String>>();
         users.put("caseworker@pcs.com", List.of("caseworker", "caseworker-pcs"));
         users.put("judge@pcs.com", List.of("caseworker", "caseworker-pcs"));
@@ -70,21 +97,6 @@ public class CftlibConfig implements CFTLibConfigurer {
             lib.createIdamUser(entry.getKey(), entry.getValue().toArray(new String[0]));
             lib.createProfile(entry.getKey(), "CIVIL", "PCS", State.CASE_ISSUED.name());
         }
-
-        createAccessProfiles(lib);
-        createRoleAssignments(lib);
-
-        // Generate CCD definitions
-        configWriter.generateAllCaseTypesToJSON(new File("build/definitions"));
-
-        // Import CCD definitions
-        lib.importJsonDefinition(new File("build/definitions/" + CaseType.getCaseType()));
-
-        if (workAllocationBootstrap.isEnabled()) {
-            workAllocationBootstrap.deployAndSchedule();
-        }
-
-        signalConfigured();
     }
 
     /**

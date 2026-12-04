@@ -1,18 +1,30 @@
 #!/usr/bin/env bash
 # Image build step. Boots cftlib once so that everything a pod would otherwise download or
 # compile is already in the image: the Gradle cache and compiled classes, the embedded
-# postgres binaries, and the XUI checkout with its node_modules and build output.
+# postgres binaries, and the XUI checkout with its node_modules and build output. It then writes the
+# Service Bus emulator's Config.json, which the pod's init container copies into the emulator.
 # The postgres data directory the boot creates (build/cftlib/postgres) is removed so a pod starts empty; the
 # extracted binaries under ~/.cftlib/postgres stay. An empty build/cftlib/postgres is left as the mount point
 # for the pod's data volume.
+#
+# The pod runs with AAT's IDAM and S2S, which an image build cannot reach, so the boot here uses the simulators. The
+# Gradle and node caches do not depend on the auth mode, and the compiled classes are the same. The hearings
+# feature is left out of the boot, as it needs a running Service Bus emulator, which an image build has no docker for;
+# its service jars are resolved by the same manifests as the others, and its emulator config is written separately.
 set -euo pipefail
 
 cd /app
+features=${CFTLIB_FEATURES:-wa,hmc,localServices,camunda}
 export RSE_LIB_DEPENDENCY_MODE=process
 export PCS_CFTLIB_NO_COMPOSE=true
+export RSE_LIB_AUTH_MODE=local
+export RSE_LIB_FEATURES=$(tr ',' '\n' <<<"$features" | grep -vx -e hmc -e servicebus | paste -sd, -)
+
+# The single-use daemon a --no-daemon build forks gets 512 MiB by default, which compiling the service outgrows.
+gradle=(./gradlew --no-daemon --console=plain -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=768m")
 
 log=/tmp/warm-boot.log
-./gradlew --no-daemon --console=plain bootWithCCD >"$log" 2>&1 &
+"${gradle[@]}" bootWithCCD >"$log" 2>&1 &
 boot=$!
 
 fail() {
@@ -79,4 +91,13 @@ wait "$boot" || true
 
 rm -rf "$HOME"/.cftlib/xui/*.pid "$HOME"/.cftlib/xui/*.lock
 rm -rf /app/build/cftlib /tmp/warm-boot.log
+
+# The pod's full features. The hearings services' jars are resolved by manifest tasks that only a boot with the hearings
+# feature runs, so they are run here, for the pod's --offline boot to find them in the Gradle cache. The emulator's
+# entities follow the features and the hearings services the boot configurers declare.
+hearing_manifests=()
+if [[ ,$features, == *,hmc,* ]]; then
+  hearing_manifests=(writeManifesthmc-cft-hearing-service writeManifesthmc-hmi-inbound-adapter writeManifesthmc-hmi-outbound-adapter)
+fi
+RSE_LIB_FEATURES="$features" "${gradle[@]}" "${hearing_manifests[@]}" writeServiceBusConfig
 mkdir -p /app/build/cftlib/postgres
