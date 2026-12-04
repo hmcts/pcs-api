@@ -227,6 +227,19 @@ class ExportServiceTest {
     }
 
     @Test
+    void shouldFailDeltaExportWhenUploadIsDisabled() {
+        exportService = exportService(Optional.empty());
+
+        assertThatThrownBy(() -> exportService.exportClaims())
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("upload-enabled");
+
+        verify(sdpClaimSnapshotJdbcRepository, never()).findIdsForExport();
+        verify(sdpClaimSnapshotJdbcRepository, never()).upsertSnapshots(anyList());
+        verifyNoInteractions(blobUploader);
+    }
+
+    @Test
     void shouldExportNewClaimAsVersionOne() {
         stubDefaultClaim();
 
@@ -292,18 +305,6 @@ class ExportServiceTest {
         assertThatThrownBy(() -> exportService.exportClaims())
             .isInstanceOf(IllegalStateException.class);
         verify(sdpClaimSnapshotJdbcRepository, never()).upsertSnapshots(anyList());
-    }
-
-    @Test
-    void shouldSkipUploadWhenBlobUploaderIsNotAvailable() {
-        exportService = exportService(Optional.empty());
-        stubClaimsForExport(List.of(), List.of(), List.of(), List.of(), List.of());
-
-        ExportResult result = exportService.exportClaims();
-
-        assertThat(result.recordCount()).isZero();
-        assertThat(result.filename()).isEqualTo("claim_snapshot_delta_2026-03-08.json");
-        verifyNoInteractions(blobUploader);
     }
 
     @Test

@@ -78,48 +78,64 @@ public class ExportService {
     }
 
     public ExportResult exportClaims() {
-        return runExport(filenamePrefix, sdpClaimSnapshotJdbcRepository.findIdsForExport(), false);
+        requireUploader();
+        return runExport(
+            ExportMode.DELTA,
+            filenamePrefix,
+            sdpClaimSnapshotJdbcRepository.findIdsForExport());
     }
 
     /**
      * Full baseline at version 1. Slim claim-id list first (no early bookmark delete),
      * same chunked reads as delta. Requires upload to be enabled; bookmarks are replaced
+     * only after a successful upload so SDP always receives the baseline first.
      */
     public ExportResult exportAllClaims() {
-        if (blobUploader.isEmpty()) {
-            throw new IllegalStateException(
-                "SDP full export requires sdp.export.upload-enabled=true");
-        }
+        requireUploader();
         List<UUID> ids = sdpClaimSnapshotJdbcRepository.findAllClaimIds();
         log.info("SDP claim snapshot full export selecting {} claim id(s)", ids.size());
-        return runExport(fullFilenamePrefix, ids, true);
+        return runExport(ExportMode.FULL, fullFilenamePrefix, ids);
     }
 
-    private ExportResult runExport(String exportFilenamePrefix, List<UUID> ids, boolean baselineReset) {
+    private void requireUploader() {
+        if (blobUploader.isEmpty()) {
+            throw new IllegalStateException(
+                "SDP export requires sdp.export.upload-enabled=true");
+        }
+    }
+
+    private ExportResult runExport(ExportMode mode, String exportFilenamePrefix, List<UUID> ids) {
         String extractDate = LocalDate.now(utcClock).minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
-        log.info("SDP claim snapshot export started: {} claim(s)", ids.size());
+        log.info("SDP claim snapshot export started: {} claim(s) ({})", ids.size(), mode);
         final String publishedDate = Instant.now(utcClock).toString();
         LocalDateTime now = LocalDateTime.now(utcClock);
         String filename = snapshotFilename(exportFilenamePrefix, extractDate);
         Path snapshotFile = createSnapshotFile();
         try {
             List<SdpClaimSnapshotEntity> changed = writeSnapshotFile(
-                snapshotFile, ids, extractDate, publishedDate, now, baselineReset);
-            if (baselineReset) {
-                if (!changed.isEmpty()) {
-                    blobUploader.orElseThrow(() -> new IllegalStateException(
-                            "SDP full export requires sdp.export.upload-enabled=true"))
-                        .upload(filename, snapshotFile);
-                    sdpClaimSnapshotJdbcRepository.replaceAllSnapshots(changed);
-                }
-            } else if (!changed.isEmpty()) {
-                blobUploader.ifPresent(uploader -> uploader.upload(filename, snapshotFile));
-                sdpClaimSnapshotJdbcRepository.upsertSnapshots(changed);
-            }
+                snapshotFile, ids, extractDate, publishedDate, now, mode);
+            persistExport(mode, filename, snapshotFile, changed);
             log.info("SDP claim snapshot export complete: {} record(s) -> {}", changed.size(), filename);
             return new ExportResult(filename, changed.size());
         } finally {
             deleteSnapshotFile(snapshotFile);
+        }
+    }
+
+    private void persistExport(ExportMode mode,
+                               String filename,
+                               Path snapshotFile,
+                               List<SdpClaimSnapshotEntity> changed) {
+        if (changed.isEmpty()) {
+            return;
+        }
+        blobUploader.orElseThrow(() -> new IllegalStateException(
+                "SDP export requires sdp.export.upload-enabled=true"))
+            .upload(filename, snapshotFile);
+        if (mode == ExportMode.FULL) {
+            sdpClaimSnapshotJdbcRepository.replaceAllSnapshots(changed);
+        } else {
+            sdpClaimSnapshotJdbcRepository.upsertSnapshots(changed);
         }
     }
 
@@ -132,7 +148,7 @@ public class ExportService {
                                                            String extractDate,
                                                            String publishedDate,
                                                            LocalDateTime now,
-                                                           boolean baselineReset) {
+                                                           ExportMode mode) {
         try (OutputStream out = Files.newOutputStream(snapshotFile);
              JsonGenerator generator = objectMapper.getFactory().createGenerator(out)) {
             claimSnapshotFileWriter.writeStartArray(generator);
@@ -160,7 +176,7 @@ public class ExportService {
                         now,
                         generator,
                         changed,
-                        baselineReset
+                        mode
                     );
                 }
                 log.info(
@@ -186,12 +202,10 @@ public class ExportService {
                                 LocalDateTime now,
                                 JsonGenerator generator,
                                 List<SdpClaimSnapshotEntity> changed,
-                                boolean baselineReset) throws IOException {
+                                ExportMode mode) throws IOException {
         ClaimSnapshotRecord snapshotRecord = mapClaim(header, parties, payments, grounds, responses,
             extractDate, publishedDate);
-        // Full baseline ignores existing bookmark versions and always emits 1.
-        int version = baselineReset ? 1
-            : header.snapshotVersion() == null ? 1 : header.snapshotVersion() + 1;
+        int version = mode.nextSnapshotVersion(header.snapshotVersion());
         changed.add(SdpClaimSnapshotEntity.builder()
             .claimId(header.claimId())
             .snapshotVersion(version)
