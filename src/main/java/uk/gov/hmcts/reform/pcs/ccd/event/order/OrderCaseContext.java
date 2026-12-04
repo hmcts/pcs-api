@@ -7,7 +7,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.repository.CaseBundleRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.SubmittedDraftOrderRepository;
-import uk.gov.hmcts.reform.pcs.ccd.service.order.CaseCourts;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -19,6 +18,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseBundlesView;
+import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
+import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
 
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -46,7 +47,7 @@ class OrderCaseContext {
     private final OrderTasks orderTasks;
     private final CaseBundleRepository bundles;
     private final CaseBundlesView bundleView;
-    private final CaseCourts caseCourts;
+    private final LocationReferenceService locationReferenceService;
     private final SubmittedDraftOrderRepository submittedDraftOrders;
 
     /** The case for the order, which offers the applications no issued order has decided. */
@@ -82,18 +83,19 @@ class OrderCaseContext {
         );
     }
 
-    /**
-     * The court managing the case, as an order names where the judge sits: its name and its venue's short name, or a
-     * placeholder for the judge to fill in.
-     */
+    /** The court managing the case, as an order names where the judge sits: its name and its venue's short name. */
     private String court(PcsCaseEntity pcsCase) {
-        return caseCourts.of(pcsCase)
-            .map(venue -> Stream.of(venue.courtName(),
-                    Optional.ofNullable(venue.externalShortName()).orElse(venue.venueName()))
-                .filter(StringUtils::isNotBlank)
-                .collect(Collectors.joining(" ")))
+        Integer epimsId = pcsCase.getCaseManagementLocation();
+        List<CourtVenue> venues = epimsId == null ? List.of()
+            : locationReferenceService.getCourtVenues(List.of(epimsId));
+        if (venues == null || venues.isEmpty()) {
+            throw new IllegalStateException(
+                "No court venue found for epimsId " + epimsId + " on case " + pcsCase.getCaseReference());
+        }
+        CourtVenue venue = venues.getFirst();
+        return Stream.of(venue.courtName(), Optional.ofNullable(venue.externalShortName()).orElse(venue.venueName()))
             .filter(StringUtils::isNotBlank)
-            .orElse("[court]");
+            .collect(Collectors.joining(" "));
     }
 
     /** The case's current bundle, for those given the case's bundles. */
@@ -141,11 +143,10 @@ class OrderCaseContext {
         return List.copyOf(documents.values());
     }
 
+    /** The claim's parties in a role that are still on the case: one removed is in no future order. */
     private List<OrderStart.Party> parties(ClaimEntity claim, PartyRole role) {
-        return claim.getClaimParties().stream()
-            .filter(claimParty -> claimParty.getRole() == role)
-            .map(claimParty -> new OrderStart.Party(
-                claimParty.getId().getPartyId().toString(), partyService.getPartyName(claimParty.getParty())))
+        return PartyDisplayMapper.partiesByRole(claim, role).stream()
+            .map(party -> new OrderStart.Party(party.getId().toString(), partyService.getPartyName(party)))
             .toList();
     }
 
