@@ -13,6 +13,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
+import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.HelpWithFeesEntity;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeService;
@@ -114,6 +116,77 @@ class GenAppFeeCalculatorTest {
 
         // Then
         assertThat(feeDetails).isNotEmpty();
+    }
+
+    @Test
+    void shouldHaveNoFeeForASavedAdjournmentOutside14Days() {
+        GenAppEntity genApp = GenAppEntity.builder()
+            .type(GenAppType.ADJOURN)
+            .within14Days(VerticalYesNo.NO)
+            .build();
+
+        Optional<FeeDetails> feeDetails = underTest.getApplicationFeeDetails(genApp);
+
+        assertThat(feeDetails).isEmpty();
+        verify(feeService, never()).getFee(any(FeeType.class));
+    }
+
+    @Test
+    void shouldHaveNoFeeWhenTheSavedApplicationHasAHelpWithFeesReference() {
+        GenAppEntity genApp = GenAppEntity.builder()
+            .type(GenAppType.SET_ASIDE)
+            .needHwf(VerticalYesNo.YES)
+            .appliedForHwf(VerticalYesNo.YES)
+            .helpWithFeesEntity(HelpWithFeesEntity.builder().hwfReference("HWF-123").build())
+            .build();
+
+        Optional<FeeDetails> feeDetails = underTest.getApplicationFeeDetails(genApp);
+
+        assertThat(feeDetails).isEmpty();
+        verify(feeService, never()).getFee(any(FeeType.class));
+    }
+
+    @Test
+    void shouldChargeTheMaxFeeWhenTheSavedApplicationHasNoHelpWithFeesRow() {
+        GenAppEntity genApp = GenAppEntity.builder()
+            .type(GenAppType.SET_ASIDE)
+            .otherPartiesAgreed(VerticalYesNo.NO)
+            .withoutNotice(VerticalYesNo.NO)
+            .build();
+        stubFeeService();
+
+        Optional<FeeDetails> feeDetails = underTest.getApplicationFeeDetails(genApp);
+
+        assertThat(feeDetails).isNotEmpty();
+        verify(feeService).getFee(FeeType.GEN_APP_MAX_FEE);
+    }
+
+    @Test
+    void shouldChargeTheStandardFeeWhenTheSavedApplicationIsWithoutNotice() {
+        GenAppEntity genApp = GenAppEntity.builder()
+            .type(GenAppType.SOMETHING_ELSE)
+            .otherPartiesAgreed(VerticalYesNo.NO)
+            .withoutNotice(VerticalYesNo.YES)
+            .build();
+        stubFeeService();
+
+        underTest.getApplicationFeeDetails(genApp);
+
+        verify(feeService).getFee(FeeType.GEN_APP_STANDARD_FEE);
+    }
+
+    @Test
+    void shouldChargeTheSuspendFeeForASavedSuspension() {
+        GenAppEntity genApp = GenAppEntity.builder()
+            .type(GenAppType.SUSPEND)
+            .otherPartiesAgreed(VerticalYesNo.NO)
+            .withoutNotice(VerticalYesNo.NO)
+            .build();
+        stubFeeService();
+
+        underTest.getApplicationFeeDetails(genApp);
+
+        verify(feeService).getFee(FeeType.GEN_APP_SUSPEND_FEE);
     }
 
     @ParameterizedTest
