@@ -25,7 +25,8 @@ public enum FeatureFlag {
     HMC_INTEGRATION("hmc-integration-enabled", false),
     CASE_MANAGEMENT_R2("case-management-r-2-enabled", false),
     BAILIFF_MANAGEMENT_ENABLED("bailiff-management-enabled", false),
-    PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false);
+    PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false),
+    RECORD_WARRANT_RETURN("record-warrant-return-enabled", false);
 
     private final String key;
     private final boolean defaultValue;
