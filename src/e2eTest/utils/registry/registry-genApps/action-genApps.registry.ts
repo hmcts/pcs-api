@@ -6,7 +6,10 @@ import { CheckAction, ClickButtonAction, ClickRadioButtonAction, ClickTabAction,
 import { SelectEventAndGoAction } from '@utils/actions/custom-actions/selectEventAndGo.action';
 import { ClickLinkAction } from "@utils/actions/element-actions/clickLink.action";
 import { ClickSummaryAction } from "@utils/actions/element-actions/clickSummary.action";
-import { IAction } from "@utils/interfaces";
+import {actionRecord, IAction} from "@utils/interfaces";
+import {
+  ErrorValidationAction
+} from "@utils/actions/custom-actions/custom-actions-genApps/genAppsErrorValidation.action";
 
 
 export class ActionGenAppsRegistry {
@@ -62,6 +65,8 @@ export class ActionGenAppsRegistry {
     ['navigateToSummaryPage', new GenAppsAction()],
     ['validateCaseFileViewFolders', new CreateCaseAction()],
     ['validateCaseFileViewIndividualFolder', new CreateCaseAction()],
+    ['inputErrorValidation', new GenAppsAction()],
+    ['errorValidationChooseAnApplicationPage', new ErrorValidationAction()],
     ['getAllPartyDetails', new CreateCaseAction()],
   ]);
 
