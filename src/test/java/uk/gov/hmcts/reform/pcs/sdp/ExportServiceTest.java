@@ -214,6 +214,19 @@ class ExportServiceTest {
     }
 
     @Test
+    void shouldFailFullExportWhenUploadIsDisabled() {
+        exportService = exportService(Optional.empty());
+
+        assertThatThrownBy(() -> exportService.exportAllClaims())
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("upload-enabled");
+
+        verify(sdpClaimSnapshotJdbcRepository, never()).findAllClaimIds();
+        verify(sdpClaimSnapshotJdbcRepository, never()).replaceAllSnapshots(anyList());
+        verifyNoInteractions(blobUploader);
+    }
+
+    @Test
     void shouldExportNewClaimAsVersionOne() {
         stubDefaultClaim();
 

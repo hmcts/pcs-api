@@ -83,9 +83,13 @@ public class ExportService {
 
     /**
      * Full baseline at version 1. Slim claim-id list first (no early bookmark delete),
-     * same chunked reads as delta. Bookmarks replaced only after a successful upload.
+     * same chunked reads as delta. Requires upload to be enabled; bookmarks are replaced
      */
     public ExportResult exportAllClaims() {
+        if (blobUploader.isEmpty()) {
+            throw new IllegalStateException(
+                "SDP full export requires sdp.export.upload-enabled=true");
+        }
         List<UUID> ids = sdpClaimSnapshotJdbcRepository.findAllClaimIds();
         log.info("SDP claim snapshot full export selecting {} claim id(s)", ids.size());
         return runExport(fullFilenamePrefix, ids, true);
@@ -101,12 +105,15 @@ public class ExportService {
         try {
             List<SdpClaimSnapshotEntity> changed = writeSnapshotFile(
                 snapshotFile, ids, extractDate, publishedDate, now, baselineReset);
-            if (!changed.isEmpty()) {
-                blobUploader.ifPresent(uploader -> uploader.upload(filename, snapshotFile));
-            }
             if (baselineReset) {
-                sdpClaimSnapshotJdbcRepository.replaceAllSnapshots(changed);
+                if (!changed.isEmpty()) {
+                    blobUploader.orElseThrow(() -> new IllegalStateException(
+                            "SDP full export requires sdp.export.upload-enabled=true"))
+                        .upload(filename, snapshotFile);
+                    sdpClaimSnapshotJdbcRepository.replaceAllSnapshots(changed);
+                }
             } else if (!changed.isEmpty()) {
+                blobUploader.ifPresent(uploader -> uploader.upload(filename, snapshotFile));
                 sdpClaimSnapshotJdbcRepository.upsertSnapshots(changed);
             }
             log.info("SDP claim snapshot export complete: {} record(s) -> {}", changed.size(), filename);
