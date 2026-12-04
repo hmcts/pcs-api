@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.sdp;
 
 import com.github.kagkarlsson.scheduler.SchedulerClient;
+import com.github.kagkarlsson.scheduler.task.SchedulableInstance;
 import com.github.kagkarlsson.scheduler.task.Task;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -10,8 +11,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.DefaultApplicationArguments;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
-
-import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -45,10 +44,9 @@ class SdpFullExportScheduledTaskTest {
 
         component(true, FULL_RUN_AT).run(new DefaultApplicationArguments());
 
-        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<SchedulableInstance<?>> captor = ArgumentCaptor.forClass(SchedulableInstance.class);
         verify(schedulerClient).scheduleIfNotExists(captor.capture());
-        assertThat(captor.getValue().toString()).contains(FULL_RUN_AT);
-        assertThat(Instant.parse(FULL_RUN_AT)).isEqualTo(Instant.parse("2026-12-05T03:00:00Z"));
+        assertThat(captor.getValue().getTaskInstance().getId()).isEqualTo(FULL_RUN_AT);
     }
 
     @Test
