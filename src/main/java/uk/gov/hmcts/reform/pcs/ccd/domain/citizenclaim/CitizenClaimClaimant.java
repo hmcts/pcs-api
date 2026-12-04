@@ -35,4 +35,6 @@ public class CitizenClaimClaimant {
 
     private String textMessageNumber;
 
+    private VerticalYesNo multipleClaimants;
+
 }
