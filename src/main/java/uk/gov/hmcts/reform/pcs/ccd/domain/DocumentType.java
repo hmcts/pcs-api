@@ -38,6 +38,7 @@ public enum DocumentType implements HasLabel {
     DEFENDANT_RESPONSE("Defendant response"),
     COUNTERCLAIM("Counterclaim"),
     NOTICE_OF_HEARING("Notice of hearing"),
+    HEARING_CHANGE_NOTICE("Hearing change notice"),
     WITH_NOTICE_ORDER("With notice order"),
     WITHOUT_NOTICE_ORDER("Without notice order"),
     ORDER("Order"),
