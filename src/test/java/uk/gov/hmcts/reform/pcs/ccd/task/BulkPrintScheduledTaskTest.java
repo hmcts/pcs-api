@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.ClaimPackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.DefencePackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.GenAppPackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HearingNoticePackSender;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.OrderPackSender;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -49,6 +50,8 @@ class BulkPrintScheduledTaskTest {
 
     @Mock
     private HearingNoticePackSender hearingNoticePackSender;
+    @Mock
+    private OrderPackSender orderPackSender;
 
     @Test
     @DisplayName("Builds the task with the nightly default schedule")
@@ -71,7 +74,7 @@ class BulkPrintScheduledTaskTest {
         runSweep(null);
 
         verifyNoInteractions(claimActivityLogRepository, claimPackSender, defencePackSender, genAppPackSender,
-            hearingNoticePackSender);
+            hearingNoticePackSender, orderPackSender);
     }
 
     @Test
@@ -187,6 +190,22 @@ class BulkPrintScheduledTaskTest {
     }
 
     @Test
+    void shouldPostIssuedOrdersOnlyWhenMakingOrdersIsEnabled() {
+        UUID caseId = UUID.randomUUID();
+        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
+        when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
+            ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseId));
+
+        when(featureToggleService.isEnabled(FeatureFlag.MAKE_ORDER)).thenReturn(false);
+        runSweep(null);
+        verify(orderPackSender, never()).sendOrderPacks(any());
+
+        when(featureToggleService.isEnabled(FeatureFlag.MAKE_ORDER)).thenReturn(true);
+        runSweep(null);
+        verify(orderPackSender).sendOrderPacks(caseId);
+    }
+
+    @Test
     void shouldIsolateFailingHearingNoticePhaseAndContinue() {
         UUID failingCase = UUID.randomUUID();
         UUID healthyCase = UUID.randomUUID();
@@ -211,6 +230,6 @@ class BulkPrintScheduledTaskTest {
     private BulkPrintScheduledTask component(String schedule, Integer lookbackHours) {
         return new BulkPrintScheduledTask(
             featureToggleService, claimActivityLogRepository, claimPackSender, defencePackSender, genAppPackSender,
-            hearingNoticePackSender, schedule, lookbackHours);
+            hearingNoticePackSender, orderPackSender, schedule, lookbackHours);
     }
 }
