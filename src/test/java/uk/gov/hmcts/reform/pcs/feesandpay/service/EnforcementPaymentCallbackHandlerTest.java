@@ -111,6 +111,19 @@ class EnforcementPaymentCallbackHandlerTest {
     }
 
     @Test
+    @DisplayName("A paid writ sends the writ submitted email in English when there is no Welsh flag")
+    void givenWritPaidAndEnforcementFlagOn_whenHandle_thenSendWritOfPossessionSubmittedEmail() {
+        EnforcementOrderEntity order = pendingOrder(SelectEnforcementType.WRIT);
+        when(featureToggleService.isEnabled(FeatureFlag.ENFORCEMENT)).thenReturn(true);
+        PartyEntity claimant = claimantFor(order);
+
+        handlePaidPayment();
+
+        verify(notificationService).sendEnforcementSubmittedEmail(
+            claimant, EmailTemplate.WRIT_OF_POSSESSION_SUBMITTED, LanguageUsed.ENGLISH);
+    }
+
+    @Test
     @DisplayName("No warrant submitted email is sent while the enforcement flag is off")
     void givenWarrantPaidAndEnforcementFlagOff_whenHandle_thenDoNotSendEmail() {
         pendingOrder(SelectEnforcementType.WARRANT);
