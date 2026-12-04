@@ -75,6 +75,7 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
     private static final String REPLYING = "messageNeedReply=\"YES\"";
     static final String NO_MESSAGES = "There are no open messages for you to reply to on this case";
     static final String NOT_AVAILABLE = "Messages are not available";
+    static final String NO_ACTION = "Select whether you want to send a message or reply to a message.";
     private static final UserRole[] JUDGE_ROLES = {
         UserRole.JUDGE, UserRole.FEE_PAID_JUDGE, UserRole.CIRCUIT_JUDGE, UserRole.LEADERSHIP_JUDGE};
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("d MMM yyyy, h:mma");
@@ -102,14 +103,16 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
             .showCondition(ShowConditions.featureFlagsEnabled(FeatureFlag.MAKE_ORDER))
             .grant(Permission.CRU, CASEWORKER_ROLES)
             .grant(Permission.CRU, JUDGE_ROLES)
-            .showSummary();
+            .showSummary()
+            .endButtonLabel("Submit");
 
         String sending = fieldEquals(MESSAGE_ACTION, MessageAction.SEND);
         String replying = fieldEquals(MESSAGE_ACTION, MessageAction.REPLY);
         PageBuilder pages = new PageBuilder(eventBuilder);
-        pages.page(MESSAGE_ACTION)
+        // Optional to CCD, so the page, not CCD's own check, says what is missing.
+        pages.page(MESSAGE_ACTION, (details, before) -> respond(details.getData(), actionErrors(details.getData())))
             .pageLabel("Send or reply to a message")
-            .mandatory(PCSCase::getMessageAction)
+            .optional(PCSCase::getMessageAction)
             .readonly(PCSCase::getMessageTaskMessageId, ShowConditions.NEVER_SHOW, true)
             .readonly(PCSCase::getMessageHasOpenGenApps, ShowConditions.NEVER_SHOW, true);
         pages.page("sendMessage", (details, before) -> respond(details.getData(), messageErrors(details.getData())))
@@ -172,6 +175,10 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         return caseData;
     }
 
+    private static List<String> actionErrors(PCSCase caseData) {
+        return caseData.getMessageAction() == null ? List.of(NO_ACTION) : List.of();
+    }
+
     private List<String> messageErrors(PCSCase caseData) {
         List<String> errors = new ArrayList<>();
         textAreaValidationService.validateTextArea(caseData.getMessageSubject(), "Subject", SUBJECT_LIMIT, errors);
@@ -211,6 +218,9 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
             return rejected(List.of(NOT_AVAILABLE));
         }
         PCSCase caseData = eventPayload.caseData();
+        if (caseData.getMessageAction() == null) {
+            return rejected(actionErrors(caseData));
+        }
         PcsCaseEntity pcsCase = pcsCaseService.loadCase(eventPayload.caseReference());
         MessageSide side = MessageSide.of(userRoleService.isJudge());
         UserInfo user = securityContextService.getCurrentUserDetails();
@@ -258,10 +268,9 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         }
         String note = caseData.getMessageClosureNote() == null || caseData.getMessageClosureNote().isBlank()
             ? null : caseData.getMessageClosureNote().trim();
-        MessageSide told = messageService.closeWithoutReply(message.get(), sender.idamUserId(), sender.name(), note,
-            fromItsTask);
-        return confirmed("Message closed",
-            "A task has been created for " + told.getLabel() + " to review.");
+        messageService.closeWithoutReply(message.get(), sender.idamUserId(), sender.name(), note, fromItsTask);
+        // What happens next is for the service to word, so for now the confirmation says only that it is closed.
+        return confirmed("Message closed", null);
     }
 
     private SubmitResponse<State> send(PcsCaseEntity pcsCase, PCSCase caseData, Sender sender) {

@@ -9,6 +9,7 @@ import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingChange;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -17,6 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
+import uk.gov.hmcts.reform.pcs.ccd.model.HearingNoticeTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
@@ -25,6 +27,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentNameService;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.DefenceCorrespondenceAddressResolver;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.RecipientAddressResolver;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
+import uk.gov.hmcts.reform.pcs.document.model.hearingnotice.HearingChangeNoticePayload;
 import uk.gov.hmcts.reform.pcs.document.model.hearingnotice.HearingNoticePayload;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
 import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
@@ -44,6 +47,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -51,11 +55,15 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class HearingNoticePersistenceServiceTest {
 
+    private static final LocalDateTime HEARING_DATE = LocalDateTime.of(2026, 8, 15, 15, 40);
     private static final long CASE_REFERENCE = 1234567890123456L;
     private static final int HEARING_ID = 7;
     private static final int BASE_LOCATION = 20262;
     private static final String COURT_NAME = "Cardiff Civil and Family Justice Centre";
     private static final String PORTAL_URL = "https://pcs.aat.platform.hmcts.net";
+    private static final LocalDateTime ORIGINAL_LISTING = LocalDateTime.of(2026, 8, 15, 15, 40);
+    private static final HearingNoticeTaskData NOTICE_OF_HEARING = HearingNoticeTaskData.builder()
+        .caseReference(CASE_REFERENCE).hearingId(HEARING_ID).build();
 
     @Mock
     private HearingRepository hearingRepository;
@@ -169,6 +177,23 @@ class HearingNoticePersistenceServiceTest {
     }
 
     @Test
+    void shouldReadTheNoticeNumberBackFromTheNamesNoticesAreGiven() {
+        HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.YES);
+        hearing.setNoticeNumber(12);
+        hearing.addParty(defendant1);
+        String generated = buildNoticeContexts(hearing).getFirst().filename();
+
+        assertThat(HearingNoticePersistenceService.noticeNumberOf(generated)).hasValue(12);
+        assertThat(HearingNoticePersistenceService.noticeNumberOf(generated + " - Defendant 1.pdf")).hasValue(12);
+        assertThat(HearingNoticePersistenceService.noticeNumberOf("Notice of hearing 12a.pdf")).isEmpty();
+        assertThat(HearingNoticePersistenceService.noticeNumberOf("Notice of hearing")).isEmpty();
+        assertThat(HearingNoticePersistenceService.noticeNumberOf("Hearing change notice 4 - Claimant.pdf"))
+            .hasValue(4);
+        assertThat(HearingNoticePersistenceService.noticeNumberOf("Order 12.pdf")).isEmpty();
+        assertThat(HearingNoticePersistenceService.noticeNumberOf(null)).isEmpty();
+    }
+
+    @Test
     void shouldBuildDefendantNoticePayload() {
         when(recipientAddressResolver.resolveDisplayName(claimant)).thenReturn("Acme Ltd");
         when(recipientAddressResolver.resolveDisplayName(defendant1)).thenReturn("Bob Tenant");
@@ -219,7 +244,8 @@ class HearingNoticePersistenceServiceTest {
         HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
 
         when(hearingRepository.findById(HEARING_ID)).thenReturn(Optional.of(hearing));
-        underTest.attachNoticesAndQueueEmails(HEARING_ID, documentUrls(claimant, defendant1, defendant2));
+        underTest.attachNoticesAndQueueEmails(NOTICE_OF_HEARING, HEARING_DATE,
+            documentUrls(claimant, defendant1, defendant2));
 
         verify(documentImportService)
             .addDocumentToCase(pcsCase, url(claimant), CaseFileCategory.ORDERS_AND_NOTICE_OF_HEARINGS);
@@ -243,7 +269,8 @@ class HearingNoticePersistenceServiceTest {
         HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
 
         when(hearingRepository.findById(HEARING_ID)).thenReturn(Optional.of(hearing));
-        underTest.attachNoticesAndQueueEmails(HEARING_ID, documentUrls(claimant, defendant1, defendant2));
+        underTest.attachNoticesAndQueueEmails(NOTICE_OF_HEARING, HEARING_DATE,
+            documentUrls(claimant, defendant1, defendant2));
 
         verify(notificationService).sendHearingNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT);
         verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT);
@@ -254,7 +281,7 @@ class HearingNoticePersistenceServiceTest {
     void shouldThrowWhenHearingIsNotFound() {
         when(hearingRepository.findById(HEARING_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> underTest.buildNoticeContexts(HEARING_ID))
+        assertThatThrownBy(() -> underTest.buildNoticeContexts(NOTICE_OF_HEARING))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("No hearing found for id: " + HEARING_ID);
     }
@@ -269,6 +296,92 @@ class HearingNoticePersistenceServiceTest {
     }
 
     @Test
+    void shouldSkipANoticeOfHearingForANoticeNumberTheHearingNoLongerHas() {
+        HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
+        hearing.setNoticeNumber(2);
+
+        assertThat(buildNoticeContexts(hearing, HearingNoticeTaskData.builder()
+            .caseReference(CASE_REFERENCE).hearingId(HEARING_ID).noticeNumber(1).build())).isEmpty();
+        assertThat(buildNoticeContexts(hearing)).hasSize(3);
+    }
+
+    @Test
+    void shouldBuildAdjournedNoticeWithTheOriginalListingAndTheReplacement() {
+        when(recipientAddressResolver.resolveDisplayName(any())).thenReturn("Party");
+        HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
+        hearing.setHearingDate(LocalDateTime.of(2026, 9, 1, 10, 0));
+        hearing.setNoticeNumber(2);
+
+        List<HearingNoticeRenderContext> contexts =
+            buildNoticeContexts(hearing, changeNotice(HearingChange.ADJOURNED, 2, null));
+        HearingNoticePayload payload = contexts.getFirst().payload();
+
+        assertThat(contexts).extracting(HearingNoticeRenderContext::partyId)
+            .containsExactly(claimant.getId(), defendant1.getId(), defendant2.getId());
+        assertThat(contexts).extracting(HearingNoticeRenderContext::filename)
+            .containsOnly("Hearing change notice 2");
+        assertThat(contexts).extracting(HearingNoticeRenderContext::templateId)
+            .containsOnly("CV-PCS-HNO-ENG-Hearing-Change-Notice.docx");
+        assertThat(payload).isInstanceOfSatisfying(HearingChangeNoticePayload.class, change -> {
+            assertThat(change.getHearingDate()).isEqualTo("15th August 2026");
+            assertThat(change.getHearingTime()).isEqualTo("3:40pm");
+            assertThat(change.getHearingChange()).isEqualTo("has been adjourned");
+            assertThat(change.getNextSteps())
+                .isEqualTo("The hearing will now take place on 1st September 2026 at 10am at " + COURT_NAME + ".");
+        });
+    }
+
+    @Test
+    void shouldSendAChangeNoticeOnlyToTheRecipientsFixedWhenTheHearingChanged() {
+        HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
+
+        assertThat(buildNoticeContexts(hearing, changeNotice(HearingChange.ADJOURNED, 1, List.of(defendant2.getId()))))
+            .extracting(HearingNoticeRenderContext::partyId)
+            .containsExactly(defendant2.getId());
+    }
+
+    @Test
+    void shouldSkipAChangeNoticeTheHearingNoLongerMatches() {
+        HearingEntity cancelled = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
+        cancelled.setCancelled(true);
+        assertThat(buildNoticeContexts(cancelled, changeNotice(HearingChange.ADJOURNED, 1, null))).isEmpty();
+
+        HearingEntity changedAgain = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
+        changedAgain.setNoticeNumber(3);
+        assertThat(buildNoticeContexts(changedAgain, changeNotice(HearingChange.ADJOURNED, 2, null))).isEmpty();
+    }
+
+    @Test
+    void shouldAttachChangeNoticesAndSendTheChangeEmail() {
+        HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
+        when(hearingRepository.findById(HEARING_ID)).thenReturn(Optional.of(hearing));
+
+        underTest.attachNoticesAndQueueEmails(changeNotice(HearingChange.ADJOURNED, 1, null), HEARING_DATE,
+            documentUrls(claimant, defendant1));
+
+        assertThat(hearing.getNoticeDocuments()).extracting(DocumentEntity::getType)
+            .containsOnly(DocumentType.HEARING_CHANGE_NOTICE);
+        verify(notificationService).sendHearingChangeNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT);
+        verify(notificationService).sendHearingChangeNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT);
+        verify(notificationService, never()).sendHearingNoticeEmail(any(), any(), any());
+    }
+
+    @Test
+    void shouldNotIssueTheSameNoticeToARecipientTwice() {
+        HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.NO);
+        hearing.addNoticeDocument(DocumentEntity.builder().type(DocumentType.NOTICE_OF_HEARING).party(claimant)
+            .fileName("Notice of hearing 1 - Claimant.pdf").build());
+
+        HearingNoticeTaskData task = HearingNoticeTaskData.builder().hearingId(HEARING_ID).noticeNumber(1).build();
+
+        assertThat(buildNoticeContexts(hearing, task)).extracting(HearingNoticeRenderContext::partyId)
+            .containsExactly(defendant1.getId(), defendant2.getId());
+        underTest.attachNoticesAndQueueEmails(task, HEARING_DATE, documentUrls(claimant, defendant1));
+        verify(notificationService, never()).sendHearingNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT);
+        verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT);
+    }
+
+    @Test
     void shouldSkipRemovedPartiesOnWithoutNoticeHearing() {
         HearingEntity hearing = hearing(VerticalYesNo.YES, VerticalYesNo.YES);
         hearing.addParty(defendant1);
@@ -280,8 +393,23 @@ class HearingNoticePersistenceServiceTest {
     }
 
     private List<HearingNoticeRenderContext> buildNoticeContexts(HearingEntity hearing) {
+        return buildNoticeContexts(hearing, NOTICE_OF_HEARING);
+    }
+
+    private List<HearingNoticeRenderContext> buildNoticeContexts(HearingEntity hearing, HearingNoticeTaskData task) {
         when(hearingRepository.findById(HEARING_ID)).thenReturn(Optional.of(hearing));
-        return underTest.buildNoticeContexts(HEARING_ID);
+        return underTest.buildNoticeContexts(task);
+    }
+
+    private static HearingNoticeTaskData changeNotice(HearingChange change, int noticeNumber, List<UUID> recipients) {
+        return HearingNoticeTaskData.builder()
+            .caseReference(CASE_REFERENCE)
+            .hearingId(HEARING_ID)
+            .change(change)
+            .noticeNumber(noticeNumber)
+            .originalHearingDate(ORIGINAL_LISTING)
+            .recipientPartyIds(recipients)
+            .build();
     }
 
     private static Map<UUID, String> documentUrls(PartyEntity... parties) {
@@ -303,7 +431,7 @@ class HearingNoticePersistenceServiceTest {
             .noticeNumber(1)
             .issueNotice(issueNotice)
             .isWithoutNotice(isWithoutNotice)
-            .hearingDate(LocalDateTime.of(2026, 8, 15, 15, 40))
+            .hearingDate(HEARING_DATE)
             .build();
     }
 

@@ -51,6 +51,16 @@ final class AccessGrants {
         LEADERSHIP_JUDGE
     };
 
+    // Court staff: hearing centre, CTSC and WLU admins and team leaders.
+    static final UserRole[] STAFF_READ_ROLES = {
+        HEARING_CENTRE_ADMIN,
+        HEARING_CENTRE_TEAM_LEADER,
+        CTSC_ADMIN,
+        CTSC_TEAM_LEADER,
+        WLU_ADMIN,
+        WLU_TEAM_LEADER
+    };
+
     static final UserRole[] INTERNAL_READ_ROLES = {
         JUDGE,
         FEE_PAID_JUDGE,
@@ -118,6 +128,14 @@ final class AccessGrants {
 
     static SetMultimap<HasRole, Permission> paymentHistoryReadAccess() {
         return readAccess(PAYMENT_HISTORY_READ_ROLES);
+    }
+
+    static SetMultimap<HasRole, Permission> hearingTabReadAccess() {
+        return readAccess(STAFF_READ_ROLES);
+    }
+
+    static SetMultimap<HasRole, Permission> staffReadAccess() {
+        return readAccess(STAFF_READ_ROLES);
     }
 
     private static SetMultimap<HasRole, Permission> readAccess(UserRole... roles) {

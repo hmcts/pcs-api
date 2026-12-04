@@ -142,6 +142,10 @@ hmc:
   api-url: ${HMC_API_URL:http://localhost:8084}
   serviceId: ${HMC_SERVICE_ID:AAA3}
 
+rd-judicial:
+  enabled: ${RD_JUDICIAL_ENABLED:false}
+  api-url: ${RD_JUDICIAL_API_URL:http://localhost:8090}
+
 location-reference:
   api-url: ${LOCATION_REF_URL:http://localhost:8083}
   court-county-type-id: ${COURT_COUNTY_TYPE_ID:10}
@@ -175,6 +179,8 @@ notify:
     notice-of-change-no-longer-representing: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_NO_LONGER_REPRESENTING:b5223559-6419-4849-a609-aac606b17a86}
     notice-of-change-other-party-represented: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_OTHER_PARTY_REPRESENTED:f7963e8e-c868-42fe-9367-0038552ca851}
     notice-of-hearing: ${NOTIFY_TEMPLATE_NOTICE_OF_HEARING:f2025c6f-0287-4d9d-a447-d7815d33f608}
+    hearing-change-notice: ${NOTIFY_TEMPLATE_HEARING_CHANGE_NOTICE:f6d18c5a-4a6c-4ecf-aef7-3a298773db0c}
+    order-issued: ${NOTIFY_TEMPLATE_ORDER_ISSUED:3b781b38-23ad-44b9-9c24-d865ac199fa2}
   legacy-templates:
     response-no-counterclaim: 8ecf44d2-860f-44e3-a891-c82745f79645
     response-no-counterclaim-legal-rep: 0abc7358-20a7-4d96-b0ab-95c2e40879de
@@ -193,6 +199,7 @@ notify:
     notice-of-change-complete-legal-rep: bd3d224e-dfed-4df8-bf00-c192cf294235
     notice-of-change-no-longer-representing: dd033fbc-e0a2-4d13-b591-33d71c66c868
     notice-of-change-other-party-represented: 726a86a9-8f1d-4ca0-aaf9-846fd4d10342
+    order-issued: 3b781b38-23ad-44b9-9c24-d865ac199fa2
 
 testing-support:
   enabled: ${ENABLE_TESTING_SUPPORT:false}
@@ -317,6 +324,10 @@ access-code:
 
 bulk-print:
   schedule: ${BULK_PRINT_SCHEDULE:DAILY|02:00}
+  worker:
+    # Whether this instance runs the bulk print sweep. On everywhere by default; where the pcs-bundle-worker
+    # release runs (cnp-flux-config), the API release turns it off so packs are built on the worker.
+    enabled: ${BULK_PRINT_WORKER_ENABLED:true}
   # Claim packs for claims where the claimant said a gen app would follow are held for this long after issue.
   claim-pack-gen-app-expected-hold: ${CLAIM_PACK_GEN_APP_EXPECTED_HOLD:24h}
   blank-forms:
@@ -326,6 +337,12 @@ bulk-print:
     counterclaim-form-welsh: classpath:forms/ONC-003-counterclaim-welsh.pdf
   # BULK_PRINT_LOOKBACK_HOURS (lower envs only): sweep ignores packs whose documents are older than N hours,
   # so enabling the flag cannot flood send-letter with the historical backlog. Unset in prod = full backlog.
+  status-sync:
+    schedule: ${LETTER_STATUS_SYNC_SCHEDULE:FIXED_DELAY|3600s}
+    batch-size: ${LETTER_STATUS_SYNC_BATCH_SIZE:5000}
+    max-age-days: ${LETTER_STATUS_SYNC_MAX_AGE_DAYS:90}
+    # Letters sent before PCS recorded recipients get them from Send Letter, which deletes PCS letters at 6 months.
+    recipient-max-age-days: ${LETTER_STATUS_SYNC_RECIPIENT_MAX_AGE_DAYS:180}
 
 respond-to-claim-draft-deletion:
   schedule: ${RESPOND_TO_CLAIM_DRAFT_DELETION_SCHEDULE:DAILY|01:00}
@@ -461,8 +478,9 @@ ccd:
         enabled: ${CASE_BUNDLE_WORKER_ENABLED:false}
         max-concurrent-renders: ${CASE_BUNDLE_WORKER_MAX_CONCURRENT_RENDERS:2}
     docmosis:
-      # Office documents (Word, Excel, ...) are converted through the shared Docmosis service; with
-      # no endpoint configured, such a document gets a page in the bundle saying it is not included.
+      # Bulk print and the case bundle convert office documents (Word, Excel, ...) through the shared
+      # Docmosis service. With no endpoint configured, a bulk print pack holding one fails with
+      # MERGE_FAILED, and the case bundle gets a page saying it is not included.
       convert-endpoint: ${DOCMOSIS_CONVERT_ENDPOINT:}
       access-key: ${DOCMOSIS_ACCESS_KEY:}
 
@@ -490,3 +508,6 @@ service-hearing-values:
       - "45"
   preferred-hearing-channel: INTER
   number-of-days-offset: 57
+  case-type-category: caseType
+  case-sub-type-category: caseSubType
+
