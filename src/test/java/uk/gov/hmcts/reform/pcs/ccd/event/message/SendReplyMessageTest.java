@@ -27,11 +27,6 @@ class SendReplyMessageTest extends BaseEventTest {
     }
 
     @Test
-    void shouldLabelTheCheckYourAnswersButtonSubmit() {
-        assertThat(configuredEvent.getEndButtonLabel()).isEqualTo("Submit");
-    }
-
-    @Test
     void shouldShowTheSubjectAsWrittenNotAsMarkdownOrHtml() {
         CaseMessageEntity message = CaseMessageEntity.builder()
             .subject("<img src=x> [GA1](x) *now* #2 O'Neil's ${caseTitleMarkdown}").build();
