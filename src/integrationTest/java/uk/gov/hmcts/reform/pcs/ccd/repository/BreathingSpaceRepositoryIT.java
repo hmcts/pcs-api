@@ -12,8 +12,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.breathingspace.BreathingSpaceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.breathingspace.BreathingSpaceRepository;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 
-import java.time.LocalDateTime;
-import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,43 +30,10 @@ class BreathingSpaceRepositoryIT extends AbstractPostgresContainerIT {
     private PcsCaseRepository pcsCaseRepository;
 
     @Autowired
-    private ClaimRepository claimRepository;
-
-    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @Autowired
     private EntityManager entityManager;
-
-    @Test
-    void shouldReturnNewestBreathingSpaceFirst() {
-        // Given
-        PcsCaseEntity pcsCase = createPcsCase();
-
-        insertBreathingSpace(
-            pcsCase.getId(),
-            "BS-OLD",
-            LocalDateTime.of(2026, 10, 1, 10, 0)
-        );
-
-        insertBreathingSpace(
-            pcsCase.getId(),
-            "BS-NEW",
-            LocalDateTime.of(2026, 11, 12, 10, 0)
-        );
-
-        entityManager.flush();
-        entityManager.clear();
-
-        // When
-        List<BreathingSpaceEntity> results =
-            breathingSpaceRepository.findByPcsCase_CaseReferenceOrderByCreatedAtDescIdDesc(CASE_REFERENCE);
-
-        // Then
-        assertThat(results)
-            .extracting(BreathingSpaceEntity::getReferenceNumber)
-            .containsExactly("BS-NEW", "BS-OLD");
-    }
 
     @Test
     void shouldPopulateCreatedAtWhenSavingNewBreathingSpace() {
@@ -97,6 +62,32 @@ class BreathingSpaceRepositoryIT extends AbstractPostgresContainerIT {
         assertThat(reloaded.getCreatedAt()).isNotNull();
     }
 
+    @Test
+    void shouldFindOnlyUnliftedBreathingSpaceForCase() {
+        PcsCaseEntity pcsCase = createPcsCase();
+        UUID liftedId = UUID.randomUUID();
+        UUID activeId = UUID.randomUUID();
+        jdbcTemplate.update(
+            "INSERT INTO breathing_space (id, case_id, reference_number, lifted_at) VALUES (?, ?, ?, now())",
+                            liftedId, pcsCase.getId(), "BS-LIFTED");
+        jdbcTemplate.update("INSERT INTO breathing_space (id, case_id, reference_number) VALUES (?, ?, ?)",
+                            activeId, pcsCase.getId(), "BS-ACTIVE");
+        entityManager.clear();
+
+        assertThat(breathingSpaceRepository.findFirstByPcsCaseCaseReferenceAndLiftedAtIsNull(CASE_REFERENCE))
+            .get().extracting(BreathingSpaceEntity::getId).isEqualTo(activeId);
+    }
+
+    @Test
+    void shouldReturnEmptyWhenAllBreathingSpacesLifted() {
+        PcsCaseEntity pcsCase = createPcsCase();
+        jdbcTemplate.update(
+            "INSERT INTO breathing_space (id, case_id, reference_number, lifted_at) VALUES (?, ?, ?, now())",
+                            UUID.randomUUID(), pcsCase.getId(), "BS-LIFTED");
+        entityManager.clear();
+
+        assertThat(breathingSpaceRepository.findFirstByPcsCaseCaseReferenceAndLiftedAtIsNull(CASE_REFERENCE)).isEmpty();
+    }
 
     private PcsCaseEntity createPcsCase() {
         return pcsCaseRepository.saveAndFlush(
@@ -106,21 +97,4 @@ class BreathingSpaceRepositoryIT extends AbstractPostgresContainerIT {
         );
     }
 
-
-    private void insertBreathingSpace(
-        UUID pcsCaseId,
-        String referenceNumber,
-        LocalDateTime createdAt
-    ) {
-        jdbcTemplate.update("""
-            INSERT INTO breathing_space
-                (id, case_id, reference_number, created_at)
-            VALUES (?, ?, ?, ?)
-            """,
-                            UUID.randomUUID(),
-                            pcsCaseId,
-                            referenceNumber,
-                            createdAt
-        );
-    }
 }
