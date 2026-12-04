@@ -179,11 +179,10 @@ notify:
     notice-of-change-no-longer-representing: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_NO_LONGER_REPRESENTING:b5223559-6419-4849-a609-aac606b17a86}
     notice-of-change-other-party-represented: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_OTHER_PARTY_REPRESENTED:f7963e8e-c868-42fe-9367-0038552ca851}
     notice-of-hearing: ${NOTIFY_TEMPLATE_NOTICE_OF_HEARING:f2025c6f-0287-4d9d-a447-d7815d33f608}
-    # TODO HDPI-2544: default the remaining reminder templates to their Notify IDs once they are created
     enforcement-draft-reminder-warrant: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WARRANT:3eef1fa5-beae-466b-a348-d9fe430d1f78}
     enforcement-draft-reminder-warrant-welsh: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WARRANT_WELSH:099b2ef4-0da8-40d4-9173-e2d40feb252a}
     enforcement-draft-reminder-writ: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WRIT:eaadcb7c-3ceb-4f13-98cb-8a9a92e25f05}
-    enforcement-draft-reminder-writ-welsh: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WRIT_WELSH:}
+    enforcement-draft-reminder-writ-welsh: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WRIT_WELSH:e29c32d6-666e-4741-8a93-f518e31bde7f}
   legacy-templates:
     response-no-counterclaim: 8ecf44d2-860f-44e3-a891-c82745f79645
     response-no-counterclaim-legal-rep: 0abc7358-20a7-4d96-b0ab-95c2e40879de
@@ -205,6 +204,7 @@ notify:
     enforcement-draft-reminder-warrant: 3eef1fa5-beae-466b-a348-d9fe430d1f78
     enforcement-draft-reminder-warrant-welsh: 099b2ef4-0da8-40d4-9173-e2d40feb252a
     enforcement-draft-reminder-writ: eaadcb7c-3ceb-4f13-98cb-8a9a92e25f05
+    enforcement-draft-reminder-writ-welsh: e29c32d6-666e-4741-8a93-f518e31bde7f
 
 testing-support:
   enabled: ${ENABLE_TESTING_SUPPORT:false}
