@@ -273,6 +273,8 @@ class ManageHearingReadinessIT extends AbstractPostgresContainerIT {
         var form = hearingForm(reference, HearingType.POSSESSION);
         form.setManageHearingOption(ManageHearingOption.EDIT);
         form.setSelectedHearingId(String.valueOf(hearingId));
+        form.getHearing().setAmendmentReasonSelection(DynamicStringList.builder()
+            .value(new DynamicStringListElement("adminerr", "Admin error")).build());
         var edited = events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
 
         assertThat(edited.state()).isEqualTo(CASE_ISSUED);
