@@ -5,27 +5,31 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.beans.factory.ObjectProvider;
-import uk.gov.hmcts.ccd.sdk.bundling.managed.CaseBundles;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.CaseBundleRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.SubmittedDraftOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
-import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
-import uk.gov.hmcts.reform.pcs.ccd.service.order.CaseCourts;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
+import uk.gov.hmcts.reform.pcs.ccd.view.CaseBundlesView;
+
+import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
+import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class OrderCaseContextTest {
 
     private static final long CASE_REFERENCE = 1234L;
+    private static final int COURT = 20262;
 
     @Mock
     private AddressMapper addressMapper;
@@ -36,18 +40,20 @@ class OrderCaseContextTest {
     @Mock
     private OrderTasks orderTasks;
     @Mock
-    private ObjectProvider<CaseBundles> bundles;
+    private CaseBundleRepository bundles;
     @Mock
-    private UserRoleService roles;
+    private CaseBundlesView bundleView;
     @Mock
-    private CaseCourts caseCourts;
+    private LocationReferenceService locationReferenceService;
+    @Mock
+    private SubmittedDraftOrderRepository submittedDraftOrders;
 
     private OrderCaseContext underTest;
 
     @BeforeEach
     void setUp() {
         underTest = new OrderCaseContext(addressMapper, partyService, caseNameFormatter, orderTasks,
-                                         bundles, roles, caseCourts);
+                                         bundles, bundleView, locationReferenceService, submittedDraftOrders);
     }
 
     @Test
@@ -55,12 +61,14 @@ class OrderCaseContextTest {
         // Given
         String expectedCaseName = "some case name";
         when(caseNameFormatter.formatCaseName(anyList(), anyList())).thenReturn(expectedCaseName);
+        when(locationReferenceService.getCourtVenues(List.of(COURT))).thenReturn(List.of(mock(CourtVenue.class)));
 
         ClaimEntity mainClaim = ClaimEntity.builder()
             .build();
 
         PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder()
             .caseReference(CASE_REFERENCE)
+            .caseManagementLocation(COURT)
             .claims(List.of(mainClaim))
             .build();
 

@@ -2,26 +2,24 @@ package uk.gov.hmcts.reform.pcs.ccd.event.order;
 
 import lombok.AllArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
-import uk.gov.hmcts.ccd.sdk.bundling.managed.CaseBundles;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
-import uk.gov.hmcts.reform.pcs.ccd.service.order.CaseCourts;
+import uk.gov.hmcts.reform.pcs.ccd.repository.CaseBundleRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.SubmittedDraftOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
-import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
-import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
-import uk.gov.hmcts.reform.pcs.ccd.service.bundling.CaseBundleDefinition;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
+import uk.gov.hmcts.reform.pcs.ccd.view.CaseBundlesView;
+import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
+import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
 
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -36,8 +34,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterC
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.toDomainParties;
 
 /**
- * The case as the order journeys show it: its property, its main claim's parties, its open applications, the
- * hearings an order can be made at and the court managing it.
+ * The case as the order journeys show it: its property, its main claim's parties, its open applications, the drafts
+ * the parties have filed, the hearings an order can be made at and the court managing it.
  */
 @Component
 @AllArgsConstructor
@@ -47,9 +45,10 @@ class OrderCaseContext {
     private final PartyService partyService;
     private final CaseNameFormatter caseNameFormatter;
     private final OrderTasks orderTasks;
-    private final ObjectProvider<CaseBundles> bundles;
-    private final UserRoleService roles;
-    private final CaseCourts caseCourts;
+    private final CaseBundleRepository bundles;
+    private final CaseBundlesView bundleView;
+    private final LocationReferenceService locationReferenceService;
+    private final SubmittedDraftOrderRepository submittedDraftOrders;
 
     /** The case for the order, which offers the applications no issued order has decided. */
     public OrderStart.CaseContext of(PcsCaseEntity pcsCase) {
@@ -61,11 +60,18 @@ class OrderCaseContext {
             claim.map(c -> parties(c, PartyRole.CLAIMANT)).orElse(List.of()),
             claim.map(c -> parties(c, PartyRole.DEFENDANT)).orElse(List.of()),
             pcsCase.getCounterClaims().stream()
-                .map(CounterClaimEntity::getStatus).anyMatch(COUNTER_CLAIM_ISSUED::equals),
+                .filter(counterClaim -> counterClaim.getStatus() == COUNTER_CLAIM_ISSUED)
+                .map(counterClaim -> counterClaim.getParty().getId())
+                .distinct()
+                .toList(),
             pcsCase.getGenApps().stream()
                 .filter(orderTasks::canDecide)
                 .sorted(Comparator.comparing(GenAppEntity::getRank, Comparator.nullsLast(Comparator.naturalOrder())))
-                .map(genApp -> application(genApp, claim.orElse(null)))
+                .map(this::application)
+                .toList(),
+            submittedDraftOrders.findByPartyPcsCaseIdOrderBySubmittedAtDescIdDesc(pcsCase.getId()).stream()
+                .map(draft -> new OrderStart.SubmittedDraft(draft.getId(), draft.getParty().getId(),
+                    partyService.getPartyName(draft.getParty()), draft.getSubmittedAt(), draft.getWording()))
                 .toList(),
             caseBundle(pcsCase),
             pcsCase.getHearings().stream()
@@ -77,33 +83,33 @@ class OrderCaseContext {
         );
     }
 
-    /**
-     * The court managing the case, as an order names where the judge sits: its name and its venue's short name, or a
-     * placeholder for the judge to fill in.
-     */
+    /** The court managing the case, as an order names where the judge sits: its name and its venue's short name. */
     private String court(PcsCaseEntity pcsCase) {
-        return caseCourts.of(pcsCase)
-            .map(venue -> Stream.of(venue.courtName(),
-                    Optional.ofNullable(venue.externalShortName()).orElse(venue.venueName()))
-                .filter(StringUtils::isNotBlank)
-                .collect(Collectors.joining(" ")))
+        Integer epimsId = pcsCase.getCaseManagementLocation();
+        List<CourtVenue> venues = epimsId == null ? List.of()
+            : locationReferenceService.getCourtVenues(List.of(epimsId));
+        if (venues == null || venues.isEmpty()) {
+            throw new IllegalStateException(
+                "No court venue found for epimsId " + epimsId + " on case " + pcsCase.getCaseReference());
+        }
+        CourtVenue venue = venues.getFirst();
+        return Stream.of(venue.courtName(), Optional.ofNullable(venue.externalShortName()).orElse(venue.venueName()))
             .filter(StringUtils::isNotBlank)
-            .orElse("[court]");
+            .collect(Collectors.joining(" "));
     }
 
-    /** The case's current bundle, which only judges see, as the Bundle tab shows it to them. */
+    /** The case's current bundle, for those given the case's bundles. */
     private OrderStart.CaseBundle caseBundle(PcsCaseEntity pcsCase) {
-        CaseBundles managed = bundles.getIfAvailable();
-        if (managed == null || !JudicialReadAccess.isJudge(roles.getCurrentUserOrganisationalRoles().roles())) {
+        if (!bundleView.shownInMakeOrder()) {
             return null;
         }
-        return managed.view(CaseBundleDefinition.NAME, pcsCase.getId().toString()).current()
-            .flatMap(bundle -> bundle.stored().map(stored ->
-                new OrderStart.CaseBundle(stored.id(), bundle.fileName(), bundle.recordedAt())))
+        return bundles.findFirstByCaseIdOrderByCaseRevisionDesc(pcsCase.getId())
+            .map(bundle -> new OrderStart.CaseBundle(bundle.getDocumentId(), bundle.getFileName(),
+                                                     bundle.getCreatedAt()))
             .orElse(null);
     }
 
-    private OrderStart.Application application(GenAppEntity genApp, ClaimEntity claim) {
+    private OrderStart.Application application(GenAppEntity genApp) {
         return new OrderStart.Application(
             genApp.getId(),
             genApp.getType() == GenAppType.SUSPEND,
@@ -112,7 +118,8 @@ class OrderCaseContext {
             "GA" + genApp.getRank(),
             genApp.getType().getShortName(),
             genApp.getSomethingElseDetails(),
-            applicant(genApp, claim),
+            genApp.getParty().getId(),
+            partyService.getPartyName(genApp.getParty()),
             // A paper application court staff entered is dated when the court received it, not when they entered it.
             genApp.getApplicationReceivedDate() != null
                 ? genApp.getApplicationReceivedDate() : genApp.getApplicationSubmittedDate().toLocalDate(),
@@ -126,18 +133,6 @@ class OrderCaseContext {
         );
     }
 
-    /** The applicant by name, with their role on the claim: "Jane Doe (Defendant 1)". */
-    private String applicant(GenAppEntity genApp, ClaimEntity claim) {
-        String name = partyService.getPartyName(genApp.getParty());
-        return Optional.ofNullable(claim).stream()
-            .flatMap(c -> c.getClaimParties().stream())
-            .filter(claimParty -> claimParty.getParty().getId().equals(genApp.getParty().getId()))
-            .findFirst()
-            .map(claimParty -> "%s (%s %d)".formatted(name,
-                StringUtils.capitalize(claimParty.getRole().name().toLowerCase()), claimParty.getRank()))
-            .orElse(name);
-    }
-
     /** The application form, then the documents filed with it; the form is also one of them, so each is once. */
     private static List<OrderStart.ApplicationDocument> applicationDocuments(GenAppEntity genApp) {
         Map<UUID, OrderStart.ApplicationDocument> documents = new LinkedHashMap<>();
@@ -148,11 +143,10 @@ class OrderCaseContext {
         return List.copyOf(documents.values());
     }
 
+    /** The claim's parties in a role that are still on the case: one removed is in no future order. */
     private List<OrderStart.Party> parties(ClaimEntity claim, PartyRole role) {
-        return claim.getClaimParties().stream()
-            .filter(claimParty -> claimParty.getRole() == role)
-            .map(claimParty -> new OrderStart.Party(
-                claimParty.getId().getPartyId().toString(), partyService.getPartyName(claimParty.getParty())))
+        return PartyDisplayMapper.partiesByRole(claim, role).stream()
+            .map(party -> new OrderStart.Party(party.getId().toString(), partyService.getPartyName(party)))
             .toList();
     }
 

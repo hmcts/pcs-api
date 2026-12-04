@@ -13,6 +13,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.ManageHearingOption;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.HearingChange;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.OrderChange;
@@ -78,8 +80,8 @@ class MakeOrderForAHearingIT extends OrderEventIT {
         caseReference = cases.issue();
         firstHearing = cases.hearing(caseReference, FIRST_HEARING, false);
         secondHearing = cases.hearing(caseReference, SECOND_HEARING, false);
-        firstJudge = events.registerActor("First", "Judge", "caseworker-pcs");
-        secondJudge = events.registerActor("Second", "Judge", "caseworker-pcs");
+        firstJudge = events.registerActor("First", "Judge", "caseworker-pcs", "judiciary");
+        secondJudge = events.registerActor("Second", "Judge", "caseworker-pcs", "judiciary");
     }
 
     @Test
@@ -330,7 +332,15 @@ class MakeOrderForAHearingIT extends OrderEventIT {
         forHearing(firstJudge, firstHearing).submitExpectingSuccess(new MakeOrderRequest(SAVE_DRAFT,
             new OrderChange(null, 0, OrderType.ADJOURNMENT, Map.of("notes", "kept"), WORDING), null,
             new HearingChange(firstHearing, null, null, null)));
-        jdbcTemplate.update("UPDATE hearing SET cancelled = true WHERE id = ?", firstHearing);
+        var staff = events.registerActor("Hearing", "Administrator", "caseworker-pcs");
+        var cancellation = PCSCase.builder()
+            .showManageHearingPage(VerticalYesNo.YES)
+            .manageHearingOption(ManageHearingOption.CANCEL)
+            .selectedHearingId(Integer.toString(firstHearing))
+            .hearing(uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing.builder()
+                .cancellationReason("No longer required").build())
+            .build();
+        events.event(caseReference, "manageHearing", cancellation).as(staff).submitExpectingSuccess();
 
         var atCancelledHearing = events.external(caseReference, MAKE_ORDER).as(firstJudge);
         OrderStart reopened = atCancelledHearing.start();
@@ -396,6 +406,24 @@ class MakeOrderForAHearingIT extends OrderEventIT {
 
         assertThat(forHearing(firstJudge, firstHearing).start().hearing().note()).isNull();
         assertThat(forHearing(secondJudge, secondHearing).start().hearing().earlierNotes()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("keeps a note with the judge who wrote it when another judge changes only the hearing's facts")
+    void keepsAnUnchangedNoteWithItsAuthor() {
+        submitForReview(firstJudge, firstHearing, null, facts("900.00"), "Turned up with rent book");
+        Hearing recorded = forHearing(secondJudge, firstHearing).start().hearing();
+
+        submitForReview(secondJudge, firstHearing, recorded.version(), facts("950.00"), "Turned up with rent book");
+
+        assertThat(forHearing(firstJudge, secondHearing).start().hearing().earlierNotes())
+            .singleElement().satisfies(note -> {
+                assertThat(note.by()).isEqualTo("First Judge");
+                assertThat(note.note()).isEqualTo("Turned up with rent book");
+            });
+        assertThat(events.view(caseReference, firstJudge).getJudicialNotesMarkdown())
+            .contains("First Judge")
+            .doesNotContain("Second Judge");
     }
 
     @Test
