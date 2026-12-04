@@ -6,6 +6,7 @@ import com.github.kagkarlsson.scheduler.task.helper.CustomTask;
 import com.github.kagkarlsson.scheduler.testhelper.ManualScheduler;
 import com.github.kagkarlsson.scheduler.testhelper.SettableClock;
 import com.github.kagkarlsson.scheduler.testhelper.TestHelper;
+import feign.FeignException;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -55,14 +56,17 @@ import uk.gov.hmcts.reform.pcs.document.model.order.OrderDocumentPayload.OrderPa
 
 import java.math.BigDecimal;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import java.util.Map;
 import javax.sql.DataSource;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.serviceUnavailable;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -145,6 +149,10 @@ class OrderDocumentIT extends OrderEventIT {
 
         verify(docAssemblyService).generateDocument(
             issued, "CV-PCS-GOR-ENG-Order.docx", OutputType.PDF, "Order for possession");
+        // It names the court managing the case, as location reference data has it when the document is made.
+        assertThat(issued.getCourtName()).isEqualTo(COURT_NAME);
+        assertThat(issued.getCourtAddress()).isEqualTo(COURT_ADDRESS + ", " + COURT_POSTCODE);
+        assertThat(issued.getSealName()).isEqualTo(COURT_NAME);
         assertThat(documents(caseReference, caseworker))
             .extracting(Document::getUrl, Document::getFilename, Document::getCategoryId)
             .containsExactly(tuple(order.getUrl(), "Order for possession.pdf", "ordersAndNoticeOfHearings"));
@@ -172,19 +180,20 @@ class OrderDocumentIT extends OrderEventIT {
             .clock(new SettableClock())
             .serializer(new JacksonSerializer(objectMapper))
             .build();
-        // Whole milliseconds, which the database stores exactly, so a job due an hour on is due after an hour's tick.
-        scheduler.setTime(Instant.now().truncatedTo(ChronoUnit.MILLIS));
-        final byte[] payload = scheduledGenerationRow().getRawData();
+        ScheduledExecution<Object> job = scheduledGenerationRow();
+        final byte[] payload = job.getRawData();
+        // Just after the job is due, in whole milliseconds, which the database stores exactly, so a retry due an
+        // hour on is due after an hour's tick.
+        scheduler.setTime(job.getExecutionTime().truncatedTo(ChronoUnit.MILLIS).plusMillis(1));
 
-        for (int attempt = 0; attempt < 8; attempt++) {
-            scheduler.runAnyDueExecutions();
+        for (int attempt = 1; attempt <= 8; attempt++) {
+            runUntilTried(scheduler, attempt);
             scheduler.tick(Duration.ofHours(1));
         }
         Actor caseworker = events.registerActor("Tom", "Baker", "caseworker-pcs");
 
         // The job and the payload the order was issued with are kept.
-        assertThat(jdbcTemplate.queryForObject("SELECT consecutive_failures FROM scheduled_tasks "
-            + "WHERE task_name = 'order-document-generation'", Integer.class)).isEqualTo(8);
+        assertThat(documentJobFailures()).isEqualTo(8);
         assertThat(scheduledGenerationRow().getRawData()).isEqualTo(payload);
         assertThat(documents(caseReference, caseworker)).isEmpty();
 
@@ -196,6 +205,34 @@ class OrderDocumentIT extends OrderEventIT {
 
         assertThat(documents(caseReference, caseworker)).hasSize(1);
         assertThat(getScheduledExecutionsForOrderDocumentTask()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("makes no document while the court cannot be looked up, leaving the job to retry, and makes it "
+        + "with the court's name and address once it can")
+    void waitsForTheCourtBeforeMakingTheDocument() {
+        long caseReference = cases.issue();
+        var review = submittedForReview(caseReference);
+        Document stored = events.documents().store("Order.pdf");
+        when(docAssemblyService.generateDocument(any(), anyString(), any(), anyString())).thenReturn(stored.getUrl());
+        review.asCaseworker().submitExpectingSuccess(issue(review.order(), true, List.of()));
+        LOCATION_REFERENCE_DATA.resetAll();
+        LOCATION_REFERENCE_DATA.stubFor(get(urlPathEqualTo("/refdata/location/court-venues"))
+            .willReturn(serviceUnavailable()));
+
+        OrderDocumentTaskData job = scheduledGeneration();
+        assertThatThrownBy(() -> orderDocumentService.generateAndAttach(job)).isInstanceOf(FeignException.class);
+        assertThat(documentCount(caseReference)).isZero();
+        assertThat(getScheduledExecutionsForOrderDocumentTask()).hasSize(1);
+
+        courtIsKnown();
+        orderDocumentService.generateAndAttach(job);
+
+        assertThat(documentCount(caseReference)).isOne();
+        verify(docAssemblyService).generateDocument(job.getPayload(), "CV-PCS-GOR-ENG-Order.docx", OutputType.PDF,
+            job.getPayload().getOrderTitle());
+        assertThat(job.getPayload().getCourtName()).isEqualTo(COURT_NAME);
+        assertThat(job.getPayload().getCourtAddress()).isEqualTo(COURT_ADDRESS + ", " + COURT_POSTCODE);
     }
 
     @Test
@@ -398,6 +435,11 @@ class OrderDocumentIT extends OrderEventIT {
             .findFirst().orElseThrow();
     }
 
+    private int documentCount(long caseReference) {
+        return jdbcTemplate.queryForObject("SELECT count(*) FROM document WHERE case_id = (SELECT id FROM pcs_case "
+            + "WHERE case_reference = ?)", Integer.class, caseReference);
+    }
+
     private String documentType(long caseReference) {
         return jdbcTemplate.queryForObject("SELECT type FROM document WHERE case_id = (SELECT id FROM pcs_case "
             + "WHERE case_reference = ?)", String.class, caseReference);
@@ -406,6 +448,22 @@ class OrderDocumentIT extends OrderEventIT {
     /** The document generation the issuing event left for the scheduler. */
     private OrderDocumentTaskData scheduledGeneration() {
         return new JacksonSerializer().deserialize(OrderDocumentTaskData.class, scheduledGenerationRow().getRawData());
+    }
+
+    /**
+     * Runs what is due until the document job has been tried {@code attempts} times. Jobs other tests left behind,
+     * which this scheduler cannot run, are due earlier and can fill a pass before it reaches the document job; it
+     * skips them once it has seen them. The clock does not move, so a pass never tries the job twice.
+     */
+    private void runUntilTried(ManualScheduler scheduler, int attempts) {
+        for (int pass = 0; pass < 10 && documentJobFailures() < attempts; pass++) {
+            scheduler.runAnyDueExecutions();
+        }
+    }
+
+    private int documentJobFailures() {
+        return jdbcTemplate.queryForObject("SELECT COALESCE(consecutive_failures, 0) FROM scheduled_tasks "
+            + "WHERE task_name = 'order-document-generation'", Integer.class);
     }
 
     private ScheduledExecution<Object> scheduledGenerationRow() {

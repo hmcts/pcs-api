@@ -319,6 +319,37 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("a hearing moved while its notice is generated is sent a notice of the new time only")
+    void moveDuringGenerationSendsOnlyTheNewTime() {
+        int hearing = listHearing(ORIGINAL, VerticalYesNo.NO);
+        HearingNoticeTaskData running = noticeOfHearingJobs().getFirst();
+        markRunning(hearing);
+        whileGenerating(() -> edit(hearing, HearingNoticeWording.TPL, REPLACEMENT, null));
+
+        hearingNoticeService.generateAndAttach(running);
+        assertThat(noticesOfHearing(courtStaff())).isEmpty();
+        // The edit made while the job ran queued a notice of its own.
+        hearingNoticeService.generateAndAttach(noticeOfHearingJobs().getFirst());
+
+        assertThat(noticesOfHearing(courtStaff())).containsExactlyInAnyOrder(
+            "Notice of hearing 1 - Claimant 1 at 2:30pm.pdf", "Notice of hearing 1 - Defendant 1 at 2:30pm.pdf");
+    }
+
+    @Test
+    @DisplayName("a hearing cancelled while its notice is generated is sent no notice")
+    void cancelDuringGenerationSendsNothing() {
+        int hearing = listHearing(ORIGINAL, VerticalYesNo.NO);
+        HearingNoticeTaskData running = noticeOfHearingJobs().getFirst();
+        markRunning(hearing);
+        whileGenerating(() -> cancel(hearing, "settled"));
+
+        hearingNoticeService.generateAndAttach(running);
+
+        assertThat(noticesOfHearing(courtStaff())).isEmpty();
+        assertThat(noticeOfHearingJobs()).isEmpty();
+    }
+
+    @Test
     @DisplayName("with the flag off, an edit while the notice job runs is left to that job, as before")
     void flagOffEditWhileTheNoticeJobRunsKeepsTheExistingJob() {
         doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.CASE_MANAGEMENT_R2);
@@ -437,6 +468,20 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
     }
 
     /** Staff list a hearing that issues a notice, and its notice of hearing is generated. */
+    /** Names each generated notice after its time, and makes the change while the first one is generated. */
+    private void whileGenerating(Runnable change) {
+        AtomicBoolean changed = new AtomicBoolean();
+        when(docAssemblyService.generateDocument(any(), anyString(), any(), anyString())).thenAnswer(invocation -> {
+            if (changed.compareAndSet(false, true)) {
+                change.run();
+            }
+            HearingNoticePayload payload = invocation.getArgument(0);
+            return events.documents()
+                .store(invocation.getArgument(3, String.class) + " at " + payload.getHearingTime() + ".pdf")
+                .getUrl();
+        });
+    }
+
     private int listHearingWithNotice(LocalDateTime date, String withoutNoticeParty) {
         int hearing = withoutNoticeParty == null ? listHearing(date, VerticalYesNo.NO)
             : listHearing(date, VerticalYesNo.YES, withoutNoticeParty);

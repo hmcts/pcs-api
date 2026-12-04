@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.model.OrderDocumentTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PackSkipRules;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
@@ -31,6 +32,7 @@ import uk.gov.hmcts.reform.pcs.document.model.order.OrderDocumentPayload;
 import uk.gov.hmcts.reform.pcs.document.model.order.OrderDocumentPayload.OrderParty;
 import uk.gov.hmcts.reform.pcs.document.service.DocAssemblyService;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
+import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
 import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
 
 import java.time.format.DateTimeFormatter;
@@ -66,7 +68,8 @@ public class OrderDocumentService {
     private final SystemEventExecutor systemEventExecutor;
     private final DocAssemblyService docAssemblyService;
     private final DocumentImportService documentImportService;
-    private final CaseCourts caseCourts;
+    private final PcsCaseRepository pcsCaseRepository;
+    private final LocationReferenceService locationReferenceService;
     private final PartyService partyService;
     private final AddressMapper addressMapper;
     private final AddressFormatter addressFormatter;
@@ -80,11 +83,34 @@ public class OrderDocumentService {
         if (orderRepository.existsByIdAndDocumentIsNotNull(orderId)) {
             return;
         }
-        OrderDocumentPayload payload = generation.getPayload();
+        OrderDocumentPayload payload = withCourt(generation.getPayload(), generation.getCaseReference());
         String dmStoreUrl = docAssemblyService.generateDocument(
             payload, TEMPLATE_ID, OutputType.PDF, payload.getOrderTitle());
         systemEventExecutor.execute(generation.getCaseReference(), caseworker(generation), orderId,
             context -> attach(orderId, dmStoreUrl));
+    }
+
+    /**
+     * The court managing the case, which the document names, seals with and gives the office address of, looked up
+     * as it is made. A lookup that fails, or finds no court, fails the job, which is retried.
+     */
+    private OrderDocumentPayload withCourt(OrderDocumentPayload payload, long caseReference) {
+        Integer epimsId = pcsCaseRepository.findByCaseReference(caseReference)
+            .map(PcsCaseEntity::getCaseManagementLocation)
+            .orElse(null);
+        List<CourtVenue> venues = epimsId == null ? List.of()
+            : locationReferenceService.getCourtVenues(List.of(epimsId));
+        if (venues == null || venues.isEmpty()) {
+            throw new IllegalStateException(
+                "No court venue found for epimsId " + epimsId + " on case " + caseReference);
+        }
+        CourtVenue court = venues.getFirst();
+        payload.setCourtName(court.courtName());
+        payload.setCourtAddress(Stream.of(court.courtAddress(), court.postcode())
+            .filter(part -> part != null && !part.isBlank())
+            .collect(Collectors.joining(", ")));
+        payload.setSealName(payload.isHighCourtSeal() ? "High Court" : court.courtName());
+        return payload;
     }
 
     /** Adds the document to the case; the system event's idempotency key means this runs once per order. */
@@ -127,18 +153,15 @@ public class OrderDocumentService {
             generation.getCaseworkerLastName());
     }
 
-    /** What the document of an order being issued says, from the case as it stands; it does not change after. */
+    /**
+     * What the document of an order being issued says, from the case as it stands; it does not change after. The
+     * court is added as the document is made.
+     */
     public OrderDocumentPayload payload(OrderEntity order, OrderStepEntity issued) {
         PcsCaseEntity pcsCase = order.getPcsCase();
         Optional<ClaimEntity> claim = pcsCase.getClaims().stream().findFirst();
-        Optional<CourtVenue> court = caseCourts.of(pcsCase);
-        String courtName = court.map(CourtVenue::courtName).orElse(null);
         return OrderDocumentPayload.builder()
             .caseNumber(caseReferenceFormatter.formatCaseReferenceWithDashes(pcsCase.getCaseReference()))
-            .courtName(courtName)
-            .courtAddress(court.map(venue -> Stream.of(venue.courtAddress(), venue.postcode())
-                .filter(part -> part != null && !part.isBlank())
-                .collect(Collectors.joining(", "))).orElse(null))
             .orderTitle(issued.getOrderType().getDocumentTitle())
             .parties(claim.map(c -> Stream.concat(
                 parties(c, PartyRole.CLAIMANT, "Claimant"), parties(c, PartyRole.DEFENDANT, "Defendant")).toList())
@@ -148,8 +171,6 @@ public class OrderDocumentService {
             .judgeName(Optional.ofNullable(order.getAuthorName()).orElse("the Judge"))
             .orderDate(ORDER_DATE.format(order.getMadeOn()))
             .orderHtml(issued.getOrderHtml())
-            .sealName(order.getSeal() == OrderSeal.HIGH_COURT
-                ? "High Court" : Optional.ofNullable(courtName).orElse("County Court"))
             .countyCourtSeal(order.getSeal() == OrderSeal.COUNTY_COURT)
             .highCourtSeal(order.getSeal() == OrderSeal.HIGH_COURT)
             .build();
