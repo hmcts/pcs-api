@@ -46,6 +46,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 class ClaimFormPayloadBuilderTest {
 
@@ -799,6 +800,32 @@ class ClaimFormPayloadBuilderTest {
             assertThat(payload.isShowDescriptionOfGrounds()).isTrue();
             assertThat(payload.getOtherGroundsDescription()).isEqualTo("assured other description");
             // Assured never hits the "Why is the claimant claiming possession?" row.
+            assertThat(payload.getWhyClaimingPossessionGrounds()).isEmpty();
+        }
+
+        @Test
+        void secureOrFlexibleOtherGround_descriptionAndReasonShown() {
+            PcsCaseEntity pcsCase = minimalCase(LegislativeCountry.ENGLAND);
+            pcsCase.setTenancyLicence(TenancyLicenceEntity.builder()
+                .type(CombinedLicenceType.SECURE_TENANCY)
+                .build());
+            ClaimEntity claim = pcsCase.getClaims().getFirst();
+            claim.getClaimGrounds().add(ClaimGroundEntity.builder()
+                .category(ClaimGroundCategory.SECURE_OR_FLEXIBLE_OTHER)
+                .code("OTHER")
+                .description("secure other description")
+                .reason("secure other reason")
+                .claim(claim)
+                .build());
+
+            ClaimFormPayload payload = builder.build(pcsCase);
+
+            assertThat(payload.isShowDescriptionOfGrounds()).isTrue();
+            assertThat(payload.getOtherGroundsDescription()).isEqualTo("secure other description");
+            assertThat(payload.getGroundsWithReasons())
+                .extracting(ClaimFormGround::getNameAndNumber, ClaimFormGround::getReasonFreeText)
+                .containsExactly(tuple("Other", "secure other reason"));
+            // Like assured, secure/flexible never hits the "Why is the claimant claiming possession?" row.
             assertThat(payload.getWhyClaimingPossessionGrounds()).isEmpty();
         }
 

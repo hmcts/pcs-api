@@ -1,5 +1,8 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim;
 
+import lombok.AllArgsConstructor;
+import org.springframework.stereotype.Component;
+import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -7,20 +10,27 @@ import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGroundsAlternativeAccomm;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleGroundsReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleMandatoryGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleMandatoryGroundsAlternativeAccomm;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexiblePossessionGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.util.PossessionGroundsValidationUtil;
 
 import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGrounds.RENT_ARREARS_OR_BREACH_OF_TENANCY;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.ENGLAND;
 
+@AllArgsConstructor
+@Component
 public class SecureOrFlexibleGroundsForPossession implements CcdPageConfiguration {
+
+    private final PossessionGroundsValidationUtil possessionGroundsValidationUtil;
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -49,6 +59,10 @@ public class SecureOrFlexibleGroundsForPossession implements CcdPageConfiguratio
                             SecureOrFlexibleMandatoryGrounds.ANTI_SOCIAL))
             .optional(SecureOrFlexiblePossessionGrounds::getSecureOrFlexibleMandatoryGroundsAlt)
             .optional(SecureOrFlexiblePossessionGrounds::getSecureOrFlexibleDiscretionaryGroundsAlt)
+            .optional(SecureOrFlexiblePossessionGrounds::getSecureOrFlexibleOtherGround)
+            .mandatory(SecureOrFlexiblePossessionGrounds::getSecureOrFlexibleOtherGroundDescription,
+                    ShowConditions.fieldContains("secureOrFlexibleOtherGround",
+                            AssuredAdditionalOtherGround.OTHER))
             .done()
             .label("secureOrFlexibleGroundsForPossession-saveAndReturn", CommonPageContent.SAVE_AND_RETURN);
     }
@@ -69,39 +83,60 @@ public class SecureOrFlexibleGroundsForPossession implements CcdPageConfiguratio
         Set<SecureOrFlexibleMandatoryGroundsAlternativeAccomm> mandatoryGroundsAlt =
                 grounds.getSecureOrFlexibleMandatoryGroundsAlt();
 
-        boolean hasOtherDiscretionaryGrounds = discretionaryGrounds
+        Set<AssuredAdditionalOtherGround> otherGrounds = grounds.getSecureOrFlexibleOtherGround();
+
+        boolean hasOtherDiscretionaryGrounds = !CollectionUtils.isEmpty(discretionaryGrounds)
+                && discretionaryGrounds
                 .stream()
                 .anyMatch(ground -> ground != RENT_ARREARS_OR_BREACH_OF_TENANCY
                 );
 
-        if (discretionaryGrounds.isEmpty() && discretionaryGroundsAlt.isEmpty() && mandatoryGrounds.isEmpty()
-            && mandatoryGroundsAlt.isEmpty()) {
+        boolean hasOtherGround = !CollectionUtils.isEmpty(otherGrounds);
+
+        if (CollectionUtils.isEmpty(discretionaryGrounds) && CollectionUtils.isEmpty(discretionaryGroundsAlt)
+            && CollectionUtils.isEmpty(mandatoryGrounds) && CollectionUtils.isEmpty(mandatoryGroundsAlt)
+            && !hasOtherGround) {
             return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
                 .errorMessageOverride("Please select at least one ground")
                 .build();
-        } else if (mandatoryGrounds.contains(SecureOrFlexibleMandatoryGrounds.ANTI_SOCIAL)
-                && grounds.getSecureAntisocialAdditionalGrounds().isEmpty()) {
+        } else if (!CollectionUtils.isEmpty(mandatoryGrounds)
+                && mandatoryGrounds.contains(SecureOrFlexibleMandatoryGrounds.ANTI_SOCIAL)
+                && CollectionUtils.isEmpty(grounds.getSecureAntisocialAdditionalGrounds())) {
             return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
                 .errorMessageOverride("Please select at least one absolute ground for possession for antisocial "
                         + "behaviour")
                 .build();
         }
 
-        if (!discretionaryGrounds.contains(RENT_ARREARS_OR_BREACH_OF_TENANCY)) {
+        if (CollectionUtils.isEmpty(discretionaryGrounds)
+                || !discretionaryGrounds.contains(RENT_ARREARS_OR_BREACH_OF_TENANCY)) {
             // Ground 1 not selected - clear rent arrears data
             caseData.setRentArrearsOrBreachOfTenancy(Set.of());
         }
         if (hasOtherDiscretionaryGrounds
-                || !discretionaryGroundsAlt.isEmpty()
-                || !mandatoryGrounds.isEmpty()
-                || !mandatoryGroundsAlt.isEmpty()
+                || !CollectionUtils.isEmpty(discretionaryGroundsAlt)
+                || !CollectionUtils.isEmpty(mandatoryGrounds)
+                || !CollectionUtils.isEmpty(mandatoryGroundsAlt)
+                || hasOtherGround
         ) {
             caseData.setShowReasonsForGroundsPage(YesOrNo.YES);
         } else {
             caseData.setShowReasonsForGroundsPage(YesOrNo.NO);
         }
-        return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
-            .data(caseData)
-            .build();
+        if (!hasOtherGround) {
+            clearOtherGroundAnswers(caseData, grounds);
+        }
+
+        return possessionGroundsValidationUtil.validateOtherGroundDescription(caseData,
+                grounds.getSecureOrFlexibleOtherGroundDescription());
+    }
+
+    // Other not selected - clear any description and reason left from an earlier selection
+    private static void clearOtherGroundAnswers(PCSCase caseData, SecureOrFlexiblePossessionGrounds grounds) {
+        grounds.setSecureOrFlexibleOtherGroundDescription(null);
+        SecureOrFlexibleGroundsReasons reasons = caseData.getSecureOrFlexibleGroundsReasons();
+        if (reasons != null) {
+            reasons.setSecureOrFlexibleOtherGroundReason(null);
+        }
     }
 }
