@@ -109,7 +109,7 @@ aatEnv:
 # Endpoints of AAT for the services in cftlib's JVM, from global.environment.
 aat:
   s2sUrl: "http://rpe-service-auth-provider-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal"
-  idamApiUrl: "https://idam-web-public.{{ .Values.global.environment }}.platform.hmcts.net"
+  idamApiUrl: "https://idam-api.{{ .Values.global.environment }}.platform.hmcts.net"
   # cftlib defaults the token issuers AAT deploys (HMC's OIDC_ISSUER*, WA's IDAM_SECURITY_ALLOWED_ISSUER_0 and _1).
   # Variables set here, such as OIDC_ISSUER_WEB_PUBLIC, replace them.
   issuers: {}

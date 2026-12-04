@@ -36,8 +36,9 @@ import java.util.stream.Collectors;
  * organisational role mapping and professional refresh give them in AAT's own Access Management. The pod's
  * Access Management is cftlib's, which has neither, and with AAT auth cftlib creates no users.
  *
- * <p>Role assignments are made against the id AAT's IDAM gives an account, which is found by signing the account in
- * with the shared test user password and the pcs-api client, both read from the pcs key vault.</p>
+ * <p>Role assignments are made against the id AAT's IDAM gives an account, which is read from IDAM's testing-support
+ * API by email, as the PCS system user. No test user is signed in, as their passwords differ and failed sign-ins on
+ * accounts other teams share risk locking them.</p>
  */
 @Component
 class CftlibAatUsers {
@@ -54,24 +55,31 @@ class CftlibAatUsers {
     private final String idamUrl;
     private final String clientId;
     private final String clientSecret;
-    private final String userPassword;
+    private final String testingSupportUrl;
+    private final String systemUsername;
+    private final String systemPassword;
+    private String systemToken;
 
     CftlibAatUsers(OrganisationDetailsService organisationDetailsService,
                    @Value("${idam.api.url}") String idamUrl,
                    @Value("${IDAM_CLIENT_ID:pcs-api}") String clientId,
                    @Value("${IDAM_CLIENT_SECRET}") String clientSecret,
-                   @Value("${IDAM_PCS_USER_PASSWORD:}") String userPassword) {
+                   @Value("${IDAM_TESTING_SUPPORT_URL:}") String testingSupportUrl,
+                   @Value("${idam.system-user.username}") String systemUsername,
+                   @Value("${idam.system-user.password}") String systemPassword) {
         this.organisationDetailsService = organisationDetailsService;
         this.idamUrl = idamUrl;
         this.clientId = clientId;
         this.clientSecret = clientSecret;
-        this.userPassword = userPassword;
+        this.testingSupportUrl = testingSupportUrl;
+        this.systemUsername = systemUsername;
+        this.systemPassword = systemPassword;
     }
 
     void seed(CFTLib lib) throws IOException, InterruptedException {
-        if (userPassword.isBlank()) {
-            throw new IllegalStateException("IDAM_PCS_USER_PASSWORD is not set, so the AAT test users cannot be found. "
-                + "It comes from the idam-pcs-user-password secret of the pcs key vault.");
+        if (testingSupportUrl.isBlank()) {
+            throw new IllegalStateException("IDAM_TESTING_SUPPORT_URL is not set, so the AAT test users "
+                + "cannot be found. It comes from the idam-testing-support-url secret of the pcs key vault.");
         }
 
         JsonNode config;
@@ -132,8 +140,10 @@ class CftlibAatUsers {
      * What professional refresh gives a member of the organisation: a group role for each party role the
      * organisation's profile has an access type for, named as the group access type names it.
      */
-    private List<Map<String, Object>> professionalRoleAssignments(String email, String id) {
-        OrganisationDetailsResponse organisation = organisationDetailsService.getOrganisationDetails(id);
+    private List<Map<String, Object>> professionalRoleAssignments(String email, String id)
+        throws InterruptedException {
+        OrganisationDetailsResponse organisation = retrying(
+            "rd-professional for " + email, () -> organisationDetailsService.requireOrganisationDetails(id));
         if (organisation == null) {
             LOG.warn("{} has no organisation in rd-professional, so gets no organisation role", email);
             return List.of();
@@ -160,59 +170,94 @@ class CftlibAatUsers {
     }
 
     /**
-     * The id AAT's IDAM gives the account, or null where IDAM refuses it, which retrying does not change. A server
-     * error or a throttle is retried, then fails the boot.
+     * The id AAT's IDAM gives the account, or null where IDAM does not know it, which retrying does not change.
      */
-    private String idOf(String email) throws IOException, InterruptedException {
-        for (int attempt = 1; ; attempt++) {
-            var response = signInAndGetUserInfo(email);
-            if (response.statusCode() == 200) {
-                var id = objectMapper.readTree(response.body()).path("uid").asText(null);
-                if (id != null) {
-                    return id;
-                }
-                LOG.warn("IDAM's userinfo for {} has no uid, so it is skipped", email);
-                return null;
+    private String idOf(String email) throws InterruptedException {
+        var response = retrying("IDAM testing support for " + email, () -> lookUp(email));
+        if (response.statusCode() != 200) {
+            LOG.warn("IDAM testing support has no user {} ({}), so it is skipped", email, response.statusCode());
+            return null;
+        }
+        try {
+            var body = objectMapper.readTree(response.body());
+            var id = (body.isArray() ? body.path(0) : body).path("id").asText(null);
+            if (id == null) {
+                LOG.warn("IDAM testing support has no id for {}, so it is skipped", email);
             }
-            boolean retryable = response.statusCode() >= 500 || response.statusCode() == 429;
-            if (!retryable) {
-                LOG.warn("IDAM would not sign {} in ({}), so it is skipped", email, response.statusCode());
-                return null;
+            return id;
+        } catch (IOException e) {
+            throw new IllegalStateException("IDAM testing support answered " + email + " with unreadable JSON", e);
+        }
+    }
+
+    private HttpResponse<String> lookUp(String email) throws IOException, InterruptedException {
+        var uri = URI.create(testingSupportUrl + "/test/idam/users?email="
+                                 + URLEncoder.encode(email, StandardCharsets.UTF_8));
+        return http.send(HttpRequest.newBuilder(uri)
+                             .header("Authorization", "Bearer " + systemToken())
+                             .timeout(REQUEST_TIMEOUT)
+                             .GET()
+                             .build(),
+                         HttpResponse.BodyHandlers.ofString());
+    }
+
+    private String systemToken() throws IOException, InterruptedException {
+        if (systemToken == null) {
+            var form = Map.of(
+                "grant_type", "password",
+                "username", systemUsername,
+                "password", systemPassword,
+                "client_id", clientId,
+                "client_secret", clientSecret,
+                "scope", "openid profile roles"
+            );
+            var body = form.entrySet().stream()
+                .map(e -> e.getKey() + "=" + URLEncoder.encode(e.getValue(), StandardCharsets.UTF_8))
+                .collect(Collectors.joining("&"));
+            var response = http.send(HttpRequest.newBuilder(URI.create(idamUrl + "/o/token"))
+                                         .header("Content-Type", "application/x-www-form-urlencoded")
+                                         .timeout(REQUEST_TIMEOUT)
+                                         .POST(HttpRequest.BodyPublishers.ofString(body))
+                                         .build(),
+                                     HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                throw new IllegalStateException("IDAM would not give the system user a token: "
+                                                    + response.statusCode());
+            }
+            systemToken = objectMapper.readTree(response.body()).path("access_token").asText();
+        }
+        return systemToken;
+    }
+
+    private interface Call<T> {
+        T run() throws IOException, InterruptedException;
+    }
+
+    /**
+     * Runs the call, retrying with backoff on I/O failures (timeouts, refused connections) and, for an HTTP response,
+     * on 5xx and 429. Other responses are returned for the caller to judge. A failure that outlasts the attempts fails
+     * the boot.
+     */
+    private <T> T retrying(String what, Call<T> call) throws InterruptedException {
+        for (int attempt = 1; ; attempt++) {
+            String failure;
+            try {
+                var result = call.run();
+                if (!(result instanceof HttpResponse<?> response) || !retryable(response.statusCode())) {
+                    return result;
+                }
+                failure = "answered " + response.statusCode();
+            } catch (IOException | RuntimeException e) {
+                failure = "failed: " + e;
             }
             if (attempt == ATTEMPTS) {
-                throw new IllegalStateException("IDAM answered " + response.statusCode() + " for " + email);
+                throw new IllegalStateException(what + " " + failure);
             }
             Thread.sleep(Duration.ofSeconds(2L * attempt).toMillis());
         }
     }
 
-    private HttpResponse<String> signInAndGetUserInfo(String email) throws IOException, InterruptedException {
-        var form = Map.of(
-            "grant_type", "password",
-            "username", email,
-            "password", userPassword,
-            "client_id", clientId,
-            "client_secret", clientSecret,
-            "scope", "openid profile roles"
-        );
-        var body = form.entrySet().stream()
-            .map(e -> e.getKey() + "=" + URLEncoder.encode(e.getValue(), StandardCharsets.UTF_8))
-            .collect(Collectors.joining("&"));
-        var token = http.send(HttpRequest.newBuilder(URI.create(idamUrl + "/o/token"))
-                                  .header("Content-Type", "application/x-www-form-urlencoded")
-                                  .timeout(REQUEST_TIMEOUT)
-                                  .POST(HttpRequest.BodyPublishers.ofString(body))
-                                  .build(),
-                              HttpResponse.BodyHandlers.ofString());
-        if (token.statusCode() != 200) {
-            return token;
-        }
-        var accessToken = objectMapper.readTree(token.body()).path("access_token").asText();
-        return http.send(HttpRequest.newBuilder(URI.create(idamUrl + "/o/userinfo"))
-                             .header("Authorization", "Bearer " + accessToken)
-                             .timeout(REQUEST_TIMEOUT)
-                             .GET()
-                             .build(),
-                         HttpResponse.BodyHandlers.ofString());
+    private static boolean retryable(int status) {
+        return status >= 500 || status == 429;
     }
 }

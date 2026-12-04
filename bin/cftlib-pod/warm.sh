@@ -14,18 +14,70 @@
 set -euo pipefail
 
 cd /app
+# Set by Jenkinsfile_CNP through the Dockerfile; the default is a fallback that must match it.
 features=${CFTLIB_FEATURES:-wa,hmc,localServices,camunda}
 export RSE_LIB_DEPENDENCY_MODE=process
 export PCS_CFTLIB_NO_COMPOSE=true
 export RSE_LIB_AUTH_MODE=local
-export RSE_LIB_FEATURES=$(tr ',' '\n' <<<"$features" | grep -vx -e hmc -e servicebus | paste -sd, -)
+warm_features=$(tr ',' '\n' <<<"$features" | grep -vx -e hmc -e servicebus | paste -sd, -)
 
-# The single-use daemon a --no-daemon build forks gets 512 MiB by default, which compiling the service outgrows.
-gradle=(./gradlew --no-daemon --console=plain -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=768m")
+# The agent building this image has little memory, so nothing here runs together that need not. Compiling is done on
+# its own, as it is what outgrows the 512 MiB a single-use daemon gets by default. The boots then give the daemon
+# little, and cap the cftlib JVM's heap and node's, so that XUI's yarn install (the biggest consumer) fits alongside.
+export CFTLIB_MAX_HEAP=${WARM_JVM_HEAP:-1280m}
+export NODE_OPTIONS=--max-old-space-size=${WARM_NODE_HEAP:-1024}
+gradle=(./gradlew --no-daemon --console=plain -Dorg.gradle.jvmargs="-Xmx1536m -XX:MaxMetaspaceSize=768m")
+boot_gradle=(./gradlew --no-daemon --console=plain -Dorg.gradle.jvmargs="-Xmx512m -XX:MaxMetaspaceSize=512m")
+
+"${gradle[@]}" classes cftlibClasses cftlibTestClasses writeManifestRuntime
+
+# XUI's yarn install and Angular build are the biggest memory users, and the cftlib JVM running the services would hold
+# several GB beside them. cftlib's own XUI build is run here on its own, in a JVM with just that, and stops once the build
+# is recorded; the boot below then reuses it, as it would any existing build, and only starts XUI.
+mkdir -p /tmp/xui-build
+cat >/tmp/xui-build/XuiBuild.java <<'JAVA'
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.stream.Stream;
+
+public class XuiBuild {
+    public static void main(String[] args) throws Exception {
+        var marker = Path.of(System.getProperty("user.home"), ".cftlib", "xui");
+        var builder = new Thread(() -> {
+            try {
+                uk.gov.hmcts.rse.ccd.lib.Xui.manageCases().start();
+            } catch (Exception e) {
+                // Once built it waits for an auth server that is not running and gives up, which the marker below tells apart.
+                e.printStackTrace();
+            }
+        });
+        builder.setDaemon(true);
+        builder.start();
+        while (true) {
+            if (Files.isDirectory(marker)) {
+                try (Stream<Path> files = Files.list(marker)) {
+                    if (files.anyMatch(file -> file.toString().endsWith(".built"))) {
+                        System.exit(0);
+                    }
+                }
+            }
+            if (!builder.isAlive()) {
+                System.exit(1);
+            }
+            Thread.sleep(2000);
+        }
+    }
+}
+JAVA
+xui_classpath=$(tail -n +2 build/cftlib/runtime | tr '\n' ':')
+if ! RSE_LIB_LOG_FOLDER=/tmp/xui-build java -Xmx256m -cp "$xui_classpath" /tmp/xui-build/XuiBuild.java; then
+  echo "XUI build failed" >&2
+  tail -n 100 /tmp/xui-build/*.log >&2 || true
+  exit 1
+fi
+rm -rf /tmp/xui-build
 
 log=/tmp/warm-boot.log
-"${gradle[@]}" bootWithCCD >"$log" 2>&1 &
-boot=$!
 
 fail() {
   echo "warm boot failed: $1" >&2
@@ -38,14 +90,6 @@ fail() {
   kill "$boot" 2>/dev/null || true
   exit 1
 }
-
-deadline=$((SECONDS + 2400))
-until grep -q 'Cftlib application .* is ready \*\*\*\* 0 remaining' "$log" \
-  && grep -q 'xui-manage-cases: listening on port' "$log"; do
-  kill -0 "$boot" 2>/dev/null || fail "gradle exited before cftlib was ready"
-  (( SECONDS < deadline )) || fail "timed out"
-  sleep 5
-done
 
 descendants() {
   local parent=$1 child
@@ -86,8 +130,31 @@ stop_boot() {
   exit 1
 }
 
-stop_boot
-wait "$boot" || true
+
+# Boots cftlib with the features given, waits for it, and stops it. $2 is whether XUI is wanted.
+warm_boot() {
+  export RSE_LIB_FEATURES=$1
+  if [[ $2 == xui ]]; then
+    unset RSE_LIB_XUI RSE_LIB_XUI_MO
+  else
+    export RSE_LIB_XUI=off RSE_LIB_XUI_MO=off
+  fi
+  "${boot_gradle[@]}" bootWithCCD >"$log" 2>&1 &
+  boot=$!
+
+  local deadline=$((SECONDS + 2400))
+  until grep -q 'Cftlib application .* is ready \*\*\*\* 0 remaining' "$log" \
+    && { [[ $2 != xui ]] || grep -q 'xui-manage-cases: listening on port' "$log"; }; do
+    kill -0 "$boot" 2>/dev/null || fail "gradle exited before cftlib was ready"
+    (( SECONDS < deadline )) || fail "timed out"
+    sleep 5
+  done
+
+  stop_boot
+  wait "$boot" || true
+}
+
+warm_boot "$warm_features" xui
 
 rm -rf "$HOME"/.cftlib/xui/*.pid "$HOME"/.cftlib/xui/*.lock
 rm -rf /app/build/cftlib /tmp/warm-boot.log
@@ -99,5 +166,5 @@ hearing_manifests=()
 if [[ ,$features, == *,hmc,* ]]; then
   hearing_manifests=(writeManifesthmc-cft-hearing-service writeManifesthmc-hmi-inbound-adapter writeManifesthmc-hmi-outbound-adapter)
 fi
-RSE_LIB_FEATURES="$features" "${gradle[@]}" "${hearing_manifests[@]}" writeServiceBusConfig
+RSE_LIB_FEATURES="$features" "${boot_gradle[@]}" "${hearing_manifests[@]}" writeServiceBusConfig
 mkdir -p /app/build/cftlib/postgres

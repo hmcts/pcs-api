@@ -685,7 +685,10 @@ tasks.withType(CftlibExec).configureEach {
 
   // ExUI config overrides
   environment 'XUI_JURISDICTIONS', 'PCS'
-  environment 'XUI_DOCUMENTS_API_V2', envOr('XUI_DOCUMENTS_API_V2', 'http://ccd-case-document-am-api-aat.service.core-compute-aat.internal')
+  // With AAT auth XUI's document calls go to the CDAM in this JVM, which cftlib's XUI reaches on localhost in process mode
+  environment 'XUI_DOCUMENTS_API_V2', aatAuth
+    ? 'http://localhost:4455'
+    : envOr('XUI_DOCUMENTS_API_V2', 'http://ccd-case-document-am-api-aat.service.core-compute-aat.internal')
   // Point XUI's common data (case-linking reason codes) at the local wiremock stub. With AAT auth XUI reads AAT's.
   if (!aatAuth) {
     environment 'SERVICES_PRD_COMMONDATA_API', envOr('SERVICES_PRD_COMMONDATA_API', 'http://host.docker.internal:8083')

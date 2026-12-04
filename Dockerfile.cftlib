@@ -13,8 +13,9 @@ COPY --from=hmctsprod.azurecr.io/base/node:24-debian /usr/local/bin/node /usr/lo
 
 RUN mkdir -p /app && chown -R 1000:1000 /app /home/ubuntu
 
-# The features the pod runs with, which the chart sets as RSE_LIB_FEATURES (values.preview.template.yaml). They shape
-# the Service Bus emulator's config written below.
+# The features the pod runs with. Jenkinsfile_CNP defines them (CFTLIB_FEATURES) and passes them here and to the chart
+# values; this default and the one in warm.sh are fallbacks that must match it. They shape the Service Bus emulator's
+# config written below.
 ARG CFTLIB_FEATURES=wa,hmc,localServices,camunda
 
 ENV HOME=/home/ubuntu \

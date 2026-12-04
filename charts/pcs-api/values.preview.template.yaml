@@ -8,7 +8,7 @@ cftlib:
   ingressHost: ${SERVICE_FQDN}
   applicationPort: 3206
   serviceAccountName: pcs
-  features: [wa, hmc, localServices, camunda]
+  features: [${CFTLIB_FEATURES}]
   keyVaults:
     pcs:
       secrets:
@@ -30,8 +30,8 @@ cftlib:
           alias: LAUNCHDARKLY_SDK_KEY
         - name: docmosis-access-key
           alias: DOCMOSIS_ACCESS_KEY
-        - name: idam-pcs-user-password
-          alias: IDAM_PCS_USER_PASSWORD
+        - name: idam-testing-support-url
+          alias: IDAM_TESTING_SUPPORT_URL
   env:
     # The container has no docker, so cftlib's compose dependencies are left out of the build.
     PCS_CFTLIB_NO_COMPOSE: "true"

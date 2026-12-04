@@ -89,6 +89,9 @@ withPipeline(type, product, component) {
     env.CFTLIB_ENABLED = cftlibPreview ? "true" : "false"
     env.PCS_API_JAVA_ENABLED = cftlibPreview ? "false" : "true"
     if (cftlibPreview) {
+      // The features cftlib runs, for the chart values and the image build. Dockerfile.cftlib and warm.sh carry the same
+      // list as a fallback, which must match.
+      env.CFTLIB_FEATURES = "wa,hmc,localServices,camunda"
       // IDAM and S2S stay AAT's. The tests need the pod's own data store and CDAM, whose cases and documents are not in AAT.
       def previewHost = "pcs-api-pr-${CHANGE_ID}.preview.platform.hmcts.net"
       env.DATA_STORE_URL_BASE = "https://ccd-data-store-api-${previewHost}"
@@ -229,7 +232,7 @@ withPipeline(type, product, component) {
         // az sends the context filtered by .dockerignore, which the production image keeps as an allowlist.
         sh "cp .dockerignore .dockerignore.production && cp Dockerfile.cftlib.dockerignore .dockerignore"
         try {
-          sh "env AZURE_CONFIG_DIR=/opt/jenkins/.azure-${env.SUBSCRIPTION_NAME} az acr build --no-format -r ${registry} -g ${env.REGISTRY_RESOURCE_GROUP} --subscription ${env.REGISTRY_SUBSCRIPTION} -t pcs/api:${env.CFTLIB_IMAGE_TAG} -f Dockerfile.cftlib ."
+          sh "env AZURE_CONFIG_DIR=/opt/jenkins/.azure-${env.SUBSCRIPTION_NAME} az acr build --no-format -r ${registry} -g ${env.REGISTRY_RESOURCE_GROUP} --subscription ${env.REGISTRY_SUBSCRIPTION} -t pcs/api:${env.CFTLIB_IMAGE_TAG} --build-arg CFTLIB_FEATURES=${env.CFTLIB_FEATURES} -f Dockerfile.cftlib ."
         } finally {
           sh "mv .dockerignore.production .dockerignore"
         }
