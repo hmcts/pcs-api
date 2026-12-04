@@ -50,7 +50,11 @@ public class HearingView {
     }
 
     /** The case's Manage hearing events that edited a hearing, which record what changed as their description. */
-    private List<CaseHistoryEvent> amendments(long caseReference) {
+    private List<CaseHistoryEvent> amendments(Long caseReference) {
+        if (caseReference == null) {
+            // A case not yet created has no history
+            return List.of();
+        }
         return caseEventHistory.eventMetadata(caseReference, List.of(EventId.manageHearing.name())).stream()
             .filter(event -> StringUtils.isNotBlank(event.description()))
             .toList();
