@@ -569,7 +569,7 @@ class NotificationServiceTest {
                               .claimantName("JANE SMITH")
                               .primaryDefendantName("JOHN DOE")
                               .build())
-                    .nextStepUrl("manageCaseUrl/cases/case-details/PCS/PCS/1234567890#Case%20Parties")
+                    .nextStepUrl("manageCaseUrl/cases/case-details/1234567890#Case%20Parties")
                     .build());
             lenient().when(notificationPersonalisationFactory
                                .forClaimant(anyLong(), any(PCSCase.class)))
@@ -579,7 +579,7 @@ class NotificationServiceTest {
                     .caseName("Jane Smith vs John Doe")
                     .claimantName("JANE SMITH")
                     .primaryDefendantName("JOHN DOE")
-                    .nextStepUrl("manageCaseUrl/cases/case-details/PCS/PCS/1234567890#Next%20steps")
+                    .nextStepUrl("manageCaseUrl/cases/case-details/1234567890#Next%20steps")
                     .build());
         }
 
@@ -1327,7 +1327,7 @@ class NotificationServiceTest {
                     .caseName("Jane Smith vs John Doe")
                     .claimantName("JANE SMITH")
                     .primaryDefendantName("JOHN DOE")
-                    .nextStepUrl("frontEndUrl/cases/case-details/PCS/PCS/1234567890#Next%20steps")
+                    .nextStepUrl("frontEndUrl/cases/case-details/1234567890#Next%20steps")
                     .build());
         }
 
