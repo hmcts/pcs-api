@@ -40,6 +40,16 @@ public class NotificationTemplateConfiguration {
         return getLegacyTemplateId(template);
     }
 
+    /** Whether the template has an id for the current release, so an email can be sent with it. */
+    public boolean isConfigured(EmailTemplate template) {
+        Map<String, String> configured = isRelease14Enabled() ? templates : legacyTemplates;
+        return configured != null && !isBlankId(configured.get(template.getTemplateKey()));
+    }
+
+    private static boolean isBlankId(String templateId) {
+        return templateId == null || templateId.isBlank();
+    }
+
     public String getWelshTemplateId(EmailTemplate template) {
         if (!isRelease14Enabled()) {
             return getTemplateId(template);
