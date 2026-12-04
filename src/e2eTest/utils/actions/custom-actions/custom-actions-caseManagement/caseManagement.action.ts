@@ -77,7 +77,7 @@ export class CaseManagementAction implements IAction {
       ['uploadRelativeEvidence', () => this.uploadRelativeEvidence(fieldName as actionRecord)],
       ['uploadADocument', () => this.uploadADocument(page, fieldName as actionRecord)],
       ['verifyReferToJudge', () => this.verifyReferToJudge(fieldName as actionRecord)],
-      ['editHearing', () => this.editHearing(fieldName as actionRecord)],
+      ['editHearing', () => this.editHearing(page, fieldName as actionRecord)],
       ['confirmHearingEdited', () => this.confirmHearingEdited(fieldName as actionRecord)],
       ['getAddressInfo', () => this.getAddressInfo(fieldName as actionRecord)],
       ['verifyGenAppConfirm', () => this.verifyGenAppConfirm()],
@@ -599,7 +599,7 @@ private formatDisplayDate(entered: string): string {
     await performAction('reTryOnCallBackError', manageHearing.continueButton, manageHearingOption.nextPage as string);
   }
 
-  private async editHearing(editHearingData: actionRecord) {
+  private async editHearing(page: Page, editHearingData: actionRecord) {
     await this.validateCaseDetails(editHearingData.submitPayload);
     await performAction('clickRadioButton', {
       question: editHearingData.typeOfHearingQuestion,
@@ -636,6 +636,12 @@ private formatDisplayDate(entered: string): string {
       });
     }
     await performAction('inputText', editHearingData.additionalInformationLabel, CaseManagementCommonUtils.generateRandomString(editHearingData.input as number));
+    // The amendment reason is asked for only when the case management release 2 flag is on.
+    const amendmentReason = page.getByRole('combobox', { name: editHearing.amendmentReason.dropdownLabel });
+    if (await amendmentReason.isVisible()) {
+      await amendmentReason.selectOption({ label: editHearing.amendmentReason.option });
+      await expect(amendmentReason.locator('option:checked')).toHaveText(editHearing.amendmentReason.option);
+    }
     await performAction('reTryOnCallBackError', editHearing.continueButton, editHearingData.nextPage as string);
 
   }

@@ -64,6 +64,7 @@ public class ManageHearingPage implements CcdPageConfiguration, CcdPage {
                 .readonly(Hearing::getIsWithoutNotice, NEVER_SHOW, true)
                 .readonly(Hearing::getAdditionalInformation, NEVER_SHOW, true)
                 .readonly(Hearing::getCancellationReason, NEVER_SHOW, true)
+                .readonly(Hearing::getAmendmentReasonSelection, NEVER_SHOW, true)
             .done();
     }
 
@@ -89,6 +90,11 @@ public class ManageHearingPage implements CcdPageConfiguration, CcdPage {
                         && caseData.getManageHearingOption() == ManageHearingOption.CANCEL) {
                     caseData.getHearing().setCancellationReasonSelection(
                         hearingService.buildCancellationReasonSelection());
+                }
+                if (caseData.caseManagementR2Enabled()
+                        && caseData.getManageHearingOption() == ManageHearingOption.EDIT) {
+                    caseData.getHearing().setAmendmentReasonSelection(hearingService
+                        .buildAmendmentReasonSelection(caseData.getHearing().getAmendmentReasonSelection()));
                 }
                 caseData.getHearing().setHearingSummaryMarkdown(
                     hearingSummaryRenderer.renderMarkdown(selected, caseData.getHearingSummaryLocation(),
