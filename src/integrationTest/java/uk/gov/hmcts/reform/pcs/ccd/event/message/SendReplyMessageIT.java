@@ -1,9 +1,16 @@
 package uk.gov.hmcts.reform.pcs.ccd.event.message;
 
+import com.google.common.collect.ImmutableSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import uk.gov.hmcts.ccd.sdk.ConfigBuilderImpl;
+import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
+import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
+import uk.gov.hmcts.ccd.sdk.api.Event;
+import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
+import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport.Actor;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport.UnexpectedResponse;
@@ -11,6 +18,7 @@ import uk.gov.hmcts.ccd.sdk.type.DynamicList;
 import uk.gov.hmcts.ccd.sdk.type.DynamicListElement;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.camunda.TaskType;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -28,6 +36,7 @@ import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.OrderEventIT;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -67,6 +76,8 @@ class SendReplyMessageIT extends OrderEventIT {
     private CcdEventTestSupport<PCSCase, State> events;
     @Autowired
     private IssuedCases cases;
+    @Autowired
+    private SendReplyMessage sendReplyMessageEvent;
 
     private long caseReference;
     private Actor caseworker;
@@ -79,6 +90,7 @@ class SendReplyMessageIT extends OrderEventIT {
             PartyEntity defendant = pcsCase.getParties().stream()
                 .filter(party -> party.getOrgName() == null).findFirst().orElseThrow();
             pcsCase.addGenApp(GenAppEntity.builder().party(defendant).type(ADJOURN).state(GEN_APP_ISSUED)
+                .applicationSubmittedDate(LocalDateTime.of(2026, 10, 1, 9, 30))
                 .whatOrderWanted("The hearing is adjourned.").build());
         });
         caseworker = events.registerActor("Tom", "Caseworker", "caseworker-pcs");
@@ -133,7 +145,7 @@ class SendReplyMessageIT extends OrderEventIT {
 
         assertThat(replyList(judge)).isEmpty();
         List<DynamicListElement> forStaff = replyList(caseworker);
-        events.start(caseReference, sendReplyMessage.name()).as(caseworker).startExpectingSuccess()
+        var closed = events.start(caseReference, sendReplyMessage.name()).as(caseworker).startExpectingSuccess()
             .edit(pcsCase -> {
                 pcsCase.setMessageAction(MessageAction.REPLY);
                 pcsCase.setMessageReplyList(chosen(forStaff));
@@ -141,6 +153,9 @@ class SendReplyMessageIT extends OrderEventIT {
                 pcsCase.setMessageClosureNote("Listed.");
             })
             .as(caseworker).submitExpectingSuccess();
+        // Until the service words what happens next, the confirmation says only that the message is closed.
+        assertThat(closed.confirmationHeader()).isEqualTo("# Message closed");
+        assertThat(closed.confirmationBody()).isNull();
 
         verify(camundaService).cancelMessageTask(caseReference, messageId, TaskType.REVIEW_MESSAGE_STAFF);
         verify(camundaService).createTask(eq(caseReference), eq(TaskType.REVIEW_MESSAGE_JUDGE),
@@ -237,8 +252,8 @@ class SendReplyMessageIT extends OrderEventIT {
 
         events.external(caseReference, MAKE_ORDER).as(judge).submitExpectingSuccess(new MakeOrderRequest(
             SUBMIT_FOR_REVIEW, new OrderChange(null, 0, OrderType.FREE_FORM,
-                Map.of("app-" + genAppId + "-decision", "grant"), WORDING,
-                List.of(new ApplicationDecision(genAppId, GenAppDecision.GRANT))), null));
+                Map.of("app-" + genAppId + "-decision", "freeform"), WORDING,
+                List.of(new ApplicationDecision(genAppId, GenAppDecision.DISPOSED))), null));
 
         assertThat(replyList(judge)).isEmpty();
         assertThat(events.view(caseReference, caseworker).getMessagesMarkdown())
@@ -323,6 +338,19 @@ class SendReplyMessageIT extends OrderEventIT {
     }
 
     @Test
+    @DisplayName("asks whether to send or reply when neither is chosen, on its page and on submit")
+    void asksWhetherToSendOrReply() {
+        PCSCase chosen = PCSCase.builder().build();
+
+        assertThat(continueFirstPage(chosen).getErrors()).containsExactly(SendReplyMessage.NO_ACTION);
+        assertThat(events.event(caseReference, sendReplyMessage.name(), chosen).as(caseworker)
+            .submitExpectingErrors().errors()).containsExactly(SendReplyMessage.NO_ACTION);
+
+        chosen.setMessageAction(MessageAction.SEND);
+        assertThat(continueFirstPage(chosen).getErrors()).isEmpty();
+    }
+
+    @Test
     @DisplayName("shows a message on the Messages tab as typed, not as markdown or with the case's fields in it")
     void showsAMessageAsTyped() {
         PCSCase message = PCSCase.builder().messageAction(MessageAction.SEND)
@@ -336,6 +364,17 @@ class SendReplyMessageIT extends OrderEventIT {
             .contains("&#42;Re&#42; &#36;&#123;caseTitleMarkdown&#125;",
                 "They ask for:<br><br>1. more time<br><br>2. a hearing<br><br>    &#91;a link&#93;(http://x)")
             .doesNotContain("${");
+    }
+
+    /** Continues from the event's first page, whose check CCD calls as a mid-event that the test support skips. */
+    @SuppressWarnings("unchecked")
+    private AboutToStartOrSubmitResponse<PCSCase, State> continueFirstPage(PCSCase caseData) {
+        ConfigBuilderImpl<PCSCase, State, UserRole> config = new ConfigBuilderImpl<>(new ResolvedCCDConfig<>(
+            PCSCase.class, State.class, UserRole.class, Map.of(), ImmutableSet.of()));
+        sendReplyMessageEvent.configureDecentralised(config);
+        Event<PCSCase, UserRole, State> event = config.build().getEvents().get(sendReplyMessage.name());
+        MidEvent<PCSCase, State> firstPage = event.getFields().getPagesToMidEvent().get("messageAction");
+        return firstPage.handle(CaseDetails.<PCSCase, State>builder().id(caseReference).data(caseData).build(), null);
     }
 
     /** Court staff send the judges an urgent message about the case's application, and return it. */

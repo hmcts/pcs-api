@@ -131,8 +131,6 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .showCondition(ShowConditions.stateNotEquals(AWAITING_SUBMISSION_TO_HMCTS))
             .field(PCSCase::getCaseFileView, null, "#ARGUMENT(CaseFileView)");
 
-        buildBundleTab(builder);
-
         buildSummaryTab(builder);
 
         builder.tab("CaseHistory", "History")
@@ -144,7 +142,9 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field(PCSCase::getCaseTitleMarkdown)
             .field(PCSCase::getDashboardData)
             .field(PCSCase::getCaseNameHmctsInternal)
-            .field(PCSCase::getFeatureFlags);
+            .field(PCSCase::getFeatureFlags)
+            .field(PCSCase::getFormattedDefendantNames)
+            .field(PCSCase::getFormattedPropertyAddress);
 
         builder.tab("serviceRequest", "Service Request")
             .showCondition(ShowConditions.stateNotEquals(AWAITING_SUBMISSION_TO_HMCTS))
@@ -169,10 +169,22 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field("messagesMarkdownLabel")
             .field("messagesMarkdown", NEVER_SHOW);
 
+        builder.tab("notifications", "Notifications")
+            .showCondition(ShowConditions.and(ShowConditions.stateNotEquals(AWAITING_SUBMISSION_TO_HMCTS),
+                ShowConditions.featureFlagsEnabled(FeatureFlag.CASE_MANAGEMENT_R2)))
+            .field("notificationsMarkdownLabel")
+            .field("notificationsMarkdown", NEVER_SHOW);
+
         builder.tab("orders", "Orders")
             .showCondition(ShowConditions.featureFlagsEnabled(FeatureFlag.MAKE_ORDER))
             .field("orderListMarkdownLabel")
             .field("orderListMarkdown", NEVER_SHOW);
+
+        builder.tab("caseHearings", "Case hearings")
+            .showCondition(ShowConditions.and(ShowConditions.stateNotEquals(AWAITING_SUBMISSION_TO_HMCTS),
+                ShowConditions.featureFlagsEnabled(FeatureFlag.CASE_MANAGEMENT_R2)))
+            .field("hearingListMarkdownLabel")
+            .field("hearingListMarkdown", NEVER_SHOW);
 
         buildJudicialNotesTab(builder);
 
@@ -217,16 +229,6 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field(PCSCase::getCaseNotes);
     }
 
-    private void buildBundleTab(ConfigBuilder<PCSCase, State, AccessProfile> builder) {
-        builder.tab("bundle", "Bundle")
-            .showCondition("bundleTab_Status=\"*\"")
-            .field("bundleTab_Status")
-            .field("bundleTab_Bundle")
-            .field("bundleTab_LastUpdated")
-            .field("bundleTab_Pages")
-            .field("bundleTab_MissingDocuments");
-    }
-
     private void buildCasePartiesTab(ConfigBuilder<PCSCase, State, AccessProfile> builder) {
         builder.tab("caseParties", "Case Parties")
             .field("casePartiesHeading")
@@ -262,7 +264,7 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field("summaryTab_OccupationContractOrLicenceDetails")
             .field("noticeHeading", "summaryTab_NoticeDetails!=\"\"")
             .field("summaryTab_NoticeDetails")
-            .field("summaryTab_BreathingSpaceDetails", "summaryTab_BreathingSpaceDetails!=\"\"");
+            .field("breathingSpaceSummaryDetails", "breathingSpaceSummaryDetails!=\"\"");
     }
 
     private void buildCaseDetailsTab(ConfigBuilder<PCSCase, State, AccessProfile> builder) {
@@ -318,6 +320,7 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
 
     private void buildJudicialNotesTab(ConfigBuilder<PCSCase, State, AccessProfile> builder) {
         builder.tab("judicialNotes", "Judicial notes")
+            .showCondition(ShowConditions.featureFlagsEnabled(FeatureFlag.CASE_MANAGEMENT_R2))
             .field("judicialNotesMarkdownLabel")
             .field("judicialNotesMarkdown", NEVER_SHOW);
     }

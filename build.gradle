@@ -25,7 +25,7 @@ plugins {
   id 'org.flywaydb.flyway' version "$flywayVersion"
   id 'org.sonarqube' version '7.5.0.8588'
   id 'net.serenity-bdd.serenity-gradle-plugin' version "$serenityPluginVersion"
-  id 'hmcts.ccd.sdk' version '7.26.0'
+  id 'hmcts.ccd.sdk' version '7.32.0'
   id 'com.github.hmcts.rse-cft-lib' version '0.19.2474'
   id 'io.freefair.lombok' version '9.5.0'
   id 'au.com.dius.pact' version '4.7.6'
@@ -231,10 +231,7 @@ tasks.register('integration', Test) {
   environment 'LAUNCHDARKLY_OFFLINE', 'true'
   testClassesDirs = sourceSets.integrationTest.output.classesDirs
   classpath = sourceSets.integrationTest.runtimeClasspath
-  maxHeapSize = '1g'
   failFast = true
-  // Spring caches each distinct test context; the default 512m runs out once they all load.
-  maxHeapSize = '1g'
 }
 
 tasks.register('smoke', Test) {
@@ -277,6 +274,14 @@ tasks.register('runE2eTests', Exec) {
     dependsOn yarnInstall
     workingDir = file("${project.projectDir}/src/e2eTest")
     def suite = System.getenv('E2E_SUITE') ?: 'pr'
+    if (System.getenv('BRANCH_NAME') == 'master' && System.getenv('ENVIRONMENT_NAME') == 'aat'
+        && System.getenv('CASE_TYPE_SUFFIX') == 'staging') {
+        def stagingUrl = System.getenv('TEST_URL')
+        if (!stagingUrl?.trim()) {
+            throw new GradleException('TEST_URL is required for the master AAT staging E2E suite')
+        }
+        environment 'CASE_API_URL', stagingUrl
+    }
     commandLine 'yarn', "test:${suite}"
 }
 
@@ -328,10 +333,6 @@ def getCheckedOutGitCommitHash() {
   }.standardOutput.asText.map { it.trim() }.get()
 }
 
-// integration and cftlibTest run in GitHub Actions on CI (see .github/workflows/integration-tests.yml).
-// Unset means they stay wired into check, so a local ./gradlew check still runs everything.
-def integrationTestsEnabled = System.getenv('INTEGRATION_TESTS_ENABLED') != 'false'
-
 jacoco {
   toolVersion = '0.8.16'
 }
@@ -348,14 +349,11 @@ jacocoTestReport {
 }
 
 tasks.named('sonarqube') {
-  // PR checks skip integration, but Sonar needs its coverage before generating the report.
   dependsOn integration, jacocoTestReport
 }
 
-if (integrationTestsEnabled) {
-  tasks.named('check') {
-    dependsOn integration
-  }
+tasks.named('check') {
+  dependsOn integration
 }
 
 sonarqube {
@@ -379,6 +377,7 @@ sonarqube {
       // Covered by MakeOrderIT, which runs in the integration suite rather than before this scan.
       "**/uk/gov/hmcts/reform/pcs/ccd/event/order/**/*.java"
     property "sonar.cpd.exclusions", "**/uk/gov/hmcts/reform/pcs/ccd/entity/enforcetheorder/WarrantEntity.java," +
+      "**/uk/gov/hmcts/reform/pcs/ccd/domain/enforcetheorder/warrant/WarrantDetails," +
       "**/uk/gov/hmcts/reform/pcs/ccd/domain/enforcetheorder/warrant/StatementOfTruthDetails.java," +
       "**/uk/gov/hmcts/reform/pcs/ccd/domain/genapp/*.java," +
       "**/uk/gov/hmcts/reform/pcs/ccd/domain/documentamend/DocumentAmendDetails.java," +
@@ -450,8 +449,10 @@ dependencies {
 
 dependencies {
   implementation 'com.github.hmcts:decentralised-runtime'
-  implementation 'com.github.hmcts:document-bundling'
+  implementation 'com.github.hmcts:doc-toolkit'
+  implementation 'com.github.hmcts:job-utils'
   implementation 'com.github.hmcts:ccd-runtime-indexing'
+  implementation 'com.github.hmcts:bank-holidays'
 
   implementation group: 'org.springframework.boot', name: 'spring-boot-starter-web', version: springFrameworkBootVersion
   implementation group: 'org.springframework.boot', name: 'spring-boot-starter-actuator', version: springFrameworkBootVersion
@@ -474,7 +475,7 @@ dependencies {
 
   implementation group: 'io.opentelemetry', name: 'opentelemetry-api', version: '1.65.0'
   implementation group: 'io.opentelemetry', name: 'opentelemetry-context', version: '1.65.0'
-  implementation group: 'io.opentelemetry.semconv', name: 'opentelemetry-semconv', version: '1.43.0'
+  implementation group: 'io.opentelemetry.semconv', name: 'opentelemetry-semconv', version: '1.45.0'
 
   implementation group: 'com.github.hmcts.java-logging', name: 'logging', version: '8.0.0'
   implementation group: 'com.github.hmcts', name: 'core-case-data-store-client', version: '5.3.0'
@@ -501,10 +502,11 @@ dependencies {
   implementation group: 'ch.qos.logback', name: 'logback-core', version: logbackVersion
   implementation group: 'org.postgresql', name: 'postgresql', version: '42.7.14'
   implementation group: 'com.github.hmcts', name: 'service-auth-provider-java-client', version: '5.3.5'
-  implementation group: 'io.pebbletemplates', name: 'pebble', version: '4.1.2'
+  implementation group: 'io.pebbletemplates', name: 'pebble', version: '4.1.3'
   implementation group: 'org.springframework.cloud', name: 'spring-cloud-starter-openfeign', version: '4.3.3'
   implementation group: 'commons-fileupload', name: 'commons-fileupload', version: '1.6.0'
   implementation group: 'org.apache.commons', name: 'commons-lang3', version: '3.20.0'
+  implementation group: 'org.jsoup', name: 'jsoup', version: '1.24.1'
   implementation group: 'org.projectlombok', name: 'lombok', version: lombokVersion
   implementation group: 'com.github.kagkarlsson', name: 'db-scheduler-spring-boot-starter', version: '16.12.0'
   implementation group: 'org.apache.tomcat.embed', name: 'tomcat-embed-core', version: tomcatEmbedVersion
@@ -520,7 +522,7 @@ dependencies {
   implementation 'com.azure:azure-core-http-jdk-httpclient'
   annotationProcessor group: 'org.projectlombok', name: 'lombok', version: lombokVersion
 
-  testImplementation group: 'io.rest-assured', name: 'rest-assured', version: '6.0.1'
+  testImplementation group: 'io.rest-assured', name: 'rest-assured', version: '6.3.0'
   testImplementation group: 'com.github.hmcts', name: 'fortify-client', version: '1.4.10', classifier: 'all'
   testImplementation group: 'org.instancio', name: 'instancio', version: '5.6.0'
   testImplementation group: 'com.auth0', name: 'java-jwt', version: '4.6.2'
@@ -692,7 +694,8 @@ tasks.withType(CftlibExec).configureEach {
   environment 'IDAM_URL', 'http://localhost:5062'
   environment 'WA_SYSTEM_USERNAME', 'wa-system-user@localhost'
   environment 'WA_SYSTEM_PASSWORD', 'password'
-  environment 'WA_S2S_AUTHORIZED_SERVICES', 'wa_workflow_api,wa_case_event_handler,camunda-bpm,xui_webapp,wa_task_management_api,wa_task_monitor,pcs_api'
+  environment 'WA_S2S_AUTHORIZED_SERVICES', 'wa_workflow_api,wa_case_event_handler,camunda_bpm,xui_webapp,wa_task_management_api,wa_task_monitor,pcs_api,camunda_local'
+  environment 'TASK_MANAGEMENT_EXCLUSIVE_CLIENTS', 'wa_task_management_api,wa_task_monitor,wa_case_event_handler,wa_workflow_api,camunda_bpm,camunda_local'
   environment 'ROLE_ASSIGNMENT_S2S_AUTHORISED_SERVICES', 'am_role_assignment_service,am_org_role_mapping_service,am_role_assignment_refresh_batch,wa_task_management_api,wa_task_configuration_api,xui_webapp,aac_manage_case_assignment,ccd_data,wa_task_monitor,wa_case_event_handler,pcs_api'
 
   if (System.getenv("LOCAL_DOC_SERVICES") == "true") {
@@ -730,12 +733,21 @@ cftlibTest {
   // Use wiremock spun up by tests (9400) for email and bulk print, so it is isolated and can be queried easily
   environment 'NOTIFY_URL', 'http://localhost:9400'
   environment 'SEND_LETTER_URL', 'http://localhost:9400'
+  // ...and for Docmosis, which converts office documents for bulk print
+  environment 'DOCMOSIS_CONVERT_ENDPOINT', 'http://localhost:9400/rs/convert'
+  environment 'DOCMOSIS_ACCESS_KEY', 'cftlib-docmosis-key'
 
   // Also use wiremock spun up by tests (9400) for doc generation so we can more easily stub dynamic PDF placeholders
   environment 'DOCMOSIS_RENDER_ENDPOINT', 'http://localhost:9400/api/render'
 
+  // The judges' case bundle is rendered in the background through CDAM (CaseBundleTest)
+  environment 'CASE_BUNDLE_ENABLED', 'true'
+  environment 'CASE_BUNDLE_WORKER_ENABLED', 'true'
+
   // Override feature flags for tests
   systemProperty 'feature.bulk-print-enabled', 'true'
+  // ...and on the print-ready letter, which bulk print 2 switches on
+  systemProperty 'feature.bulk-print-2-enabled', 'true'
   // Covering letters in defence/gen-app packs are gated on release 1.4
   systemProperty 'feature.release-1.4-enabled', 'true'
 
@@ -755,10 +767,7 @@ tasks.register('e2eTest') {
 }
 
 
-// Ensure a local check covers Cftlib dev & test. See integrationTestsEnabled above.
-if (integrationTestsEnabled) {
-  check.dependsOn cftlibTest
-}
+check.dependsOn cftlibTest
 
 // Add wiremock docker compose dependency
 dockerCompose.isRequiredBy bootWithCCD
