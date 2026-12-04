@@ -184,6 +184,8 @@ export class ActionRegistry {
     ['canManagePartyLevelFlag', new CaseFlagAction()],
     ['canViewCaseAndPartyFlag', new CaseFlagAction()], 
     ['handleChallengedAccess', new CaseFlagAction()], 
+    ['selectLanguageForFlag', new CaseFlagAction()], 
+    ['errorVerificationForLanguageFlag', new CaseFlagAction()], 
     ['selectCasesToLink', new CaseLinking()],
     ['selectCasesToUnLink', new CaseLinking()],
     ['verifyLinkedCases', new CaseLinking()],

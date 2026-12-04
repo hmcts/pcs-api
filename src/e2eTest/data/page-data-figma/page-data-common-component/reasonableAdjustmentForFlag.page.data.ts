@@ -1,0 +1,15 @@
+export const reasonableAdjustmentForFlag = {
+    mainHeader: `Create case flags`,
+    reasonableAdjustmentLabel: `Reasonable adjustment`,
+    alternativeFormatRadioOption: `I need documents in an alternative format`,
+    helpWithFormsRadioOption: `I need help with forms`,
+    buildingAccessAdjustmentsRadioOption: `I need adjustments to get to, into and around our buildings`,
+    supportAtHearingRadioOption: `I need to bring support with me to a hearing`,
+    comfortDuringHearingRadioOption: `I need something to feel comfortable during my hearing`,
+    hearingTypeRadioOption: `I need to request a certain type of hearing`,
+    communicationSupportRadioOption: `I need help communicating and understanding`,
+    otherRadioOption: `Other`,
+    continueButton: `Continue`,
+    cancelButton: `Cancel`,
+    previousButton: `Previous`,
+};
