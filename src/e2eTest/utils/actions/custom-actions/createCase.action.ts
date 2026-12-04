@@ -1645,7 +1645,7 @@ export class CreateCaseAction implements IAction {
     let ccPayload = caseFile.ccPayload as Record<string, any>;
     let gaPayload = caseFile.gaPayload as Record<string, any>;
     let userInputFiles:string[]= [];
-    const file = caseFile.caseWorkerUpload ?? caseFile.caseWorkerAmend ?? caseFile.genApp ?? caseFile.claimantLRUpload ?? caseFile.defendantLRUpload ?? caseFile.caseWorkerHearing;
+    const file = caseFile.caseWorkerUpload ?? caseFile.caseWorkerAmend ?? caseFile.genApp ?? caseFile.claimantLRUpload ?? caseFile.defendantLRUpload ?? caseFile.caseWorkerHearing ?? caseFile.enforce;
 
     switch (folderName) {
       case 'Property documents':
@@ -1720,6 +1720,12 @@ export class CreateCaseAction implements IAction {
         break;
 
       case 'Orders and Notice of Hearings':
+        if (file) {
+          userInputFiles.push(...(Array.isArray(file) ? file : [file]));
+        }
+        break;
+
+      case 'Enforcement':
         if (file) {
           userInputFiles.push(...(Array.isArray(file) ? file : [file]));
         }
