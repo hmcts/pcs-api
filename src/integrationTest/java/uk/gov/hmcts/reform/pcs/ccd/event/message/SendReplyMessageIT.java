@@ -162,7 +162,7 @@ class SendReplyMessageIT extends OrderEventIT {
             .as(caseworker).submitExpectingSuccess();
         // Until the service words what happens next, the confirmation says only that the message is closed.
         assertThat(closed.confirmationHeader()).isEqualTo("# Message closed");
-        assertThat(closed.confirmationBody()).isNull();
+        assertThat(closed.confirmationBody()).isEqualTo("A review task has been created.");
 
         verify(camundaService).cancelMessageTask(caseReference, messageId, TaskType.REVIEW_MESSAGE_STAFF);
         verify(camundaService).createTask(eq(caseReference), eq(TaskType.REVIEW_MESSAGE_JUDGE),
