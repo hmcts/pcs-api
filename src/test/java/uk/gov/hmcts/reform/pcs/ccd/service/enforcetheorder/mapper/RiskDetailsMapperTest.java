@@ -9,6 +9,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.domain.YesNoNotSure;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.VulnerableAdultsChildren;
@@ -19,6 +20,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.W
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
 
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,6 +45,11 @@ class RiskDetailsMapperTest {
                     .chooseEnforcementType(buildEnforcementTypes(SelectEnforcementType.WARRANT))
                     .warrantDetails(WarrantDetails.builder()
                             .anyRiskToBailiff(YesNoNotSure.YES)
+                            .riskCategories(Set.of(
+                                RiskCategory.VIOLENT_OR_AGGRESSIVE,
+                                RiskCategory.VERBAL_OR_WRITTEN_THREATS,
+                                RiskCategory.FIREARMS_POSSESSION
+                            ))
                             .riskDetails(RiskDetails.builder()
                                     .violentDetails("Violent")
                                     .verbalThreatsDetails("Verbal")
@@ -58,6 +65,11 @@ class RiskDetailsMapperTest {
             assertThat(result.getViolentDetails()).isEqualTo("Violent");
             assertThat(result.getVerbalThreatsDetails()).isEqualTo("Verbal");
             assertThat(result.getFirearmsDetails()).isEqualTo("Firearms");
+            assertThat(result.getRiskCategories()).containsExactlyInAnyOrder(
+                RiskCategory.VIOLENT_OR_AGGRESSIVE,
+                RiskCategory.VERBAL_OR_WRITTEN_THREATS,
+                RiskCategory.FIREARMS_POSSESSION
+            );
         }
 
         @Test
@@ -102,6 +114,7 @@ class RiskDetailsMapperTest {
             assertThat(result.getAnyRiskToBailiff()).isEqualTo(YesNoNotSure.NO);
             assertThat(result.getViolentDetails()).isNull();
             assertThat(result.getVerbalThreatsDetails()).isNull();
+            assertThat(result.getRiskCategories()).isEmpty();
         }
     }
 
@@ -117,6 +130,11 @@ class RiskDetailsMapperTest {
                     .chooseEnforcementType(buildEnforcementTypes(SelectEnforcementType.WARRANT_OF_RESTITUTION))
                     .warrantOfRestitutionDetails(WarrantOfRestitutionDetails.builder()
                             .anyRiskToBailiff(YesNoNotSure.YES)
+                                                     .riskCategories(Set.of(
+                                                         RiskCategory.VIOLENT_OR_AGGRESSIVE,
+                                                         RiskCategory.VERBAL_OR_WRITTEN_THREATS,
+                                                         RiskCategory.FIREARMS_POSSESSION
+                                                     ))
                             .riskDetails(RiskDetails.builder()
                                     .violentDetails("Violent")
                                     .verbalThreatsDetails("Verbal")
@@ -132,6 +150,11 @@ class RiskDetailsMapperTest {
             assertThat(result.getViolentDetails()).isEqualTo("Violent");
             assertThat(result.getVerbalThreatsDetails()).isEqualTo("Verbal");
             assertThat(result.getFirearmsDetails()).isEqualTo("Firearms");
+            assertThat(result.getRiskCategories()).containsExactlyInAnyOrder(
+                RiskCategory.VIOLENT_OR_AGGRESSIVE,
+                RiskCategory.VERBAL_OR_WRITTEN_THREATS,
+                RiskCategory.FIREARMS_POSSESSION
+            );
         }
 
         @Test
@@ -176,6 +199,7 @@ class RiskDetailsMapperTest {
             assertThat(result.getAnyRiskToBailiff()).isEqualTo(YesNoNotSure.NO);
             assertThat(result.getViolentDetails()).isNull();
             assertThat(result.getVerbalThreatsDetails()).isNull();
+            assertThat(result.getRiskCategories()).isEmpty();
         }
     }
 }

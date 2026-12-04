@@ -2,8 +2,10 @@ package uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper;
 
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.reform.pcs.ccd.domain.YesNoNotSure;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
@@ -11,6 +13,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.R
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.WarrantOfRestitutionDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
+
+import java.util.Set;
 
 @Component
 public class RiskDetailsMapper {
@@ -46,6 +50,8 @@ public class RiskDetailsMapper {
 
     private void applyWarrantDetails(WarrantDetails warrantDetails, RiskProfileEntity riskProfileEntity) {
         riskProfileEntity.setAnyRiskToBailiff(warrantDetails.getAnyRiskToBailiff());
+        applyRiskCategories(
+            warrantDetails.getAnyRiskToBailiff(), warrantDetails.getRiskCategories(), riskProfileEntity);
 
         RiskDetails riskDetails = warrantDetails.getRiskDetails();
         if (riskDetails != null) {
@@ -68,7 +74,8 @@ public class RiskDetailsMapper {
     private void applyWarrantOfRestitutionDetails(WarrantOfRestitutionDetails details,
                                                   RiskProfileEntity riskProfileEntity) {
         riskProfileEntity.setAnyRiskToBailiff(details.getAnyRiskToBailiff());
-
+        applyRiskCategories(
+            details.getAnyRiskToBailiff(), details.getRiskCategories(), riskProfileEntity);
         RiskDetails riskDetails = details.getRiskDetails();
         if (riskDetails != null) {
             modelMapper.map(riskDetails, riskProfileEntity);
@@ -84,6 +91,13 @@ public class RiskDetailsMapper {
                 entity.setVulnerableReasonText(
                         details.getVulnerableAdultsChildrenWarrantRest().getVulnerableReasonText());
             }
+        }
+    }
+
+    private void applyRiskCategories(YesNoNotSure anyRisk, Set<RiskCategory> categories, RiskProfileEntity entity) {
+        entity.getRiskCategories().clear();
+        if (anyRisk == YesNoNotSure.YES && categories != null) {
+            entity.getRiskCategories().addAll(categories);
         }
     }
 }
