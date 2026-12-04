@@ -27,6 +27,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
@@ -42,15 +43,19 @@ import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
  *
  * <p>An application counts as a draft until it is submitted and paid for, so both
  * {@link EnforcementState#AWAITING_SUBMISSION_TO_HMCTS} and {@link EnforcementState#PENDING_CASE_ISSUED} are
- * reminded. Applications in breathing space have moved to another state and are not reminded. The draft is deleted
- * {@code discardAfterDays} after it was last saved ({@code enf_application.last_modified_at}), and saving it again
- * restarts that time, so a new reminder is due after each save.
+ * reminded. Applications in breathing space have moved to another state and are not reminded.
+ *
+ * <p>The time to deletion is counted the same way as {@link DraftEnforcementDeletionService} counts it (HDPI-9684):
+ * <ul>
+ *   <li>awaiting submission: from the oldest {@code enforceTheOrder} draft's {@code last_modified_at} on the case,
+ *       as the deletion job discards the application once any of its drafts is past the cut-off;</li>
+ *   <li>pending case issued: from {@code enf_application.last_modified_at}, set on submission (the draft is gone).</li>
+ * </ul>
+ * Saving the draft again restarts that time, so a new reminder is due after each save.
  */
 @Slf4j
 @Service
 public class EnforcementDraftReminderService {
-
-    static final List<EnforcementState> REMINDED_STATES = List.of(AWAITING_SUBMISSION_TO_HMCTS, PENDING_CASE_ISSUED);
 
     private static final String WELSH_LANGUAGE_TAG = "cy";
 
@@ -98,8 +103,10 @@ public class EnforcementDraftReminderService {
         Instant remindIfSavedBefore = now.minus(Duration.ofDays((long) discardAfterDays - remindDaysBeforeDeletion));
         Instant deletedIfSavedBefore = now.minus(Duration.ofDays(discardAfterDays));
 
-        List<UUID> dueIds = enforcementOrderRepository.findIdsDueDraftReminder(
-            REMINDED_STATES, remindIfSavedBefore, deletedIfSavedBefore);
+        List<UUID> dueIds = new ArrayList<>(enforcementOrderRepository.findIdsOfAwaitingApplicationsDueDraftReminder(
+            AWAITING_SUBMISSION_TO_HMCTS, EventId.enforceTheOrder, remindIfSavedBefore, deletedIfSavedBefore));
+        dueIds.addAll(enforcementOrderRepository.findIdsOfSubmittedApplicationsDueDraftReminder(
+            PENDING_CASE_ISSUED, remindIfSavedBefore, deletedIfSavedBefore));
         log.info("Enforcement draft reminders: {} application(s) due", dueIds.size());
 
         int sent = 0;
@@ -131,10 +138,16 @@ public class EnforcementDraftReminderService {
             return false;
         }
 
+        Optional<Instant> lastSaved = findLastSaved(enfApplication);
+        if (lastSaved.isEmpty()) {
+            log.warn("Skipping enforcement draft reminder for application {}: no saved draft", id);
+            return false;
+        }
+
         boolean welsh = isWelsh(enfApplication.getPcsCase());
         EmailTemplate template = selectTemplate(enforcementType.get(), welsh);
         LocalDate deletionDate = LocalDate.ofInstant(
-            enfApplication.getLastModifiedAt().plus(Duration.ofDays(discardAfterDays)), UK_ZONE_ID);
+            lastSaved.get().plus(Duration.ofDays(discardAfterDays)), UK_ZONE_ID);
         Locale locale = welsh ? Locale.forLanguageTag(WELSH_LANGUAGE_TAG) : Locale.UK;
 
         if (notificationService.sendEnforcementDraftReminderEmailNotification(
@@ -147,6 +160,18 @@ public class EnforcementDraftReminderService {
 
         enforcementOrderRepository.markDraftReminderSent(id, now);
         return true;
+    }
+
+    /**
+     * When the deletion clock started: the oldest draft save while awaiting submission, otherwise the application's
+     * own last change (its submission).
+     */
+    private Optional<Instant> findLastSaved(EnforcementOrderEntity enfApplication) {
+        if (enfApplication.getState() == AWAITING_SUBMISSION_TO_HMCTS) {
+            return draftCaseDataRepository.findEarliestLastModifiedAt(
+                enfApplication.getPcsCase().getCaseReference(), EventId.enforceTheOrder);
+        }
+        return Optional.ofNullable(enfApplication.getLastModifiedAt());
     }
 
     /**
