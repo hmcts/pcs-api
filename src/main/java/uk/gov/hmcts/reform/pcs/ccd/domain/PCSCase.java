@@ -557,6 +557,10 @@ public class PCSCase {
     @JsonUnwrapped()
     private CaseworkerDocument caseworkerDocument;
 
+    @CCD(searchable = false)
+    @JsonUnwrapped()
+    private WelshTranslationUpload welshTranslationUpload;
+
     @CCD
     @JsonUnwrapped(prefix = "walesDocs_")
     private WalesDocuments requiredDocumentsWales;

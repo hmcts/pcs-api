@@ -23,4 +23,6 @@ public class OrderDocumentTaskData {
     private String caseworkerFirstName;
     private String caseworkerLastName;
     private OrderDocumentPayload payload;
+    // The case needed Welsh when it was issued: the order waits for the Welsh Language Unit and is not sent out.
+    private boolean referredToWelshLanguageUnit;
 }

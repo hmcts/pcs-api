@@ -87,7 +87,8 @@ public record OrderStart(Order order, CaseContext caseContext, Hearing hearing, 
      * closes a counterclaim. The applications are every one the order can decide,
      * in the order they were made. The drafts are the orders the parties' solicitors have filed, newest first. The
      * hearings are the case's that have not been cancelled, earliest first, any of which a judge can choose to make the
-     * order at.
+     * order at. Refer to the Welsh Language Unit says an order issued now goes to the unit to be translated, not to the
+     * parties.
      */
     public record CaseContext(long caseReference,
                               AddressUK propertyAddress,
@@ -99,7 +100,8 @@ public record OrderStart(Order order, CaseContext caseContext, Hearing hearing, 
                               List<SubmittedDraft> drafts,
                               CaseBundle caseBundle,
                               List<HearingOption> hearings,
-                              String court) {
+                              String court,
+                              boolean referToWelshLanguageUnit) {
     }
 
     /** One of the case's hearings, as a judge chooses which one an order is made at. */

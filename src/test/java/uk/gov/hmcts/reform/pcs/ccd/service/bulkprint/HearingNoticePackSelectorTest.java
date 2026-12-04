@@ -27,6 +27,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
+import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.WelshLanguageUnit;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -70,6 +71,7 @@ class HearingNoticePackSelectorTest {
             new SentPackDocuments(new ObjectMapper()),
             new PackSkipRules(featureToggleService, new CaseFlagService(null, null, null, null, null),
                 Clock.fixed(NOW, ZoneId.of("UTC")), Duration.ofHours(24)),
+            new WelshLanguageUnit(new CaseFlagService(null, null, null, null, null), null, null),
             Clock.fixed(NOW, ZoneId.of("Europe/London")));
 
         claim = ClaimEntity.builder().claimParties(new ArrayList<>(List.of(

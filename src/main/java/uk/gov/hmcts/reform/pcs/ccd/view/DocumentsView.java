@@ -6,6 +6,7 @@ import org.springframework.util.ObjectUtils;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WelshTranslation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -112,6 +113,16 @@ public class DocumentsView {
         // Access code letters are only for bulk print, which finds them in systemDocuments.
         if (documentEntity.getType() == DocumentType.DEFENDANT_ACCESS_CODE) {
             return false;
+        }
+
+        // An order or notice held for the Welsh Language Unit stays with court staff and judges until it is released.
+        if (documentEntity.getWelshTranslation() == WelshTranslation.AWAITING) {
+            return GenAppVisibilityService.isInternalUser(userRoles.roles());
+        }
+
+        // A Welsh version is seen by whoever sees what it translates.
+        if (documentEntity.getTranslationOf() != null) {
+            return isDocumentVisibleToUser(documentEntity.getTranslationOf(), userRoles, organisationId, recipients);
         }
 
         GenAppEntity genAppEntity = documentEntity.getGeneralApplication();

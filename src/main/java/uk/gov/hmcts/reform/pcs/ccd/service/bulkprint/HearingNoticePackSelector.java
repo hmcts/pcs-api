@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.WelshLanguageUnit;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -33,7 +34,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticePersisten
  * notice number by an edit or change, and is not cancelled. Each notice goes to the party it was generated for,
  * when that party is still on the claim,
  * accepts post and is not served through a legal representative. Claimants are left out when the release 1.4 flag
- * excludes them from every pack. A posted notice is never posted again.
+ * excludes them from every pack. A notice on a case needing Welsh is posted only once the Welsh Language Unit has
+ * released it, with its Welsh version. A posted notice is never posted again.
  */
 @Service
 public class HearingNoticePackSelector {
@@ -44,15 +46,18 @@ public class HearingNoticePackSelector {
     private final ClaimActivityLogRepository claimActivityLogRepository;
     private final SentPackDocuments sentPackDocuments;
     private final PackSkipRules packSkipRules;
+    private final WelshLanguageUnit welshLanguageUnit;
     private final Clock ukClock;
 
     public HearingNoticePackSelector(ClaimActivityLogRepository claimActivityLogRepository,
                                      SentPackDocuments sentPackDocuments,
                                      PackSkipRules packSkipRules,
+                                     WelshLanguageUnit welshLanguageUnit,
                                      @Qualifier("ukClock") Clock ukClock) {
         this.claimActivityLogRepository = claimActivityLogRepository;
         this.sentPackDocuments = sentPackDocuments;
         this.packSkipRules = packSkipRules;
+        this.welshLanguageUnit = welshLanguageUnit;
         this.ukClock = ukClock;
     }
 
@@ -70,17 +75,19 @@ public class HearingNoticePackSelector {
             PartyRole.DEFENDANT));
 
         List<DocumentEntity> currentNotices = currentNotices(pcsCase);
-        if (currentNotices.isEmpty() || packSkipRules.shouldSkipHearingNoticePack(pcsCase, claim)) {
+        if (currentNotices.isEmpty()) {
             return List.of();
         }
 
         Set<String> sent =
             sentPackDocuments.sentDocumentKeys(claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId()));
         return currentNotices.stream()
+            // One the Welsh Language Unit holds waits for its Welsh version.
+            .filter(notice -> welshLanguageUnit.isSendable(pcsCase, notice))
             .filter(notice -> isPostable(notice.getParty(), roleByPartyId.get(notice.getParty().getId())))
             .filter(notice -> !sent.contains(SentPackDocuments.key(notice.getParty().getId(), notice.getId())))
             .map(notice -> new HearingNoticePackCandidate(roleByPartyId.get(notice.getParty().getId()),
-                notice.getParty(), List.of(notice)))
+                notice.getParty(), OrderPackSelector.withWelshVersions(pcsCase, notice)))
             .toList();
     }
 
@@ -91,6 +98,7 @@ public class HearingNoticePackSelector {
         pcsCase.getDocuments().stream()
             .filter(document -> NOTICE_TYPES.contains(document.getType()))
             .filter(document -> document.getParty() != null && document.getHearing() != null)
+            .filter(document -> document.getTranslationOf() == null)
             .filter(document -> isCurrentNotice(document, now))
             .forEach(document -> latest.merge(document.getHearing().getId() + ":" + document.getParty().getId(),
                 document, HearingNoticePackSelector::later));

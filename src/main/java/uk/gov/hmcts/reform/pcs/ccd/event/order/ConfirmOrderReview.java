@@ -38,6 +38,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.CaseReviewDateService;
 import uk.gov.hmcts.reform.pcs.ccd.service.message.MessageService;
 import uk.gov.hmcts.reform.pcs.ccd.service.order.OrderDocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.order.OrderSteps;
+import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.WelshLanguageUnit;
 import uk.gov.hmcts.reform.pcs.idam.IdamUserIds;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
@@ -94,6 +95,7 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
     private final OrderDocumentService orderDocumentService;
     private final FeatureToggleService featureToggleService;
     private final BankHolidays bankHolidays;
+    private final WelshLanguageUnit welshLanguageUnit;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -193,17 +195,26 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
                 .formData(issue.order().formData())
                 .docweaveSnapshot(issue.order().docweaveSnapshot())
                 .orderHtml(issue.order().html()));
+        long caseReference = order.getPcsCase().getCaseReference();
+        // On a case needing Welsh the order goes to the Welsh Language Unit, not to the parties.
+        boolean welsh = welshLanguageUnit.needsWelsh(order.getPcsCase());
         schedulerClient.scheduleIfNotExists(ORDER_DOCUMENT_TASK_DESCRIPTOR
             .instance(order.getId().toString())
-            .data(new OrderDocumentTaskData(order.getId(), order.getPcsCase().getCaseReference(),
+            .data(new OrderDocumentTaskData(order.getId(), caseReference,
                 caseworker.getUid(), caseworker.getGivenName(), caseworker.getFamilyName(),
-                orderDocumentService.payload(order, issued)))
+                orderDocumentService.payload(order, issued), welsh))
             .scheduledTo(Instant.now()));
+        if (welsh) {
+            welshLanguageUnit.referOrder(caseReference, order, OrderTasks.inWords(issued.getOrderType()));
+        }
         if (!issue.reviewDates().isEmpty()) {
             caseReviewDateService.addCaseReviewDates(order.getPcsCase().getCaseReference(),
                 issue.reviewDates().stream().map(ConfirmOrderReview::toReviewDate).toList());
         }
-        return ExternalSubmitResponse.accepted("Order issued", "Reviewed and issued an order");
+        return welsh
+            ? ExternalSubmitResponse.accepted("Order referred to the Welsh Language Unit",
+                "Reviewed an order and referred it to the Welsh Language Unit")
+            : ExternalSubmitResponse.accepted("Order issued", "Reviewed and issued an order");
     }
 
     /** A judgment that says what it needs, between the case's own parties that have not been removed. */

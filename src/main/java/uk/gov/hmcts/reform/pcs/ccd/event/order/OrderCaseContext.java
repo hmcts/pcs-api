@@ -16,6 +16,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.WelshLanguageUnit;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseBundlesView;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
@@ -49,6 +50,7 @@ class OrderCaseContext {
     private final CaseBundlesView bundleView;
     private final LocationReferenceService locationReferenceService;
     private final SubmittedDraftOrderRepository submittedDraftOrders;
+    private final WelshLanguageUnit welshLanguageUnit;
 
     /** The case for the order, which offers the applications no issued order has decided. */
     public OrderStart.CaseContext of(PcsCaseEntity pcsCase) {
@@ -79,7 +81,8 @@ class OrderCaseContext {
                 .sorted(Comparator.comparing(HearingEntity::getHearingDate))
                 .map(hearing -> new OrderStart.HearingOption(hearing.getId(), hearing.getHearingDate()))
                 .toList(),
-            court(pcsCase)
+            court(pcsCase),
+            welshLanguageUnit.needsWelsh(pcsCase)
         );
     }
 

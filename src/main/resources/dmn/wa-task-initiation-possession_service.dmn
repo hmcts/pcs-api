@@ -1124,6 +1124,94 @@ else
           <text>"ADMIN"</text>
         </outputEntry>
       </rule>
+      <rule id="DecisionRule_qil8stj">
+        <inputEntry id="UnaryTests_pti6l6w">
+          <text>Caseworker lists or changes a hearing (Manage hearing)</text>
+        </inputEntry>
+        <inputEntry id="UnaryTests_n7o75u0">
+          <text></text>
+        </inputEntry>
+        <inputEntry id="UnaryTests_a3plf3y">
+          <text></text>
+        </inputEntry>
+        <inputEntry id="UnaryTests_d88cwq2">
+          <text></text>
+        </inputEntry>
+        <inputEntry id="UnaryTests_5r4mcqh">
+          <text>Case or a party has an active Welsh communications flag, or the claim or a submitted response was completed in Welsh or English and Welsh</text>
+        </inputEntry>
+        <inputEntry id="UnaryTests_nt1gmwr">
+          <text></text>
+        </inputEntry>
+        <inputEntry id="UnaryTests_vrurjvo">
+          <text></text>
+        </inputEntry>
+        <outputEntry id="LiteralExpression_n6u6cia">
+          <text>"TranslateHearingNotice"</text>
+        </outputEntry>
+        <outputEntry id="LiteralExpression_wh30t3l">
+          <text>"Translate hearing notice"</text>
+        </outputEntry>
+        <outputEntry id="LiteralExpression_ltbzv6c">
+          <text></text>
+        </outputEntry>
+        <outputEntry id="LiteralExpression_k277bt3">
+          <text>5</text>
+        </outputEntry>
+        <outputEntry id="LiteralExpression_pjor1f9">
+          <text>"TranslateHearingNotice"</text>
+        </outputEntry>
+        <outputEntry id="LiteralExpression_usvgonz">
+          <text>"routine_work"</text>
+        </outputEntry>
+        <outputEntry id="LiteralExpression_ozbfoo5">
+          <text>"ADMIN"</text>
+        </outputEntry>
+      </rule>
+      <rule id="DecisionRule_a065usq">
+        <inputEntry id="UnaryTests_9l9suro">
+          <text>Caseworker issues an order (Confirm order review)</text>
+        </inputEntry>
+        <inputEntry id="UnaryTests_brs74r9">
+          <text></text>
+        </inputEntry>
+        <inputEntry id="UnaryTests_ue49sjf">
+          <text></text>
+        </inputEntry>
+        <inputEntry id="UnaryTests_q2r0br0">
+          <text></text>
+        </inputEntry>
+        <inputEntry id="UnaryTests_pk8pnka">
+          <text>Case or a party has an active Welsh communications flag, or the claim or a submitted response was completed in Welsh or English and Welsh</text>
+        </inputEntry>
+        <inputEntry id="UnaryTests_dt3vidx">
+          <text></text>
+        </inputEntry>
+        <inputEntry id="UnaryTests_h1z629z">
+          <text></text>
+        </inputEntry>
+        <outputEntry id="LiteralExpression_rcy27tu">
+          <text>"TranslateOrder"</text>
+        </outputEntry>
+        <outputEntry id="LiteralExpression_2utltfp">
+          <text>"Translate order"</text>
+        </outputEntry>
+        <outputEntry id="LiteralExpression_aq2qe3v">
+          <text></text>
+        </outputEntry>
+        <outputEntry id="LiteralExpression_6eh0tk8">
+          <text>5</text>
+        </outputEntry>
+        <outputEntry id="LiteralExpression_snrujym">
+          <text>"TranslateOrder"</text>
+        </outputEntry>
+        <outputEntry id="LiteralExpression_x3os1v7">
+          <text>"routine_work"</text>
+        </outputEntry>
+        <outputEntry id="LiteralExpression_c68g1x9">
+          <text>"ADMIN"</text>
+        </outputEntry>
+      </rule>
       <rule id="DecisionRule_9hu3b8d">
         <inputEntry id="UnaryTests_0q52q9n">
           <text>"ext:makeOrder"</text>

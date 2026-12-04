@@ -9,6 +9,7 @@ import uk.gov.hmcts.ccd.sdk.SystemEventResult;
 import uk.gov.hmcts.reform.docassembly.domain.OutputType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WelshTranslation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderSeal;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -21,11 +22,11 @@ import uk.gov.hmcts.reform.pcs.ccd.model.OrderDocumentTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
-import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PackSkipRules;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.WelshLanguageUnit;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.document.model.order.OrderDocumentPayload;
@@ -76,7 +77,7 @@ public class OrderDocumentService {
     private final CaseReferenceFormatter caseReferenceFormatter;
     private final ClaimActivityLogService claimActivityLogService;
     private final NotificationService notificationService;
-    private final PackSkipRules packSkipRules;
+    private final WelshLanguageUnit welshLanguageUnit;
 
     public void generateAndAttach(OrderDocumentTaskData generation) {
         UUID orderId = generation.getOrderId();
@@ -87,7 +88,7 @@ public class OrderDocumentService {
         String dmStoreUrl = docAssemblyService.generateDocument(
             payload, TEMPLATE_ID, OutputType.PDF, payload.getOrderTitle());
         systemEventExecutor.execute(generation.getCaseReference(), caseworker(generation), orderId,
-            context -> attach(orderId, dmStoreUrl));
+            context -> attach(orderId, dmStoreUrl, generation.isReferredToWelshLanguageUnit()));
     }
 
     /**
@@ -113,8 +114,12 @@ public class OrderDocumentService {
         return payload;
     }
 
-    /** Adds the document to the case; the system event's idempotency key means this runs once per order. */
-    private SystemEventResult attach(UUID orderId, String dmStoreUrl) {
+    /**
+     * Adds the document to the case; the system event's idempotency key means this runs once per order. An order
+     * referred to the Welsh Language Unit is kept from the parties: it is neither emailed nor posted, and only court
+     * staff and judges see it.
+     */
+    private SystemEventResult attach(UUID orderId, String dmStoreUrl, boolean referredToWelshLanguageUnit) {
         OrderEntity order = orderRepository.findById(orderId)
             .filter(issued -> issued.getState() == ISSUED)
             .orElseThrow(() -> new IllegalStateException("No issued order " + orderId));
@@ -125,22 +130,26 @@ public class OrderDocumentService {
         // The order is issued, so its latest step is the issuing one.
         document.setIssueDate(orderSteps.latest(order).getCreatedAt().atZone(UK_ZONE_ID).toLocalDate());
         order.setDocument(document);
-        // Lets the bulk print sweep find the case and post the order to the parties who receive it by post.
-        claimActivityLogService.logGenerationSuccess(order.getPcsCase(), null);
-        emailRecipients(order);
+        if (referredToWelshLanguageUnit) {
+            document.setWelshTranslation(WelshTranslation.AWAITING);
+        } else {
+            send(order);
+        }
         return SystemEventResult.withoutStateTransition("orderDocumentGenerated", "Order document generated");
     }
 
     /**
-     * Emails each party the order is served on, or a defendant's legal representative, that it is on their digital
-     * case. Nothing goes out on a case needing Welsh documents, which go to the Welsh Language Unit first.
+     * Sends an issued order to the parties: lets the bulk print sweep find the case and post it to those who receive
+     * it by post, and emails each party it is served on, or a defendant's legal representative, that it is on their
+     * digital case. Nothing goes out while the Welsh Language Unit holds it.
      */
-    private void emailRecipients(OrderEntity order) {
+    public void send(OrderEntity order) {
         PcsCaseEntity pcsCase = order.getPcsCase();
         ClaimEntity claim = pcsCase.getMainClaim();
-        if (claim == null || packSkipRules.shouldSkipOrderPack(pcsCase, claim)) {
+        if (claim == null || !welshLanguageUnit.isSendable(pcsCase, order.getDocument())) {
             return;
         }
+        claimActivityLogService.logGenerationSuccess(pcsCase, null);
         Set<UUID> servedOn = order.getServedParties().stream().map(PartyEntity::getId).collect(Collectors.toSet());
         Stream.of(PartyRole.CLAIMANT, PartyRole.DEFENDANT).forEach(role -> partiesByRole(claim, role).stream()
             .filter(party -> !party.isRemoved())

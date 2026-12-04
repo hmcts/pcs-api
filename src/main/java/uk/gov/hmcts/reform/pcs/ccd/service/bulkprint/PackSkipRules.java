@@ -81,22 +81,6 @@ public class PackSkipRules {
         return skipIfPresent(pcsCase, "gen-app", genAppPackSkipReason(pcsCase, genApp));
     }
 
-    public boolean shouldSkipHearingNoticePack(PcsCaseEntity pcsCase, ClaimEntity claim) {
-        return skipWhenTranslationRequired(pcsCase, claim, "hearing notice");
-    }
-
-    /** An order on a case needing Welsh goes to the Welsh Language Unit, not out to the parties. */
-    public boolean shouldSkipOrderPack(PcsCaseEntity pcsCase, ClaimEntity claim) {
-        return skipWhenTranslationRequired(pcsCase, claim, "order");
-    }
-
-    private boolean skipWhenTranslationRequired(PcsCaseEntity pcsCase, ClaimEntity claim, String packType) {
-        if (requiresTranslation(claim.getLanguageUsed()) || hasActiveTranslationFlag(pcsCase)) {
-            return skipIfPresent(pcsCase, packType, Optional.of(TRANSLATION_REQUIRED));
-        }
-        return false;
-    }
-
     public boolean shouldExcludeClaimant() {
         return featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4);
     }

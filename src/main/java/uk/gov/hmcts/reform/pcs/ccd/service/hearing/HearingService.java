@@ -96,6 +96,9 @@ public class HearingService {
             pcsCase.caseManagementR2Enabled());
         LocalDateTime originalHearingDate = hearingEntity.getHearingDate();
         List<UUID> originalRecipients = withoutNoticeRecipients(hearingEntity);
+        // The notice the hearing issued before this change, which a change may replace.
+        Integer previousNoticeNumber = hearingEntity.getIssueNotice() == VerticalYesNo.YES
+            ? hearingEntity.getNoticeNumber() : null;
 
         populateHearingEntity(hearingEntity, pcsCase);
         HearingChangeNotice adjournment = null;
@@ -116,7 +119,8 @@ public class HearingService {
                 hearingEntity.getNoticeNumber())) {
             assignNoticeNumber(pcsCaseEntity, hearingEntity);
         }
-        return new HearingUpdate(hearingRepository.save(hearingEntity), adjournment, newlyIncluded);
+        return new HearingUpdate(hearingRepository.save(hearingEntity), adjournment, newlyIncluded,
+            previousNoticeNumber);
     }
 
     /**
@@ -125,7 +129,12 @@ public class HearingService {
      * the new listing instead.
      */
     public record HearingUpdate(HearingEntity hearing, HearingChangeNotice changeNotice,
-                                List<UUID> newlyIncludedPartyIds) {
+                                List<UUID> newlyIncludedPartyIds, Integer previousNoticeNumber) {
+
+        public HearingUpdate(HearingEntity hearing, HearingChangeNotice changeNotice,
+                             List<UUID> newlyIncludedPartyIds) {
+            this(hearing, changeNotice, newlyIncludedPartyIds, null);
+        }
     }
 
     // The parties entitled to the new listing who were not entitled to the original one.

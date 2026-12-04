@@ -1,0 +1,9 @@
+### Translate hearing notice
+
+A hearing on this case has been {{action}}.{% if hearingDate %} It is on {{hearingDate}}.{% endif %} A party needs
+communications and documents in Welsh, so its notice has not been sent to anyone.
+
+Translate each party's notice of hearing in Case File View, then
+<a href="/cases/case-details/{{caseReference}}/trigger/uploadWelshTranslation">upload each Welsh version</a>. Each notice
+goes to its party with its Welsh version as soon as it is uploaded. The task will close once every notice has been
+uploaded.

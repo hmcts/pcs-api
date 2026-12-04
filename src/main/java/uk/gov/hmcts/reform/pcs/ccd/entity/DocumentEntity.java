@@ -24,6 +24,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.SoftDelete;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WelshTranslation;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -125,6 +126,16 @@ public class DocumentEntity {
     @ManyToOne(fetch = LAZY)
     @JoinColumn(name = "hearing_id")
     private HearingEntity hearing;
+
+    // Set on an order or hearing notice issued on a case needing Welsh; null on every other document.
+    @Enumerated(EnumType.STRING)
+    private WelshTranslation welshTranslation;
+
+    // On a Welsh version the Welsh Language Unit uploaded: the order or notice it translates.
+    // Not lazy: Hibernate maps a to-one link to a soft-deleted entity eagerly.
+    @ManyToOne
+    @JoinColumn(name = "translation_of")
+    private DocumentEntity translationOf;
 
     private String removalReason;
 

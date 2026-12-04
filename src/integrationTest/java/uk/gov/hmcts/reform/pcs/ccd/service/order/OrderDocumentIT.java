@@ -18,9 +18,12 @@ import uk.gov.hmcts.ccd.sdk.type.DynamicList;
 import uk.gov.hmcts.ccd.sdk.type.DynamicListElement;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.docassembly.domain.OutputType;
+import uk.gov.hmcts.reform.pcs.camunda.TaskType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WelshTranslationUpload;
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentamend.DocumentAmendDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentupload.CaseworkerDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
@@ -63,6 +66,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
@@ -190,6 +197,77 @@ class OrderDocumentIT extends OrderEventIT {
         assertThat(documentType(caseReference)).isEqualTo("ORDER");
         assertThat(documents(caseReference, party(caseReference, IssuedCases.CLAIMANT))).hasSize(1);
         assertThat(documents(caseReference, party(caseReference, "Jane"))).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("refers an order issued on a case needing Welsh to the Welsh Language Unit, which only court staff "
+        + "and judges see until the unit uploads its Welsh version")
+    void refersAnOrderOnAWelshCaseToTheWelshLanguageUnit() {
+        long caseReference = cases.issue();
+        cases.update(caseReference, pcsCase -> pcsCase.getMainClaim().setLanguageUsed(LanguageUsed.WELSH));
+        var review = submittedForReview(caseReference);
+        assertThat(review.asCaseworker().start().caseContext().referToWelshLanguageUnit()).isTrue();
+        when(docAssemblyService.generateDocument(any(), anyString(), any(), anyString()))
+            .thenReturn(events.documents().store("Order.pdf").getUrl());
+
+        var outcome = review.asCaseworker().submitExpectingSuccess(issue(review.order(), true, List.of()));
+        orderDocumentService.generateAndAttach(scheduledGeneration());
+
+        assertThat(outcome.audit().summary()).isEqualTo("Order referred to the Welsh Language Unit");
+        verify(camundaService, times(1)).createTaskInCategory(eq(caseReference), eq(TaskType.TRANSLATE_ORDER),
+            contains("free form order"), eq("welsh_order_" + review.order().id()));
+        assertThat(documentType(caseReference)).isEqualTo("ORDER");
+        assertThat(welshTranslation(caseReference)).isEqualTo("AWAITING");
+        Actor claimant = party(caseReference, IssuedCases.CLAIMANT);
+        Actor defendant = party(caseReference, "Jane");
+        Actor courtStaff = events.registerActor("Court", "Staff", "hearing-centre-admin");
+        assertThat(documents(caseReference, claimant)).isEmpty();
+        assertThat(documents(caseReference, defendant)).isEmpty();
+        assertThat(documents(caseReference, courtStaff)).hasSize(1);
+        assertThat(events.view(caseReference, courtStaff).getOrderListMarkdown())
+            .contains("Issued, with the Welsh Language Unit");
+
+        uploadWelshVersion(caseReference);
+
+        assertThat(welshTranslation(caseReference)).isEqualTo("RELEASED");
+        assertThat(documents(caseReference, claimant)).extracting(Document::getFilename)
+            .containsExactlyInAnyOrder("Order.pdf", "Gorchymyn.pdf");
+        assertThat(documents(caseReference, defendant)).hasSize(2);
+        verify(camundaService).cancelTaskInCategory(caseReference, TaskType.TRANSLATE_ORDER,
+            "welsh_order_" + review.order().id());
+        assertThat(events.view(caseReference, courtStaff).getOrderListMarkdown())
+            .doesNotContain("Welsh Language Unit");
+    }
+
+    @Test
+    @DisplayName("refuses a Welsh version for an order no longer held, so nothing is sent twice")
+    void refusesASecondWelshVersion() {
+        long caseReference = cases.issue();
+        cases.update(caseReference, pcsCase -> pcsCase.getMainClaim().setLanguageUsed(LanguageUsed.WELSH));
+        issueAndAttach(caseReference, true, List.of());
+        UUID held = jdbcTemplate.queryForObject("SELECT d.id FROM document d JOIN pcs_case c ON c.id = d.case_id "
+            + "WHERE c.case_reference = ? AND d.welsh_translation = 'AWAITING'", UUID.class, caseReference);
+        uploadWelshVersion(caseReference);
+
+        var form = PCSCase.builder().welshTranslationUpload(WelshTranslationUpload.builder()
+            .original(DynamicStringList.builder().value(new DynamicStringListElement(held.toString(), "Order.pdf"))
+                .build())
+            .translation(events.documents().store("Gorchymyn eto.pdf")).build()).build();
+        assertThat(events.event(caseReference, "uploadWelshTranslation", form)
+            .as(events.registerActor("Welsh", "Translator", "caseworker-pcs")).submitExpectingErrors().errors())
+            .containsExactly("That document is no longer waiting for a Welsh translation. Choose another");
+    }
+
+    @Test
+    @DisplayName("issues an order on a case not needing Welsh without referring it to the Welsh Language Unit")
+    void issuesAnOrderWithoutReferringIt() {
+        long caseReference = cases.issue();
+
+        issueAndAttach(caseReference, true, List.of());
+
+        verify(camundaService, never()).createTaskInCategory(eq(caseReference), eq(TaskType.TRANSLATE_ORDER),
+            anyString(), anyString());
+        assertThat(welshTranslation(caseReference)).isNull();
     }
 
     @ParameterizedTest
@@ -386,8 +464,26 @@ class OrderDocumentIT extends OrderEventIT {
             + "WHERE case_reference = ?)", Integer.class, caseReference);
     }
 
+    private String welshTranslation(long caseReference) {
+        return jdbcTemplate.queryForObject("SELECT welsh_translation FROM document WHERE translation_of IS NULL "
+            + "AND case_id = (SELECT id FROM pcs_case WHERE case_reference = ?)", String.class, caseReference);
+    }
+
+    /** The Welsh Language Unit uploads the Welsh version of the case's held order. */
+    private void uploadWelshVersion(long caseReference) {
+        Actor unit = events.registerActor("Welsh", "Translator", "caseworker-pcs");
+        DynamicStringList held = events.start(caseReference, "uploadWelshTranslation").as(unit)
+            .startExpectingSuccess().caseData().getWelshTranslationUpload().getOriginal();
+        var form = PCSCase.builder().welshTranslationUpload(WelshTranslationUpload.builder()
+            .original(DynamicStringList.builder().value(held.getListItems().getFirst())
+                .listItems(held.getListItems()).build())
+            .translation(events.documents().store("Gorchymyn.pdf")).build()).build();
+        events.event(caseReference, "uploadWelshTranslation", form).as(unit).submitExpectingSuccess();
+    }
+
     private String documentType(long caseReference) {
-        return jdbcTemplate.queryForObject("SELECT type FROM document WHERE case_id = (SELECT id FROM pcs_case "
+        return jdbcTemplate.queryForObject("SELECT type FROM document WHERE translation_of IS NULL "
+            + "AND case_id = (SELECT id FROM pcs_case "
             + "WHERE case_reference = ?)", String.class, caseReference);
     }
 

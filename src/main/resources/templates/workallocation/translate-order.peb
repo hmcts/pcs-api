@@ -1,0 +1,8 @@
+### Translate order
+
+Court staff have issued a {{orderType}} order on a case where a party needs communications and documents in Welsh.
+It has not been sent to the parties, and they cannot see it.
+
+Translate the order in Case File View, then
+<a href="/cases/case-details/{{caseReference}}/trigger/uploadWelshTranslation?tid=${[id]}">upload the Welsh version</a>.
+The order and its Welsh version will be sent to the parties, and the task will close.

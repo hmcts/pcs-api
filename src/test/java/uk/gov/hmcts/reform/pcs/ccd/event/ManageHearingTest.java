@@ -34,6 +34,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingChangeNotice;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeScheduler;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingReadiness;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingService;
+import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.WelshLanguageUnit;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingService.HearingUpdate;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
@@ -67,6 +68,8 @@ public class ManageHearingTest extends BaseEventTest {
     private static final LocalDateTime FIXED_TEST_TIME = LocalDate.of(2026, JULY, 10).atTime(10, 20);
 
     @Mock
+    private WelshLanguageUnit welshLanguageUnit;
+    @Mock
     private ManageHearingConfigurer manageHearingConfigurer;
     @Mock
     private HearingService hearingService;
@@ -92,7 +95,8 @@ public class ManageHearingTest extends BaseEventTest {
     void setUp() {
         underTest = new ManageHearing(manageHearingConfigurer, hearingService, locationReferenceService,
                                       pcsCaseService, confirmationBodyRenderer,
-                                      hearingNoticeScheduler, hearingReadiness, featureToggleService);
+                                      hearingNoticeScheduler, hearingReadiness, featureToggleService,
+                                      welshLanguageUnit);
         setEventUnderTest(underTest);
         lenient().when(hearingService.addHearing(anyLong(), any())).thenReturn(HearingEntity.builder().build());
         lenient().when(hearingService.updateHearing(anyLong(), any(), anyBoolean()))
