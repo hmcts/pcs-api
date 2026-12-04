@@ -187,7 +187,7 @@ notify:
     # TODO HDPI-2544: default the remaining reminder templates to their Notify IDs once they are created
     enforcement-draft-reminder-warrant: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WARRANT:3eef1fa5-beae-466b-a348-d9fe430d1f78}
     enforcement-draft-reminder-warrant-welsh: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WARRANT_WELSH:099b2ef4-0da8-40d4-9173-e2d40feb252a}
-    enforcement-draft-reminder-writ: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WRIT:}
+    enforcement-draft-reminder-writ: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WRIT:eaadcb7c-3ceb-4f13-98cb-8a9a92e25f05}
     enforcement-draft-reminder-writ-welsh: ${NOTIFY_TEMPLATE_ENFORCEMENT_DRAFT_REMINDER_WRIT_WELSH:}
   legacy-templates:
     response-no-counterclaim: 8ecf44d2-860f-44e3-a891-c82745f79645
@@ -210,6 +210,7 @@ notify:
     order-issued: 3b781b38-23ad-44b9-9c24-d865ac199fa2
     enforcement-draft-reminder-warrant: 3eef1fa5-beae-466b-a348-d9fe430d1f78
     enforcement-draft-reminder-warrant-welsh: 099b2ef4-0da8-40d4-9173-e2d40feb252a
+    enforcement-draft-reminder-writ: eaadcb7c-3ceb-4f13-98cb-8a9a92e25f05
 
 testing-support:
   enabled: ${ENABLE_TESTING_SUPPORT:false}
