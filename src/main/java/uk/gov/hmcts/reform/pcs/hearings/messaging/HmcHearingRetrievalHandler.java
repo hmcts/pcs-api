@@ -3,8 +3,10 @@ package uk.gov.hmcts.reform.pcs.hearings.messaging;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.reform.pcs.ccd.model.HmcHearingNoticeTaskData;
 import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HmcHearingResponse;
+import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingNoticeScheduler;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingPersistenceService;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingService;
 
@@ -16,18 +18,25 @@ import java.util.UUID;
 @Conditional(HmcServiceBusConfiguration.Configured.class)
 public class HmcHearingRetrievalHandler implements HmcHearingNotificationHandler {
 
+    static final String LISTED_HMC_STATUS = "LISTED";
+    static final String FIXED_LISTING_STATUS = "FIXED";
+
     private final HmcHearingService hmcHearingService;
     private final HmcHearingPersistenceService hmcHearingPersistenceService;
+    private final HmcHearingNoticeScheduler hmcHearingNoticeScheduler;
 
     public HmcHearingRetrievalHandler(HmcHearingService hmcHearingService,
-                                      HmcHearingPersistenceService hmcHearingPersistenceService) {
+                                      HmcHearingPersistenceService hmcHearingPersistenceService,
+                                      HmcHearingNoticeScheduler hmcHearingNoticeScheduler) {
         this.hmcHearingService = hmcHearingService;
         this.hmcHearingPersistenceService = hmcHearingPersistenceService;
+        this.hmcHearingNoticeScheduler = hmcHearingNoticeScheduler;
     }
 
     /**
      * Gets the hearing from HMC and saves it. The idempotency key comes from the Service Bus message ID, so a
-     * redelivered message has the same key and is not saved twice.
+     * redelivered message has the same key and is not saved twice. Every hearing update is saved, but only a hearing
+     * that HMC has listed and List Assist has fixed has its notice task scheduled.
      */
     @Override
     public void handle(String messageId, HmcHearingResponse notification) {
@@ -36,9 +45,29 @@ public class HmcHearingRetrievalHandler implements HmcHearingNotificationHandler
         log.info("Retrieved hearing {} for case {} from HMC", notification.getHearingID(),
                  notification.getCaseRef());
         hmcHearingPersistenceService.save(notification, hearing, idempotencyKey(messageId));
+
+        String hmcStatus = hmcStatus(notification);
+        String listingStatus = listingStatus(hearing);
+        if (!LISTED_HMC_STATUS.equals(hmcStatus) || !FIXED_LISTING_STATUS.equals(listingStatus)) {
+            log.info("No hearing notice for hearing {} on case {}: HMC status is {} and listing status is {}",
+                     notification.getHearingID(), notification.getCaseRef(), hmcStatus, listingStatus);
+            return;
+        }
+
+        hmcHearingNoticeScheduler.schedule(HmcHearingNoticeTaskData.from(
+            Long.parseLong(notification.getCaseRef()), notification.getHearingID(), hearing));
     }
 
     static UUID idempotencyKey(String messageId) {
         return UUID.nameUUIDFromBytes(("hmc-hearing-message:" + messageId).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String hmcStatus(HmcHearingResponse notification) {
+        return notification.getHearingUpdate() == null ? null : notification.getHearingUpdate().getHmcStatus();
+    }
+
+    private static String listingStatus(GetHearingResponse hearing) {
+        return hearing == null || hearing.getHearingResponse() == null
+            ? null : hearing.getHearingResponse().getListingStatus();
     }
 }
