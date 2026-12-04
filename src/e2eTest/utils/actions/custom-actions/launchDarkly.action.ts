@@ -4,6 +4,7 @@ import { Page, test } from '@playwright/test';
 import { IAction, actionData, actionRecord } from '../../interfaces';
 
 export const BAILIFF_MANAGEMENT_ENABLED = 'bailiff-management-enabled';
+export const RELEASE_1_4_ENABLED = 'release-1.4-enabled';
 
 let ldClient: LaunchDarkly.LDClient | null = null;
 
