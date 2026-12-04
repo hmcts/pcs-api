@@ -37,6 +37,7 @@ export class ActionCMRegistry {
     ['linkSolicitorAPI', new LinkSolicitorAPIAction()],
     ['makeAnApplicationAPI', new CreateCaseAPIAction()],
     ['manageHearingAPI', new CreateCaseAPIAction()],
+    ['enforceCaseAPI', new CreateCaseAPIAction()],
     ['fetchCurrentUserAPI', new CreateCaseAPIAction()],
     ['submitPossessionClaimResponseLRAPI', new CreateCaseAPIAction()],
     ['midEventRespondPossessionClaimLRAPI', new CreateCaseAPIAction()],
