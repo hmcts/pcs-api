@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.breathingspace.BreathingSpaceService;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -23,17 +24,12 @@ public class BreathingSpaceSummaryView {
     private final BreathingSpaceService breathingSpaceService;
 
     public void setCaseFields(PCSCase pcsCase, long caseReference) {
-        breathingSpaceService.getActiveBreathingSpace(caseReference)
-            .ifPresent(details -> {
-                pcsCase.setBreathingSpaceSummaryDetails(
-                    buildTabDetails(details)
-                );
-                pcsCase.setBreathingSpaceDetails(details);
-            });
-        pcsCase.setHasActiveBreathingSpace(pcsCase.getBreathingSpaceDetails() == null
-            ? YesOrNo.NO
-            : YesOrNo.YES
-        );
+        Optional<BreathingSpaceDetails> activeBreathingSpace =
+            breathingSpaceService.getActiveBreathingSpace(caseReference);
+
+        pcsCase.setBreathingSpaceDetails(activeBreathingSpace.orElse(null));
+        pcsCase.setBreathingSpaceSummaryDetails(activeBreathingSpace.map(this::buildTabDetails).orElse(null));
+        pcsCase.setHasActiveBreathingSpace(YesOrNo.from(activeBreathingSpace.isPresent()));
     }
 
     private BreathingSpaceTabDetails buildTabDetails(BreathingSpaceDetails details) {
