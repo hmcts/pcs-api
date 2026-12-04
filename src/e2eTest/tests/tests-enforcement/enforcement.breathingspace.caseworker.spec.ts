@@ -18,6 +18,7 @@ import { initializeEnforcementExecutor, performAction, performValidation } from 
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
+import { caseSummary } from '@data/index.selector.enforcement';
 import { enterBreathingSpace } from '@data/page-data-figma/page-data-caseManagement-figma/enterBreathingSpace.page.data';
 import { enterBreathingSpaceCaseworker } from '@data/page-data-figma/page-data-enforcement-figma/enterBreathingSpaceCaseworker.page.data';
 import {
@@ -81,6 +82,7 @@ test.describe('[Enforcement - Breathing Space Caseworker] HDPI-6354 @nightly', a
         expect(caseInfo.id).toBe(capturedCaseId);
         expect(process.env.CASE_NUMBER).toBe(capturedCaseId);        
         await openCreatedCaseAsLocalAuthority(page);
+        
         expect(caseInfo.id).toBe(capturedCaseId);
       });
 
@@ -97,7 +99,7 @@ test.describe('[Enforcement - Breathing Space Caseworker] HDPI-6354 @nightly', a
 
       await test.step('Part C: Enter Breathing Space — availability, form, invalid then valid path, CYA, Previous, submit', async () => {
         await assertEventAvailability(page, {
-          available: [enterBreathingSpaceCaseworker.enterEvent],
+          available: [caseSummary.enterBreathingSpaceEvent],
           unavailable: [enterBreathingSpaceCaseworker.liftEvent],
         });
 
@@ -150,16 +152,22 @@ test.describe('[Enforcement - Breathing Space Caseworker] HDPI-6354 @nightly', a
           type: enterBreathingSpaceCaseworker.populatedConfig.typeDisplayText,
           expectedEndDate: enterBreathingSpaceCaseworker.notProvided,
         });
+
+        // GET /data/internal/cases/{caseId} includes triggers[].name "Lift breathing space".
+        // assertEventAvailability only reads Next step options; it does not select or click Go.
+        await assertEventAvailability(page, {
+          available: [enterBreathingSpaceCaseworker.liftEvent],
+        });
       });
 
       await test.step('Part E: event dropdown after submission (AC07)', async () => {
         await assertEventAvailability(page, {
           available: [enterBreathingSpaceCaseworker.liftEvent],
-          unavailable: [enterBreathingSpaceCaseworker.enterEvent],
+          unavailable: [caseSummary.enterBreathingSpaceEvent],
         });
         await refreshCaseAndAssertEventAvailability(page, {
           available: [enterBreathingSpaceCaseworker.liftEvent],
-          unavailable: [enterBreathingSpaceCaseworker.enterEvent],
+          unavailable: [caseSummary.enterBreathingSpaceEvent],
         });
       });
 
@@ -169,7 +177,7 @@ test.describe('[Enforcement - Breathing Space Caseworker] HDPI-6354 @nightly', a
         await openCreatedCaseSummary(page);
         expect(caseInfo.id).toBe(capturedCaseId);
         await assertEventAvailability(page, {
-          unavailable: [enterBreathingSpaceCaseworker.enforceTheOrderEvent],
+          unavailable: [caseSummary.enforceTheOrderEvent],
         });
       });
     }

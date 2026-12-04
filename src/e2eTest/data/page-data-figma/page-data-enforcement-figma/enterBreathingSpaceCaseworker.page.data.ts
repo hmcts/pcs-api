@@ -8,12 +8,9 @@ export const enterBreathingSpaceCaseworker = {
     email: 'pcs-hearing-centre-team-leader-01@justice.gov.uk',
     password: process.env.IDAM_PCS_USER_PASSWORD,
   },
-  enterEvent: 'Enter breathing space',
   /** CCD event id used in Next step value and /event-triggers/{id} (from recorded HAR). */
   enterEventId: 'enterBreathingSpace',
   liftEvent: 'Lift breathing space',
-  enforceTheOrderEvent: 'Enforce the order',
-  nextStepLabel: 'Next step',
   mainHeader: 'Enter breathing space',
   summaryHeader: 'Summary',
   confirmationHeader: 'Breathing space has been entered',
@@ -53,10 +50,6 @@ export const enterBreathingSpaceCaseworker = {
     startDate: '01/02/1987',
     startDateSummary: '01/02/1987',
     startDateCyaDisplay: '1 Feb 1987',
-    targetType: 'mentalHealthCrisisMoratorium' as const,
-    typeDisplayText: 'Mental Health Crisis Moratorium',
-  },
-  optionalBlankConfig: {
     targetType: 'mentalHealthCrisisMoratorium' as const,
     typeDisplayText: 'Mental Health Crisis Moratorium',
   },

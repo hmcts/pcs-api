@@ -13,9 +13,10 @@ import { dismissCookieBanner } from '@config/cookie-banner';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { performAction, performValidation } from '@utils/controller-enforcement';
+import { cyaStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 import { InputDateAction } from '@utils/actions/element-actions/inputDate.action';
-import { waitForSpinner } from '@utils/common/locator.utils';
-import { LONG_TIMEOUT, MEDIUM_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT } from 'playwright.config';
+import { pageHeading } from '@utils/common/locator.utils';
+import { actionRetries, LONG_TIMEOUT, MEDIUM_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT } from 'playwright.config';
 
 export type BreathingSpaceTypeKey = 'mentalHealthCrisisMoratorium' | 'standard';
 
@@ -87,24 +88,14 @@ export async function loginAsHearingCentreTeamLeader(page: Page): Promise<void> 
 }
 
 export async function searchAndOpenCreatedCase(page: Page): Promise<void> {
-  await performAction('inputText', home.caseReferenceSearchLabel, caseInfo.id);
-  await page.getByText(home.findButton, { exact: true }).click();
-  await expect(async () => {
-    await page.waitForURL(
-      `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}**`,
-      { waitUntil: 'domcontentloaded' }
-    );
-  }).toPass({ timeout: VERY_LONG_TIMEOUT });
-
+  // Header Find stays on My work for this caseworker. Open the known case directly,
+  // matching navigateToSummaryPage / HDPI-3317.
+  await openCreatedCaseSummary(page);
   await performValidation('text', { elementType: 'paragraph', text: `Case number: ${caseInfo.fid}` });
   await performValidation('text', {
     elementType: 'paragraph',
     text: `Property address: ${propertyAddress().line}`,
   });
-
-  // Find often lands on Case Parties. Working CM Enter Breathing Space journeys always open
-  // Summary before Next step → Go (see caseManagement.caseWorkerSelectBreathingSpace.spec.ts).
-  await openCreatedCaseSummary(page);
 }
 
 export async function openCreatedCaseSummary(page: Page): Promise<void> {
@@ -140,36 +131,68 @@ export async function loginAsExUiClaimantUser(page: Page): Promise<void> {
 }
 
 /**
- * Launch Enter Breathing Space using the recorded ExUI interaction:
- * Summary → Next step "Enter breathing space" → Go →
- * workallocation event check → event-triggers/enterBreathingSpace → form page.
+ * Launch Enter Breathing Space from the created case.
  *
- * Implemented here (not via generic selectEventAndGo alone) because Find can leave the
- * caseworker on Case Parties; Go then never leaves that tab (heading stays "Case Parties").
- * The working CM Breathing Space suite always navigates to Summary first.
+ * Latest failure (error-context.md): Summary was open, "Enter breathing space" was
+ * selected, GET /event-triggers/enterBreathingSpace returned 200, and the page stayed
+ * on the case Summary with Go still visible. A single Go click did not route to
+ * /trigger/enterBreathingSpace/. Reloading re-initialises the ExUI case view after
+ * Find → Summary navigation. Go is then retried only while it remains, matching
+ * SelectEventAndGoAction, until the event form heading is shown.
  */
 export async function selectEnterBreathingSpaceEvent(page: Page): Promise<void> {
+  await openCreatedCaseSummary(page);
+  await page.reload({ waitUntil: 'load' });
+  if (/\/login|\/sign-in|idam/i.test(page.url())) {
+    throw new Error('Case page reload redirected to login; the caseworker session was not retained.');
+  }
   await openCreatedCaseSummary(page);
 
   const nextStep = page.getByLabel(caseSummary.nextStepEventList, { exact: true });
   await expect(nextStep).toBeVisible({ timeout: LONG_TIMEOUT });
+  await expect(nextStep).toBeEnabled();
+  await expect(
+    nextStep.getByRole('option', { name: caseSummary.enterBreathingSpaceEvent, exact: true })
+  ).toHaveCount(1);
+
   await nextStep.selectOption({ label: caseSummary.enterBreathingSpaceEvent });
-  await expect(nextStep.locator('option:checked')).toHaveText(
-  caseSummary.enterBreathingSpaceEvent
-);
+  await expect(nextStep.locator('option:checked')).toHaveText(caseSummary.enterBreathingSpaceEvent);
 
   const goButton = page.getByRole('button', { name: caseSummary.go, exact: true });
   await expect(goButton).toBeVisible();
+  await expect(goButton).toBeEnabled();
 
   const eventTriggerPromise = page.waitForResponse(
     (response) =>
       response.url().includes(`/event-triggers/${enterBreathingSpaceCaseworker.enterEventId}`) &&
       response.request().method() === 'GET',
-    { timeout: LONG_TIMEOUT }
+    { timeout: VERY_LONG_TIMEOUT }
   );
 
-  await goButton.click();
-  await waitForSpinner(page);
+  const formHeading = pageHeading(page, enterBreathingSpace.mainHeader);
+  const errorSummary = page.locator('.govuk-error-summary, .error-summary').filter({ visible: true }).first();
+
+  for (let attempt = 1; attempt <= actionRetries; attempt++) {
+    if (await goButton.isVisible().catch(() => false)) {
+      await goButton.click();
+    }
+    const opened = await formHeading
+      .waitFor({ state: 'visible', timeout: attempt === 1 ? LONG_TIMEOUT : MEDIUM_TIMEOUT })
+      .then(() => true)
+      .catch(() => false);
+    if (opened) {
+      break;
+    }
+    if (await errorSummary.isVisible().catch(() => false)) {
+      const text = (await errorSummary.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+      throw new Error(`Enter breathing space was refused after Go: ${text || '<no error text>'}`);
+    }
+    if (attempt === actionRetries) {
+      throw new Error(
+        'Enter breathing space did not open. GET event-triggers may have succeeded, but the page stayed on the case view with Go still available.'
+      );
+    }
+  }
 
   const eventTriggerResponse = await eventTriggerPromise;
   expect(
@@ -177,12 +200,7 @@ export async function selectEnterBreathingSpaceEvent(page: Page): Promise<void> 
     'Enter breathing space event-triggers request should succeed'
   ).toBe(200);
 
-  await expect(async () => {
-    await page.waitForURL(`**/**/trigger/${enterBreathingSpaceCaseworker.enterEventId}/**`, {
-      waitUntil: 'domcontentloaded',
-    });
-  }).toPass({ timeout: LONG_TIMEOUT });
-
+  await expect(page).toHaveURL(new RegExp(`/trigger/${enterBreathingSpaceCaseworker.enterEventId}(?:/|\\?|#|$)`));
   await performValidation('mainHeader', enterBreathingSpace.mainHeader);
 }
 
@@ -233,17 +251,32 @@ export async function selectBreathingSpaceType(page: Page, type: BreathingSpaceT
 export async function fillBreathingSpaceForm(page: Page, config: BreathingSpaceFormConfig): Promise<void> {
   await performValidation('mainHeader', enterBreathingSpace.mainHeader);
 
+  // Submit validates every captured answer. Drop the case-search box and the
+  // earlier invalid reference, then capture only the values this submission shows.
+  // Same reset Case Management uses before re-checking Breathing Space answers.
+  cyaStore.clearStore();
+
   if (config.referenceNumber) {
     await performAction('inputText', enterBreathingSpace.referenceNumberTextLabel, config.referenceNumber);
   }
   if (config.startDate) {
     await inputDate(page, enterBreathingSpace.whenDidBreathingSpaceStartQuestion, config.startDate);
+    cyaStore.captureAnswer(
+      'inputDate',
+      enterBreathingSpace.whenDidBreathingSpaceStartQuestion,
+      config.startDate
+    );
   }
   if (config.targetType) {
     await selectBreathingSpaceType(page, config.targetType);
   }
   if (config.targetType === 'standard' && config.expectedEndDate) {
     await inputDate(page, enterBreathingSpace.whenIsExpectedEndDateHiddenTextLabel, config.expectedEndDate);
+    cyaStore.captureAnswer(
+      'inputDate',
+      enterBreathingSpace.whenIsExpectedEndDateHiddenTextLabel,
+      config.expectedEndDate
+    );
   }
 }
 
@@ -408,7 +441,7 @@ export async function assertBreathingSpaceSummaryDetails(expected: {
 }
 
 export async function getNextStepEventOptions(page: Page): Promise<string[]> {
-  const select = page.getByLabel(enterBreathingSpaceCaseworker.nextStepLabel, { exact: true });
+  const select = page.getByLabel(caseSummary.nextStepEventList, { exact: true });
   await expect(select).toBeVisible({ timeout: LONG_TIMEOUT });
   const options = await select.locator('option').allTextContents();
   return options.map((option) => option.trim()).filter(Boolean);
