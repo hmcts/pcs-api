@@ -4,6 +4,8 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
+import uk.gov.hmcts.ccd.sdk.CaseEventHistory;
+import uk.gov.hmcts.ccd.sdk.CaseHistoryEvent;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing;
@@ -11,8 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingListingStatus;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
-import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRepository;
-import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRepository.Amendment;
+import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -22,6 +23,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Component
 public class HearingView {
@@ -39,22 +41,29 @@ public class HearingView {
         .thenComparing(HearingEntity::getId, Comparator.nullsLast(Comparator.<Integer>reverseOrder()));
 
     private final Clock ukClock;
-    private final HearingRepository hearingRepository;
+    private final CaseEventHistory caseEventHistory;
 
-    public HearingView(@Qualifier("ukClock") Clock ukClock, HearingRepository hearingRepository) {
+    public HearingView(@Qualifier("ukClock") Clock ukClock, CaseEventHistory caseEventHistory) {
         this.ukClock = ukClock;
-        this.hearingRepository = hearingRepository;
+        this.caseEventHistory = caseEventHistory;
     }
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         List<HearingEntity> hearings = pcsCaseEntity.getHearings();
         setHearingFields(pcsCase, hearings);
         pcsCase.setHearingListMarkdown(pcsCase.caseManagementR2Enabled() ? renderHearingList(hearings)
-            + renderAmendments(hearingRepository.findAmendments(pcsCaseEntity.getCaseReference())) : null);
+            + renderAmendments(amendments(pcsCaseEntity.getCaseReference())) : null);
+    }
+
+    /** The case's Manage hearing events that edited a hearing, which record what changed as their description. */
+    private List<CaseHistoryEvent> amendments(long caseReference) {
+        return caseEventHistory.events(caseReference, EventId.manageHearing.name()).stream()
+            .filter(event -> StringUtils.isNotBlank(event.description()))
+            .toList();
     }
 
     /** Each edit as its Manage hearing event recorded it: the reason, then the hearing and what changed. */
-    private String renderAmendments(List<Amendment> amendments) {
+    private String renderAmendments(List<CaseHistoryEvent> amendments) {
         if (amendments.isEmpty()) {
             return "";
         }
@@ -67,10 +76,10 @@ public class HearingView {
                 <td class="govuk-table__cell">%s</td>
                 </tr>
                 """.formatted(
-                DATE_TIME_FORMAT.format(amendment.getAmended().atOffset(ZoneOffset.UTC)
+                DATE_TIME_FORMAT.format(amendment.createdDate().atOffset(ZoneOffset.UTC)
                     .atZoneSameInstant(ukClock.getZone())),
-                escape(amendment.getAmender()), escape(amendment.getReason()),
-                escape(amendment.getChanges()).replace("\n", "<br>")))
+                escape(amendedBy(amendment)), escape(amendment.summary()),
+                escape(amendment.description()).replace("\n", "<br>")))
             .collect(Collectors.joining());
         return """
             <h2 class="govuk-heading-m">Hearing amendments</h2>
@@ -84,6 +93,12 @@ public class HearingView {
             <tbody class="govuk-table__body">%s</tbody>
             </table>
             """.formatted(rows);
+    }
+
+    private static String amendedBy(CaseHistoryEvent event) {
+        return Stream.of(event.userFirstName(), event.userLastName())
+            .filter(StringUtils::isNotBlank)
+            .collect(Collectors.joining(" "));
     }
 
     private static String escape(String value) {

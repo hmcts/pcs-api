@@ -2,6 +2,8 @@ package uk.gov.hmcts.reform.pcs.ccd.view;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import uk.gov.hmcts.ccd.sdk.CaseEventHistory;
+import uk.gov.hmcts.ccd.sdk.CaseHistoryEvent;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -11,7 +13,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingNoticeWording;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
-import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRepository;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -19,7 +20,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
 public class HearingViewTest {
@@ -29,7 +29,7 @@ public class HearingViewTest {
     @BeforeEach
     void setUp() {
         hearingView = new HearingView(Clock.fixed(Instant.parse("2026-11-26T12:00:00Z"), UK_ZONE_ID),
-            mock(HearingRepository.class));
+            new NoEventHistory());
     }
 
     @Test
@@ -168,5 +168,19 @@ public class HearingViewTest {
         pcsCase.getFeatureFlags().setCaseManagementR2Enabled(VerticalYesNo.NO);
         hearingView.setCaseFields(pcsCase, caseWithoutHearings);
         assertThat(pcsCase.getHearingListMarkdown()).isNull();
+    }
+
+    /** A case with no recorded events. */
+    private static final class NoEventHistory implements CaseEventHistory {
+
+        @Override
+        public List<CaseHistoryEvent> events(long caseReference) {
+            return List.of();
+        }
+
+        @Override
+        public List<CaseHistoryEvent> events(long caseReference, String eventId) {
+            return List.of();
+        }
     }
 }
