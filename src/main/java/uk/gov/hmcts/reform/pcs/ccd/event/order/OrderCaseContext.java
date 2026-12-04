@@ -50,8 +50,13 @@ class OrderCaseContext {
     private final LocationReferenceService locationReferenceService;
     private final SubmittedDraftOrderRepository submittedDraftOrders;
 
-    /** The case for the order, which offers the applications no issued order has decided. */
+    /** The case for the judge's order, which offers the applications no issued order has decided. */
     public OrderStart.CaseContext of(PcsCaseEntity pcsCase) {
+        return of(pcsCase, List.of());
+    }
+
+    /** The case for the order, with the live parts court staff choose from when they issue it as final. */
+    public OrderStart.CaseContext of(PcsCaseEntity pcsCase, List<OrderStart.LivePart> liveParts) {
         Optional<ClaimEntity> claim = pcsCase.getClaims().stream().findFirst();
         return new OrderStart.CaseContext(
             pcsCase.getCaseReference(),
@@ -79,7 +84,8 @@ class OrderCaseContext {
                 .sorted(Comparator.comparing(HearingEntity::getHearingDate))
                 .map(hearing -> new OrderStart.HearingOption(hearing.getId(), hearing.getHearingDate()))
                 .toList(),
-            court(pcsCase)
+            court(pcsCase),
+            liveParts
         );
     }
 

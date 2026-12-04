@@ -23,8 +23,6 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
-import uk.gov.hmcts.reform.pcs.ccd.domain.order.GenAppDecision;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderCosts;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderSeal;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
@@ -83,23 +81,43 @@ public class OrderEntity {
     @Setter(AccessLevel.NONE)
     private Set<PartyEntity> servedParties = new HashSet<>();
 
-    /** Which applications the order disposed of or listed, by application id, recorded when it is issued. */
+    /**
+     * What the order says about each application it disposes of, lists or finally resolves, by application id,
+     * recorded when it is issued.
+     */
     @ElementCollection
     @CollectionTable(name = "order_gen_app", joinColumns = @JoinColumn(name = "order_id"))
     @MapKeyColumn(name = "gen_app_id")
-    @Column(name = "decision")
-    @Enumerated(EnumType.STRING)
     @Builder.Default
     @Setter(AccessLevel.NONE)
-    private Map<UUID, GenAppDecision> genAppDecisions = new HashMap<>();
+    private Map<UUID, OrderGenApp> genApps = new HashMap<>();
 
-    /** What the order decided about each claim it makes an order on, by claim id, recorded when it is issued. */
+    /**
+     * What the order says about each claim it makes an order on or finally resolves, by claim id, recorded when it
+     * is issued.
+     */
     @ElementCollection
     @CollectionTable(name = "order_claim", joinColumns = @JoinColumn(name = "order_id"))
     @MapKeyColumn(name = "claim_id")
     @Builder.Default
     @Setter(AccessLevel.NONE)
-    private Map<UUID, ClaimOutcome> claimOutcomes = new HashMap<>();
+    private Map<UUID, OrderClaim> claims = new HashMap<>();
+
+    /** The counterclaims the order finally resolves, by id, recorded when court staff issue it. */
+    @ElementCollection
+    @CollectionTable(name = "order_counter_claim", joinColumns = @JoinColumn(name = "order_id"))
+    @Column(name = "counter_claim_id")
+    @Builder.Default
+    @Setter(AccessLevel.NONE)
+    private Set<UUID> resolvedCounterClaims = new HashSet<>();
+
+    /** The enforcement applications the order finally resolves, by id, recorded when court staff issue it. */
+    @ElementCollection
+    @CollectionTable(name = "order_enf_application", joinColumns = @JoinColumn(name = "order_id"))
+    @Column(name = "enf_application_id")
+    @Builder.Default
+    @Setter(AccessLevel.NONE)
+    private Set<UUID> resolvedEnforcements = new HashSet<>();
 
     /** The sums the order says one side pays the other, recorded when it is issued. */
     @OneToMany(mappedBy = "order", cascade = ALL)
@@ -112,6 +130,12 @@ public class OrderEntity {
 
     /** Whether the order permits a warrant or writ of restitution, recorded when it is issued. */
     private Boolean restitutionPermitted;
+
+    /**
+     * Whether court staff recorded that the order finally resolves any part of the case, naming at least one. Orders
+     * issued before they answered have none.
+     */
+    private Boolean finalOrder;
 
     /** What the order says about costs, recorded when it is issued; none if it says nothing. */
     @Enumerated(EnumType.STRING)

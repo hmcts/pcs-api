@@ -87,7 +87,7 @@ public record OrderStart(Order order, CaseContext caseContext, Hearing hearing, 
      * closes a counterclaim. The applications are every one the order can decide,
      * in the order they were made. The drafts are the orders the parties' solicitors have filed, newest first. The
      * hearings are the case's that have not been cancelled, earliest first, any of which a judge can choose to make the
-     * order at.
+     * order at. The live parts are those an order can finally resolve, each as court staff choose it.
      */
     public record CaseContext(long caseReference,
                               AddressUK propertyAddress,
@@ -99,7 +99,16 @@ public record OrderStart(Order order, CaseContext caseContext, Hearing hearing, 
                               List<SubmittedDraft> drafts,
                               CaseBundle caseBundle,
                               List<HearingOption> hearings,
-                              String court) {
+                              String court,
+                              List<LivePart> liveParts) {
+    }
+
+    /** A part of the case still open, which an order can finally resolve, with the label court staff know it by. */
+    public record LivePart(CasePart.Kind kind, UUID id, String label) {
+
+        public CasePart part() {
+            return new CasePart(kind, id);
+        }
     }
 
     /** One of the case's hearings, as a judge chooses which one an order is made at. */

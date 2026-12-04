@@ -27,12 +27,16 @@ public record ConfirmOrderReviewRequest(Action action,
      * case's parties as the start sent them; whether court staff have completed the next steps, without which it is
      * not issued; what it decides about the claim; what it says about costs; the sums it says one side pays; and
      * whether it permits a warrant or writ of restitution.
+     * Court staff also record whether the order finally resolves any part of the case and, if it does, which of its
+     * live parts, at least one. Only for the judge's free-form order for outright possession do they record whether
+     * enforcement transfers to the High Court. Older clients omit all three answers.
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Issue(IssuedOrder order, List<ReviewDateEntry> reviewDates, OrderSeal seal,
                         boolean serveAllParties, List<UUID> partiesToServe, boolean nextStepsComplete,
                         ClaimOutcome claimOutcome, OrderCosts costs, List<MoneyJudgment> moneyJudgments,
-                        boolean restitutionPermitted) {
+                        boolean restitutionPermitted, Boolean finalOrder, List<CasePart> finalParts,
+                        Boolean enforcementTransferred) {
 
         public Issue {
             reviewDates = reviewDates == null ? List.of() : reviewDates;
@@ -43,7 +47,7 @@ public record ConfirmOrderReviewRequest(Action action,
         public Issue(IssuedOrder order, List<ReviewDateEntry> reviewDates, OrderSeal seal, boolean serveAllParties,
                      List<UUID> partiesToServe, boolean nextStepsComplete, ClaimOutcome claimOutcome) {
             this(order, reviewDates, seal, serveAllParties, partiesToServe, nextStepsComplete, claimOutcome, null,
-                null, false);
+                null, false, null, null, null);
         }
     }
 
