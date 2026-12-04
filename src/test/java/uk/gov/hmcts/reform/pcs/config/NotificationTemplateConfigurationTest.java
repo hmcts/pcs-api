@@ -18,6 +18,7 @@ import static org.mockito.Mockito.when;
 public class NotificationTemplateConfigurationTest {
     private static final String LEGACY_TEMPLATE_ID = "8ecf44d2-860f-44e3-a891-c82745f79645";
     private static final String RELEASE_TEMPLATE_ID = "new-template-123";
+    private static final String WELSH_TEMPLATE_ID = "welsh-template-123";
     private static final EmailTemplate TEST_EMAIL_TEMPLATE = EmailTemplate.RESPONSE_NO_COUNTERCLAIM;
 
     private NotificationTemplateConfiguration config;
@@ -139,5 +140,51 @@ public class NotificationTemplateConfigurationTest {
         );
 
         assertTrue(exception.getMessage().contains("Missing legacy template"));
+    }
+
+    @Test
+    void givenWelshTemplateConfigured_whenGetWelshTemplateId_thenUseWelshTemplate() {
+        config.setTemplates(Map.of(
+            "response-no-counterclaim", RELEASE_TEMPLATE_ID,
+            "response-no-counterclaim-cy", WELSH_TEMPLATE_ID
+        ));
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
+
+        String result = config.getWelshTemplateId(TEST_EMAIL_TEMPLATE);
+
+        assertEquals(WELSH_TEMPLATE_ID, result);
+    }
+
+    @Test
+    void givenWelshTemplateNotConfigured_whenGetWelshTemplateId_thenUseEnglishTemplate() {
+        config.setTemplates(Map.of("response-no-counterclaim", RELEASE_TEMPLATE_ID));
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
+
+        String result = config.getWelshTemplateId(TEST_EMAIL_TEMPLATE);
+
+        assertEquals(RELEASE_TEMPLATE_ID, result);
+    }
+
+    @Test
+    void givenWelshTemplateBlank_whenGetWelshTemplateId_thenUseEnglishTemplate() {
+        config.setTemplates(Map.of(
+            "response-no-counterclaim", RELEASE_TEMPLATE_ID,
+            "response-no-counterclaim-cy", ""
+        ));
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
+
+        String result = config.getWelshTemplateId(TEST_EMAIL_TEMPLATE);
+
+        assertEquals(RELEASE_TEMPLATE_ID, result);
+    }
+
+    @Test
+    void givenReleaseFlagDisabled_whenGetWelshTemplateId_thenUseLegacyTemplate() {
+        config.setTemplates(Map.of("response-no-counterclaim-cy", WELSH_TEMPLATE_ID));
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
+
+        String result = config.getWelshTemplateId(TEST_EMAIL_TEMPLATE);
+
+        assertEquals(LEGACY_TEMPLATE_ID, result);
     }
 }

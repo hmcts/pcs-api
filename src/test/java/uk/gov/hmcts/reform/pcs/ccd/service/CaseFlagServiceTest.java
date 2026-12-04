@@ -2222,6 +2222,44 @@ class CaseFlagServiceTest {
             .build();
     }
 
+    @Test
+    void givenPartyHasActiveWelshFlag_whenShouldReceiveWelshCommunications_thenTrue() {
+        PartyEntity party = PartyEntity.builder().build();
+        party.getDefendantFlags().add(welshCommunicationsFlag(new CasePartyFlagEntity(), "Active"));
+
+        assertThat(underTest.shouldReceiveWelshCommunications(party, PcsCaseEntity.builder().build())).isTrue();
+    }
+
+    @Test
+    void givenCaseHasActiveWelshFlag_whenShouldReceiveWelshCommunications_thenTrue() {
+        PcsCaseEntity pcsCase = PcsCaseEntity.builder().build();
+        pcsCase.getCaseFlags().add(welshCommunicationsFlag(new CaseFlagEntity(), "Active"));
+
+        assertThat(underTest.shouldReceiveWelshCommunications(PartyEntity.builder().build(), pcsCase)).isTrue();
+    }
+
+    @Test
+    void givenWelshFlagNotActive_whenShouldReceiveWelshCommunications_thenFalse() {
+        PartyEntity party = PartyEntity.builder().build();
+        party.getDefendantFlags().add(welshCommunicationsFlag(new CasePartyFlagEntity(), "Inactive"));
+
+        assertThat(underTest.shouldReceiveWelshCommunications(party, PcsCaseEntity.builder().build())).isFalse();
+    }
+
+    @Test
+    void givenNoWelshFlag_whenShouldReceiveWelshCommunications_thenFalse() {
+        PartyEntity party = PartyEntity.builder().build();
+        party.getDefendantFlags().add(createOtherFlagEntity(UUID.randomUUID()));
+
+        assertThat(underTest.shouldReceiveWelshCommunications(party, PcsCaseEntity.builder().build())).isFalse();
+    }
+
+    private static <T extends BaseCaseFlag> T welshCommunicationsFlag(T flag, String status) {
+        flag.setFlagRefData(FlagRefDataEntity.builder().flagCode("PF0026").build());
+        flag.setDefaultStatus(status);
+        return flag;
+    }
+
     @Nested
     class ExternalPersonaScenarios {
 

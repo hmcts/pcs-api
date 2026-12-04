@@ -7,6 +7,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
+import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
@@ -387,6 +388,17 @@ public class NotificationService {
         sendHearingNoticeEmail(pcsCase, recipient, role, EmailTemplate.HEARING_CHANGE_NOTICE);
     }
 
+    public void sendEnforcementSubmittedEmail(PartyEntity claimant, EmailTemplate template,
+                                              LanguageUsed languageUsed) {
+        sendEmail(
+            partyRecipient(claimant),
+            template,
+            NotificationClaimType.ENFORCEMENT,
+            notificationPersonalisationFactory.forParty(claimant, claimant.getPcsCase()),
+            languageUsed
+        );
+    }
+
     private static OrganisationEntity activeLegalRep(PartyEntity party) {
         return party.getClaimPartyOrganisationList().stream()
             .filter(link -> YesOrNo.YES.equals(link.getActive()))
@@ -654,6 +666,16 @@ public class NotificationService {
         NotificationClaimType claimType,
         TemplatePersonalisation personalisation
     ) {
+        return sendEmail(recipient, template, claimType, personalisation, null);
+    }
+
+    public EmailNotificationResponse sendEmail(
+        NotificationRecipient recipient,
+        EmailTemplate template,
+        NotificationClaimType claimType,
+        TemplatePersonalisation personalisation,
+        LanguageUsed languageUsed
+    ) {
         if (recipient.email() == null || recipient.email().isBlank()) {
             log.info("Skipping email notification because recipient email is blank");
             return null;
@@ -667,9 +689,14 @@ public class NotificationService {
             return null;
         }
 
+        boolean welsh = languageUsed == LanguageUsed.WELSH || languageUsed == LanguageUsed.ENGLISH_AND_WELSH;
+        String templateId = welsh
+            ? templateConfiguration.getWelshTemplateId(template)
+            : templateConfiguration.getTemplateId(template);
+
         return scheduleEmailNotification(
             buildRequest(
-                templateConfiguration.getTemplateId(template),
+                templateId,
                 recipient.email(),
                 claimType,
                 personalisation
