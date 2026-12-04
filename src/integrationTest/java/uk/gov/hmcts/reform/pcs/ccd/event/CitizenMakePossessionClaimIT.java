@@ -15,12 +15,14 @@ import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport.Actor;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
@@ -193,6 +195,45 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
 
         assertThat(startedClaim().getClaimant().getMultipleClaimants()).isEqualTo(VerticalYesNo.NO);
         assertThat(storedDraftJson()).contains("\"multipleClaimants\":\"NO\"");
+    }
+
+    @Test
+    @DisplayName("saves the defendants' names, or that a name is not known, and their addresses for service")
+    void savesTheDefendants() {
+        CitizenPossessionClaim withDefendants = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        withDefendants.setDefendants(List.of(
+            ListValue.<CitizenClaimDefendant>builder().id("1").value(
+                CitizenClaimDefendant.builder()
+                    .nameKnown(VerticalYesNo.YES).firstName("Sam").lastName("Smith")
+                    .addressKnown(VerticalYesNo.YES).addressSameAsProperty(VerticalYesNo.YES)
+                    .build()).build(),
+            ListValue.<CitizenClaimDefendant>builder().id("2").value(
+                CitizenClaimDefendant.builder()
+                    .nameKnown(VerticalYesNo.NO)
+                    .addressKnown(VerticalYesNo.YES).addressSameAsProperty(VerticalYesNo.NO)
+                    .address(AddressUK.builder().addressLine1("3 Elsewhere Road").postTown("York")
+                                 .postCode("YO1 7HH").build())
+                    .build()).build()));
+        withDefendants.setDefendantsConfirmed(VerticalYesNo.NO);
+
+        assertThat(saveDraft(withDefendants).getErrors()).isNullOrEmpty();
+
+        assertThat(startedClaim().getDefendantsConfirmed()).isEqualTo(VerticalYesNo.NO);
+        List<ListValue<CitizenClaimDefendant>> reread = startedClaim().getDefendants();
+        assertThat(reread).extracting(ListValue::getId).containsExactly("1", "2");
+        CitizenClaimDefendant named = reread.get(0).getValue();
+        assertThat(named.getNameKnown()).isEqualTo(VerticalYesNo.YES);
+        assertThat(named.getFirstName()).isEqualTo("Sam");
+        assertThat(named.getLastName()).isEqualTo("Smith");
+        assertThat(named.getAddressSameAsProperty()).isEqualTo(VerticalYesNo.YES);
+        assertThat(named.getAddress()).isNull();
+        CitizenClaimDefendant unnamed = reread.get(1).getValue();
+        assertThat(unnamed.getNameKnown()).isEqualTo(VerticalYesNo.NO);
+        assertThat(unnamed.getFirstName()).isNull();
+        assertThat(unnamed.getAddressKnown()).isEqualTo(VerticalYesNo.YES);
+        assertThat(unnamed.getAddressSameAsProperty()).isEqualTo(VerticalYesNo.NO);
+        assertThat(unnamed.getAddress().getAddressLine1()).isEqualTo("3 Elsewhere Road");
+        assertThat(unnamed.getAddress().getPostCode()).isEqualTo("YO1 7HH");
     }
 
     @Test
