@@ -1,6 +1,9 @@
 package uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -15,8 +18,11 @@ import lombok.Setter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import uk.gov.hmcts.reform.pcs.ccd.domain.YesNoNotSure;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.VulnerableCategory;
 
+import java.util.HashSet;
+import java.util.Set;
 
 import static jakarta.persistence.FetchType.LAZY;
 
@@ -61,4 +67,10 @@ public class RiskProfileEntity {
     private String policeSocialServicesDetails;
 
     private String animalsDetails;
+
+    @ElementCollection(fetch = LAZY)
+    @CollectionTable(name = "enf_risk_category", joinColumns = @JoinColumn(name = "risk_profile_id"))
+    @Column(name = "category", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private Set<RiskCategory> riskCategories = new HashSet<>();
 }
