@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.api.DisplayContext;
 import uk.gov.hmcts.ccd.sdk.api.Field;
 import uk.gov.hmcts.ccd.sdk.api.Field.FieldBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseMessageEntity;
@@ -29,12 +30,13 @@ class SendReplyMessageTest extends BaseEventTest {
     }
 
     @Test
+    void shouldLeaveTheSendOrReplyQuestionToXuiAsMandatory() {
+        assertThat(field("messageAction").getContext()).isEqualTo(DisplayContext.Mandatory);
+    }
+
+    @Test
     void shouldAskWhichMessageOnTheFirstPageWhenReplying() {
-        Field<?, ?, ?, ?> replyList = configuredEvent.getFields().getFields().stream()
-            .map(FieldBuilder::build)
-            .map(field -> (Field<?, ?, ?, ?>) field)
-            .filter(field -> "messageReplyList".equals(field.getId()))
-            .findFirst().orElseThrow();
+        Field<?, ?, ?, ?> replyList = field("messageReplyList");
 
         assertThat(replyList.getPage()).isEqualTo("messageAction");
         assertThat(replyList.getShowCondition())
@@ -55,5 +57,13 @@ class SendReplyMessageTest extends BaseEventTest {
         assertThat(SendReplyMessage.summary(message)).startsWith(
             "### &#60;img src=x&#62; &#91;GA1&#93;(x) &#42;now&#42; &#35;2 O&#39;Neil&#39;s "
                 + "&#36;&#123;caseTitleMarkdown&#125;\n\n");
+    }
+
+    private Field<?, ?, ?, ?> field(String id) {
+        return configuredEvent.getFields().getFields().stream()
+            .map(FieldBuilder::build)
+            .map(field -> (Field<?, ?, ?, ?>) field)
+            .filter(field -> id.equals(field.getId()))
+            .findFirst().orElseThrow();
     }
 }

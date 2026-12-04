@@ -393,19 +393,6 @@ class SendReplyMessageIT extends OrderEventIT {
     }
 
     @Test
-    @DisplayName("asks whether to send or reply when neither is chosen, on its page and on submit")
-    void asksWhetherToSendOrReply() {
-        PCSCase chosen = PCSCase.builder().build();
-
-        assertThat(continueFirstPage(caseworker, chosen).getErrors()).containsExactly(SendReplyMessage.NO_ACTION);
-        assertThat(events.event(caseReference, sendReplyMessage.name(), chosen).as(caseworker)
-            .submitExpectingErrors().errors()).containsExactly(SendReplyMessage.NO_ACTION);
-
-        chosen.setMessageAction(MessageAction.SEND);
-        assertThat(continueFirstPage(caseworker, chosen).getErrors()).isEmpty();
-    }
-
-    @Test
     @DisplayName("shows a message on the Messages tab as typed, not as markdown or with the case's fields in it")
     void showsAMessageAsTyped() {
         PCSCase message = PCSCase.builder().messageAction(MessageAction.SEND)

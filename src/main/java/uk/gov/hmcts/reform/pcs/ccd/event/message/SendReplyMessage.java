@@ -75,7 +75,6 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
     private static final String REPLYING = "messageNeedReply=\"YES\"";
     static final String NO_MESSAGES = "There are no open messages for you to reply to on this case";
     static final String NOT_AVAILABLE = "Messages are not available";
-    static final String NO_ACTION = "Select whether you want to send a message or reply to a message.";
     private static final UserRole[] JUDGE_ROLES = {
         UserRole.JUDGE, UserRole.FEE_PAID_JUDGE, UserRole.CIRCUIT_JUDGE, UserRole.LEADERSHIP_JUDGE};
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("d MMM yyyy, h:mma");
@@ -109,14 +108,10 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         String sending = fieldEquals(MESSAGE_ACTION, MessageAction.SEND);
         String replying = fieldEquals(MESSAGE_ACTION, MessageAction.REPLY);
         PageBuilder pages = new PageBuilder(eventBuilder);
-        // The action is optional to CCD, so the page, not CCD's own check, says what is missing.
         // Replying asks which message straight away, from those waiting for the user's side.
         pages.page(MESSAGE_ACTION, this::chooseAction)
             .pageLabel("Send or reply to a message")
-            // The question is a label, as XUI marks an optional field's own label "(Optional)".
-            .label("messageActionQuestion",
-                "<span class=\"form-label\">Do you want to send or reply to a message?</span>")
-            .optionalNoSummary(PCSCase::getMessageAction)
+            .mandatory(PCSCase::getMessageAction)
             .mandatory(PCSCase::getMessageReplyList, replying + " AND messageHasOpenMessages=\"Yes\"")
             .readonly(PCSCase::getMessageTaskMessageId, ShowConditions.NEVER_SHOW, true)
             .readonly(PCSCase::getMessageHasOpenGenApps, ShowConditions.NEVER_SHOW, true)
@@ -178,10 +173,6 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         return caseData;
     }
 
-    private static List<String> actionErrors(PCSCase caseData) {
-        return caseData.getMessageAction() == null ? List.of(NO_ACTION) : List.of();
-    }
-
     private List<String> messageErrors(PCSCase caseData) {
         List<String> errors = new ArrayList<>();
         textAreaValidationService.validateTextArea(caseData.getMessageSubject(), "Subject", SUBJECT_LIMIT, errors);
@@ -192,12 +183,8 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
     /** Replying goes on to the message chosen, which sending leaves alone. */
     private AboutToStartOrSubmitResponse<PCSCase, State> chooseAction(CaseDetails<PCSCase, State> details,
                                                                       CaseDetails<PCSCase, State> before) {
-        PCSCase caseData = details.getData();
-        if (caseData.getMessageAction() == null) {
-            return respond(caseData, actionErrors(caseData));
-        }
-        return caseData.getMessageAction() == MessageAction.REPLY
-            ? summarise(details) : respond(caseData, List.of());
+        return details.getData().getMessageAction() == MessageAction.REPLY
+            ? summarise(details) : respond(details.getData(), List.of());
     }
 
     /** The message chosen to reply to, as the next page shows it, with the reply addressed to whoever sent it. */
@@ -231,9 +218,6 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
             return rejected(List.of(NOT_AVAILABLE));
         }
         PCSCase caseData = eventPayload.caseData();
-        if (caseData.getMessageAction() == null) {
-            return rejected(actionErrors(caseData));
-        }
         PcsCaseEntity pcsCase = pcsCaseService.loadCase(eventPayload.caseReference());
         MessageSide side = MessageSide.of(userRoleService.isJudge());
         UserInfo user = securityContextService.getCurrentUserDetails();
