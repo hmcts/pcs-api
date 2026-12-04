@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentStatus;
@@ -54,6 +55,8 @@ class EnforcementPaymentCallbackHandlerTest {
     private PartyService partyService;
     @Mock
     private FeatureToggleService featureToggleService;
+    @Mock
+    private CaseFlagService caseFlagService;
 
     @InjectMocks
     private EnforcementPaymentCallbackHandler underTest;
@@ -97,17 +100,16 @@ class EnforcementPaymentCallbackHandlerTest {
     }
 
     @Test
-    @DisplayName("A paid warrant sends the warrant submitted email in the application's language")
+    @DisplayName("A paid warrant sends the warrant submitted email in English when there is no Welsh flag")
     void givenWarrantPaidAndEnforcementFlagOn_whenHandle_thenSendWarrantOfPossessionSubmittedEmail() {
         EnforcementOrderEntity order = pendingOrder(SelectEnforcementType.WARRANT);
-        order.setWarrantDetails(WarrantEntity.builder().languageUsed(LanguageUsed.WELSH).build());
         when(featureToggleService.isEnabled(FeatureFlag.ENFORCEMENT)).thenReturn(true);
         PartyEntity claimant = claimantFor(order);
 
         handlePaidPayment();
 
         verify(notificationService).sendEnforcementSubmittedEmail(
-            claimant, EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED, LanguageUsed.WELSH);
+            claimant, EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED, LanguageUsed.ENGLISH);
     }
 
     @Test
@@ -136,16 +138,17 @@ class EnforcementPaymentCallbackHandlerTest {
     }
 
     @Test
-    @DisplayName("The warrant submitted email defaults to English when no language is set")
-    void givenNoLanguage_whenHandle_thenSendEnglishEmail() {
+    @DisplayName("A claimant or case with a Welsh communications flag gets the Welsh email during the Warrant journey")
+    void givenWelshCommunicationsFlag_whenHandle_thenSendWelshEmail() {
         EnforcementOrderEntity order = pendingOrder(SelectEnforcementType.WARRANT);
         when(featureToggleService.isEnabled(FeatureFlag.ENFORCEMENT)).thenReturn(true);
         PartyEntity claimant = claimantFor(order);
+        when(caseFlagService.shouldReceiveWelshCommunications(claimant, order.getPcsCase())).thenReturn(true);
 
         handlePaidPayment();
 
         verify(notificationService).sendEnforcementSubmittedEmail(
-            claimant, EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED, LanguageUsed.ENGLISH);
+            claimant, EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED, LanguageUsed.WELSH);
     }
 
     @Test

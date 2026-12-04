@@ -7,10 +7,12 @@ import uk.gov.hmcts.ccd.sdk.SystemEventResult;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentStatusCallback;
@@ -21,7 +23,6 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.UUID;
 
-import static java.util.Objects.requireNonNullElse;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.CASE_PROGRESSION;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.PENDING_CASE_ISSUED;
 import static uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentStatus.PAID;
@@ -35,6 +36,7 @@ public class EnforcementPaymentCallbackHandler implements PaymentCallbackStrateg
     private final NotificationService notificationService;
     private final PartyService partyService;
     private final FeatureToggleService featureToggleService;
+    private final CaseFlagService caseFlagService;
 
     @Override
     public SystemEventResult handle(PaymentStatusCallback paymentStatusCallback, FeePaymentEntity feePaymentEntity,
@@ -88,8 +90,11 @@ public class EnforcementPaymentCallbackHandler implements PaymentCallbackStrateg
                 return;
             }
 
-            PartyEntity claimant = partyService.getPrimaryClaimantPartyEntity(enforcementOrderEntity.getPcsCase());
-            LanguageUsed languageUsed = requireNonNullElse(enforcementOrderEntity.languageUsed(), LanguageUsed.ENGLISH);
+            PcsCaseEntity pcsCase = enforcementOrderEntity.getPcsCase();
+            PartyEntity claimant = partyService.getPrimaryClaimantPartyEntity(pcsCase);
+            LanguageUsed languageUsed = caseFlagService.shouldReceiveWelshCommunications(claimant, pcsCase)
+                ? LanguageUsed.WELSH
+                : LanguageUsed.ENGLISH;
             notificationService.sendEnforcementSubmittedEmail(claimant, template, languageUsed);
         } catch (Exception e) {
             log.error("Failed to send submitted email for enforcement app {}. Reason: {}",

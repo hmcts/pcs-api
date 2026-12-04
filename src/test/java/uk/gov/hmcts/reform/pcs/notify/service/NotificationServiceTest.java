@@ -17,9 +17,9 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -1013,17 +1013,14 @@ class NotificationServiceTest {
 
             when(notificationPersonalisationFactory.forParty(claimant, pcsCaseEntity))
                 .thenReturn(personalisation);
-            when(templateConfiguration.getTemplateId(
-                EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED,
-                LanguageUsed.WELSH))
+            when(templateConfiguration.getWelshTemplateId(EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED))
                 .thenReturn(TEMPLATE_ID);
 
             when(notificationRepository.save(any()))
                 .thenReturn(mock(CaseNotification.class));
 
             notificationService.sendEnforcementSubmittedEmail(
-                claimant, EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED,
-                LanguageUsed.WELSH);
+                claimant, EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED, LanguageUsed.WELSH);
 
             verify(schedulerClient).scheduleIfNotExists(schedulableInstanceCaptor.capture());
             SendEmailTaskData actualTaskData = schedulableInstanceCaptor.getValue().getTaskInstance().getData();
@@ -1859,8 +1856,11 @@ class NotificationServiceTest {
             pcsCase = PcsCaseEntity.builder().id(UUID.randomUUID()).claims(List.of(ClaimEntity.builder().build()))
                 .build();
             party = PartyEntity.builder().id(UUID.randomUUID()).emailAddress(PARTY_EMAIL).build();
-            lenient().when(notificationPersonalisationFactory.hearingNotice())
-                .thenReturn(HearingNoticePersonalisation.builder().loginUrl("https://pcs.example").build());
+            lenient().when(notificationPersonalisationFactory.hearingNotice(any(), any(), any()))
+                .thenReturn(HearingNoticePersonalisation.builder()
+                    .base(BasePersonalisation.builder().firstName("A").lastName("B").caseNumber("1").caseName("")
+                        .claimantName("C").primaryDefendantName("D").build())
+                    .loginUrl("https://pcs.example").build());
             lenient().when(templateConfiguration.getTemplateId(EmailTemplate.NOTICE_OF_HEARING))
                 .thenReturn(HEARING_TEMPLATE_ID);
             CaseNotification savedNotification = createCaseNotification();
@@ -1907,6 +1907,33 @@ class NotificationServiceTest {
             notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.CLAIMANT);
 
             assertScheduledEmailTo(PARTY_EMAIL);
+        }
+
+        @Test
+        @DisplayName("Should email a hearing change notice through the represented defendant's legal rep")
+        void shouldEmailHearingChangeNoticeWithItsOwnTemplate() {
+            when(templateConfiguration.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE)).thenReturn(true);
+            when(templateConfiguration.getTemplateId(EmailTemplate.HEARING_CHANGE_NOTICE))
+                .thenReturn("change-template");
+            representBy(party, LEGAL_REP_EMAIL);
+
+            notificationService.sendHearingChangeNoticeEmail(pcsCase, party, PartyRole.DEFENDANT);
+
+            verify(schedulerClient).scheduleIfNotExists(schedulableInstanceCaptor.capture());
+            SendEmailTaskData taskData = schedulableInstanceCaptor.getValue().getTaskInstance().getData();
+            assertThat(taskData.getEmailAddress()).isEqualTo(LEGAL_REP_EMAIL);
+            assertThat(taskData.getTemplateId()).isEqualTo("change-template");
+        }
+
+        @Test
+        @DisplayName("Should not email a hearing change notice until its template is configured")
+        void shouldNotEmailHearingChangeNoticeWithoutATemplate() {
+            when(templateConfiguration.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE)).thenReturn(false);
+
+            notificationService.sendHearingChangeNoticeEmail(pcsCase, party, PartyRole.DEFENDANT);
+
+            verify(schedulerClient, never()).scheduleIfNotExists(any());
+            verify(templateConfiguration, never()).getTemplateId(any());
         }
 
         private void representBy(PartyEntity represented, String legalRepEmail) {

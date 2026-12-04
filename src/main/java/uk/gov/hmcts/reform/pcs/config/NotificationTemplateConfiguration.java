@@ -5,7 +5,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
-import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
@@ -41,14 +40,22 @@ public class NotificationTemplateConfiguration {
         return getLegacyTemplateId(template);
     }
 
-    public String getTemplateId(EmailTemplate template, LanguageUsed languageUsed) {
+    /** Whether the template has an id for the current release, so an email can be sent with it. */
+    public boolean isConfigured(EmailTemplate template) {
+        Map<String, String> configured = isRelease14Enabled() ? templates : legacyTemplates;
+        return configured != null && !isBlankId(configured.get(template.getTemplateKey()));
+    }
+
+    private static boolean isBlankId(String templateId) {
+        return templateId == null || templateId.isBlank();
+    }
+
+    public String getWelshTemplateId(EmailTemplate template) {
         if (!isRelease14Enabled()) {
             return getTemplateId(template);
         }
 
-        return Optional.ofNullable(languageUsed)
-            .filter(LanguageUsed::isWelsh)
-            .map(language -> templates.get(template.getTemplateKey() + WELSH_KEY_SUFFIX))
+        return Optional.ofNullable(templates.get(template.getTemplateKey() + WELSH_KEY_SUFFIX))
             .filter(not(String::isBlank))
             .orElseGet(() -> getTemplateId(template));
     }
