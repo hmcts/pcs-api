@@ -34,6 +34,8 @@ public class BulkPrintLetterAssembler {
     private final PrintOptions printOptions = PrintOptions.bulkPrint().toBuilder()
         .maxOutputBytes(MAX_LETTER_BYTES)
         .resolutionDpi(LETTER_DPI)
+        .compactImages(true)
+        .officeAsVectors(true)
         .build();
 
     public BulkPrintLetterAssembler(DocToolkit docToolkit) {
@@ -60,6 +62,29 @@ public class BulkPrintLetterAssembler {
                 "Failed to convert bulk-print letter " + title + ": " + e.getMessage(), e);
         } catch (IOException e) {
             throw new BulkPrintMergeException("Failed to assemble bulk-print letter " + title, e);
+        }
+    }
+
+    /**
+     * One document of supporting evidence on its own, print-ready: a PDF as it is, anything else converted, padded to
+     * an even page count so whatever follows starts on a new sheet. A failure is the document's own, so the caller can
+     * leave it out of the letter and post the rest.
+     *
+     * @throws DocToolkitException when the document cannot be made print-ready; {@code isTransient()} says whether a
+     *     retry may succeed
+     */
+    public byte[] assembleEvidence(String letterTitle, LetterDocument document) {
+        DocSource source = DocSource.bytes(document.content(), nameOf(document, 0), document.contentType());
+        PdfPart.Builder part = PdfPart.builder(source);
+        if (isPdf(document.content())) {
+            part.unchanged();
+        }
+        PdfRequest request = PdfRequest.builder(letterTitle + " evidence").document(part.build())
+            .print(printOptions).build();
+        try (PdfResult result = docToolkit.render(request)) {
+            return Files.readAllBytes(result.file());
+        } catch (IOException e) {
+            throw new BulkPrintMergeException("Failed to read print-ready evidence for " + letterTitle, e);
         }
     }
 

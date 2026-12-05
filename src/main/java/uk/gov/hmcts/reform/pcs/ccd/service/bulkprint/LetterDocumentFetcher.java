@@ -34,6 +34,15 @@ public class LetterDocumentFetcher {
         this.systemUpdateUserTokenProvider = systemUpdateUserTokenProvider;
     }
 
+    /** The document's size as stored, from its metadata, without downloading it. */
+    public long sizeOf(UUID documentId) {
+        return caseDocumentClientApi.getMetadataForDocument(
+            systemUpdateUserTokenProvider.getAuthToken(),
+            authTokenGenerator.generate(),
+            documentId
+        ).size;
+    }
+
     public byte[] fetchBytes(UUID documentId) {
         ResponseEntity<Resource> response = caseDocumentClientApi.getDocumentBinary(
             systemUpdateUserTokenProvider.getAuthToken(),

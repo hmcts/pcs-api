@@ -70,6 +70,45 @@ class PackSendRecorderTest {
     }
 
     @Test
+    @DisplayName("Records evidence left out of a posted pack as omitted, never as sent, so it can be posted by hand")
+    void shouldRecordOmittedEvidenceAsNotSent() {
+        UUID letterId = UUID.randomUUID();
+        DocumentEntity claimForm = DocumentEntity.builder().id(UUID.randomUUID()).type(DocumentType.CLAIM).build();
+        DocumentEntity posted = DocumentEntity.builder().id(UUID.randomUUID()).type(DocumentType.RENT_STATEMENT)
+            .build();
+        DocumentEntity video = DocumentEntity.builder().id(UUID.randomUUID()).type(DocumentType.PHOTOGRAPHIC_EVIDENCE)
+            .build();
+        Supplier<SentLetter> sendAction = () -> new SentLetter(letterId, "Recipient", List.of(), List.of(
+            new OmittedEvidence(video, OmittedEvidence.Reason.NOT_PRINTABLE, "video/mp4 cannot be converted")));
+
+        underTest.sendAndRecord(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK,
+            List.of(claimForm, posted, video), sendAction);
+
+        verify(accessCodeActivityLogService)
+            .recordPackSent(eq(pcsCase), eq(recipient), packDetailsCaptor.capture(), any());
+        PackDetails details = packDetailsCaptor.getValue();
+        assertThat(details.documents()).extracting(ref -> ref.id()).containsExactly(claimForm.getId(), posted.getId());
+        assertThat(details.omitted()).singleElement().satisfies(ref -> {
+            assertThat(ref.id()).isEqualTo(video.getId());
+            assertThat(ref.type()).isEqualTo(DocumentType.PHOTOGRAPHIC_EVIDENCE);
+            assertThat(ref.reason()).isEqualTo("NOT_PRINTABLE");
+            assertThat(ref.detail()).contains("video/mp4");
+        });
+    }
+
+    @Test
+    @DisplayName("Writes no omitted list for a pack posted whole, so its PACK_SENT row is unchanged")
+    void shouldWriteNoOmittedListForAWholePack() throws Exception {
+        underTest.sendAndRecord(pcsCase, recipient, LetterType.DEFENCE_PACK, List.of(document),
+            () -> new SentLetter(UUID.randomUUID(), "Recipient", List.of()));
+
+        verify(accessCodeActivityLogService)
+            .recordPackSent(eq(pcsCase), eq(recipient), packDetailsCaptor.capture(), any());
+        assertThat(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(packDetailsCaptor.getValue()))
+            .doesNotContain("omitted");
+    }
+
+    @Test
     @DisplayName("Marks the claim form self=true for the claimant and self=false for a defendant")
     void shouldResolveClaimFormOwnershipToClaimant() {
         PartyEntity claimant = PartyEntity.builder().id(UUID.randomUUID()).build();

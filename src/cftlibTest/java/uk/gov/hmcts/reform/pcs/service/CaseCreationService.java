@@ -65,7 +65,12 @@ public class CaseCreationService {
     }
 
     public long createAndIssueCase(String authorisation, LanguageUsed languageUsed, LegislativeCountry country) {
-        long caseReference = createMinimalCase(authorisation, languageUsed, country);
+        return createAndIssueCase(authorisation, languageUsed, country, List.of());
+    }
+
+    private long createAndIssueCase(String authorisation, LanguageUsed languageUsed, LegislativeCountry country,
+                                    List<Document> tenancyDocuments) {
+        long caseReference = createMinimalCase(authorisation, languageUsed, country, tenancyDocuments);
 
         List<FeePaymentSummary> feePaymentSummaries
             = feePaymentService.waitForFeePaymentRequests(caseReference, PaymentCallbackHandlerType.CLAIM);
@@ -77,6 +82,14 @@ public class CaseCreationService {
         return caseReference;
     }
 
+    /**
+     * An English claim, issued and paid, with {@code tenancyDocuments} uploaded as the tenancy agreement: the
+     * claimant's supporting evidence.
+     */
+    public long createAndIssueCaseWithEvidence(String authorisation, List<Document> tenancyDocuments) {
+        return createAndIssueCase(authorisation, LanguageUsed.ENGLISH, LegislativeCountry.ENGLAND, tenancyDocuments);
+    }
+
     public long createMinimalCase(String authorisation) {
         return createMinimalCase(authorisation, LanguageUsed.ENGLISH);
     }
@@ -86,6 +99,11 @@ public class CaseCreationService {
     }
 
     public long createMinimalCase(String authorisation, LanguageUsed languageUsed, LegislativeCountry country) {
+        return createMinimalCase(authorisation, languageUsed, country, List.of());
+    }
+
+    private long createMinimalCase(String authorisation, LanguageUsed languageUsed, LegislativeCountry country,
+                                   List<Document> tenancyDocuments) {
         PCSCase caseData = PCSCase.builder()
             .propertyAddress(createTestAddress())
             .legislativeCountry(country)
@@ -120,6 +138,8 @@ public class CaseCreationService {
             builder
                 .tenancyLicenceDetails(TenancyLicenceDetails.builder()
                                            .typeOfTenancyLicence(TenancyLicenceType.ASSURED_TENANCY)
+                                           .tenancyLicenceDocuments(tenancyDocuments.isEmpty() ? null
+                                               : ListValueUtils.wrapListItems(tenancyDocuments))
                                            .build())
                 .noticeServed(YesOrNo.NO);
         }

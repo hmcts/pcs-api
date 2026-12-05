@@ -69,12 +69,14 @@ class BulkPrintLetterAssemblerTest {
             assertThat(document.getNumberOfPages()).isEqualTo(8);
             assertThat(textOf(document, 1)).contains("Jane Doe, 1 High Street, London W1 1AA");
             assertThat(textOf(document, 7)).contains("Rent schedule right at the edge");
-            for (int page = 3; page <= 5; page += 2) {
-                // Converted pages are CMYK images: no live text, nothing inside the 20 mm margin.
-                assertThat(textOf(document, page)).isBlank();
-                assertCmykImagesOnly(document, page - 1);
-                assertMarginBlank(document, page - 1);
-            }
+            // A converted image is a CMYK image with no live text; nothing is inside the 20 mm margin.
+            assertThat(textOf(document, 3)).isBlank();
+            assertCmykImagesOnly(document, 2);
+            assertMarginBlank(document, 2);
+            // An office document keeps its text as text, scaled into the printable area: although Docmosis drew
+            // right up to the edges, nothing is inside the 20 mm margin.
+            assertThat(textOf(document, 5)).contains("Converted witness-statement.docx");
+            assertMarginBlank(document, 4);
             for (int page = 2; page <= 8; page += 2) {
                 assertThat(document.getPage(page - 1).hasContents()).as("page %d is blank", page).isFalse();
             }

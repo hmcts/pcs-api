@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.AccessCodeActivityLogService;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -62,13 +63,13 @@ class ClaimPackSenderTest {
     @DisplayName("Posts each resolved recipient and records the document sent")
     void shouldPostResolvedRecipientAndRecordDocumentSent() {
         when(packRecipientResolver.resolveClaimRecipients(CASE_ID)).thenReturn(List.of(resolvedRecipient()));
-        when(bulkPrintService.sendPack(any(), any(), any(), any(), any(), any()))
+        when(bulkPrintService.sendPack(any(), any(), any(), any(), any(), any(), any()))
             .thenReturn(new SentLetter(UUID.randomUUID(), "Recipient", List.of()));
 
         underTest.sendClaimPacks(CASE_ID);
 
         verify(bulkPrintService).sendPack(pcsCase, recipient,
-            LetterType.CLAIMANT_CLAIM_PACK, "Acme Ltd", address, List.of(claimForm));
+            LetterType.CLAIMANT_CLAIM_PACK, "Acme Ltd", address, List.of(claimForm), Set.of());
         verify(accessCodeActivityLogService).recordPackSent(eq(pcsCase), eq(recipient), any(PackDetails.class),
             any(SentLetter.class));
         verify(accessCodeActivityLogService, never()).recordPackFailed(any(), any(), any());
@@ -78,7 +79,7 @@ class ClaimPackSenderTest {
     @DisplayName("Records a document-send failure when the send throws a missing address")
     void shouldRecordFailureWhenSendThrowsMissingAddress() {
         when(packRecipientResolver.resolveClaimRecipients(CASE_ID)).thenReturn(List.of(resolvedRecipient()));
-        when(bulkPrintService.sendPack(any(), any(), any(), any(), any(), any()))
+        when(bulkPrintService.sendPack(any(), any(), any(), any(), any(), any(), any()))
             .thenThrow(new MissingPostalAddressException("no address"));
 
         underTest.sendClaimPacks(CASE_ID);
