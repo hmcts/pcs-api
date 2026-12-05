@@ -445,6 +445,59 @@ class BulkPrintServiceTest {
         verifyNoInteractions(letterAssembler);
     }
 
+    @Test
+    @DisplayName("With only the claim pack evidence flag, makes a defendant claim pack print-ready")
+    void shouldMakeDefendantClaimPackPrintReadyWithTheClaimPackEvidenceFlag() {
+        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)).thenReturn(false);
+        when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
+        byte[] coversheetBytes = "coversheet".getBytes();
+        final byte[] printReadyBytes = "print-ready".getBytes();
+        stubSend(coversheetBytes);
+        when(letterDocumentFetcher.fetchBytes(any())).thenReturn("document".getBytes());
+        when(blankClaimPackFormsProvider.getBlankResponseForm()).thenReturn("blank-response".getBytes());
+        when(blankClaimPackFormsProvider.getBlankCounterclaimForm()).thenReturn("blank-counterclaim".getBytes());
+        when(letterAssembler.assemble(any(), eq(coversheetBytes), any())).thenReturn(printReadyBytes);
+        DocumentEntity claimForm = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .fileName("claim-form.pdf").build();
+        DocumentEntity evidence = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .fileName("statement.docx").build();
+        AddressUK address = AddressUK.builder()
+            .addressLine1("1 High Street").postTown("London").postCode("W1 1AA").build();
+
+        underTest.sendPack(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK, "Jane Doe", address,
+            List.of(claimForm, evidence));
+
+        verify(letterAssembler).assemble(any(), eq(coversheetBytes), documentsCaptor.capture());
+        assertThat(documentsCaptor.getValue()).extracting(BulkPrintLetterAssembler.LetterDocument::fileName)
+            .containsExactly("claim-form.pdf", "statement.docx", "ONC-002R-defence-form.pdf",
+                "ONC-003-counterclaim.pdf");
+        verifyNoInteractions(pdfMerger);
+        verify(sendLetterApi).sendLetter(eq("s2s"), letterCaptor.capture());
+        assertThat(letterCaptor.getValue().documents).singleElement()
+            .extracting(document -> document.content)
+            .isEqualTo(Base64.getEncoder().encodeToString(printReadyBytes));
+    }
+
+    @Test
+    @DisplayName("With only the claim pack evidence flag, merges every other letter as uploaded, as before")
+    void shouldMergeOtherLettersAsUploadedWithTheClaimPackEvidenceFlag() {
+        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)).thenReturn(false);
+        when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
+        stubSend("coversheet".getBytes());
+        when(letterDocumentFetcher.fetchBytes(any())).thenReturn("claim-form".getBytes());
+        when(pdfMerger.merge(any())).thenReturn("merged".getBytes());
+        DocumentEntity claimForm = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .build();
+        AddressUK address = AddressUK.builder()
+            .addressLine1("1 High Street").postTown("London").postCode("W1 1AA").build();
+
+        underTest.sendPack(pcsCase, recipient, LetterType.CLAIMANT_CLAIM_PACK, "Jane Doe", address,
+            List.of(claimForm));
+
+        verify(pdfMerger).merge(any());
+        verifyNoInteractions(letterAssembler);
+    }
+
     private void stubSend(byte[] coversheetBytes) {
         when(authTokenGenerator.generate()).thenReturn("s2s");
         when(caseReferenceFormatter.formatCaseReferenceWithDashes(any())).thenReturn("1234-5678-9012-3456");

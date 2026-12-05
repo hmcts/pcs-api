@@ -150,38 +150,17 @@ class ClaimPackSelectorTest {
     }
 
     @Test
-    @DisplayName("Puts application evidence after the claim form with only the claim pack evidence flag on,"
-        + " and marks it as evidence")
-    void shouldIncludeEvidenceWithTheClaimPackEvidenceFlagAlone() {
+    @DisplayName("Puts application evidence after the claim form with the claim pack evidence flag alone")
+    void shouldIncludeApplicationEvidenceWithTheClaimPackEvidenceFlag() {
         lenient().when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
         DocumentEntity pinA = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA);
         DocumentEntity notice = evidence("notice.pdf", Instant.parse("2026-10-02T10:00:00Z"));
-        DocumentEntity rent = evidence("rent.pdf", Instant.parse("2026-10-01T10:00:00Z"));
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
-        PcsCaseEntity pcsCase = englishCase(pinA);
-        attachEvidence(pcsCase, notice, rent);
-
-        List<ClaimPackCandidate> result = underTest.findClaimPackCandidates(pcsCase);
-
-        assertThat(result.getFirst().documents()).containsExactly(claimForm);
-        assertThat(result.getFirst().evidenceIds()).isEmpty();
-        assertThat(result.get(1).documents()).containsExactly(pinA, claimForm, rent, notice);
-        assertThat(result.get(1).evidenceIds()).containsExactlyInAnyOrder(rent.getId(), notice.getId());
-    }
-
-    @Test
-    @DisplayName("Turning the claim pack evidence flag on posts nothing to a defendant who already has the claim form")
-    void shouldNotPostEvidenceAloneToADefendantWhoAlreadyHasTheClaimForm() {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
-        DocumentEntity pinA = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA);
-        DocumentEntity notice = evidence("notice.pdf", Instant.parse("2026-10-01T10:00:00Z"));
-        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID))
-            .thenReturn(List.of(sent(defendantA, pinA), sent(defendantA, claimForm)));
         PcsCaseEntity pcsCase = englishCase(pinA);
         attachEvidence(pcsCase, notice);
 
-        assertThat(underTest.findClaimPackCandidates(pcsCase))
-            .noneMatch(candidate -> candidate.party().equals(defendantA));
+        assertThat(defendantCandidates(pcsCase)).singleElement()
+            .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(pinA, claimForm, notice));
     }
 
     @Test

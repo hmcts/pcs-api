@@ -63,32 +63,6 @@ public class BulkPrintLetterAssembler {
         }
     }
 
-    /**
-     * The claimant's supporting evidence for a claim pack, as one print-ready PDF: PDFs as they are (rendered only
-     * when their fonts are not embedded, which the SDK does), anything else converted, each document padded to whole
-     * sheets.
-     *
-     * @throws DocToolkitException when the evidence cannot be made print-ready; {@code isTransient()} says whether a
-     *     retry may succeed
-     */
-    public byte[] assembleEvidence(String letterTitle, List<LetterDocument> evidence) {
-        PdfRequest.Builder request = PdfRequest.builder(letterTitle + " evidence").print(printOptions);
-        for (int i = 0; i < evidence.size(); i++) {
-            LetterDocument document = evidence.get(i);
-            PdfPart.Builder part = PdfPart.builder(
-                DocSource.bytes(document.content(), nameOf(document, i), document.contentType()));
-            if (isPdf(document.content())) {
-                part.unchanged();
-            }
-            request.document(part.build());
-        }
-        try (PdfResult result = docToolkit.render(request.build())) {
-            return Files.readAllBytes(result.file());
-        } catch (IOException e) {
-            throw new BulkPrintMergeException("Failed to read the print-ready evidence for " + letterTitle, e);
-        }
-    }
-
     private static boolean isPdf(byte[] content) {
         String prefix = new String(content, 0, Math.min(content.length, 1024), StandardCharsets.ISO_8859_1);
         if (prefix.startsWith(PDF_HEADER)) {

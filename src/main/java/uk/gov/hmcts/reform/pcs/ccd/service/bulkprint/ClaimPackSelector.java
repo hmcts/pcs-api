@@ -18,10 +18,8 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
 
@@ -31,9 +29,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partie
  * Defendants also get their own access code once it exists (on a Wales case, both the English and the Welsh
  * letter). Only documents not covered by a {@code PACK_SENT}
  * success row are included, so a failed access-code letter self-heals without re-sending the claim form.
- * When claim pack evidence (or bulk print 2) is on, English and Welsh defendants also receive the
- * application uploads, after the claim form, on that same send. Evidence only ever goes with the claim
- * form, so turning the flag on never posts evidence on its own to a defendant who already has their pack.
+ * When bulk print 2 is on, English and Welsh defendants also receive the application uploads, after
+ * the claim form, on that same send.
  */
 @Service
 @Slf4j
@@ -128,7 +125,6 @@ public class ClaimPackSelector {
         // before Welsh packs existed. It can never be made now, so they get the English pack.
         DocumentEntity welshAccessCode = wales ? accessCodeDocument(pcsCase, defendant, true) : null;
         List<DocumentEntity> unsent = new ArrayList<>();
-        Set<UUID> evidenceIds = new HashSet<>();
         if (!sent.contains(key(defendant, accessCode))) {
             unsent.add(accessCode);
         }
@@ -137,7 +133,7 @@ public class ClaimPackSelector {
         }
         if (!sent.contains(key(defendant, claimForm))) {
             unsent.add(claimForm);
-            addUnsentEvidence(unsent, evidenceIds, pcsCase, claim, defendant, sent);
+            addUnsentEvidence(unsent, pcsCase, claim, defendant, sent);
         }
         if (unsent.isEmpty()) {
             return null;
@@ -147,13 +143,14 @@ public class ClaimPackSelector {
                 "No Welsh access-code letter, sending the English pack - case: {}, party: {}",
                 pcsCase.getCaseReference(), defendant.getId()));
         }
-        return new ClaimPackCandidate(PartyRole.DEFENDANT, defendant, unsent, welshAccessCode != null, evidenceIds);
+        return new ClaimPackCandidate(PartyRole.DEFENDANT, defendant, unsent, welshAccessCode != null);
     }
 
-    private void addUnsentEvidence(List<DocumentEntity> unsent, Set<UUID> evidenceIds, PcsCaseEntity pcsCase,
-                                   ClaimEntity claim, PartyEntity defendant, Set<String> sent) {
+    private void addUnsentEvidence(List<DocumentEntity> unsent, PcsCaseEntity pcsCase, ClaimEntity claim,
+                                   PartyEntity defendant, Set<String> sent) {
         LegislativeCountry country = pcsCase.getLegislativeCountry();
-        if (!evidenceEnabled()
+        if (!(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)
+            || featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE))
             || (country != LegislativeCountry.ENGLAND && country != LegislativeCountry.WALES)) {
             return;
         }
@@ -162,16 +159,7 @@ public class ClaimPackSelector {
             .sorted(Comparator.comparing(DocumentEntity::getSubmittedDate,
                 Comparator.nullsLast(Comparator.naturalOrder())))
             .filter(evidence -> !sent.contains(key(defendant, evidence)))
-            .forEach(evidence -> {
-                unsent.add(evidence);
-                evidenceIds.add(evidence.getId());
-            });
-    }
-
-    // Claim pack evidence on its own, or with the rest of bulk print 2.
-    private boolean evidenceEnabled() {
-        return featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)
-            || featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2);
+            .forEach(unsent::add);
     }
 
     private DocumentEntity accessCodeDocument(PcsCaseEntity pcsCase, PartyEntity defendant, boolean welsh) {

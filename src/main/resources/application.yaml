@@ -330,10 +330,6 @@ bulk-print:
     enabled: ${BULK_PRINT_WORKER_ENABLED:true}
   # Claim packs for claims where the claimant said a gen app would follow are held for this long after issue.
   claim-pack-gen-app-expected-hold: ${CLAIM_PACK_GEN_APP_EXPECTED_HOLD:24h}
-  evidence:
-    # A claim pack whose evidence includes an upload larger than this is held for staff rather than posted; the upload
-    # is never downloaded, so it cannot exhaust the sweep's memory. 100 MiB.
-    max-file-bytes: ${BULK_PRINT_EVIDENCE_MAX_FILE_BYTES:104857600}
   blank-forms:
     defence-form: classpath:forms/ONC-002R-defence-form.pdf
     counterclaim-form: classpath:forms/ONC-003-counterclaim.pdf

@@ -25,7 +25,7 @@ plugins {
   id 'org.flywaydb.flyway' version "$flywayVersion"
   id 'org.sonarqube' version '7.5.0.8588'
   id 'net.serenity-bdd.serenity-gradle-plugin' version "$serenityPluginVersion"
-  id 'hmcts.ccd.sdk' version '7.34.0'
+  id 'hmcts.ccd.sdk' version '7.33.0'
   id 'com.github.hmcts.rse-cft-lib' version '0.19.2596'
   id 'io.freefair.lombok' version '9.5.0'
   id 'au.com.dius.pact' version '4.7.6'
@@ -746,12 +746,8 @@ cftlibTest {
 
   // Override feature flags for tests
   systemProperty 'feature.bulk-print-enabled', 'true'
-  // ...and on the print-ready letter, which bulk print 2 switches on. -PcftlibBulkPrint2=false runs the suite
-  // with bulk print as it is in Live.
-  systemProperty 'feature.bulk-print-2-enabled', providers.gradleProperty('cftlibBulkPrint2').getOrElse('true')
-  // Supporting evidence in defendant claim packs (HDPI-9548); -PcftlibClaimPackEvidence=false for Live today.
-  systemProperty 'feature.claim-pack-evidence-enabled',
-    providers.gradleProperty('cftlibClaimPackEvidence').getOrElse('true')
+  // ...and on the print-ready letter, which bulk print 2 switches on
+  systemProperty 'feature.bulk-print-2-enabled', 'true'
   // Covering letters in defence/gen-app packs are gated on release 1.4
   systemProperty 'feature.release-1.4-enabled', 'true'
 

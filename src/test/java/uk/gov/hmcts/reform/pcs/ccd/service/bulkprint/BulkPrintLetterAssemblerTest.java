@@ -7,7 +7,8 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
-import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.rendering.ImageType;
@@ -236,9 +237,7 @@ class BulkPrintLetterAssemblerTest {
                 contents.addRect(0, 0, PDRectangle.A4.getWidth(), 40);
                 contents.fill();
                 contents.beginText();
-                // Embedded, as in every PDF Docmosis generates; a PDF naming a font it does not carry is rendered.
-                contents.setFont(PDType0Font.load(document, PDDocument.class.getResourceAsStream(
-                    "/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf")), 12);
+                contents.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
                 contents.newLineAtOffset(5, PDRectangle.A4.getHeight() - 15);
                 contents.showText(text);
                 contents.endText();

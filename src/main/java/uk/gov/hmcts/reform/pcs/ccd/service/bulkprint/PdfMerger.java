@@ -3,8 +3,6 @@ package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
-import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
@@ -20,36 +18,6 @@ import java.util.List;
  */
 @Service
 public class PdfMerger {
-
-    private static final byte[] BLANK_PAGE = blankA4();
-
-    /** One blank A4 page. */
-    public static byte[] blankPage() {
-        return BLANK_PAGE.clone();
-    }
-
-    /** The total pages of the PDFs. */
-    public int pageCount(List<byte[]> pdfs) {
-        int pages = 0;
-        for (byte[] pdf : pdfs) {
-            try (PDDocument document = Loader.loadPDF(pdf)) {
-                pages += document.getNumberOfPages();
-            } catch (IOException e) {
-                throw new BulkPrintMergeException("Failed to count the pages of a bulk-print PDF", e);
-            }
-        }
-        return pages;
-    }
-
-    private static byte[] blankA4() {
-        try (PDDocument document = new PDDocument(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            document.addPage(new PDPage(PDRectangle.A4));
-            document.save(output);
-            return output.toByteArray();
-        } catch (IOException e) {
-            throw new IllegalStateException("Could not make a blank page", e);
-        }
-    }
 
     public byte[] merge(List<byte[]> pdfs) {
         try (PDDocument merged = new PDDocument();

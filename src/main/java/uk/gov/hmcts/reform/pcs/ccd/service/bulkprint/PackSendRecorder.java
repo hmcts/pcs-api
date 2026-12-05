@@ -57,7 +57,7 @@ public class PackSendRecorder {
                 pcsCase.getCaseReference(), recipient.getId(), letterType.getCode(), letterId,
                 documentSummary(documents));
             documents.forEach(document -> logDocumentSent(pcsCase, recipient, document, letterType, letterId));
-        } catch (MissingPostalAddressException | EvidenceNotPostableException e) {
+        } catch (MissingPostalAddressException e) {
             recordFailure(pcsCase, recipient, letterType, documents, e, true);
         } catch (Exception e) {
             recordFailure(pcsCase, recipient, letterType, documents, e, false);

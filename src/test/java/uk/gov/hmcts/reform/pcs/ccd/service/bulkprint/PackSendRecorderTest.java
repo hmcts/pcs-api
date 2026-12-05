@@ -133,21 +133,6 @@ class PackSendRecorderTest {
     }
 
     @Test
-    @DisplayName("Holds the pack with a terminal PACK_FAILED row when its evidence cannot be posted")
-    void shouldRecordTerminalFailureWhenEvidenceCannotBePosted() {
-        underTest.sendAndRecord(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK, List.of(document), () -> {
-            throw new EvidenceNotPostableException("CPD-01-IN1 1234: evidence cannot be printed");
-        });
-
-        verify(accessCodeActivityLogService)
-            .recordPackFailed(eq(pcsCase), eq(recipient), packDetailsCaptor.capture());
-        verify(accessCodeActivityLogService, never()).recordPackSent(any(), any(), any(), any());
-        PackDetails details = packDetailsCaptor.getValue();
-        assertThat(details.failureReason()).isEqualTo(FailureReason.EVIDENCE_NOT_POSTABLE);
-        assertThat(details.terminal()).isTrue();
-    }
-
-    @Test
     @DisplayName("Records a terminal PACK_FAILED row when the recipient has no postal address")
     void shouldRecordTerminalFailureOnMissingAddress() {
         Supplier<SentLetter> sendAction = () -> {

@@ -11,8 +11,7 @@ public enum FeatureFlag {
     CASE_BUNDLE_VIEW("case-bundle-view-enabled", false),
     BULK_PRINT("bulk-print-enabled", false),
     BULK_PRINT_2("bulk-print-2-enabled", false), // Gates bulk print v2 work. See HDPI-10018 Jira ticket for details.
-    // HDPI-9548 alone: the claimant's supporting evidence in English defendant claim packs. Other letters are
-    // built as before; bulk-print-2-enabled is not needed.
+    // Claimant's evidence in defendant claim packs only (HDPI-9548), without the rest of bulk print v2.
     CLAIM_PACK_EVIDENCE("claim-pack-evidence-enabled", false),
     SDP_EXPORT("sdp-export-enabled", false),
     CASEWORKER_EVENTS("caseworker-events-enabled", true),
