@@ -18,6 +18,24 @@
     ]
   },
   {
+    "email": "bailiff1@locahost",
+    "id": "9657b678-4c25-318d-8151-cc324c350b86",
+    "roleAssignments": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "bailiff-admin",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS"
+        },
+        "authorisations": []
+      }
+    ]
+  },
+  {
     "email": "pcs-solicitor1@test.com",
     "id": "f6484bbb-c10e-319b-ab8d-14361a7d2a23",
     "roleAssignments": [
