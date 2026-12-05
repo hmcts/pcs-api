@@ -1,7 +1,14 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDResources;
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.apache.pdfbox.pdmodel.font.PDType3Font;
+import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocSource;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocToolkit;
@@ -15,8 +22,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Builds one PDF per recipient. Existing PDFs retain their page content and layout. Other inputs are converted
@@ -76,7 +85,9 @@ public class BulkPrintLetterAssembler {
     public byte[] assembleEvidence(String letterTitle, LetterDocument document) {
         DocSource source = DocSource.bytes(document.content(), nameOf(document, 0), document.contentType());
         PdfPart.Builder part = PdfPart.builder(source);
-        if (isPdf(document.content())) {
+        // Xerox takes a PDF out of printing, and the whole letter with it, when a font is not embedded; such an
+        // upload is rendered, which fixes its text in place, rather than posted as it is.
+        if (isPdf(document.content()) && allFontsEmbedded(document.content())) {
             part.unchanged();
         }
         PdfRequest request = PdfRequest.builder(letterTitle + " evidence").document(part.build())
@@ -86,6 +97,55 @@ public class BulkPrintLetterAssembler {
         } catch (IOException e) {
             throw new BulkPrintMergeException("Failed to read print-ready evidence for " + letterTitle, e);
         }
+    }
+
+    /**
+     * Whether every font the PDF's pages, forms and annotations use is embedded. A PDF that cannot be read is
+     * treated as having none, so it goes to the converter, which reports it as it would any other.
+     */
+    static boolean allFontsEmbedded(byte[] content) {
+        try (PDDocument pdf = Loader.loadPDF(content)) {
+            Set<COSBase> seen = new HashSet<>();
+            for (PDPage page : pdf.getPages()) {
+                if (!fontsEmbedded(page.getResources(), seen)) {
+                    return false;
+                }
+                for (var annotation : page.getAnnotations()) {
+                    var appearance = annotation.getNormalAppearanceStream();
+                    if (appearance != null && !fontsEmbedded(appearance.getResources(), seen)) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static boolean fontsEmbedded(PDResources resources,
+                                         Set<COSBase> seen) throws IOException {
+        if (resources == null || !seen.add(resources.getCOSObject())) {
+            return true;
+        }
+        for (COSName name : resources.getFontNames()) {
+            PDFont font = resources.getFont(name);
+            if (font != null && !(font instanceof PDType3Font)
+                && !font.isEmbedded()) {
+                return false;
+            }
+            if (font instanceof PDType3Font type3
+                && !fontsEmbedded(type3.getResources(), seen)) {
+                return false;
+            }
+        }
+        for (COSName name : resources.getXObjectNames()) {
+            if (resources.getXObject(name) instanceof PDFormXObject form
+                && !fontsEmbedded(form.getResources(), seen)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean isPdf(byte[] content) {

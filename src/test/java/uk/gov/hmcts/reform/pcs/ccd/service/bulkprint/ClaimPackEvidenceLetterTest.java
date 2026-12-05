@@ -156,7 +156,7 @@ class ClaimPackEvidenceLetterTest {
         when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
         DocumentEntity photo = stored("photo.jpg", "image/jpeg", jpeg());
         DocumentEntity statement = stored("statement.docx", DOCX, "docx".getBytes(StandardCharsets.UTF_8));
-        DocumentEntity notice = stored("notice.pdf", null, pdfSaying("Section 8 notice"));
+        DocumentEntity notice = stored("notice.pdf", null, embeddedPdfSaying("Section 8 notice"));
         byte[] withoutEvidence = send(List.of(accessCode, claimForm), Set.of()).letter();
 
         Posted posted = send(List.of(accessCode, claimForm, photo, statement, notice),
@@ -191,7 +191,7 @@ class ClaimPackEvidenceLetterTest {
         storedSizes.put(huge.getDocumentId(), MAX_FILE_BYTES + 1);
         DocumentEntity gone = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
             .fileName("deleted.pdf").build();
-        DocumentEntity fine = stored("rent-statement.pdf", "application/pdf", pdfSaying("Rent statement"));
+        DocumentEntity fine = stored("rent-statement.pdf", "application/pdf", embeddedPdfSaying("Rent statement"));
 
         Posted posted = send(List.of(accessCode, claimForm, video, locked, corrupt, huge, gone, fine),
             Set.of(video.getId(), locked.getId(), corrupt.getId(), huge.getId(), gone.getId(), fine.getId()));
@@ -216,7 +216,7 @@ class ClaimPackEvidenceLetterTest {
         when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
         underTest.setMaxLetterBytes(3L * 1024 * 1024);
         DocumentEntity big = stored("big-photos.pdf", "application/pdf", noisePhotoPdf("Big photos", 1100));
-        DocumentEntity small = stored("small.pdf", "application/pdf", pdfSaying("Small letter from tenant"));
+        DocumentEntity small = stored("small.pdf", "application/pdf", embeddedPdfSaying("Small letter from tenant"));
 
         Posted posted = send(List.of(accessCode, claimForm, big, small), Set.of(big.getId(), small.getId()));
 
@@ -228,6 +228,28 @@ class ClaimPackEvidenceLetterTest {
         try (PDDocument letter = Loader.loadPDF(posted.letter())) {
             assertThat(pageTexts(letter)).contains("Small letter from tenant").doesNotContain("Big photos");
         }
+    }
+
+    @Test
+    @DisplayName("Renders an uploaded PDF whose fonts are not embedded, which Xerox refuses; posts the rest as is")
+    void shouldRenderAnUploadedPdfWithFontsXeroxCannotPrint() throws IOException {
+        when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
+        DocumentEntity unembedded = stored("scanner-output.pdf", "application/pdf", pdfSaying("Unembedded font"));
+        DocumentEntity embedded = stored("word-export.pdf", "application/pdf", embeddedPdfSaying("Embedded font"));
+
+        Posted posted = send(List.of(accessCode, claimForm, unembedded, embedded),
+            Set.of(unembedded.getId(), embedded.getId()));
+
+        assertThat(posted.sent().omittedEvidence()).isEmpty();
+        try (PDDocument letter = Loader.loadPDF(posted.letter())) {
+            List<String> pages = pageTexts(letter);
+            // The page with the unembedded font is now an image: nothing for a printer to substitute.
+            assertThat(pages).doesNotContain("Unembedded font").contains("Embedded font");
+            int rendered = pages.indexOf("Embedded font") - 2;
+            assertThat(letter.getPage(rendered).getResources().getXObjectNames()).isNotEmpty();
+        }
+        assertThat(BulkPrintLetterAssembler.allFontsEmbedded(pdfSaying("x"))).isFalse();
+        assertThat(BulkPrintLetterAssembler.allFontsEmbedded(embeddedPdfSaying("x"))).isTrue();
     }
 
     @Test
@@ -299,6 +321,27 @@ class ClaimPackEvidenceLetterTest {
         return pdf(List.of(text));
     }
 
+    /** A PDF as Word or Acrobat makes one: its font is embedded. */
+    private static byte[] embeddedPdfSaying(String text) {
+        try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            document.addPage(page);
+            try (PDPageContentStream contents = new PDPageContentStream(document, page)) {
+                contents.beginText();
+                contents.setFont(org.apache.pdfbox.pdmodel.font.PDType0Font.load(document,
+                    PDDocument.class.getResourceAsStream(
+                        "/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf")), 12);
+                contents.newLineAtOffset(72, 700);
+                contents.showText(text);
+                contents.endText();
+            }
+            document.save(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private static byte[] pdfPages(String title, int pages) {
         List<String> texts = new ArrayList<>();
         for (int page = 1; page <= pages; page++) {
@@ -336,7 +379,7 @@ class ClaimPackEvidenceLetterTest {
                 noise.setRGB(x, y, random.nextInt(0x1000000));
             }
         }
-        try (PDDocument document = Loader.loadPDF(pdfSaying(text));
+        try (PDDocument document = Loader.loadPDF(embeddedPdfSaying(text));
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PDPage page = document.getPage(0);
             try (PDPageContentStream contents = new PDPageContentStream(document, page,

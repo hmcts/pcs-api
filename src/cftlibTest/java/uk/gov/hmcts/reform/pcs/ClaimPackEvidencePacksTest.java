@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.stubbing.StubMapping;
 import org.apache.pdfbox.Loader;
@@ -7,8 +8,8 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
-import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.jose4j.base64url.Base64;
 import org.junit.jupiter.api.BeforeAll;
@@ -21,6 +22,11 @@ import uk.gov.hmcts.reform.idam.client.IdamClient;
 import uk.gov.hmcts.reform.pcs.bulkprint.MockSendLetterServer;
 import uk.gov.hmcts.reform.pcs.bulkprint.model.Letter;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
+import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.client.TestingSupportClient;
 import uk.gov.hmcts.reform.pcs.service.CaseCreationService;
 import uk.gov.hmcts.reform.pcs.service.CaseDocumentService;
@@ -38,7 +44,9 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
@@ -79,6 +87,14 @@ class ClaimPackEvidencePacksTest extends CftlibTest {
     private MockSendLetterServer mockSendLetterServer;
     @Autowired
     private WireMockServer wireMockServer;
+    @Autowired
+    private PcsCaseRepository pcsCaseRepository;
+    @Autowired
+    private DocumentRepository documentRepository;
+    @Autowired
+    private ClaimActivityLogRepository claimActivityLogRepository;
+    @Autowired
+    private ObjectMapper objectMapper;
 
     private String solicitorToken;
 
@@ -127,29 +143,51 @@ class ClaimPackEvidencePacksTest extends CftlibTest {
                 try (PDDocument document = Loader.loadPDF(pdf)) {
                     String text = new PDFTextStripper().getText(document);
                     assertThat(text).as("the claim form always goes").contains("CV-PCS-CLM-ENG-Claim-Pack.docx");
-                    assertThat(document.getNumberOfPages() % 2).as("whole sheets for duplex").isZero();
                     if (evidenceOn) {
+                        // Each piece of evidence starts and ends a sheet; send-letter pads a pack without it.
+                        assertThat(document.getNumberOfPages() % 2).as("whole sheets for duplex").isZero();
                         assertThat(text).contains("CFTLIB EVIDENCE: Section 8 notice",
                             "CFTLIB EVIDENCE: witness statement, converted by Docmosis");
                         assertThat(text.indexOf("CFTLIB EVIDENCE"))
                             .as("evidence after the claim form")
                             .isGreaterThan(text.lastIndexOf("CV-PCS-CLM-ENG-Claim-Pack.docx"));
-                        assertThat(imagePages(document)).as("the photo is printed").isPositive();
+                        assertThat(photoPages(document)).as("the photo is printed").isPositive();
                     } else {
                         assertThat(text).as("Live today: no evidence").doesNotContain("CFTLIB EVIDENCE");
-                        assertThat(imagePages(document)).isZero();
+                        assertThat(photoPages(document)).as("Live today: no photo").isZero();
                     }
                 }
             }
-            assertThat(documentServiceStubs.requestsServedBy(huge.binary()))
-                .as("an upload too large to post is never downloaded").isZero();
-            if (!evidenceOn) {
-                assertThat(documentServiceStubs.requestsServedBy(notice.binary()))
-                    .as("Live today: evidence is never even fetched").isZero();
+            // What bulk print recorded: evidence it could not post is listed on the PACK_SENT rows, with why.
+            List<String> omitted = omittedEvidence(caseReference);
+            if (evidenceOn) {
+                assertThat(omitted).containsExactlyInAnyOrder(
+                    video.id() + " NOT_PRINTABLE", huge.id() + " FILE_TOO_LARGE",
+                    video.id() + " NOT_PRINTABLE", huge.id() + " FILE_TOO_LARGE");
+            } else {
+                assertThat(omitted).isEmpty();
             }
         } finally {
             stubs.forEach(documentServiceStubs::remove);
         }
+    }
+
+    /** "documentId reason" for each document left out of the case's posted packs, per pack. */
+    private List<String> omittedEvidence(long caseReference) throws IOException {
+        UUID caseId = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow().getId();
+        Map<UUID, UUID> storeIds = new HashMap<>();
+        documentRepository.findAll().stream().filter(document -> document.getDocumentId() != null)
+            .forEach(document -> storeIds.put(document.getId(), document.getDocumentId()));
+        List<String> omitted = new ArrayList<>();
+        for (var row : claimActivityLogRepository.findAllByPcsCase_Id(caseId)) {
+            if (row.getActivityType() == ClaimActivityType.PACK_SENT && row.getDetails() != null) {
+                PackDetails details = objectMapper.readValue(row.getDetails(), PackDetails.class);
+                if (details.omitted() != null) {
+                    details.omitted().forEach(ref -> omitted.add(storeIds.get(ref.id()) + " " + ref.reason()));
+                }
+            }
+        }
+        return omitted;
     }
 
     private record Upload(Document document, UUID id, String fileName, String mimeType, long size,
@@ -183,11 +221,18 @@ class ClaimPackEvidencePacksTest extends CftlibTest {
                 """.formatted(upload.fileName(), upload.mimeType(), upload.size(), url, url, caseReference))));
     }
 
-    private static int imagePages(PDDocument document) throws IOException {
+    /** Pages carrying a photo-sized image: the claimant's photo, as opposed to logos on the forms. */
+    private static int photoPages(PDDocument document) throws IOException {
         int pages = 0;
         for (PDPage page : document.getPages()) {
-            if (page.getResources() != null && page.getResources().getXObjectNames().iterator().hasNext()) {
-                pages++;
+            if (page.getResources() == null) {
+                continue;
+            }
+            for (var name : page.getResources().getXObjectNames()) {
+                if (page.getResources().getXObject(name) instanceof PDImageXObject image && image.getWidth() >= 1000) {
+                    pages++;
+                    break;
+                }
             }
         }
         return pages;
@@ -199,7 +244,9 @@ class ClaimPackEvidencePacksTest extends CftlibTest {
             document.addPage(page);
             try (PDPageContentStream contents = new PDPageContentStream(document, page)) {
                 contents.beginText();
-                contents.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                // Embedded, as Word and Acrobat embed fonts: such a PDF is posted as it is.
+                contents.setFont(PDType0Font.load(document, PDDocument.class.getResourceAsStream(
+                    "/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf")), 12);
                 contents.newLineAtOffset(72, 700);
                 contents.showText(text);
                 contents.endText();
