@@ -149,7 +149,8 @@ public class ClaimPackSelector {
     private void addUnsentEvidence(List<DocumentEntity> unsent, PcsCaseEntity pcsCase, ClaimEntity claim,
                                    PartyEntity defendant, Set<String> sent) {
         LegislativeCountry country = pcsCase.getLegislativeCountry();
-        if (!featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)
+        if (!(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)
+            || featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE))
             || (country != LegislativeCountry.ENGLAND && country != LegislativeCountry.WALES)) {
             return;
         }

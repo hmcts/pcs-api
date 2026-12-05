@@ -92,7 +92,7 @@ public class BulkPrintService {
             document.getFileName(), document.getContentType(),
             letterDocumentFetcher.fetchBytes(document.getDocumentId()))));
         addBlankForms(letterDocuments, letterType);
-        byte[] letterPdf = featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)
+        byte[] letterPdf = printReady(letterType)
             ? letterAssembler.assemble(letterType.getCode() + " " + caseReference, coversheet, letterDocuments)
             : mergeAsUploaded(coversheet, letterDocuments);
         Document mergedLetter = new Document(Base64.getEncoder().encodeToString(letterPdf), SINGLE_COPY);
@@ -105,8 +105,19 @@ public class BulkPrintService {
     }
 
     /**
+     * Whether the letter is made print-ready by {@link BulkPrintLetterAssembler}, which converts non-PDF evidence:
+     * every letter with {@link FeatureFlag#BULK_PRINT_2}, or only defendant claim packs, which carry the evidence,
+     * with {@link FeatureFlag#CLAIM_PACK_EVIDENCE}.
+     */
+    private boolean printReady(LetterType letterType) {
+        return featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)
+            || featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)
+            && (letterType == LetterType.DEFENDANT_CLAIM_PACK || letterType == LetterType.DEFENDANT_CLAIM_PACK_WELSH);
+    }
+
+    /**
      * The letter as built before the print-ready assembler: every part merged as it is, which only works for PDFs.
-     * Used while {@link FeatureFlag#BULK_PRINT_2} is off.
+     * Used for every other letter while {@link FeatureFlag#BULK_PRINT_2} is off.
      */
     private byte[] mergeAsUploaded(byte[] coversheet, List<BulkPrintLetterAssembler.LetterDocument> letterDocuments) {
         List<byte[]> pdfs = new ArrayList<>();
