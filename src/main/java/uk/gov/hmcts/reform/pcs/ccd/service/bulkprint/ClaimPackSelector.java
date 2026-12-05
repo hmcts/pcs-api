@@ -13,6 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.accesscode.AccessCodeLetterLanguage;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.ArrayList;
@@ -152,7 +153,7 @@ public class ClaimPackSelector {
     private void addUnsentEvidence(List<DocumentEntity> unsent, Set<UUID> evidenceIds, PcsCaseEntity pcsCase,
                                    ClaimEntity claim, PartyEntity defendant, Set<String> sent) {
         LegislativeCountry country = pcsCase.getLegislativeCountry();
-        if (!ClaimPackEvidence.enabled(featureToggleService)
+        if (!evidenceEnabled()
             || (country != LegislativeCountry.ENGLAND && country != LegislativeCountry.WALES)) {
             return;
         }
@@ -165,6 +166,12 @@ public class ClaimPackSelector {
                 unsent.add(evidence);
                 evidenceIds.add(evidence.getId());
             });
+    }
+
+    // Claim pack evidence on its own, or with the rest of bulk print 2.
+    private boolean evidenceEnabled() {
+        return featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)
+            || featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2);
     }
 
     private DocumentEntity accessCodeDocument(PcsCaseEntity pcsCase, PartyEntity defendant, boolean welsh) {

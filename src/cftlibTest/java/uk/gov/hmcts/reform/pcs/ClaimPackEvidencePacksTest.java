@@ -23,9 +23,9 @@ import uk.gov.hmcts.reform.pcs.bulkprint.MockSendLetterServer;
 import uk.gov.hmcts.reform.pcs.bulkprint.model.Letter;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.FailureReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
-import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.client.TestingSupportClient;
 import uk.gov.hmcts.reform.pcs.service.CaseCreationService;
@@ -44,11 +44,8 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -57,6 +54,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterType.DEFENDANT_CLAIM_PACK;
 import static uk.gov.hmcts.reform.pcs.ccd.task.BulkPrintScheduledTask.BULK_PRINT_TASK_NAME;
 
@@ -64,14 +62,12 @@ import static uk.gov.hmcts.reform.pcs.ccd.task.BulkPrintScheduledTask.BULK_PRINT
  * HDPI-9548 end to end: a claim with supporting evidence is made, paid and issued, the nightly bulk print sweep runs,
  * and the letters posted to Send Letter are read back. With claim pack evidence off, as in Live today, the
  * defendants' packs carry no evidence. With it on, each defendant's pack carries the evidence after the claim form;
- * a video, which cannot be printed, and an upload too large to post are left out, and the pack still goes.
+ * when any evidence cannot be posted (here a video), the packs are held for staff rather than posted without it.
  * Every posted letter is written to {@code build/cftlib-packs} for inspection.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ClaimPackEvidencePacksTest extends CftlibTest {
-
-    private static final long HUGE_UPLOAD_BYTES = 500L * 1024 * 1024;
 
     @Autowired
     private IdamClient idamClient;
@@ -90,8 +86,6 @@ class ClaimPackEvidencePacksTest extends CftlibTest {
     @Autowired
     private PcsCaseRepository pcsCaseRepository;
     @Autowired
-    private DocumentRepository documentRepository;
-    @Autowired
     private ClaimActivityLogRepository claimActivityLogRepository;
     @Autowired
     private ObjectMapper objectMapper;
@@ -105,31 +99,17 @@ class ClaimPackEvidencePacksTest extends CftlibTest {
 
     @Test
     void postsTheClaimantsEvidenceWithEachDefendantsClaimPack() throws Exception {
-        boolean evidenceOn = FeatureFlag.CLAIM_PACK_EVIDENCE.defaultValue() || FeatureFlag.BULK_PRINT_2.defaultValue();
+        boolean evidenceOn = evidenceOn();
         List<StubMapping> stubs = new ArrayList<>();
         Upload notice = upload(stubs, "section-8-notice.pdf", "application/pdf",
             pdfSaying("CFTLIB EVIDENCE: Section 8 notice"), null);
         Upload photo = upload(stubs, "damp-in-bedroom.jpg", "image/jpeg", photo(), null);
         Upload statement = upload(stubs, "witness-statement.docx",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "PK docx".getBytes(), null);
-        Upload video = upload(stubs, "doorbell.mp4", "video/mp4", mp4(), null);
-        Upload huge = upload(stubs, "huge-scan.tiff", "image/tiff", "never downloaded".getBytes(), HUGE_UPLOAD_BYTES);
-        stubs.add(wireMockServer.stubFor(post(urlPathEqualTo("/rs/convert")).atPriority(1)
-            .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/pdf")
-                .withBody(pdfSaying("CFTLIB EVIDENCE: witness statement, converted by Docmosis")))));
+        stubDocmosisConvert(stubs);
         Instant testStart = Instant.now();
         try {
-            long caseReference = caseCreationService.createAndIssueCaseWithEvidence(solicitorToken,
-                Stream.of(notice, photo, statement, video, huge).map(Upload::document).toList());
-            List<UUID> packDocuments = new ArrayList<>(
-                caseDocumentService.waitForDocumentIds(caseReference, DocumentType.CLAIM, 1));
-            packDocuments.addAll(
-                caseDocumentService.waitForDocumentIds(caseReference, DocumentType.DEFENDANT_ACCESS_CODE, 2));
-            packDocuments.forEach(id -> stubs.add(documentServiceStubs.attachToCase(id, caseReference)));
-            Stream.of(notice, photo, statement, video, huge)
-                .forEach(upload -> stubs.add(attach(upload, caseReference)));
-
-            testingSupportClient.executeFutureDbSchedulerTasks(BULK_PRINT_TASK_NAME, Duration.ofDays(2));
+            long caseReference = issueAndSweep(stubs, List.of(notice, photo, statement));
 
             List<Letter> letters = mockSendLetterServer.getSentLetters(caseReference, DEFENDANT_CLAIM_PACK,
                 testStart, 2);
@@ -146,48 +126,85 @@ class ClaimPackEvidencePacksTest extends CftlibTest {
                     if (evidenceOn) {
                         // Each piece of evidence starts and ends a sheet; send-letter pads a pack without it.
                         assertThat(document.getNumberOfPages() % 2).as("whole sheets for duplex").isZero();
-                        assertThat(text).contains("CFTLIB EVIDENCE: Section 8 notice",
-                            "CFTLIB EVIDENCE: witness statement, converted by Docmosis");
-                        assertThat(text.indexOf("CFTLIB EVIDENCE"))
+                        assertThat(text.indexOf("CFTLIB EVIDENCE: Section 8 notice"))
                             .as("evidence after the claim form")
                             .isGreaterThan(text.lastIndexOf("CV-PCS-CLM-ENG-Claim-Pack.docx"));
-                        assertThat(photoPages(document)).as("the photo is printed").isPositive();
+                        // The photo and the Word statement (converted by Docmosis) are rendered pages.
+                        assertThat(renderedPages(document)).as("the photo and the statement").isGreaterThanOrEqualTo(2);
                     } else {
                         assertThat(text).as("Live today: no evidence").doesNotContain("CFTLIB EVIDENCE");
-                        assertThat(photoPages(document)).as("Live today: no photo").isZero();
+                        assertThat(renderedPages(document)).as("Live today: no photo").isZero();
                     }
                 }
-            }
-            // What bulk print recorded: evidence it could not post is listed on the PACK_SENT rows, with why.
-            List<String> omitted = omittedEvidence(caseReference);
-            if (evidenceOn) {
-                assertThat(omitted).containsExactlyInAnyOrder(
-                    video.id() + " NOT_PRINTABLE", huge.id() + " FILE_TOO_LARGE",
-                    video.id() + " NOT_PRINTABLE", huge.id() + " FILE_TOO_LARGE");
-            } else {
-                assertThat(omitted).isEmpty();
             }
         } finally {
             stubs.forEach(documentServiceStubs::remove);
         }
     }
 
-    /** "documentId reason" for each document left out of the case's posted packs, per pack. */
-    private List<String> omittedEvidence(long caseReference) throws IOException {
-        UUID caseId = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow().getId();
-        Map<UUID, UUID> storeIds = new HashMap<>();
-        documentRepository.findAll().stream().filter(document -> document.getDocumentId() != null)
-            .forEach(document -> storeIds.put(document.getId(), document.getDocumentId()));
-        List<String> omitted = new ArrayList<>();
+    @Test
+    void holdsEachDefendantsPackWhenTheEvidenceCannotBePosted() throws Exception {
+        boolean evidenceOn = evidenceOn();
+        List<StubMapping> stubs = new ArrayList<>();
+        Upload notice = upload(stubs, "section-8-notice.pdf", "application/pdf",
+            pdfSaying("CFTLIB EVIDENCE: Section 8 notice"), null);
+        Upload video = upload(stubs, "doorbell.mp4", "video/mp4", mp4(), null);
+        Instant testStart = Instant.now();
+        try {
+            long caseReference = issueAndSweep(stubs, List.of(notice, video));
+
+            if (evidenceOn) {
+                // Held, not posted without the video: a terminal failure per defendant, for staff.
+                UUID caseId = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow().getId();
+                await().atMost(Duration.ofMinutes(2)).untilAsserted(() ->
+                    assertThat(heldPacks(caseId)).hasSize(2).allSatisfy(details -> {
+                        assertThat(details.failureReason()).isEqualTo(FailureReason.EVIDENCE_NOT_POSTABLE);
+                        assertThat(details.terminal()).isTrue();
+                    }));
+                assertThat(mockSendLetterServer.countSentLetters(caseReference, DEFENDANT_CLAIM_PACK, testStart))
+                    .isZero();
+            } else {
+                // Live today: the pack goes, without any evidence.
+                assertThat(mockSendLetterServer.getSentLetters(caseReference, DEFENDANT_CLAIM_PACK, testStart, 2))
+                    .hasSize(2);
+            }
+        } finally {
+            stubs.forEach(documentServiceStubs::remove);
+        }
+    }
+
+    private static boolean evidenceOn() {
+        return FeatureFlag.CLAIM_PACK_EVIDENCE.defaultValue() || FeatureFlag.BULK_PRINT_2.defaultValue();
+    }
+
+    /** An English claim with these uploads as its evidence, issued and paid; then the nightly sweep. */
+    private long issueAndSweep(List<StubMapping> stubs, List<Upload> uploads) {
+        long caseReference = caseCreationService.createAndIssueCaseWithEvidence(solicitorToken,
+            uploads.stream().map(Upload::document).toList());
+        List<UUID> packDocuments = new ArrayList<>(
+            caseDocumentService.waitForDocumentIds(caseReference, DocumentType.CLAIM, 1));
+        packDocuments.addAll(
+            caseDocumentService.waitForDocumentIds(caseReference, DocumentType.DEFENDANT_ACCESS_CODE, 2));
+        packDocuments.forEach(id -> stubs.add(documentServiceStubs.attachToCase(id, caseReference)));
+        uploads.forEach(upload -> stubs.add(attach(upload, caseReference)));
+        testingSupportClient.executeFutureDbSchedulerTasks(BULK_PRINT_TASK_NAME, Duration.ofDays(2));
+        return caseReference;
+    }
+
+    private void stubDocmosisConvert(List<StubMapping> stubs) {
+        stubs.add(wireMockServer.stubFor(post(urlPathEqualTo("/rs/convert")).atPriority(1)
+            .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/pdf")
+                .withBody(pdfSaying("CFTLIB EVIDENCE: witness statement, converted by Docmosis")))));
+    }
+
+    private List<PackDetails> heldPacks(UUID caseId) throws IOException {
+        List<PackDetails> held = new ArrayList<>();
         for (var row : claimActivityLogRepository.findAllByPcsCase_Id(caseId)) {
-            if (row.getActivityType() == ClaimActivityType.PACK_SENT && row.getDetails() != null) {
-                PackDetails details = objectMapper.readValue(row.getDetails(), PackDetails.class);
-                if (details.omitted() != null) {
-                    details.omitted().forEach(ref -> omitted.add(storeIds.get(ref.id()) + " " + ref.reason()));
-                }
+            if (row.getActivityType() == ClaimActivityType.PACK_FAILED && row.getDetails() != null) {
+                held.add(objectMapper.readValue(row.getDetails(), PackDetails.class));
             }
         }
-        return omitted;
+        return held;
     }
 
     private record Upload(Document document, UUID id, String fileName, String mimeType, long size,
@@ -221,8 +238,8 @@ class ClaimPackEvidencePacksTest extends CftlibTest {
                 """.formatted(upload.fileName(), upload.mimeType(), upload.size(), url, url, caseReference))));
     }
 
-    /** Pages carrying a photo-sized image: the claimant's photo, as opposed to logos on the forms. */
-    private static int photoPages(PDDocument document) throws IOException {
+    /** Pages carrying a page-sized image: a photo or a rendered page, as opposed to logos on the forms. */
+    private static int renderedPages(PDDocument document) throws IOException {
         int pages = 0;
         for (PDPage page : document.getPages()) {
             if (page.getResources() == null) {

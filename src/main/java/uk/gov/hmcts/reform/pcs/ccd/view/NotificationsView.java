@@ -10,7 +10,6 @@ import uk.gov.hmcts.ccd.sdk.bankholidays.Division;
 import uk.gov.hmcts.ccd.sdk.bankholidays.UnknownBankHolidaysException;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.StaffTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.OmittedDocumentRef;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDocumentRef;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimActivityLogEntity;
@@ -20,7 +19,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.LetterRepository;
-import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.OmittedEvidence;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
 import uk.gov.hmcts.reform.pcs.exception.TemplateRenderingException;
 import uk.gov.hmcts.reform.pcs.notify.entities.CaseNotification;
@@ -202,26 +200,13 @@ public class NotificationsView {
         }
     }
 
-    // What the letter carried, then any evidence that was meant for it but left out, so staff can post that by hand.
     private static String documentList(PackDetails pack, Map<UUID, DocumentEntity> documents) {
-        if (pack == null) {
+        if (pack == null || pack.documents() == null || pack.documents().isEmpty()) {
             return null;
         }
-        Stream<String> posted = pack.documents() == null ? Stream.empty()
-            : pack.documents().stream().map(ref -> describe(ref, documents.get(ref.id())));
-        Stream<String> omitted = pack.omitted() == null ? Stream.empty()
-            : pack.omitted().stream().map(ref -> "Not posted (" + omittedReason(ref) + "): "
-                + describe(new PackDocumentRef(ref.id(), ref.type(), null, false), documents.get(ref.id())));
-        String list = Stream.concat(posted, omitted).collect(Collectors.joining("\n"));
-        return list.isEmpty() ? null : list;
-    }
-
-    private static String omittedReason(OmittedDocumentRef ref) {
-        try {
-            return OmittedEvidence.Reason.valueOf(ref.reason()).label();
-        } catch (IllegalArgumentException | NullPointerException e) {
-            return "not posted";
-        }
+        return pack.documents().stream()
+            .map(ref -> describe(ref, documents.get(ref.id())))
+            .collect(Collectors.joining("\n"));
     }
 
     private static String describe(PackDocumentRef ref, DocumentEntity document) {

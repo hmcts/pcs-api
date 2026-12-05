@@ -7,8 +7,7 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
-import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.rendering.ImageType;
@@ -69,14 +68,12 @@ class BulkPrintLetterAssemblerTest {
             assertThat(document.getNumberOfPages()).isEqualTo(8);
             assertThat(textOf(document, 1)).contains("Jane Doe, 1 High Street, London W1 1AA");
             assertThat(textOf(document, 7)).contains("Rent schedule right at the edge");
-            // A converted image is a CMYK image with no live text; nothing is inside the 20 mm margin.
-            assertThat(textOf(document, 3)).isBlank();
-            assertCmykImagesOnly(document, 2);
-            assertMarginBlank(document, 2);
-            // An office document keeps its text as text, scaled into the printable area: although Docmosis drew
-            // right up to the edges, nothing is inside the 20 mm margin.
-            assertThat(textOf(document, 5)).contains("Converted witness-statement.docx");
-            assertMarginBlank(document, 4);
+            for (int page = 3; page <= 5; page += 2) {
+                // Converted pages are CMYK images: no live text, nothing inside the 20 mm margin.
+                assertThat(textOf(document, page)).isBlank();
+                assertCmykImagesOnly(document, page - 1);
+                assertMarginBlank(document, page - 1);
+            }
             for (int page = 2; page <= 8; page += 2) {
                 assertThat(document.getPage(page - 1).hasContents()).as("page %d is blank", page).isFalse();
             }
@@ -239,7 +236,9 @@ class BulkPrintLetterAssemblerTest {
                 contents.addRect(0, 0, PDRectangle.A4.getWidth(), 40);
                 contents.fill();
                 contents.beginText();
-                contents.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                // Embedded, as in every PDF Docmosis generates; a PDF naming a font it does not carry is rendered.
+                contents.setFont(PDType0Font.load(document, PDDocument.class.getResourceAsStream(
+                    "/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf")), 12);
                 contents.newLineAtOffset(5, PDRectangle.A4.getHeight() - 15);
                 contents.showText(text);
                 contents.endText();

@@ -8,7 +8,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.util.HtmlUtils;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.OmittedDocumentRef;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDocumentRef;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -119,32 +118,6 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
             .doesNotContain("William Wright")
             .doesNotContain("Defence pack", "\n");
         assertThat(html.indexOf("Defendant claim pack")).isLessThan(html.indexOf("possessions@example.com"));
-    }
-
-    @Test
-    void showsEvidenceLeftOutOfAPostedPackSoStaffCanPostItByHand() {
-        PcsCaseEntity pcsCase = newCase();
-        PartyEntity defendant = PartyEntity.builder().firstName("Billy").lastName("Wright").build();
-        pcsCase.addParty(defendant);
-        DocumentEntity claimForm = DocumentEntity.builder().type(DocumentType.CLAIM).fileName("Claim form.pdf")
-            .build();
-        DocumentEntity video = DocumentEntity.builder().type(DocumentType.PHOTOGRAPHIC_EVIDENCE)
-            .fileName("Doorbell video.mp4").build();
-        pcsCase.addDocument(claimForm);
-        pcsCase.addDocument(video);
-        pcsCaseRepository.saveAndFlush(pcsCase);
-        UUID letterId = UUID.randomUUID();
-
-        accessCodeActivityLogService.recordPackSent(pcsCase, defendant,
-            PackDetails.sent(LetterType.DEFENDANT_CLAIM_PACK,
-                List.of(new PackDocumentRef(claimForm.getId(), DocumentType.CLAIM, null, false)), letterId,
-                List.of(new OmittedDocumentRef(video.getId(), DocumentType.PHOTOGRAPHIC_EVIDENCE, "NOT_PRINTABLE",
-                    "video/mp4 cannot be converted"))),
-            new SentLetter(letterId, "Billy Wright", List.of("15 Garden Drive", "Luton", "LU1 1AB")));
-
-        assertThat(render(pcsCase.getId()))
-            .contains("Claim form.pdf", "Not posted (cannot be printed): Doorbell video.mp4")
-            .doesNotContain("video/mp4 cannot be converted");
     }
 
     private String render(UUID caseId) {

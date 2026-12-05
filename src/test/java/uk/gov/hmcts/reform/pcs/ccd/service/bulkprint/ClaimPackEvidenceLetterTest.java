@@ -16,6 +16,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.core.io.ClassPathResource;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocToolkit;
@@ -131,8 +133,8 @@ class ClaimPackEvidenceLetterTest {
             new ClassPathResource("forms/ONC-002RW-defence-form-welsh.pdf"),
             new ClassPathResource("forms/ONC-003-counterclaim-welsh.pdf"));
         underTest = new BulkPrintService(coversheetProvider, mock(CoveringLetterProvider.class), fetcher, assembler,
-            new PdfMerger(), sendLetterApi, () -> "s2s", formatter, featureToggleService, blankForms,
-            new ClaimPackEvidence(fetcher, assembler, MAX_FILE_BYTES));
+            new PdfMerger(), sendLetterApi, () -> "s2s", formatter, featureToggleService, blankForms);
+        underTest.setMaxEvidenceFileBytes(MAX_FILE_BYTES);
         accessCode = stored("access-code.pdf", "application/pdf", pdfSaying("Access code letter"));
         claimForm = stored("claim-form.pdf", "application/pdf", pdfPages("Claim form", 3));
     }
@@ -162,7 +164,6 @@ class ClaimPackEvidenceLetterTest {
         Posted posted = send(List.of(accessCode, claimForm, photo, statement, notice),
             Set.of(photo.getId(), statement.getId(), notice.getId()));
 
-        assertThat(posted.sent().omittedEvidence()).isEmpty();
         try (PDDocument letter = Loader.loadPDF(posted.letter());
              PDDocument before = Loader.loadPDF(withoutEvidence)) {
             List<String> pages = pageTexts(letter);
@@ -170,9 +171,10 @@ class ClaimPackEvidenceLetterTest {
             assertThat(pages.subList(0, 5)).containsExactly("Coversheet", "Access code letter", "Claim form page 1",
                 "Claim form page 2", "Claim form page 3");
             // ...then a blank page, so the evidence starts a new sheet, then each document padded to a whole sheet.
-            assertThat(pages.subList(5, 12)).containsExactly("", "", "", "Converted statement.docx", "",
-                "Section 8 notice", "");
+            assertThat(pages.subList(5, 12)).containsExactly("", "", "", "", "", "Section 8 notice", "");
+            // The photo and the Word statement (converted by Docmosis) are rendered pages, each on a fresh sheet.
             assertThat(letter.getPage(6).getResources().getXObjectNames()).as("the photo page").isNotEmpty();
+            assertThat(letter.getPage(8).getResources().getXObjectNames()).as("the statement page").isNotEmpty();
             // ...then the blank forms, exactly as they end the pack without evidence.
             List<String> formsBefore = pageTexts(before).subList(5, before.getNumberOfPages());
             assertThat(pages.subList(12, pages.size())).isEqualTo(formsBefore);
@@ -180,54 +182,53 @@ class ClaimPackEvidenceLetterTest {
         }
     }
 
-    @Test
-    @DisplayName("Leaves out evidence that cannot be posted, and posts the claim form and the rest")
-    void shouldLeaveOutEvidenceThatCannotBePostedAndPostTheRest() throws IOException {
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("unpostableEvidence")
+    @DisplayName("Holds the pack, posting nothing, when any evidence cannot be posted")
+    void shouldHoldThePackWhenEvidenceCannotBePosted(String what, String fileName, String contentType, byte[] content,
+                                                     Long storedSize) {
         when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
-        DocumentEntity video = stored("doorbell.mp4", "video/mp4", mp4());
-        DocumentEntity locked = stored("locked.pdf", "application/pdf", encryptedPdf());
-        DocumentEntity corrupt = stored("broken.pdf", "application/pdf", "%PDF-1.7 not really".getBytes());
-        DocumentEntity huge = stored("huge-scan.tiff", "image/tiff", "small stand-in".getBytes());
-        storedSizes.put(huge.getDocumentId(), MAX_FILE_BYTES + 1);
-        DocumentEntity gone = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
-            .fileName("deleted.pdf").build();
         DocumentEntity fine = stored("rent-statement.pdf", "application/pdf", embeddedPdfSaying("Rent statement"));
+        DocumentEntity bad = content == null
+            ? DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID()).fileName(fileName).build()
+            : stored(fileName, contentType, content);
+        if (storedSize != null) {
+            storedSizes.put(bad.getDocumentId(), storedSize);
+        }
 
-        Posted posted = send(List.of(accessCode, claimForm, video, locked, corrupt, huge, gone, fine),
-            Set.of(video.getId(), locked.getId(), corrupt.getId(), huge.getId(), gone.getId(), fine.getId()));
-
-        assertThat(posted.sent().omittedEvidence())
-            .extracting(omitted -> omitted.document().getFileName(), OmittedEvidence::reason)
-            .containsExactly(
-                org.assertj.core.groups.Tuple.tuple("doorbell.mp4", OmittedEvidence.Reason.NOT_PRINTABLE),
-                org.assertj.core.groups.Tuple.tuple("locked.pdf", OmittedEvidence.Reason.NOT_PRINTABLE),
-                org.assertj.core.groups.Tuple.tuple("broken.pdf", OmittedEvidence.Reason.NOT_PRINTABLE),
-                org.assertj.core.groups.Tuple.tuple("huge-scan.tiff", OmittedEvidence.Reason.FILE_TOO_LARGE),
-                org.assertj.core.groups.Tuple.tuple("deleted.pdf", OmittedEvidence.Reason.NOT_FOUND));
-        assertThat(downloaded).as("a file over the limit is never downloaded").doesNotContain(huge.getDocumentId());
-        try (PDDocument letter = Loader.loadPDF(posted.letter())) {
-            assertThat(pageTexts(letter)).contains("Claim form page 3", "Rent statement");
+        assertThatThrownBy(() -> send(List.of(accessCode, claimForm, fine, bad), Set.of(fine.getId(), bad.getId())))
+            .isInstanceOf(EvidenceNotPostableException.class);
+        verify(sendLetterApi, never()).sendLetter(any(), any(LetterV3.class));
+        if (storedSize != null) {
+            assertThat(downloaded).as("an upload over the limit is never downloaded")
+                .doesNotContain(bad.getDocumentId());
         }
     }
 
+    static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments> unpostableEvidence()
+        throws IOException {
+        return java.util.stream.Stream.of(
+            org.junit.jupiter.params.provider.Arguments.of("a video", "doorbell.mp4", "video/mp4", mp4(), null),
+            org.junit.jupiter.params.provider.Arguments.of("a password-protected PDF", "locked.pdf", "application/pdf",
+                encryptedPdf(), null),
+            org.junit.jupiter.params.provider.Arguments.of("a corrupt PDF", "broken.pdf", "application/pdf",
+                "%PDF-1.7 not really".getBytes(StandardCharsets.UTF_8), null),
+            org.junit.jupiter.params.provider.Arguments.of("an upload over the file limit", "huge-scan.tiff",
+                "image/tiff", "small stand-in".getBytes(StandardCharsets.UTF_8), MAX_FILE_BYTES + 1),
+            org.junit.jupiter.params.provider.Arguments.of("a deleted upload", "deleted.pdf", null, null, null));
+    }
+
     @Test
-    @DisplayName("Leaves out evidence that would take the letter over its size limit, and still posts later evidence")
-    void shouldLeaveOutEvidenceOverTheLetterLimit() throws IOException {
+    @DisplayName("Holds the pack when its evidence takes the letter over the size limit")
+    void shouldHoldThePackWhenTheLetterIsTooLarge() throws IOException {
         when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
         underTest.setMaxLetterBytes(3L * 1024 * 1024);
         DocumentEntity big = stored("big-photos.pdf", "application/pdf", noisePhotoPdf("Big photos", 1100));
-        DocumentEntity small = stored("small.pdf", "application/pdf", embeddedPdfSaying("Small letter from tenant"));
 
-        Posted posted = send(List.of(accessCode, claimForm, big, small), Set.of(big.getId(), small.getId()));
-
-        assertThat(posted.sent().omittedEvidence()).singleElement().satisfies(omitted -> {
-            assertThat(omitted.document()).isEqualTo(big);
-            assertThat(omitted.reason()).isEqualTo(OmittedEvidence.Reason.LETTER_TOO_LARGE);
-        });
-        assertThat((long) posted.letter().length).isLessThanOrEqualTo(3L * 1024 * 1024);
-        try (PDDocument letter = Loader.loadPDF(posted.letter())) {
-            assertThat(pageTexts(letter)).contains("Small letter from tenant").doesNotContain("Big photos");
-        }
+        assertThatThrownBy(() -> send(List.of(accessCode, claimForm, big), Set.of(big.getId())))
+            .isInstanceOf(EvidenceNotPostableException.class)
+            .hasMessageContaining("byte limit for a letter");
+        verify(sendLetterApi, never()).sendLetter(any(), any(LetterV3.class));
     }
 
     @Test
@@ -240,7 +241,6 @@ class ClaimPackEvidenceLetterTest {
         Posted posted = send(List.of(accessCode, claimForm, unembedded, embedded),
             Set.of(unembedded.getId(), embedded.getId()));
 
-        assertThat(posted.sent().omittedEvidence()).isEmpty();
         try (PDDocument letter = Loader.loadPDF(posted.letter())) {
             List<String> pages = pageTexts(letter);
             // The page with the unembedded font is now an image: nothing for a printer to substitute.
@@ -248,8 +248,6 @@ class ClaimPackEvidenceLetterTest {
             int rendered = pages.indexOf("Embedded font") - 2;
             assertThat(letter.getPage(rendered).getResources().getXObjectNames()).isNotEmpty();
         }
-        assertThat(BulkPrintLetterAssembler.allFontsEmbedded(pdfSaying("x"))).isFalse();
-        assertThat(BulkPrintLetterAssembler.allFontsEmbedded(embeddedPdfSaying("x"))).isTrue();
     }
 
     @Test
@@ -260,6 +258,7 @@ class ClaimPackEvidenceLetterTest {
         DocumentEntity statement = stored("statement.docx", DOCX, "docx".getBytes(StandardCharsets.UTF_8));
 
         assertThatThrownBy(() -> send(List.of(accessCode, claimForm, statement), Set.of(statement.getId())))
+            .isNotInstanceOf(EvidenceNotPostableException.class)
             .isInstanceOf(BulkPrintMergeException.class)
             .hasMessageContaining("will retry");
         verify(sendLetterApi, never()).sendLetter(any(), any(LetterV3.class));
@@ -392,7 +391,7 @@ class ClaimPackEvidenceLetterTest {
         }
     }
 
-    private static byte[] encryptedPdf() throws IOException {
+    static byte[] encryptedPdf() throws IOException {
         try (PDDocument document = Loader.loadPDF(pdfSaying("Secret")); ByteArrayOutputStream out =
             new ByteArrayOutputStream()) {
             document.protect(new StandardProtectionPolicy("owner", "user", new AccessPermission()));
@@ -401,7 +400,7 @@ class ClaimPackEvidenceLetterTest {
         }
     }
 
-    private static byte[] mp4() {
+    static byte[] mp4() {
         byte[] header = {0, 0, 0, 0x18, 'f', 't', 'y', 'p', 'm', 'p', '4', '2', 0, 0, 0, 0,
             'i', 's', 'o', 'm', 'm', 'p', '4', '2'};
         byte[] content = new byte[4096];

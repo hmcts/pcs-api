@@ -1,8 +1,10 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
+import feign.FeignException;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.DocToolkitException;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.service.coverletter.CoveringLetterProvider;
 import uk.gov.hmcts.reform.pcs.ccd.service.coversheet.CoversheetProvider;
@@ -19,7 +21,6 @@ import uk.gov.hmcts.reform.sendletter.api.model.v3.LetterV3;
 
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,8 +46,6 @@ public class BulkPrintService {
     private static final String BLANK_RESPONSE_FORM_WELSH_NAME = "ONC-002RW-defence-form-welsh.pdf";
     private static final String BLANK_COUNTERCLAIM_FORM_NAME = "ONC-003-counterclaim.pdf";
     private static final String BLANK_COUNTERCLAIM_FORM_WELSH_NAME = "ONC-003-counterclaim-welsh.pdf";
-    // What merging adds to the documents' own sizes (shared objects, the cross-reference table), with room to spare.
-    private static final long LETTER_OVERHEAD_ALLOWANCE = 1024L * 1024;
 
     private final CoversheetProvider coversheetProvider;
     private final CoveringLetterProvider coveringLetterProvider;
@@ -58,8 +57,8 @@ public class BulkPrintService {
     private final CaseReferenceFormatter caseReferenceFormatter;
     private final FeatureToggleService featureToggleService;
     private final BlankClaimPackFormsProvider blankClaimPackFormsProvider;
-    private final ClaimPackEvidence claimPackEvidence;
     private long maxLetterBytes = BulkPrintLetterAssembler.MAX_LETTER_BYTES;
+    private long maxEvidenceFileBytes = 100L * 1024 * 1024;
 
     public BulkPrintService(CoversheetProvider coversheetProvider,
                             CoveringLetterProvider coveringLetterProvider,
@@ -70,8 +69,7 @@ public class BulkPrintService {
                             AuthTokenGenerator authTokenGenerator,
                             CaseReferenceFormatter caseReferenceFormatter,
                             FeatureToggleService featureToggleService,
-                            BlankClaimPackFormsProvider blankClaimPackFormsProvider,
-                            ClaimPackEvidence claimPackEvidence) {
+                            BlankClaimPackFormsProvider blankClaimPackFormsProvider) {
         this.coversheetProvider = coversheetProvider;
         this.coveringLetterProvider = coveringLetterProvider;
         this.letterDocumentFetcher = letterDocumentFetcher;
@@ -82,13 +80,18 @@ public class BulkPrintService {
         this.caseReferenceFormatter = caseReferenceFormatter;
         this.featureToggleService = featureToggleService;
         this.blankClaimPackFormsProvider = blankClaimPackFormsProvider;
-        this.claimPackEvidence = claimPackEvidence;
     }
 
-    /** The largest letter posted with evidence; evidence that would take a letter past it is left out. */
+    /** The largest letter posted with evidence; a pack whose evidence takes it past this is held for staff. */
     @Value("${bulk-print.max-letter-bytes:52428800}")
     void setMaxLetterBytes(long maxLetterBytes) {
         this.maxLetterBytes = maxLetterBytes;
+    }
+
+    /** The largest single upload posted as evidence; it is never downloaded when larger. */
+    @Value("${bulk-print.evidence.max-file-bytes:104857600}")
+    void setMaxEvidenceFileBytes(long maxEvidenceFileBytes) {
+        this.maxEvidenceFileBytes = maxEvidenceFileBytes;
     }
 
     public SentLetter sendPack(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
@@ -97,10 +100,11 @@ public class BulkPrintService {
     }
 
     /**
-     * Posts one pack. Documents whose ids are in {@code evidenceIds} are the claimant's supporting evidence: each is
-     * made print-ready on its own by {@link ClaimPackEvidence}, goes after the pack's own documents and before the
-     * blank forms, and is left out, rather than holding back the pack, when it cannot be posted. A pack with no
-     * evidence is built exactly as before.
+     * Posts one pack. Documents whose ids are in {@code evidenceIds} are the claimant's supporting evidence: they go
+     * after the pack's own documents, each starting a new sheet, before the blank forms. The pack goes whole or not
+     * at all: evidence that cannot be posted (too large, unreadable, a type that cannot be printed, deleted) holds
+     * the pack with an {@link EvidenceNotPostableException} for staff, rather than posting it without that evidence.
+     * A pack with no evidence is built exactly as before.
      */
     public SentLetter sendPack(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
                                String recipientName, AddressUK address, List<DocumentEntity> documents,
@@ -129,28 +133,17 @@ public class BulkPrintService {
         boolean printReady = featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2);
 
         byte[] letterPdf;
-        List<OmittedEvidence> omitted = new ArrayList<>();
         if (evidence.isEmpty()) {
             letterDocuments.addAll(blankForms);
             letterPdf = printReady
                 ? letterAssembler.assemble(title, coversheet, letterDocuments)
                 : mergeAsUploaded(coversheet, letterDocuments);
         } else {
-            long packBytes = coversheet.length + totalBytes(letterDocuments) + totalBytes(blankForms);
-            ClaimPackEvidence.Prepared prepared = claimPackEvidence.prepare(title, evidence,
-                maxLetterBytes - packBytes - LETTER_OVERHEAD_ALLOWANCE);
-            omitted.addAll(prepared.omitted());
-            List<ClaimPackEvidence.Included> included = new ArrayList<>(prepared.included());
-            letterPdf = withEvidence(title, coversheet, letterDocuments, included, blankForms, printReady);
-            // The allowance covers what merging adds; should it not, the largest evidence makes way until it fits.
-            while (letterPdf.length > maxLetterBytes && !included.isEmpty()) {
-                ClaimPackEvidence.Included largest = included.stream()
-                    .max(Comparator.comparingInt(item -> item.pdf().length)).orElseThrow();
-                included.remove(largest);
-                omitted.add(new OmittedEvidence(largest.document(), OmittedEvidence.Reason.LETTER_TOO_LARGE,
-                    "the letter was " + letterPdf.length + " bytes with it, above the " + maxLetterBytes
-                        + " byte limit"));
-                letterPdf = withEvidence(title, coversheet, letterDocuments, included, blankForms, printReady);
+            byte[] evidencePdf = printReadyEvidence(title, evidence);
+            letterPdf = withEvidence(title, coversheet, letterDocuments, evidencePdf, blankForms, printReady);
+            if (letterPdf.length > maxLetterBytes) {
+                throw new EvidenceNotPostableException(title + " is " + letterPdf.length
+                    + " bytes with its evidence, above the " + maxLetterBytes + " byte limit for a letter");
             }
         }
         Document mergedLetter = new Document(Base64.getEncoder().encodeToString(letterPdf), SINGLE_COPY);
@@ -159,41 +152,64 @@ public class BulkPrintService {
         LetterV3 letter = new LetterV3(letterType.getCode(), List.of(mergedLetter),
             additionalData(caseReference, recipientName, addressLines));
         UUID letterId = sendLetterApi.sendLetter(authTokenGenerator.generate(), letter).letterId;
-        return new SentLetter(letterId, recipientName, addressLines, omitted);
+        return new SentLetter(letterId, recipientName, addressLines);
     }
 
     /**
-     * The pack's own documents as they would be posted without evidence, then each document of evidence starting on
-     * a new sheet, then the blank forms. With bulk print 2 the whole letter is made print-ready; otherwise the pack's
-     * own documents are merged exactly as they are today and the evidence, already print-ready, is added after them.
+     * The evidence as one print-ready PDF. Each upload's size is read from its metadata before it is downloaded, so
+     * one far larger than any letter can hold never reaches memory.
+     */
+    private byte[] printReadyEvidence(String title, List<DocumentEntity> evidence) {
+        List<BulkPrintLetterAssembler.LetterDocument> uploads = new ArrayList<>();
+        for (DocumentEntity document : evidence) {
+            try {
+                long size = letterDocumentFetcher.sizeOf(document.getDocumentId());
+                if (size > maxEvidenceFileBytes) {
+                    throw new EvidenceNotPostableException(title + ": evidence " + document.getId() + " is " + size
+                        + " bytes, above the " + maxEvidenceFileBytes + " byte limit for posting");
+                }
+                uploads.add(new BulkPrintLetterAssembler.LetterDocument(document.getFileName(),
+                    document.getContentType(), letterDocumentFetcher.fetchBytes(document.getDocumentId())));
+            } catch (FeignException.NotFound e) {
+                throw new EvidenceNotPostableException(title + ": evidence " + document.getId()
+                    + " is no longer in the document store", e);
+            }
+        }
+        try {
+            return letterAssembler.assembleEvidence(title, uploads);
+        } catch (DocToolkitException e) {
+            if (e.isTransient()) {
+                throw new BulkPrintMergeException("Could not convert the evidence for " + title + " (will retry): "
+                    + e.getMessage(), e);
+            }
+            throw new EvidenceNotPostableException(title + ": evidence cannot be printed: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * The pack's own documents as they would be posted without evidence, then the evidence starting on a new sheet,
+     * then the blank forms. With bulk print 2 the whole letter is made print-ready; otherwise the pack's own documents
+     * are merged exactly as they are today.
      */
     private byte[] withEvidence(String title, byte[] coversheet, List<BulkPrintLetterAssembler.LetterDocument> pack,
-                                List<ClaimPackEvidence.Included> evidence,
-                                List<BulkPrintLetterAssembler.LetterDocument> blankForms, boolean printReady) {
-        List<BulkPrintLetterAssembler.LetterDocument> evidencePdfs = evidence.stream()
-            .map(item -> new BulkPrintLetterAssembler.LetterDocument(item.document().getFileName(), APPLICATION_PDF,
-                item.pdf()))
-            .toList();
+                                byte[] evidencePdf, List<BulkPrintLetterAssembler.LetterDocument> blankForms,
+                                boolean printReady) {
         if (printReady) {
             List<BulkPrintLetterAssembler.LetterDocument> all = new ArrayList<>(pack);
-            all.addAll(evidencePdfs);
+            all.add(new BulkPrintLetterAssembler.LetterDocument("evidence.pdf", APPLICATION_PDF, evidencePdf));
             all.addAll(blankForms);
             return letterAssembler.assemble(title, coversheet, all);
         }
         List<byte[]> pdfs = new ArrayList<>();
         pdfs.add(coversheet);
         pack.forEach(document -> pdfs.add(document.content()));
-        if (!evidencePdfs.isEmpty() && pdfMerger.pageCount(pdfs) % 2 == 1) {
+        if (pdfMerger.pageCount(pdfs) % 2 == 1) {
             // So the evidence starts on a new sheet when printed duplex, not on the back of the claim form.
             pdfs.add(PdfMerger.blankPage());
         }
-        evidencePdfs.forEach(document -> pdfs.add(document.content()));
+        pdfs.add(evidencePdf);
         blankForms.forEach(document -> pdfs.add(document.content()));
         return pdfMerger.merge(pdfs);
-    }
-
-    private static long totalBytes(List<BulkPrintLetterAssembler.LetterDocument> documents) {
-        return documents.stream().mapToLong(document -> document.content().length).sum();
     }
 
     /**

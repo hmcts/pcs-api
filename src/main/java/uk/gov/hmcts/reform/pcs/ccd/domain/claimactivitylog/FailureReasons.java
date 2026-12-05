@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog;
 
 import feign.FeignException;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.BulkPrintMergeException;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.EvidenceNotPostableException;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.MissingPostalAddressException;
 import uk.gov.hmcts.reform.pcs.document.service.exception.DocAssemblyException;
 import uk.gov.hmcts.reform.pcs.document.service.exception.DocumentStoreException;
@@ -22,6 +23,9 @@ public final class FailureReasons {
         }
         if (cause instanceof MissingPostalAddressException) {
             return FailureReason.MISSING_ADDRESS;
+        }
+        if (cause instanceof EvidenceNotPostableException) {
+            return FailureReason.EVIDENCE_NOT_POSTABLE;
         }
         if (cause instanceof DocAssemblyException) {
             return FailureReason.RENDER_FAILED;

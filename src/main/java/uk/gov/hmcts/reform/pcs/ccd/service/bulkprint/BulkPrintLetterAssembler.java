@@ -1,14 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
 import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.cos.COSBase;
-import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
-import org.apache.pdfbox.pdmodel.PDResources;
-import org.apache.pdfbox.pdmodel.font.PDFont;
-import org.apache.pdfbox.pdmodel.font.PDType3Font;
-import org.apache.pdfbox.pdmodel.graphics.form.PDFormXObject;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocSource;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocToolkit;
@@ -22,10 +15,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * Builds one PDF per recipient. Existing PDFs retain their page content and layout. Other inputs are converted
@@ -43,8 +34,6 @@ public class BulkPrintLetterAssembler {
     private final PrintOptions printOptions = PrintOptions.bulkPrint().toBuilder()
         .maxOutputBytes(MAX_LETTER_BYTES)
         .resolutionDpi(LETTER_DPI)
-        .compactImages(true)
-        .officeAsVectors(true)
         .build();
 
     public BulkPrintLetterAssembler(DocToolkit docToolkit) {
@@ -75,77 +64,29 @@ public class BulkPrintLetterAssembler {
     }
 
     /**
-     * One document of supporting evidence on its own, print-ready: a PDF as it is, anything else converted, padded to
-     * an even page count so whatever follows starts on a new sheet. A failure is the document's own, so the caller can
-     * leave it out of the letter and post the rest.
+     * The claimant's supporting evidence for a claim pack, as one print-ready PDF: PDFs as they are (rendered only
+     * when their fonts are not embedded, which the SDK does), anything else converted, each document padded to whole
+     * sheets.
      *
-     * @throws DocToolkitException when the document cannot be made print-ready; {@code isTransient()} says whether a
+     * @throws DocToolkitException when the evidence cannot be made print-ready; {@code isTransient()} says whether a
      *     retry may succeed
      */
-    public byte[] assembleEvidence(String letterTitle, LetterDocument document) {
-        DocSource source = DocSource.bytes(document.content(), nameOf(document, 0), document.contentType());
-        PdfPart.Builder part = PdfPart.builder(source);
-        // Xerox takes a PDF out of printing, and the whole letter with it, when a font is not embedded; such an
-        // upload is rendered, which fixes its text in place, rather than posted as it is.
-        if (isPdf(document.content()) && allFontsEmbedded(document.content())) {
-            part.unchanged();
+    public byte[] assembleEvidence(String letterTitle, List<LetterDocument> evidence) {
+        PdfRequest.Builder request = PdfRequest.builder(letterTitle + " evidence").print(printOptions);
+        for (int i = 0; i < evidence.size(); i++) {
+            LetterDocument document = evidence.get(i);
+            PdfPart.Builder part = PdfPart.builder(
+                DocSource.bytes(document.content(), nameOf(document, i), document.contentType()));
+            if (isPdf(document.content())) {
+                part.unchanged();
+            }
+            request.document(part.build());
         }
-        PdfRequest request = PdfRequest.builder(letterTitle + " evidence").document(part.build())
-            .print(printOptions).build();
-        try (PdfResult result = docToolkit.render(request)) {
+        try (PdfResult result = docToolkit.render(request.build())) {
             return Files.readAllBytes(result.file());
         } catch (IOException e) {
-            throw new BulkPrintMergeException("Failed to read print-ready evidence for " + letterTitle, e);
+            throw new BulkPrintMergeException("Failed to read the print-ready evidence for " + letterTitle, e);
         }
-    }
-
-    /**
-     * Whether every font the PDF's pages, forms and annotations use is embedded. A PDF that cannot be read is
-     * treated as having none, so it goes to the converter, which reports it as it would any other.
-     */
-    static boolean allFontsEmbedded(byte[] content) {
-        try (PDDocument pdf = Loader.loadPDF(content)) {
-            Set<COSBase> seen = new HashSet<>();
-            for (PDPage page : pdf.getPages()) {
-                if (!fontsEmbedded(page.getResources(), seen)) {
-                    return false;
-                }
-                for (var annotation : page.getAnnotations()) {
-                    var appearance = annotation.getNormalAppearanceStream();
-                    if (appearance != null && !fontsEmbedded(appearance.getResources(), seen)) {
-                        return false;
-                    }
-                }
-            }
-            return true;
-        } catch (IOException | RuntimeException e) {
-            return false;
-        }
-    }
-
-    private static boolean fontsEmbedded(PDResources resources,
-                                         Set<COSBase> seen) throws IOException {
-        if (resources == null || !seen.add(resources.getCOSObject())) {
-            return true;
-        }
-        for (COSName name : resources.getFontNames()) {
-            PDFont font = resources.getFont(name);
-            if (font != null && !(font instanceof PDType3Font)
-                && !font.isEmbedded()) {
-                return false;
-            }
-            if (font instanceof PDType3Font type3
-                && !fontsEmbedded(type3.getResources(), seen)) {
-                return false;
-            }
-        }
-        for (COSName name : resources.getXObjectNames()) {
-            if (resources.getXObject(name) instanceof PDFormXObject form
-                && !fontsEmbedded(form.getResources(), seen)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private static boolean isPdf(byte[] content) {

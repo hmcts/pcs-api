@@ -4,7 +4,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.OmittedDocumentRef;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDocumentRef;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -16,10 +15,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.AccessCodeActivityLogService;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 /**
  * Runs one recipient's send and records the outcome, shared by both pack senders. Sets the MDC context,
@@ -54,25 +51,13 @@ public class PackSendRecorder {
             SentLetter sent = sendAction.get();
             UUID letterId = sent.letterId();
             MDC.put(MDC_LETTER_ID, String.valueOf(letterId));
-            // Evidence left out of the letter was not posted, so it is not recorded as sent.
-            Set<UUID> omittedIds = sent.omittedEvidence().stream()
-                .map(omitted -> omitted.document().getId())
-                .collect(Collectors.toSet());
-            List<DocumentEntity> posted = documents.stream()
-                .filter(document -> !omittedIds.contains(document.getId()))
-                .toList();
             accessCodeActivityLogService.recordPackSent(pcsCase, recipient,
-                PackDetails.sent(letterType, packDocumentRefs(pcsCase, recipient, posted), letterId,
-                    omittedRefs(sent.omittedEvidence())), sent);
+                PackDetails.sent(letterType, packDocumentRefs(pcsCase, recipient, documents), letterId), sent);
             log.info("Pack sent - case: {}, party: {}, letterType: {}, letterId: {}, documents: {}",
                 pcsCase.getCaseReference(), recipient.getId(), letterType.getCode(), letterId,
-                documentSummary(posted));
-            posted.forEach(document -> logDocumentSent(pcsCase, recipient, document, letterType, letterId));
-            sent.omittedEvidence().forEach(omitted -> log.error(
-                "Evidence not posted - case: {}, party: {}, letterType: {}, letterId: {}, documentId: {}, "
-                    + "reason: {}: {}", pcsCase.getCaseReference(), recipient.getId(), letterType.getCode(), letterId,
-                omitted.document().getId(), omitted.reason(), omitted.detail()));
-        } catch (MissingPostalAddressException e) {
+                documentSummary(documents));
+            documents.forEach(document -> logDocumentSent(pcsCase, recipient, document, letterType, letterId));
+        } catch (MissingPostalAddressException | EvidenceNotPostableException e) {
             recordFailure(pcsCase, recipient, letterType, documents, e, true);
         } catch (Exception e) {
             recordFailure(pcsCase, recipient, letterType, documents, e, false);
@@ -101,13 +86,6 @@ public class PackSendRecorder {
                 pcsCase.getCaseReference(), recipient.getId(), letterType.getCode(),
                 documentSummary(documents), cause.getMessage());
         }
-    }
-
-    private static List<OmittedDocumentRef> omittedRefs(List<OmittedEvidence> omitted) {
-        return omitted.stream()
-            .map(item -> new OmittedDocumentRef(item.document().getId(), item.document().getType(),
-                item.reason().name(), item.detail()))
-            .toList();
     }
 
     private void logDocumentSent(PcsCaseEntity pcsCase, PartyEntity recipient, DocumentEntity document,
