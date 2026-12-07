@@ -1,7 +1,9 @@
 package uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim;
 
 import org.junit.jupiter.api.Test;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 
@@ -32,6 +34,32 @@ class CitizenClaimGroundsTest {
         assertThat(wales(MandatoryGroundWales.SERIOUS_ARREARS_FIXED_TERM_S187).hasWalesRentArrearsGround()).isTrue();
         assertThat(wales(MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199).hasWalesRentArrearsGround()).isFalse();
         assertThat(new CitizenClaimGrounds().hasWalesRentArrearsGround()).isFalse();
+    }
+
+    @Test
+    void shouldListTheRegulatedGroundsInPageOrderWithoutNulls() {
+        CitizenClaimGrounds grounds = CitizenClaimGrounds.builder()
+            .regulatedGrounds(new LinkedHashSet<>(Arrays.asList(PrivateLandlordRegulatedGround.REGULATED_GROUND_1, null,
+                                                                PrivateLandlordRegulatedGround.REGULATED_GROUND_13)))
+            .build();
+
+        assertThat(grounds.chosenRegulatedGrounds()).containsExactly(
+            PrivateLandlordRegulatedGround.REGULATED_GROUND_13, PrivateLandlordRegulatedGround.REGULATED_GROUND_1);
+        assertThat(new CitizenClaimGrounds().chosenRegulatedGrounds()).isEmpty();
+    }
+
+    @Test
+    void shouldClaimRegulatedRentArrearsOnlyWithGroundOneAndRentOwed() {
+        CitizenClaimGrounds grounds = CitizenClaimGrounds.builder()
+            .regulatedGrounds(Set.of(PrivateLandlordRegulatedGround.REGULATED_GROUND_1))
+            .hasRentArrearsGrounds(VerticalYesNo.YES)
+            .build();
+
+        assertThat(grounds.hasRegulatedRentArrearsGround()).isTrue();
+        assertThat(grounds.toBuilder().hasRentArrearsGrounds(VerticalYesNo.NO).build()
+                       .hasRegulatedRentArrearsGround()).isFalse();
+        assertThat(grounds.toBuilder().regulatedGrounds(Set.of(PrivateLandlordRegulatedGround.REGULATED_GROUND_2))
+                       .build().hasRegulatedRentArrearsGround()).isFalse();
     }
 
     private static CitizenClaimGrounds wales(DiscretionaryGroundWales ground) {

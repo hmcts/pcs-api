@@ -82,7 +82,21 @@ public class CitizenPossessionClaim implements HasDraftVersion {
             && tenancy.getTenancyType() == CitizenClaimTenancyType.EXCLUDED;
     }
 
+    /**
+     * Whether a claim on a regulated tenancy in England, which asks its own grounds and asks whether rent is owed
+     * only with Ground 1.
+     */
+    @JsonIgnore
+    public boolean isRegulatedTenancy() {
+        return !isWales()
+            && tenancy != null
+            && tenancy.getTenancyType() == CitizenClaimTenancyType.REGULATED;
+    }
+
     public boolean hasRentArrearsGround() {
+        if (isRegulatedTenancy()) {
+            return grounds != null && grounds.hasRegulatedRentArrearsGround();
+        }
         if (isExcludedTenancy()) {
             return grounds != null
                 && grounds.getHasExcludedGrounds() == VerticalYesNo.YES

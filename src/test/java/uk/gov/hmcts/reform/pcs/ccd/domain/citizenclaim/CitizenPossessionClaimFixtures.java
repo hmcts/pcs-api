@@ -6,6 +6,7 @@ import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
@@ -67,6 +68,34 @@ public final class CitizenPossessionClaimFixtures {
                 walesReason(MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199, "Break clause used")))
             .build());
         return claim;
+    }
+
+    /**
+     * The complete claim on a regulated tenancy in England: Ground 1 with rent owed, Ground 13 and Others, with a
+     * reason for each listed ground.
+     */
+    public static CitizenPossessionClaim completeRegulatedClaim() {
+        CitizenPossessionClaim claim = completeClaim();
+        claim.getTenancy().setTenancyType(CitizenClaimTenancyType.REGULATED);
+        claim.getTenancy().setOtherTenancyTypeDetails(null);
+        claim.setGrounds(CitizenClaimGrounds.builder()
+            .regulatedGrounds(Set.of(PrivateLandlordRegulatedGround.REGULATED_GROUND_1,
+                                     PrivateLandlordRegulatedGround.REGULATED_GROUND_13))
+            .hasRentArrearsGrounds(VerticalYesNo.YES)
+            .otherGrounds(Set.of(PrivateLandlordAssuredGround.OTHER))
+            .otherGroundsDetails("Another reason")
+            .regulatedGroundReasons(List.of(
+                regulatedReason(PrivateLandlordRegulatedGround.REGULATED_GROUND_1, "Rent unpaid since March"),
+                regulatedReason(PrivateLandlordRegulatedGround.REGULATED_GROUND_13, "Let as a holiday home")))
+            .build());
+        return claim;
+    }
+
+    public static ListValue<CitizenClaimRegulatedGroundReason> regulatedReason(PrivateLandlordRegulatedGround ground,
+                                                                               String reason) {
+        return ListValue.<CitizenClaimRegulatedGroundReason>builder()
+            .value(CitizenClaimRegulatedGroundReason.builder().ground(ground).reason(reason).build())
+            .build();
     }
 
     private static ListValue<Document> document(String filename) {

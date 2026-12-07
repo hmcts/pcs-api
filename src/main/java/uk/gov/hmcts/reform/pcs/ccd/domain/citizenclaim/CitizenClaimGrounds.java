@@ -10,6 +10,7 @@ import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 
@@ -65,6 +66,13 @@ public class CitizenClaimGrounds {
     private Set<MandatoryGroundWales> walesMandatoryGrounds;
 
     private List<ListValue<CitizenClaimWalesGroundReason>> walesGroundReasons;
+
+    // Asked instead of the assured grounds on a regulated tenancy; "Others" is kept in otherGrounds and the owed
+    // rent answer in hasRentArrearsGrounds, which is asked only with Ground 1
+    @CCD(typeOverride = MultiSelectList, typeParameterOverride = "PrivateLandlordRegulatedGround")
+    private Set<PrivateLandlordRegulatedGround> regulatedGrounds;
+
+    private List<ListValue<CitizenClaimRegulatedGroundReason>> regulatedGroundReasons;
 
     /**
      * The assured grounds chosen, rent arrears grounds and other grounds together.
@@ -127,6 +135,50 @@ public class CitizenClaimGrounds {
             .filter(reason -> StringUtils.isNotBlank(reason.getReason()))
             .forEach(reason -> reasons.put(reason.getGround(), reason.getReason()));
         return reasons;
+    }
+
+    /**
+     * The regulated tenancy grounds chosen, in the order the grounds page lists them.
+     */
+    public Set<PrivateLandlordRegulatedGround> chosenRegulatedGrounds() {
+        Set<PrivateLandlordRegulatedGround> chosen = new LinkedHashSet<>();
+        if (regulatedGrounds != null) {
+            regulatedGrounds.stream().filter(Objects::nonNull).sorted().forEach(chosen::add);
+        }
+        return chosen;
+    }
+
+    /**
+     * The reason given for each regulated tenancy ground; the last one wins if a ground is listed twice.
+     */
+    public Map<PrivateLandlordRegulatedGround, String> regulatedReasonsByGround() {
+        Map<PrivateLandlordRegulatedGround, String> reasons = new EnumMap<>(PrivateLandlordRegulatedGround.class);
+        if (regulatedGroundReasons == null) {
+            return reasons;
+        }
+        regulatedGroundReasons.stream()
+            .filter(Objects::nonNull)
+            .map(ListValue::getValue)
+            .filter(reason -> reason != null && reason.getGround() != null)
+            .filter(reason -> StringUtils.isNotBlank(reason.getReason()))
+            .forEach(reason -> reasons.put(reason.getGround(), reason.getReason()));
+        return reasons;
+    }
+
+    /**
+     * Whether a regulated tenancy claim is for rent arrears: Ground 1 is chosen and the claimant said they are owed
+     * rent.
+     */
+    public boolean hasRegulatedRentArrearsGround() {
+        return chosenRegulatedGrounds().contains(PrivateLandlordRegulatedGround.REGULATED_GROUND_1)
+            && hasRentArrearsGrounds == VerticalYesNo.YES;
+    }
+
+    /**
+     * Whether "Others" is chosen, which the Wales and regulated tenancy grounds keep in otherGrounds.
+     */
+    public boolean hasOtherGround() {
+        return otherGrounds != null && otherGrounds.contains(PrivateLandlordAssuredGround.OTHER);
     }
 
     /**

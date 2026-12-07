@@ -65,6 +65,8 @@ public class ClaimGroundSummary {
             case PRIVATE_LANDLORD_ASSURED_MANDATORY, PRIVATE_LANDLORD_ASSURED_DISCRETIONARY,
                 PRIVATE_LANDLORD_ASSURED_OTHER
                 -> PrivateLandlordAssuredGround.valueOf(code);
+            case PRIVATE_LANDLORD_REGULATED_MANDATORY, PRIVATE_LANDLORD_REGULATED_DISCRETIONARY
+                -> PrivateLandlordRegulatedGround.valueOf(code);
         };
     }
 

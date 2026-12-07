@@ -23,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFixtures;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 
@@ -417,6 +418,59 @@ class CitizenPossessionClaimValidatorTest {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
         claim.getTenancy().setOccupationContractType(null);
         return claim;
+    }
+
+    @Test
+    void shouldAcceptACompleteClaimOnARegulatedTenancy() {
+        assertThat(validate(CitizenPossessionClaimFixtures.completeRegulatedClaim())).isEmpty();
+    }
+
+    @Test
+    void shouldNeedARegulatedGroundOrOthersOnARegulatedTenancy() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeRegulatedClaim();
+        claim.getGrounds().setRegulatedGrounds(null);
+        claim.getGrounds().setOtherGrounds(null);
+
+        assertThat(validate(claim)).containsExactly("REQUIRED:grounds");
+
+        claim.getGrounds().setOtherGrounds(Set.of(PrivateLandlordAssuredGround.OTHER));
+        assertThat(validate(claim)).isEmpty();
+    }
+
+    @Test
+    void shouldNeedAReasonForEachRegulatedGroundAndDetailsOfOthers() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeRegulatedClaim();
+        claim.getGrounds().setRegulatedGroundReasons(null);
+        claim.getGrounds().setOtherGroundsDetails(null);
+
+        assertThat(validate(claim)).containsExactly(
+            "REQUIRED:grounds.otherGroundsDetails",
+            "REQUIRED:grounds.regulatedGroundReasons.REGULATED_GROUND_13",
+            "REQUIRED:grounds.regulatedGroundReasons.REGULATED_GROUND_1"
+        );
+    }
+
+    @Test
+    void shouldAskWhetherRentIsOwedOnlyWithRegulatedGroundOne() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeRegulatedClaim();
+        claim.getGrounds().setHasRentArrearsGrounds(null);
+
+        assertThat(validate(claim)).containsExactly("REQUIRED:grounds.hasRentArrearsGrounds");
+
+        claim.getGrounds().setRegulatedGrounds(Set.of(PrivateLandlordRegulatedGround.REGULATED_GROUND_13));
+        assertThat(validate(claim)).isEmpty();
+    }
+
+    @Test
+    void shouldNeedTheRentArrearsOnlyWhenRentIsOwedOnARegulatedTenancy() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeRegulatedClaim();
+        claim.getRentArrears().setCurrentArrears(null);
+        claim.getRentArrears().setRentAmount(null);
+
+        assertThat(validate(claim)).contains("REQUIRED:rentArrears.currentArrears", "REQUIRED:rentArrears.rentAmount");
+
+        claim.getGrounds().setHasRentArrearsGrounds(VerticalYesNo.NO);
+        assertThat(validate(claim)).isEmpty();
     }
 
     @Test

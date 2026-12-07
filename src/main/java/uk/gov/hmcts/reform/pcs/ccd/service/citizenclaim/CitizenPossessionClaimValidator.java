@@ -29,6 +29,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 
 import java.time.LocalDate;
@@ -270,6 +271,10 @@ public class CitizenPossessionClaimValidator {
             validateExcludedGrounds(claim, errors);
             return;
         }
+        if (claim.isRegulatedTenancy()) {
+            validateRegulatedGrounds(claim, errors);
+            return;
+        }
         Set<PrivateLandlordAssuredGround> allGrounds = grounds == null ? Set.of() : grounds.allGrounds();
         if (grounds == null || allGrounds.isEmpty()) {
             errors.add(required("grounds"));
@@ -334,6 +339,41 @@ public class CitizenPossessionClaimValidator {
             }
         }
         requireText(errors, "grounds.excludedReason", grounds.getExcludedReason(), REASON_MAX);
+    }
+
+    private static void validateRegulatedGrounds(CitizenPossessionClaim claim, List<String> errors) {
+        CitizenClaimGrounds grounds = claim.getGrounds();
+        if (grounds == null) {
+            errors.add(required("grounds"));
+            return;
+        }
+        if (grounds.getRegulatedGrounds() != null && grounds.getRegulatedGrounds().stream().anyMatch(Objects::isNull)) {
+            errors.add(required("grounds.regulatedGrounds"));
+        }
+        Set<PrivateLandlordRegulatedGround> chosen = grounds.chosenRegulatedGrounds();
+        boolean other = grounds.hasOtherGround();
+        if (chosen.isEmpty() && !other) {
+            errors.add(required("grounds"));
+            return;
+        }
+
+        if (chosen.contains(PrivateLandlordRegulatedGround.REGULATED_GROUND_1)
+            && grounds.getHasRentArrearsGrounds() == null) {
+            errors.add(required("grounds.hasRentArrearsGrounds"));
+        }
+        if (grounds.hasRegulatedRentArrearsGround()) {
+            CitizenClaimRentArrears rentArrears = claim.getRentArrears();
+            if (rentArrears == null || rentArrears.getCurrentArrears() == null) {
+                errors.add(required("rentArrears.currentArrears"));
+            }
+        }
+        if (other) {
+            requireText(errors, "grounds.otherGroundsDetails", grounds.getOtherGroundsDetails(), REASON_MAX);
+        }
+
+        Map<PrivateLandlordRegulatedGround, String> reasons = grounds.regulatedReasonsByGround();
+        chosen.forEach(ground -> requireText(errors, "grounds.regulatedGroundReasons." + ground.name(),
+                                             reasons.get(ground), REASON_MAX));
     }
 
     private static void validateWalesGrounds(CitizenPossessionClaim claim, List<String> errors) {

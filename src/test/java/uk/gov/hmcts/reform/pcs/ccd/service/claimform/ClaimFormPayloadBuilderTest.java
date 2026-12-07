@@ -501,6 +501,39 @@ class ClaimFormPayloadBuilderTest {
         }
 
         @Test
+        void citizenRegulatedTenancyGrounds_listedByLabelWithReasonsAndRentArrears() {
+            PcsCaseEntity pcsCase = minimalCase(LegislativeCountry.ENGLAND);
+            ClaimEntity claim = pcsCase.getClaims().getFirst();
+            claim.setClaimantType(ClaimantType.PRIVATE_LANDLORD);
+            claim.getClaimGrounds().add(ClaimGroundEntity.builder()
+                .category(ClaimGroundCategory.PRIVATE_LANDLORD_REGULATED_MANDATORY)
+                .code("REGULATED_GROUND_13")
+                .reason("Let as a holiday home")
+                .isRentArrears(false)
+                .claim(claim)
+                .build());
+            claim.getClaimGrounds().add(ClaimGroundEntity.builder()
+                .category(ClaimGroundCategory.PRIVATE_LANDLORD_REGULATED_DISCRETIONARY)
+                .code("REGULATED_GROUND_1")
+                .reason("Rent unpaid since March")
+                .isRentArrears(true)
+                .claim(claim)
+                .build());
+
+            ClaimFormPayload payload = builder.build(pcsCase);
+
+            assertThat(payload.getGrounds()).extracting(ClaimFormGround::getNameAndNumber)
+                .containsExactlyInAnyOrder("Holiday let (Ground 13)",
+                                           "Rent arrears or breach of the tenancy (Ground 1)");
+            assertThat(payload.getGroundsWithReasons())
+                .extracting(ClaimFormGround::getNameAndNumber, ClaimFormGround::getReasonFreeText)
+                .containsExactlyInAnyOrder(
+                    tuple("Holiday let (Ground 13)", "Let as a holiday home"),
+                    tuple("Rent arrears or breach of the tenancy (Ground 1)", "Rent unpaid since March"));
+            assertThat(payload.isHasRentArrearsGround()).isTrue();
+        }
+
+        @Test
         void walesStandardEstateManagement_prefixedChildrenNoStandaloneParent() {
             // Estate management (s.160) is a parent checkbox: GFP shows prefixed children, not a bare
             // "Estate management grounds (section 160)" parent row.

@@ -435,6 +435,51 @@ class CitizenPossessionClaimSubmitServiceTest {
     }
 
     @Test
+    void shouldFileTheRegulatedTenancyGroundsWithGroundOneForRentArrearsWhenRentIsOwed() {
+        submit(CitizenPossessionClaimFixtures.completeRegulatedClaim());
+
+        verify(claimRepository).save(claimCaptor.capture());
+        ClaimEntity claim = claimCaptor.getValue();
+        assertThat(claim.getDueToRentArrears()).isEqualTo(YesOrNo.YES);
+        assertThat(claim.getClaimGrounds())
+            .extracting(ClaimGroundEntity::getCode, ClaimGroundEntity::getCategory, ClaimGroundEntity::getReason,
+                        ClaimGroundEntity::getIsRentArrears)
+            .containsExactlyInAnyOrder(
+                tuple("REGULATED_GROUND_13", ClaimGroundCategory.PRIVATE_LANDLORD_REGULATED_MANDATORY,
+                      "Let as a holiday home", false),
+                tuple("REGULATED_GROUND_1", ClaimGroundCategory.PRIVATE_LANDLORD_REGULATED_DISCRETIONARY,
+                      "Rent unpaid since March", true),
+                tuple("OTHER", ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_OTHER, null, false));
+        assertThat(claim.getClaimGrounds())
+            .filteredOn(ground -> ground.getCode().equals("OTHER"))
+            .singleElement()
+            .extracting(ClaimGroundEntity::getDescription)
+            .isEqualTo("Another reason");
+        TenancyLicenceEntity tenancy = pcsCaseEntity.getTenancyLicence();
+        assertThat(tenancy.getType()).isEqualTo(CombinedLicenceType.OTHER);
+        assertThat(tenancy.getOtherTypeDetails()).isEqualTo("Regulated tenancy");
+        assertThat(tenancy.getRentAmount()).isEqualByComparingTo("1250.00");
+    }
+
+    @Test
+    void shouldFileRegulatedGroundOneWithoutRentArrearsWhenNoRentIsOwed() {
+        CitizenPossessionClaim regulated = CitizenPossessionClaimFixtures.completeRegulatedClaim();
+        regulated.getGrounds().setHasRentArrearsGrounds(VerticalYesNo.NO);
+
+        submit(regulated);
+
+        verify(claimRepository).save(claimCaptor.capture());
+        ClaimEntity claim = claimCaptor.getValue();
+        assertThat(claim.getDueToRentArrears()).isEqualTo(YesOrNo.NO);
+        assertThat(claim.getClaimGrounds())
+            .filteredOn(ground -> ground.getCode().equals("REGULATED_GROUND_1"))
+            .singleElement()
+            .extracting(ClaimGroundEntity::getIsRentArrears)
+            .isEqualTo(false);
+        assertThat(pcsCaseEntity.getTenancyLicence().getRentAmount()).isNull();
+    }
+
+    @Test
     void shouldMapTheRequiredDocumentsOfAPropertyInWalesAsTheLegalRepClaimDoes() {
         pcsCaseEntity.setLegislativeCountry(LegislativeCountry.WALES);
 

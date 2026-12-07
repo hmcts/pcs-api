@@ -21,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 
 import java.util.ArrayList;
@@ -54,7 +55,7 @@ public class CitizenPossessionClaimApplicableAnswers {
         reduceAdditionalClaimants(applicable);
         reduceDefendants(applicable);
         reduceTenancy(applicable.getTenancy(), applicable.isWales());
-        reduceGrounds(applicable.getGrounds(), applicable.isWales(), applicable.isExcludedTenancy());
+        reduceGrounds(applicable);
         if (!applicable.hasRentArrearsGround()) {
             applicable.setRentArrears(null);
         }
@@ -173,11 +174,16 @@ public class CitizenPossessionClaimApplicableAnswers {
         }
     }
 
-    private static void reduceGrounds(CitizenClaimGrounds grounds, boolean wales, boolean excludedTenancy) {
+    private static void reduceGrounds(CitizenPossessionClaim claim) {
+        CitizenClaimGrounds grounds = claim.getGrounds();
         if (grounds == null) {
             return;
         }
-        if (wales) {
+        if (!claim.isRegulatedTenancy()) {
+            grounds.setRegulatedGrounds(null);
+            grounds.setRegulatedGroundReasons(null);
+        }
+        if (claim.isWales()) {
             clearExcludedGrounds(grounds);
             reduceWalesGrounds(grounds);
             return;
@@ -185,7 +191,12 @@ public class CitizenPossessionClaimApplicableAnswers {
         grounds.setWalesDiscretionaryGrounds(null);
         grounds.setWalesMandatoryGrounds(null);
         grounds.setWalesGroundReasons(null);
-        if (excludedTenancy) {
+        if (claim.isRegulatedTenancy()) {
+            clearExcludedGrounds(grounds);
+            reduceRegulatedGrounds(grounds);
+            return;
+        }
+        if (claim.isExcludedTenancy()) {
             reduceExcludedGrounds(grounds);
             return;
         }
@@ -222,6 +233,29 @@ public class CitizenPossessionClaimApplicableAnswers {
         if (grounds.getExcludedGrounds() == null
             || !grounds.getExcludedGrounds().contains(IntroductoryDemotedOrOtherGrounds.OTHER)) {
             grounds.setExcludedOtherGroundDetails(null);
+        }
+    }
+
+    private static void reduceRegulatedGrounds(CitizenClaimGrounds grounds) {
+        grounds.setRentArrearsGrounds(null);
+        grounds.setHasOtherGrounds(null);
+        grounds.setGroundReasons(null);
+        boolean hasOther = grounds.hasOtherGround();
+        grounds.setOtherGrounds(hasOther ? EnumSet.of(PrivateLandlordAssuredGround.OTHER) : null);
+        if (!hasOther) {
+            grounds.setOtherGroundsDetails(null);
+        }
+        Set<PrivateLandlordRegulatedGround> chosen = grounds.chosenRegulatedGrounds();
+        grounds.setRegulatedGrounds(chosen.isEmpty() ? null : EnumSet.copyOf(chosen));
+        // Whether rent is owed is asked only with Ground 1
+        if (!chosen.contains(PrivateLandlordRegulatedGround.REGULATED_GROUND_1)) {
+            grounds.setHasRentArrearsGrounds(null);
+        }
+        if (grounds.getRegulatedGroundReasons() != null) {
+            grounds.setRegulatedGroundReasons(grounds.getRegulatedGroundReasons().stream()
+                                                  .filter(item -> item != null && item.getValue() != null)
+                                                  .filter(item -> chosen.contains(item.getValue().getGround()))
+                                                  .toList());
         }
     }
 

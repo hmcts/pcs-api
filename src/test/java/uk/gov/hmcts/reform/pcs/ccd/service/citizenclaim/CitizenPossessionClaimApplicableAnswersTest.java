@@ -24,6 +24,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFixtures;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFixtures.regulatedReason;
 
 class CitizenPossessionClaimApplicableAnswersTest {
 
@@ -169,6 +171,78 @@ class CitizenPossessionClaimApplicableAnswersTest {
         assertThat(applicable.getGrounds().getWalesMandatoryGrounds()).isNull();
         assertThat(applicable.getTenancy().getHasEnergyPerformanceCertificate()).isNull();
         assertThat(applicable.getTenancy().getNoEnergyPerformanceCertificateReason()).isNull();
+    }
+
+    @Test
+    void shouldKeepEverythingInTheSelfConsistentRegulatedFixture() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeRegulatedClaim();
+
+        CitizenPossessionClaim applicable = underTest.of(claim);
+
+        assertThat(applicable.getGrounds()).isEqualTo(claim.getGrounds());
+        assertThat(applicable.getRentArrears()).isEqualTo(claim.getRentArrears());
+        assertThat(applicable.hasRentArrearsGround()).isTrue();
+    }
+
+    @Test
+    void shouldKeepOnlyTheRegulatedGroundsForARegulatedTenancy() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeRegulatedClaim();
+        claim.getGrounds().setRentArrearsGrounds(Set.of(PrivateLandlordAssuredGround.GROUND_8));
+        claim.getGrounds().setHasOtherGrounds(VerticalYesNo.YES);
+        claim.getGrounds().setOtherGrounds(Set.of(PrivateLandlordAssuredGround.GROUND_6,
+                                                  PrivateLandlordAssuredGround.OTHER));
+        claim.getGrounds().setGroundReasons(List.of(reason(PrivateLandlordAssuredGround.GROUND_6, "Stale")));
+        claim.getGrounds().setRegulatedGroundReasons(List.of(
+            regulatedReason(PrivateLandlordRegulatedGround.REGULATED_GROUND_13, "Kept"),
+            regulatedReason(PrivateLandlordRegulatedGround.REGULATED_GROUND_9, "Stale")));
+
+        CitizenClaimGrounds grounds = underTest.of(claim).getGrounds();
+
+        assertThat(grounds.getRentArrearsGrounds()).isNull();
+        assertThat(grounds.getHasOtherGrounds()).isNull();
+        assertThat(grounds.getGroundReasons()).isNull();
+        assertThat(grounds.getOtherGrounds()).containsExactly(PrivateLandlordAssuredGround.OTHER);
+        assertThat(grounds.getRegulatedGrounds()).containsExactly(PrivateLandlordRegulatedGround.REGULATED_GROUND_13,
+                                                                  PrivateLandlordRegulatedGround.REGULATED_GROUND_1);
+        assertThat(grounds.getRegulatedGroundReasons()).extracting(item -> item.getValue().getGround())
+            .containsExactly(PrivateLandlordRegulatedGround.REGULATED_GROUND_13);
+    }
+
+    @Test
+    void shouldDropTheOwedRentAnswerAndTheArrearsWithoutRegulatedGroundOne() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeRegulatedClaim();
+        claim.getGrounds().setRegulatedGrounds(Set.of(PrivateLandlordRegulatedGround.REGULATED_GROUND_13));
+
+        CitizenPossessionClaim applicable = underTest.of(claim);
+
+        assertThat(applicable.getGrounds().getHasRentArrearsGrounds()).isNull();
+        assertThat(applicable.hasRentArrearsGround()).isFalse();
+        assertThat(applicable.getRentArrears()).isNull();
+    }
+
+    @Test
+    void shouldDropTheArrearsWhenRegulatedGroundOneIsNotForRentOwed() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeRegulatedClaim();
+        claim.getGrounds().setHasRentArrearsGrounds(VerticalYesNo.NO);
+
+        CitizenPossessionClaim applicable = underTest.of(claim);
+
+        assertThat(applicable.getGrounds().getHasRentArrearsGrounds()).isEqualTo(VerticalYesNo.NO);
+        assertThat(applicable.getRentArrears()).isNull();
+    }
+
+    @Test
+    void shouldDropTheRegulatedGroundsForOtherTenancyTypes() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getGrounds().setRegulatedGrounds(Set.of(PrivateLandlordRegulatedGround.REGULATED_GROUND_13));
+        claim.getGrounds().setRegulatedGroundReasons(List.of(
+            regulatedReason(PrivateLandlordRegulatedGround.REGULATED_GROUND_13, "Stale")));
+
+        CitizenClaimGrounds grounds = underTest.of(claim).getGrounds();
+
+        assertThat(grounds.getRegulatedGrounds()).isNull();
+        assertThat(grounds.getRegulatedGroundReasons()).isNull();
+        assertThat(grounds.getRentArrearsGrounds()).isNotEmpty();
     }
 
     @Test

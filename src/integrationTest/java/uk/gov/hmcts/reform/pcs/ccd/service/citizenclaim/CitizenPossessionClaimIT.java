@@ -42,6 +42,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalCla
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRegulatedGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
@@ -51,6 +52,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
@@ -66,6 +68,9 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimFormPayloadBuilder;
+import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormGround;
+import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterType;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PackRecipientResolver;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.ResolvedRecipient;
@@ -128,6 +133,10 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     private CitizenPossessionClaimSubmitService submitService;
     @Autowired
     private CitizenPossessionClaimApplicableAnswers applicableAnswers;
+    @Autowired
+    private CitizenPossessionClaimValidator validator;
+    @Autowired
+    private ClaimFormPayloadBuilder claimFormPayloadBuilder;
     @Autowired
     private PcsCaseRepository pcsCaseRepository;
     @Autowired
@@ -747,6 +756,73 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
                 tuple("LANDLORD_BREAK_CLAUSE_S199", "Break clause used", false),
                 tuple("OTHER", null, false));
         assertThat(claim.getRentArrears()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("A claim on a regulated tenancy saves its own grounds, files them and prints them on the claim form")
+    void shouldSaveAndSubmitARegulatedTenancyClaimWithItsOwnGrounds() throws Exception {
+        long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
+        caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
+            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND);
+        PcsCaseEntity createdCase = pcsCaseService.loadCase(caseReference);
+
+        CitizenPossessionClaim answers = completeClaim();
+        answers.setDraftVersion(caseService.loadOrInitialiseDraft(createdCase).getDraftVersion());
+        answers.getTenancy().setTenancyType(CitizenClaimTenancyType.REGULATED);
+        CitizenClaimGrounds grounds = CitizenClaimGrounds.builder()
+            .regulatedGrounds(Set.of(PrivateLandlordRegulatedGround.REGULATED_GROUND_1,
+                                     PrivateLandlordRegulatedGround.REGULATED_GROUND_13))
+            .hasRentArrearsGrounds(VerticalYesNo.YES)
+            .otherGrounds(Set.of(PrivateLandlordAssuredGround.OTHER))
+            .otherGroundsDetails("Another reason")
+            .regulatedGroundReasons(List.of(
+                regulatedReason(PrivateLandlordRegulatedGround.REGULATED_GROUND_13, "Let as a holiday home"),
+                regulatedReason(PrivateLandlordRegulatedGround.REGULATED_GROUND_1, "Rent unpaid since March")))
+            .build();
+        answers.setGrounds(grounds);
+        caseService.saveDraft(caseReference, answers);
+
+        CitizenPossessionClaim draft = caseService.loadDraft(caseReference).orElseThrow();
+        assertThat(draft.getGrounds().getRegulatedGrounds()).isEqualTo(grounds.getRegulatedGrounds());
+        assertThat(draft.getGrounds().getRegulatedGroundReasons()).extracting(ListValue::getValue)
+            .containsExactlyElementsOf(grounds.getRegulatedGroundReasons().stream().map(ListValue::getValue).toList());
+        assertThat(draft.getGrounds().getHasRentArrearsGrounds()).isEqualTo(VerticalYesNo.YES);
+        CitizenPossessionClaim applicable = applicableAnswers.of(draft);
+        assertThat(validator.validateForSubmit(applicable)).isEmpty();
+
+        submitService.submit(createdCase, draft, applicable);
+        entityManager.flush();
+        entityManager.clear();
+
+        PcsCaseEntity pcsCase = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow();
+        assertThat(pcsCase.getTenancyLicence().getType()).isEqualTo(CombinedLicenceType.OTHER);
+        assertThat(pcsCase.getTenancyLicence().getOtherTypeDetails()).isEqualTo("Regulated tenancy");
+        ClaimEntity claim = pcsCase.getClaims().getFirst();
+        assertThat(claim.getClaimGrounds())
+            .extracting(ClaimGroundEntity::getCategory, ClaimGroundEntity::getCode, ClaimGroundEntity::getReason,
+                        ClaimGroundEntity::getIsRentArrears)
+            .containsExactlyInAnyOrder(
+                tuple(ClaimGroundCategory.PRIVATE_LANDLORD_REGULATED_MANDATORY, "REGULATED_GROUND_13",
+                      "Let as a holiday home", false),
+                tuple(ClaimGroundCategory.PRIVATE_LANDLORD_REGULATED_DISCRETIONARY, "REGULATED_GROUND_1",
+                      "Rent unpaid since March", true),
+                tuple(ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_OTHER, "OTHER", null, false));
+        assertThat(claim.getRentArrears().getTotalRentArrears()).isEqualByComparingTo("5000.00");
+
+        ClaimFormPayload payload = claimFormPayloadBuilder.build(pcsCase);
+        assertThat(payload.getGrounds()).extracting(ClaimFormGround::getNameAndNumber)
+            .contains("Holiday let (Ground 13)", "Rent arrears or breach of the tenancy (Ground 1)");
+        assertThat(payload.getGroundsWithReasons()).extracting(ClaimFormGround::getReasonFreeText)
+            .containsExactlyInAnyOrder("Let as a holiday home", "Rent unpaid since March");
+        assertThat(payload.isHasRentArrearsGround()).isTrue();
+        assertThat(payload.getOtherGroundsDescription()).isEqualTo("Another reason");
+    }
+
+    private static ListValue<CitizenClaimRegulatedGroundReason> regulatedReason(PrivateLandlordRegulatedGround ground,
+                                                                                String reason) {
+        return ListValue.<CitizenClaimRegulatedGroundReason>builder()
+            .value(CitizenClaimRegulatedGroundReason.builder().ground(ground).reason(reason).build())
+            .build();
     }
 
     private static ListValue<Document> requiredDocument(String filename) {

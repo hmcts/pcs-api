@@ -43,6 +43,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
@@ -288,10 +289,34 @@ public class CitizenPossessionClaimSubmitService {
         if (wales) {
             return buildWalesClaimGrounds(grounds);
         }
+        if (claim.isRegulatedTenancy()) {
+            return buildRegulatedClaimGrounds(grounds);
+        }
         if (claim.isExcludedTenancy()) {
             return buildExcludedClaimGrounds(grounds);
         }
         return buildAssuredClaimGrounds(grounds);
+    }
+
+    /**
+     * The grounds for a regulated tenancy. Ground 1 is for rent arrears only when the claimant said they are owed rent,
+     * as the claim form shows its rent arrears details only then.
+     */
+    private static List<ClaimGroundEntity> buildRegulatedClaimGrounds(CitizenClaimGrounds grounds) {
+        Map<PrivateLandlordRegulatedGround, String> reasons = grounds.regulatedReasonsByGround();
+        boolean owedRent = grounds.hasRegulatedRentArrearsGround();
+        List<ClaimGroundEntity> entities = new ArrayList<>();
+        grounds.chosenRegulatedGrounds().forEach(ground -> entities.add(
+            ClaimGroundEntity.builder()
+                .category(ground.getCategory())
+                .code(ground.name())
+                .reason(reasons.get(ground))
+                .isRentArrears(owedRent && ground == PrivateLandlordRegulatedGround.REGULATED_GROUND_1)
+                .build()));
+        if (grounds.hasOtherGround()) {
+            entities.add(otherClaimGround(grounds));
+        }
+        return entities;
     }
 
     private static List<ClaimGroundEntity> buildWalesClaimGrounds(CitizenClaimGrounds grounds) {
@@ -329,16 +354,22 @@ public class CitizenPossessionClaimSubmitService {
                 .isRentArrears(CitizenClaimGrounds.isWalesRentArrearsGround(ground.name()))
                 .build()));
 
-        if (grounds.getOtherGrounds() != null
-            && grounds.getOtherGrounds().contains(PrivateLandlordAssuredGround.OTHER)) {
-            entities.add(ClaimGroundEntity.builder()
-                             .category(PrivateLandlordAssuredGround.OTHER.getCategory())
-                             .code(PrivateLandlordAssuredGround.OTHER.name())
-                             .description(blankToNull(grounds.getOtherGroundsDetails()))
-                             .isRentArrears(false)
-                             .build());
+        if (grounds.hasOtherGround()) {
+            entities.add(otherClaimGround(grounds));
         }
         return entities;
+    }
+
+    /**
+     * The "Others" ground of a Wales or regulated tenancy claim, which keeps it apart from its own grounds.
+     */
+    private static ClaimGroundEntity otherClaimGround(CitizenClaimGrounds grounds) {
+        return ClaimGroundEntity.builder()
+            .category(PrivateLandlordAssuredGround.OTHER.getCategory())
+            .code(PrivateLandlordAssuredGround.OTHER.name())
+            .description(blankToNull(grounds.getOtherGroundsDetails()))
+            .isRentArrears(false)
+            .build();
     }
 
     private static List<ClaimGroundEntity> buildAssuredClaimGrounds(CitizenClaimGrounds grounds) {
