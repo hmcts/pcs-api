@@ -2,9 +2,15 @@ package uk.gov.hmcts.reform.pcs.notify.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -33,6 +39,8 @@ import uk.gov.hmcts.reform.pcs.notify.template.personalisation.HearingNoticePers
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.NoticeOfChangeCompletedPersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.NoticeOfChangeNoLongerRepresentingPersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.ClaimBasePersonalisation;
+import uk.gov.hmcts.reform.pcs.notify.template.personalisation.CitizenClaimSavedForLaterPersonalisation;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -40,6 +48,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.ArrayList;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Slf4j
 @Service
@@ -101,6 +112,67 @@ public class NotificationPersonalisationFactory {
             .claimantName(claimantNameUpper)
             .primaryDefendantName(primaryDefendantName)
             .nextStepUrl(release14Enabled() ? nextStepUrl : "")
+            .build();
+    }
+
+    /**
+     * The personalisation for the email telling a citizen claimant their draft claim is saved. They are addressed by
+     * the claimant name they gave, or by their account's name until they give one. The case is named after them and
+     * the defendants they have added, as a legal representative's draft is, so with none yet it is against persons
+     * unknown.
+     */
+    public CitizenClaimSavedForLaterPersonalisation forCitizenClaimSavedForLater(long caseReference,
+                                                                               CitizenPossessionClaim claim,
+                                                                               UserInfo user) {
+        String claimantName = Optional.ofNullable(citizenClaimantName(claim.getClaimant()))
+            .orElseGet(() -> accountName(user));
+        List<Party> defendants = Optional.ofNullable(claim.getDefendants()).orElse(List.of()).stream()
+            .map(ListValue::getValue)
+            .filter(Objects::nonNull)
+            .map(NotificationPersonalisationFactory::toCitizenDraftParty)
+            .toList();
+
+        return CitizenClaimSavedForLaterPersonalisation.builder()
+            .toLineClaimantName(claimantName)
+            .caseNumber(formatCaseReference(Long.toString(caseReference)))
+            .caseName(caseNameFormatter.formatCaseName(
+                List.of(Party.builder().orgName(claimantName).build()), defendants))
+            .build();
+    }
+
+    private static String citizenClaimantName(CitizenClaimClaimant claimant) {
+        if (claimant == null) {
+            return null;
+        }
+        String name = claimant.getIndividualOrOrganisation() == CitizenClaimantKind.ORGANISATION
+            ? StringUtils.trimToEmpty(claimant.getOrganisationName())
+            : joinNames(claimant.getFirstName(), claimant.getLastName());
+        return name.isEmpty() ? null : name;
+    }
+
+    private static String accountName(UserInfo user) {
+        if (user == null) {
+            return "";
+        }
+        String name = joinNames(user.getGivenName(), user.getFamilyName());
+        return name.isEmpty() ? StringUtils.trimToEmpty(user.getName()) : name;
+    }
+
+    private static String joinNames(String firstName, String lastName) {
+        return Stream.of(firstName, lastName)
+            .map(StringUtils::trimToNull)
+            .filter(Objects::nonNull)
+            .collect(Collectors.joining(" "));
+    }
+
+    private static Party toCitizenDraftParty(CitizenClaimDefendant defendant) {
+        boolean named = defendant.getNameKnown() == VerticalYesNo.YES
+            && StringUtils.isNotBlank(defendant.getFirstName())
+            && StringUtils.isNotBlank(defendant.getLastName());
+        return Party.builder()
+            .firstName(defendant.getFirstName())
+            .lastName(defendant.getLastName())
+            .nameKnown(named ? VerticalYesNo.YES : VerticalYesNo.NO)
             .build();
     }
 

@@ -1,5 +1,9 @@
 package uk.gov.hmcts.reform.pcs.ccd.event;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.kagkarlsson.scheduler.ScheduledExecution;
+import com.github.kagkarlsson.scheduler.SchedulerClient;
+import com.github.kagkarlsson.scheduler.serializer.JacksonSerializer;
 import com.google.common.collect.ImmutableSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -33,6 +37,8 @@ import uk.gov.hmcts.reform.pcs.ccd.page.citizenmakepossessionclaim.CitizenMakePo
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
+import uk.gov.hmcts.reform.pcs.notify.model.SendEmailTaskData;
+import uk.gov.hmcts.reform.pcs.notify.service.NotificationPersonalisationFactory;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
@@ -73,11 +79,17 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private SchedulerClient schedulerClient;
+    @Autowired
+    private ObjectMapper objectMapper;
+
     private Actor landlord;
     private long caseReference;
 
     @BeforeEach
     void setUp() {
+        jdbcTemplate.update("DELETE FROM scheduled_tasks WHERE task_name = 'send-email-task'");
         landlord = events.registerActor("Lee", "Landlord", "citizen");
         doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM);
         caseReference = createdClaim();
@@ -196,6 +208,72 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
 
         assertThat(startedClaim().getClaimant().getMultipleClaimants()).isEqualTo(VerticalYesNo.NO);
         assertThat(storedDraftJson()).contains("\"multipleClaimants\":\"NO\"");
+    }
+
+    @Test
+    @DisplayName("emails the claimant once when they save for later, but not when they save and continue")
+    void emailsTheClaimantOnSaveForLaterOnly() {
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.RELEASE_1_DOT_4);
+        CitizenPossessionClaim continued = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        continued.getClaimant().setLastName("Wright");
+        continued.setDefendants(List.of(namedDefendant("1", "John")));
+
+        AboutToStartOrSubmitResponse<PCSCase, State> savedAndContinued = saveDraftAs(account(), continued);
+        assertThat(savedAndContinued.getErrors()).isNullOrEmpty();
+        assertThat(emails()).isEmpty();
+
+        CitizenPossessionClaim savedForLater = claimFrom(
+            savedAndContinued.getData().getCitizenPossessionClaim().getDraftVersion(), "Billy");
+        savedForLater.getClaimant().setLastName("Wright");
+        savedForLater.setDefendants(List.of(namedDefendant("1", "John")));
+        savedForLater.setSaveForLater(VerticalYesNo.YES);
+
+        AboutToStartOrSubmitResponse<PCSCase, State> saved = saveDraftAs(account(), savedForLater);
+
+        assertThat(saved.getErrors()).isNullOrEmpty();
+        assertThat(saved.getData().getCitizenPossessionClaim().getSaveForLater()).isNull();
+        assertThat(storedDraftJson()).doesNotContain("saveForLater");
+        assertThat(emails()).singleElement().satisfies(email -> {
+            assertThat(email.getTemplateId()).isEqualTo("477919e2-30c3-41fb-9b05-e6f11a43e407");
+            assertThat(email.getEmailAddress()).isEqualTo("lee.landlord@example.com");
+            assertThat(email.getPersonalisation()).containsOnly(
+                Map.entry("toLineClaimantName", "Billy Wright"),
+                Map.entry("caseNumber", NotificationPersonalisationFactory.formatCaseReference(
+                    Long.toString(caseReference))),
+                Map.entry("caseName", "Billy Wright vs John Smith"));
+        });
+    }
+
+    @Test
+    @DisplayName("saves for later before any claimant details, emailing the account by its name")
+    void emailsTheAccountBeforeTheClaimantDetails() {
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.RELEASE_1_DOT_4);
+        CitizenPossessionClaim savedForLater = CitizenPossessionClaim.builder()
+            .draftVersion(startedClaim().getDraftVersion())
+            .saveForLater(VerticalYesNo.YES)
+            .build();
+
+        assertThat(saveDraftAs(account(), savedForLater).getErrors()).isNullOrEmpty();
+
+        assertThat(emails()).singleElement().satisfies(email -> {
+            assertThat(email.getEmailAddress()).isEqualTo("lee.landlord@example.com");
+            assertThat(email.getPersonalisation())
+                .containsEntry("toLineClaimantName", "Lee Landlord")
+                .containsEntry("caseName", "Lee Landlord vs Persons unknown");
+        });
+    }
+
+    @Test
+    @DisplayName("saves for later without an email while the template has no id for the current release")
+    void savesForLaterWithoutAnEmailBeforeRelease14() {
+        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.RELEASE_1_DOT_4);
+        CitizenPossessionClaim savedForLater = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        savedForLater.setSaveForLater(VerticalYesNo.YES);
+
+        assertThat(saveDraftAs(account(), savedForLater).getErrors()).isNullOrEmpty();
+
+        assertThat(emails()).isEmpty();
+        assertThat(startedClaim().getClaimant().getFirstName()).isEqualTo("Billy");
     }
 
     @Test
@@ -413,14 +491,17 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
         return saveDraftAs(landlord, claim);
     }
 
+    private AboutToStartOrSubmitResponse<PCSCase, State> saveDraftAs(Actor actor, CitizenPossessionClaim claim) {
+        return saveDraftAs(UserInfo.builder().uid(actor.uid()).roles(List.of("citizen")).build(), claim);
+    }
+
     /**
      * The draft save page's mid-event, as CCD calls it when the frontend validates the page. The test support
-     * drives events through CCD's start and submit only, so the mid-event is called here as the actor.
+     * drives events through CCD's start and submit only, so the mid-event is called here as the user.
      */
     @SuppressWarnings("unchecked")
-    private AboutToStartOrSubmitResponse<PCSCase, State> saveDraftAs(Actor actor, CitizenPossessionClaim claim) {
-        doReturn(UserInfo.builder().uid(actor.uid()).roles(List.of("citizen")).build())
-            .when(securityContextService).getCurrentUserDetails();
+    private AboutToStartOrSubmitResponse<PCSCase, State> saveDraftAs(UserInfo user, CitizenPossessionClaim claim) {
+        doReturn(user).when(securityContextService).getCurrentUserDetails();
         ConfigBuilderImpl<PCSCase, State, UserRole> configBuilder = new ConfigBuilderImpl<>(
             new ResolvedCCDConfig<>(PCSCase.class, State.class, UserRole.class, Map.of(), ImmutableSet.of()));
         citizenMakePossessionClaimEvent.configureDecentralised(configBuilder);
@@ -438,6 +519,18 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
         } finally {
             reset(securityContextService);
         }
+    }
+
+    private UserInfo account() {
+        return UserInfo.builder().uid(landlord.uid()).sub("lee.landlord@example.com")
+            .givenName("Lee").familyName("Landlord").roles(List.of("citizen")).build();
+    }
+
+    private List<SendEmailTaskData> emails() {
+        return schedulerClient.getScheduledExecutionsForTask("send-email-task").stream()
+            .map(ScheduledExecution::getRawData)
+            .map(data -> new JacksonSerializer(objectMapper).deserialize(SendEmailTaskData.class, data))
+            .toList();
     }
 
     private String storedDraftJson() {
