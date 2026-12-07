@@ -35,6 +35,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.model.OrderDocumentTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReviewDateService;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PackSkipRules;
 import uk.gov.hmcts.reform.pcs.ccd.service.message.MessageService;
 import uk.gov.hmcts.reform.pcs.ccd.service.order.OrderDocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.order.OrderSteps;
@@ -94,6 +95,7 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
     private final OrderDocumentService orderDocumentService;
     private final FeatureToggleService featureToggleService;
     private final BankHolidays bankHolidays;
+    private final PackSkipRules packSkipRules;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -203,7 +205,10 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
             caseReviewDateService.addCaseReviewDates(order.getPcsCase().getCaseReference(),
                 issue.reviewDates().stream().map(ConfirmOrderReview::toReviewDate).toList());
         }
-        return ExternalSubmitResponse.accepted("Order issued", "Reviewed and issued an order");
+        return packSkipRules.orderNeedsTranslation(order.getPcsCase())
+            ? ExternalSubmitResponse.accepted("Order referred to the Welsh Language Unit",
+                "Reviewed an order and referred it to the Welsh Language Unit")
+            : ExternalSubmitResponse.accepted("Order issued", "Reviewed and issued an order");
     }
 
     /** A judgment that says what it needs, between the case's own parties that have not been removed. */

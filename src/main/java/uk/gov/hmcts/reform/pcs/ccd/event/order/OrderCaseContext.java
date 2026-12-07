@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PackSkipRules;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
@@ -49,6 +50,7 @@ class OrderCaseContext {
     private final CaseBundlesView bundleView;
     private final LocationReferenceService locationReferenceService;
     private final SubmittedDraftOrderRepository submittedDraftOrders;
+    private final PackSkipRules packSkipRules;
 
     /** The case for the order, which offers the applications no issued order has decided. */
     public OrderStart.CaseContext of(PcsCaseEntity pcsCase) {
@@ -79,7 +81,8 @@ class OrderCaseContext {
                 .sorted(Comparator.comparing(HearingEntity::getHearingDate))
                 .map(hearing -> new OrderStart.HearingOption(hearing.getId(), hearing.getHearingDate()))
                 .toList(),
-            court(pcsCase)
+            court(pcsCase),
+            packSkipRules.orderNeedsTranslation(pcsCase)
         );
     }
 

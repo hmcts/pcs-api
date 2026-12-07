@@ -110,7 +110,7 @@ public class CamundaService {
 
     /**
      * Creates a task for a role's pool about a message, urgent or not, which the configuration DMN prioritises and
-     * names the message on.
+     * names the message on. A translation's task carries the translation's id as its message.
      */
     public void createTask(long caseId, TaskType taskType, String taskDescription, boolean urgent, UUID messageId) {
         createTask(caseId, taskType, taskDescription, Instant.now(utcClock), Map.of(), null, urgent,

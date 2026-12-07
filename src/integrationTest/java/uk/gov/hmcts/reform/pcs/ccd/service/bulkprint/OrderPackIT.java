@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.camunda.TaskType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -49,6 +50,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 import static uk.gov.hmcts.reform.pcs.notify.service.NotificationPersonalisationFactory.formatCaseReference;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -172,6 +174,42 @@ class OrderPackIT extends OrderEventIT {
         attachDocument();
 
         assertThat(packRecipientResolver.resolveOrderRecipients(caseId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("does not post an order with no translation recorded on a case needing Welsh")
+    void doesNotPostAnOrderIssuedBeforeTranslationsWereRecorded() {
+        issue(true, List.of());
+        attachDocument();
+        cases.update(caseReference, pcsCase -> pcsCase.getMainClaim().setLanguageUsed(LanguageUsed.WELSH));
+
+        assertThat(packRecipientResolver.resolveOrderRecipients(caseId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("posts and emails a held order with its translation once it is uploaded from the case, even if the "
+        + "case stops needing Welsh first")
+    void sendsATranslatedOrderWithItsTranslation() {
+        givePartiesEmail();
+        cases.update(caseReference, pcsCase -> pcsCase.getMainClaim().setLanguageUsed(LanguageUsed.WELSH));
+        issue(true, List.of());
+        attachDocument();
+        cases.update(caseReference, pcsCase -> pcsCase.getMainClaim().setLanguageUsed(LanguageUsed.ENGLISH));
+        assertThat(orderEmails()).isEmpty();
+        assertThat(packRecipientResolver.resolveOrderRecipients(caseId())).isEmpty();
+
+        var unit = events.registerActor("Welsh", "Translator", "caseworker-pcs");
+        var pending = events.start(caseReference, "uploadWelshTranslation").as(unit).startExpectingSuccess()
+            .caseData().getTranslationList();
+        pending.setValue(pending.getListItems().getFirst());
+        events.event(caseReference, "uploadWelshTranslation", PCSCase.builder().translationList(pending)
+            .translationUpload(events.documents().store("Gorchymyn.pdf")).build()).as(unit).submitExpectingSuccess();
+
+        verify(camundaService).cancelMessageTask(caseReference, pending.getValueCode(), TaskType.TRANSLATE_ORDER);
+        assertThat(orderEmails()).containsExactlyInAnyOrder("claimant@example.com", "jane@example.com");
+        assertThat(packRecipientResolver.resolveOrderRecipients(caseId())).isNotEmpty().allSatisfy(recipient ->
+            assertThat(recipient.documents()).extracting(document -> document.getFileName())
+                .containsExactly("Order.pdf", "Gorchymyn.pdf"));
     }
 
     @Test
