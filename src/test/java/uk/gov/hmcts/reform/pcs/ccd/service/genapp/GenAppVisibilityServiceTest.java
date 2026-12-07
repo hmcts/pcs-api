@@ -50,7 +50,8 @@ class GenAppVisibilityServiceTest {
 
     @ParameterizedTest
     @NullSource
-    @EnumSource(value = GenAppState.class, mode = EnumSource.Mode.EXCLUDE, names = "GEN_APP_ISSUED")
+    @EnumSource(value = GenAppState.class, mode = EnumSource.Mode.EXCLUDE,
+        names = {"GEN_APP_ISSUED", "GEN_APP_CLOSED"})
     void shouldTreatGenAppsWithNoticeAsVisible(GenAppState state) {
         // Given
         GenAppEntity genAppEntity = mock(GenAppEntity.class);
@@ -77,6 +78,15 @@ class GenAppVisibilityServiceTest {
 
         // Then
         assertThat(genAppVisibleToUser).isTrue();
+    }
+
+    @Test
+    void shouldKeepShowingAnApplicationWithNoticeOnceAnOrderHasClosedIt() {
+        GenAppEntity genAppEntity = mock(GenAppEntity.class);
+        when(genAppEntity.getState()).thenReturn(GenAppState.GEN_APP_CLOSED);
+
+        assertThat(underTest.isGenAppVisibleToUser(genAppEntity, CURRENT_USER_ID, ORG_ID, List.of())).isTrue();
+        assertThat(GenAppVisibilityService.isGenAppDocumentVisibleToInternalUsers(genAppEntity)).isTrue();
     }
 
     @ParameterizedTest

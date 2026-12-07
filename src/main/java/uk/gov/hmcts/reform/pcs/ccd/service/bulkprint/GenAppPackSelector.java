@@ -114,7 +114,7 @@ public class GenAppPackSelector {
     }
 
     private boolean isIssuedWithNoticeAndDocument(GenAppEntity genApp) {
-        return genApp.getState() == GenAppState.GEN_APP_ISSUED
+        return GenAppState.isIssued(genApp.getState())
             && genApp.getSubmissionDocument() != null
             && genApp.getWithoutNotice() != VerticalYesNo.YES;
     }

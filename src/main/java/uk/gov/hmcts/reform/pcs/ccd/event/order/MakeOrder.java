@@ -137,7 +137,7 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
         // A judge reopens their order whatever has become of the application since; issuing the order refuses it.
         if (task != null && !orderTasks.canDecide(task)) {
             if (order.isEmpty()) {
-                throw ExternalRejection.because(task.isOpen() ? ALREADY_DECIDED : NOT_OPEN);
+                throw ExternalRejection.because(orderTasks.isDecided(task) ? ALREADY_DECIDED : NOT_OPEN);
             }
             task = null;
         }

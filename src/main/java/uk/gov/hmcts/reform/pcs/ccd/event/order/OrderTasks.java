@@ -68,7 +68,12 @@ public class OrderTasks {
 
     /** Whether a judge can decide the application: it is open, and no issued order has decided it. */
     public boolean canDecide(GenAppEntity genApp) {
-        return genApp.isOpen() && !orderRepository.isGenAppDecided(genApp.getId());
+        return genApp.isOpen() && !isDecided(genApp);
+    }
+
+    /** Whether an issued order has disposed of the application, which closes it. */
+    public boolean isDecided(GenAppEntity genApp) {
+        return orderRepository.isGenAppDecided(genApp.getId());
     }
 
     /**
@@ -79,13 +84,14 @@ public class OrderTasks {
         for (ApplicationDecision decided : decisions) {
             GenAppEntity genApp = pcsCase.findGenApp(decided.genAppId())
                 .orElseThrow(() -> ExternalRejection.because("The application is not on this case"));
+            // An order disposing of the application closes it: say so, rather than only that it closed.
+            if (isDecided(genApp)) {
+                throw ExternalRejection.because(
+                    "Another order has decided application GA%d. %s".formatted(genApp.getRank(), nextStep));
+            }
             if (!genApp.isOpen()) {
                 throw ExternalRejection.because(
                     "Application GA%d is no longer open. %s".formatted(genApp.getRank(), nextStep));
-            }
-            if (orderRepository.isGenAppDecided(genApp.getId())) {
-                throw ExternalRejection.because(
-                    "Another order has decided application GA%d. %s".formatted(genApp.getRank(), nextStep));
             }
         }
     }
