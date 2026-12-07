@@ -1,7 +1,9 @@
 package uk.gov.hmcts.reform.pcs.hearings.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.kagkarlsson.scheduler.ScheduledExecution;
 import com.github.kagkarlsson.scheduler.SchedulerClient;
+import com.github.kagkarlsson.scheduler.serializer.JacksonSerializer;
 import com.github.kagkarlsson.scheduler.task.CompletionHandler;
 import com.github.kagkarlsson.scheduler.task.ExecutionContext;
 import com.github.kagkarlsson.scheduler.task.TaskInstance;
@@ -50,6 +52,8 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
     private TestData flags;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
@@ -96,7 +100,7 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
 
         ScheduledExecution<HmcHearingNoticeTaskData> task = onlyTask();
         assertThat(task.getTaskInstance().getId()).isEqualTo("2000000003-v2");
-        assertThat(task.getData()).isEqualTo(hearing);
+        assertThat(dataOf(task)).isEqualTo(hearing);
     }
 
     @Test
@@ -135,7 +139,7 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
         ScheduledExecution<HmcHearingNoticeTaskData> task = onlyTask();
 
         CompletionHandler<HmcHearingNoticeTaskData> completion = hmcHearingNoticeTask.execute(
-            new TaskInstance<>(TASK_NAME, task.getTaskInstance().getId(), task.getData()),
+            new TaskInstance<>(TASK_NAME, task.getTaskInstance().getId(), dataOf(task)),
             mock(ExecutionContext.class));
 
         assertThat(completion).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
@@ -163,6 +167,11 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
         List<ScheduledExecution<HmcHearingNoticeTaskData>> tasks = tasks();
         assertThat(tasks).hasSize(1);
         return tasks.getFirst();
+    }
+
+    // The client knows no tasks, so it hands back the data still serialized
+    private HmcHearingNoticeTaskData dataOf(ScheduledExecution<HmcHearingNoticeTaskData> task) {
+        return new JacksonSerializer(objectMapper).deserialize(HmcHearingNoticeTaskData.class, task.getRawData());
     }
 
     private void deleteTasks() {
