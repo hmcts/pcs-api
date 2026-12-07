@@ -21,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
@@ -195,6 +196,63 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
 
         assertThat(startedClaim().getClaimant().getMultipleClaimants()).isEqualTo(VerticalYesNo.NO);
         assertThat(storedDraftJson()).contains("\"multipleClaimants\":\"NO\"");
+    }
+
+    @Test
+    @DisplayName("saves an individual and a company claiming with the claimant, which the next start reads")
+    void savesTheAdditionalClaimants() {
+        CitizenPossessionClaim withClaimants = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        withClaimants.getClaimant().setMultipleClaimants(VerticalYesNo.YES);
+        withClaimants.setAdditionalClaimantsConfirmed(VerticalYesNo.YES);
+        withClaimants.setAdditionalClaimants(List.of(
+            ListValue.<CitizenClaimAdditionalClaimant>builder().id("1").value(
+                CitizenClaimAdditionalClaimant.builder()
+                    .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL)
+                    .firstName("Pat").lastName("Jones")
+                    .address(AddressUK.builder().addressLine1("4 Partner Place").postTown("Leeds")
+                                 .postCode("LS2 2BB").build())
+                    .emailAddress("pat@example.com")
+                    .contactByPhone(VerticalYesNo.YES).phoneNumber("01234 111222")
+                    .contactByText(VerticalYesNo.YES).textMessageNumber("07700 900982")
+                    .build()).build(),
+            ListValue.<CitizenClaimAdditionalClaimant>builder().id("2").value(
+                CitizenClaimAdditionalClaimant.builder()
+                    .individualOrOrganisation(CitizenClaimantKind.ORGANISATION)
+                    .organisationName("Co-Owners Ltd")
+                    .address(AddressUK.builder().addressLine1("5 Business Park").postTown("York")
+                                 .postCode("YO1 7HH").build())
+                    .contactByPhone(VerticalYesNo.NO)
+                    .contactByText(VerticalYesNo.NO)
+                    .build()).build()));
+
+        assertThat(saveDraft(withClaimants).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim reread = startedClaim();
+        assertThat(reread.getClaimant().getMultipleClaimants()).isEqualTo(VerticalYesNo.YES);
+        assertThat(reread.getAdditionalClaimantsConfirmed()).isEqualTo(VerticalYesNo.YES);
+        List<ListValue<CitizenClaimAdditionalClaimant>> claimants = reread.getAdditionalClaimants();
+        assertThat(claimants).extracting(ListValue::getId).containsExactly("1", "2");
+        CitizenClaimAdditionalClaimant individual = claimants.get(0).getValue();
+        assertThat(individual.getIndividualOrOrganisation()).isEqualTo(CitizenClaimantKind.INDIVIDUAL);
+        assertThat(individual.getFirstName()).isEqualTo("Pat");
+        assertThat(individual.getLastName()).isEqualTo("Jones");
+        assertThat(individual.getOrganisationName()).isNull();
+        assertThat(individual.getAddress().getAddressLine1()).isEqualTo("4 Partner Place");
+        assertThat(individual.getAddress().getPostCode()).isEqualTo("LS2 2BB");
+        assertThat(individual.getEmailAddress()).isEqualTo("pat@example.com");
+        assertThat(individual.getContactByPhone()).isEqualTo(VerticalYesNo.YES);
+        assertThat(individual.getPhoneNumber()).isEqualTo("01234 111222");
+        assertThat(individual.getContactByText()).isEqualTo(VerticalYesNo.YES);
+        assertThat(individual.getTextMessageNumber()).isEqualTo("07700 900982");
+        CitizenClaimAdditionalClaimant company = claimants.get(1).getValue();
+        assertThat(company.getIndividualOrOrganisation()).isEqualTo(CitizenClaimantKind.ORGANISATION);
+        assertThat(company.getOrganisationName()).isEqualTo("Co-Owners Ltd");
+        assertThat(company.getFirstName()).isNull();
+        assertThat(company.getAddress().getPostCode()).isEqualTo("YO1 7HH");
+        assertThat(company.getEmailAddress()).isNull();
+        assertThat(company.getContactByPhone()).isEqualTo(VerticalYesNo.NO);
+        assertThat(company.getContactByText()).isEqualTo(VerticalYesNo.NO);
+        assertThat(storedDraftJson()).contains("\"organisationName\":\"Co-OwnersLtd\"");
     }
 
     @Test
