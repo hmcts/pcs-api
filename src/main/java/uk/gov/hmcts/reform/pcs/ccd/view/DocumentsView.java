@@ -134,12 +134,24 @@ public class DocumentsView {
                     .isWithoutNoticeVisibleToUser(party, userRoles.userId(), organisationId, userRoles.roles()));
         }
 
+        if (isHearingNotice(documentEntity)) {
+            // Each recipient's copy is theirs alone. A hearing can move between without-notice and on-notice
+            // listings, so a notice never becomes visible to a party it was not served on.
+            return genAppVisibilityService.isWithoutNoticeVisibleToUser(documentEntity.getParty(),
+                userRoles.userId(), organisationId, userRoles.roles());
+        }
+
         CounterClaimEntity counterClaim = documentEntity.getCounterClaim();
         if (counterClaim != null) {
             return isVisibleToInternalReaders(counterClaim);
         }
 
         return true;
+    }
+
+    private static boolean isHearingNotice(DocumentEntity document) {
+        return document.getType() == DocumentType.HEARING_CHANGE_NOTICE
+            || document.getType() == DocumentType.NOTICE_OF_HEARING && document.getParty() != null;
     }
 
     public static boolean isDescriptionEmpty(DocumentEntity documentEntity) {

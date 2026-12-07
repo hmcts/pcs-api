@@ -8,11 +8,11 @@ import uk.gov.hmcts.ccd.sdk.api.HasLabel;
 @Getter
 @AllArgsConstructor
 public enum MessageCategory implements HasLabel {
-    APPLICATION("Application"),
-    HEARING("Hearing"),
+    APPLICATION("An application"),
+    HEARING("A hearing"),
     DOCUMENTS("Documents"),
-    COUNTERCLAIM("Counterclaim"),
-    ENFORCEMENT_ACTION("Enforcement action"),
+    COUNTERCLAIM("A counterclaim"),
+    ENFORCEMENT_ACTION("Enforcement Action"),
     OTHER("Other");
 
     private final String label;
