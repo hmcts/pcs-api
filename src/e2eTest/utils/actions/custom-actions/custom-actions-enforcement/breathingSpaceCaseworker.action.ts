@@ -1,8 +1,3 @@
-/**
- * HDPI-6354 – Enter Breathing Space caseworker helpers.
- * Called directly from enforcement.breathingspace.caseworker.spec.ts.
- * Not registered in the shared enforcement action registry (no shared file changes).
- */
 import { expect, Page } from '@playwright/test';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { home, user } from '@data/page-data';
@@ -43,10 +38,6 @@ async function inputDate(page: Page, label: string, value: string): Promise<void
   await inputDateAction.execute(page, 'inputDate', label, value);
 }
 
-/**
- * Same claim-creation sequence as enforcement.spec.ts / enforcement.confirmEviction.spec.ts:
- * createCaseAPI → submitCaseAPI → updatePaymentAPI (LA bearer token from global setup).
- */
 export async function createPaidPossessionClaim(): Promise<string> {
   await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
   await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayload() });
@@ -63,7 +54,6 @@ export async function createPaidPossessionClaim(): Promise<string> {
   return caseInfo.id;
 }
 
-/** Open the created case as the already-authenticated LA user (storageState), matching enforcement specs. */
 export async function openCreatedCaseAsLocalAuthority(page: Page): Promise<void> {
   await performAction(
     'navigateToUrl',
@@ -88,8 +78,6 @@ export async function loginAsHearingCentreTeamLeader(page: Page): Promise<void> 
 }
 
 export async function searchAndOpenCreatedCase(page: Page): Promise<void> {
-  // Header Find stays on My work for this caseworker. Open the known case directly,
-  // matching navigateToSummaryPage / HDPI-3317.
   await openCreatedCaseSummary(page);
   await performValidation('text', { elementType: 'paragraph', text: `Case number: ${caseInfo.fid}` });
   await performValidation('text', {
@@ -116,10 +104,6 @@ export async function signOutCurrentUser(page: Page): Promise<void> {
   }).toPass({ timeout: LONG_TIMEOUT });
 }
 
-/**
- * ExUI claimant-side user for Enforce the order checks after Breathing Space.
- * Uses the Local Authority creator (same user as enforcement.spec.ts storageState).
- */
 export async function loginAsExUiClaimantUser(page: Page): Promise<void> {
   await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
   await dismissCookieBanner(page, 'additional');
@@ -130,16 +114,6 @@ export async function loginAsExUiClaimantUser(page: Page): Promise<void> {
   await dismissCookieBanner(page, 'analytics');
 }
 
-/**
- * Launch Enter Breathing Space from the created case.
- *
- * Latest failure (error-context.md): Summary was open, "Enter breathing space" was
- * selected, GET /event-triggers/enterBreathingSpace returned 200, and the page stayed
- * on the case Summary with Go still visible. A single Go click did not route to
- * /trigger/enterBreathingSpace/. Reloading re-initialises the ExUI case view after
- * Find → Summary navigation. Go is then retried only while it remains, matching
- * SelectEventAndGoAction, until the event form heading is shown.
- */
 export async function selectEnterBreathingSpaceEvent(page: Page): Promise<void> {
   await openCreatedCaseSummary(page);
   await page.reload({ waitUntil: 'load' });
@@ -251,9 +225,6 @@ export async function selectBreathingSpaceType(page: Page, type: BreathingSpaceT
 export async function fillBreathingSpaceForm(page: Page, config: BreathingSpaceFormConfig): Promise<void> {
   await performValidation('mainHeader', enterBreathingSpace.mainHeader);
 
-  // Submit validates every captured answer. Drop the case-search box and the
-  // earlier invalid reference, then capture only the values this submission shows.
-  // Same reset Case Management uses before re-checking Breathing Space answers.
   cyaStore.clearStore();
 
   if (config.referenceNumber) {
@@ -280,17 +251,6 @@ export async function fillBreathingSpaceForm(page: Page, config: BreathingSpaceF
   }
 }
 
-/**
- * Continue from the Breathing Space form to Check your answers.
- *
- * Root cause of prior timeout: a single Continue click + wait for CYA text failed when the CCD
- * mid-event validate callback stalled or failed transiently while the form page stayed visible
- * with no stable error summary. Event h1 remains "Enter breathing space", so h1-based navigation
- * waits (used by other enforcement journeys) cannot be used.
- *
- * Fix: mirror reTryOnCallBackError — retry Continue until CYA text is visible and no callback
- * error summary remains. Only click while CYA is not yet shown (CYA has Submit, not Continue).
- */
 export async function continueToCheckYourAnswers(page: Page): Promise<void> {
   const checkYourAnswers = page.getByText(enterBreathingSpaceCaseworker.checkYourAnswersHeader, { exact: true });
   const continueButton = page.getByRole('button', { name: enterBreathingSpace.continueButton, exact: true });
@@ -390,7 +350,6 @@ export async function submitBreathingSpaceAndAssertConfirmation(page: Page): Pro
   expect(panelText).toContain(address.townCity);
   expect(panelText).toContain(address.postcode);
 
-  // Confirmation markdown renders this as <h3 class="govuk-heading-s"> (not a span).
   await performValidation('text', {
     elementType: 'subHeader',
     text: enterBreathingSpaceCaseworker.whatHappensNextHeader,

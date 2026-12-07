@@ -1,14 +1,8 @@
-/**
- * HDPI-6354 – Enter Breathing Space (caseworker) story-specific page data.
- * Imported directly by the enforcement.breathingspace.caseworker spec.
- * Does not modify shared index exports.
- */
 export const enterBreathingSpaceCaseworker = {
   caseworker: {
     email: 'pcs-hearing-centre-team-leader-01@justice.gov.uk',
     password: process.env.IDAM_PCS_USER_PASSWORD,
   },
-  /** CCD event id used in Next step value and /event-triggers/{id} (from recorded HAR). */
   enterEventId: 'enterBreathingSpace',
   liftEvent: 'Lift breathing space',
   mainHeader: 'Enter breathing space',

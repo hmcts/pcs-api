@@ -1,17 +1,3 @@
-/**
- * HDPI-6354 – Case Enters Breathing Space (caseworker)
- *
- * One continuous end-to-end journey on a single possession case:
- * Local Authority creates/pays the claim → Caseworker enters Breathing Space
- * → confirmation, Case Summary, event availability → ExUI Enforce the order check (AC04).
- *
- * Follows enforcement.spec.ts / enforcement.confirmEviction.spec.ts case-creation pattern:
- * createCaseAPI → submitCaseAPI → getDefendantDetails → updatePaymentAPI (LA storageState).
- *
- * Coverage: AC01, AC04, AC05, AC06, AC07 (+ form / invalid / CYA / Previous retention).
- * AC02 / AC03 require mutually exclusive enforcement start states on separate cases — not covered here.
- * AC08 accessibility is out of scope.
- */
 import { expect, test } from '@utils/test-fixtures';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
@@ -80,9 +66,9 @@ test.describe('[Enforcement - Breathing Space Caseworker] HDPI-6354 @nightly', a
         capturedCaseId = await createPaidPossessionClaim();
         expect(capturedCaseId).toBeTruthy();
         expect(caseInfo.id).toBe(capturedCaseId);
-        expect(process.env.CASE_NUMBER).toBe(capturedCaseId);        
+        expect(process.env.CASE_NUMBER).toBe(capturedCaseId);       
         await openCreatedCaseAsLocalAuthority(page);
-        
+
         expect(caseInfo.id).toBe(capturedCaseId);
       });
 
@@ -145,7 +131,6 @@ test.describe('[Enforcement - Breathing Space Caseworker] HDPI-6354 @nightly', a
         await closeAndReturnToCaseDetails();
         expect(caseInfo.id).toBe(capturedCaseId);
 
-        // Populated fields match submission; Expected end date is optional for Mental Health → Not provided.
         await assertBreathingSpaceSummaryDetails({
           referenceNumber: enterBreathingSpaceCaseworker.populatedConfig.referenceNumber,
           startDate: enterBreathingSpaceCaseworker.populatedConfig.startDateSummary,
@@ -153,8 +138,6 @@ test.describe('[Enforcement - Breathing Space Caseworker] HDPI-6354 @nightly', a
           expectedEndDate: enterBreathingSpaceCaseworker.notProvided,
         });
 
-        // GET /data/internal/cases/{caseId} includes triggers[].name "Lift breathing space".
-        // assertEventAvailability only reads Next step options; it does not select or click Go.
         await assertEventAvailability(page, {
           available: [enterBreathingSpaceCaseworker.liftEvent],
         });
