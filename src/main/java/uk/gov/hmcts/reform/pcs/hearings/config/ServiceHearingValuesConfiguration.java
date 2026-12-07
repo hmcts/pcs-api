@@ -33,6 +33,8 @@ public class ServiceHearingValuesConfiguration {
     private String hearingType;
     private List<String> hearingChannels;
     private String hearingPriority;
+    private String caseTypeCategory;
+    private String caseSubTypeCategory;
 
     public ServiceHearingValues getDefaultValues() {
         List<PartyDetails> parties = List.of(
