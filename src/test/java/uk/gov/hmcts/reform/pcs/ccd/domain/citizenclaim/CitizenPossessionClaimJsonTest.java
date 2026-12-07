@@ -123,6 +123,21 @@ class CitizenPossessionClaimJsonTest {
     }
 
     @Test
+    void shouldRoundTripAdditionalClaimantsConfirmedThroughTheDraftStore() throws Exception {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.setAdditionalClaimantsConfirmed(VerticalYesNo.YES);
+        PCSCase pcsCase = PCSCase.builder().citizenPossessionClaim(claim).build();
+
+        String stored = objectMapper.writeValueAsString(pcsCase);
+        PCSCase restored = objectMapper.readValue(stored, PCSCase.class);
+
+        assertThat(objectMapper.readTree(stored).at("/citizenPossessionClaim/additionalClaimantsConfirmed").asText())
+            .isEqualTo("YES");
+        assertThat(restored.getCitizenPossessionClaim().getAdditionalClaimantsConfirmed())
+            .isEqualTo(VerticalYesNo.YES);
+    }
+
+    @Test
     void shouldRoundTripConfirmedSectionsAsTheFrontendStepNames() throws Exception {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.setConfirmedSections(Set.of(CitizenClaimSection.CLAIMANT, CitizenClaimSection.TENANCY));

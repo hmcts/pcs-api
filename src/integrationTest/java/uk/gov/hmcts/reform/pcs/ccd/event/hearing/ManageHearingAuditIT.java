@@ -51,11 +51,14 @@ class ManageHearingAuditIT extends AbstractPostgresContainerIT {
         form.setSelectedHearingId(String.valueOf(hearingId));
         form.setManageHearingOption(ManageHearingOption.EDIT);
         form.getHearing().setNotes("Updated hearing");
+        form.getHearing().setAmendmentReasonSelection(DynamicStringList.builder()
+            .value(new DynamicStringListElement("adminerr", "Admin error")).build());
         var edited = events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
         assertThat(edited.changes("hearing")).hasSize(1);
         var update = edited.changes("hearing").getFirst();
         assertThat(update.oldValues().get("notes").asText()).isEqualTo("Original hearing");
         assertThat(update.newValues().get("notes").asText()).isEqualTo("Updated hearing");
+        assertThat(update.newValues().get("change_reason_key").asText()).isEqualTo("adminerr");
 
         form.setManageHearingOption(ManageHearingOption.CANCEL);
         form.getHearing().setCancellationReasonSelection(DynamicStringList.builder()

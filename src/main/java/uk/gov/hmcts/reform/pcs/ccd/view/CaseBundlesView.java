@@ -34,8 +34,9 @@ public class CaseBundlesView {
     /**
      * How long a version stays readable once a newer one replaces it, so a judge already reading or linking it is not
      * cut off, while pages removed from the case stop being served a day later.
+     * CaseBundleCleanupScheduledTask then deletes it.
      */
-    static final Duration REPLACED_VERSION_READABLE_FOR = Duration.ofHours(24);
+    public static final Duration REPLACED_VERSION_READABLE_FOR = Duration.ofHours(24);
     /** As DocumentNameService dates a document's name, with the time, as a case can have several bundles a day. */
     private static final DateTimeFormatter MADE_AT = DateTimeFormatter.ofPattern("ddMMyyyy HHmm")
         .withZone(ZoneId.of("Europe/London"));
