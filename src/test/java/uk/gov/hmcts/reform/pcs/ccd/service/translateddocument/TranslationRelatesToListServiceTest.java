@@ -32,6 +32,7 @@ class TranslationRelatesToListServiceTest {
 
     private static final LocalDateTime CLAIM_ISSUED = LocalDateTime.of(2026, 1, 20, 10, 0);
     private static final UUID DEFENDANT_ID = UUID.randomUUID();
+    private static final UUID CLAIMANT_ID = UUID.randomUUID();
 
     @Mock
     private PartyService partyService;
@@ -75,6 +76,7 @@ class TranslationRelatesToListServiceTest {
         GenAppEntity genApp = GenAppEntity.builder()
             .id(UUID.randomUUID())
             .rank(1)
+            .party(PartyEntity.builder().id(CLAIMANT_ID).build())
             .applicationSubmittedDate(LocalDateTime.of(2026, 3, 2, 12, 0))
             .build();
         pcsCase.setGenApps(new HashSet<>(Set.of(genApp)));
@@ -97,14 +99,15 @@ class TranslationRelatesToListServiceTest {
             .build();
         pcsCase.setDefendantResponses(new ArrayList<>(List.of(response)));
         when(partyService.getPartyLabel(mainClaim, DEFENDANT_ID)).thenReturn("Defendant 1");
+        when(partyService.getPartyLabel(mainClaim, CLAIMANT_ID)).thenReturn("Claimant 1");
 
         DynamicStringList list = underTest.buildRelatesToList(pcsCase);
 
         assertThat(labels(list)).containsExactly(
             "Main claim - submitted 20 January 2026",
             "Defence - Defendant 1 - submitted 1 February 2026",
-            "Counterclaim CC1 - submitted 10 February 2026",
-            "General Application GA1 - submitted 2 March 2026",
+            "Counterclaim CC1 - Defendant 1 - submitted 10 February 2026",
+            "General Application GA1 - Claimant 1 - submitted 2 March 2026",
             "Other"
         );
         assertThat(list.getListItems())

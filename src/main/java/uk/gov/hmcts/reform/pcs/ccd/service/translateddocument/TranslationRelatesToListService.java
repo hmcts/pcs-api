@@ -26,7 +26,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterC
  * Builds the "What does the translation relate to?" options for the Upload translated document event.
  * The main claim is always first and "Other" always last. Issued general applications, issued counterclaims
  * and submitted defendant responses sit between them, oldest first. Each label uses the name the document has
- * in Case File View followed by " - submitted [d MMMM yyyy]".
+ * in Case File View, without the file extension, followed by " - submitted [d MMMM yyyy]": for example
+ * "General Application GA1 - Claimant 1", "Counterclaim CC1 - Defendant 1" and "Defence - Defendant 1".
  */
 @Service
 @RequiredArgsConstructor
@@ -49,8 +50,8 @@ public class TranslationRelatesToListService {
         ClaimEntity mainClaim = pcsCaseEntity.getMainClaim();
 
         List<Option> submissions = new ArrayList<>();
-        submissions.addAll(genAppOptions(pcsCaseEntity.getGenApps()));
-        submissions.addAll(counterClaimOptions(pcsCaseEntity.getCounterClaims()));
+        submissions.addAll(genAppOptions(pcsCaseEntity.getGenApps(), mainClaim));
+        submissions.addAll(counterClaimOptions(pcsCaseEntity.getCounterClaims(), mainClaim));
         submissions.addAll(responseOptions(pcsCaseEntity.getDefendantResponses(), mainClaim));
         submissions.sort(Comparator.comparing(Option::date));
 
@@ -64,7 +65,7 @@ public class TranslationRelatesToListService {
             .build();
     }
 
-    private static List<Option> genAppOptions(Collection<GenAppEntity> genApps) {
+    private List<Option> genAppOptions(Collection<GenAppEntity> genApps, ClaimEntity mainClaim) {
         if (genApps == null) {
             return List.of();
         }
@@ -73,13 +74,14 @@ public class TranslationRelatesToListService {
             .filter(genApp -> genApp.getApplicationSubmittedDate() != null)
             .map(genApp -> new Option(
                 GEN_APP_PREFIX + ":" + genApp.getId(),
-                label("General Application GA%d".formatted(genApp.getRank()), genApp.getApplicationSubmittedDate()),
+                label(withParty("General Application GA%d".formatted(genApp.getRank()), mainClaim, genApp.getParty()),
+                      genApp.getApplicationSubmittedDate()),
                 genApp.getApplicationSubmittedDate()
             ))
             .toList();
     }
 
-    private static List<Option> counterClaimOptions(List<CounterClaimEntity> counterClaims) {
+    private List<Option> counterClaimOptions(List<CounterClaimEntity> counterClaims, ClaimEntity mainClaim) {
         if (counterClaims == null) {
             return List.of();
         }
@@ -89,9 +91,9 @@ public class TranslationRelatesToListService {
             .map(counterClaim -> {
                 LocalDateTime date = firstNonNull(counterClaim.getClaimIssuedDate(),
                                                   counterClaim.getClaimSubmittedDate());
-                String name = counterClaim.getRank() != null
+                String name = withParty(counterClaim.getRank() != null
                     ? "Counterclaim CC%d".formatted(counterClaim.getRank())
-                    : "Counterclaim";
+                    : "Counterclaim", mainClaim, counterClaim.getParty());
                 return new Option(COUNTERCLAIM_PREFIX + ":" + counterClaim.getId(), label(name, date), date);
             })
             .filter(option -> option.date() != null)
@@ -107,18 +109,19 @@ public class TranslationRelatesToListService {
             .filter(response -> response.getResponseSubmittedDate() != null)
             .map(response -> new Option(
                 RESPONSE_PREFIX + ":" + response.getId(),
-                label(responseName(mainClaim, response.getParty()), response.getResponseSubmittedDate()),
+                label(withParty("Defence", mainClaim, response.getParty()), response.getResponseSubmittedDate()),
                 response.getResponseSubmittedDate()
             ))
             .toList();
     }
 
-    private String responseName(ClaimEntity mainClaim, PartyEntity party) {
+    // Case File View names a party's document "<name> - Claimant 1" or "<name> - Defendant 1".
+    private String withParty(String name, ClaimEntity mainClaim, PartyEntity party) {
         if (mainClaim == null || party == null) {
-            return "Defence";
+            return name;
         }
         String partyLabel = partyService.getPartyLabel(mainClaim, party.getId());
-        return partyLabel == null ? "Defence" : "Defence - " + partyLabel;
+        return partyLabel == null ? name : name + " - " + partyLabel;
     }
 
     private static LocalDateTime mainClaimDate(ClaimEntity mainClaim) {
