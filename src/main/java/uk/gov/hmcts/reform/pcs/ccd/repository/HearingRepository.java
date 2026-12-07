@@ -19,7 +19,7 @@ public interface HearingRepository extends JpaRepository<HearingEntity, Integer>
     @Query(value = """
         SELECT key AS code, value_en AS label
         FROM public.change_reasons
-        WHERE active = 'YES'
+        WHERE active = 'Y'
         ORDER BY value_en, key
         """, nativeQuery = true)
     List<ChangeReason> findActiveChangeReasons();
