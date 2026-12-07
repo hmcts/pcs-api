@@ -8,7 +8,6 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.CCDDefinitionGenerator;
 import uk.gov.hmcts.reform.pcs.ccd.CaseType;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
-import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.rse.ccd.lib.api.CFTLib;
 import uk.gov.hmcts.rse.ccd.lib.api.CFTLibConfigurer;
 
@@ -70,17 +69,13 @@ public class CftlibConfig implements CFTLibConfigurer {
     }
 
     private void createSimulatorUsers(CFTLib lib) {
+        createStandardUsers(lib);
+        createQuickLoginUsers(lib);
+    }
+
+    private void createStandardUsers(CFTLib lib) {
         var users = new HashMap<String, List<String>>();
         users.put("caseworker@pcs.com", List.of("caseworker", "caseworker-pcs"));
-        users.put("judge@pcs.com", List.of("caseworker", "caseworker-pcs"));
-        users.put("pcs-hearing-centre-team-leader-01@localhost", List.of("caseworker", "caseworker-pcs", 
-            "hearing-manager", "hearing-viewer"));
-        users.put("pcs-solicitor1@test.com", List.of("caseworker", "caseworker-pcs-solicitor"));
-        users.put("pcs-defendant-solicitor@test.com", List.of("pui-case-manager", "caseworker",
-                                                              "caseworker-pcs-solicitor",  "caseworker-pcs"));
-        users.put("citizen@pcs.com", List.of("citizen"));
-        users.put("defendant1@localhost", List.of("citizen"));
-        users.put("defendant2@localhost", List.of("citizen"));
         users.put("data.store.idam.system.user@gmail.com", List.of());
         users.put("ccd.import@pcs.com", List.of("ccd-import"));
         users.put("pcs-system-user@localhost",
@@ -92,10 +87,8 @@ public class CftlibConfig implements CFTLibConfigurer {
         users.put("prd-admin-user@localhost", List.of());
         users.put("master.caa@gmail.com", List.of("caseworker-caa"));
 
-        // Create users and roles including in idam simulator
         for (var entry : users.entrySet()) {
             lib.createIdamUser(entry.getKey(), entry.getValue().toArray(new String[0]));
-            lib.createProfile(entry.getKey(), "CIVIL", "PCS", State.CASE_ISSUED.name());
         }
     }
 
@@ -108,6 +101,65 @@ public class CftlibConfig implements CFTLibConfigurer {
         if (readyFile != null && !readyFile.isBlank()) {
             Files.writeString(Path.of(readyFile), "configured\n");
         }
+    }
+
+    /**
+     * Quick Login provides a button on the IDAM Simulator login screen for the user
+     * to save having to enter the username.
+     * @param lib The CFTLib instance
+     */
+    public void createQuickLoginUsers(CFTLib lib) {
+
+        lib.createIdamUser(UserBuilder.idamUserBuilder()
+                               .quickLoginLabel("Internal")
+                               .surname("Hearing Centre TL")
+                               .email("pcs-hearing-centre-team-leader-01@localhost")
+                               .roles(List.of("caseworker", "caseworker-pcs", "hearing-manager", "hearing-viewer"))
+                               .build());
+
+        lib.createIdamUser(UserBuilder.idamUserBuilder()
+                               .quickLoginLabel("Internal")
+                               .surname("Judge")
+                               .email("judge@pcs.com")
+                               .roles(List.of("caseworker", "caseworker-pcs"))
+                               .build());
+
+        lib.createIdamUser(UserBuilder.idamUserBuilder()
+                               .quickLoginLabel("Legal Reps")
+                               .surname("PCS Solicitor")
+                               .email("pcs-solicitor1@test.com")
+                               .roles(List.of("caseworker", "caseworker-pcs-solicitor"))
+                               .build());
+
+        lib.createIdamUser(UserBuilder.idamUserBuilder()
+                               .quickLoginLabel("Legal Reps")
+                               .surname("Defendant Solicitor")
+                               .email("pcs-defendant-solicitor@test.com")
+                               .roles(List.of("pui-case-manager", "caseworker",
+                                              "caseworker-pcs-solicitor",  "caseworker-pcs"))
+                               .build());
+
+        lib.createIdamUser(UserBuilder.idamUserBuilder()
+                               .quickLoginLabel("Citizens")
+                               .surname("Citizen")
+                               .email("citizen@pcs.com")
+                               .roles(List.of("citizen"))
+                               .build());
+
+        lib.createIdamUser(UserBuilder.idamUserBuilder()
+                               .quickLoginLabel("Citizens")
+                               .surname("Defendant 1")
+                               .email("defendant1@localhost")
+                               .roles(List.of("citizen"))
+                               .build());
+
+        lib.createIdamUser(UserBuilder.idamUserBuilder()
+                               .quickLoginLabel("Citizens")
+                               .surname("Defendant 2")
+                               .email("defendant2@localhost")
+                               .roles(List.of("citizen"))
+                               .build());
+
     }
 
     private void createAccessProfiles(CFTLib lib) {
