@@ -169,6 +169,7 @@ public class CitizenPossessionClaimSubmitService {
             .propertyAddress(addressMapper.toAddressUK(pcsCaseEntity.getPropertyAddress()))
             .draftVersion(null)
             .confirmedSections(null)
+            .saveForLater(null)
             .build();
         final String submittedAnswers = writeSubmittedAnswers(claim);
         final boolean wales = pcsCaseEntity.getLegislativeCountry() == LegislativeCountry.WALES;

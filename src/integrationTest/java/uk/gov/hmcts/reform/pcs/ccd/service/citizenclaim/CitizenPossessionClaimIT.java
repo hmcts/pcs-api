@@ -2,6 +2,9 @@ package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.kagkarlsson.scheduler.ScheduledExecution;
+import com.github.kagkarlsson.scheduler.SchedulerClient;
+import com.github.kagkarlsson.scheduler.serializer.JacksonSerializer;
 import jakarta.persistence.EntityManager;
 import com.google.common.collect.ImmutableSet;
 import org.junit.jupiter.api.BeforeEach;
@@ -82,6 +85,8 @@ import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
 import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
+import uk.gov.hmcts.reform.pcs.notify.model.SendEmailTaskData;
+import uk.gov.hmcts.reform.pcs.notify.service.NotificationPersonalisationFactory;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
@@ -146,6 +151,10 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     @Autowired
     @Qualifier("draftCaseDataObjectMapper")
     private ObjectMapper draftObjectMapper;
+    @Autowired
+    private ObjectMapper objectMapper;
+    @Autowired
+    private SchedulerClient schedulerClient;
 
     @MockitoBean
     private SecurityContextService securityContextService;
@@ -259,6 +268,99 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         draftCaseDataService.patchUnsubmittedEventData(caseReference, draftWithSections(Set.of()),
                                                        EventId.citizenMakePossessionClaim);
         assertThat(caseService.loadDraft(caseReference).orElseThrow().getConfirmedSections()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Save for later schedules one email to the claimant, and the flag is neither stored nor returned")
+    void shouldEmailTheClaimantOnSaveForLater() {
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
+        long caseReference = newDraftCase();
+        final String email = signedInCitizenEmail(caseReference);
+        CitizenPossessionClaim savedForLater = completeClaimOrThrow();
+        savedForLater.setDraftVersion(startedVersion(caseReference));
+        savedForLater.setSaveForLater(VerticalYesNo.YES);
+
+        AboutToStartOrSubmitResponse<PCSCase, State> saved = saveDraft(caseReference, savedForLater);
+
+        assertThat(saved.getErrors()).isNullOrEmpty();
+        assertThat(saved.getData().getCitizenPossessionClaim().getSaveForLater()).isNull();
+        assertThat(draftJson(caseReference).at("/citizenPossessionClaim/saveForLater").isMissingNode()).isTrue();
+        assertThat(emailsTo(email)).singleElement().satisfies(sent -> {
+            assertThat(sent.getTemplateId()).isEqualTo("477919e2-30c3-41fb-9b05-e6f11a43e407");
+            assertThat(sent.getPersonalisation()).containsOnly(
+                Map.entry("toLineClaimantName", "Jane Landlord"),
+                Map.entry("caseNumber", NotificationPersonalisationFactory.formatCaseReference(
+                    Long.toString(caseReference))),
+                Map.entry("caseName", "Jane Landlord vs Tom Tenant and Persons unknown"));
+        });
+    }
+
+    @Test
+    @DisplayName("Save and continue sends no saved for later email")
+    void shouldNotEmailTheClaimantOnSaveAndContinue() {
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
+        long caseReference = newDraftCase();
+        final String email = signedInCitizenEmail(caseReference);
+        CitizenPossessionClaim continued = completeClaimOrThrow();
+        continued.setDraftVersion(startedVersion(caseReference));
+
+        assertThat(saveDraft(caseReference, continued).getErrors()).isNullOrEmpty();
+
+        assertThat(emailsTo(email)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A Save for later refused as stale sends no email")
+    void shouldNotEmailTheClaimantWhenAStaleSaveForLaterIsRefused() {
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
+        long caseReference = newDraftCase();
+        final String email = signedInCitizenEmail(caseReference);
+        Long shownVersion = startedVersion(caseReference);
+        CitizenPossessionClaim otherTab = completeClaimOrThrow();
+        otherTab.setDraftVersion(shownVersion);
+        assertThat(saveDraft(caseReference, otherTab).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim stale = completeClaimOrThrow();
+        stale.setDraftVersion(shownVersion);
+        stale.setSaveForLater(VerticalYesNo.YES);
+        AboutToStartOrSubmitResponse<PCSCase, State> refused = saveDraft(caseReference, stale);
+
+        assertThat(refused.getErrors()).containsExactly(CitizenMakePossessionClaim.DRAFT_CHANGED);
+        assertThat(emailsTo(email)).isEmpty();
+    }
+
+    private long newDraftCase() {
+        long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
+        caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
+            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND);
+        return caseReference;
+    }
+
+    private Long startedVersion(long caseReference) {
+        return caseService.loadOrInitialiseDraft(pcsCaseService.loadCase(caseReference)).getDraftVersion();
+    }
+
+    private String signedInCitizenEmail(long caseReference) {
+        String email = "citizen-" + caseReference + "@example.com";
+        when(securityContextService.getCurrentUserDetails()).thenReturn(UserInfo.builder()
+            .uid(USER_ID).sub(email).givenName("Lee").familyName("Landlord").roles(List.of("citizen")).build());
+        return email;
+    }
+
+    @SuppressWarnings("unchecked")
+    private AboutToStartOrSubmitResponse<PCSCase, State> saveDraft(long caseReference, CitizenPossessionClaim claim) {
+        MidEvent<PCSCase, State> midEvent =
+            configuredEvent().getFields().getPagesToMidEvent().values().iterator().next();
+        return (AboutToStartOrSubmitResponse<PCSCase, State>)
+            midEvent.handle(draftSaveDetails(caseReference, claim), null);
+    }
+
+    private List<SendEmailTaskData> emailsTo(String email) {
+        return schedulerClient.getScheduledExecutionsForTask("send-email-task").stream()
+            .map(ScheduledExecution::getRawData)
+            .map(data -> new JacksonSerializer(objectMapper).deserialize(SendEmailTaskData.class, data))
+            .filter(sent -> email.equals(sent.getEmailAddress()))
+            .toList();
     }
 
     private static CaseDetails<PCSCase, State> draftSaveDetails(long caseReference, CitizenPossessionClaim claim) {

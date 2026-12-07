@@ -723,6 +723,17 @@ class CitizenPossessionClaimSubmitServiceTest {
     }
 
     @Test
+    void shouldLeaveSaveForLaterOutOfTheSubmittedAnswers() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.setSaveForLater(VerticalYesNo.YES);
+
+        submit(claim);
+
+        verify(submissionRepository).save(submissionCaptor.capture());
+        assertThat(submissionCaptor.getValue().getSubmittedClaim()).doesNotContain("saveForLater");
+    }
+
+    @Test
     void shouldWriteNoRentArrearsDetailsWithoutARentArrearsGround() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getGrounds().setRentArrearsGrounds(null);

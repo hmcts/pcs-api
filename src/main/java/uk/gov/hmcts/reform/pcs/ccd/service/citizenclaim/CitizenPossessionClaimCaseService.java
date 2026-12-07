@@ -188,6 +188,7 @@ public class CitizenPossessionClaimCaseService {
             ? addressMapper.toAddressUK(pcsCaseEntity.getPropertyAddress()) : null;
     }
 
+    /** The claim without what only pcs-api may set, and without what describes only the request that sent it. */
     public static CitizenPossessionClaim withoutServerOwnedFields(CitizenPossessionClaim claim) {
         CitizenClaimSubmission submission = claim.getSubmission();
         return claim.toBuilder()
@@ -198,6 +199,7 @@ public class CitizenPossessionClaimCaseService {
                 .feeAmount(null)
                 .paymentStatus(null)
                 .build())
+            .saveForLater(null)
             .build();
     }
 
