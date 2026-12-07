@@ -46,7 +46,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
-import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
@@ -286,6 +285,9 @@ public class CitizenPossessionClaimSubmitService {
 
     private static List<ClaimGroundEntity> buildClaimGrounds(CitizenPossessionClaim claim, boolean wales) {
         CitizenClaimGrounds grounds = claim.getGrounds();
+        if (claim.isOtherTenancy()) {
+            return buildOtherTenancyClaimGrounds(grounds);
+        }
         if (wales) {
             return buildWalesClaimGrounds(grounds);
         }
@@ -319,6 +321,22 @@ public class CitizenPossessionClaimSubmitService {
         return entities;
     }
 
+    /**
+     * The grounds for an "Other" tenancy or occupation contract, held as legal-rep claims for introductory, demoted
+     * and other tenancies hold them: each with its own reason, and rent arrears without one.
+     */
+    private static List<ClaimGroundEntity> buildOtherTenancyClaimGrounds(CitizenClaimGrounds grounds) {
+        Map<IntroductoryDemotedOrOtherGrounds, String> reasons = grounds.otherTenancyReasonsByGround();
+        return grounds.chosenOtherTenancyGrounds().stream()
+            .map(ground -> ClaimGroundEntity.builder()
+                .category(ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER)
+                .code(ground.name())
+                .reason(reasons.get(ground))
+                .isRentArrears(ground == IntroductoryDemotedOrOtherGrounds.RENT_ARREARS)
+                .build())
+            .toList();
+    }
+
     private static List<ClaimGroundEntity> buildWalesClaimGrounds(CitizenClaimGrounds grounds) {
         Map<String, String> reasons = grounds.walesReasonsByGround();
         List<ClaimGroundEntity> entities = new ArrayList<>();
@@ -334,13 +352,13 @@ public class CitizenPossessionClaimSubmitService {
                              .isRentArrears(CitizenClaimGrounds.isWalesRentArrearsGround(ground.name()))
                              .build());
             if (ground == DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160) {
-                // The claim form shows estate management through a specific ground, so the one reason goes on that
-                entities.add(ClaimGroundEntity.builder()
-                                 .category(ClaimGroundCategory.WALES_STANDARD_OTHER_ESTATE_MANAGEMENT)
-                                 .code(EstateManagementGroundsWales.OTHER_ESTATE_MANAGEMENT_REASONS.name())
-                                 .reason(reasons.get(ground.name()))
-                                 .isRentArrears(false)
-                                 .build());
+                grounds.chosenEstateManagementGrounds().forEach(estate -> entities.add(
+                    ClaimGroundEntity.builder()
+                        .category(ClaimGroundCategory.WALES_STANDARD_OTHER_ESTATE_MANAGEMENT)
+                        .code(estate.name())
+                        .reason(reasons.get(estate.name()))
+                        .isRentArrears(false)
+                        .build()));
             }
         });
 

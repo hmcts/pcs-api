@@ -153,8 +153,92 @@ class CitizenPossessionClaimApplicableAnswersTest {
         assertThat(grounds.getHasOtherGrounds()).isNull();
         assertThat(grounds.getOtherGrounds()).containsExactly(PrivateLandlordAssuredGround.OTHER);
         assertThat(grounds.getWalesDiscretionaryGrounds()).hasSize(2);
-        assertThat(grounds.getWalesGroundReasons()).hasSize(2);
+        assertThat(grounds.getWalesGroundReasons()).hasSize(3);
         assertThat(underTest.of(claim).hasRentArrearsGround()).isTrue();
+    }
+
+    @Test
+    void shouldKeepOnlyTheOfferedGroundsOfAnOtherTenancyAndTheReasonsOfThoseAskedOne() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeOtherTenancyClaim();
+        claim.getGrounds().setHasRentArrearsGrounds(VerticalYesNo.YES);
+        claim.getGrounds().setRentArrearsGrounds(Set.of(PrivateLandlordAssuredGround.GROUND_8));
+        claim.getGrounds().setOtherGrounds(Set.of(PrivateLandlordAssuredGround.OTHER));
+        claim.getGrounds().setOtherGroundsDetails("Not asked");
+        claim.getGrounds().setWalesDiscretionaryGrounds(Set.of(DiscretionaryGroundWales.RENT_ARREARS_S157));
+        claim.getGrounds().setHasExcludedGrounds(VerticalYesNo.YES);
+        claim.getGrounds().setOtherTenancyGroundReasons(List.of(
+            CitizenPossessionClaimFixtures.otherTenancyReason(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL, "Noise"),
+            CitizenPossessionClaimFixtures.otherTenancyReason(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS, "x"),
+            CitizenPossessionClaimFixtures.otherTenancyReason(IntroductoryDemotedOrOtherGrounds.OTHER, "Unticked")));
+
+        CitizenPossessionClaim applicable = underTest.of(claim);
+        CitizenClaimGrounds grounds = applicable.getGrounds();
+
+        assertThat(grounds.getOtherTenancyGrounds()).containsExactlyInAnyOrder(
+            IntroductoryDemotedOrOtherGrounds.RENT_ARREARS, IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL,
+            IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS);
+        assertThat(grounds.getOtherTenancyGroundReasons()).extracting(item -> item.getValue().getGround())
+            .containsExactly(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL);
+        assertThat(grounds.getHasRentArrearsGrounds()).isNull();
+        assertThat(grounds.getRentArrearsGrounds()).isNull();
+        assertThat(grounds.getOtherGrounds()).isNull();
+        assertThat(grounds.getOtherGroundsDetails()).isNull();
+        assertThat(grounds.getWalesDiscretionaryGrounds()).isNull();
+        assertThat(grounds.getHasExcludedGrounds()).isNull();
+        assertThat(applicable.hasRentArrearsGround()).isTrue();
+        assertThat(applicable.getRentArrears()).isNotNull();
+    }
+
+    @Test
+    void shouldDropTheRentArrearsOfAnOtherTenancyWithoutTheRentArrearsGround() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesOtherContractClaim();
+        claim.getGrounds().setOtherTenancyGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL));
+
+        CitizenPossessionClaim applicable = underTest.of(claim);
+
+        assertThat(applicable.hasRentArrearsGround()).isFalse();
+        assertThat(applicable.getRentArrears()).isNull();
+        assertThat(applicable.getGrounds().getWalesGroundReasons()).isNull();
+    }
+
+    @Test
+    void shouldDropTheOtherTenancyGroundsOfAnyOtherTenancy() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getGrounds().setOtherTenancyGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL));
+        claim.getGrounds().setOtherTenancyGroundReasons(List.of(
+            CitizenPossessionClaimFixtures.otherTenancyReason(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL, "Noise")));
+
+        CitizenClaimGrounds grounds = underTest.of(claim).getGrounds();
+
+        assertThat(grounds.getOtherTenancyGrounds()).isNull();
+        assertThat(grounds.getOtherTenancyGroundReasons()).isNull();
+        assertThat(grounds.getRentArrearsGrounds()).isNotEmpty();
+    }
+
+    @Test
+    void shouldDropTheEstateManagementGroundsAndTheirReasonsWithoutSection160() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
+        claim.getGrounds().setWalesDiscretionaryGrounds(Set.of(DiscretionaryGroundWales.RENT_ARREARS_S157));
+
+        CitizenClaimGrounds grounds = underTest.of(claim).getGrounds();
+
+        assertThat(grounds.getWalesEstateManagementGrounds()).isNull();
+        assertThat(grounds.getWalesGroundReasons()).extracting(item -> item.getValue().getGround())
+            .containsExactly("LANDLORD_BREAK_CLAUSE_S199");
+    }
+
+    @Test
+    void shouldKeepOnlyTheSecureContractMandatoryGroundsOnASecureContract() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
+        claim.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.SECURE_CONTRACT);
+        claim.getGrounds().setWalesMandatoryGrounds(Set.of(MandatoryGroundWales.values()));
+
+        CitizenClaimGrounds grounds = underTest.of(claim).getGrounds();
+
+        assertThat(grounds.getWalesMandatoryGrounds()).containsExactlyInAnyOrder(
+            MandatoryGroundWales.FAILURE_TO_GIVE_UP_POSSESSION_S170, MandatoryGroundWales.LANDLORD_NOTICE_FT_END_S186,
+            MandatoryGroundWales.FAIL_TO_GIVE_UP_BREAK_NOTICE_S191, MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199);
+        assertThat(grounds.getWalesEstateManagementGrounds()).hasSize(2);
     }
 
     @Test

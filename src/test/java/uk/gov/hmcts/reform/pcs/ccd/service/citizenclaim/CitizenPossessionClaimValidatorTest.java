@@ -24,6 +24,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFix
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 
@@ -379,10 +380,86 @@ class CitizenPossessionClaimValidatorTest {
 
     @Test
     void shouldNeedDetailsOfAnOtherTenancyType() {
-        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getTenancy().setTenancyType(CitizenClaimTenancyType.OTHER);
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeOtherTenancyClaim();
+        claim.getTenancy().setOtherTenancyTypeDetails(null);
 
         assertThat(validate(claim)).containsExactly("REQUIRED:tenancy.otherTenancyTypeDetails");
+    }
+
+    @Test
+    void shouldAcceptACompleteOtherTenancyClaimInEnglandOrWales() {
+        assertThat(validate(CitizenPossessionClaimFixtures.completeOtherTenancyClaim())).isEmpty();
+        assertThat(validate(CitizenPossessionClaimFixtures.completeWalesOtherContractClaim())).isEmpty();
+    }
+
+    @Test
+    void shouldNeedAGroundOnAnOtherTenancyAndNotTheAssuredGrounds() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeOtherTenancyClaim();
+        claim.getGrounds().setOtherTenancyGrounds(null);
+        claim.getGrounds().setHasRentArrearsGrounds(VerticalYesNo.YES);
+        claim.getGrounds().setRentArrearsGrounds(Set.of(PrivateLandlordAssuredGround.GROUND_8));
+
+        assertThat(validate(claim)).containsExactly("REQUIRED:grounds.otherTenancyGrounds");
+    }
+
+    @Test
+    void shouldNeedAReasonForEachGroundOfAnOtherTenancyButRentArrears() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeOtherTenancyClaim();
+        claim.getGrounds().setOtherTenancyGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.values()));
+        claim.getGrounds().setOtherTenancyGroundReasons(List.of(
+            CitizenPossessionClaimFixtures.otherTenancyReason(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL,
+                                                              "x".repeat(501))));
+
+        assertThat(validate(claim)).containsExactly(
+            "TOO_LONG:grounds.otherTenancyGroundReasons.ANTI_SOCIAL",
+            "REQUIRED:grounds.otherTenancyGroundReasons.BREACH_OF_THE_TENANCY",
+            "REQUIRED:grounds.otherTenancyGroundReasons.ABSOLUTE_GROUNDS",
+            "REQUIRED:grounds.otherTenancyGroundReasons.OTHER");
+    }
+
+    @Test
+    void shouldNeedTheArrearsOnlyWhenAnOtherTenancyClaimsRentArrears() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeOtherTenancyClaim();
+        claim.setRentArrears(null);
+
+        assertThat(validate(claim)).contains("REQUIRED:rentArrears.currentArrears");
+
+        claim.getGrounds().setOtherTenancyGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS));
+        assertThat(validate(claim)).isEmpty();
+    }
+
+    @Test
+    void shouldNeedAnEstateManagementGroundAndAReasonForEachWithSection160() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
+        claim.getGrounds().setWalesEstateManagementGrounds(null);
+
+        assertThat(validate(claim)).containsExactly("REQUIRED:grounds.walesEstateManagementGrounds");
+
+        claim.getGrounds().setWalesEstateManagementGrounds(Set.of(EstateManagementGroundsWales.CHARITIES));
+        assertThat(validate(claim)).containsExactly("REQUIRED:grounds.walesGroundReasons.CHARITIES");
+    }
+
+    @Test
+    void shouldDropTheStandardContractOnlyMandatoryGroundsOfASecureContract() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
+        claim.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.SECURE_CONTRACT);
+        claim.getGrounds().setWalesDiscretionaryGrounds(null);
+        claim.getGrounds().setOtherGrounds(null);
+        claim.getGrounds().setWalesMandatoryGrounds(Set.of(MandatoryGroundWales.CONVERTED_FIXED_TERM_SCH12_25B2));
+
+        assertThat(validate(claim)).containsExactly("REQUIRED:grounds");
+
+        claim.getGrounds().setWalesMandatoryGrounds(Set.of(MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199));
+        assertThat(validate(claim)).isEmpty();
+    }
+
+    @Test
+    void shouldRefuseAStandardContractOnlyGroundOnASecureContractWhenNotReducedFirst() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
+        claim.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.SECURE_CONTRACT);
+        claim.getGrounds().setWalesMandatoryGrounds(Set.of(MandatoryGroundWales.SERIOUS_ARREARS_PERIODIC_S181));
+
+        assertThat(underTest.validateForSubmit(claim)).contains("REQUIRED:grounds.walesMandatoryGrounds");
     }
 
     @Test
@@ -397,8 +474,8 @@ class CitizenPossessionClaimValidatorTest {
 
     @Test
     void shouldNeedDetailsOfAnOtherOccupationContract() {
-        CitizenPossessionClaim claim = walesClaim();
-        claim.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.OTHER);
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesOtherContractClaim();
+        claim.getTenancy().setOtherOccupationContractDetails(null);
 
         assertThat(validate(claim)).containsExactly("REQUIRED:tenancy.otherOccupationContractDetails");
 
@@ -501,7 +578,8 @@ class CitizenPossessionClaimValidatorTest {
 
         assertThat(validate(claim)).containsExactlyInAnyOrder(
             "REQUIRED:grounds.otherGroundsDetails",
-            "REQUIRED:grounds.walesGroundReasons.ESTATE_MANAGEMENT_GROUNDS_S160",
+            "REQUIRED:grounds.walesGroundReasons.BUILDING_WORKS",
+            "REQUIRED:grounds.walesGroundReasons.RESERVE_SUCCESSORS",
             "REQUIRED:grounds.walesGroundReasons.LANDLORD_BREAK_CLAUSE_S199");
     }
 

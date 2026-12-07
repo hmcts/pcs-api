@@ -22,12 +22,14 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The citizen's yes/no and choice answers decide which of their other answers apply. Validation and
@@ -183,14 +185,18 @@ public class CitizenPossessionClaimApplicableAnswers {
             grounds.setRegulatedGrounds(null);
             grounds.setRegulatedGroundReasons(null);
         }
-        if (claim.isWales()) {
-            clearExcludedGrounds(grounds);
-            reduceWalesGrounds(grounds);
+        if (claim.isOtherTenancy()) {
+            reduceOtherTenancyGrounds(grounds);
             return;
         }
-        grounds.setWalesDiscretionaryGrounds(null);
-        grounds.setWalesMandatoryGrounds(null);
-        grounds.setWalesGroundReasons(null);
+        grounds.setOtherTenancyGrounds(null);
+        grounds.setOtherTenancyGroundReasons(null);
+        if (claim.isWales()) {
+            clearExcludedGrounds(grounds);
+            reduceWalesGrounds(grounds, claim.isSecureContract());
+            return;
+        }
+        clearWalesGrounds(grounds);
         if (claim.isRegulatedTenancy()) {
             clearExcludedGrounds(grounds);
             reduceRegulatedGrounds(grounds);
@@ -266,7 +272,39 @@ public class CitizenPossessionClaimApplicableAnswers {
         grounds.setExcludedReason(null);
     }
 
-    private static void reduceWalesGrounds(CitizenClaimGrounds grounds) {
+    private static void clearWalesGrounds(CitizenClaimGrounds grounds) {
+        grounds.setWalesDiscretionaryGrounds(null);
+        grounds.setWalesMandatoryGrounds(null);
+        grounds.setWalesEstateManagementGrounds(null);
+        grounds.setWalesGroundReasons(null);
+    }
+
+    private static void clearAssuredGrounds(CitizenClaimGrounds grounds) {
+        grounds.setHasRentArrearsGrounds(null);
+        grounds.setRentArrearsGrounds(null);
+        grounds.setHasOtherGrounds(null);
+        grounds.setOtherGrounds(null);
+        grounds.setOtherGroundsDetails(null);
+        grounds.setGroundReasons(null);
+    }
+
+    private static void reduceOtherTenancyGrounds(CitizenClaimGrounds grounds) {
+        clearAssuredGrounds(grounds);
+        clearExcludedGrounds(grounds);
+        clearWalesGrounds(grounds);
+        Set<IntroductoryDemotedOrOtherGrounds> chosen = grounds.chosenOtherTenancyGrounds();
+        grounds.setOtherTenancyGrounds(chosen.isEmpty() ? null : EnumSet.copyOf(chosen));
+        if (grounds.getOtherTenancyGroundReasons() != null) {
+            // Rent arrears is not asked for a reason
+            grounds.setOtherTenancyGroundReasons(grounds.getOtherTenancyGroundReasons().stream()
+                .filter(item -> item != null && item.getValue() != null)
+                .filter(item -> chosen.contains(item.getValue().getGround()))
+                .filter(item -> item.getValue().getGround() != IntroductoryDemotedOrOtherGrounds.RENT_ARREARS)
+                .toList());
+        }
+    }
+
+    private static void reduceWalesGrounds(CitizenClaimGrounds grounds, boolean secureContract) {
         grounds.setHasOtherGrounds(null);
         grounds.setRentArrearsGrounds(null);
         grounds.setGroundReasons(null);
@@ -276,14 +314,20 @@ public class CitizenPossessionClaimApplicableAnswers {
         if (!hasOther) {
             grounds.setOtherGroundsDetails(null);
         }
+        if (secureContract && grounds.getWalesMandatoryGrounds() != null) {
+            grounds.setWalesMandatoryGrounds(grounds.getWalesMandatoryGrounds().stream()
+                .filter(ground -> ground != null && CitizenClaimGrounds.isOfferedOnSecureContract(ground))
+                .collect(Collectors.toCollection(HashSet::new)));
+        }
+        Set<DiscretionaryGroundWales> discretionary = grounds.getWalesDiscretionaryGrounds();
+        if (discretionary == null || !discretionary.contains(DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160)) {
+            grounds.setWalesEstateManagementGrounds(null);
+        }
         if (grounds.getWalesGroundReasons() != null) {
-            // Rent arrears grounds are not asked for a reason
-            Set<String> asked = new HashSet<>(grounds.walesGroundCodes());
+            Set<String> asked = grounds.walesGroundCodesNeedingReasons();
             grounds.setWalesGroundReasons(grounds.getWalesGroundReasons().stream()
                                               .filter(item -> item != null && item.getValue() != null)
                                               .filter(item -> asked.contains(item.getValue().getGround()))
-                                              .filter(item -> !CitizenClaimGrounds
-                                                  .isWalesRentArrearsGround(item.getValue().getGround()))
                                               .toList());
         }
     }

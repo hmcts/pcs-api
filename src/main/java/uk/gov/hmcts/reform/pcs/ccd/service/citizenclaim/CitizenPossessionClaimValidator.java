@@ -30,6 +30,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 
 import java.time.LocalDate;
@@ -262,6 +263,10 @@ public class CitizenPossessionClaimValidator {
     }
 
     private static void validateGrounds(CitizenPossessionClaim claim, List<String> errors) {
+        if (claim.isOtherTenancy()) {
+            validateOtherTenancyGrounds(claim, errors);
+            return;
+        }
         if (claim.isWales()) {
             validateWalesGrounds(claim, errors);
             return;
@@ -399,12 +404,41 @@ public class CitizenPossessionClaimValidator {
         if (other) {
             requireText(errors, "grounds.otherGroundsDetails", grounds.getOtherGroundsDetails(), REASON_MAX);
         }
+        if (chosen.contains(DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160.name())
+            && grounds.chosenEstateManagementGrounds().isEmpty()) {
+            errors.add(required("grounds.walesEstateManagementGrounds"));
+        }
+        if (claim.isSecureContract() && grounds.getWalesMandatoryGrounds() != null
+            && grounds.getWalesMandatoryGrounds().stream()
+                .anyMatch(ground -> ground == null || !CitizenClaimGrounds.isOfferedOnSecureContract(ground))) {
+            errors.add(required("grounds.walesMandatoryGrounds"));
+        }
 
         Map<String, String> reasons = grounds.walesReasonsByGround();
-        chosen.stream()
-            .filter(code -> !CitizenClaimGrounds.isWalesRentArrearsGround(code))
+        grounds.walesGroundCodesNeedingReasons()
             .forEach(code -> requireText(errors, "grounds.walesGroundReasons." + code, reasons.get(code),
                                          REASON_MAX));
+    }
+
+    private static void validateOtherTenancyGrounds(CitizenPossessionClaim claim, List<String> errors) {
+        CitizenClaimGrounds grounds = claim.getGrounds();
+        Set<IntroductoryDemotedOrOtherGrounds> chosen =
+            grounds == null ? Set.of() : grounds.chosenOtherTenancyGrounds();
+        if (chosen.isEmpty()) {
+            errors.add(required("grounds.otherTenancyGrounds"));
+            return;
+        }
+        if (chosen.contains(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS)) {
+            CitizenClaimRentArrears rentArrears = claim.getRentArrears();
+            if (rentArrears == null || rentArrears.getCurrentArrears() == null) {
+                errors.add(required("rentArrears.currentArrears"));
+            }
+        }
+        Map<IntroductoryDemotedOrOtherGrounds, String> reasons = grounds.otherTenancyReasonsByGround();
+        chosen.stream()
+            .filter(ground -> ground != IntroductoryDemotedOrOtherGrounds.RENT_ARREARS)
+            .forEach(ground -> requireText(errors, "grounds.otherTenancyGroundReasons." + ground.name(),
+                                           reasons.get(ground), REASON_MAX));
     }
 
     private static void validateNotice(CitizenClaimNotice notice, List<String> errors) {

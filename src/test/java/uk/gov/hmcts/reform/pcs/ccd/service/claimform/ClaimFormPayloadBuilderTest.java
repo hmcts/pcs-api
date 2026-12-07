@@ -534,6 +534,36 @@ class ClaimFormPayloadBuilderTest {
         }
 
         @Test
+        void citizenWalesOtherContractGrounds_printAsTheEnglandOtherTenancyGroundsDo() {
+            PcsCaseEntity pcsCase = minimalCase(LegislativeCountry.WALES);
+            ClaimEntity claim = pcsCase.getClaims().getFirst();
+            claim.setClaimantType(ClaimantType.PRIVATE_LANDLORD);
+            Stream.of(new String[] {"RENT_ARREARS", null}, new String[] {"BREACH_OF_THE_TENANCY", "Sublet it"},
+                      new String[] {"OTHER", "Left the keys with a stranger"})
+                .forEach(ground -> claim.getClaimGrounds().add(ClaimGroundEntity.builder()
+                    .category(ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER)
+                    .code(ground[0])
+                    .reason(ground[1])
+                    .isRentArrears("RENT_ARREARS".equals(ground[0]))
+                    .claim(claim)
+                    .build()));
+
+            ClaimFormPayload payload = builder.build(pcsCase);
+
+            assertThat(payload.getGrounds()).extracting(ClaimFormGround::getNameAndNumber)
+                .containsExactlyInAnyOrder("Rent arrears", "Breach of the tenancy", "Other");
+            assertThat(payload.getGroundsWithReasons())
+                .extracting(ClaimFormGround::getNameAndNumber, ClaimFormGround::getReasonFreeText)
+                .containsExactly(tuple("Breach of the tenancy", "Sublet it"));
+            assertThat(payload.getWhyClaimingPossessionGrounds())
+                .extracting(ClaimFormGround::getNameAndNumber, ClaimFormGround::getReasonFreeText)
+                .containsExactly(tuple("Other grounds", "Left the keys with a stranger"));
+            assertThat(payload.isHasRentArrearsGround()).isTrue();
+            assertThat(payload.isShowGroundsYesNoQuestion()).isFalse();
+            assertThat(payload.getOtherGroundsDescription()).isNull();
+        }
+
+        @Test
         void walesStandardEstateManagement_prefixedChildrenNoStandaloneParent() {
             // Estate management (s.160) is a parent checkbox: GFP shows prefixed children, not a bare
             // "Estate management grounds (section 160)" parent row.

@@ -5,9 +5,11 @@ import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
@@ -40,7 +42,7 @@ public final class CitizenPossessionClaimFixtures {
 
     /**
      * The complete claim for a property in Wales: the occupation contract, the Wales grounds (section 157 rent
-     * arrears, section 160 estate management, section 199 and Others) and the required documents.
+     * arrears, section 160 with two estate management grounds, section 199 and Others) and the required documents.
      */
     public static CitizenPossessionClaim completeWalesClaim() {
         CitizenPossessionClaim claim = completeClaim();
@@ -61,10 +63,13 @@ public final class CitizenPossessionClaimFixtures {
             .walesDiscretionaryGrounds(Set.of(DiscretionaryGroundWales.RENT_ARREARS_S157,
                                               DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160))
             .walesMandatoryGrounds(Set.of(MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199))
+            .walesEstateManagementGrounds(Set.of(EstateManagementGroundsWales.BUILDING_WORKS,
+                                                 EstateManagementGroundsWales.RESERVE_SUCCESSORS))
             .otherGrounds(Set.of(PrivateLandlordAssuredGround.OTHER))
             .otherGroundsDetails("Another reason")
             .walesGroundReasons(List.of(
-                walesReason(DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160, "Building works planned"),
+                walesReason(EstateManagementGroundsWales.BUILDING_WORKS, "Building works planned"),
+                walesReason(EstateManagementGroundsWales.RESERVE_SUCCESSORS, "A reserve successor"),
                 walesReason(MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199, "Break clause used")))
             .build());
         return claim;
@@ -89,6 +94,48 @@ public final class CitizenPossessionClaimFixtures {
                 regulatedReason(PrivateLandlordRegulatedGround.REGULATED_GROUND_13, "Let as a holiday home")))
             .build());
         return claim;
+    }
+
+    /**
+     * The complete claim on an "Other" tenancy in England: rent arrears, antisocial behaviour and absolute
+     * grounds, with a reason for each but rent arrears.
+     */
+    public static CitizenPossessionClaim completeOtherTenancyClaim() {
+        CitizenPossessionClaim claim = completeClaim();
+        claim.getTenancy().setTenancyType(CitizenClaimTenancyType.OTHER);
+        claim.getTenancy().setOtherTenancyTypeDetails("Company let");
+        claim.setGrounds(otherTenancyGrounds());
+        return claim;
+    }
+
+    /**
+     * The complete claim for a property in Wales on an "Other" occupation contract, with the same grounds as
+     * {@link #completeOtherTenancyClaim()}.
+     */
+    public static CitizenPossessionClaim completeWalesOtherContractClaim() {
+        CitizenPossessionClaim claim = completeWalesClaim();
+        claim.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.OTHER);
+        claim.getTenancy().setOtherOccupationContractDetails("Licence to occupy");
+        claim.setGrounds(otherTenancyGrounds());
+        return claim;
+    }
+
+    private static CitizenClaimGrounds otherTenancyGrounds() {
+        return CitizenClaimGrounds.builder()
+            .otherTenancyGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS,
+                                        IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL,
+                                        IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS))
+            .otherTenancyGroundReasons(List.of(
+                otherTenancyReason(IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS, "Serious offence"),
+                otherTenancyReason(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL, "Noise every night")))
+            .build();
+    }
+
+    public static ListValue<CitizenClaimOtherTenancyGroundReason> otherTenancyReason(
+        IntroductoryDemotedOrOtherGrounds ground, String reason) {
+        return ListValue.<CitizenClaimOtherTenancyGroundReason>builder()
+            .value(CitizenClaimOtherTenancyGroundReason.builder().ground(ground).reason(reason).build())
+            .build();
     }
 
     public static ListValue<CitizenClaimRegulatedGroundReason> regulatedReason(PrivateLandlordRegulatedGround ground,

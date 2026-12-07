@@ -422,8 +422,10 @@ class CitizenPossessionClaimSubmitServiceTest {
                 tuple("RENT_ARREARS_S157", ClaimGroundCategory.WALES_STANDARD_OTHER_DISCRETIONARY, null, true),
                 tuple("ESTATE_MANAGEMENT_GROUNDS_S160", ClaimGroundCategory.WALES_STANDARD_OTHER_DISCRETIONARY, null,
                       false),
-                tuple("OTHER_ESTATE_MANAGEMENT_REASONS", ClaimGroundCategory.WALES_STANDARD_OTHER_ESTATE_MANAGEMENT,
+                tuple("BUILDING_WORKS", ClaimGroundCategory.WALES_STANDARD_OTHER_ESTATE_MANAGEMENT,
                       "Building works planned", false),
+                tuple("RESERVE_SUCCESSORS", ClaimGroundCategory.WALES_STANDARD_OTHER_ESTATE_MANAGEMENT,
+                      "A reserve successor", false),
                 tuple("LANDLORD_BREAK_CLAUSE_S199", ClaimGroundCategory.WALES_STANDARD_OTHER_MANDATORY,
                       "Break clause used", false),
                 tuple("OTHER", ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_OTHER, null, false));
@@ -432,6 +434,45 @@ class CitizenPossessionClaimSubmitServiceTest {
             .singleElement()
             .extracting(ClaimGroundEntity::getDescription)
             .isEqualTo("Another reason");
+    }
+
+    @Test
+    void shouldFileTheGroundsOfAnOtherTenancyAsTheLegalRepOtherTenancyClaimDoes() {
+        submit(CitizenPossessionClaimFixtures.completeOtherTenancyClaim());
+
+        verify(claimRepository).save(claimCaptor.capture());
+        ClaimEntity claim = claimCaptor.getValue();
+        assertThat(claim.getDueToRentArrears()).isEqualTo(YesOrNo.YES);
+        assertThat(claim.getClaimGrounds())
+            .extracting(ClaimGroundEntity::getCode, ClaimGroundEntity::getCategory, ClaimGroundEntity::getReason,
+                        ClaimGroundEntity::getDescription, ClaimGroundEntity::getIsRentArrears)
+            .containsExactlyInAnyOrder(
+                tuple("RENT_ARREARS", ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER, null, null, true),
+                tuple("ANTI_SOCIAL", ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER, "Noise every night", null,
+                      false),
+                tuple("ABSOLUTE_GROUNDS", ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER, "Serious offence", null,
+                      false));
+        assertThat(pcsCaseEntity.getTenancyLicence().getType()).isEqualTo(CombinedLicenceType.OTHER);
+        assertThat(pcsCaseEntity.getTenancyLicence().getOtherTypeDetails()).isEqualTo("Company let");
+    }
+
+    @Test
+    void shouldFileTheGroundsOfAnOtherOccupationContractInWalesAsAnOtherTenancyInEngland() {
+        pcsCaseEntity.setLegislativeCountry(LegislativeCountry.WALES);
+        CitizenPossessionClaim walesOther = CitizenPossessionClaimFixtures.completeWalesOtherContractClaim();
+        walesOther.getGrounds().setOtherTenancyGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.OTHER));
+        walesOther.getGrounds().setOtherTenancyGroundReasons(List.of(
+            CitizenPossessionClaimFixtures.otherTenancyReason(IntroductoryDemotedOrOtherGrounds.OTHER, "Subletting")));
+
+        submit(walesOther);
+
+        verify(claimRepository).save(claimCaptor.capture());
+        ClaimEntity claim = claimCaptor.getValue();
+        assertThat(claim.getDueToRentArrears()).isEqualTo(YesOrNo.NO);
+        assertThat(claim.getClaimGrounds())
+            .extracting(ClaimGroundEntity::getCode, ClaimGroundEntity::getCategory, ClaimGroundEntity::getReason)
+            .containsExactly(tuple("OTHER", ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER, "Subletting"));
+        assertThat(claim.getRentArrears()).isNull();
     }
 
     @Test

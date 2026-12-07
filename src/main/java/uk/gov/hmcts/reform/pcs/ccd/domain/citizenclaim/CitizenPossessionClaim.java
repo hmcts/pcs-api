@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.HasDraftVersion;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.util.List;
@@ -93,7 +94,35 @@ public class CitizenPossessionClaim implements HasDraftVersion {
             && tenancy.getTenancyType() == CitizenClaimTenancyType.REGULATED;
     }
 
+    /**
+     * Whether the tenancy in England, or the occupation contract in Wales, is "Other", which asks the short list of
+     * grounds and a reason for each ground but rent arrears.
+     */
+    @JsonIgnore
+    public boolean isOtherTenancy() {
+        if (tenancy == null) {
+            return false;
+        }
+        return isWales()
+            ? tenancy.getOccupationContractType() == OccupationLicenceTypeWales.OTHER
+            : tenancy.getTenancyType() == CitizenClaimTenancyType.OTHER;
+    }
+
+    /**
+     * Whether a claim for a property in Wales is on a secure contract, which offers fewer mandatory grounds.
+     */
+    @JsonIgnore
+    public boolean isSecureContract() {
+        return isWales()
+            && tenancy != null
+            && tenancy.getOccupationContractType() == OccupationLicenceTypeWales.SECURE_CONTRACT;
+    }
+
     public boolean hasRentArrearsGround() {
+        if (isOtherTenancy()) {
+            return grounds != null
+                && grounds.chosenOtherTenancyGrounds().contains(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS);
+        }
         if (isRegulatedTenancy()) {
             return grounds != null && grounds.hasRegulatedRentArrearsGround();
         }
