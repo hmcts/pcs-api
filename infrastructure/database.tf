@@ -47,7 +47,7 @@ module "postgresql" {
   # Setup access for JiT DB reader group (DTS JIT Access pcs DB Reader SC)
   # and JiT DB writer group (DTS JIT Access pcs DB Writer SC).
   enable_write_group_access      = true
-  force_user_permissions_trigger = "1"
+  force_user_permissions_trigger = "2"
 
 }
 
