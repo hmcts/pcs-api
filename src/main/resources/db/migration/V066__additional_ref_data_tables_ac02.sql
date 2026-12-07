@@ -1,3 +1,6 @@
+-- HDPI-9995 AC2: link the domain tables to the reference tables created in V065. The columns are
+-- nullable; existing rows are backfilled in a separate change.
+
 ALTER TABLE public.claim
   ADD COLUMN claim_outcome_type_key VARCHAR(64)
     CONSTRAINT claim_claim_outcome_type_key_fk REFERENCES public.claim_outcome_type (key);

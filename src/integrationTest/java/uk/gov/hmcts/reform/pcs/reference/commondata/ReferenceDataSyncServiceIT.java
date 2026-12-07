@@ -93,6 +93,45 @@ class ReferenceDataSyncServiceIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    void shouldKeepSeededValuesWhileCrdDoesNotReturnTheCategory() {
+        // when: every category except claim_type answers 404
+        underTest.synchronise();
+
+        // then: V065 seeded these from the agreed MRD values
+        assertThat(activeKeys("claim_outcome_type")).containsExactly(
+            "AAA3-outright", "AAA3-suspend", "AAA3-accelerated", "AAA3-trespass", "AAA3-struck-out",
+            "AAA3-withdrawn");
+        assertThat(activeKeys("general_application_type")).containsExactly(
+            "ga-suspend", "ga-adjourn", "ga-set-aside", "ga-transfer-hc", "ga-other");
+        assertThat(activeKeys("enforcement_type")).containsExactly(
+            "warr-possession", "writ-possession", "warr-restitution", "writ-restitution", "writ-possession-mort",
+            "writ-possession-tres");
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM public.track_type", Integer.class))
+            .isZero();
+    }
+
+    @Test
+    void shouldReferenceTheNewReferenceTablesFromTheDomainTables() {
+        // when
+        List<Map<String, Object>> foreignKeys = jdbcTemplate.queryForList(
+            "SELECT kcu.table_name, kcu.column_name, ccu.table_name AS referenced_table "
+                + "FROM information_schema.table_constraints tc "
+                + "JOIN information_schema.key_column_usage kcu ON kcu.constraint_name = tc.constraint_name "
+                + "JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name = tc.constraint_name "
+                + "WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_schema = 'public' "
+                + "AND ccu.table_name IN ('claim_outcome_type', 'general_application_type', 'enforcement_type')");
+
+        // then
+        assertThat(foreignKeys).containsExactlyInAnyOrder(
+            Map.of("table_name", "claim", "column_name", "claim_outcome_type_key",
+                   "referenced_table", "claim_outcome_type"),
+            Map.of("table_name", "general_application", "column_name", "general_application_type_key",
+                   "referenced_table", "general_application_type"),
+            Map.of("table_name", "enf_case", "column_name", "enforcement_type_key",
+                   "referenced_table", "enforcement_type"));
+    }
+
+    @Test
     void shouldLeaveUnchangedRowsUntouched() {
         // given
         stub(lov("AAA3-SLD", "Social landlord", null, 1L, "Y"));
@@ -171,6 +210,12 @@ class ReferenceDataSyncServiceIT extends AbstractPostgresContainerIT {
     private Map<String, Object> row(String key) {
         return jdbcTemplate.queryForMap(
             "SELECT value_en, value_cy, lov_order, active FROM public.claim_type WHERE key = ?", key);
+    }
+
+    private List<String> activeKeys(String table) {
+        // table is one of the fixed names in this test, never external input
+        return jdbcTemplate.queryForList(
+            "SELECT key FROM public." + table + " WHERE active = 'Y' ORDER BY lov_order", String.class);
     }
 
     private Timestamp lastModified(String key) {
