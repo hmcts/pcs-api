@@ -196,7 +196,7 @@ public class SdpClaimSnapshotJdbcRepository {
     @Transactional
     public void replaceAllSnapshots(List<SdpClaimSnapshotEntity> snapshots) {
         deleteAllSnapshots();
-        upsertSnapshots(snapshots);
+        batchUpsert(snapshots);
     }
 
     public List<SdpClaimSnapshotHeader> findHeadersByClaimId(Collection<UUID> ids) {
@@ -221,6 +221,10 @@ public class SdpClaimSnapshotJdbcRepository {
 
     @Transactional
     public void upsertSnapshots(List<SdpClaimSnapshotEntity> snapshots) {
+        batchUpsert(snapshots);
+    }
+
+    private void batchUpsert(List<SdpClaimSnapshotEntity> snapshots) {
         if (snapshots == null || snapshots.isEmpty()) {
             return;
         }
