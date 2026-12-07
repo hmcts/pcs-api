@@ -1,0 +1,8 @@
+{
+  "name": "pcs-servicebus-emulator-tools",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@azure/service-bus": "^7.9.5"
+  }
+}

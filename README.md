@@ -295,6 +295,55 @@ It can be run as follows:
 docker compose -f docker-compose-wiremock.yml up -d
 ```
 
+### Running with the Service Bus emulator
+
+HMC tells pcs-api about hearing changes through Azure Service Bus: it publishes a message to the `hmc-to-cft-aat`
+topic, pcs-api reads it from its subscription, gets the hearing from HMC's `GET /hearing/{id}`, saves it and, for a
+hearing that is listed and fixed, schedules a hearing notice task. To run that flow locally,
+`docker-compose-servicebus.yml` starts the
+[Azure Service Bus emulator](https://learn.microsoft.com/en-us/azure/service-bus-messaging/overview-emulator) with the
+`hmc-to-cft-aat` topic and a `hmc-to-pcs-subscription-local` subscription that filters on `hmctsServiceId=AAA3`, as
+the real one does. The emulator's configuration is in `servicebus-emulator/Config.json`.
+
+You need Docker, and Node.js to send messages. The emulator only speaks AMQP, so messages are sent with the script in
+`servicebus-emulator/` rather than with curl or Postman.
+
+#### Start it
+
+With `bootWithCCD`, set `LOCAL_SERVICE_BUS=true` in your Run config or before running it:
+
+```bash
+LOCAL_SERVICE_BUS=true ./gradlew bootWithCCD 
+```
+
+This starts the emulator alongside Wiremock (which stubs HMC's `GET /hearing/{id}`), waits for it to be healthy, and
+points pcs-api at it. The emulator takes 20 to 30 seconds to start. The `hmc-integration-enabled` flag is already on
+in `gradle.properties` when LaunchDarkly is offline. 
+
+Within 30 seconds of starting, pcs-api logs
+`HMC integration enabled: started consuming hmc-to-cft-aat/hmc-to-pcs-subscription-local`.
+
+
+#### Send a message
+
+Create a case first, for example through XUI at `http://localhost:3000`: the message must name a case that exists in
+your local database. Then send a notification as HMC would:
+
+```bash
+cd servicebus-emulator
+npm install    # first time only
+node send-hmc-message.mjs <caseRef> [hearingId] [hmcStatus] [deploymentId]
+```
+
+#### Stop it
+
+`bootWithCCD` leaves its containers running. To stop the emulator:
+
+```bash
+docker compose -f docker-compose-servicebus.yml down
+```
+
+
 ### Running with Wiremock in Preview environment
 
 To enable a Wiremock pod in the Preview environment for a PR, add the label `pr-values:wiremock` to the PR. This
