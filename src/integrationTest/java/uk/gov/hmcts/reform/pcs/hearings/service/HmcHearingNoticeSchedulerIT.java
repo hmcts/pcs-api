@@ -1,0 +1,175 @@
+package uk.gov.hmcts.reform.pcs.hearings.service;
+
+import com.github.kagkarlsson.scheduler.ScheduledExecution;
+import com.github.kagkarlsson.scheduler.SchedulerClient;
+import com.github.kagkarlsson.scheduler.task.CompletionHandler;
+import com.github.kagkarlsson.scheduler.task.ExecutionContext;
+import com.github.kagkarlsson.scheduler.task.TaskInstance;
+import com.github.kagkarlsson.scheduler.task.helper.CustomTask;
+import com.launchdarkly.sdk.server.integrations.TestData;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import uk.gov.hmcts.reform.pcs.ccd.model.HmcHearingNoticeTaskData;
+import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static uk.gov.hmcts.reform.pcs.ccd.task.HmcHearingNoticeTaskComponent.HMC_HEARING_NOTICE_TASK_DESCRIPTOR;
+import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
+
+/**
+ * A hearing that HMC has listed gets a notice task in db-scheduler's table, with the hearing's notice data, at the
+ * time its priority calls for. The integration tests run no scheduler, so a test runs the task itself.
+ */
+@PcsCcdEventTest
+@DisplayName("HMC hearing notice task")
+class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
+
+    private static final String TASK_NAME = HMC_HEARING_NOTICE_TASK_DESCRIPTOR.getTaskName();
+    private static final LocalTime STANDARD_SEND_TIME = LocalTime.of(15, 0);
+
+    @Autowired
+    private HmcHearingNoticeScheduler scheduler;
+    @Autowired
+    private SchedulerClient schedulerClient;
+    @Autowired
+    private CustomTask<HmcHearingNoticeTaskData> hmcHearingNoticeTask;
+    @Autowired
+    private TestData flags;
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void setUp() {
+        deleteTasks();
+        setHmcIntegration(true);
+    }
+
+    @AfterEach
+    void tearDown() {
+        setHmcIntegration(false);
+        deleteTasks();
+    }
+
+    @Test
+    @DisplayName("a standard hearing's task runs at the next 15:00 UK time")
+    void standardHearingRunsAtTheNextSendTime() {
+        Instant before = Instant.now();
+
+        scheduler.schedule(hearing("2000000001", 1, "Standard"));
+
+        Instant runsAt = onlyTask().getExecutionTime();
+        assertThat(runsAt.atZone(UK_ZONE_ID).toLocalTime()).isEqualTo(STANDARD_SEND_TIME);
+        assertThat(runsAt).isAfterOrEqualTo(before.minusSeconds(1));
+        // A day is 25 hours long when the clocks go back
+        assertThat(runsAt).isBefore(before.plus(Duration.ofHours(25)));
+    }
+
+    @Test
+    @DisplayName("an urgent hearing's task runs straight away")
+    void urgentHearingRunsNow() {
+        Instant before = Instant.now();
+
+        scheduler.schedule(hearing("2000000002", 1, "Urgent"));
+
+        assertThat(onlyTask().getExecutionTime()).isBetween(before.minusSeconds(1), Instant.now().plusSeconds(1));
+    }
+
+    @Test
+    @DisplayName("the task keeps the hearing's notice data")
+    void taskKeepsTheNoticeData() {
+        HmcHearingNoticeTaskData hearing = hearing("2000000003", 2, "Standard");
+
+        scheduler.schedule(hearing);
+
+        ScheduledExecution<HmcHearingNoticeTaskData> task = onlyTask();
+        assertThat(task.getTaskInstance().getId()).isEqualTo("2000000003-v2");
+        assertThat(task.getData()).isEqualTo(hearing);
+    }
+
+    @Test
+    @DisplayName("a hearing version gets one task, however often HMC says it is listed")
+    void sameVersionIsScheduledOnce() {
+        scheduler.schedule(hearing("2000000004", 1, "Standard"));
+        scheduler.schedule(hearing("2000000004", 1, "Standard"));
+
+        assertThat(tasks()).extracting(task -> task.getTaskInstance().getId()).containsExactly("2000000004-v1");
+    }
+
+    @Test
+    @DisplayName("a relisted hearing gets a task for its new version")
+    void newVersionIsScheduledAgain() {
+        scheduler.schedule(hearing("2000000005", 1, "Standard"));
+        scheduler.schedule(hearing("2000000005", 2, "Standard"));
+
+        assertThat(tasks()).extracting(task -> task.getTaskInstance().getId())
+            .containsExactlyInAnyOrder("2000000005-v1", "2000000005-v2");
+    }
+
+    @Test
+    @DisplayName("no task is scheduled while HMC integration is off")
+    void noTaskWhileHmcIntegrationIsOff() {
+        setHmcIntegration(false);
+
+        scheduler.schedule(hearing("2000000006", 1, "Urgent"));
+
+        assertThat(tasks()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("the scheduled task runs and is removed")
+    void scheduledTaskRunsAndIsRemoved() {
+        scheduler.schedule(hearing("2000000007", 1, "Urgent"));
+        ScheduledExecution<HmcHearingNoticeTaskData> task = onlyTask();
+
+        CompletionHandler<HmcHearingNoticeTaskData> completion = hmcHearingNoticeTask.execute(
+            new TaskInstance<>(TASK_NAME, task.getTaskInstance().getId(), task.getData()),
+            mock(ExecutionContext.class));
+
+        assertThat(completion).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
+    }
+
+    private static HmcHearingNoticeTaskData hearing(String hmcHearingId, int requestVersion, String priority) {
+        return HmcHearingNoticeTaskData.builder()
+            .caseReference(1234567890123456L)
+            .hmcHearingId(hmcHearingId)
+            .requestVersion(requestVersion)
+            .hearingStartDateTime(LocalDateTime.of(2027, 1, 11, 10, 0))
+            .durationMinutes(60)
+            .venueId("231596")
+            .hearingTypeKey("AAA3-FPH")
+            .hearingChannelKeys(List.of("INTER", "VID"))
+            .hearingPriority(priority)
+            .build();
+    }
+
+    private List<ScheduledExecution<HmcHearingNoticeTaskData>> tasks() {
+        return schedulerClient.getScheduledExecutionsForTask(TASK_NAME, HmcHearingNoticeTaskData.class);
+    }
+
+    private ScheduledExecution<HmcHearingNoticeTaskData> onlyTask() {
+        List<ScheduledExecution<HmcHearingNoticeTaskData>> tasks = tasks();
+        assertThat(tasks).hasSize(1);
+        return tasks.getFirst();
+    }
+
+    private void deleteTasks() {
+        jdbc.update("DELETE FROM scheduled_tasks WHERE task_name = ?", TASK_NAME);
+    }
+
+    private void setHmcIntegration(boolean on) {
+        flags.update(flags.flag(FeatureFlag.HMC_INTEGRATION.key()).variationForAll(on));
+    }
+}
