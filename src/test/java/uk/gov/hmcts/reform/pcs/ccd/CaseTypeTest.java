@@ -134,8 +134,12 @@ class CaseTypeTest {
         when(builder.tab("caseDetails", "Case Details")).thenReturn(caseDetailsTabBuilder);
         final TabBuilder<PCSCase, AccessProfile> messagesTabBuilder = TabBuilder.builder(PCSCase.class, utils);
         when(builder.tab("Messages", "Messages")).thenReturn(messagesTabBuilder);
+        final TabBuilder<PCSCase, AccessProfile> notificationsTabBuilder = TabBuilder.builder(PCSCase.class, utils);
+        when(builder.tab("notifications", "Notifications")).thenReturn(notificationsTabBuilder);
         final TabBuilder<PCSCase, AccessProfile> ordersTabBuilder = TabBuilder.builder(PCSCase.class, utils);
         when(builder.tab("orders", "Orders")).thenReturn(ordersTabBuilder);
+        final TabBuilder<PCSCase, AccessProfile> caseHearingsTabBuilder = TabBuilder.builder(PCSCase.class, utils);
+        when(builder.tab("caseHearings", "Case hearings")).thenReturn(caseHearingsTabBuilder);
         when(builder.tab("judicialNotes", "Judicial notes")).thenReturn(judicialNotesTabBuilder);
         when(builder.categories(AccessProfile.GA_CLAIMANT_SOLICITOR))
             .thenReturn(CaseCategory.CaseCategoryBuilder.builder(AccessProfile.GA_CLAIMANT_SOLICITOR));
@@ -159,14 +163,16 @@ class CaseTypeTest {
         final Tab<PCSCase, AccessProfile> caseFlagsTab = caseFlagsTabBuilder.build();
         final Tab<PCSCase, AccessProfile> supportTab = supportTabBuilder.build();
         final Tab<PCSCase, AccessProfile> messagesTab = messagesTabBuilder.build();
+        final Tab<PCSCase, AccessProfile> notificationsTab = notificationsTabBuilder.build();
         final Tab<PCSCase, AccessProfile> ordersTab = ordersTabBuilder.build();
+        final Tab<PCSCase, AccessProfile> caseHearingsTab = caseHearingsTabBuilder.build();
         final Tab<PCSCase, AccessProfile> judicialNotesTab = judicialNotesTabBuilder.build();
 
         // Then
         assertThat(nextStepsTab.getFields()).extracting(TabField::getId).contains("nextStepsMarkdown");
         assertThat(summaryTab.getFields()).extracting(TabField::getId).contains("confirmEvictionSummaryMarkup");
         assertThat(caseHistoryTab.getFields()).extracting(TabField::getId).contains("caseHistory");
-        assertThat(hiddenTab.getFields()).hasSize(4);
+        assertThat(hiddenTab.getFields()).hasSize(6);
         assertThat(serviceRequestTab.getFields()).extracting(TabField::getId).contains("waysToPay");
         assertThat(paymentHistoryTab.getFields()).extracting(TabField::getId)
             .containsExactly("casePaymentHistoryViewer");
@@ -174,6 +180,10 @@ class CaseTypeTest {
             .isEqualTo("[STATE]!=\"AWAITING_SUBMISSION_TO_HMCTS\"");
         assertThat(messagesTab.getShowCondition())
             .isEqualTo("[STATE]!=\"AWAITING_SUBMISSION_TO_HMCTS\" AND featureFlags.makeOrderEnabled=\"YES\"");
+        assertThat(notificationsTab.getShowCondition()).isEqualTo(
+            "[STATE]!=\"AWAITING_SUBMISSION_TO_HMCTS\" AND featureFlags.hearingAndNotificationTabsEnabled=\"YES\"");
+        assertThat(notificationsTab.getFields()).extracting(TabField::getId)
+            .containsExactly("notificationsMarkdownLabel", "notificationsMarkdown");
         assertThat(ordersTab.getFields()).extracting(TabField::getId)
             .containsExactly("orderListMarkdownLabel", "orderListMarkdown");
         assertThat(ordersTab.getShowCondition()).isEqualTo("featureFlags.makeOrderEnabled=\"YES\"");
@@ -190,7 +200,7 @@ class CaseTypeTest {
         // One tab per topic: field permissions decide who sees it, so no tab but Support names roles.
         for (Tab<PCSCase, AccessProfile> tab : List.of(nextStepsTab, summaryTab, caseHistoryTab, hiddenTab,
             serviceRequestTab, paymentHistoryTab, caseLinksTab, casePartiesTab, caseFileViewTab, caseDetailsTab,
-            caseNotesTab, caseFlagsTab, judicialNotesTab, messagesTab, ordersTab)) {
+            caseNotesTab, caseFlagsTab, judicialNotesTab, messagesTab, notificationsTab, ordersTab, caseHearingsTab)) {
             assertThat(tab.getForRoles()).as(tab.getTabID()).isEmpty();
         }
         verify(builder).tabsRespectDeclaredFieldAccess();
@@ -297,7 +307,9 @@ class CaseTypeTest {
         when(builder.tab("caseFlags", "Case flags")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("support", "Support")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("Messages", "Messages")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
+        when(builder.tab("notifications", "Notifications")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("orders", "Orders")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
+        when(builder.tab("caseHearings", "Case hearings")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("caseDetails", "Case Details")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.tab("judicialNotes", "Judicial notes")).thenReturn(TabBuilder.builder(PCSCase.class, utils));
         when(builder.categories(AccessProfile.GA_CLAIMANT_SOLICITOR))

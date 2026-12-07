@@ -1,6 +1,7 @@
 import { expect, Page } from "@playwright/test";
 import { EnforcementCommonUtils } from "@utils/actions/element-actions/enforcementUtils.action";
 import { IValidation, validationRecord } from "@utils/interfaces";
+import { waitForInteractive } from "@utils/common/locator.utils";
 
 export class ValidatePrePopulatedValues implements IValidation {
   async validate(page: Page, validation: string, fieldName: validationRecord, data: validationRecord): Promise<void> {
@@ -27,6 +28,7 @@ export class ValidatePrePopulatedValues implements IValidation {
         .locator('input[type="radio"]');
     }
     let retrieved;
+    await waitForInteractive(radioButtons);
     const count = await radioButtons.count();
 
     if (count === 0) throw new Error(`Radio button related to the question ${fieldName.question} not found`);
@@ -68,6 +70,7 @@ export class ValidatePrePopulatedValues implements IValidation {
     let retrieved;
     let retrievedArray: string[] = [];
     let expectedString;
+    await waitForInteractive(checkBoxes);
     const count = await checkBoxes.count();
 
     if (count === 0) throw new Error(`check box related to the question ${fieldName.question} not found`);

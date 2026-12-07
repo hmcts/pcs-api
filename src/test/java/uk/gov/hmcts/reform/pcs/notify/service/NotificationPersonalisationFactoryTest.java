@@ -42,7 +42,6 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.entry;
 import static org.mockito.Mock.Strictness.LENIENT;
 import static org.mockito.Mockito.when;
 
@@ -766,8 +765,30 @@ class NotificationPersonalisationFactoryTest {
     }
 
     @Test
-    void shouldUseThePortalUrlAsTheHearingNoticeLoginLink() {
-        assertThat(factory.hearingNotice().toMap()).containsExactly(entry("loginUrl", "frontEndUrl"));
+    void shouldAddressAHearingNoticeEmailToThePartyWithTheCaseAndLoginLink() {
+        stubClaimantParty();
+        PartyEntity defendant = stubDefendantParty();
+
+        assertThat(factory.hearingNotice(pcsCaseEntity, defendant, null).toMap())
+            .containsEntry("firstName", "John")
+            .containsEntry("lastName", "Doe")
+            .containsEntry("caseNumber", "1234-5678-90")
+            .containsEntry("claimantName", "JANE SMITH")
+            .containsEntry("primaryDefendantName", "JOHN DOE")
+            .containsEntry("loginUrl", "frontEndUrl")
+            .containsKey("caseName");
+    }
+
+    @Test
+    void shouldAddressAHearingNoticeEmailSentThroughALegalRepresentativeToTheFirm() {
+        stubClaimantParty();
+        PartyEntity defendant = stubDefendantParty();
+
+        assertThat(factory.hearingNotice(pcsCaseEntity, defendant, createOrganisation("Solicitors Org")).toMap())
+            .containsEntry("firstName", "Solicitors Org")
+            .containsEntry("lastName", "")
+            .containsEntry("primaryDefendantName", "JOHN DOE")
+            .containsEntry("loginUrl", "frontEndUrl");
     }
 
     private PartyEntity createParty(String firstName, String lastName) {
