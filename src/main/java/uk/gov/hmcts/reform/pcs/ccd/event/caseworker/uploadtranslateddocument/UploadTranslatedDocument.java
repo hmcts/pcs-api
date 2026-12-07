@@ -22,6 +22,9 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.UPLOAD_TRANSLATED_DOCU
 @RequiredArgsConstructor
 public class UploadTranslatedDocument implements CCDConfig<PCSCase, State, UserRole> {
 
+    /** Shown if the event is reached while the flag is off; the show condition only hides it in ExUI. */
+    public static final String NOT_AVAILABLE = "Uploading a translated document is not available";
+
     private final UploadTranslatedDocumentStartHandler startHandler;
     private final UploadTranslatedDocumentSubmitHandler submitHandler;
     private final TranslationRelatesToPage translationRelatesToPage;

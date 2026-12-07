@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
 import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.uploadtranslateddocument.TranslationRelatesToPage;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -38,7 +39,7 @@ class UploadTranslatedDocumentTest extends BaseEventTest {
         setEventUnderTest(new UploadTranslatedDocument(
             startHandler,
             submitHandler,
-            new TranslationRelatesToPage(new TextAreaValidationService())
+            new TranslationRelatesToPage(new TextAreaValidationService(), mock(FeatureToggleService.class))
         ));
     }
 

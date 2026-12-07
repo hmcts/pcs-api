@@ -13,11 +13,14 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslatedDocumentD
 import uk.gov.hmcts.reform.pcs.ccd.page.CcdPage;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.ArrayList;
 import java.util.List;
 
+import static uk.gov.hmcts.reform.pcs.ccd.event.caseworker.uploadtranslateddocument.UploadTranslatedDocument.NOT_AVAILABLE;
 import static uk.gov.hmcts.reform.pcs.ccd.service.translateddocument.TranslationRelatesToListService.OTHER_CODE;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.UPLOAD_TRANSLATED_DOCUMENT;
 
 @AllArgsConstructor
 @Component
@@ -32,6 +35,7 @@ public class TranslationRelatesToPage implements CcdPageConfiguration, CcdPage {
     private static final String OTHER_SELECTED = "translatedDoc_RelatesTo=\"" + OTHER_CODE + "\"";
 
     private final TextAreaValidationService textAreaValidationService;
+    private final FeatureToggleService featureToggleService;
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -54,6 +58,9 @@ public class TranslationRelatesToPage implements CcdPageConfiguration, CcdPage {
     private AboutToStartOrSubmitResponse<PCSCase, State> midEvent(CaseDetails<PCSCase, State> details,
                                                                   CaseDetails<PCSCase, State> detailsBefore) {
         PCSCase caseData = details.getData();
+        if (!featureToggleService.isEnabled(UPLOAD_TRANSLATED_DOCUMENT)) {
+            return textAreaValidationService.createValidationResponse(caseData, List.of(NOT_AVAILABLE));
+        }
         return textAreaValidationService.createValidationResponse(caseData, validate(caseData));
     }
 
