@@ -141,8 +141,8 @@ class HearingRecords {
             return null;
         }
         if (recorded != null) {
+            // The note stays its creator's, whoever saves the hearing.
             recorded.setNote(note);
-            recorded.setUser(judge);
             return recorded;
         }
         JudicialNoteEntity created = JudicialNoteEntity.builder().note(note).createdOn(now).build();
