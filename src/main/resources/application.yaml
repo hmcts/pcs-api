@@ -351,6 +351,13 @@ expired-case-deletion:
   discard-after-days: ${EXPIRED_CASE_DELETION_DISCARD_AFTER_DAYS:30}
   sql-limit: ${EXPIRED_CASE_DELETION_SQL_LIMIT:200}
 
+case-bundle-cleanup:
+  # Off switch. Any instance can run the clean-up, so turn it off on both pcs-api and pcs-bundle-worker.
+  enabled: ${CASE_BUNDLE_CLEANUP_ENABLED:true}
+  schedule: ${CASE_BUNDLE_CLEANUP_SCHEDULE:FIXED_DELAY|3600s}
+  # The most bundles one run deletes; the rest wait for the next.
+  batch-size: ${CASE_BUNDLE_CLEANUP_BATCH_SIZE:5000}
+
 respond-to-claim-draft-deletion:
   schedule: ${RESPOND_TO_CLAIM_DRAFT_DELETION_SCHEDULE:DAILY|01:00}
   discard-after-days: ${RESPOND_TO_CLAIM_DRAFT_DELETION_DISCARD_AFTER_DAYS:30}
