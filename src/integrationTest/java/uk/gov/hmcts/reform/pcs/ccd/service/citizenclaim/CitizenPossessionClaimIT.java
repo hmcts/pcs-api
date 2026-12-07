@@ -791,8 +791,9 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    @DisplayName("A claim on a secure contract in Wales files only the grounds a secure contract offers, and prints "
-        + "a reason for each estate management ground")
+    @DisplayName("A claim on a secure contract in Wales files only the grounds a secure contract offers, under the "
+        + "secure contract categories and codes a legal-rep claim uses, and prints a reason for each estate "
+        + "management ground")
     void shouldSaveAndSubmitAWelshSecureContractClaim() throws Exception {
         long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
         caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
@@ -816,20 +817,29 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
                                               DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160))
             .walesEstateManagementGrounds(Set.of(EstateManagementGroundsWales.RESERVE_SUCCESSORS))
             .walesMandatoryGrounds(Set.of(MandatoryGroundWales.FAILURE_TO_GIVE_UP_POSSESSION_S170,
+                                          MandatoryGroundWales.LANDLORD_NOTICE_FT_END_S186,
+                                          MandatoryGroundWales.FAIL_TO_GIVE_UP_BREAK_NOTICE_S191,
+                                          MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199,
                                           MandatoryGroundWales.SERIOUS_ARREARS_PERIODIC_S181))
             .hasRentArrearsGrounds(VerticalYesNo.YES)
             .walesGroundReasons(List.of(
                 walesReason(DiscretionaryGroundWales.ANTISOCIAL_BEHAVIOUR_S157.name(), "Noise every night"),
                 walesReason(EstateManagementGroundsWales.RESERVE_SUCCESSORS.name(), "A reserve successor"),
-                walesReason(MandatoryGroundWales.FAILURE_TO_GIVE_UP_POSSESSION_S170.name(), "Did not leave")))
+                walesReason(MandatoryGroundWales.FAILURE_TO_GIVE_UP_POSSESSION_S170.name(), "Did not leave"),
+                walesReason(MandatoryGroundWales.LANDLORD_NOTICE_FT_END_S186.name(), "Fixed term ended"),
+                walesReason(MandatoryGroundWales.FAIL_TO_GIVE_UP_BREAK_NOTICE_S191.name(), "Break notice ignored"),
+                walesReason(MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199.name(), "Break clause used")))
             .build());
         caseService.saveDraft(caseReference, answers);
 
         CitizenPossessionClaim draft = caseService.loadDraft(caseReference).orElseThrow();
-        assertThat(draft.getGrounds().getWalesMandatoryGrounds()).hasSize(2);
+        assertThat(draft.getGrounds().getWalesMandatoryGrounds()).hasSize(5);
         CitizenPossessionClaim applicable = applicableAnswers.of(draft);
         assertThat(applicable.getGrounds().getWalesMandatoryGrounds())
-            .containsExactly(MandatoryGroundWales.FAILURE_TO_GIVE_UP_POSSESSION_S170);
+            .containsExactlyInAnyOrder(MandatoryGroundWales.FAILURE_TO_GIVE_UP_POSSESSION_S170,
+                                       MandatoryGroundWales.LANDLORD_NOTICE_FT_END_S186,
+                                       MandatoryGroundWales.FAIL_TO_GIVE_UP_BREAK_NOTICE_S191,
+                                       MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199);
         assertThat(applicable.hasRentArrearsGround()).isFalse();
         assertThat(validator.validateForSubmit(applicable)).isEmpty();
 
@@ -843,12 +853,21 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         assertThat(claim.getDueToRentArrears()).isEqualTo(YesOrNo.NO);
         assertThat(claim.getRentArrears()).isNull();
         assertThat(claim.getClaimGrounds())
-            .extracting(ClaimGroundEntity::getCode, ClaimGroundEntity::getReason, ClaimGroundEntity::getIsRentArrears)
+            .extracting(ClaimGroundEntity::getCategory, ClaimGroundEntity::getCode, ClaimGroundEntity::getReason,
+                        ClaimGroundEntity::getIsRentArrears)
             .containsExactlyInAnyOrder(
-                tuple("ANTISOCIAL_BEHAVIOUR_S157", "Noise every night", false),
-                tuple("ESTATE_MANAGEMENT_GROUNDS_S160", null, false),
-                tuple("RESERVE_SUCCESSORS", "A reserve successor", false),
-                tuple("FAILURE_TO_GIVE_UP_POSSESSION_S170", "Did not leave", false));
+                tuple(ClaimGroundCategory.WALES_SECURE_DISCRETIONARY, "ANTISOCIAL_BEHAVIOUR_S157",
+                      "Noise every night", false),
+                tuple(ClaimGroundCategory.WALES_SECURE_DISCRETIONARY, "ESTATE_MANAGEMENT_GROUNDS_S160", null, false),
+                tuple(ClaimGroundCategory.WALES_SECURE_ESTATE_MANAGEMENT, "RESERVE_SUCCESSORS", "A reserve successor",
+                      false),
+                tuple(ClaimGroundCategory.WALES_SECURE_MANDATORY, "FAILURE_TO_GIVE_UP_POSSESSION_S170",
+                      "Did not leave", false),
+                tuple(ClaimGroundCategory.WALES_SECURE_MANDATORY, "LANDLORD_NOTICE_S186", "Fixed term ended", false),
+                tuple(ClaimGroundCategory.WALES_SECURE_MANDATORY, "FAILURE_TO_GIVE_UP_POSSESSION_S191",
+                      "Break notice ignored", false),
+                tuple(ClaimGroundCategory.WALES_SECURE_MANDATORY, "LANDLORD_NOTICE_S199", "Break clause used",
+                      false));
 
         ClaimFormPayload payload = claimFormPayloadBuilder.build(pcsCase);
         assertThat(payload.getGroundsWithReasons())
@@ -857,7 +876,21 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
                 tuple("Antisocial behaviour (breach of contract) (section 157)", "Noise every night"),
                 tuple("Estate management grounds (section 160): Reserve successors (ground G)", "A reserve successor"),
                 tuple("Failure to give up possession on date specified in contract-holder’s notice (section 170)",
-                      "Did not leave"));
+                      "Did not leave"),
+                tuple("Landlord’s notice in connection with end of fixed term given (section 186)",
+                      "Fixed term ended"),
+                tuple("Failure to give up possession on date specified in contract-holder’s break clause notice "
+                          + "(section 191)", "Break notice ignored"),
+                tuple("Notice given under a landlord’s break clause (section 199)", "Break clause used"));
+        assertThat(payload.getGrounds()).extracting(ClaimFormGround::getNameAndNumber)
+            .containsExactlyInAnyOrder(
+                "Antisocial behaviour (breach of contract) (section 157)",
+                "Estate management grounds (section 160): Reserve successors (ground G)",
+                "Failure to give up possession on date specified in contract-holder’s notice (section 170)",
+                "Landlord’s notice in connection with end of fixed term given (section 186)",
+                "Failure to give up possession on date specified in contract-holder’s break clause notice "
+                    + "(section 191)",
+                "Notice given under a landlord’s break clause (section 199)");
         assertThat(payload.isHasRentArrearsGround()).isFalse();
     }
 

@@ -14,6 +14,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractDiscretionaryGroundsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractMandatoryGroundsWales;
 
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -269,6 +271,38 @@ public class CitizenClaimGrounds {
                 LANDLORD_BREAK_CLAUSE_S199 -> true;
             case LANDLORD_NOTICE_PERIODIC_S178, SERIOUS_ARREARS_PERIODIC_S181, SERIOUS_ARREARS_FIXED_TERM_S187,
                 CONVERTED_FIXED_TERM_SCH12_25B2 -> false;
+        };
+    }
+
+    /**
+     * The ground a legal-rep claim files for a mandatory Wales ground chosen on a secure contract, which the citizen
+     * journey names by its standard contract code.
+     */
+    public static SecureContractMandatoryGroundsWales toSecureContractGround(MandatoryGroundWales ground) {
+        return switch (ground) {
+            case FAILURE_TO_GIVE_UP_POSSESSION_S170 ->
+                SecureContractMandatoryGroundsWales.FAILURE_TO_GIVE_UP_POSSESSION_S170;
+            case LANDLORD_NOTICE_FT_END_S186 -> SecureContractMandatoryGroundsWales.LANDLORD_NOTICE_S186;
+            case FAIL_TO_GIVE_UP_BREAK_NOTICE_S191 ->
+                SecureContractMandatoryGroundsWales.FAILURE_TO_GIVE_UP_POSSESSION_S191;
+            case LANDLORD_BREAK_CLAUSE_S199 -> SecureContractMandatoryGroundsWales.LANDLORD_NOTICE_S199;
+            case LANDLORD_NOTICE_PERIODIC_S178, SERIOUS_ARREARS_PERIODIC_S181, SERIOUS_ARREARS_FIXED_TERM_S187,
+                CONVERTED_FIXED_TERM_SCH12_25B2 ->
+                throw new IllegalArgumentException(ground + " is not a ground on a secure contract");
+        };
+    }
+
+    /**
+     * The ground a legal-rep claim files for a discretionary Wales ground chosen on a secure contract.
+     */
+    public static SecureContractDiscretionaryGroundsWales toSecureContractGround(DiscretionaryGroundWales ground) {
+        return switch (ground) {
+            case RENT_ARREARS_S157 -> SecureContractDiscretionaryGroundsWales.RENT_ARREARS_S157;
+            case ANTISOCIAL_BEHAVIOUR_S157 -> SecureContractDiscretionaryGroundsWales.ANTISOCIAL_BEHAVIOUR_S157;
+            case OTHER_BREACH_OF_CONTRACT_S157 ->
+                SecureContractDiscretionaryGroundsWales.OTHER_BREACH_OF_CONTRACT_S157;
+            case ESTATE_MANAGEMENT_GROUNDS_S160 ->
+                SecureContractDiscretionaryGroundsWales.ESTATE_MANAGEMENT_GROUNDS_S160;
         };
     }
 

@@ -18,6 +18,9 @@ import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
@@ -117,6 +120,34 @@ public final class CitizenPossessionClaimFixtures {
         claim.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.OTHER);
         claim.getTenancy().setOtherOccupationContractDetails("Licence to occupy");
         claim.setGrounds(otherTenancyGrounds());
+        return claim;
+    }
+
+    /**
+     * The complete claim for a property in Wales on a secure contract, with every ground a secure contract offers:
+     * the four section 157 and 160 grounds, all nine estate management grounds and the four mandatory grounds, with a
+     * reason for each ground asked for one.
+     */
+    public static CitizenPossessionClaim completeWalesSecureContractClaim() {
+        CitizenPossessionClaim claim = completeWalesClaim();
+        claim.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.SECURE_CONTRACT);
+        final Set<MandatoryGroundWales> mandatory = Set.of(MandatoryGroundWales.FAILURE_TO_GIVE_UP_POSSESSION_S170,
+                                                           MandatoryGroundWales.LANDLORD_NOTICE_FT_END_S186,
+                                                           MandatoryGroundWales.FAIL_TO_GIVE_UP_BREAK_NOTICE_S191,
+                                                           MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199);
+        List<ListValue<CitizenClaimWalesGroundReason>> reasons = new ArrayList<>();
+        reasons.add(walesReason(DiscretionaryGroundWales.ANTISOCIAL_BEHAVIOUR_S157, "Noise every night"));
+        reasons.add(walesReason(DiscretionaryGroundWales.OTHER_BREACH_OF_CONTRACT_S157, "Kept a dog"));
+        Arrays.stream(EstateManagementGroundsWales.values())
+            .forEach(ground -> reasons.add(walesReason(ground, "Reason for " + ground.name())));
+        mandatory.forEach(ground -> reasons.add(walesReason(ground, "Reason for " + ground.name())));
+        claim.setGrounds(CitizenClaimGrounds.builder()
+            .hasRentArrearsGrounds(VerticalYesNo.YES)
+            .walesDiscretionaryGrounds(EnumSet.allOf(DiscretionaryGroundWales.class))
+            .walesEstateManagementGrounds(EnumSet.allOf(EstateManagementGroundsWales.class))
+            .walesMandatoryGrounds(mandatory)
+            .walesGroundReasons(reasons)
+            .build());
         return claim;
     }
 

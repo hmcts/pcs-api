@@ -289,7 +289,7 @@ public class CitizenPossessionClaimSubmitService {
             return buildOtherTenancyClaimGrounds(grounds);
         }
         if (wales) {
-            return buildWalesClaimGrounds(grounds);
+            return buildWalesClaimGrounds(grounds, claim.isSecureContract());
         }
         if (claim.isRegulatedTenancy()) {
             return buildRegulatedClaimGrounds(grounds);
@@ -337,7 +337,11 @@ public class CitizenPossessionClaimSubmitService {
             .toList();
     }
 
-    private static List<ClaimGroundEntity> buildWalesClaimGrounds(CitizenClaimGrounds grounds) {
+    /**
+     * The grounds for a Wales claim. On a secure contract they are filed under the secure contract categories and
+     * codes, as a legal-rep claim on a secure contract files them.
+     */
+    private static List<ClaimGroundEntity> buildWalesClaimGrounds(CitizenClaimGrounds grounds, boolean secureContract) {
         Map<String, String> reasons = grounds.walesReasonsByGround();
         List<ClaimGroundEntity> entities = new ArrayList<>();
 
@@ -345,8 +349,12 @@ public class CitizenPossessionClaimSubmitService {
             grounds.getWalesDiscretionaryGrounds(), Set.<DiscretionaryGroundWales>of());
         discretionary.stream().sorted().forEach(ground -> {
             entities.add(ClaimGroundEntity.builder()
-                             .category(ClaimGroundCategory.WALES_STANDARD_OTHER_DISCRETIONARY)
-                             .code(ground.name())
+                             .category(secureContract
+                                           ? ClaimGroundCategory.WALES_SECURE_DISCRETIONARY
+                                           : ClaimGroundCategory.WALES_STANDARD_OTHER_DISCRETIONARY)
+                             .code(secureContract
+                                       ? CitizenClaimGrounds.toSecureContractGround(ground).name()
+                                       : ground.name())
                              .reason(ground == DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160
                                          ? null : reasons.get(ground.name()))
                              .isRentArrears(CitizenClaimGrounds.isWalesRentArrearsGround(ground.name()))
@@ -354,7 +362,9 @@ public class CitizenPossessionClaimSubmitService {
             if (ground == DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160) {
                 grounds.chosenEstateManagementGrounds().forEach(estate -> entities.add(
                     ClaimGroundEntity.builder()
-                        .category(ClaimGroundCategory.WALES_STANDARD_OTHER_ESTATE_MANAGEMENT)
+                        .category(secureContract
+                                      ? ClaimGroundCategory.WALES_SECURE_ESTATE_MANAGEMENT
+                                      : ClaimGroundCategory.WALES_STANDARD_OTHER_ESTATE_MANAGEMENT)
                         .code(estate.name())
                         .reason(reasons.get(estate.name()))
                         .isRentArrears(false)
@@ -366,8 +376,10 @@ public class CitizenPossessionClaimSubmitService {
             grounds.getWalesMandatoryGrounds(), Set.<MandatoryGroundWales>of());
         mandatory.stream().sorted().forEach(ground -> entities.add(
             ClaimGroundEntity.builder()
-                .category(ClaimGroundCategory.WALES_STANDARD_OTHER_MANDATORY)
-                .code(ground.name())
+                .category(secureContract
+                              ? ClaimGroundCategory.WALES_SECURE_MANDATORY
+                              : ClaimGroundCategory.WALES_STANDARD_OTHER_MANDATORY)
+                .code(secureContract ? CitizenClaimGrounds.toSecureContractGround(ground).name() : ground.name())
                 .reason(reasons.get(ground.name()))
                 .isRentArrears(CitizenClaimGrounds.isWalesRentArrearsGround(ground.name()))
                 .build()));

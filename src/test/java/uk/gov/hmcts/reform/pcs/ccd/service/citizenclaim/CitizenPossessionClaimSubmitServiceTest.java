@@ -43,7 +43,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFix
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsReasonsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractDiscretionaryGroundsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessionWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractMandatoryGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WalesDocuments;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
@@ -65,6 +70,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissio
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
+import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesSecureClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.feesandpay.exception.FeeNotFoundException;
@@ -82,6 +88,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -97,6 +104,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory.WALES_SECURE_DISCRETIONARY;
+import static uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory.WALES_SECURE_ESTATE_MANAGEMENT;
+import static uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory.WALES_SECURE_MANDATORY;
 
 @ExtendWith(MockitoExtension.class)
 class CitizenPossessionClaimSubmitServiceTest {
@@ -434,6 +444,71 @@ class CitizenPossessionClaimSubmitServiceTest {
             .singleElement()
             .extracting(ClaimGroundEntity::getDescription)
             .isEqualTo("Another reason");
+    }
+
+    @Test
+    void shouldFileTheGroundsOfASecureContractUnderTheSecureContractCategoriesAndCodes() {
+        pcsCaseEntity.setLegislativeCountry(LegislativeCountry.WALES);
+
+        submit(CitizenPossessionClaimFixtures.completeWalesSecureContractClaim());
+
+        verify(claimRepository).save(claimCaptor.capture());
+        ClaimEntity claim = claimCaptor.getValue();
+        assertThat(claim.getDueToRentArrears()).isEqualTo(YesOrNo.YES);
+        assertThat(claim.getClaimGrounds())
+            .extracting(ClaimGroundEntity::getCode, ClaimGroundEntity::getCategory, ClaimGroundEntity::getReason,
+                        ClaimGroundEntity::getIsRentArrears)
+            .containsExactlyInAnyOrder(
+                tuple("RENT_ARREARS_S157", WALES_SECURE_DISCRETIONARY, null, true),
+                tuple("ANTISOCIAL_BEHAVIOUR_S157", WALES_SECURE_DISCRETIONARY, "Noise every night", false),
+                tuple("OTHER_BREACH_OF_CONTRACT_S157", WALES_SECURE_DISCRETIONARY, "Kept a dog", false),
+                tuple("ESTATE_MANAGEMENT_GROUNDS_S160", WALES_SECURE_DISCRETIONARY, null, false),
+                tuple("BUILDING_WORKS", WALES_SECURE_ESTATE_MANAGEMENT, "Reason for BUILDING_WORKS", false),
+                tuple("REDEVELOPMENT_SCHEMES", WALES_SECURE_ESTATE_MANAGEMENT, "Reason for REDEVELOPMENT_SCHEMES",
+                      false),
+                tuple("CHARITIES", WALES_SECURE_ESTATE_MANAGEMENT, "Reason for CHARITIES", false),
+                tuple("DISABLED_SUITABLE_DWELLING", WALES_SECURE_ESTATE_MANAGEMENT,
+                      "Reason for DISABLED_SUITABLE_DWELLING", false),
+                tuple("HOUSING_ASSOCIATIONS_AND_TRUSTS", WALES_SECURE_ESTATE_MANAGEMENT,
+                      "Reason for HOUSING_ASSOCIATIONS_AND_TRUSTS", false),
+                tuple("SPECIAL_NEEDS_DWELLINGS", WALES_SECURE_ESTATE_MANAGEMENT,
+                      "Reason for SPECIAL_NEEDS_DWELLINGS", false),
+                tuple("RESERVE_SUCCESSORS", WALES_SECURE_ESTATE_MANAGEMENT, "Reason for RESERVE_SUCCESSORS", false),
+                tuple("JOINT_CONTRACT_HOLDERS", WALES_SECURE_ESTATE_MANAGEMENT, "Reason for JOINT_CONTRACT_HOLDERS",
+                      false),
+                tuple("OTHER_ESTATE_MANAGEMENT_REASONS", WALES_SECURE_ESTATE_MANAGEMENT,
+                      "Reason for OTHER_ESTATE_MANAGEMENT_REASONS", false),
+                tuple("FAILURE_TO_GIVE_UP_POSSESSION_S170", WALES_SECURE_MANDATORY,
+                      "Reason for FAILURE_TO_GIVE_UP_POSSESSION_S170", false),
+                tuple("LANDLORD_NOTICE_S186", WALES_SECURE_MANDATORY, "Reason for LANDLORD_NOTICE_FT_END_S186", false),
+                tuple("FAILURE_TO_GIVE_UP_POSSESSION_S191", WALES_SECURE_MANDATORY,
+                      "Reason for FAIL_TO_GIVE_UP_BREAK_NOTICE_S191", false),
+                tuple("LANDLORD_NOTICE_S199", WALES_SECURE_MANDATORY, "Reason for LANDLORD_BREAK_CLAUSE_S199", false));
+    }
+
+    @Test
+    void shouldFileTheGroundsOfASecureContractAsTheLegalRepSecureContractClaimDoes() {
+        pcsCaseEntity.setLegislativeCountry(LegislativeCountry.WALES);
+
+        submit(CitizenPossessionClaimFixtures.completeWalesSecureContractClaim());
+
+        PCSCase legalRepCase = PCSCase.builder()
+            .secureContractGroundsForPossessionWales(SecureContractGroundsForPossessionWales.builder()
+                .discretionaryGrounds(EnumSet.allOf(SecureContractDiscretionaryGroundsWales.class))
+                .estateManagementGrounds(EnumSet.allOf(EstateManagementGroundsWales.class))
+                .mandatoryGrounds(EnumSet.allOf(SecureContractMandatoryGroundsWales.class))
+                .build())
+            .groundsReasonsWales(GroundsReasonsWales.builder().build())
+            .build();
+        List<ClaimGroundEntity> legalRepGrounds = new WalesSecureClaimGroundService()
+            .createClaimGroundEntities(legalRepCase);
+
+        verify(claimRepository).save(claimCaptor.capture());
+        assertThat(claimCaptor.getValue().getClaimGrounds())
+            .extracting(ClaimGroundEntity::getCategory, ClaimGroundEntity::getCode, ClaimGroundEntity::getIsRentArrears)
+            .containsExactlyInAnyOrderElementsOf(legalRepGrounds.stream()
+                .map(ground -> tuple(ground.getCategory(), ground.getCode(), ground.getIsRentArrears()))
+                .toList());
     }
 
     @Test
