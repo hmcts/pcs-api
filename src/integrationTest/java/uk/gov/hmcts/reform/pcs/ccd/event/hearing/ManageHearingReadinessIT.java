@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
@@ -87,31 +88,42 @@ class ManageHearingReadinessIT extends AbstractPostgresContainerIT {
             .getHearingSelection()).isNull();
         assertThat(events.view(reference, staff).caseManagementR2Enabled()).isFalse();
 
-        assertThat(addHearing(reference, HearingType.POSSESSION).state()).isEqualTo(HEARING_READINESS);
+        assertThat(addHearing(reference, HearingType.POSSESSION).state()).isEqualTo(CASE_ISSUED);
+        verify(camundaService, never()).cancelTask(reference, TaskType.NEW_CLAIM_CREATE_NEW_HEARING);
     }
 
-    @Test
-    void withRelease2OffListingAHearingLeavesTheStateAndTheTaskAlone() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void withRelease2OffListingAHearingLeavesTheStateAndTheTaskAlone(boolean manageHearingEnabled) {
         flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(false));
+        flags.update(flags.flag(FeatureFlag.MANAGE_HEARING_R2.key()).clearTargets().variationForAll(false)
+            .variationForUser(staff.uid(), manageHearingEnabled));
         long reference = cases.issue();
 
         var added = addHearing(reference, HearingType.POSSESSION);
 
         assertThat(added.state()).isEqualTo(CASE_ISSUED);
+        assertThat(stateOf(reference)).isEqualTo(CASE_ISSUED);
         assertThat(historyStates(reference)).containsExactly("manageHearing=" + CASE_ISSUED);
         verify(camundaService, never()).cancelTask(reference, TaskType.NEW_CLAIM_CREATE_NEW_HEARING);
     }
 
-    @Test
-    void withRelease2OffCancellingTheOnlyHearingLeavesTheCaseAtHearingReadiness() {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void withRelease2OffCancellingTheOnlyHearingLeavesTheCaseAtHearingReadiness(boolean manageHearingEnabled) {
         long reference = cases.issue();
-        int hearingId = cases.hearing(reference, LocalDateTime.of(2030, 1, 2, 10, 0), false);
+        final int hearingId = cases.hearing(reference, LocalDateTime.of(2030, 1, 2, 10, 0), false);
         changeState(reference, HEARING_READINESS);
         flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(false));
+        flags.update(flags.flag(FeatureFlag.MANAGE_HEARING_R2.key()).clearTargets().variationForAll(false)
+            .variationForUser(staff.uid(), manageHearingEnabled));
 
         var cancelled = cancelHearing(reference, hearingId);
 
         assertThat(cancelled.state()).isEqualTo(HEARING_READINESS);
+        assertThat(stateOf(reference)).isEqualTo(HEARING_READINESS);
+        assertThat(historyStates(reference)).containsExactly(
+            "changeCaseState=" + HEARING_READINESS, "manageHearing=" + HEARING_READINESS);
     }
 
     @Test
