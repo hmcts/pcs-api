@@ -68,6 +68,26 @@ class ManageHearingReadinessIT extends AbstractPostgresContainerIT {
     @AfterEach
     void restoreRelease2() {
         flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(true));
+        flags.update(flags.flag(FeatureFlag.MANAGE_HEARING_R2.key()).clearTargets().variationForAll(false));
+    }
+
+    @Test
+    void withRelease2OffOnlyStaffChosenForTheUpdatedManageHearingGetIt() {
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(false));
+        flags.update(flags.flag(FeatureFlag.MANAGE_HEARING_R2.key()).clearTargets().variationForAll(false)
+            .variationForUser(staff.uid(), true));
+        var other = events.registerActor("Other", "Administrator", "caseworker-pcs");
+        long reference = cases.issue();
+        cases.hearing(reference, LocalDateTime.of(2030, 1, 2, 10, 0), false);
+
+        // The updated Manage hearing asks which hearing; today's takes the next one.
+        assertThat(events.start(reference, "manageHearing").as(staff).startExpectingSuccess().caseData()
+            .getHearingSelection().getListItems()).hasSize(1);
+        assertThat(events.start(reference, "manageHearing").as(other).startExpectingSuccess().caseData()
+            .getHearingSelection()).isNull();
+        assertThat(events.view(reference, staff).caseManagementR2Enabled()).isFalse();
+
+        assertThat(addHearing(reference, HearingType.POSSESSION).state()).isEqualTo(HEARING_READINESS);
     }
 
     @Test

@@ -21,7 +21,7 @@ import java.util.Set;
  * main claim. Cancelling the last main-claim hearing of a case in Hearing Readiness moves it to Case
  * Progression to wait for the next action; a case already moved on by a judicial order stays put.
  * Moving to Hearing Readiness closes the open request to list a hearing. None of this happens until
- * case management release 2 is switched on.
+ * the updated Manage hearing is switched on, for the member of staff or by case management release 2.
  */
 @Component
 @Slf4j
@@ -65,7 +65,8 @@ public class HearingReadiness {
     }
 
     private boolean movesCases() {
-        return featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2);
+        return featureToggleService.isEnabled(FeatureFlag.MANAGE_HEARING_R2)
+            || featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2);
     }
 
     private static boolean isMainClaim(HearingEntity hearing) {
