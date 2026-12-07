@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
@@ -102,7 +103,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.Collection;
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.DynamicRadioList;
@@ -707,6 +710,14 @@ public class PCSCase {
     )
     private CitizenPossessionClaim citizenPossessionClaim;
 
+    /**
+     * The draft journeys' answer roots on this case data that carry a draft version.
+     */
+    @JsonIgnore
+    public Stream<HasDraftVersion> draftVersionedAnswers() {
+        return Stream.of(possessionClaimResponse, citizenPossessionClaim).filter(Objects::nonNull);
+    }
+
     @JsonUnwrapped
     private DefendantPaperResponseRequest defendantPaperResponse;
 
@@ -826,12 +837,20 @@ public class PCSCase {
     @CCD(label = "Which message are you replying to?", searchable = false)
     private DynamicList messageReplyList;
 
+    /** Whether a message is waiting for the user's side, which the event asks them to choose only if one is. */
+    @CCD(searchable = false)
+    private YesOrNo messageHasOpenMessages;
+
     @CCD(searchable = false)
     private String messageSummaryMarkdown;
 
     /** The message the task the event was started from is for, which the event holds the user to. */
     @CCD(searchable = false)
     private String messageTaskMessageId;
+
+    /** The subject of the message being replied to, which the reply page and check your answers show. */
+    @CCD(label = "Message subject", searchable = false)
+    private String messageReplySubject;
 
     @CCD(label = "Message history", searchable = false, typeOverride = TextArea)
     private String messageHistory;
