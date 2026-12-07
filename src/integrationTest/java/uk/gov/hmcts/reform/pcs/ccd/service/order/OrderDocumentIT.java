@@ -214,7 +214,7 @@ class OrderDocumentIT extends OrderEventIT {
 
         assertThat(outcome.audit().summary()).isEqualTo("Order referred to the Welsh Language Unit");
         UUID translation = pendingTranslation(caseReference);
-        verify(camundaService).createTask(eq(caseReference), eq(TaskType.TRANSLATE_ORDER),
+        verify(camundaService).createTask(eq(caseReference), eq(TaskType.TRANSLATE_DOCUMENT),
             contains(">Order adjournment.pdf</a>"), eq(false), eq(translation));
         Actor defendant = party(caseReference, "Jane");
         Actor unit = events.registerActor("Welsh", "Translator", "caseworker-pcs", "wlu-admin");
@@ -223,19 +223,19 @@ class OrderDocumentIT extends OrderEventIT {
 
         Map<String, Object> fromTask = Map.of("client_context", Map.of("user_task", Map.of("task_data",
             Map.of("additional_properties", Map.of("messageId", translation.toString())))));
-        PCSCase form = events.start(caseReference, "uploadWelshTranslation").as(unit).withClientContext(fromTask)
+        PCSCase form = events.start(caseReference, "uploadTranslation").as(unit).withClientContext(fromTask)
             .startExpectingSuccess().caseData();
-        assertThat(form.getTranslationOrderName()).isEqualTo("Order (adjournment).pdf");
+        assertThat(form.getTranslationDocumentName()).isEqualTo("Order (adjournment).pdf");
         PCSCase upload = PCSCase.builder().translationTaskId(form.getTranslationTaskId())
             .translationUpload(events.documents().store("Gorchymyn.pdf")).build();
-        events.event(caseReference, "uploadWelshTranslation", upload).as(unit).submitExpectingSuccess();
+        events.event(caseReference, "uploadTranslation", upload).as(unit).submitExpectingSuccess();
 
         assertThat(documents(caseReference, defendant)).extracting(Document::getFilename)
             .containsExactlyInAnyOrder("Order (adjournment).pdf", "Gorchymyn.pdf");
         verify(camundaService, never()).cancelMessageTask(eq(caseReference), any(), any());
-        assertThat(events.event(caseReference, "uploadWelshTranslation", upload).as(unit)
+        assertThat(events.event(caseReference, "uploadTranslation", upload).as(unit)
             .submitExpectingErrors().errors()).as("sent only once")
-            .containsExactly("That order is not waiting for a Welsh translation");
+            .containsExactly("That document is not waiting for a translation");
     }
 
     @Test
@@ -245,7 +245,7 @@ class OrderDocumentIT extends OrderEventIT {
 
         issueAndAttach(caseReference, true, List.of());
 
-        verify(camundaService, never()).createTask(eq(caseReference), eq(TaskType.TRANSLATE_ORDER), anyString(),
+        verify(camundaService, never()).createTask(eq(caseReference), eq(TaskType.TRANSLATE_DOCUMENT), anyString(),
             anyBoolean(), any());
         assertThat(documents(caseReference, party(caseReference, "Jane"))).hasSize(1);
     }

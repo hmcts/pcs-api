@@ -176,10 +176,10 @@
       </rule>
       <rule id="DecisionRule_pjgzg0h">
         <inputEntry id="UnaryTests_f7hcn3z">
-          <text>"uploadWelshTranslation"</text>
+          <text>"uploadTranslation"</text>
         </inputEntry>
         <outputEntry id="LiteralExpression_brvgcey">
-          <text>"TranslateOrder"</text>
+          <text>"TranslateDocument"</text>
         </outputEntry>
         <outputEntry id="LiteralExpression_q056ioo">
           <text>"Auto"</text>

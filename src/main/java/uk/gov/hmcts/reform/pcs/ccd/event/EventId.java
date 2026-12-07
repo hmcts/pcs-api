@@ -47,5 +47,5 @@ public enum EventId {
     citizenCreatePossessionClaim,
     citizenMakePossessionClaim,
     enforcementPayment,
-    uploadWelshTranslation
+    uploadTranslation
 }

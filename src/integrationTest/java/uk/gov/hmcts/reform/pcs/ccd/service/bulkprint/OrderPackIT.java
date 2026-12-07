@@ -199,13 +199,13 @@ class OrderPackIT extends OrderEventIT {
         assertThat(packRecipientResolver.resolveOrderRecipients(caseId())).isEmpty();
 
         var unit = events.registerActor("Welsh", "Translator", "caseworker-pcs");
-        var pending = events.start(caseReference, "uploadWelshTranslation").as(unit).startExpectingSuccess()
+        var pending = events.start(caseReference, "uploadTranslation").as(unit).startExpectingSuccess()
             .caseData().getTranslationList();
         pending.setValue(pending.getListItems().getFirst());
-        events.event(caseReference, "uploadWelshTranslation", PCSCase.builder().translationList(pending)
+        events.event(caseReference, "uploadTranslation", PCSCase.builder().translationList(pending)
             .translationUpload(events.documents().store("Gorchymyn.pdf")).build()).as(unit).submitExpectingSuccess();
 
-        verify(camundaService).cancelMessageTask(caseReference, pending.getValueCode(), TaskType.TRANSLATE_ORDER);
+        verify(camundaService).cancelMessageTask(caseReference, pending.getValueCode(), TaskType.TRANSLATE_DOCUMENT);
         assertThat(orderEmails()).containsExactlyInAnyOrder("claimant@example.com", "jane@example.com");
         assertThat(packRecipientResolver.resolveOrderRecipients(caseId())).isNotEmpty().allSatisfy(recipient ->
             assertThat(recipient.documents()).extracting(document -> document.getFileName())

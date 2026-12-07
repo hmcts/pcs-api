@@ -852,13 +852,13 @@ public class PCSCase {
     @CCD(searchable = false)
     private String translationTaskId;
 
-    @CCD(label = "Order you have translated", searchable = false)
-    private String translationOrderName;
+    @CCD(label = "Document you have translated", searchable = false)
+    private String translationDocumentName;
 
-    @CCD(label = "Which order have you translated?", searchable = false)
+    @CCD(label = "Which document have you translated?", searchable = false)
     private DynamicList translationList;
 
-    @CCD(label = "Upload the Welsh version", searchable = false)
+    @CCD(label = "Upload the translation", searchable = false)
     private Document translationUpload;
 
     /** The subject of the message being replied to, which the reply page and check your answers show. */
