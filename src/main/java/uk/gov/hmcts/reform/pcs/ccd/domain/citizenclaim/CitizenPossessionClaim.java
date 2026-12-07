@@ -28,6 +28,12 @@ public class CitizenPossessionClaim implements HasDraftVersion {
 
     private VerticalYesNo additionalDefendants;
 
+    // The claimants claiming alongside the claimant
+    private List<ListValue<CitizenClaimAdditionalClaimant>> additionalClaimants;
+
+    // Draft only: the frontend's record of the claimant confirming there are no more claimants
+    private VerticalYesNo additionalClaimantsConfirmed;
+
     // Draft only: the frontend's record of the claimant confirming there are no more defendants
     private VerticalYesNo defendantsConfirmed;
 
