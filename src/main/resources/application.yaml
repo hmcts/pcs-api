@@ -345,6 +345,8 @@ bulk-print:
     recipient-max-age-days: ${LETTER_STATUS_SYNC_RECIPIENT_MAX_AGE_DAYS:180}
 
 case-bundle-cleanup:
+  # Off switch. Any instance can run the clean-up, so turn it off on both pcs-api and pcs-bundle-worker.
+  enabled: ${CASE_BUNDLE_CLEANUP_ENABLED:true}
   schedule: ${CASE_BUNDLE_CLEANUP_SCHEDULE:FIXED_DELAY|3600s}
   # The most bundles one run deletes; the rest wait for the next.
   batch-size: ${CASE_BUNDLE_CLEANUP_BATCH_SIZE:5000}

@@ -6,6 +6,7 @@ import com.github.kagkarlsson.scheduler.task.schedule.Schedules;
 import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
@@ -20,6 +21,7 @@ import java.util.List;
 /**
  * Recurring db-scheduler task that permanently deletes case bundles, from the document store and then from PCS, once
  * they are no longer readable: a day after a newer one replaced them. A case's latest bundle is always kept.
+ * {@code CASE_BUNDLE_CLEANUP_ENABLED} turns it off.
  */
 @Slf4j
 @Component
@@ -43,6 +45,7 @@ public class CaseBundleCleanupScheduledTask {
     }
 
     @Bean
+    @ConditionalOnProperty(name = "case-bundle-cleanup.enabled", havingValue = "true", matchIfMissing = true)
     public RecurringTask<Void> caseBundleCleanupTask() {
         return Tasks.recurring(TASK_NAME, Schedules.parseSchedule(schedule))
             .execute((taskInstance, executionContext) -> deleteReplacedBundles());
