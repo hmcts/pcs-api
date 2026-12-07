@@ -23,11 +23,7 @@ import java.util.Objects;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState.COUNTER_CLAIM_ISSUED;
 
 /**
- * Builds the "What does the translation relate to?" options for the Upload translated document event.
- * The main claim is always first and "Other" always last. Issued general applications, issued counterclaims
- * and submitted defendant responses sit between them, oldest first. Each label uses the name the document has
- * in Case File View, without the file extension, followed by " - submitted [d MMMM yyyy]": for example
- * "General Application GA1 - Claimant 1", "Counterclaim CC1 - Defendant 1" and "Defence - Defendant 1".
+ * Builds the "What does the translation relate to?" options: main claim first, "Other" last, the rest oldest first.
  */
 @Service
 @RequiredArgsConstructor
