@@ -13,7 +13,6 @@ import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 
@@ -31,9 +30,6 @@ class SdpFullExportScheduledTaskTest {
     private static final String FULL_RUN_AT = "2026-12-05T03:00:00Z";
     private static final Instant NOW_BEFORE_RUN = Instant.parse("2026-12-01T00:00:00Z");
     private static final Instant NOW_AFTER_RUN = Instant.parse("2026-12-06T00:00:00Z");
-    private static final int MAX_RETRIES = 3;
-    private static final Duration BACKOFF = Duration.ofMinutes(5);
-
     @Mock
     private ExportService exportService;
 
@@ -133,7 +129,6 @@ class SdpFullExportScheduledTaskTest {
     private SdpFullExportScheduledTask component(boolean enabled, String fullRunAt, Instant now) {
         Clock clock = Clock.fixed(now, ZoneOffset.UTC);
         return new SdpFullExportScheduledTask(
-            exportService, featureToggleService, schedulerClient, clock, enabled, fullRunAt,
-            MAX_RETRIES, BACKOFF);
+            exportService, featureToggleService, schedulerClient, clock, enabled, fullRunAt);
     }
 }

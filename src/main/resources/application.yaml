@@ -214,8 +214,6 @@ sdp:
     filename-prefix: ${SDP_EXPORT_FILENAME_PREFIX:claim_snapshot_delta_}
     full-filename-prefix: ${SDP_EXPORT_FULL_FILENAME_PREFIX:claim_snapshot_full_}
     full-run-at: ${SDP_EXPORT_FULL_RUN_AT:}
-    full-max-retries: ${SDP_EXPORT_FULL_MAX_RETRIES:3}
-    full-backoff-delay: ${SDP_EXPORT_FULL_BACKOFF_DELAY:5m}
 
 access-code-form:
   respond-online-url: ${RESPOND_ONLINE_URL:http://localhost:3209/access-your-case}
