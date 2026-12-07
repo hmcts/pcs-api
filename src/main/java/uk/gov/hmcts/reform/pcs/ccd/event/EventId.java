@@ -51,5 +51,5 @@ public enum EventId {
     MarkForDisposal,
     ConfirmDisposal,
     deleteThisCase,
-    uploadWelshTranslation
+    uploadTranslation
 }

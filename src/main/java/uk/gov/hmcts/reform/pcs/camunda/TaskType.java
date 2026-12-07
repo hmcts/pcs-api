@@ -122,10 +122,10 @@ public enum TaskType {
             taken.
             """
     ),
-    TRANSLATE_ORDER(
-        "TranslateOrder",
-        "Translate order",
-        "Translate the order, then upload the Welsh version."
+    TRANSLATE_DOCUMENT(
+        "TranslateDocument",
+        "Translate document",
+        "Translate the document, then upload the translation."
     ),
     CONFIRM_ORDER_REVIEW(
         "ConfirmOrderReview",

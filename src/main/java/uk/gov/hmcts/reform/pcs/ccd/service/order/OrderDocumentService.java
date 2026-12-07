@@ -2,38 +2,34 @@ package uk.gov.hmcts.reform.pcs.ccd.service.order;
 
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.ActorAttribution;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
 import uk.gov.hmcts.ccd.sdk.SystemEventResult;
-import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.reform.docassembly.domain.OutputType;
-import uk.gov.hmcts.reform.pcs.camunda.CamundaService;
-import uk.gov.hmcts.reform.pcs.camunda.TaskType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderSeal;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentTranslationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderStepEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.model.OrderDocumentTaskData;
-import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PackSkipRules;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
-import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentIdExtractor;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentTranslationService;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentTranslationService.DocumentTranslated;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
-import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.TaskDescriptionService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.document.model.order.OrderDocumentPayload;
@@ -43,7 +39,6 @@ import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
 import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
 import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
 
-import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -86,10 +81,7 @@ public class OrderDocumentService {
     private final ClaimActivityLogService claimActivityLogService;
     private final NotificationService notificationService;
     private final PackSkipRules packSkipRules;
-    private final CamundaService camundaService;
-    private final TaskDescriptionService taskDescriptionService;
-    private final DocumentRepository documentRepository;
-    private final DocumentIdExtractor documentIdExtractor;
+    private final DocumentTranslationService documentTranslationService;
 
     public void generateAndAttach(OrderDocumentTaskData generation) {
         UUID orderId = generation.getOrderId();
@@ -139,38 +131,17 @@ public class OrderDocumentService {
         document.setIssueDate(orderSteps.latest(order).getCreatedAt().atZone(UK_ZONE_ID).toLocalDate());
         order.setDocument(document);
         if (packSkipRules.orderNeedsTranslation(order.getPcsCase())) {
-            requestTranslation(order.getPcsCase(), document);
+            documentTranslationService.request(document, LanguageUsed.ENGLISH, LanguageUsed.WELSH);
         } else {
             send(order);
         }
         return SystemEventResult.withoutStateTransition("orderDocumentGenerated", "Order document generated");
     }
 
-    /** Holds the order from the parties, with a task for the Welsh Language Unit to translate it. */
-    private void requestTranslation(PcsCaseEntity pcsCase, DocumentEntity document) {
-        UUID id = UUID.randomUUID();
-        document.getTranslations().add(DocumentTranslationEntity.builder().id(id).document(document)
-            .fromLanguage(LanguageUsed.ENGLISH).toLanguage(LanguageUsed.WELSH).requestedAt(Instant.now()).build());
-        camundaService.createTask(pcsCase.getCaseReference(), TaskType.TRANSLATE_ORDER,
-            taskDescriptionService.createTranslateOrderDescription(pcsCase.getCaseReference(), document), false, id);
-    }
-
-    /** Adds the translated order to the case and sends both versions to the parties. */
-    public void completeTranslation(DocumentTranslationEntity translation, Document upload) {
-        DocumentEntity original = translation.getDocument();
-        DocumentEntity translated = DocumentEntity.builder()
-            .url(upload.getUrl())
-            .binaryUrl(upload.getBinaryUrl())
-            .documentId(documentIdExtractor.extractDocumentId(upload.getUrl()))
-            .fileName(upload.getFilename())
-            .type(original.getType())
-            .categoryId(original.getCategoryId())
-            .issueDate(original.getIssueDate())
-            .build();
-        original.getPcsCase().addDocument(translated);
-        translation.setTranslatedDocumentId(documentRepository.save(translated).getId());
-        translation.setTranslatedAt(Instant.now());
-        send(orderRepository.findByDocument_Id(original.getId()).orElseThrow());
+    /** Sends an order with its translation, once the translation arrives. */
+    @EventListener
+    public void sendTranslated(DocumentTranslated translated) {
+        orderRepository.findByDocument_Id(translated.original().getId()).ifPresent(this::send);
     }
 
     /**

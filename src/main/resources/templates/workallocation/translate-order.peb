@@ -1,8 +1,0 @@
-### Translate order
-
-A party needs documents in Welsh, so this order has not been sent to anyone:
-<a href="/documentsv2/{{documentId}}/binary" target="_blank" rel="noopener noreferrer">{{filename}}</a>.
-
-Translate it, then
-<a href="/cases/case-details/{{caseReference}}/trigger/uploadWelshTranslation?tid=${[id]}">upload the Welsh version</a>.
-Both versions will be sent to the parties, and the task will close.
