@@ -73,6 +73,7 @@ class SubmitEventHandlerTest {
     private static final long TEST_CASE_REFERENCE = 1234L;
     private static final String CURRENT_USER_ID = UUID.randomUUID().toString();
     private static final String CURRENT_USER_FULL_NAME = "current user full name";
+    private static final String ORG_NAME = "hmcts";
 
     @Mock
     private PcsCaseService pcsCaseService;
@@ -224,6 +225,7 @@ class SubmitEventHandlerTest {
 
             if (feeApplies) {
                 expectedFeeDetails = stubApplicationFeeCalculation(genAppRequest);
+                when(organisationService.getOrganisationNameForCurrentUser()).thenReturn(ORG_NAME);
             } else {
                 stubNoApplicationFee(genAppRequest);
                 expectedFeeDetails = null;
@@ -246,7 +248,7 @@ class SubmitEventHandlerTest {
                 assertThat(feesAndPayTaskData.getCcdCaseNumber()).isEqualTo(Long.toString(TEST_CASE_REFERENCE));
                 assertThat(feesAndPayTaskData.getCaseReference()).isEqualTo(TEST_CASE_REFERENCE);
                 assertThat(feesAndPayTaskData.getFeeDetails()).isEqualTo(expectedFeeDetails);
-                assertThat(feesAndPayTaskData.getResponsiblePartyName()).isEqualTo(CURRENT_USER_FULL_NAME);
+                assertThat(feesAndPayTaskData.getResponsiblePartyName()).isEqualTo(ORG_NAME);
                 assertThat(feesAndPayTaskData.getPaymentCallbackHandlerType()).isEqualTo(GEN_APP_ISSUE);
                 assertThat(feesAndPayTaskData.getRelatedEntityId()).isEqualTo(expectedGenAppEntityId);
                 verify(genAppWaTaskService, never()).createReviewGenAppTask(TEST_CASE_REFERENCE, genAppEntity);
@@ -453,6 +455,7 @@ class SubmitEventHandlerTest {
             String currentUserId = UUID.randomUUID().toString();
             given(securityContextService.getCurrentUserId()).willReturn(currentUserId);
             given(partyService.getPartyEntityByIdamId(currentUserId, TEST_CASE_REFERENCE)).willReturn(applicantParty);
+            given(partyService.getPartyName(applicantParty)).willReturn(CURRENT_USER_FULL_NAME);
 
             stubApplicationFeeCalculation(genAppRequest);
             stubPaymentServiceResponse();
@@ -569,6 +572,7 @@ class SubmitEventHandlerTest {
                                                 PcsCaseEntity pcsCaseEntity,
                                                 PartyEntity applicantParty) {
         GenAppEntity genAppEntity = mock(GenAppEntity.class, withSettings().strictness(Strictness.LENIENT));
+        when(genAppEntity.getParty()).thenReturn(applicantParty);
         when(genAppService
                  .createGenAppEntity(eq(genAppRequest), eq(pcsCaseEntity), eq(applicantParty), any(GenAppState.class)))
             .thenReturn(genAppEntity);

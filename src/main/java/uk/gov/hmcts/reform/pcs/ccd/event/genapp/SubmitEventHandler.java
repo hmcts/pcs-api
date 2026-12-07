@@ -30,7 +30,6 @@ import uk.gov.hmcts.reform.pcs.exception.PartyNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeesAndPayTaskData;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
-import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
@@ -171,7 +170,7 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
                                                         long caseReference,
                                                         FeeDetails feeDetails) {
 
-        String responsibleParty = getResponsiblePartyName();
+        String responsibleParty = getResponsiblePartyName(genAppEntity);
 
         return FeesAndPayTaskData.builder()
             .feeDetails(feeDetails)
@@ -183,15 +182,14 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
             .build();
     }
 
-    private String getResponsiblePartyName() {
+    private String getResponsiblePartyName(GenAppEntity genAppEntity) {
 
         String organisationName = organisationService.getOrganisationNameForCurrentUser();
         if (StringUtils.isNotBlank(organisationName)) {
             return organisationName;
         }
 
-        UserInfo user = securityContextService.getCurrentUserDetails();
-        return user != null ? user.getName() : null;
+        return partyService.getPartyName(genAppEntity.getParty());
     }
 
     private PartyEntity getApplicantParty(long caseReference, PCSCase caseData, GenAppRequest genAppRequest) {
