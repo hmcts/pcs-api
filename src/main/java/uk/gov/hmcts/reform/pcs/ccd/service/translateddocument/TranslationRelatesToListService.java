@@ -1,0 +1,148 @@
+package uk.gov.hmcts.reform.pcs.ccd.service.translateddocument;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.DefendantResponseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+
+import static uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState.COUNTER_CLAIM_ISSUED;
+
+/**
+ * Builds the "What does the translation relate to?" options for the Upload translated document event.
+ * The main claim is always first and "Other" always last. Issued general applications, issued counterclaims
+ * and submitted defendant responses sit between them, oldest first. Each label uses the name the document has
+ * in Case File View followed by " - submitted [d MMMM yyyy]".
+ */
+@Service
+@RequiredArgsConstructor
+public class TranslationRelatesToListService {
+
+    public static final String MAIN_CLAIM_CODE = "MAIN_CLAIM";
+    public static final String GEN_APP_PREFIX = "GEN_APP";
+    public static final String COUNTERCLAIM_PREFIX = "COUNTERCLAIM";
+    public static final String RESPONSE_PREFIX = "RESPONSE";
+    public static final String OTHER_CODE = "OTHER";
+
+    static final String MAIN_CLAIM_LABEL = "Main claim";
+    static final String OTHER_LABEL = "Other";
+
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMMM yyyy");
+
+    private final PartyService partyService;
+
+    public DynamicStringList buildRelatesToList(PcsCaseEntity pcsCaseEntity) {
+        ClaimEntity mainClaim = pcsCaseEntity.getMainClaim();
+
+        List<Option> submissions = new ArrayList<>();
+        submissions.addAll(genAppOptions(pcsCaseEntity.getGenApps()));
+        submissions.addAll(counterClaimOptions(pcsCaseEntity.getCounterClaims()));
+        submissions.addAll(responseOptions(pcsCaseEntity.getDefendantResponses(), mainClaim));
+        submissions.sort(Comparator.comparing(Option::date));
+
+        List<DynamicStringListElement> listItems = new ArrayList<>();
+        listItems.add(element(MAIN_CLAIM_CODE, label(MAIN_CLAIM_LABEL, mainClaimDate(mainClaim))));
+        submissions.forEach(option -> listItems.add(element(option.code(), option.label())));
+        listItems.add(element(OTHER_CODE, OTHER_LABEL));
+
+        return DynamicStringList.builder()
+            .listItems(listItems)
+            .build();
+    }
+
+    private static List<Option> genAppOptions(Collection<GenAppEntity> genApps) {
+        if (genApps == null) {
+            return List.of();
+        }
+        return genApps.stream()
+            .filter(Objects::nonNull)
+            .filter(genApp -> genApp.getApplicationSubmittedDate() != null)
+            .map(genApp -> new Option(
+                GEN_APP_PREFIX + ":" + genApp.getId(),
+                label("General Application GA%d".formatted(genApp.getRank()), genApp.getApplicationSubmittedDate()),
+                genApp.getApplicationSubmittedDate()
+            ))
+            .toList();
+    }
+
+    private static List<Option> counterClaimOptions(List<CounterClaimEntity> counterClaims) {
+        if (counterClaims == null) {
+            return List.of();
+        }
+        return counterClaims.stream()
+            .filter(Objects::nonNull)
+            .filter(counterClaim -> counterClaim.getStatus() == COUNTER_CLAIM_ISSUED)
+            .map(counterClaim -> {
+                LocalDateTime date = firstNonNull(counterClaim.getClaimIssuedDate(),
+                                                  counterClaim.getClaimSubmittedDate());
+                String name = counterClaim.getRank() != null
+                    ? "Counterclaim CC%d".formatted(counterClaim.getRank())
+                    : "Counterclaim";
+                return new Option(COUNTERCLAIM_PREFIX + ":" + counterClaim.getId(), label(name, date), date);
+            })
+            .filter(option -> option.date() != null)
+            .toList();
+    }
+
+    private List<Option> responseOptions(List<DefendantResponseEntity> responses, ClaimEntity mainClaim) {
+        if (responses == null) {
+            return List.of();
+        }
+        return responses.stream()
+            .filter(Objects::nonNull)
+            .filter(response -> response.getResponseSubmittedDate() != null)
+            .map(response -> new Option(
+                RESPONSE_PREFIX + ":" + response.getId(),
+                label(responseName(mainClaim, response.getParty()), response.getResponseSubmittedDate()),
+                response.getResponseSubmittedDate()
+            ))
+            .toList();
+    }
+
+    private String responseName(ClaimEntity mainClaim, PartyEntity party) {
+        if (mainClaim == null || party == null) {
+            return "Defence";
+        }
+        String partyLabel = partyService.getPartyLabel(mainClaim, party.getId());
+        return partyLabel == null ? "Defence" : "Defence - " + partyLabel;
+    }
+
+    private static LocalDateTime mainClaimDate(ClaimEntity mainClaim) {
+        if (mainClaim == null) {
+            return null;
+        }
+        return firstNonNull(mainClaim.getClaimIssuedDate(), mainClaim.getClaimSubmittedDate());
+    }
+
+    private static String label(String name, LocalDateTime date) {
+        return date == null ? name : "%s - submitted %s".formatted(name, DATE_FORMATTER.format(date));
+    }
+
+    private static DynamicStringListElement element(String code, String label) {
+        return DynamicStringListElement.builder()
+            .code(code)
+            .label(label)
+            .build();
+    }
+
+    private static LocalDateTime firstNonNull(LocalDateTime first, LocalDateTime second) {
+        return first != null ? first : second;
+    }
+
+    private record Option(String code, String label, LocalDateTime date) {
+    }
+}

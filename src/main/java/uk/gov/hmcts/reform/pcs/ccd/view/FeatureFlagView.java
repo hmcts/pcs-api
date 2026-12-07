@@ -26,6 +26,7 @@ public class FeatureFlagView {
                                     .makeOrderEnabled(getFlag(FeatureFlag.MAKE_ORDER))
                                     .enforcementEnabled(getFlag(FeatureFlag.ENFORCEMENT))
                                     .caseManagementR2Enabled(getFlag(FeatureFlag.CASE_MANAGEMENT_R2))
+                                    .uploadTranslatedDocumentEnabled(getFlag(FeatureFlag.UPLOAD_TRANSLATED_DOCUMENT))
                                     .build());
     }
 
