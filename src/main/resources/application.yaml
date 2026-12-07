@@ -346,6 +346,8 @@ bulk-print:
 
 case-bundle-cleanup:
   schedule: ${CASE_BUNDLE_CLEANUP_SCHEDULE:FIXED_DELAY|3600s}
+  # The most bundles one run deletes; the rest wait for the next.
+  batch-size: ${CASE_BUNDLE_CLEANUP_BATCH_SIZE:5000}
 
 respond-to-claim-draft-deletion:
   schedule: ${RESPOND_TO_CLAIM_DRAFT_DELETION_SCHEDULE:DAILY|01:00}

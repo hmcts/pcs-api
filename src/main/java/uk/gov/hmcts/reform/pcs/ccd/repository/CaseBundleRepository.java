@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.repository;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import uk.gov.hmcts.reform.pcs.ccd.entity.bundle.CaseBundleEntity;
@@ -26,5 +27,5 @@ public interface CaseBundleRepository extends JpaRepository<CaseBundleEntity, UU
               and newer.caseRevision > bundle.caseRevision
               and newer.createdAt <= :time)
         """)
-    List<CaseBundleEntity> findReplacedBefore(Instant time);
+    List<CaseBundleEntity> findReplacedBefore(Instant time, Limit limit);
 }

@@ -7,6 +7,7 @@ import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.entity.bundle.CaseBundleEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.CaseBundleRepository;
@@ -29,13 +30,16 @@ public class CaseBundleCleanupScheduledTask {
     private final CaseBundleRepository bundles;
     private final DocumentImportService documents;
     private final String schedule;
+    private final int batchSize;
 
     public CaseBundleCleanupScheduledTask(CaseBundleRepository bundles,
                                           DocumentImportService documents,
-                                          @Value("${case-bundle-cleanup.schedule}") String schedule) {
+                                          @Value("${case-bundle-cleanup.schedule}") String schedule,
+                                          @Value("${case-bundle-cleanup.batch-size}") int batchSize) {
         this.bundles = bundles;
         this.documents = documents;
         this.schedule = schedule;
+        this.batchSize = batchSize;
     }
 
     @Bean
@@ -46,7 +50,7 @@ public class CaseBundleCleanupScheduledTask {
 
     public void deleteReplacedBundles() {
         List<CaseBundleEntity> replaced = bundles.findReplacedBefore(
-            Instant.now().minus(CaseBundlesView.REPLACED_VERSION_READABLE_FOR));
+            Instant.now().minus(CaseBundlesView.REPLACED_VERSION_READABLE_FOR), Limit.of(batchSize));
         long deleted = replaced.stream().filter(this::delete).count();
         log.info("Deleted {} of {} replaced case bundles", deleted, replaced.size());
     }
