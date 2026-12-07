@@ -122,6 +122,9 @@ export class ActionCMRegistry {
     ['makeAnOrderRecitalSection', new CaseManagementAction()],
     ['makeAnOrderApplicationsSection', new CaseManagementAction()],
     ['makeAnOrderClaimSection', new CaseManagementAction()],
+    ['makeAnOrderCostsSection', new CaseManagementAction()],
+    ['makeAnOrderNoticeSection', new CaseManagementAction()],
+    ['validateOrderPreview', new CaseManagementAction()],
       ]);
 
   static getAction(actionName: string): IAction {

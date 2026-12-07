@@ -1,32 +1,6 @@
-type BreathingSpaceDate = { day: string; month: string; year: string };
-interface ApplicationSelection {
-  appType: string;
-  decision: string;
-  hearingDays?: number;
-  timeEstimate?: {
-    days: string;
-    hours: string;
-    minutes: string;
-  };
-}
-type ApplicationData = {
-  decision: string;
-  hearingType?: 'possession' | 'non-possession' | 'specific-date';
-  daysAfter?: number;
-  hearingDate?: {
-    day: string;
-    month: string;
-    year: string;
-  };
-  timeEstimate?: {
-    days: string;
-    hours: string;
-    minutes: string;
-  };
-};
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 
-import test, { expect, Locator, Page } from '@playwright/test';
+import test, { expect, Page } from '@playwright/test';
 import { IAction, actionData, actionRecord } from '@utils/interfaces';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { performAction, performValidation } from '@utils/controller-caseManagement';
@@ -69,11 +43,6 @@ import { resolveLdFlagged, whenLdFlag, BAILIFF_MANAGEMENT_ENABLED } from '../lau
 export let addressInfo: { buildingStreet: string; addressLine2: string; townCity: string; country: string; engOrWalPostcode: string; };
 
 export let allPartyDetails: string[] = [];
-let applicationSelections: ApplicationSelection[] = [];
-
-
-
-
 
 export const caseTabMap = new Map<string, string>(); 
 
@@ -140,9 +109,6 @@ export class CaseManagementAction implements IAction {
       ['submitCheckYourAnswers', () => this.submitCheckYourAnswers()],
       ['clickPreviousAndValidateAnswersRetained', () => this.clickPreviousAndValidateAnswersRetained()],
       ['cancelCheckYourAnswersAndValidate', () => this.cancelCheckYourAnswersAndValidate(fieldName as any)],
-      ['makeAnOrderRecitalSection', () => this.makeAnOrderRecitalSection(fieldName as any)],
-      ['makeAnOrderApplicationsSection', () => this.makeAnOrderApplicationsSection(page,fieldName as any)],
-      ['makeAnOrderClaimSection', () => this.makeAnOrderClaimSection(page,fieldName as any)],
     ]); 
     
 
@@ -462,7 +428,6 @@ private formatDisplayDate(entered: string): string {
 
   private async enterApplicationDetails(appDetails: actionRecord) {
     await this.validateCaseDetails(appDetails.submitPayLoad);
-    let date = CaseManagementCommonUtils.getRandomDate(appDetails.dateType as string);
     await performAction('clickRadioButton', {question: appDetails.question1, option: appDetails.option1});
     await performAction('inputDate', appDetails.label1 as string, appDetails.date);
     await performAction('clickRadioButton', {question: appDetails.question2, option: appDetails.option2});
@@ -1616,9 +1581,6 @@ private formatDisplayDate(entered: string): string {
 
   private async makeAnOrderDetailsProvided (orderData: actionRecord ): Promise<void> {
     let submitPayLoad = orderData.submitPayload as Record<string, any>;
-    const claimantName = submitPayLoad.claimantName;
-    const firstName = submitPayLoad.defendant1.firstName;
-    const lastName = submitPayLoad.defendant1.lastName;
     await performValidation('text', { elementType: 'paragraph', text: 'Case reference: ' + caseInfo.fid });
     await performValidation('text', {
       elementType: 'paragraph',
@@ -1721,184 +1683,6 @@ private formatDisplayDate(entered: string): string {
     await expect(orderedList.locator('li[value]')).toHaveCount(0);
   }
 
-  private async makeAnOrderRecitalSection (recitalData: actionRecord ): Promise<void> {
-    let submitPayLoad = recitalData.submitPayload as Record<string, any>;
-
-    await performValidation('text', { elementType: 'paragraph', text: 'Case reference: ' + caseInfo.fid });
-    await performValidation('text', {
-      elementType: 'paragraph',
-      text: `${addressInfo.buildingStreet}, ${addressInfo.addressLine2}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}, ${addressInfo.country}`
-    });
-    await performAction('check', recitalData.recitalCheckBox);
-    await performAction('inputText', recitalData.textLabel, recitalData.recitalInput);    
-  }
-
-  private async makeAnOrderApplicationsSection (page: Page,orderData: actionRecord ): Promise<void> { 
-    let hearingDays;
-    let timeEstimate
-    
-    await performAction('clickRadioButton', { question: orderData.question, option: orderData.option });
-    //await performAction('clickRadioButton', { question: orderData.question, option: 'Listed for a hearing'});
-    const appDecision = orderData.option as string;
-    //const appDecision = 'Listed for a hearing'
-    const adjournType = makeAnOrder.adjournTypeHiddenOptions[Math.floor(Math.random() * makeAnOrder.adjournTypeHiddenOptions.length)];
-    //const adjournType = 'Adjourned for further hearing'
-
-    switch (appDecision) {
-      case 'Adjourned':
-        await performAction('clickRadioButton', { question: makeAnOrder.adjournmentTypeHiddenQuestion, option: adjournType, index: orderData.index });
-        if (adjournType !== 'Adjourned generally') {
-          hearingDays = await this.selectHearingORAdjournDates(page, 'Next available possession list after', orderData.appType as string, 14);
-          timeEstimate = await this.selectTimeEstimate(page, orderData.appType as string);
-        }
-        applicationSelections.push({
-          appType: orderData.appType as string,
-          decision: appDecision,
-          hearingDays,
-          timeEstimate,
-        });
-        break;
-      case 'Listed for a hearing':
-        await performAction('clickRadioButton', { question: makeAnOrder.adjournmentTypeHiddenQuestion, option: adjournType, index: orderData.index });
-        await this.selectHearingORAdjournDates(page, 'Next available possession list after', orderData.appType as string, 28);
-        await this.selectTimeEstimate(page, orderData.appType as string);
-        applicationSelections.push({
-          appType: orderData.appType as string,
-          decision: appDecision,
-          hearingDays,
-          timeEstimate,
-        });
-        break;
-
-      default:
-        break;
-    }
-    // await performAction('check', {question: orderData.question2, option: orderData.option2 });
-    // await performAction('check', makeAnOrder.costCheckBox);
-    // await performAction('clickRadioButton', { question: orderData.question3, option: orderData.option3 });
-    // if (orderData.button) {
-    //   await performAction('clickButton', orderData.button);
-    // }
-  }
-
-  private async makeAnOrderClaimSection (page: Page,claimData: actionRecord ): Promise<void> {
-    await performAction('check', {question: claimData.question, option: claimData.option });
-    await page.getByRole('tab', { name: claimData.decision as string }).click();
-    await performAction('check', {question: claimData.adjournQuestion, option: claimData.adjournOption });
-    await performAction('clickRadioButton', { question: makeAnOrder.adjournmentTypeHiddenQuestion, option: makeAnOrder.adjournTypeHiddenOptions[1],nth:'last'});
-  }
-
-  private async makeAnOrderApplicationsSection1(page: Page, orderData: actionRecord): Promise<void> {
-    await performAction('clickRadioButton', { question: orderData.question, option: 'Listed for a hearing'});
-    const applications = page.locator('.pcs-application');
-
-    for (let i = 0; i < await applications.count(); i++) {
-      await this.fillApplication(applications.nth(i), {
-        decision: 'Listed for a hearing',
-        hearingType: 'possession',
-        daysAfter: 14,
-        timeEstimate: {
-          days: '1',
-          hours: '2',
-          minutes: '30',
-        },
-      });
-    }
-  }
-  async selectHearingORAdjournDates(page: Page, option: string, appType: string, days: 14 | 28 | 42): Promise<number> {
-    await page
-      .locator('.pcs-application')
-      .filter({
-        has: page.locator(`h3:text-is("${appType}")`)
-      })
-      .locator('.pcs-option-row', { hasText: option })
-      .getByRole('button', { name: `${days} days` })
-      .click();
-      return days
-  }
-
-  async selectTimeEstimate(page: Page, appType: string): Promise<{ days: string; hours: string; minutes: string }> {
-    const app = page
-      .locator('.pcs-application')
-      .filter({
-        has: page.locator(`h3:text-is("${appType}")`)
-      })
-    const timeEstimate = app.getByRole('group', {
-      name: 'Time estimate',
-    });
-    let days = CaseManagementCommonUtils.getRandomNumberAsString(1, 10)
-    await timeEstimate.getByLabel('Days').fill(days);
-    let hours = CaseManagementCommonUtils.getRandomNumberAsString(1, 10)
-    await timeEstimate.getByLabel('Hours').fill(hours);
-    let minutes = CaseManagementCommonUtils.getRandomNumberAsString(1, 60)
-    await timeEstimate.getByLabel('Minutes').fill(minutes);
-    return { days, hours, minutes }
-  }
-
-
-async   fillApplication(
-  application: Locator,
-  data: ApplicationData
-): Promise<void> {
-  // Decision
-  await application.getByLabel(data.decision).check();
-
-  // Hearing type
-  if (data.hearingType === 'possession') {
-    await application
-      .getByLabel('Next available possession list after')
-      .check();
-
-    if (data.daysAfter) {
-      await application
-        .getByRole('button', { name: `${data.daysAfter} days` })
-        .click();
-    }
-  }
-
-  if (data.hearingType === 'non-possession') {
-    await application
-      .getByLabel('Next available date (non-possession list) after')
-      .check();
-
-    if (data.daysAfter) {
-      await application
-        .getByRole('button', { name: `${data.daysAfter} days` })
-        .click();
-    }
-  }
-
-  if (data.hearingType === 'specific-date' && data.hearingDate) {
-    await application.getByLabel('Specific date').check();
-
-    const dateInputs = application.locator(
-      'input[id*="hearing-date"]'
-    );
-
-    await dateInputs.nth(0).fill(data.hearingDate.day);
-    await dateInputs.nth(1).fill(data.hearingDate.month);
-    await dateInputs.nth(2).fill(data.hearingDate.year);
-  }
-
-  // Time estimate
-  if (data.timeEstimate) {
-    const timeEstimate = application
-      .getByRole('group', { name: 'Time estimate' });
-
-    await timeEstimate
-      .getByLabel('Days')
-      .fill(data.timeEstimate.days);
-
-    await timeEstimate
-      .getByLabel('Hours')
-      .fill(data.timeEstimate.hours);
-
-    await timeEstimate
-      .getByLabel('Minutes')
-      .fill(data.timeEstimate.minutes);
-  }
-
-}
 
 }
 

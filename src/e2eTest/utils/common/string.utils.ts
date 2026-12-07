@@ -210,3 +210,20 @@ export function randomPostcode()
   const postcodes = ['M1 1AE', 'B1 1AA', 'CF10 1EP'];
   return postcodes[Math.floor(Math.random() * postcodes.length)];
 }
+
+export const getCurrentDate = (
+  daysToAdd = 0,
+  date = new Date(),
+): string =>
+  new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(
+    new Date(date.getTime() + daysToAdd * 24 * 60 * 60 * 1000),
+  );
+
+  export const normText = (s: string): string =>
+  s.replace(/ /g, ' ').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
+
+export const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

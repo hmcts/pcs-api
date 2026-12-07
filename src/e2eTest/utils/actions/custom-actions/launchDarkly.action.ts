@@ -5,6 +5,8 @@ import { IAction, actionData, actionRecord } from '../../interfaces';
 
 export const BAILIFF_MANAGEMENT_ENABLED = 'bailiff-management-enabled';
 
+export const MAKE_AN_ORDER = 'make-order-enabled'
+
 let ldClient: LaunchDarkly.LDClient | null = null;
 
 export type LdFlagged<T> = { ldFlag: string; on: T; off: T };
