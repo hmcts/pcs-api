@@ -181,7 +181,7 @@ class CaseTypeTest {
         assertThat(messagesTab.getShowCondition())
             .isEqualTo("[STATE]!=\"AWAITING_SUBMISSION_TO_HMCTS\" AND featureFlags.makeOrderEnabled=\"YES\"");
         assertThat(notificationsTab.getShowCondition()).isEqualTo(
-            "[STATE]!=\"AWAITING_SUBMISSION_TO_HMCTS\" AND featureFlags.caseManagementR2Enabled=\"YES\"");
+            "[STATE]!=\"AWAITING_SUBMISSION_TO_HMCTS\" AND featureFlags.hearingAndNotificationTabsEnabled=\"YES\"");
         assertThat(notificationsTab.getFields()).extracting(TabField::getId)
             .containsExactly("notificationsMarkdownLabel", "notificationsMarkdown");
         assertThat(ordersTab.getFields()).extracting(TabField::getId)
