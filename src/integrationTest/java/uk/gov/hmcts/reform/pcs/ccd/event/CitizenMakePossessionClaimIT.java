@@ -203,6 +203,7 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
     void savesTheAdditionalClaimants() {
         CitizenPossessionClaim withClaimants = claimFrom(startedClaim().getDraftVersion(), "Billy");
         withClaimants.getClaimant().setMultipleClaimants(VerticalYesNo.YES);
+        withClaimants.setAdditionalClaimantsConfirmed(VerticalYesNo.YES);
         withClaimants.setAdditionalClaimants(List.of(
             ListValue.<CitizenClaimAdditionalClaimant>builder().id("1").value(
                 CitizenClaimAdditionalClaimant.builder()
@@ -228,6 +229,7 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
 
         CitizenPossessionClaim reread = startedClaim();
         assertThat(reread.getClaimant().getMultipleClaimants()).isEqualTo(VerticalYesNo.YES);
+        assertThat(reread.getAdditionalClaimantsConfirmed()).isEqualTo(VerticalYesNo.YES);
         List<ListValue<CitizenClaimAdditionalClaimant>> claimants = reread.getAdditionalClaimants();
         assertThat(claimants).extracting(ListValue::getId).containsExactly("1", "2");
         CitizenClaimAdditionalClaimant individual = claimants.get(0).getValue();
