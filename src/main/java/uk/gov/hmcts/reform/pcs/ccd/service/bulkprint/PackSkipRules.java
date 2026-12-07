@@ -85,9 +85,16 @@ public class PackSkipRules {
         return skipWhenTranslationRequired(pcsCase, claim, "hearing notice");
     }
 
-    /** An order on a case needing Welsh goes to the Welsh Language Unit, not out to the parties. */
+    /** An order with no translation recorded is not posted while its case needs Welsh. */
     public boolean shouldSkipOrderPack(PcsCaseEntity pcsCase, ClaimEntity claim) {
         return skipWhenTranslationRequired(pcsCase, claim, "order");
+    }
+
+    /** Whether an order issued now is held until the Welsh Language Unit has translated it. */
+    public boolean orderNeedsTranslation(PcsCaseEntity pcsCase) {
+        ClaimEntity claim = pcsCase.getMainClaim();
+        return claim != null
+            && (shouldSkipOrderPack(pcsCase, claim) || hasSubmittedDefenceNeedingTranslation(pcsCase));
     }
 
     private boolean skipWhenTranslationRequired(PcsCaseEntity pcsCase, ClaimEntity claim, String packType) {

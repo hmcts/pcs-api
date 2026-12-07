@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.entity;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
@@ -20,6 +21,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.SoftDelete;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
@@ -43,6 +45,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static jakarta.persistence.CascadeType.ALL;
+import static jakarta.persistence.CascadeType.MERGE;
+import static jakarta.persistence.CascadeType.PERSIST;
 import static jakarta.persistence.FetchType.LAZY;
 
 @Builder
@@ -132,9 +136,19 @@ public class DocumentEntity {
     @JoinColumn(name = "hearing_id")
     private HearingEntity hearing;
 
+    @OneToMany(fetch = LAZY, cascade = {PERSIST, MERGE}, mappedBy = "document")
+    @BatchSize(size = 50)
+    @Builder.Default
+    @JsonIgnore
+    private List<DocumentTranslationEntity> translations = new ArrayList<>();
+
     private String removalReason;
 
     private LocalDateTime removedAt;
+
+    public boolean isAwaitingTranslation() {
+        return translations.stream().anyMatch(DocumentTranslationEntity::isPending);
+    }
 
     @PrePersist
     void prePersist() {

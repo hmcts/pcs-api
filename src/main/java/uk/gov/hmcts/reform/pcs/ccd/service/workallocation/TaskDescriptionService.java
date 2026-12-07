@@ -227,6 +227,15 @@ public class TaskDescriptionService {
         return renderTemplate(templateName, context);
     }
 
+    public String createTranslateOrderDescription(long caseReference, DocumentEntity document) {
+        return renderTemplate("translate-order", Map.of(
+            "caseReference", caseReference,
+            "documentId", document.getDocumentId(),
+            // XUI adds to a task's links at each closing bracket in its description, which breaks them.
+            "filename", document.getFileName().replaceAll("[()]", "")
+        ));
+    }
+
     public String createReviewOrderQueryDescription(String caseworkerName,
                                                     String orderType,
                                                     String changeUrl) {
