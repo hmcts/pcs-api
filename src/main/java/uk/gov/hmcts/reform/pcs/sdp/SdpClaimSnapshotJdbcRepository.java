@@ -186,7 +186,7 @@ public class SdpClaimSnapshotJdbcRepository {
         );
     }
 
-    public int deleteAllSnapshots() {
+    private int deleteAllSnapshots() {
         return jdbcTemplate.update(DELETE_ALL_SNAPSHOTS_SQL, new MapSqlParameterSource());
     }
 

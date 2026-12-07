@@ -78,7 +78,6 @@ public class ExportService {
     }
 
     public ExportResult exportClaims() {
-        requireUploader();
         return runExport(
             ExportMode.DELTA,
             filenamePrefix,
@@ -100,7 +99,7 @@ public class ExportService {
     private void requireUploader() {
         if (blobUploader.isEmpty()) {
             throw new IllegalStateException(
-                "SDP export requires sdp.export.upload-enabled=true");
+                "SDP full export requires sdp.export.upload-enabled=true");
         }
     }
 
@@ -129,9 +128,7 @@ public class ExportService {
         if (changed.isEmpty()) {
             return;
         }
-        blobUploader.orElseThrow(() -> new IllegalStateException(
-                "SDP export requires sdp.export.upload-enabled=true"))
-            .upload(filename, snapshotFile);
+        blobUploader.ifPresent(uploader -> uploader.upload(filename, snapshotFile));
         if (mode == ExportMode.FULL) {
             sdpClaimSnapshotJdbcRepository.replaceAllSnapshots(changed);
         } else {

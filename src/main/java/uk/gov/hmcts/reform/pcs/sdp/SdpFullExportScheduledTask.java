@@ -82,6 +82,10 @@ public class SdpFullExportScheduledTask implements ApplicationRunner {
         if (fullRunAt == null || fullRunAt.isBlank()) {
             return;
         }
+        if (!enabled) {
+            log.info("SDP export is disabled; not scheduling full export for {}", fullRunAt);
+            return;
+        }
         Instant scheduledTo;
         try {
             scheduledTo = Instant.parse(fullRunAt.trim());

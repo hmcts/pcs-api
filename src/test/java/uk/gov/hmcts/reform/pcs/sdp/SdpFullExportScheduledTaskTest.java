@@ -81,6 +81,13 @@ class SdpFullExportScheduledTaskTest {
     }
 
     @Test
+    void shouldNotScheduleWhenExportIsDisabled() {
+        component(false, FULL_RUN_AT, NOW_BEFORE_RUN).run(new DefaultApplicationArguments());
+
+        verify(schedulerClient, never()).scheduleIfNotExists(any());
+    }
+
+    @Test
     void shouldNotScheduleWhenFullRunAtHasPassed() {
         component(true, FULL_RUN_AT, NOW_AFTER_RUN).run(new DefaultApplicationArguments());
 

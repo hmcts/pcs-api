@@ -191,7 +191,6 @@ class ExportServiceTest {
         assertThat(uploadedJson()).contains("\"snapshot_version\":1");
         verify(sdpClaimSnapshotJdbcRepository).findAllClaimIds();
         verify(sdpClaimSnapshotJdbcRepository, never()).findIdsForExport();
-        verify(sdpClaimSnapshotJdbcRepository, never()).deleteAllSnapshots();
         verify(blobUploader).upload(eq("claim_snapshot_full_2026-03-08.json"), any(Path.class));
         verify(sdpClaimSnapshotJdbcRepository).replaceAllSnapshots(savedCaptor.capture());
         assertThat(savedCaptor.getValue()).singleElement().satisfies(saved -> {
@@ -208,7 +207,6 @@ class ExportServiceTest {
 
         assertThatThrownBy(() -> exportService.exportAllClaims())
             .isInstanceOf(IllegalStateException.class);
-        verify(sdpClaimSnapshotJdbcRepository, never()).deleteAllSnapshots();
         verify(sdpClaimSnapshotJdbcRepository, never()).replaceAllSnapshots(anyList());
         verify(sdpClaimSnapshotJdbcRepository, never()).upsertSnapshots(anyList());
     }
@@ -227,16 +225,18 @@ class ExportServiceTest {
     }
 
     @Test
-    void shouldFailDeltaExportWhenUploadIsDisabled() {
+    void shouldSkipUploadButStillRecordBookmarksForDeltaWhenUploaderIsNotAvailable() {
         exportService = exportService(Optional.empty());
+        stubDefaultClaim();
 
-        assertThatThrownBy(() -> exportService.exportClaims())
-            .isInstanceOf(IllegalStateException.class)
-            .hasMessageContaining("upload-enabled");
+        ExportResult result = exportService.exportClaims();
 
-        verify(sdpClaimSnapshotJdbcRepository, never()).findIdsForExport();
-        verify(sdpClaimSnapshotJdbcRepository, never()).upsertSnapshots(anyList());
+        assertThat(result.recordCount()).isEqualTo(1);
+        assertThat(result.filename()).isEqualTo("claim_snapshot_delta_2026-03-08.json");
         verifyNoInteractions(blobUploader);
+        verify(sdpClaimSnapshotJdbcRepository).upsertSnapshots(savedCaptor.capture());
+        assertThat(savedCaptor.getValue()).singleElement()
+            .satisfies(saved -> assertThat(saved.getSnapshotVersion()).isEqualTo(1));
     }
 
     @Test
