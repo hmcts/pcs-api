@@ -1,4 +1,4 @@
--- Replaces the index of the unique constraint that V067 drops.
+-- Replaces the index of the unique constraint that V068 drops.
 -- If interrupted, inspect and drop the index with DROP INDEX CONCURRENTLY, repair failed Flyway history if needed,
 -- then retry.
 
