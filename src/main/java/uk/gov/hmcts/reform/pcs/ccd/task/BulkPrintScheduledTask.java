@@ -16,6 +16,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.ClaimPackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.DefencePackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.GenAppPackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HearingNoticePackSender;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.OrderPackSender;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -47,6 +48,7 @@ public class BulkPrintScheduledTask {
     private final DefencePackSender defencePackSender;
     private final GenAppPackSender genAppPackSender;
     private final HearingNoticePackSender hearingNoticePackSender;
+    private final OrderPackSender orderPackSender;
     private final String schedule;
     private final Integer lookbackHours;
 
@@ -56,6 +58,7 @@ public class BulkPrintScheduledTask {
                                         DefencePackSender defencePackSender,
                                         GenAppPackSender genAppPackSender,
                                         HearingNoticePackSender hearingNoticePackSender,
+                                        OrderPackSender orderPackSender,
                                         @Value("${bulk-print.schedule}") String schedule,
                                         @Value("${bulk-print.lookback-hours:#{null}}") Integer lookbackHours) {
         this.featureToggleService = featureToggleService;
@@ -64,6 +67,7 @@ public class BulkPrintScheduledTask {
         this.defencePackSender = defencePackSender;
         this.genAppPackSender = genAppPackSender;
         this.hearingNoticePackSender = hearingNoticePackSender;
+        this.orderPackSender = orderPackSender;
         this.schedule = schedule;
         this.lookbackHours = lookbackHours;
     }
@@ -100,6 +104,9 @@ public class BulkPrintScheduledTask {
         if (featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)) {
             sendPhase(caseId, "hearing notice pack",
                 () -> hearingNoticePackSender.sendHearingNoticePacks(caseId));
+        }
+        if (featureToggleService.isEnabled(FeatureFlag.MAKE_ORDER)) {
+            sendPhase(caseId, "order pack", () -> orderPackSender.sendOrderPacks(caseId));
         }
     }
 
