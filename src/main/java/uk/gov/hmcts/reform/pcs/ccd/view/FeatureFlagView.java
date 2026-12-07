@@ -26,7 +26,14 @@ public class FeatureFlagView {
                                     .makeOrderEnabled(getFlag(FeatureFlag.MAKE_ORDER))
                                     .enforcementEnabled(getFlag(FeatureFlag.ENFORCEMENT))
                                     .caseManagementR2Enabled(getFlag(FeatureFlag.CASE_MANAGEMENT_R2))
+                                    .hearingAndNotificationTabsEnabled(hearingAndNotificationTabs())
                                     .build());
+    }
+
+    /** Case management release 2 shows the tabs to all court staff; until then, only to the users chosen for them. */
+    private VerticalYesNo hearingAndNotificationTabs() {
+        return VerticalYesNo.from(featureToggleService.isEnabled(FeatureFlag.HEARING_AND_NOTIFICATION_TABS)
+                                      || featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2));
     }
 
     private VerticalYesNo getFlag(FeatureFlag featureFlag) {
