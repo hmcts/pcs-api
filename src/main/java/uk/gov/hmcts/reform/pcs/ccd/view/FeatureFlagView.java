@@ -28,6 +28,7 @@ public class FeatureFlagView {
                                     .caseManagementR2Enabled(getFlag(FeatureFlag.CASE_MANAGEMENT_R2))
                                     .hearingAndNotificationTabsEnabled(
                                         chosenUsersOrRelease2(FeatureFlag.HEARING_AND_NOTIFICATION_TABS))
+                                    .recordWarrantReturnEnabled(getFlag(FeatureFlag.RECORD_WARRANT_RETURN))
                                     .manageHearingR2Enabled(chosenUsersOrRelease2(FeatureFlag.MANAGE_HEARING_R2))
                                     .build());
     }
