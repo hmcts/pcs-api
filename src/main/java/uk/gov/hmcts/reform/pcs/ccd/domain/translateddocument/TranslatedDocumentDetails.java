@@ -99,24 +99,26 @@ public class TranslatedDocumentDetails {
     private VerticalYesNo addAnother;
 
     // One "Add new" collection per kind: ExUI can't vary a collection item's options by the page 1 answer.
+    // Keep these IDs to 33 chars or fewer: a capped collection gets a field type named "<id>-<uuid>",
+    // and CCD definition store limits that reference to 70 chars.
     @CCD(label = ADDITIONAL_LABEL, hint = ADDITIONAL_HINT, max = MAX_ADDITIONAL_DOCUMENTS, searchable = false)
-    @JsonProperty(PREFIX + "AdditionalClaimDocuments")
+    @JsonProperty(PREFIX + "ExtraClaim")
     private List<ListValue<ClaimTranslatedDocument>> additionalClaimDocuments;
 
     @CCD(label = ADDITIONAL_LABEL, hint = ADDITIONAL_HINT, max = MAX_ADDITIONAL_DOCUMENTS, searchable = false)
-    @JsonProperty(PREFIX + "AdditionalGenAppDocuments")
+    @JsonProperty(PREFIX + "ExtraGenApp")
     private List<ListValue<GenAppTranslatedDocument>> additionalGenAppDocuments;
 
     @CCD(label = ADDITIONAL_LABEL, hint = ADDITIONAL_HINT, max = MAX_ADDITIONAL_DOCUMENTS, searchable = false)
-    @JsonProperty(PREFIX + "AdditionalCounterclaimDocuments")
+    @JsonProperty(PREFIX + "ExtraCounterclaim")
     private List<ListValue<CounterclaimTranslatedDocument>> additionalCounterclaimDocuments;
 
     @CCD(label = ADDITIONAL_LABEL, hint = ADDITIONAL_HINT, max = MAX_ADDITIONAL_DOCUMENTS, searchable = false)
-    @JsonProperty(PREFIX + "AdditionalResponseDocuments")
+    @JsonProperty(PREFIX + "ExtraResponse")
     private List<ListValue<ResponseTranslatedDocument>> additionalResponseDocuments;
 
     @CCD(label = ADDITIONAL_LABEL, hint = ADDITIONAL_HINT, max = MAX_ADDITIONAL_DOCUMENTS, searchable = false)
-    @JsonProperty(PREFIX + "AdditionalOtherDocuments")
+    @JsonProperty(PREFIX + "ExtraOther")
     private List<ListValue<OtherTranslatedDocument>> additionalOtherDocuments;
 
 }
