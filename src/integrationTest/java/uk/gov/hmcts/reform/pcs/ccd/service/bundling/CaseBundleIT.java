@@ -35,6 +35,8 @@ import uk.gov.hmcts.reform.pcs.ccd.event.order.MakeOrder;
 import uk.gov.hmcts.reform.pcs.ccd.repository.CaseBundleRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
+import uk.gov.hmcts.reform.pcs.ccd.task.CaseBundleCleanupScheduledTask;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
@@ -50,6 +52,7 @@ import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.Mockito.doThrow;
 
 /**
  * Real PCS events, persistence and projection, the SDK's doc toolkit rendering for real, and the SDK's CDAM
@@ -79,6 +82,10 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
     private TestData flags;
     @Autowired
     private RedoCaseBundles redo;
+    @Autowired
+    private CaseBundleCleanupScheduledTask cleanup;
+    @Autowired
+    private DocumentImportService documentStore;
 
     /** Other tests' events queue bundle jobs too; the worker would render those first. */
     @BeforeEach
@@ -181,6 +188,53 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    void deletesBundlesADayAfterTheyAreReplaced() throws Exception {
+        long reference = issued();
+        render(reference);
+        addEvidence(reference, "Second.pdf");
+        addEvidence(reference, "Third.pdf");
+        List<CaseBundleEntity> made = versions(reference);
+        final CaseBundleEntity third = made.get(0);
+        final CaseBundleEntity second = made.get(1);
+        final CaseBundleEntity first = made.get(2);
+
+        // The second is over a day old but was only just replaced, so a judge may still be reading it.
+        age(first, 50);
+        age(second, 25);
+        cleanup.deleteReplacedBundles();
+        assertThat(ids(reference)).containsExactly(third.getId(), second.getId());
+        assertThat(isStored(first)).isFalse();
+        assertThat(isStored(second)).isTrue();
+
+        // However old the latest is, it stays. A document already gone does not keep its row.
+        age(third, 25);
+        events.documents().delete(stored(second));
+        cleanup.deleteReplacedBundles();
+        assertThat(ids(reference)).containsExactly(third.getId());
+        assertThat(isStored(third)).isTrue();
+    }
+
+    @Test
+    void retriesABundleItCouldNotDeleteWithoutStoppingTheOthers() throws Exception {
+        long reference = issued();
+        render(reference);
+        addEvidence(reference, "Second.pdf");
+        addEvidence(reference, "Third.pdf");
+        List<CaseBundleEntity> made = versions(reference);
+        made.forEach(bundle -> age(bundle, 25));
+        CaseBundleEntity failing = made.get(2);
+        doThrow(new IllegalStateException("CDAM is down")).doCallRealMethod()
+            .when(documentStore).deleteDocument(failing.getUrl());
+
+        cleanup.deleteReplacedBundles();
+        assertThat(ids(reference)).containsExactly(made.get(0).getId(), failing.getId());
+
+        cleanup.deleteReplacedBundles();
+        assertThat(ids(reference)).containsExactly(made.get(0).getId());
+        assertThat(isStored(failing)).isFalse();
+    }
+
+    @Test
     void issuingACounterclaimAddsItsPreviouslyHiddenDocuments() throws Exception {
         long reference = issued();
         event(reference, pcsCase -> {
@@ -251,6 +305,36 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
             .satisfies(bundle -> assertThat(bundle.getCaseRevision()).isEqualTo(caseRevision(reference)));
     }
 
+    @Test
+    void redoingABundleAtTheSameRevisionReplacesIt() throws Exception {
+        long reference = issued();
+        render(reference);
+        final CaseBundleEntity first = latest(reference);
+        // As if the bundle were last rendered by an SDK with an older rendering version.
+        jdbc.update("update bundling.doc_rendered set fingerprint = gen_random_uuid() where case_reference = ?",
+                    reference);
+
+        assertThat(redo(reference)).isEqualTo(CaseJobOutcome.applied());
+        render(reference);
+
+        CaseBundleEntity second = latest(reference);
+        assertThat(second.getCaseRevision()).isEqualTo(first.getCaseRevision());
+        assertThat(ids(reference)).containsExactly(second.getId(), first.getId());
+        flags.update(flags.flag(FeatureFlag.CASE_BUNDLE_VIEW.key()).variationForAll(true));
+        assertThat(orderBundle(reference).id()).isEqualTo(second.getDocumentId());
+
+        // The first was only just replaced, so a judge may still be reading it.
+        age(first, 50);
+        cleanup.deleteReplacedBundles();
+        assertThat(ids(reference)).containsExactly(second.getId(), first.getId());
+
+        age(second, 25);
+        cleanup.deleteReplacedBundles();
+        assertThat(ids(reference)).containsExactly(second.getId());
+        assertThat(isStored(first)).isFalse();
+        assertThat(isStored(second)).isTrue();
+    }
+
     private CaseJobOutcome redo(long reference) {
         return transaction.execute(status -> redo.apply(new CaseMetadata(reference, "PCS", "CASE_ISSUED")));
     }
@@ -283,12 +367,31 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
     }
 
     private List<CaseBundleEntity> versions(long reference) {
-        return versions.findByCaseIdOrderByCaseRevisionDesc(
+        return versions.findByCaseIdOrderByCaseRevisionDescCreatedAtDesc(
             pcsCases.findByCaseReference(reference).orElseThrow().getId());
     }
 
     private CaseBundleEntity latest(long reference) {
         return versions(reference).getFirst();
+    }
+
+    private List<UUID> ids(long reference) {
+        return versions(reference).stream().map(CaseBundleEntity::getId).toList();
+    }
+
+    private void addEvidence(long reference, String filename) {
+        event(reference, pcsCase -> pcsCase.addDocuments(List.of(
+            document(filename, CaseFileCategory.EVIDENCE, LocalDate.of(2026, 1, 1)))));
+        render(reference);
+    }
+
+    private void age(CaseBundleEntity version, int hours) {
+        jdbc.update("update case_bundles set created_at = now() - make_interval(hours => ?) where id = ?",
+                    hours, version.getId());
+    }
+
+    private boolean isStored(CaseBundleEntity version) {
+        return events.documents().stored().stream().anyMatch(stored -> stored.getUrl().equals(version.getUrl()));
     }
 
     private Document stored(CaseBundleEntity version) {
