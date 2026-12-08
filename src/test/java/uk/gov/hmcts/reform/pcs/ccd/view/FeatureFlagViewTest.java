@@ -55,7 +55,7 @@ class FeatureFlagViewTest {
         Map.entry(ENFORCEMENT, FeatureFlags::getEnforcementEnabled),
         Map.entry(CASE_MANAGEMENT_R2, FeatureFlags::getCaseManagementR2Enabled),
         Map.entry(HEARING_AND_NOTIFICATION_TABS, FeatureFlags::getHearingAndNotificationTabsEnabled),
-        Map.entry(BAILIFF_MANAGEMENT, FeatureFlags::getBailiffManagementEnabled)
+        Map.entry(BAILIFF_MANAGEMENT, FeatureFlags::getBailiffManagementEnabled),
         Map.entry(MANAGE_HEARING_R2, FeatureFlags::getManageHearingR2Enabled)
     );
 
