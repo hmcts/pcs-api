@@ -267,8 +267,13 @@ public class CaseDetailsTabView {
             noPreactionExplanation = pcsCase.getPreActionProtocolIncompleteExplanation();
         }
 
+        // A private landlord is never asked about the pre-action protocol; a null row is not shown on the tab.
+        boolean privateLandlord = ClaimantType.isPrivateLandlord(ClaimantType.fromSelection(pcsCase.getClaimantType()));
+        String preactionProtocolFollowed = privateLandlord ? null
+            : preactionProtocol != null ? preactionProtocol.getLabel() : NO_ANSWER;
+
         return ActionsTakenTabDetails.builder()
-            .preactionProtocolFollowed(preactionProtocol != null ? preactionProtocol.getLabel() : NO_ANSWER)
+            .preactionProtocolFollowed(preactionProtocolFollowed)
             .preActionProtocolIncompleteExplanation(noPreactionExplanation)
             .mediationAttempted(mediationAttempted != null ? mediationAttempted.getLabel() : NO_ANSWER)
             .settlementAttempted(settlementAttempted != null ? settlementAttempted.getLabel() : NO_ANSWER)

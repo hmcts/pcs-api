@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.claimform;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsOrBreachOfTenancy;
@@ -137,7 +138,7 @@ public class ClaimFormPayloadBuilder {
         payloadBuilder.showDescriptionOfGrounds(isEngland && hasOtherGround);
         payloadBuilder.showAsbSection(isWales && hasWalesAsbGround);
         payloadBuilder.showNoticeType(isWales && noticeServedYes);
-        payloadBuilder.showPcscSection(isWales);
+        payloadBuilder.showPcscSection(isWales && !ClaimantType.isPrivateLandlord(claim.getClaimantType()));
         payloadBuilder.showRequiredDocumentsSection(isWales);
         // The exempt-landlord question comes from the Housing (Wales) Act 2014, so it is Wales-only.
         payloadBuilder.showExemptLandlordQuestion(isWales);

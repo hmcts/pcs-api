@@ -69,6 +69,7 @@ import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.AlternativesToPossession.DEMOTION_OF_TENANCY;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.AlternativesToPossession.SUSPENSION_OF_RIGHT_TO_BUY;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.COMMUNITY_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PRIVATE_LANDLORD;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PROVIDER_OF_SOCIAL_HOUSING;
 
 @ExtendWith(MockitoExtension.class)
@@ -399,6 +400,22 @@ class CaseDetailsTabViewTest {
         assertThat(caseDetailsTab.getClaimantRegistrationAndLicensingDetails()).isNull();
         assertThat(caseDetailsTab.getProhibitedConductStandardContractDetails()).isNull();
         assertThat(caseDetailsTab.getRequiredDocumentsDetails()).isNull();
+    }
+
+    @Test
+    void shouldHidePreActionProtocolRowForAPrivateLandlord() {
+        PCSCase pcsCase = PCSCase.builder()
+            .legislativeCountry(LegislativeCountry.ENGLAND)
+            .claimantType(DynamicStringList.builder().value(
+                DynamicStringListElement.builder().code(PRIVATE_LANDLORD.name()).build()).build())
+            .mediationAttempted(VerticalYesNo.YES)
+            .build();
+
+        CaseDetailsTab caseDetailsTab = caseDetailsTabView.buildCaseDetailsTab(pcsCase, null, false);
+
+        assertThat(caseDetailsTab.getActionsTakenDetails().getPreactionProtocolFollowed()).isNull();
+        assertThat(caseDetailsTab.getActionsTakenDetails().getPreActionProtocolIncompleteExplanation()).isNull();
+        assertThat(caseDetailsTab.getActionsTakenDetails().getMediationAttempted()).isEqualTo("Yes");
     }
 
     @Test

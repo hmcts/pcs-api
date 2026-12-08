@@ -87,7 +87,7 @@ class ResumeClaimTest extends BasePageTest {
     }
 
     @Test
-    void shouldKeepTheClaimantTypeOptionsFromTheStartWhenResuming() {
+    void shouldClearSavedClaimantTypeThatIsNoLongerOffered() {
         // Given
         setPageUnderTest(new ResumeClaim(draftCaseDataService, new MapperConfig().modelMapper()));
 
@@ -116,10 +116,41 @@ class ResumeClaimTest extends BasePageTest {
         PCSCase resumed = callMidEventHandler(caseData).getData();
 
         // Then
-        assertThat(resumed.getClaimantType().getValueCode()).isEqualTo(ClaimantType.PRIVATE_LANDLORD.name());
+        assertThat(resumed.getClaimantType().getValueCode()).isNull();
         assertThat(resumed.getClaimantType().getListItems())
             .extracting(DynamicStringListElement::getCode)
             .containsExactly(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING.name(), ClaimantType.OTHER.name());
+    }
+
+    @Test
+    void shouldKeepSavedClaimantTypeThatIsStillOffered() {
+        // Given
+        setPageUnderTest(new ResumeClaim(draftCaseDataService, new MapperConfig().modelMapper()));
+
+        DynamicStringListElement socialLandlord = option(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING);
+        DynamicStringListElement other = option(ClaimantType.OTHER);
+
+        PCSCase draft = PCSCase.builder()
+            .claimantType(DynamicStringList.builder()
+                              .value(socialLandlord)
+                              .listItems(List.of(option(ClaimantType.PRIVATE_LANDLORD), socialLandlord, other))
+                              .build())
+            .build();
+        when(draftCaseDataService.getUnsubmittedCaseData(TEST_CASE_REFERENCE, eventId))
+            .thenReturn(Optional.of(draft));
+
+        PCSCase caseData = PCSCase.builder()
+            .resumeClaimKeepAnswers(YesOrNo.YES)
+            .claimantType(DynamicStringList.builder().listItems(List.of(socialLandlord, other)).build())
+            .build();
+
+        // When
+        PCSCase resumed = callMidEventHandler(caseData).getData();
+
+        // Then
+        assertThat(resumed.getClaimantType().getValueCode())
+            .isEqualTo(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING.name());
+        assertThat(resumed.getClaimantType().getListItems()).containsExactly(socialLandlord, other);
     }
 
     private static DynamicStringListElement option(ClaimantType claimantType) {
