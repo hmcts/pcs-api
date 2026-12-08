@@ -55,7 +55,7 @@ public class CaseBundlesView {
             return;
         }
         Instant replacedSince = Instant.now().minus(REPLACED_VERSION_READABLE_FOR);
-        List<CaseBundleEntity> versions = bundles.findByCaseIdOrderByCaseRevisionDesc(entity.getId());
+        List<CaseBundleEntity> versions = bundles.findByCaseIdOrderByCaseRevisionDescCreatedAtDesc(entity.getId());
         List<ListValue<Document>> readable = new ArrayList<>();
         for (int i = 0; i < versions.size(); i++) {
             // A version is replaced when the next newer one was made.
