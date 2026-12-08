@@ -8,6 +8,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
@@ -29,6 +31,17 @@ class EnforcementDraftSavedListenerTest {
         underTest.onDraftSaved(1234L);
 
         // Then
+        verify(enforcementOrderService).recordDraftSaved(1234L);
+    }
+
+    @Test
+    void shouldNotStopTheJourneyWhenRecordingTheSaverFails() {
+        // Given
+        doThrow(new IllegalStateException("database unavailable"))
+            .when(enforcementOrderService).recordDraftSaved(1234L);
+
+        // When / Then
+        assertThatNoException().isThrownBy(() -> underTest.onDraftSaved(1234L));
         verify(enforcementOrderService).recordDraftSaved(1234L);
     }
 }
