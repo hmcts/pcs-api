@@ -59,7 +59,7 @@ public class ConfirmationScreenFactory {
             case ADJOURN -> "We have received your request to adjourn (delay) the court hearing.";
             case SET_ASIDE -> "We have received your request to set aside (cancel) the order.";
             case TRANSFER_TO_HIGH_COURT ->
-                "We have received your request to transfer enforcement of the possession order to the High Court.";
+                "We have received your request to transfer enforcement of your possession order to the High Court.";
             case SOMETHING_ELSE -> "We have received your request to ask the court to make an order.";
         };
 
