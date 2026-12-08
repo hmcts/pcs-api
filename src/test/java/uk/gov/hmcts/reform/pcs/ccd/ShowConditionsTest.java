@@ -19,6 +19,7 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.HEARING_AND_NOTIFICATION_TABS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RECORD_WARRANT_RETURN;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
@@ -40,6 +41,7 @@ class ShowConditionsTest {
         Map.entry(MAKE_ORDER, "featureFlags.makeOrderEnabled"),
         Map.entry(ENFORCEMENT, "featureFlags.enforcementEnabled"),
         Map.entry(CASE_MANAGEMENT_R2, "featureFlags.caseManagementR2Enabled"),
+        Map.entry(HEARING_AND_NOTIFICATION_TABS, "featureFlags.hearingAndNotificationTabsEnabled"),
         Map.entry(RECORD_WARRANT_RETURN, "featureFlags.recordWarrantReturnEnabled")
     );
 

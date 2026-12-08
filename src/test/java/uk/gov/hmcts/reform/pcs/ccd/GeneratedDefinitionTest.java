@@ -173,7 +173,7 @@ class GeneratedDefinitionTest {
     }
 
     @Test
-    void caseHearingsTabUsesTheCaseManagementR2FlagAndIsVisibleToStaffOnly() {
+    void caseHearingsTabUsesItsTabsFlagAndIsVisibleToStaffOnly() {
         Set<String> staffProfiles = Set.of("hearing-centre-admin", "hearing-centre-team-leader",
             "ctsc", "ctsc-team-leader", "wlu-admin", "wlu-team-leader");
         List<JsonNode> caseHearingsTab = tabs.get("caseHearings");
@@ -182,7 +182,7 @@ class GeneratedDefinitionTest {
             .containsExactlyInAnyOrder("hearingListMarkdownLabel", "hearingListMarkdown");
         assertThat(caseHearingsTab).filteredOn(row -> row.path("TabFieldDisplayOrder").asInt() == 1)
             .singleElement().satisfies(row -> assertThat(row.path("TabShowCondition").asText())
-                .contains("featureFlags.caseManagementR2Enabled=\"YES\""));
+                .contains("featureFlags.hearingAndNotificationTabsEnabled=\"YES\""));
         assertThat(readers.get("hearingListMarkdownLabel")).containsExactlyInAnyOrderElementsOf(staffProfiles);
         assertThat(readers.get("hearingListMarkdown")).containsExactlyInAnyOrderElementsOf(staffProfiles);
     }
