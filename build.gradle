@@ -743,6 +743,7 @@ cftlibTest {
   // The judges' case bundle is rendered in the background through CDAM (CaseBundleTest)
   environment 'CASE_BUNDLE_ENABLED', 'true'
   environment 'CASE_BUNDLE_WORKER_ENABLED', 'true'
+  systemProperty 'feature.case-bundle-view-enabled', 'true'
 
   // Override feature flags for tests
   systemProperty 'feature.bulk-print-enabled', 'true'
