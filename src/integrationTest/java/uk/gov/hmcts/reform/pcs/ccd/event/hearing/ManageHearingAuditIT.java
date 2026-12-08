@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.event.hearing;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
+import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -35,6 +36,8 @@ class ManageHearingAuditIT extends AbstractPostgresContainerIT {
         var form = PCSCase.builder()
             .featureFlags(events.start(reference, "manageHearing").as(staff).startExpectingSuccess()
                 .caseData().getFeatureFlags())
+            .caseNameHmctsInternal("Test case name")
+            .propertyAddress(AddressUK.builder().addressLine1("Test address line 1").build())
             .showManageHearingPage(VerticalYesNo.YES)
             .manageHearingOption(ManageHearingOption.ADD)
             .hearing(Hearing.builder().type(HearingType.POSSESSION).noticeWording(HearingNoticeWording.TPL)
