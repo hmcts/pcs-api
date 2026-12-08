@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.translateddocument;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -67,6 +68,7 @@ public class TranslationRelatesToListService {
         }
         return genApps.stream()
             .filter(Objects::nonNull)
+            .filter(genApp -> genApp.getState() == GenAppState.GEN_APP_ISSUED)
             .filter(genApp -> genApp.getApplicationSubmittedDate() != null)
             .map(genApp -> new Option(
                 GEN_APP_PREFIX + ":" + genApp.getId(),

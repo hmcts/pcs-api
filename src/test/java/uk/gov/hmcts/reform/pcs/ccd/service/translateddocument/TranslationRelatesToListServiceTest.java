@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
@@ -76,6 +77,7 @@ class TranslationRelatesToListServiceTest {
         GenAppEntity genApp = GenAppEntity.builder()
             .id(UUID.randomUUID())
             .rank(1)
+            .state(GenAppState.GEN_APP_ISSUED)
             .party(PartyEntity.builder().id(CLAIMANT_ID).build())
             .applicationSubmittedDate(LocalDateTime.of(2026, 3, 2, 12, 0))
             .build();
@@ -140,6 +142,20 @@ class TranslationRelatesToListServiceTest {
         PcsCaseEntity pcsCase = caseWithMainClaim(mainClaim(CLAIM_ISSUED, null));
         pcsCase.setGenApps(new HashSet<>(Set.of(GenAppEntity.builder().id(UUID.randomUUID()).rank(1).build())));
         pcsCase.setDefendantResponses(new ArrayList<>(List.of(DefendantResponseEntity.builder().id(1).build())));
+
+        assertThat(labels(underTest.buildRelatesToList(pcsCase)))
+            .containsExactly("Main claim - submitted 20 January 2026", "Other");
+    }
+
+    @Test
+    void shouldLeaveOutGenAppsNotIssued() {
+        PcsCaseEntity pcsCase = caseWithMainClaim(mainClaim(CLAIM_ISSUED, null));
+        pcsCase.setGenApps(new HashSet<>(Set.of(GenAppEntity.builder()
+            .id(UUID.randomUUID())
+            .rank(1)
+            .state(GenAppState.PENDING_GEN_APP_ISSUED)
+            .applicationSubmittedDate(LocalDateTime.of(2026, 3, 2, 12, 0))
+            .build())));
 
         assertThat(labels(underTest.buildRelatesToList(pcsCase)))
             .containsExactly("Main claim - submitted 20 January 2026", "Other");
