@@ -21,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.PossessionAlternativesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
@@ -31,6 +32,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormDefendantRow;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormGround;
+import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormNoticeMethodRow;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormUnderlesseeRow;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
@@ -47,6 +49,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 class ClaimFormPayloadBuilderTest {
 
@@ -985,6 +988,60 @@ class ClaimFormPayloadBuilderTest {
             assertThat(payload.getNoticeServedToEmail()).isNull();
             assertThat(payload.getNoticeOtherElectronicDetails()).isNull();
             assertThat(payload.getNoticeOtherMeansDetails()).isNull();
+        }
+    }
+
+    @Nested
+    class PrivateLandlordNoticeMethodRows {
+
+        @Test
+        void everyMethodIsListedWithItsDateAndDetails() {
+            PcsCaseEntity pcsCase = minimalCase(LegislativeCountry.ENGLAND);
+            ClaimEntity claim = pcsCase.getClaims().getFirst();
+            NoticeOfPossessionEntity notice = NoticeOfPossessionEntity.builder()
+                .noticeServed(YesOrNo.YES)
+                .servingMethod(NoticeServiceMethod.FIRST_CLASS_POST)
+                .noticeDate(LocalDate.of(2026, 3, 1))
+                .claim(claim)
+                .build();
+            notice.addServiceMethod(NoticeServiceMethodEntity.builder()
+                .method(NoticeServiceMethod.FIRST_CLASS_POST).servedDate(LocalDate.of(2026, 3, 1))
+                .displayOrder(1).build());
+            notice.addServiceMethod(NoticeServiceMethodEntity.builder()
+                .method(NoticeServiceMethod.EMAIL).servedDate(LocalDate.of(2026, 3, 3))
+                .details("tenant@example.com").displayOrder(2).build());
+            claim.setNoticeOfPossession(notice);
+
+            ClaimFormPayload payload = builder.build(pcsCase);
+
+            assertThat(payload.isShowNoticeServiceMethods()).isTrue();
+            assertThat(payload.getNoticeServiceMethods())
+                .extracting(ClaimFormNoticeMethodRow::getMethodLabel, ClaimFormNoticeMethodRow::getServedOn,
+                            ClaimFormNoticeMethodRow::isHasServedOn, ClaimFormNoticeMethodRow::getDetails,
+                            ClaimFormNoticeMethodRow::isHasDetails)
+                .containsExactly(
+                    tuple(NoticeServiceMethod.FIRST_CLASS_POST.getLabel(), "1 March 2026", true, null, false),
+                    tuple(NoticeServiceMethod.EMAIL.getLabel(), "3 March 2026", true, "tenant@example.com", true));
+            assertThat(payload.getMethodOfService()).isEqualTo(NoticeServiceMethod.FIRST_CLASS_POST);
+            assertThat(payload.getNoticeServedOn()).isEqualTo("1 March 2026");
+            assertThat(payload.isShowNoticeServedTime()).isFalse();
+        }
+
+        @Test
+        void socialLandlordClaimHasNoMethodList() {
+            PcsCaseEntity pcsCase = minimalCase(LegislativeCountry.ENGLAND);
+            ClaimEntity claim = pcsCase.getClaims().getFirst();
+            claim.setNoticeOfPossession(NoticeOfPossessionEntity.builder()
+                .noticeServed(YesOrNo.YES)
+                .servingMethod(NoticeServiceMethod.FIRST_CLASS_POST)
+                .noticeDate(LocalDate.of(2026, 3, 1))
+                .claim(claim)
+                .build());
+
+            ClaimFormPayload payload = builder.build(pcsCase);
+
+            assertThat(payload.isShowNoticeServiceMethods()).isFalse();
+            assertThat(payload.getNoticeServiceMethods()).isNull();
         }
     }
 

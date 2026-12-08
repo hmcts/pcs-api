@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.SummaryTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.TenancyTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
+import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.AdditionalDefendantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.ClaimantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.DefendantInformationTabDetailsBuilder;
@@ -183,6 +184,12 @@ public class CaseSummaryTabView {
     private String getNoticeServedDate(NoticeServedDetails noticeServedDetails) {
         if (noticeServedDetails == null) {
             return null;
+        }
+
+        if (PrivateLandlordNoticeMethods.hasTickedMethods(noticeServedDetails)) {
+            return PrivateLandlordNoticeMethods.earliestMethod(noticeServedDetails)
+                .map(method -> formatSummaryDate(PrivateLandlordNoticeMethods.dateFor(noticeServedDetails, method)))
+                .orElse(null);
         }
 
         NoticeServiceMethod noticeServiceMethod = noticeServedDetails.getServiceMethod();

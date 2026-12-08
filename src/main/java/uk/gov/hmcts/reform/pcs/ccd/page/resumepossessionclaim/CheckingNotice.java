@@ -4,20 +4,29 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
+import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.routing.RentSectionRoutingService;
+import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
+
+import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.ENGLAND;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
 
 @Component
 @RequiredArgsConstructor
 public class CheckingNotice implements CcdPageConfiguration {
 
     private final RentSectionRoutingService rentSectionRoutingService;
+    private final TextAreaValidationService textAreaValidationService;
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -50,6 +59,7 @@ public class CheckingNotice implements CcdPageConfiguration {
                         </section>
                         """)
                 .mandatory(PCSCase::getNoticeServed)
+                .mandatory(PCSCase::getNoticeNotServedReason, and("noticeServed=\"No\"", PRIVATE_LANDLORD))
                 .label("checkingNotice-saveAndReturn", CommonPageContent.SAVE_AND_RETURN);
     }
 
@@ -57,6 +67,22 @@ public class CheckingNotice implements CcdPageConfiguration {
                                                                   CaseDetails<PCSCase, State> detailsBefore) {
         PCSCase caseData = details.getData();
         caseData.setShowRentSectionPage(rentSectionRoutingService.shouldShowRentSection(caseData));
+
+        if (caseData.getClaimantTypePrivateLandlord() == YesOrNo.YES) {
+            if (caseData.getNoticeServed() == YesOrNo.YES) {
+                caseData.setNoticeNotServedReason(null);
+            } else if (caseData.getNoticeServed() == YesOrNo.NO) {
+                caseData.setNoticeServedDetails(new NoticeServedDetails());
+                List<String> errors = textAreaValidationService.validateSingleTextArea(
+                    caseData.getNoticeNotServedReason(),
+                    PrivateLandlordNoticeMethods.NOTICE_NOT_SERVED_REASON_LABEL,
+                    TextAreaValidationService.MEDIUM_TEXT_LIMIT
+                );
+                if (!errors.isEmpty()) {
+                    return textAreaValidationService.createValidationResponse(caseData, errors);
+                }
+            }
+        }
 
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
                 .data(caseData)

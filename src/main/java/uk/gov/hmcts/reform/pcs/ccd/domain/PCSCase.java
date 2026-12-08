@@ -95,6 +95,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PeriodicContractTermsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.UploadedDocumentChecklistType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WalesDocuments;
+import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
@@ -308,6 +309,13 @@ public class PCSCase {
         access = {CitizenAccess.class, DefendantReadAccess.class}
     )
     private YesOrNo noticeServed;
+
+    @CCD(
+        label = PrivateLandlordNoticeMethods.NOTICE_NOT_SERVED_REASON_LABEL,
+        hint = "You can enter up to 500 characters",
+        typeOverride = TextArea
+    )
+    private String noticeNotServedReason;
 
     @JsonUnwrapped(prefix = "notice_")
     @CCD(access = {ClaimantAccess.class, CitizenAccess.class, DefendantReadAccess.class})

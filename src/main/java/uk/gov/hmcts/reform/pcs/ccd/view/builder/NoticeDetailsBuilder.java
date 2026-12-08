@@ -7,14 +7,18 @@ import lombok.RequiredArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.NoticeServiceMethodTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.NoticeTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import uk.gov.hmcts.reform.pcs.ccd.view.DocumentsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.UploadTimestampProvider;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
@@ -34,6 +38,10 @@ public class NoticeDetailsBuilder {
     private final UploadTimestampProvider uploadTimestampProvider;
 
     public NoticeTabDetails buildNoticeTabDetails(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
+        if (ClaimantType.isPrivateLandlord(ClaimantType.fromSelection(pcsCase.getClaimantType()))) {
+            return buildPrivateLandlordNoticeTabDetails(pcsCase, pcsCaseEntity);
+        }
+
         if (pcsCase.getLegislativeCountry() == LegislativeCountry.WALES) {
             return buildNoticeTabDetailsWales(pcsCase, pcsCaseEntity);
         }
@@ -88,6 +96,67 @@ public class NoticeDetailsBuilder {
         populateNoticeDetails(noticeTabDetails, pcsCase.getNoticeServedDetails(), pcsCaseEntity);
 
         return noticeTabDetails;
+    }
+
+    private NoticeTabDetails buildPrivateLandlordNoticeTabDetails(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
+        boolean wales = pcsCase.getLegislativeCountry() == LegislativeCountry.WALES;
+        WalesNoticeDetails walesNoticeDetails = pcsCase.getWalesNoticeDetails();
+        YesOrNo noticeServed = wales
+            ? (walesNoticeDetails != null ? walesNoticeDetails.getNoticeServed() : null)
+            : pcsCase.getNoticeServed();
+
+        NoticeTabDetails noticeTabDetails = NoticeTabDetails.builder()
+            .noticeServed(noticeServed != null ? noticeServed.getValue() : NO_ANSWER)
+            .build();
+
+        if (noticeServed == YesOrNo.NO) {
+            noticeTabDetails.setStatement(wales ? walesNoticeDetails.getNoticeStatement()
+                                              : pcsCase.getNoticeNotServedReason());
+            return noticeTabDetails;
+        }
+        if (noticeServed != YesOrNo.YES) {
+            return noticeTabDetails;
+        }
+
+        if (wales) {
+            noticeTabDetails.setTypeOfNoticeServed(walesNoticeDetails.getTypeOfNoticeServed());
+        }
+
+        NoticeServedDetails noticeServedDetails = pcsCase.getNoticeServedDetails();
+        noticeTabDetails.setNoticeDate(NO_ANSWER);
+        if (noticeServedDetails == null) {
+            return noticeTabDetails;
+        }
+
+        PrivateLandlordNoticeMethods.earliestMethod(noticeServedDetails)
+            .map(method -> PrivateLandlordNoticeMethods.dateFor(noticeServedDetails, method))
+            .ifPresent(date -> noticeTabDetails.setNoticeDate(date.format(DATE_FORMATTER)));
+
+        List<ListValue<NoticeServiceMethodTabDetails>> methods =
+            PrivateLandlordNoticeMethods.tickedMethods(noticeServedDetails).stream()
+                .map(method -> ListValue.<NoticeServiceMethodTabDetails>builder()
+                    .id(method.name())
+                    .value(NoticeServiceMethodTabDetails.builder()
+                               .method(method.getLabel())
+                               .dateServed(formatDate(PrivateLandlordNoticeMethods.dateFor(noticeServedDetails,
+                                                                                            method)))
+                               .details(PrivateLandlordNoticeMethods.detailsFor(noticeServedDetails, method))
+                               .build())
+                    .build())
+                .toList();
+        noticeTabDetails.setNoticeServiceMethods(methods.isEmpty() ? null : methods);
+
+        VerticalYesNo ableToUpload = noticeServedDetails.getPrivateLandlordAbleToUploadDocument();
+        noticeTabDetails.setNoticeUploaded(ableToUpload != null ? ableToUpload.getLabel() : NO_ANSWER);
+        noticeTabDetails.setNoticeDocuments(getNoticeStatement(pcsCaseEntity));
+        noticeTabDetails.setReasonsForNoNoticeDocument(
+            ableToUpload == VerticalYesNo.NO ? noticeServedDetails.getUnableToUploadReason() : null);
+
+        return noticeTabDetails;
+    }
+
+    private static String formatDate(LocalDate date) {
+        return date != null ? date.format(DATE_FORMATTER) : NO_ANSWER;
     }
 
     private void populateNoticeDetails(

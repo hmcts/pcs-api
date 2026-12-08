@@ -28,6 +28,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormGround;
+import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormNoticeMethodRow;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.time.Clock;
@@ -435,7 +436,28 @@ public class ClaimFormPayloadBuilder {
         }
 
         routeNoticeDetailByMethod(method, notice.getNoticeDetails(), payloadBuilder);
+
+        List<ClaimFormNoticeMethodRow> serviceMethods = noticeServiceMethodRows(notice);
+        payloadBuilder.noticeServiceMethods(serviceMethods.isEmpty() ? null : serviceMethods);
+        payloadBuilder.showNoticeServiceMethods(isYes(noticeServedEnum) && !serviceMethods.isEmpty());
+
         clearUnsourcedNoticeUploadFlags(payloadBuilder);
+    }
+
+    private static List<ClaimFormNoticeMethodRow> noticeServiceMethodRows(NoticeOfPossessionEntity notice) {
+        if (notice.getServiceMethods() == null) {
+            return List.of();
+        }
+        return notice.getServiceMethods().stream()
+            .filter(row -> row.getMethod() != null)
+            .map(row -> ClaimFormNoticeMethodRow.builder()
+                .methodLabel(row.getMethod().getLabel())
+                .servedOn(formatLongDate(row.getServedDate()))
+                .hasServedOn(row.getServedDate() != null)
+                .details(row.getDetails())
+                .hasDetails(isPopulated(row.getDetails()))
+                .build())
+            .toList();
     }
 
     private static LocalDate servedDate(NoticeOfPossessionEntity notice) {

@@ -128,6 +128,9 @@ public class ClaimFormPayload implements FormPayload {
     private String noticeServedToEmail;
     private String noticeOtherElectronicDetails;
     private String noticeOtherMeansDetails;
+    // Every method the notice was served by; only private landlord claims record them.
+    private List<ClaimFormNoticeMethodRow> noticeServiceMethods;
+    private boolean showNoticeServiceMethods;
     private boolean showNoticeUploadQuestion;   // No source yet; always false, so the upload rows stay hidden.
     private VerticalYesNo noticeUploadedYesNo;
     private boolean noticeUploadedYes;
