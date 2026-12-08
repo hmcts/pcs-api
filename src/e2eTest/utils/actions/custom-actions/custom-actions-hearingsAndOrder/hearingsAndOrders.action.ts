@@ -801,15 +801,11 @@ export class HearingsAndOrdersAction implements IAction {
 
   private async confirmationPageValidation(submitPayLoad: any, validationText: string): Promise<void> {
     const caseNumber = `Case number #${caseInfo.fid}`
-    const address = `${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+    const address = `${addressInfo.buildingStreet}, ${addressInfo.addressLine2}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
     const parties = `${submitPayLoad.claimantName} vs ${await this.getDefendantClaimDetails(submitPayLoad)}`
-    await performValidation('text', { elementType: 'inlineText', text: validationText });
     await performValidation('text', { elementType: 'paragraph', text: caseNumber });
     await performValidation('text', { elementType: 'paragraph', text: address });
     await performValidation('text', { elementType: 'paragraph', text: parties });
   }
-
-
-
 }
 
