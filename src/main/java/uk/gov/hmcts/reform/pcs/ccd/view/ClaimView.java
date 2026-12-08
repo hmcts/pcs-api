@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantCircumstances;
@@ -112,6 +113,9 @@ public class ClaimView {
                                                    .label(claim.getClaimantType().getLabel())
                                                    .build())
                                         .build());
+        }
+        if (claim.isLegalRepPrivateLandlordClaim()) {
+            pcsCase.setClaimantTypePrivateLandlord(YesOrNo.YES);
         }
 
     }

@@ -14,6 +14,7 @@ public class ShowConditions {
     public static final String NEVER_SHOW = "[STATE]=\"NEVER_SHOW\"";
     public static final String ENGLAND = "legislativeCountry=\"England\"";
     public static final String WALES = "legislativeCountry=\"Wales\"";
+    public static final String PRIVATE_LANDLORD = "claimantTypePrivateLandlord=\"Yes\"";
     public static final String NOT_PRIVATE_LANDLORD = "claimantTypePrivateLandlord!=\"Yes\"";
 
     public static String stateEquals(State state) {

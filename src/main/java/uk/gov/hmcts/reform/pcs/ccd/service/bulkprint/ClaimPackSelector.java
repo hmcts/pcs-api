@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
@@ -79,7 +78,7 @@ public class ClaimPackSelector {
         Set<String> sent =
             sentPackDocuments.sentDocumentKeys(claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId()));
         List<ClaimPackCandidate> candidates = new ArrayList<>();
-        boolean citizenClaim = isCitizenClaim(pcsCase);
+        boolean citizenClaim = pcsCase.isCitizenClaim();
         if (!citizenClaim && !packSkipRules.shouldExcludeClaimant()) {
             addClaimantCandidate(candidates, claim, claimForm, sent);
         }
@@ -163,14 +162,6 @@ public class ClaimPackSelector {
         }
         return new ClaimPackCandidate(PartyRole.DEFENDANT, defendant, unsent, welshAccessCode != null,
             pack.citizenClaim());
-    }
-
-    // A citizen claim is created by the claimant's own IDAM account; a legal-rep claim by their organisation.
-    private static boolean isCitizenClaim(PcsCaseEntity pcsCase) {
-        return pcsCase.getParties().stream()
-            .filter(PartyEntity::isClaimCreator)
-            .anyMatch(creator -> StringUtils.isNotBlank(creator.getIdamId())
-                && StringUtils.isBlank(creator.getOrganisationId()));
     }
 
     // The claim's own documents are those submitted with it; documents uploaded after issue are case-level.

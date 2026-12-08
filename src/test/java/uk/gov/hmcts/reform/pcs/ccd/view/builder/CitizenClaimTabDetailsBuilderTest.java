@@ -38,6 +38,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -60,8 +61,19 @@ class CitizenClaimTabDetailsBuilderTest {
         underTest = new CitizenClaimTabDetailsBuilder(featureToggleService);
         pcsCaseEntity = new PcsCaseEntity();
         pcsCaseEntity.setLegislativeCountry(LegislativeCountry.ENGLAND);
-        claim = ClaimEntity.builder().claimantType(ClaimantType.PRIVATE_LANDLORD).build();
+        pcsCaseEntity.setParties(new HashSet<>());
+        claimCreator("citizen-idam-id", null);
+        claim = ClaimEntity.builder().claimantType(ClaimantType.PRIVATE_LANDLORD).pcsCase(pcsCaseEntity).build();
         pcsCaseEntity.setClaims(new ArrayList<>(List.of(claim)));
+    }
+
+    private void claimCreator(String idamId, String organisationId) {
+        pcsCaseEntity.getParties().clear();
+        pcsCaseEntity.addParty(PartyEntity.builder()
+                                   .idamId(idamId)
+                                   .organisationId(organisationId)
+                                   .claimCreator(true)
+                                   .build());
     }
 
     private void flag(boolean enabled) {
@@ -233,10 +245,11 @@ class CitizenClaimTabDetailsBuilderTest {
     }
 
     @Test
-    void shouldChangeNothingForAWalesCaseNotMadeByAPrivateLandlord() {
+    void shouldChangeNothingForAWalesCaseNotMadeByACitizen() {
         flag(true);
         pcsCaseEntity.setLegislativeCountry(LegislativeCountry.WALES);
         claim.setClaimantType(ClaimantType.COMMUNITY_LANDLORD);
+        claimCreator(null, "ORG1");
         servedByPostAndEmail();
         NoticeTabDetails notice = NoticeTabDetails.builder().noticeServed("Yes").build();
         SummaryTab summary = SummaryTab.builder().build();
@@ -249,7 +262,7 @@ class CitizenClaimTabDetailsBuilderTest {
     }
 
     @Test
-    void shouldAddTheCitizenAnswersToAWalesCaseMadeByAPrivateLandlord() {
+    void shouldAddTheCitizenAnswersToAWalesCaseMadeByACitizen() {
         flag(true);
         pcsCaseEntity.setLegislativeCountry(LegislativeCountry.WALES);
         servedByPostAndEmail();
@@ -372,6 +385,7 @@ class CitizenClaimTabDetailsBuilderTest {
     void shouldLeaveTheDetailsAndSummaryTabsAloneForALegalRepresentativeClaim() {
         flag(true);
         claim.setClaimantType(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING);
+        claimCreator(null, "ORG1");
         claim.setLanguageUsed(LanguageUsed.ENGLISH);
         claim.setStatementOfTruth(StatementOfTruthEntity.builder().fullName("A Solicitor").build());
         claimant("Org one");
@@ -408,5 +422,42 @@ class CitizenClaimTabDetailsBuilderTest {
         underTest.addCaseDetails(details, pcsCaseEntity);
 
         assertThat(details.getClaimantInformation().getOtherClaimantNames()).isNull();
+    }
+
+    @Test
+    void shouldChangeNothingForAWalesLegalRepresentativePrivateLandlordClaim() {
+        flag(true);
+        pcsCaseEntity.setLegislativeCountry(LegislativeCountry.WALES);
+        claimCreator(null, "ORG1");
+        servedByPostAndEmail();
+        NoticeTabDetails notice = NoticeTabDetails.builder().noticeServed("Yes").build();
+        SummaryTab summary = SummaryTab.builder().build();
+
+        underTest.addNoticeDetails(notice, pcsCaseEntity);
+        underTest.addSummaryDetails(summary, pcsCaseEntity);
+
+        assertThat(notice).isEqualTo(NoticeTabDetails.builder().noticeServed("Yes").build());
+        assertThat(summary).isEqualTo(SummaryTab.builder().build());
+    }
+
+    @Test
+    void shouldLeaveTheDetailsTabAloneForALegalRepresentativePrivateLandlordClaim() {
+        flag(true);
+        claimCreator(null, "ORG1");
+        claim.setLanguageUsed(LanguageUsed.ENGLISH);
+        claim.setStatementOfTruth(StatementOfTruthEntity.builder().fullName("A Solicitor").build());
+        claimant("Jane Landlord");
+        claimant("Joe Landlord");
+        CaseDetailsTab details = CaseDetailsTab.builder()
+            .claimDetails(ClaimTabDetails.builder().build())
+            .claimantInformation(ClaimantInformationTabDetails.builder().claimantName("Jane Landlord").build())
+            .build();
+
+        underTest.addCaseDetails(details, pcsCaseEntity);
+
+        assertThat(details).isEqualTo(CaseDetailsTab.builder()
+            .claimDetails(ClaimTabDetails.builder().build())
+            .claimantInformation(ClaimantInformationTabDetails.builder().claimantName("Jane Landlord").build())
+            .build());
     }
 }

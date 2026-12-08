@@ -297,6 +297,29 @@ class ClaimViewTest {
     }
 
     @Test
+    void shouldMarkALegalRepPrivateLandlordClaim() {
+        when(pcsCaseEntity.getClaims()).thenReturn(List.of(claimEntity));
+        when(claimEntity.isLegalRepPrivateLandlordClaim()).thenReturn(true);
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        assertThat(pcsCase.getClaimantTypePrivateLandlord()).isEqualTo(YesOrNo.YES);
+        assertThat(pcsCase.isLegalRepPrivateLandlordClaim()).isTrue();
+    }
+
+    @Test
+    void shouldNotMarkAClaimThatIsNotALegalRepPrivateLandlordClaim() {
+        when(pcsCaseEntity.getClaims()).thenReturn(List.of(claimEntity));
+        when(claimEntity.getClaimantType()).thenReturn(ClaimantType.PRIVATE_LANDLORD);
+        when(claimEntity.isLegalRepPrivateLandlordClaim()).thenReturn(false);
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        assertThat(pcsCase.getClaimantTypePrivateLandlord()).isNull();
+        assertThat(pcsCase.isLegalRepPrivateLandlordClaim()).isFalse();
+    }
+
+    @Test
     void shouldSetFormattedAddressOnCaseLoad() {
         // Given
         AddressUK propertyAddress = AddressUK.builder()

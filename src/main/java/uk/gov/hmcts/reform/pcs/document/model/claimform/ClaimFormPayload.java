@@ -135,7 +135,7 @@ public class ClaimFormPayload implements FormPayload {
     private String noticeServedToEmail;
     private String noticeOtherElectronicDetails;
     private String noticeOtherMeansDetails;
-    // Every method the notice was served by; only citizen claims record them.
+    // Every method the notice was served by; citizen and legal rep private landlord claims record them.
     private List<ClaimFormNoticeMethodRow> noticeServiceMethods;
     private boolean showNoticeServiceMethods;
     // Citizen claims only; the ExUI claim form does not print the upload answer.

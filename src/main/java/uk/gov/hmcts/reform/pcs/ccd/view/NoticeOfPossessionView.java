@@ -7,31 +7,46 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.CanUploadNoticeServedDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Component
 @RequiredArgsConstructor
 public class NoticeOfPossessionView {
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
-        getMainClaim(pcsCaseEntity)
-            .map(ClaimEntity::getNoticeOfPossession)
-            .ifPresent(noticeOfPossession ->
-                           setNoticeOfPossessionFields(pcsCase, noticeOfPossession));
+        getMainClaim(pcsCaseEntity).ifPresent(claim -> {
+            NoticeOfPossessionEntity noticeOfPossession = claim.getNoticeOfPossession();
+            if (noticeOfPossession != null) {
+                boolean privateLandlord = claim.isLegalRepPrivateLandlordClaim();
+                setNoticeOfPossessionFields(pcsCase, noticeOfPossession, privateLandlord);
+                if (privateLandlord) {
+                    setPrivateLandlordFields(pcsCase, noticeOfPossession);
+                }
+            }
+        });
     }
 
-    private void setNoticeOfPossessionFields(PCSCase pcsCase, NoticeOfPossessionEntity noticeOfPossessionEntity) {
+    private void setNoticeOfPossessionFields(PCSCase pcsCase, NoticeOfPossessionEntity noticeOfPossessionEntity,
+                                           boolean privateLandlord) {
         NoticeServedDetails noticeServedDetails = new NoticeServedDetails();
 
-        NoticeServiceMethod servingMethod = noticeOfPossessionEntity.getServingMethod();
+        NoticeServiceMethod servingMethod = privateLandlord ? null : noticeOfPossessionEntity.getServingMethod();
         noticeServedDetails.setServiceMethod(servingMethod);
-        setAbletoUploadDocument(noticeServedDetails, noticeOfPossessionEntity);
+        if (!privateLandlord) {
+            setAbletoUploadDocument(noticeServedDetails, noticeOfPossessionEntity);
+        }
         noticeServedDetails.setUnableToUploadReason(noticeOfPossessionEntity.getUnableToUploadReason());
 
         if (pcsCase.getLegislativeCountry() == LegislativeCountry.WALES) {
@@ -74,6 +89,32 @@ public class NoticeOfPossessionView {
         }
 
         pcsCase.setNoticeServedDetails(noticeServedDetails);
+    }
+
+    private static void setPrivateLandlordFields(PCSCase pcsCase, NoticeOfPossessionEntity noticeOfPossessionEntity) {
+        if (pcsCase.getLegislativeCountry() != LegislativeCountry.WALES) {
+            pcsCase.setNoticeNotServedReason(noticeOfPossessionEntity.getNoticeStatement());
+        }
+
+        NoticeServedDetails noticeServedDetails = pcsCase.getNoticeServedDetails();
+        if (noticeOfPossessionEntity.getIsAbleToUploadDocument() != null) {
+            noticeServedDetails.setPrivateLandlordAbleToUploadDocument(
+                VerticalYesNo.from(noticeOfPossessionEntity.getIsAbleToUploadDocument() == YesOrNo.YES));
+        }
+
+        List<NoticeServiceMethodEntity> serviceMethods = noticeOfPossessionEntity.getServiceMethods();
+        if (serviceMethods == null || serviceMethods.isEmpty()) {
+            return;
+        }
+        Set<NoticeServiceMethod> methods = EnumSet.noneOf(NoticeServiceMethod.class);
+        for (NoticeServiceMethodEntity serviceMethod : serviceMethods) {
+            if (serviceMethod.getMethod() != null) {
+                methods.add(serviceMethod.getMethod());
+                PrivateLandlordNoticeMethods.setFor(noticeServedDetails, serviceMethod.getMethod(),
+                                                    serviceMethod.getServedDate(), serviceMethod.getDetails());
+            }
+        }
+        noticeServedDetails.setServiceMethods(methods);
     }
 
     private static Optional<ClaimEntity> getMainClaim(PcsCaseEntity pcsCaseEntity) {

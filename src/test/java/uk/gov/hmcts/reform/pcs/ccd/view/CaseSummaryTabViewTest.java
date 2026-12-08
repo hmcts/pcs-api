@@ -16,6 +16,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
@@ -44,6 +46,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.TimeZone;
 import java.util.stream.Stream;
 
@@ -360,6 +363,58 @@ class CaseSummaryTabViewTest {
 
         // Then
         assertThat(summaryTab.getNoticeDetails().getNoticeServedDate()).isEqualTo(expectedNoticeServedDate);
+    }
+
+    @Test
+    void shouldSetEarliestNoticeServedDateForALegalRepPrivateLandlord() {
+        PCSCase pcsCase = PCSCase.builder()
+            .claimantType(DynamicStringList.builder()
+                              .value(DynamicStringListElement.builder().code("PRIVATE_LANDLORD").build())
+                              .build())
+            .claimantTypePrivateLandlord(YesOrNo.YES)
+            .noticeServedDetails(NoticeServedDetails.builder()
+                                     .serviceMethods(Set.of(NoticeServiceMethod.EMAIL,
+                                                            NoticeServiceMethod.FIRST_CLASS_POST))
+                                     .emailSentDate(LocalDate.of(2026, 5, 12))
+                                     .postedDate(LocalDate.of(2026, 5, 10))
+                                     .build())
+            .build();
+
+        SummaryTab summaryTab = underTest.buildSummaryTab(pcsCase);
+
+        assertThat(summaryTab.getNoticeDetails().getNoticeServedDate()).isEqualTo("10/05/2026");
+    }
+
+    @Test
+    void shouldUseTheSingleMethodDateForACitizenPrivateLandlordClaim() {
+        PCSCase pcsCase = PCSCase.builder()
+            .claimantType(DynamicStringList.builder()
+                              .value(DynamicStringListElement.builder().code("PRIVATE_LANDLORD").build())
+                              .build())
+            .noticeServedDetails(NoticeServedDetails.builder()
+                                     .serviceMethod(NoticeServiceMethod.FIRST_CLASS_POST)
+                                     .postedDate(LocalDate.of(2026, 5, 10))
+                                     .emailSentDate(LocalDate.of(2026, 5, 1))
+                                     .build())
+            .build();
+
+        SummaryTab summaryTab = underTest.buildSummaryTab(pcsCase);
+
+        assertThat(summaryTab.getNoticeDetails().getNoticeServedDate()).isEqualTo("10/05/2026");
+    }
+
+    @Test
+    void shouldIgnoreMultiSelectMethodsForAnyoneButAPrivateLandlord() {
+        PCSCase pcsCase = PCSCase.builder()
+            .noticeServedDetails(NoticeServedDetails.builder()
+                                     .serviceMethods(Set.of(NoticeServiceMethod.FIRST_CLASS_POST))
+                                     .postedDate(LocalDate.of(2026, 5, 10))
+                                     .build())
+            .build();
+
+        SummaryTab summaryTab = underTest.buildSummaryTab(pcsCase);
+
+        assertThat(summaryTab.getNoticeDetails()).isNull();
     }
 
     @Test

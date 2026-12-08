@@ -42,7 +42,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER
  * was served by, an England notice type or reason for not serving notice, the date of a notice served by a
  * method ExUI records a time for, the arrears on the date notice was served and how the
  * arrears are proved. Behind the private landlord make a claim flag. A claim for a property in Wales gets them
- * only when a private landlord made it.
+ * only when a citizen made it.
  */
 @Component
 @RequiredArgsConstructor
@@ -177,22 +177,22 @@ public class CitizenClaimTabDetailsBuilder {
 
     /**
      * Whether the citizen claim answers are added: the flag is on and, for a case in Wales, whose tabs are built
-     * by the Wales builders from what a legal representative records, the claim is a private landlord's.
+     * by the Wales builders from what a legal representative records, the claim is a citizen's.
      */
     public boolean applies(PcsCaseEntity pcsCaseEntity) {
         return featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)
             && pcsCaseEntity != null
             && (pcsCaseEntity.getLegislativeCountry() != LegislativeCountry.WALES
-                || isPrivateLandlordClaim(pcsCaseEntity));
+                || hasCitizenClaim(pcsCaseEntity));
     }
 
     private boolean isCitizenClaim(PcsCaseEntity pcsCaseEntity) {
         return featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)
             && pcsCaseEntity != null
-            && isPrivateLandlordClaim(pcsCaseEntity);
+            && hasCitizenClaim(pcsCaseEntity);
     }
 
-    private static boolean isPrivateLandlordClaim(PcsCaseEntity pcsCaseEntity) {
+    private static boolean hasCitizenClaim(PcsCaseEntity pcsCaseEntity) {
         return mainClaim(pcsCaseEntity)
             .map(ClaimEntity::isCitizenClaim)
             .orElse(false);

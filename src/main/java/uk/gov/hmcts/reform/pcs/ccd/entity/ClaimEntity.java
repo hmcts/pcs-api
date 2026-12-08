@@ -214,10 +214,15 @@ public class ClaimEntity {
     @JsonManagedReference
     private List<FeePaymentEntity> feePayments = new ArrayList<>();
 
-    // ExUI turns private landlords away, so only the citizen journey makes a private landlord claim.
     @JsonIgnore
     public boolean isCitizenClaim() {
-        return claimantType == ClaimantType.PRIVATE_LANDLORD;
+        return pcsCase != null && pcsCase.isCitizenClaim();
+    }
+
+    // A legal representative can claim for a private landlord too, so the claimant type alone also matches citizens.
+    @JsonIgnore
+    public boolean isLegalRepPrivateLandlordClaim() {
+        return ClaimantType.isPrivateLandlord(claimantType) && !isCitizenClaim();
     }
 
     public void addFeePayment(FeePaymentEntity feePayment) {
