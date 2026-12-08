@@ -96,8 +96,6 @@ withPipeline(type, product, component) {
       def previewHost = "pcs-api-pr-${CHANGE_ID}.preview.platform.hmcts.net"
       env.DATA_STORE_URL_BASE = "https://ccd-data-store-api-${previewHost}"
       env.CDAM_URL = "https://ccd-case-document-am-api-${previewHost}"
-      // Set in before('highleveldatasetup') for the other previews, a stage this one skips.
-      env.CASE_API_URL = "https://${previewHost}"
     }
     // pr-values:ccd-am is a standalone alternative to pr-values:ccd (brings its own full CCD stack
     // plus RAS/ORM) — apply only one of the two labels to a PR, never both.
@@ -257,6 +255,15 @@ withPipeline(type, product, component) {
   before('smoketest:preview') {
     if (env.CCD_ENABLED == "true" && env.CFTLIB_ENABLED != "true") {
       sh "./bin/trigger-global-search-index.sh"
+    }
+  }
+
+  // The e2e helpers call pcs-api at CASE_API_URL, which the other previews set in before('highleveldatasetup'), a
+  // stage the cftlib preview skips. It is set only here because cftlibTest, earlier in the build, takes CASE_API_URL as
+  // the callback host of the definition it imports.
+  before('E2eTest:preview') {
+    if (env.CFTLIB_ENABLED == "true") {
+      env.CASE_API_URL = "https://pcs-api-pr-${CHANGE_ID}.preview.platform.hmcts.net"
     }
   }
 
