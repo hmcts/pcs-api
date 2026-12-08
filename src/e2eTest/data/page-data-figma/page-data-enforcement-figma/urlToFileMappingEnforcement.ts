@@ -64,6 +64,6 @@ export default {
     'enforceTheOrderenforcementMissedPayments': 'missedPayments',
     'enforceTheOrderenforcementCannotApplyforWarrantInfo': 'cannotApplyforWarrantInfo',
     'enforceTheOrder/submit': 'checkYourAnswersEnforcement',
-    'enforceTheOrder/confirm': 'payTheClaimFeeConfirm'
+    'enforceTheOrder/confirm': 'payTheClaimFeeConfirm',
     'enforceTheOrderenconfirm': 'confirm',
 };

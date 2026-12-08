@@ -38,6 +38,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.DRAFT_DISCARDED;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.REQUESTED_FOR_DELETION;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType.WARRANT;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType.WRIT;
 import static uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDataUtil.buildEnforcementOrderWithSpecifiedType;
@@ -112,7 +113,7 @@ class EnforcementOrderServiceTest {
     }
 
     @Test
-    void shouldMarkAwaitingEnforcementOrderAsDraftDiscarded() {
+    void shouldMarkAwaitingEnforcementOrderAsRequestedForDeletion() {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
         final EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
@@ -123,32 +124,44 @@ class EnforcementOrderServiceTest {
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         // When
-        enforcementOrderService.markEnforcementApplicationAsDraftDiscarded(CASE_REFERENCE);
+        enforcementOrderService.requestDraftDeletion(CASE_REFERENCE);
 
         // Then
-        assertThat(enforcementOrderEntity.getState()).isEqualTo(DRAFT_DISCARDED);
+        assertThat(enforcementOrderEntity.getState()).isEqualTo(REQUESTED_FOR_DELETION);
         verify(enforcementOrderRepository).save(enforcementOrderEntity);
     }
 
     @Test
-    void shouldReuseDraftDiscardedEnforcementOrderWhenCreatingEnforcementOrder() {
+    void shouldMarkPendingEnforcementOrderAsRequestedForDeletion() {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
         final EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
                 .pcsCase(pcsCaseEntity)
-                .enforcementOrder(buildEnforcementOrderWithSpecifiedType(WARRANT))
-                .state(DRAFT_DISCARDED)
+                .state(EnforcementState.PENDING_CASE_ISSUED)
                 .build();
-        pcsCaseEntity.setEnforcementOrders(new HashSet<>(Set.of(enforcementOrderEntity)));
+        pcsCaseEntity.setEnforcementOrders(Set.of(enforcementOrderEntity));
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         // When
-        enforcementOrderService.createEnforcementOrder(CASE_REFERENCE);
+        enforcementOrderService.requestDraftDeletion(CASE_REFERENCE);
 
         // Then
-        assertThat(pcsCaseEntity.getEnforcementOrders()).containsExactly(enforcementOrderEntity);
-        assertThat(enforcementOrderEntity.getState()).isEqualTo(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS);
+        assertThat(enforcementOrderEntity.getState()).isEqualTo(REQUESTED_FOR_DELETION);
         verify(enforcementOrderRepository).save(enforcementOrderEntity);
+    }
+
+    @Test
+    void shouldNotSaveWhenRequestingDeletionWithoutActiveEnforcementOrder() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
+        pcsCaseEntity.setEnforcementOrders(new HashSet<>());
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+
+        // When
+        enforcementOrderService.requestDraftDeletion(CASE_REFERENCE);
+
+        // Then
+        verify(enforcementOrderRepository, never()).save(any(EnforcementOrderEntity.class));
     }
 
     @Test

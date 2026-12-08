@@ -42,8 +42,7 @@ public class EnforcementOrderService {
             }
 
             EnforcementOrderEntity discardedOrder = enforcementOrders.stream()
-                    .filter(order -> order.getState() == DRAFT_DISCARDED
-                                    && order.getState() != REQUESTED_FOR_DELETION)
+                    .filter(order -> order.getState() == REQUESTED_FOR_DELETION)
                     .findFirst()
                     .orElse(null);
             if (discardedOrder != null) {
@@ -62,6 +61,7 @@ public class EnforcementOrderService {
         enforcementOrderRepository.save(enforcementOrderEntity);
     }
 
+    @Transactional(readOnly = true)
     public EnforcementOrder retrieveEnforcementOrder(long caseReference, SelectEnforcementType enforcementType) {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         Set<EnforcementOrderEntity> enforcementEntitySet = pcsCaseEntity.getEnforcementOrders();
@@ -81,6 +81,24 @@ public class EnforcementOrderService {
     }
 
     @Transactional
+    public void requestDraftDeletion(long caseReference) {
+        PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
+        if (pcsCaseEntity.getEnforcementOrders().stream().anyMatch(order ->
+                order.getState() == AWAITING_SUBMISSION_TO_HMCTS || order.getState() == PENDING_CASE_ISSUED)) {
+            EnforcementOrderEntity enfEntity = pcsCaseEntity.getEnforcementOrders().stream()
+                    .filter(order -> order.getState() == AWAITING_SUBMISSION_TO_HMCTS
+                            || order.getState() == PENDING_CASE_ISSUED)
+                    .findFirst()
+                    .orElseThrow(() -> new EnforcementApplicationNotFoundException(
+                            "No enforcement order found for case reference " + pcsCaseEntity.getCaseReference()
+                                    + " with state " + AWAITING_SUBMISSION_TO_HMCTS
+                                    + " or " + PENDING_CASE_ISSUED));
+            enfEntity.setState(REQUESTED_FOR_DELETION);
+            enforcementOrderRepository.save(enfEntity);
+        }
+    }
+
+    @Transactional
     public EnforcementOrderEntity submitEnforcementOrder(long caseReference, EnforcementOrder enforcementOrder) {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
 
@@ -94,14 +112,6 @@ public class EnforcementOrderService {
         draftCaseDataService.deleteUnsubmittedCaseData(caseReference, EventId.enforceTheOrder);
 
         return enforcementOrderRepository.save(enfEntity);
-    }
-
-    @Transactional
-    public void markEnforcementApplicationAsDraftDiscarded(long caseReference) {
-        PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        EnforcementOrderEntity enfEntity = findDraftEnforcementOrderEntity(pcsCaseEntity);
-        enfEntity.setState(DRAFT_DISCARDED);
-        enforcementOrderRepository.save(enfEntity);
     }
 
     private EnforcementOrderEntity findDraftEnforcementOrderEntity(PcsCaseEntity pcsCaseEntity) {
