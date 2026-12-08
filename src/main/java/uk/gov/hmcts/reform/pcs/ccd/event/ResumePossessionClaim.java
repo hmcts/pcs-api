@@ -18,7 +18,6 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -132,10 +131,8 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
             throw new IllegalStateException("Cannot resume claim without legislative country already set");
         }
 
-        boolean privateLandlordAllowed = FeatureFlags.isLrPrivateLandlordMakeAClaimEnabled(caseData);
         List<DynamicStringListElement> listItems = Arrays.stream(ClaimantType.values())
             .filter(value -> value.isApplicableFor(legislativeCountry))
-            .filter(value -> value != ClaimantType.PRIVATE_LANDLORD || privateLandlordAllowed)
             .map(value -> DynamicStringListElement.builder().code(value.name()).label(value.getLabel())
                 .build())
             .toList();

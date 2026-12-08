@@ -13,13 +13,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
-import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
-import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.exception.UnsubmittedDataException;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
-
-import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
@@ -69,7 +65,6 @@ public class ResumeClaim implements CcdPageConfiguration {
         log.debug("Resuming claim - keep existing answers = " + caseData.getResumeClaimKeepAnswers());
 
         if (caseData.getResumeClaimKeepAnswers() == YesOrNo.YES) {
-            final List<DynamicStringListElement> claimantTypeOptions = claimantTypeOptions(caseData);
             final FeatureFlags currentFeatureFlags = caseData.getFeatureFlags();
             caseData.setFeatureFlags(null);
 
@@ -87,30 +82,11 @@ public class ResumeClaim implements CcdPageConfiguration {
                 caseData.setClaimMadeFor(null);
                 caseData.setClientClaimantDetails(null);
             }
-
-            // The draft keeps the options offered when it was saved; offer the ones the start callback chose now,
-            // and drop a saved choice that is no longer offered so the user chooses again.
-            DynamicStringList draftClaimantType = caseData.getClaimantType();
-            if (claimantTypeOptions != null && draftClaimantType != null) {
-                draftClaimantType.setListItems(claimantTypeOptions);
-                String savedCode = draftClaimantType.getValueCode();
-                if (savedCode != null && claimantTypeOptions.stream().noneMatch(o -> savedCode.equals(o.getCode()))) {
-                    draftClaimantType.setValue(null);
-                }
-            }
         }
 
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .data(caseData)
             .build();
-    }
-
-    private static List<DynamicStringListElement> claimantTypeOptions(PCSCase caseData) {
-        DynamicStringList claimantType = caseData.getClaimantType();
-        if (claimantType == null || claimantType.getListItems() == null) {
-            return null;
-        }
-        return List.copyOf(claimantType.getListItems());
     }
 
 }

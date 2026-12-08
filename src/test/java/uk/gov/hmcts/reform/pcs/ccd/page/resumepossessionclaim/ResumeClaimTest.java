@@ -12,7 +12,6 @@ import org.modelmapper.ModelMapper;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
-import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
@@ -22,14 +21,11 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
-import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
-import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.config.MapperConfig;
 import uk.gov.hmcts.reform.pcs.exception.UnsubmittedDataException;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -93,77 +89,6 @@ class ResumeClaimTest extends BasePageTest {
             arguments(unsubmittedCaseData, YesOrNo.YES, true),
             arguments(unsubmittedCaseData, YesOrNo.NO, false)
         );
-    }
-
-    @Test
-    void shouldClearSavedClaimantTypeThatIsNoLongerOffered() {
-        // Given
-        setPageUnderTest(resumeClaimWithRealMapper());
-
-        DynamicStringListElement privateLandlord = option(ClaimantType.PRIVATE_LANDLORD);
-        DynamicStringListElement socialLandlord = option(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING);
-        DynamicStringListElement other = option(ClaimantType.OTHER);
-
-        PCSCase draft = PCSCase.builder()
-            .claimantType(DynamicStringList.builder()
-                              .value(privateLandlord)
-                              .listItems(List.of(privateLandlord, socialLandlord, other))
-                              .build())
-            .build();
-        when(draftCaseDataService.getUnsubmittedCaseData(TEST_CASE_REFERENCE, eventId))
-            .thenReturn(Optional.of(draft));
-
-        PCSCase caseData = PCSCase.builder()
-            .resumeClaimKeepAnswers(YesOrNo.YES)
-            .claimantType(DynamicStringList.builder()
-                              .listItems(List.of(option(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING),
-                                                 option(ClaimantType.OTHER)))
-                              .build())
-            .build();
-
-        // When
-        PCSCase resumed = callMidEventHandler(caseData).getData();
-
-        // Then
-        assertThat(resumed.getClaimantType().getValueCode()).isNull();
-        assertThat(resumed.getClaimantType().getListItems())
-            .extracting(DynamicStringListElement::getCode)
-            .containsExactly(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING.name(), ClaimantType.OTHER.name());
-    }
-
-    @Test
-    void shouldKeepSavedClaimantTypeThatIsStillOffered() {
-        // Given
-        setPageUnderTest(resumeClaimWithRealMapper());
-
-        DynamicStringListElement socialLandlord = option(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING);
-        DynamicStringListElement other = option(ClaimantType.OTHER);
-
-        PCSCase draft = PCSCase.builder()
-            .claimantType(DynamicStringList.builder()
-                              .value(socialLandlord)
-                              .listItems(List.of(option(ClaimantType.PRIVATE_LANDLORD), socialLandlord, other))
-                              .build())
-            .build();
-        when(draftCaseDataService.getUnsubmittedCaseData(TEST_CASE_REFERENCE, eventId))
-            .thenReturn(Optional.of(draft));
-
-        PCSCase caseData = PCSCase.builder()
-            .resumeClaimKeepAnswers(YesOrNo.YES)
-            .claimantType(DynamicStringList.builder().listItems(List.of(socialLandlord, other)).build())
-            .build();
-
-        // When
-        PCSCase resumed = callMidEventHandler(caseData).getData();
-
-        // Then
-        assertThat(resumed.getClaimantType().getValueCode())
-            .isEqualTo(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING.name());
-        assertThat(resumed.getClaimantType().getListItems()).containsExactly(socialLandlord, other);
-    }
-
-    private static DynamicStringListElement option(ClaimantType claimantType) {
-        return DynamicStringListElement.builder().code(claimantType.name()).label(claimantType.getLabel()).build();
     }
 
     @Test

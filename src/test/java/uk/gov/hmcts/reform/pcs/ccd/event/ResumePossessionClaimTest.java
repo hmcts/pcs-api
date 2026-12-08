@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -295,14 +296,11 @@ class ResumePossessionClaimTest extends BaseEventTest {
         @ParameterizedTest
         @MethodSource("claimantTypeScenarios")
         void shouldSetClaimantTypeList(LegislativeCountry legislativeCountry,
-                                       VerticalYesNo privateLandlordFlag,
                                        List<ClaimantType> expectedClaimantTypes) {
             // Given
             PCSCase caseData = PCSCase.builder()
                 .propertyAddress(mock(AddressUK.class))
                 .legislativeCountry(legislativeCountry)
-                .featureFlags(privateLandlordFlag == null ? null : FeatureFlags.builder()
-                                      .lrPrivateLandlordMakeAClaimEnabled(privateLandlordFlag).build())
                 .build();
 
             // When
@@ -320,10 +318,29 @@ class ResumePossessionClaimTest extends BaseEventTest {
             assertThat(actualClaimantTypeCodes).isEqualTo(expectedClaimantTypeCodes);
         }
 
+        @ParameterizedTest
+        @EnumSource(VerticalYesNo.class)
+        void shouldOfferPrivateLandlordWhateverTheFlagSays(VerticalYesNo privateLandlordFlag) {
+            // Given
+            PCSCase caseData = PCSCase.builder()
+                .propertyAddress(mock(AddressUK.class))
+                .legislativeCountry(ENGLAND)
+                .featureFlags(FeatureFlags.builder().lrPrivateLandlordMakeAClaimEnabled(privateLandlordFlag).build())
+                .build();
+
+            // When
+            PCSCase updatedCaseData = callStartHandler(caseData);
+
+            // Then
+            assertThat(updatedCaseData.getClaimantType().getListItems())
+                .extracting(DynamicStringListElement::getCode)
+                .contains(ClaimantType.PRIVATE_LANDLORD.name());
+        }
+
         private static Stream<Arguments> claimantTypeScenarios() {
             return Stream.of(
                 arguments(
-                    ENGLAND, VerticalYesNo.YES, List.of(
+                    ENGLAND, List.of(
                         ClaimantType.PRIVATE_LANDLORD,
                         ClaimantType.PROVIDER_OF_SOCIAL_HOUSING,
                         ClaimantType.MORTGAGE_LENDER,
@@ -331,34 +348,14 @@ class ResumePossessionClaimTest extends BaseEventTest {
                     )
                 ),
                 arguments(
-                    ENGLAND, VerticalYesNo.NO, List.of(
-                        ClaimantType.PROVIDER_OF_SOCIAL_HOUSING,
-                        ClaimantType.MORTGAGE_LENDER,
-                        ClaimantType.OTHER
-                    )
-                ),
-                arguments(
-                    WALES, VerticalYesNo.YES, List.of(
+                    WALES, List.of(
                         ClaimantType.PRIVATE_LANDLORD,
                         ClaimantType.COMMUNITY_LANDLORD,
                         ClaimantType.MORTGAGE_LENDER,
                         ClaimantType.OTHER
                     )
                 ),
-                arguments(
-                    WALES, VerticalYesNo.NO, List.of(
-                        ClaimantType.COMMUNITY_LANDLORD,
-                        ClaimantType.MORTGAGE_LENDER,
-                        ClaimantType.OTHER
-                    )
-                ),
-                arguments(SCOTLAND, VerticalYesNo.YES, List.of()),
-                arguments(SCOTLAND, VerticalYesNo.NO, List.of()),
-                arguments(ENGLAND, null, List.of(
-                    ClaimantType.PROVIDER_OF_SOCIAL_HOUSING,
-                    ClaimantType.MORTGAGE_LENDER,
-                    ClaimantType.OTHER
-                ))
+                arguments(SCOTLAND, List.of())
             );
         }
 
