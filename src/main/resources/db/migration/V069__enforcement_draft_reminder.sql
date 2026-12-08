@@ -1,10 +1,8 @@
--- HDPI-2544: draft enforcement application reminder email.
 
 -- Record which email each notification is, and the enforcement application it is about.
 -- Emails sent before this have no template recorded.
 -- The foreign key is NOT VALID so adding it does not scan case_notification under this migration's lock:
 -- every existing row has a null enf_application_id, and new rows are still checked.
--- The index on enf_application_id is built concurrently in V070.
 ALTER TABLE public.case_notification
     ADD COLUMN template VARCHAR(100),
     ADD COLUMN enf_application_id UUID,
