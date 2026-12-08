@@ -83,10 +83,12 @@ export class ClickLinkAction implements IAction {
     const [newPage] = await Promise.all([page.waitForEvent('popup'), link.click()]);
     await newPage.waitForLoadState('domcontentloaded');
     const newPageTitle = await newPage.title();
-    if (!newPageTitle.includes(header)) {
-      throw new Error(`Title validation failed. Expected to contain: "${header}", Actual title: "${newPageTitle}"`);
+    const newPageHeader = await newPage.locator('h1').first().innerText();
+    if (!(newPageTitle.includes(header) || newPageHeader.includes(header))) {
+      throw new Error(`Title validation failed. Expected to contain: "${header}", Actual title: "${newPageTitle}", Actual header: "${newPageHeader}"`);
     }
     await newPage.close();
     await originalPage.bringToFront();
   }
+
 }

@@ -29,18 +29,18 @@ import {
   languageUsed,
   confirmDefendantsDOB,
   knownDefendantsDOBInformation,
-  suspendedOrder,
   statementOfTruth,
   defendantInBreathingSpace,
   missedPayments,
   cannotApplyForWarrantInfo,
-  checkYourAnswersEnforcement
+  checkYourAnswersEnforcement,
 } from '@data/index.selector.enforcement';
 import { confirm } from '@data/page-data-figma/page-data-enforcement-figma/confirm.page.data';
 import { serviceRequest } from '@data/page-data';
 
 import {payTheClaimFeeConfirm,
 } from '@data/page-data-figma/page-data-enforcement-figma';
+import { chooseAnApplication } from '@data/index.selector.genApps';
 
 let sotWarrant: ReturnType<typeof statementOfTruth>;
 
@@ -526,7 +526,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
   });
 
   // It will be enabled as part of HDPI-9502
-  test.skip('Warrant - Apply for a Warrant of Possession [General application journey] - risk to Bailiff [Yes] @enforcement', {
+  test('Warrant - Apply for a Warrant of Possession [General application journey] @enforcement', {
     annotation: {
       type: 'issue',
       description: 'General application journey is a placeholder for now,this test will be fully etched out when this is ready to be developed',
@@ -546,14 +546,15 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       });
       await performAction('selectNameAndAddressForEviction', {
         question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
-        option: nameAndAddressForEviction.yesRadioOption,
+        option: nameAndAddressForEviction.noRadioOption,
         defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-        nextPage: defendantInBreathingSpace.mainHeader
+        nextPage: changeNameAddress.mainHeader
       });
-      await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
-      await performAction('missedPayments', {option: missedPayments.noRadioOption,  nextPage: cannotApplyForWarrantInfo.mainHeader});
+      await performValidation('mainHeader', changeNameAddress.mainHeader);
       await performAction('clickButton', changeNameAddress.continueButton);
-      await performValidation('errorMessage', { header: cannotApplyForWarrantInfo.eventCouldNotBeCreatedHeader, message: cannotApplyForWarrantInfo.errorValidationField });
+      await performValidation('errorMessage', { header: changeNameAddress.eventCouldNotBeCreatedErrorMessageHeader, message: changeNameAddress.errMessageDynamic });
+
+      await performAction('clickLinkAndVerifyNewTabTitle', changeNameAddress.askTheJudgeParagraph, chooseAnApplication.mainHeader);
     });
 
   test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [No] NonSuspendedOrder no defendants added @noDefendants @enforcement',
