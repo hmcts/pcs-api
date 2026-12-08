@@ -96,6 +96,8 @@ withPipeline(type, product, component) {
       def previewHost = "pcs-api-pr-${CHANGE_ID}.preview.platform.hmcts.net"
       env.DATA_STORE_URL_BASE = "https://ccd-data-store-api-${previewHost}"
       env.CDAM_URL = "https://ccd-case-document-am-api-${previewHost}"
+      // Set in before('highleveldatasetup') for the other previews, a stage this one skips.
+      env.CASE_API_URL = "https://${previewHost}"
     }
     // pr-values:ccd-am is a standalone alternative to pr-values:ccd (brings its own full CCD stack
     // plus RAS/ORM) — apply only one of the two labels to a PR, never both.
