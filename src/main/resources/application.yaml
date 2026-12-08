@@ -150,6 +150,9 @@ location-reference:
 notify:
   api-url: ${NOTIFY_URL:http://localhost:8083}
   api-key: ${PCS_NOTIFY_API_KEY:AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA}
+  links:
+    frontend-url: https://pcs.platform.hmcts.net
+    manage-case-url: https://manage-case.platform.hmcts.net
   send-email:
     max-retries: ${NOTIFY_SEND_EMAIL_MAX_RETRIES:5}
     backoff-delay-seconds: ${NOTIFY_SEND_EMAIL_BACKOFF_DELAY_SECONDS:300s}
@@ -341,6 +344,13 @@ bulk-print:
     # Letters sent before PCS recorded recipients get them from Send Letter, which deletes PCS letters at 6 months.
     recipient-max-age-days: ${LETTER_STATUS_SYNC_RECIPIENT_MAX_AGE_DAYS:180}
 
+case-bundle-cleanup:
+  # Off switch. Any instance can run the clean-up, so turn it off on both pcs-api and pcs-bundle-worker.
+  enabled: ${CASE_BUNDLE_CLEANUP_ENABLED:true}
+  schedule: ${CASE_BUNDLE_CLEANUP_SCHEDULE:FIXED_DELAY|3600s}
+  # The most bundles one run deletes; the rest wait for the next.
+  batch-size: ${CASE_BUNDLE_CLEANUP_BATCH_SIZE:5000}
+
 respond-to-claim-draft-deletion:
   schedule: ${RESPOND_TO_CLAIM_DRAFT_DELETION_SCHEDULE:DAILY|01:00}
   discard-after-days: ${RESPOND_TO_CLAIM_DRAFT_DELETION_DISCARD_AFTER_DAYS:30}
@@ -505,6 +515,11 @@ service-hearing-values:
       - "45"
   preferred-hearing-channel: INTER
   number-of-days-offset: 57
+  number-of-days-start-offset: 27
+  hearing-type: AAA3-FPH
+  hearing-channels:
+    - INTER
+  hearing-priority: Standard
   case-type-category: caseType
   case-sub-type-category: caseSubType
 
