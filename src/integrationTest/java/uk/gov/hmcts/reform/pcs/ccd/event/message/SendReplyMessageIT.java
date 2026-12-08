@@ -5,10 +5,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.ccd.sdk.ConfigBuilderImpl;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
-import uk.gov.hmcts.ccd.sdk.api.Event;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
@@ -34,6 +34,8 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.OrderEventIT;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
+import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
 import java.time.LocalDateTime;
@@ -56,6 +58,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState.GEN_APP_ISSUED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState.PENDING_GEN_APP_ISSUED;
@@ -78,6 +81,10 @@ class SendReplyMessageIT extends OrderEventIT {
     private IssuedCases cases;
     @Autowired
     private SendReplyMessage sendReplyMessageEvent;
+    @Autowired
+    private SecurityContextService securityContextService;
+    @Autowired
+    private TransactionTemplate transaction;
 
     private long caseReference;
     private Actor caseworker;
@@ -155,7 +162,7 @@ class SendReplyMessageIT extends OrderEventIT {
             .as(caseworker).submitExpectingSuccess();
         // Until the service words what happens next, the confirmation says only that the message is closed.
         assertThat(closed.confirmationHeader()).isEqualTo("# Message closed");
-        assertThat(closed.confirmationBody()).isNull();
+        assertThat(closed.confirmationBody()).isEqualTo("A review task has been created.");
 
         verify(camundaService).cancelMessageTask(caseReference, messageId, TaskType.REVIEW_MESSAGE_STAFF);
         verify(camundaService).createTask(eq(caseReference), eq(TaskType.REVIEW_MESSAGE_JUDGE),
@@ -174,6 +181,51 @@ class SendReplyMessageIT extends OrderEventIT {
     }
 
     @Test
+    @DisplayName("asks which message to reply to on the first page, and continues to that message's summary")
+    void choosesTheMessageOnTheFirstPage() {
+        send();
+        PCSCase form = events.start(caseReference, sendReplyMessage.name()).as(judge).startExpectingSuccess()
+            .caseData();
+        assertThat(form.getMessageHasOpenMessages()).isEqualTo(YesOrNo.YES);
+        form.setMessageAction(MessageAction.REPLY);
+        form.setMessageReplyList(chosen(form.getMessageReplyList().getListItems()));
+
+        AboutToStartOrSubmitResponse<PCSCase, State> continued = continueFirstPage(judge, form);
+
+        assertThat(continued.getErrors()).isEmpty();
+        assertThat(continued.getData().getMessageReplySubject()).isEqualTo("Decide GA1");
+        assertThat(continued.getData().getMessageHistory())
+            .contains("Please decide this before the hearing on Friday.");
+        assertThat(continued.getData().getMessageReplyRecipient()).isEqualTo(MessageRecipient.COURT_STAFF);
+    }
+
+    @Test
+    @DisplayName("offers no list and says so when the user replies with no message waiting for them")
+    void saysWhenThereIsNothingToReplyTo() {
+        send();
+        PCSCase form = events.start(caseReference, sendReplyMessage.name()).as(caseworker).startExpectingSuccess()
+            .caseData();
+        assertThat(form.getMessageHasOpenMessages()).isEqualTo(YesOrNo.NO);
+        form.setMessageAction(MessageAction.REPLY);
+
+        assertThat(continueFirstPage(caseworker, form).getErrors()).containsExactly(SendReplyMessage.NO_MESSAGES);
+    }
+
+    @Test
+    @DisplayName("continues to writing a new message when sending, with messages waiting to be replied to")
+    void sendingLeavesTheMessagesAlone() {
+        send();
+        PCSCase form = events.start(caseReference, sendReplyMessage.name()).as(judge).startExpectingSuccess()
+            .caseData();
+        form.setMessageAction(MessageAction.SEND);
+
+        AboutToStartOrSubmitResponse<PCSCase, State> continued = continueFirstPage(judge, form);
+
+        assertThat(continued.getErrors()).isEmpty();
+        assertThat(continued.getData().getMessageSummaryMarkdown()).isNull();
+    }
+
+    @Test
     @DisplayName("started from a message's task, starts on that message, and asks about it again if the user "
         + "answers another or sends a new one, as XUI completes the task whatever they do")
     void keepsTheTaskToItsMessage() {
@@ -189,6 +241,9 @@ class SendReplyMessageIT extends OrderEventIT {
         assertThat(started.caseData().getMessageReplyList().getListItems()).hasSize(2);
         assertThat(started.caseData().getMessageReplyList().getValueCode()).isEqualTo(tasks);
         assertThat(started.caseData().getMessageAction()).isEqualTo(MessageAction.REPLY);
+        AboutToStartOrSubmitResponse<PCSCase, State> continued = continueFirstPage(judge, started.caseData());
+        assertThat(continued.getErrors()).isEmpty();
+        assertThat(continued.getData().getMessageHistory()).isNotBlank();
 
         clearInvocations(camundaService);
         started.edit(pcsCase -> {
@@ -338,19 +393,6 @@ class SendReplyMessageIT extends OrderEventIT {
     }
 
     @Test
-    @DisplayName("asks whether to send or reply when neither is chosen, on its page and on submit")
-    void asksWhetherToSendOrReply() {
-        PCSCase chosen = PCSCase.builder().build();
-
-        assertThat(continueFirstPage(chosen).getErrors()).containsExactly(SendReplyMessage.NO_ACTION);
-        assertThat(events.event(caseReference, sendReplyMessage.name(), chosen).as(caseworker)
-            .submitExpectingErrors().errors()).containsExactly(SendReplyMessage.NO_ACTION);
-
-        chosen.setMessageAction(MessageAction.SEND);
-        assertThat(continueFirstPage(chosen).getErrors()).isEmpty();
-    }
-
-    @Test
     @DisplayName("shows a message on the Messages tab as typed, not as markdown or with the case's fields in it")
     void showsAMessageAsTyped() {
         PCSCase message = PCSCase.builder().messageAction(MessageAction.SEND)
@@ -364,17 +406,6 @@ class SendReplyMessageIT extends OrderEventIT {
             .contains("&#42;Re&#42; &#36;&#123;caseTitleMarkdown&#125;",
                 "They ask for:<br><br>1. more time<br><br>2. a hearing<br><br>    &#91;a link&#93;(http://x)")
             .doesNotContain("${");
-    }
-
-    /** Continues from the event's first page, whose check CCD calls as a mid-event that the test support skips. */
-    @SuppressWarnings("unchecked")
-    private AboutToStartOrSubmitResponse<PCSCase, State> continueFirstPage(PCSCase caseData) {
-        ConfigBuilderImpl<PCSCase, State, UserRole> config = new ConfigBuilderImpl<>(new ResolvedCCDConfig<>(
-            PCSCase.class, State.class, UserRole.class, Map.of(), ImmutableSet.of()));
-        sendReplyMessageEvent.configureDecentralised(config);
-        Event<PCSCase, UserRole, State> event = config.build().getEvents().get(sendReplyMessage.name());
-        MidEvent<PCSCase, State> firstPage = event.getFields().getPagesToMidEvent().get("messageAction");
-        return firstPage.handle(CaseDetails.<PCSCase, State>builder().id(caseReference).data(caseData).build(), null);
     }
 
     /** Court staff send the judges an urgent message about the case's application, and return it. */
@@ -393,6 +424,28 @@ class SendReplyMessageIT extends OrderEventIT {
             })
             .as(caseworker).submitExpectingSuccess();
         return applications.getFirst().getCode();
+    }
+
+    /**
+     * The first page's mid-event, as CCD calls it when the user continues. The test support drives events through
+     * CCD's start and submit only, so the mid-event is called here as the actor.
+     */
+    @SuppressWarnings("unchecked")
+    private AboutToStartOrSubmitResponse<PCSCase, State> continueFirstPage(Actor actor, PCSCase form) {
+        doReturn(UserInfo.builder().uid(actor.uid()).roles(List.copyOf(actor.details().roles())).build())
+            .when(securityContextService).getCurrentUserDetails();
+        doReturn(actor.authorisation()).when(securityContextService).getCurrentUserAuthToken();
+        ConfigBuilderImpl<PCSCase, State, UserRole> configBuilder = new ConfigBuilderImpl<>(
+            new ResolvedCCDConfig<>(PCSCase.class, State.class, UserRole.class, Map.of(), ImmutableSet.of()));
+        sendReplyMessageEvent.configureDecentralised(configBuilder);
+        MidEvent<PCSCase, State> midEvent = configBuilder.build().getEvents().get(sendReplyMessage.name())
+            .getFields().getPagesToMidEvent().get("messageAction");
+        try {
+            return transaction.execute(status -> midEvent.handle(
+                CaseDetails.<PCSCase, State>builder().id(caseReference).data(form).build(), null));
+        } finally {
+            reset(securityContextService);
+        }
     }
 
     private List<DynamicListElement> replyList(Actor actor) {
