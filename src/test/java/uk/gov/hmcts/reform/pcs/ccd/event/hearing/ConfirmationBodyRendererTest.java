@@ -70,13 +70,8 @@ class ConfirmationBodyRendererTest {
             .buildStandardConfirmationPanel("Hearing cancelled", caseData, CASE_REFERENCE);
 
         assertThat(confirmationBody)
-            .contains(confirmationPanelMarkup);
-
-        assertThat(confirmationBody)
-            .contains("<span class=\"govuk-panel__title govuk-!-font-size-36\">Hearing cancelled</span>")
-            .contains("<span class=\"govuk-panel__body\">Case number #1234</span>")
-            .contains("<span class=\"govuk-panel__body\">formatted property address</span>")
-            .contains("<span class=\"govuk-panel__body\">internal case name</span>")
+            .contains(confirmationPanelMarkup)
+            .contains("<h3>What happens next</h3>")
             .contains("A cancellation notice will not be sent to the parties.")
             .doesNotContain("A cancellation notice will be sent");
     }
