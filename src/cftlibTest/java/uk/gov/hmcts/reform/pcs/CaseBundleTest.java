@@ -113,7 +113,7 @@ class CaseBundleTest extends CftlibTest {
 
     private List<CaseBundleEntity> versions(long reference) {
         return cases.findByCaseReference(reference)
-            .map(pcsCase -> versions.findByCaseIdOrderByCaseRevisionDesc(pcsCase.getId()))
+            .map(pcsCase -> versions.findByCaseIdOrderByCaseRevisionDescCreatedAtDesc(pcsCase.getId()))
             .orElse(List.of());
     }
 }
