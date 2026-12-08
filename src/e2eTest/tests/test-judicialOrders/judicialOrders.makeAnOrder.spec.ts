@@ -76,7 +76,7 @@ test.afterEach(async () => {
 test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async () => {
   test('Judicial Orders - Verify the Judge user can save an order as a draft',
     {
-      tag: ['@HO, @regression'],
+      tag: ['@regression'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7032` },
         { type: 'ac', description: 'AC1 and AC2' },
