@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.event.caseworker.uploadtranslateddocument.UploadTranslatedDocument.NOT_AVAILABLE;
 import static uk.gov.hmcts.reform.pcs.ccd.service.translateddocument.TranslationRelatesToListService.OTHER_CODE;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.UPLOAD_TRANSLATED_DOCUMENT;
@@ -52,6 +53,9 @@ public class TranslationRelatesToPage implements CcdPageConfiguration, CcdPage {
             .complex(PCSCase::getTranslatedDocumentDetails)
                 .mandatory(TranslatedDocumentDetails::getRelatesTo)
                 .mandatory(TranslatedDocumentDetails::getOtherDocumentType, OTHER_SELECTED)
+                // Set by midEvent for the upload page. ExUI only keeps a mid-event value for a field on the page.
+                .readonly(TranslatedDocumentDetails::getRelatesToKind, NEVER_SHOW, true)
+                .readonly(TranslatedDocumentDetails::getRelatesToSummary, NEVER_SHOW, true)
             .done();
     }
 

@@ -39,6 +39,7 @@ public class UploadTranslatedDocument implements CCDConfig<PCSCase, State, UserR
             .name("Upload translated document")
             .description("Upload a translated document to the case")
             .showCondition(ShowConditions.featureFlagsEnabled(UPLOAD_TRANSLATED_DOCUMENT))
+            .showSummary()
             .grant(Permission.CRU, TRANSLATED_DOCUMENT_ROLES);
 
         new PageBuilder(eventBuilder)
