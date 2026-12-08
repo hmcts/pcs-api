@@ -29,6 +29,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.RecipientAddressResolver;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
+import uk.gov.hmcts.reform.pcs.notify.service.EvictionScheduledNotificationService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -80,6 +81,8 @@ class ScheduleEvictionServiceTest {
     @Mock
     private EnforcementOrderMediator enforcementOrderMediator;
     @Mock
+    private EvictionScheduledNotificationService evictionScheduledNotificationService;
+    @Mock
     private FeatureToggleService featureToggleService;
 
     @InjectMocks
@@ -109,7 +112,7 @@ class ScheduleEvictionServiceTest {
 
         assertRejected(() -> underTest.scheduleEviction(CASE_REFERENCE, request),
                        NOT_AVAILABLE);
-        verifyNoInteractions(pcsCaseService, scheduleEvictionRepository);
+        verifyNoInteractions(pcsCaseService, scheduleEvictionRepository, evictionScheduledNotificationService);
     }
 
     @Test
@@ -160,6 +163,8 @@ class ScheduleEvictionServiceTest {
         assertThat(saved.getValue().getCourtGivenPermissionToDispenseWithService()).isEqualTo(VerticalYesNo.YES);
         assertThat(saved.getValue().getScheduledEvictionDate()).isEqualTo(Instant.parse("2027-06-25T09:00:00Z"));
         assertThat(application.getState()).isEqualTo(EnforcementState.AWAITING_PROPERTY_VISIT);
+
+        verify(evictionScheduledNotificationService).sendClaimantEvictionScheduledEmailNotification(pcsCase);
     }
 
     @Test
@@ -170,7 +175,7 @@ class ScheduleEvictionServiceTest {
 
         assertRejected(() -> underTest.scheduleEviction(CASE_REFERENCE, request),
                        NO_WARRANT_AWAITING_SCHEDULING);
-        verifyNoInteractions(scheduleEvictionRepository);
+        verifyNoInteractions(scheduleEvictionRepository, evictionScheduledNotificationService);
     }
 
     @Test
@@ -180,7 +185,7 @@ class ScheduleEvictionServiceTest {
         assertRejected(() -> underTest.scheduleEviction(
                            CASE_REFERENCE, new ScheduleEvictionRequest(APPLICATION_ID, VerticalYesNo.NO, null)),
                        DATE_REQUIRED);
-        verifyNoInteractions(scheduleEvictionRepository);
+        verifyNoInteractions(scheduleEvictionRepository, evictionScheduledNotificationService);
     }
 
     @Test
@@ -195,7 +200,7 @@ class ScheduleEvictionServiceTest {
                                                                                     VerticalYesNo.NO,
                                                                                     previousDay
                                                                                     )), DATE_IN_PAST);
-        verifyNoInteractions(scheduleEvictionRepository);
+        verifyNoInteractions(scheduleEvictionRepository, evictionScheduledNotificationService);
     }
 
     @Test
@@ -205,7 +210,7 @@ class ScheduleEvictionServiceTest {
         assertRejected(() -> underTest.scheduleEviction(
                            CASE_REFERENCE, new ScheduleEvictionRequest(APPLICATION_ID, null, EVICTION_DATE)),
                        DISPENSE_WITH_SERVICE_REQUIRED);
-        verifyNoInteractions(scheduleEvictionRepository);
+        verifyNoInteractions(scheduleEvictionRepository, evictionScheduledNotificationService);
     }
 
     @Test
@@ -216,7 +221,7 @@ class ScheduleEvictionServiceTest {
                            CASE_REFERENCE, new ScheduleEvictionRequest(UUID.randomUUID(), VerticalYesNo.NO,
                                                                        EVICTION_DATE)),
                        WARRANT_NO_LONGER_AWAITING_SCHEDULING);
-        verifyNoInteractions(scheduleEvictionRepository);
+        verifyNoInteractions(scheduleEvictionRepository, evictionScheduledNotificationService);
         assertThat(pcsCase.getEnforcementOrders().iterator().next().getState())
             .isEqualTo(EnforcementState.AWAITING_SCHEDULING);
     }
