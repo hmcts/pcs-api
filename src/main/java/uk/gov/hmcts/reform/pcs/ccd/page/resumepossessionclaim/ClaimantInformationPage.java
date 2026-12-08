@@ -7,6 +7,7 @@ import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
@@ -15,6 +16,10 @@ import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.PossessiveNameService;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagNotEnabled;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.fieldEquals;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.or;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM;
 
 @Component
 @AllArgsConstructor
@@ -30,9 +35,11 @@ public class ClaimantInformationPage implements CcdPageConfiguration {
         pageBuilder
             .page("claimantInformation", this::midEvent)
             .pageLabel("Claimant name")
+            .showCondition(or(
+                featureFlagNotEnabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM),
+                fieldEquals("claimMadeFor", ClaimMadeFor.MY_ORGANISATION)
+            ))
             .label("claimantInformation-separator", "---")
-            .readonly(PCSCase::getRegionId, NEVER_SHOW, true)
-            .readonly(PCSCase::getCaseManagementLocationNumber, NEVER_SHOW, true)
             .complex(PCSCase::getClaimantInformation)
             .readonly(ClaimantInformation::getOrgNameFound, NEVER_SHOW, true)
             .readonlyNoSummary(ClaimantInformation::getClaimantName, ORG_NAME_FOUND)

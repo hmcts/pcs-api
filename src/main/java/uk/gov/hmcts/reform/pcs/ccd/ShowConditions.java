@@ -54,6 +54,11 @@ public class ShowConditions {
             .collect(Collectors.joining(" AND "));
     }
 
+    // True when the flag is off or not set, so the flag-off journey still shows if the flags are missing.
+    public static String featureFlagNotEnabled(FeatureFlag featureFlag) {
+        return "featureFlags.%s!=\"YES\"".formatted(getCcdFieldName(featureFlag));
+    }
+
     public static String featureFlagsDisabled(FeatureFlag... featureFlags) {
         return Arrays.stream(featureFlags)
             .map(featureFlag -> {

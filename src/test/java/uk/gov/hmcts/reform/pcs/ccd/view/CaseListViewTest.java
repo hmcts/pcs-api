@@ -39,6 +39,23 @@ public class CaseListViewTest {
     }
 
     @Test
+    void shouldSetAnIndividualClaimantsFullName() {
+        // Given
+        ListValue<Party> claimantListValue = ListValue.<Party>builder()
+            .value(Party.builder().firstName("Jo").lastName("Smith").build())
+            .build();
+        PCSCase pcsCase = PCSCase.builder()
+            .allClaimants(List.of(claimantListValue))
+            .build();
+
+        // When
+        caseListView.setCaseFields(pcsCase);
+
+        // Then
+        assertThat(pcsCase.getClaimantNames()).isEqualTo("Jo Smith");
+    }
+
+    @Test
     void shouldSetOneDefendantName() {
         // Given
         ListValue<Party> defendant1ListValue = ListValue.<Party>builder()

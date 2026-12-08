@@ -24,7 +24,7 @@ class StartTheServiceTest extends BasePageTest {
         Field field = field("mainContentTop");
 
         assertThat(field.getShowCondition())
-            .isEqualTo("featureFlags.lrPrivateLandlordMakeAClaimEnabled=\"NO\"");
+            .isEqualTo("featureFlags.lrPrivateLandlordMakeAClaimEnabled!=\"YES\"");
         assertThat(field.getLabel())
             .contains("You can use this online service if you’re a registered provider of social housing or a "
                           + "community landlord and the property you want to claim possession of is in England or "

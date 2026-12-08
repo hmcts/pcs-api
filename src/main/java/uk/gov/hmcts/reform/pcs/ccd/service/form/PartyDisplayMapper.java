@@ -27,6 +27,12 @@ public final class PartyDisplayMapper {
         return (hasFirst ? firstName : "") + (hasFirst && hasLast ? " " : "") + (hasLast ? lastName : "");
     }
 
+    public static String displayName(Party party) {
+        return isPopulated(party.getOrgName())
+            ? party.getOrgName()
+            : joinName(party.getFirstName(), party.getLastName());
+    }
+
     public static List<Party> toDomainParties(List<PartyEntity> parties) {
         return parties.stream().map(PartyDisplayMapper::toDomainParty).toList();
     }

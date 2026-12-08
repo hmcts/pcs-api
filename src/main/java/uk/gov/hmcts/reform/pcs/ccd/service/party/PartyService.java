@@ -9,6 +9,8 @@ import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.UnderlesseeMortgageeDetails;
@@ -206,7 +208,10 @@ public class PartyService {
         ClaimantInformation claimantInformation = pcsCase.getClaimantInformation();
         requireNonNull(claimantInformation, "Claimant must be provided");
 
-        setClaimantOrgName(claimantInformation, claimantParty);
+        ClientClaimantDetails.forClient(pcsCase).ifPresentOrElse(
+            client -> setClientClaimant(client, claimantParty),
+            () -> setClaimantOrgName(claimantInformation, claimantParty)
+        );
         claimantParty.setRemoved(false);
         setClaimantOrganisation(claimantParty, organisationIdForCurrentUser, orgProfileId);
 
@@ -250,6 +255,20 @@ public class PartyService {
             log.warn("No organisation profile ID returned for the current user, keeping the one stored "
                          + "at case creation for party {}", claimantParty.getId());
         }
+    }
+
+    private void setClientClaimant(ClientClaimantDetails client, PartyEntity claimantParty) {
+        if (client.getClientClaimantType() == ClientClaimantType.ORGANISATION) {
+            claimantParty.setOrgName(client.getOrganisationName());
+            claimantParty.setFirstName(null);
+            claimantParty.setLastName(null);
+        } else {
+            claimantParty.setOrgName(null);
+            claimantParty.setFirstName(client.getFirstName());
+            claimantParty.setLastName(client.getLastName());
+        }
+        claimantParty.setNameOverridden(null);
+        claimantParty.setRegisteredAddress(mapAddress(client.getRegisteredAddress()));
     }
 
     private static void setClaimantOrgName(ClaimantInformation claimantInformation, PartyEntity claimantParty) {

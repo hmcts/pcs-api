@@ -15,12 +15,14 @@ import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AdditionalReasonsF
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AlternativesToPossessionOptions;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AssuredNoArrearsGroundsForPossessionPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.CheckingNotice;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimMadeForPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimTypeNotEligibleEngland;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimTypeNotEligibleWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimantCircumstancesPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimantInformationPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimantTypeNotEligibleEngland;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimantTypeNotEligibleWales;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClientClaimantDetailsPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.CompletingYourClaim;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.DefendantCircumstancesPage;
@@ -87,6 +89,10 @@ class ResumePossessionClaimConfigurerTest {
 
     @Mock
     private ResumeClaim resumeClaim;
+    @Mock
+    private ClaimMadeForPage claimMadeForPage;
+    @Mock
+    private ClientClaimantDetailsPage clientClaimantDetailsPage;
     @Mock
     private SelectClaimantType selectClaimantType;
     @Mock
@@ -183,6 +189,7 @@ class ResumePossessionClaimConfigurerTest {
         AtomicInteger verificationCount = new AtomicInteger(0);
 
         verifyAndCount(inOrder, pageBuilder, resumeClaim, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, claimMadeForPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, claimantInformationPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, selectClaimantType, verificationCount);
         verifyAndCount(inOrder, pageBuilder, ClaimantTypeNotEligibleEngland.class, verificationCount);
@@ -190,6 +197,7 @@ class ResumePossessionClaimConfigurerTest {
         verifyAndCount(inOrder, pageBuilder, SelectClaimType.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, ClaimTypeNotEligibleEngland.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, ClaimTypeNotEligibleWales.class, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, clientClaimantDetailsPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, exemptLandlord, verificationCount);
         verifyAndCount(inOrder, pageBuilder, contactPreferences, verificationCount);
         verifyAndCount(inOrder, pageBuilder, defendantsDetails, verificationCount);

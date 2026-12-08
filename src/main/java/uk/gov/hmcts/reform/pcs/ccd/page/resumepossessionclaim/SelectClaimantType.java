@@ -41,6 +41,8 @@ public class SelectClaimantType implements CcdPageConfiguration {
                         A claimant is the person or organisation who is making the possession claim.
                         """)
             .readonly(PCSCase::getLegislativeCountry, NEVER_SHOW, true)
+            .readonly(PCSCase::getRegionId, NEVER_SHOW, true)
+            .readonly(PCSCase::getCaseManagementLocationNumber, NEVER_SHOW, true)
             .readonly(PCSCase::getClaimantTypePrivateLandlord, NEVER_SHOW, true)
             .mandatory(PCSCase::getClaimantType)
             .label("selectClaimantType-saveAndReturn", CommonPageContent.SAVE_AND_RETURN);

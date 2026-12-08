@@ -10,7 +10,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import org.springframework.test.util.ReflectionTestUtils;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -230,6 +233,23 @@ class NotificationPersonalisationFactoryTest {
                 .containsEntry("claimantName", "JANE SMITH")
                 .containsEntry("primaryDefendantName", "JOHN DOE")
                 .containsEntry("nextStepUrl", "manageCaseUrl/cases/case-details/PCS/PCS/1234567890#Next%20steps");
+        }
+
+        @Test
+        @DisplayName("Should use the client's name when the claim is made for a client")
+        void shouldUseTheClientsNameWhenTheClaimIsForAClient() {
+            PCSCase pcsCase = createPcsCase(VerticalYesNo.YES, "Firm name", null);
+            pcsCase.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
+            pcsCase.setClientClaimantDetails(ClientClaimantDetails.builder()
+                                                 .clientClaimantType(ClientClaimantType.ORGANISATION)
+                                                 .organisationName("Acme Lettings Ltd")
+                                                 .build());
+
+            ClaimantBasePersonalisation result = factory.forClaimant(CASE_REFERENCE, pcsCase);
+
+            assertThat(result.toMap())
+                .containsEntry("toLineClaimantName", "Acme Lettings Ltd")
+                .containsEntry("claimantName", "ACME LETTINGS LTD");
         }
 
         @Test

@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -79,7 +80,9 @@ public class NotificationPersonalisationFactory {
     }
 
     public ClaimantBasePersonalisation forClaimant(long caseReference, PCSCase pcsCase) {
-        String toLineClaimantName = getClaimantName(pcsCase.getClaimantInformation());
+        String toLineClaimantName = ClientClaimantDetails.forClient(pcsCase)
+            .map(ClientClaimantDetails::displayName)
+            .orElseGet(() -> getClaimantName(pcsCase.getClaimantInformation()));
         String claimantNameUpper = toLineClaimantName.toUpperCase(Locale.ROOT);
 
         DefendantDetails primaryDefendantDetails = pcsCase.getDefendant1();

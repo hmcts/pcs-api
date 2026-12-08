@@ -25,6 +25,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -70,6 +71,9 @@ public class ClaimEntity {
 
     @Enumerated(EnumType.STRING)
     private ClaimantType claimantType;
+
+    @Enumerated(EnumType.STRING)
+    private ClaimMadeFor claimMadeFor;
 
     private String claimTypeKey;
 
