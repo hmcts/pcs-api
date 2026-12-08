@@ -44,6 +44,11 @@ public enum DocumentType implements HasLabel {
     ORDER("Order"),
     NOTICE_OF_ALLOCATION_TO_TRACK("Notice of allocation to track"),
     GENERAL_APPLICATION("General application"),
+    CLAIM_TRANSLATED("Claim form translation"),
+    GENERAL_APPLICATION_TRANSLATED("General application form translation"),
+    DEFENDANT_RESPONSE_TRANSLATED("Response translation"),
+    COUNTERCLAIM_TRANSLATED("Counterclaim translation"),
+    SUPPORTING_DOCUMENT_TRANSLATED("Supporting document translation"),
     OTHER("Other document");
 
     private final String label;
