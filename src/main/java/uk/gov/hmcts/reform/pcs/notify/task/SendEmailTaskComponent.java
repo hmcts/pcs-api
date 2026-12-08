@@ -120,10 +120,7 @@ public class SendEmailTaskComponent {
                                                                         "Email service returned null notification ID"));
                     }
 
-                    notificationService.updateNotificationAfterSending(
-                        taskData.getDbNotificationId(),
-                        response.getNotificationId()
-                    );
+                    notificationService.updateNotificationAfterSending(taskData.getDbNotificationId(), response);
 
                     String notificationId = response.getNotificationId().toString();
                     log.info("Request sent successfully. Notification ID: {}", notificationId);
