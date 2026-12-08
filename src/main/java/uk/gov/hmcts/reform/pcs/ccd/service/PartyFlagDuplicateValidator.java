@@ -21,7 +21,7 @@ import java.util.Map;
 public class PartyFlagDuplicateValidator {
 
     static final String OTHER_FLAG_CODE = "OT0001";
-    static final String DUPLICATE_FLAG_ERROR = "More than one of the same flag cannot be added";
+    public static final String DUPLICATE_FLAG_ERROR = "More than one of the same flag cannot be added";
 
     private final TextAreaValidationService textAreaValidationService;
 
@@ -71,6 +71,13 @@ public class PartyFlagDuplicateValidator {
             if (hasDuplicateFlagCode(support.getSupportFlags())) {
                 return List.of(DUPLICATE_FLAG_ERROR);
             }
+        }
+        return List.of();
+    }
+
+    public List<String> validateSubmittedFlags(Flags submittedFlags) {
+        if (hasDuplicateFlagCode(submittedFlags)) {
+            return List.of(DUPLICATE_FLAG_ERROR);
         }
         return List.of();
     }
