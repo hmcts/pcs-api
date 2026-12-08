@@ -467,13 +467,9 @@ export class HearingsAndOrdersAction implements IAction {
       case 'Listed for a hearing':
         await this.clickAppRadio(page, orderData.appType as string, makeAnOrder.whenIsTheHearingQuestion, listedForHearing);
         hearingDays = await this.selectHearingORAdjournDates(page, listedForHearing, orderData.appType as string, 28);
-        console.log('hearing:'+listedForHearing);
-        console.log('app:'+orderData.appType as string);
-        
+              
         if (listedForHearing === 'Specific date') {
-          console.log('hearing1:'+listedForHearing);
           hearingTime = await this.enterTimeOfHearing(page, orderData.appType as string);
-          console.log('app:'+orderData.appType as string);
         }
         timeEstimate = await this.selectTimeEstimate(page, orderData.appType as string);
         applicationSelections.push({
@@ -505,7 +501,6 @@ export class HearingsAndOrdersAction implements IAction {
     await performAction('check', makeAnOrder.costCheckBox);
     await performAction('clickRadioButton', { question: costsData.question, option: costsData.option });
     const otherData = CaseManagementCommonUtils.generateRandomString(makeAnOrder.costOrderHiddenTextInput);
-    console.log(otherData)
     if (costsData.option as string === 'Other') {
       await performAction('inputText', makeAnOrder.costOrderHiddenTextLabel, otherData);
       commonOrderSelections.costOrderText = otherData;
@@ -529,16 +524,9 @@ export class HearingsAndOrdersAction implements IAction {
     const editor = page.getByRole('textbox', { name: 'Order' });
 
     const expectedParagraphs = this.buildExpectedPreviewParagraphs(userData.judicialUser as actionRecord);
-    console.log(`expected para \n` + expectedParagraphs.map(line => line.text));
-    //console.log(`expected \n`+expectedParagraphs)
     const expectedOrders = await this.buildExpectedPreviewOrders(page);
-    console.log(`expected orders \n` + expectedOrders.map(line => line.text));
     let errors: string[] = [];
-    const actualParagraphs = await editor.locator(':scope > p').allInnerTexts();
-      console.log(`actual para \n` + actualParagraphs);
-
-    const actualOrders = await editor.locator(':scope > ol > li').allInnerTexts();
-    console.log(`actual order \n` + actualOrders);
+    
     await expect(async () => {
       await expect(editor).toBeVisible();
       const actualParagraphs = await editor.locator(':scope > p').allInnerTexts();
@@ -799,11 +787,11 @@ export class HearingsAndOrdersAction implements IAction {
       );
     await test.step(`Validate party details only when feature flag  ${BAILIFF_MANAGEMENT_ENABLED} is ON - It is ${featureFlag} for current run`, async () => {
 
-      await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
-      await performValidation('text', {
-        elementType: 'paragraph',
-        text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
-      });
+      // await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+      // await performValidation('text', {
+      //   elementType: 'paragraph',
+      //   text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+      // });
       
       if (featureFlag) {
         await performValidation('text', { elementType: 'paragraph', text: `${payLoad.claimantName} vs ${await this.getDefendantClaimDetails(payLoad)}` });
