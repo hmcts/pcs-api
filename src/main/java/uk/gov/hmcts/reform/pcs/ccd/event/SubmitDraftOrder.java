@@ -150,16 +150,23 @@ public class SubmitDraftOrder implements CCDConfig<PCSCase, State, UserRole> {
             .toList();
     }
 
-    /** The party the order is filed for: the one represented, or the one chosen of those represented. */
+    /**
+     * The party the order is filed for: the one the solicitor chose, or the only one they were offered, provided they
+     * still represent it. Representation can change while the solicitor writes the order, so the party they meant is
+     * never swapped for another they now represent.
+     */
     private static Optional<PartyEntity> filingParty(List<PartyEntity> represented, DynamicList chosen) {
-        if (represented.size() == 1) {
-            return Optional.of(represented.getFirst());
-        }
-        UUID chosenId = Optional.ofNullable(chosen)
+        Optional<UUID> chosenId = Optional.ofNullable(chosen)
             .map(DynamicList::getValue)
             .map(DynamicListElement::getCode)
-            .orElse(null);
-        return represented.stream().filter(party -> party.getId().equals(chosenId)).findFirst();
+            .or(() -> Optional.ofNullable(chosen)
+                .map(DynamicList::getListItems)
+                .filter(offered -> offered.size() == 1)
+                .map(offered -> offered.getFirst().getCode()));
+        if (chosenId.isEmpty()) {
+            return represented.size() == 1 ? Optional.of(represented.getFirst()) : Optional.empty();
+        }
+        return represented.stream().filter(party -> party.getId().equals(chosenId.get())).findFirst();
     }
 
     private static SubmitResponse<State> error(String message) {
