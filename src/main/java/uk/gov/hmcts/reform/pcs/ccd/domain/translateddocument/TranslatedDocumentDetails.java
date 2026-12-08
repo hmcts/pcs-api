@@ -12,6 +12,8 @@ import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.DynamicRadioList;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslatedDocumentLabels.OTHER_DOCUMENT_TYPE_LABEL;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslatedDocumentLabels.RELATES_TO_LABEL;
 
 @Builder
 @Data
@@ -20,9 +22,6 @@ import static uk.gov.hmcts.ccd.sdk.type.FieldType.DynamicRadioList;
 @JsonInclude(Include.NON_NULL)
 @JsonNaming(PropertyNamingStrategies.UpperCamelCaseStrategy.class)
 public class TranslatedDocumentDetails {
-
-    public static final String RELATES_TO_LABEL = "What does the translation relate to?";
-    public static final String OTHER_DOCUMENT_TYPE_LABEL = "Which type of document is this?";
 
     @CCD(
         label = RELATES_TO_LABEL,
