@@ -80,7 +80,7 @@ public class HearingViewTest {
     @Test
     void shouldShowExistingHearingsMostRecentFirstWithTheirStatus() {
         PCSCase pcsCase = PCSCase.builder()
-            .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
+            .featureFlags(FeatureFlags.builder().hearingAndNotificationTabsEnabled(VerticalYesNo.YES).build())
             .build();
         HearingEntity past = HearingEntity.builder()
             .type(HearingType.OTHER)
@@ -111,7 +111,7 @@ public class HearingViewTest {
     @Test
     void shouldShowHearingsAtTheSameTimeMostRecentlyRecordedFirst() {
         PCSCase pcsCase = PCSCase.builder()
-            .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
+            .featureFlags(FeatureFlags.builder().hearingAndNotificationTabsEnabled(VerticalYesNo.YES).build())
             .build();
         LocalDateTime sameTime = LocalDateTime.of(2026, 12, 10, 10, 0);
         HearingEntity recordedFirst = hearing(1, "Recorded first", sameTime, LocalDateTime.of(2026, 11, 1, 9, 0));
@@ -133,7 +133,7 @@ public class HearingViewTest {
     @Test
     void shouldListHearingsWithoutADateAfterDatedHearings() {
         PCSCase pcsCase = PCSCase.builder()
-            .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
+            .featureFlags(FeatureFlags.builder().hearingAndNotificationTabsEnabled(VerticalYesNo.YES).build())
             .build();
         HearingEntity undated = hearing(1, "Undated", null, LocalDateTime.of(2026, 11, 20, 9, 0));
         HearingEntity older = hearing(2, "Older", LocalDateTime.of(2026, 1, 5, 10, 0), null);
@@ -159,14 +159,14 @@ public class HearingViewTest {
     @Test
     void shouldShowAnEmptyStateWithTheReleaseFlagOnAndClearItWhenOff() {
         PCSCase pcsCase = PCSCase.builder()
-            .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
+            .featureFlags(FeatureFlags.builder().hearingAndNotificationTabsEnabled(VerticalYesNo.YES).build())
             .build();
         PcsCaseEntity caseWithoutHearings = PcsCaseEntity.builder().build();
 
         hearingView.setCaseFields(pcsCase, caseWithoutHearings);
         assertThat(pcsCase.getHearingListMarkdown()).isEqualTo("There are no hearings recorded on this case.");
 
-        pcsCase.getFeatureFlags().setCaseManagementR2Enabled(VerticalYesNo.NO);
+        pcsCase.getFeatureFlags().setHearingAndNotificationTabsEnabled(VerticalYesNo.NO);
         hearingView.setCaseFields(pcsCase, caseWithoutHearings);
         assertThat(pcsCase.getHearingListMarkdown()).isNull();
     }

@@ -305,6 +305,36 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
             .satisfies(bundle -> assertThat(bundle.getCaseRevision()).isEqualTo(caseRevision(reference)));
     }
 
+    @Test
+    void redoingABundleAtTheSameRevisionReplacesIt() throws Exception {
+        long reference = issued();
+        render(reference);
+        final CaseBundleEntity first = latest(reference);
+        // As if the bundle were last rendered by an SDK with an older rendering version.
+        jdbc.update("update bundling.doc_rendered set fingerprint = gen_random_uuid() where case_reference = ?",
+                    reference);
+
+        assertThat(redo(reference)).isEqualTo(CaseJobOutcome.applied());
+        render(reference);
+
+        CaseBundleEntity second = latest(reference);
+        assertThat(second.getCaseRevision()).isEqualTo(first.getCaseRevision());
+        assertThat(ids(reference)).containsExactly(second.getId(), first.getId());
+        flags.update(flags.flag(FeatureFlag.CASE_BUNDLE_VIEW.key()).variationForAll(true));
+        assertThat(orderBundle(reference).id()).isEqualTo(second.getDocumentId());
+
+        // The first was only just replaced, so a judge may still be reading it.
+        age(first, 50);
+        cleanup.deleteReplacedBundles();
+        assertThat(ids(reference)).containsExactly(second.getId(), first.getId());
+
+        age(second, 25);
+        cleanup.deleteReplacedBundles();
+        assertThat(ids(reference)).containsExactly(second.getId());
+        assertThat(isStored(first)).isFalse();
+        assertThat(isStored(second)).isTrue();
+    }
+
     private CaseJobOutcome redo(long reference) {
         return transaction.execute(status -> redo.apply(new CaseMetadata(reference, "PCS", "CASE_ISSUED")));
     }
@@ -337,7 +367,7 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
     }
 
     private List<CaseBundleEntity> versions(long reference) {
-        return versions.findByCaseIdOrderByCaseRevisionDesc(
+        return versions.findByCaseIdOrderByCaseRevisionDescCreatedAtDesc(
             pcsCases.findByCaseReference(reference).orElseThrow().getId());
     }
 
