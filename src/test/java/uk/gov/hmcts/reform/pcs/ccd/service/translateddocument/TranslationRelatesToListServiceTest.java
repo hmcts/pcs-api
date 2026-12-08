@@ -8,6 +8,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
@@ -79,6 +80,7 @@ class TranslationRelatesToListServiceTest {
         GenAppEntity genApp = GenAppEntity.builder()
             .id(UUID.randomUUID())
             .rank(1)
+            .state(GenAppState.GEN_APP_ISSUED)
             .party(PartyEntity.builder().id(CLAIMANT_ID).build())
             .applicationSubmittedDate(LocalDateTime.of(2026, 3, 2, 12, 0))
             .build();
@@ -146,6 +148,29 @@ class TranslationRelatesToListServiceTest {
 
         assertThat(labels(underTest.buildRelatesToList(pcsCase)))
             .containsExactly("Main claim - submitted 20 January 2026", "Other");
+    }
+
+    @Test
+    void shouldLeaveOutGenAppsNotIssued() {
+        PcsCaseEntity pcsCase = caseWithMainClaim(mainClaim(CLAIM_ISSUED, null));
+        pcsCase.setGenApps(new HashSet<>(Set.of(GenAppEntity.builder()
+            .id(UUID.randomUUID())
+            .rank(1)
+            .state(GenAppState.PENDING_GEN_APP_ISSUED)
+            .applicationSubmittedDate(LocalDateTime.of(2026, 3, 2, 12, 0))
+            .build())));
+
+        assertThat(labels(underTest.buildRelatesToList(pcsCase)))
+            .containsExactly("Main claim - submitted 20 January 2026", "Other");
+    }
+
+    @Test
+    void shouldShowDatesInUkTime() {
+        // 23:30 UTC on 30 June is 00:30 BST on 1 July
+        PcsCaseEntity pcsCase = caseWithMainClaim(mainClaim(LocalDateTime.of(2026, 6, 30, 23, 30), null));
+
+        assertThat(labels(underTest.buildRelatesToList(pcsCase)).getFirst())
+            .isEqualTo("Main claim - submitted 1 July 2026");
     }
 
     private static ClaimEntity mainClaim(LocalDateTime issued, LocalDateTime submitted) {

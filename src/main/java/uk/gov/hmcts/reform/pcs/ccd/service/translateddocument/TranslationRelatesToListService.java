@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.translateddocument;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslationRelatesToKind;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
@@ -14,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -22,6 +24,7 @@ import java.util.List;
 import java.util.Objects;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState.COUNTER_CLAIM_ISSUED;
+import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
 /**
  * Builds the "What does the translation relate to?" options: main claim first, "Other" last, the rest oldest first.
@@ -93,6 +96,7 @@ public class TranslationRelatesToListService {
         }
         return genApps.stream()
             .filter(Objects::nonNull)
+            .filter(genApp -> genApp.getState() == GenAppState.GEN_APP_ISSUED)
             .filter(genApp -> genApp.getApplicationSubmittedDate() != null)
             .map(genApp -> new Option(
                 GEN_APP_PREFIX + ":" + genApp.getId(),
@@ -153,8 +157,13 @@ public class TranslationRelatesToListService {
         return firstNonNull(mainClaim.getClaimIssuedDate(), mainClaim.getClaimSubmittedDate());
     }
 
+    // Dates are stored in UTC; show them in UK time, as the rest of the case does.
     private static String label(String name, LocalDateTime date) {
-        return date == null ? name : "%s - submitted %s".formatted(name, DATE_FORMATTER.format(date));
+        if (date == null) {
+            return name;
+        }
+        return "%s - submitted %s".formatted(
+            name, DATE_FORMATTER.format(date.atZone(ZoneOffset.UTC).withZoneSameInstant(UK_ZONE_ID)));
     }
 
     private static DynamicStringListElement element(String code, String label) {

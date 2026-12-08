@@ -11,7 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslatedDocumentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.service.translateddocument.TranslatedDocumentService;
-import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.util.ConfirmationPanelBuilder;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,7 +32,7 @@ class UploadTranslatedDocumentSubmitHandlerTest {
     @Mock
     private TranslatedDocumentService translatedDocumentService;
     @Mock
-    private AddressFormatter addressFormatter;
+    private ConfirmationPanelBuilder confirmationPanelBuilder;
 
     @InjectMocks
     private UploadTranslatedDocumentSubmitHandler underTest;
@@ -40,20 +40,17 @@ class UploadTranslatedDocumentSubmitHandlerTest {
     @Test
     void shouldSaveTheDocumentsAndConfirm() {
         when(featureToggleService.isEnabled(UPLOAD_TRANSLATED_DOCUMENT)).thenReturn(true);
-        when(addressFormatter.formatShortAddress(any(), any())).thenReturn("15 Garden Drive, Luton, LU1 1AB");
         TranslatedDocumentDetails details = TranslatedDocumentDetails.builder().build();
-        PCSCase caseData = PCSCase.builder()
-            .translatedDocumentDetails(details)
-            .caseNameHmctsInternal("Treetops Housing vs Billy Wright")
-            .build();
+        PCSCase caseData = PCSCase.builder().translatedDocumentDetails(details).build();
+        when(confirmationPanelBuilder.buildStandardConfirmationPanel(
+            "Translated document uploaded", caseData, CASE_REFERENCE)).thenReturn("<panel>");
 
         SubmitResponse<State> response = underTest.submit(new EventPayload<>(CASE_REFERENCE, caseData, null));
 
         verify(translatedDocumentService).saveTranslatedDocuments(CASE_REFERENCE, details);
         assertThat(response.getErrors()).isNullOrEmpty();
         assertThat(response.getConfirmationBody())
-            .contains("Translated document uploaded", "Case number: 1234", "15 Garden Drive, Luton, LU1 1AB",
-                      "Treetops Housing vs Billy Wright", "The translated documents have been added to the case.",
+            .contains("<panel>", "The translated documents have been added to the case.",
                       "A caseworker will check them and send them to the parties.",
                       "You do not need to do anything else.");
     }
