@@ -11,11 +11,14 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.HasDraftVersion;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 
 @Builder(toBuilder = true)
 @Data
@@ -116,6 +119,57 @@ public class CitizenPossessionClaim implements HasDraftVersion {
         return isWales()
             && tenancy != null
             && tenancy.getOccupationContractType() == OccupationLicenceTypeWales.SECURE_CONTRACT;
+    }
+
+    /**
+     * The reasons a claim for a property in Wales cannot go ahead, as codes the frontend's "cannot continue" page
+     * also uses: written terms not served, no Rent Smart Wales licence or licensed agent, or one of the three
+     * mandatory documents not provided when the section 178 ground is claimed. Empty in England.
+     * CONTENT TBC: whether section 173 also triggers the documents block, and whether not being able to upload a
+     * copy blocks or only not having served it, are open questions for the designer.
+     */
+    @JsonIgnore
+    public Set<String> walesBlocks() {
+        if (!isWales() || tenancy == null) {
+            return Set.of();
+        }
+        Set<String> blocks = new LinkedHashSet<>();
+        if (tenancy.getWrittenTermsServed() == VerticalYesNo.NO) {
+            blocks.add(BLOCK_WRITTEN_TERMS_NOT_SERVED);
+        }
+        if (tenancy.getRentSmartWalesLicensed() == VerticalYesNo.NO
+            && tenancy.getLicensedAgentAppointed() == VerticalYesNo.NO) {
+            blocks.add(BLOCK_NOT_LICENSED);
+        }
+        if (claimsSection178() && BLOCKING_DOCUMENT_ANSWERS.stream()
+            .anyMatch(answer -> answer.apply(tenancy) == VerticalYesNo.NO)) {
+            blocks.add(BLOCK_MANDATORY_DOCUMENT_MISSING);
+        }
+        return blocks;
+    }
+
+    public static final String BLOCK_WRITTEN_TERMS_NOT_SERVED = "WRITTEN_TERMS_NOT_SERVED";
+    public static final String BLOCK_NOT_LICENSED = "NOT_LICENSED_BY_RENT_SMART_WALES";
+    public static final String BLOCK_MANDATORY_DOCUMENT_MISSING = "MANDATORY_DOCUMENT_MISSING";
+
+    /**
+     * The answers whose No stops a section 178 claim, as the designer's spreadsheet marks them: both the upload and
+     * the served question for each document. To block only on the served questions, drop the three upload answers.
+     */
+    private static final List<Function<CitizenClaimTenancy, VerticalYesNo>>
+        BLOCKING_DOCUMENT_ANSWERS = List.of(
+            CitizenClaimTenancy::getHasEnergyPerformanceCertificate,
+            CitizenClaimTenancy::getEnergyPerformanceServed,
+            CitizenClaimTenancy::getHasGasSafetyReport,
+            CitizenClaimTenancy::getGasSafetyReportServed,
+            CitizenClaimTenancy::getHasElectricalInstallationConditionReport,
+            CitizenClaimTenancy::getElectricalInstallationServed
+        );
+
+    @JsonIgnore
+    private boolean claimsSection178() {
+        return grounds != null && grounds.getWalesMandatoryGrounds() != null
+            && grounds.getWalesMandatoryGrounds().contains(MandatoryGroundWales.LANDLORD_NOTICE_PERIODIC_S178);
     }
 
     public boolean hasRentArrearsGround() {

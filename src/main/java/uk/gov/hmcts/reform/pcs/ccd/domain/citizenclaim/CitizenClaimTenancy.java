@@ -61,4 +61,69 @@ public class CitizenClaimTenancy {
     @CCD(typeOverride = TextArea)
     private String noElectricalInstallationConditionReason;
 
+    // Wales only: whether each of the three documents was served on the contract holder, and how, or why not
+    private VerticalYesNo energyPerformanceServed;
+
+    @CCD(typeOverride = TextArea)
+    private String noEnergyPerformanceServedReason;
+
+    private CitizenClaimServiceDetails energyPerformanceService;
+
+    private VerticalYesNo gasSafetyReportServed;
+
+    @CCD(typeOverride = TextArea)
+    private String noGasSafetyReportServedReason;
+
+    private CitizenClaimServiceDetails gasSafetyReportService;
+
+    private VerticalYesNo electricalInstallationServed;
+
+    @CCD(typeOverride = TextArea)
+    private String noElectricalInstallationServedReason;
+
+    private CitizenClaimServiceDetails electricalInstallationService;
+
+    // Wales only: the written terms of the occupation contract. Not having served them stops the claim.
+    private VerticalYesNo writtenTermsServed;
+
+    private CitizenClaimServiceDetails writtenTermsService;
+
+    private VerticalYesNo writtenTermsAvailable;
+
+    @CCD(typeOverride = TextArea)
+    private String noWrittenTermsReason;
+
+    private List<ListValue<Document>> writtenTermsDocuments;
+
+    // Wales only: Rent Smart Wales. Neither licensed nor using a licensed agent stops the claim.
+    private VerticalYesNo rentSmartWalesLicensed;
+
+    private String landlordRegistrationNumber;
+
+    private VerticalYesNo licensedAgentAppointed;
+
+    private String licensedAgentName;
+
+    private String licensedAgentRegistrationNumber;
+
+    // Wales only: the deposit and whether it was protected
+    private VerticalYesNo depositReceived;
+
+    private VerticalYesNo depositProtected;
+
+    private String depositSchemeNumber;
+
+    @CCD(typeOverride = TextArea)
+    private String depositNotProtectedReason;
+
+    // Wales only: a House in Multiple Occupation and its licence
+    private VerticalYesNo houseInMultipleOccupation;
+
+    private VerticalYesNo hmoLicenceAvailable;
+
+    @CCD(typeOverride = TextArea)
+    private String noHmoLicenceReason;
+
+    private List<ListValue<Document>> hmoLicenceDocuments;
+
 }

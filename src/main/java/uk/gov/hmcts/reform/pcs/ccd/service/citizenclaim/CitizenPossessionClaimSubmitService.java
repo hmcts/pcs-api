@@ -549,6 +549,10 @@ public class CitizenPossessionClaimSubmitService {
     }
 
     private static String noticeTypeDescription(CitizenClaimNotice notice) {
+        // A Wales claim types the notice served in, for example Form RHW20
+        if (StringUtils.isNotBlank(notice.getWalesNoticeType())) {
+            return notice.getWalesNoticeType();
+        }
         CitizenClaimNoticeType noticeType = notice.getNoticeType();
         if (noticeType == null) {
             return null;
@@ -612,13 +616,28 @@ public class CitizenPossessionClaimSubmitService {
                                     .statementDocuments(rentArrears.getRentStatementDocuments())
                                     .build());
         }
-        if (otherInformation != null && hasItems(otherInformation.getOtherDocuments())) {
-            builder.additionalDocuments(otherInformation.getOtherDocuments().stream()
+        // The written terms and the HMO licence have no document type of their own yet, so go in as other documents
+        List<ListValue<Document>> otherDocuments = new ArrayList<>();
+        if (tenancy != null && wales) {
+            addAll(otherDocuments, tenancy.getWrittenTermsDocuments());
+            addAll(otherDocuments, tenancy.getHmoLicenceDocuments());
+        }
+        if (otherInformation != null) {
+            addAll(otherDocuments, otherInformation.getOtherDocuments());
+        }
+        if (!otherDocuments.isEmpty()) {
+            builder.additionalDocuments(otherDocuments.stream()
                                             .filter(item -> item != null && item.getValue() != null)
                                             .map(item -> toAdditionalDocument(item.getValue()))
                                             .toList());
         }
         return builder.build();
+    }
+
+    private static void addAll(List<ListValue<Document>> into, List<ListValue<Document>> documents) {
+        if (documents != null) {
+            into.addAll(documents);
+        }
     }
 
     private static ListValue<AdditionalDocument> toAdditionalDocument(Document document) {

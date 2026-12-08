@@ -18,6 +18,7 @@ import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -60,6 +61,25 @@ public final class CitizenPossessionClaimFixtures {
         tenancy.setNoGasSafetyReportReason("The property has no gas supply");
         tenancy.setHasElectricalInstallationConditionReport(VerticalYesNo.YES);
         tenancy.setElectricalInstallationDocuments(List.of(document("eicr.pdf")));
+        tenancy.setEnergyPerformanceServed(VerticalYesNo.YES);
+        tenancy.setEnergyPerformanceService(postedOn(LocalDate.of(2025, 1, 10)));
+        tenancy.setGasSafetyReportServed(VerticalYesNo.NO);
+        tenancy.setNoGasSafetyReportServedReason("The property has no gas supply");
+        tenancy.setElectricalInstallationServed(VerticalYesNo.YES);
+        tenancy.setElectricalInstallationService(postedOn(LocalDate.of(2025, 1, 10)));
+        tenancy.setWrittenTermsServed(VerticalYesNo.YES);
+        tenancy.setWrittenTermsService(postedOn(LocalDate.of(2025, 1, 2)));
+        tenancy.setWrittenTermsAvailable(VerticalYesNo.YES);
+        tenancy.setWrittenTermsDocuments(List.of(document("written-terms.pdf")));
+        tenancy.setRentSmartWalesLicensed(VerticalYesNo.YES);
+        tenancy.setLandlordRegistrationNumber("RSW-0001");
+        tenancy.setDepositReceived(VerticalYesNo.YES);
+        tenancy.setDepositProtected(VerticalYesNo.YES);
+        tenancy.setDepositSchemeNumber("DPS-0001");
+        tenancy.setHouseInMultipleOccupation(VerticalYesNo.NO);
+        claim.getNotice().setNoticeType(null);
+        claim.getNotice().setNoticeTypeOther(null);
+        claim.getNotice().setWalesNoticeType("Form RHW20");
 
         claim.setGrounds(CitizenClaimGrounds.builder()
             .hasRentArrearsGrounds(VerticalYesNo.YES)
@@ -76,6 +96,16 @@ public final class CitizenPossessionClaimFixtures {
                 walesReason(MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199, "Break clause used")))
             .build());
         return claim;
+    }
+
+    /**
+     * Served by first class post on the given date.
+     */
+    public static CitizenClaimServiceDetails postedOn(LocalDate date) {
+        return CitizenClaimServiceDetails.builder()
+            .methods(Set.of(CitizenClaimNoticeMethod.FIRST_CLASS_POST))
+            .postedDate(date)
+            .build();
     }
 
     /**

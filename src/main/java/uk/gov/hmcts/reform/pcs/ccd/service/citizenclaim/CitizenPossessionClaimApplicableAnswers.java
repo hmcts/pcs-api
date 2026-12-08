@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantDetails;
@@ -62,9 +63,9 @@ public class CitizenPossessionClaimApplicableAnswers {
             applicable.setRentArrears(null);
         }
         reduceRentArrears(applicable.getRentArrears());
-        applicable.setNotice(reduceNotice(applicable.getNotice()));
+        applicable.setNotice(reduceNotice(applicable.getNotice(), applicable.isWales()));
         reduceArrearsAtNoticeDate(applicable);
-        reduceOtherInformation(applicable.getOtherInformation());
+        reduceOtherInformation(applicable.getOtherInformation(), applicable.isWales());
 
         return applicable;
     }
@@ -145,7 +146,9 @@ public class CitizenPossessionClaimApplicableAnswers {
         }
         if (wales) {
             reduceRequiredDocuments(tenancy);
+            reduceWalesLandlordAnswers(tenancy);
         } else {
+            clearWalesLandlordAnswers(tenancy);
             tenancy.setHasEnergyPerformanceCertificate(null);
             tenancy.setEnergyPerformanceDocuments(null);
             tenancy.setNoEnergyPerformanceCertificateReason(null);
@@ -156,6 +159,109 @@ public class CitizenPossessionClaimApplicableAnswers {
             tenancy.setElectricalInstallationDocuments(null);
             tenancy.setNoElectricalInstallationConditionReason(null);
         }
+    }
+
+    /**
+     * The service of the three documents, the written terms, Rent Smart Wales, deposit and HMO answers: only for a
+     * property in Wales, and each only down the branch the claimant took.
+     */
+    private static void reduceWalesLandlordAnswers(CitizenClaimTenancy tenancy) {
+        tenancy.setEnergyPerformanceService(reduceServed(tenancy.getEnergyPerformanceServed(),
+                                                         tenancy.getEnergyPerformanceService()));
+        if (tenancy.getEnergyPerformanceServed() != VerticalYesNo.NO) {
+            tenancy.setNoEnergyPerformanceServedReason(null);
+        }
+        tenancy.setGasSafetyReportService(reduceServed(tenancy.getGasSafetyReportServed(),
+                                                       tenancy.getGasSafetyReportService()));
+        if (tenancy.getGasSafetyReportServed() != VerticalYesNo.NO) {
+            tenancy.setNoGasSafetyReportServedReason(null);
+        }
+        tenancy.setElectricalInstallationService(reduceServed(tenancy.getElectricalInstallationServed(),
+                                                              tenancy.getElectricalInstallationService()));
+        if (tenancy.getElectricalInstallationServed() != VerticalYesNo.NO) {
+            tenancy.setNoElectricalInstallationServedReason(null);
+        }
+
+        tenancy.setWrittenTermsService(reduceServed(tenancy.getWrittenTermsServed(), tenancy.getWrittenTermsService()));
+        if (tenancy.getWrittenTermsServed() != VerticalYesNo.YES) {
+            // Not having served the written terms stops the claim, so nothing after it is asked
+            tenancy.setWrittenTermsAvailable(null);
+        }
+        if (tenancy.getWrittenTermsAvailable() != VerticalYesNo.YES) {
+            tenancy.setWrittenTermsDocuments(null);
+        }
+        if (tenancy.getWrittenTermsAvailable() != VerticalYesNo.NO) {
+            tenancy.setNoWrittenTermsReason(null);
+        }
+
+        if (tenancy.getRentSmartWalesLicensed() != VerticalYesNo.YES) {
+            tenancy.setLandlordRegistrationNumber(null);
+        }
+        if (tenancy.getRentSmartWalesLicensed() != VerticalYesNo.NO) {
+            tenancy.setLicensedAgentAppointed(null);
+        }
+        if (tenancy.getLicensedAgentAppointed() != VerticalYesNo.YES) {
+            tenancy.setLicensedAgentName(null);
+            tenancy.setLicensedAgentRegistrationNumber(null);
+        }
+
+        if (tenancy.getDepositReceived() != VerticalYesNo.YES) {
+            tenancy.setDepositProtected(null);
+        }
+        if (tenancy.getDepositProtected() != VerticalYesNo.YES) {
+            tenancy.setDepositSchemeNumber(null);
+        }
+        if (tenancy.getDepositProtected() != VerticalYesNo.NO) {
+            tenancy.setDepositNotProtectedReason(null);
+        }
+
+        if (tenancy.getHouseInMultipleOccupation() != VerticalYesNo.YES) {
+            tenancy.setHmoLicenceAvailable(null);
+        }
+        if (tenancy.getHmoLicenceAvailable() != VerticalYesNo.YES) {
+            tenancy.setHmoLicenceDocuments(null);
+        }
+        if (tenancy.getHmoLicenceAvailable() != VerticalYesNo.NO) {
+            tenancy.setNoHmoLicenceReason(null);
+        }
+    }
+
+    private static CitizenClaimServiceDetails reduceServed(VerticalYesNo served, CitizenClaimServiceDetails service) {
+        if (served != VerticalYesNo.YES || service == null) {
+            return null;
+        }
+        service.clearUnchosenMethods();
+        return service;
+    }
+
+    private static void clearWalesLandlordAnswers(CitizenClaimTenancy tenancy) {
+        tenancy.setEnergyPerformanceServed(null);
+        tenancy.setNoEnergyPerformanceServedReason(null);
+        tenancy.setEnergyPerformanceService(null);
+        tenancy.setGasSafetyReportServed(null);
+        tenancy.setNoGasSafetyReportServedReason(null);
+        tenancy.setGasSafetyReportService(null);
+        tenancy.setElectricalInstallationServed(null);
+        tenancy.setNoElectricalInstallationServedReason(null);
+        tenancy.setElectricalInstallationService(null);
+        tenancy.setWrittenTermsServed(null);
+        tenancy.setWrittenTermsService(null);
+        tenancy.setWrittenTermsAvailable(null);
+        tenancy.setNoWrittenTermsReason(null);
+        tenancy.setWrittenTermsDocuments(null);
+        tenancy.setRentSmartWalesLicensed(null);
+        tenancy.setLandlordRegistrationNumber(null);
+        tenancy.setLicensedAgentAppointed(null);
+        tenancy.setLicensedAgentName(null);
+        tenancy.setLicensedAgentRegistrationNumber(null);
+        tenancy.setDepositReceived(null);
+        tenancy.setDepositProtected(null);
+        tenancy.setDepositSchemeNumber(null);
+        tenancy.setDepositNotProtectedReason(null);
+        tenancy.setHouseInMultipleOccupation(null);
+        tenancy.setHmoLicenceAvailable(null);
+        tenancy.setNoHmoLicenceReason(null);
+        tenancy.setHmoLicenceDocuments(null);
     }
 
     private static void reduceRequiredDocuments(CitizenClaimTenancy tenancy) {
@@ -370,7 +476,7 @@ public class CitizenPossessionClaimApplicableAnswers {
         }
     }
 
-    private static CitizenClaimNotice reduceNotice(CitizenClaimNotice notice) {
+    private static CitizenClaimNotice reduceNotice(CitizenClaimNotice notice, boolean wales) {
         if (notice == null) {
             return null;
         }
@@ -381,6 +487,12 @@ public class CitizenPossessionClaimApplicableAnswers {
                 .build();
         }
         notice.setNoNoticeReason(null);
+        // Wales types the notice served in; England chooses it
+        if (wales) {
+            notice.setNoticeType(null);
+        } else {
+            notice.setWalesNoticeType(null);
+        }
         if (notice.getNoticeType() != CitizenClaimNoticeType.OTHER) {
             notice.setNoticeTypeOther(null);
         }
@@ -423,9 +535,12 @@ public class CitizenPossessionClaimApplicableAnswers {
         }
     }
 
-    private static void reduceOtherInformation(CitizenClaimOtherInformation otherInformation) {
+    private static void reduceOtherInformation(CitizenClaimOtherInformation otherInformation, boolean wales) {
         if (otherInformation != null && otherInformation.getHasOtherReasons() != VerticalYesNo.YES) {
             otherInformation.setOtherReasonsDetail(null);
+        }
+        if (otherInformation != null && !wales) {
+            otherInformation.setUploadedDocumentChecklist(null);
         }
     }
 

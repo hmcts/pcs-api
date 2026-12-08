@@ -31,6 +31,9 @@ public class CitizenClaimNotice {
 
     private String noticeTypeOther;
 
+    // Wales only: the type of notice served, typed in (for example Form RHW20) instead of chosen from noticeType
+    private String walesNoticeType;
+
     @CCD(typeOverride = MultiSelectList, typeParameterOverride = "CitizenClaimNoticeMethod")
     private Set<CitizenClaimNoticeMethod> noticeMethods;
 

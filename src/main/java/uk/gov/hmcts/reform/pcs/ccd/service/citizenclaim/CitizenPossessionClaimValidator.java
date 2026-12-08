@@ -21,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
@@ -50,6 +51,8 @@ public class CitizenPossessionClaimValidator {
     public static final String CLAIM_AGAINST_TRESPASSERS_NOT_ELIGIBLE = "CLAIM_AGAINST_TRESPASSERS_NOT_ELIGIBLE";
     public static final String WHO_IS_CLAIMING_NOT_ELIGIBLE = "WHO_IS_CLAIMING_NOT_ELIGIBLE";
     public static final String RENT_ARREARS_GROUND_NOT_ALLOWED = "RENT_ARREARS_GROUND_NOT_ALLOWED";
+
+    public static final String BLOCKED_PREFIX = "BLOCKED:";
 
     private static final int NAME_MAX = 60;
     private static final int SHORT_TEXT_MAX = 250;
@@ -87,11 +90,13 @@ public class CitizenPossessionClaimValidator {
         validateDefendants(claim, errors);
         validateTenancy(claim.getTenancy(), claim.isWales(), errors);
         validateGrounds(claim, errors);
-        validateNotice(claim.getNotice(), errors);
+        validateNotice(claim.getNotice(), claim.isWales(), errors);
         validateRentArrears(claim, errors);
         validateCircumstances(claim.getCircumstances(), errors);
         validateOtherInformation(claim.getOtherInformation(), errors);
         validateSubmission(claim.getSubmission(), errors);
+        // A Wales claim that cannot go ahead: the frontend stops the claimant first, this stops a submit that slips by
+        claim.walesBlocks().forEach(block -> errors.add(BLOCKED_PREFIX + block));
 
         return errors;
     }
@@ -251,6 +256,119 @@ public class CitizenPossessionClaimValidator {
                                  tenancy.getHasElectricalInstallationConditionReport(),
                                  "tenancy.noElectricalInstallationConditionReason",
                                  tenancy.getNoElectricalInstallationConditionReason());
+        validateServedDocument(errors, "tenancy.energyPerformance", tenancy.getEnergyPerformanceServed(),
+                               tenancy.getNoEnergyPerformanceServedReason(), tenancy.getEnergyPerformanceService());
+        validateServedDocument(errors, "tenancy.gasSafetyReport", tenancy.getGasSafetyReportServed(),
+                               tenancy.getNoGasSafetyReportServedReason(), tenancy.getGasSafetyReportService());
+        validateServedDocument(errors, "tenancy.electricalInstallation", tenancy.getElectricalInstallationServed(),
+                               tenancy.getNoElectricalInstallationServedReason(),
+                               tenancy.getElectricalInstallationService());
+        validateWrittenTerms(tenancy, errors);
+        validateRentSmartWales(tenancy, errors);
+        validateDepositAndHmo(tenancy, errors);
+    }
+
+    private static void validateServedDocument(List<String> errors, String path, VerticalYesNo served,
+                                               String reason, CitizenClaimServiceDetails service) {
+        if (served == null) {
+            errors.add(required(path + "Served"));
+        } else if (served == VerticalYesNo.NO) {
+            requireText(errors, path + "NotServedReason", reason, REASON_MAX);
+        } else {
+            validateService(errors, path + "Service", service);
+        }
+    }
+
+    private static void validateWrittenTerms(CitizenClaimTenancy tenancy, List<String> errors) {
+        if (tenancy.getWrittenTermsServed() == null) {
+            errors.add(required("tenancy.writtenTermsServed"));
+            return;
+        }
+        if (tenancy.getWrittenTermsServed() != VerticalYesNo.YES) {
+            return;
+        }
+        validateService(errors, "tenancy.writtenTermsService", tenancy.getWrittenTermsService());
+        if (tenancy.getWrittenTermsAvailable() == null) {
+            errors.add(required("tenancy.writtenTermsAvailable"));
+        } else if (tenancy.getWrittenTermsAvailable() == VerticalYesNo.NO) {
+            requireText(errors, "tenancy.noWrittenTermsReason", tenancy.getNoWrittenTermsReason(), REASON_MAX);
+        }
+    }
+
+    private static void validateRentSmartWales(CitizenClaimTenancy tenancy, List<String> errors) {
+        if (tenancy.getRentSmartWalesLicensed() == null) {
+            errors.add(required("tenancy.rentSmartWalesLicensed"));
+        } else if (tenancy.getRentSmartWalesLicensed() == VerticalYesNo.YES) {
+            requireText(errors, "tenancy.landlordRegistrationNumber", tenancy.getLandlordRegistrationNumber(),
+                        NAME_MAX);
+        } else if (tenancy.getLicensedAgentAppointed() == null) {
+            errors.add(required("tenancy.licensedAgentAppointed"));
+        } else if (tenancy.getLicensedAgentAppointed() == VerticalYesNo.YES) {
+            requireText(errors, "tenancy.licensedAgentName", tenancy.getLicensedAgentName(), NAME_MAX);
+            requireText(errors, "tenancy.licensedAgentRegistrationNumber",
+                        tenancy.getLicensedAgentRegistrationNumber(), NAME_MAX);
+        }
+    }
+
+    private static void validateDepositAndHmo(CitizenClaimTenancy tenancy, List<String> errors) {
+        if (tenancy.getDepositReceived() == null) {
+            errors.add(required("tenancy.depositReceived"));
+        } else if (tenancy.getDepositReceived() == VerticalYesNo.YES) {
+            if (tenancy.getDepositProtected() == null) {
+                errors.add(required("tenancy.depositProtected"));
+            } else if (tenancy.getDepositProtected() == VerticalYesNo.YES) {
+                requireText(errors, "tenancy.depositSchemeNumber", tenancy.getDepositSchemeNumber(), NAME_MAX);
+            } else {
+                requireText(errors, "tenancy.depositNotProtectedReason", tenancy.getDepositNotProtectedReason(),
+                            REASON_MAX);
+            }
+        }
+        if (tenancy.getHouseInMultipleOccupation() == null) {
+            errors.add(required("tenancy.houseInMultipleOccupation"));
+        } else if (tenancy.getHouseInMultipleOccupation() == VerticalYesNo.YES) {
+            if (tenancy.getHmoLicenceAvailable() == null) {
+                errors.add(required("tenancy.hmoLicenceAvailable"));
+            } else if (tenancy.getHmoLicenceAvailable() == VerticalYesNo.NO) {
+                requireText(errors, "tenancy.noHmoLicenceReason", tenancy.getNoHmoLicenceReason(), REASON_MAX);
+            }
+        }
+    }
+
+    /**
+     * The ways a document was served, each with its date and details, as for serving notice.
+     */
+    private static void validateService(List<String> errors, String path, CitizenClaimServiceDetails service) {
+        Set<CitizenClaimNoticeMethod> methods = service != null ? service.getMethods() : null;
+        if (methods == null || methods.isEmpty() || methods.stream().anyMatch(Objects::isNull)) {
+            errors.add(required(path + ".methods"));
+            return;
+        }
+        maxLength(errors, path + ".handedToName", service.getHandedToName(), SHORT_TEXT_MAX);
+        maxLength(errors, path + ".emailedTo", service.getEmailedTo(), EMAIL_MAX);
+        maxLength(errors, path + ".otherElectronicDetails", service.getOtherElectronicDetails(), SHORT_TEXT_MAX);
+        maxLength(errors, path + ".otherMethodDetails", service.getOtherMethodDetails(), SHORT_TEXT_MAX);
+        methods.stream().sorted().forEach(method -> {
+            switch (method) {
+                case FIRST_CLASS_POST -> requireDate(errors, path + ".postedDate", service.getPostedDate());
+                case PERMITTED_PLACE -> requireDate(errors, path + ".deliveredDate", service.getDeliveredDate());
+                case PERSONALLY_HANDED -> {
+                    requirePresent(errors, path + ".handedToName", service.getHandedToName());
+                    requireDate(errors, path + ".handedDate", service.getHandedDate());
+                }
+                case EMAIL -> {
+                    requirePresent(errors, path + ".emailedTo", service.getEmailedTo());
+                    requireDate(errors, path + ".emailedDate", service.getEmailedDate());
+                }
+                case OTHER_ELECTRONIC -> {
+                    requirePresent(errors, path + ".otherElectronicDetails", service.getOtherElectronicDetails());
+                    requireDate(errors, path + ".otherElectronicDate", service.getOtherElectronicDate());
+                }
+                case OTHER -> {
+                    requirePresent(errors, path + ".otherMethodDetails", service.getOtherMethodDetails());
+                    requireDate(errors, path + ".otherMethodDate", service.getOtherMethodDate());
+                }
+            }
+        });
     }
 
     private static void validateRequiredDocument(List<String> errors, String answerPath, VerticalYesNo answer,
@@ -441,13 +559,13 @@ public class CitizenPossessionClaimValidator {
                                            reasons.get(ground), REASON_MAX));
     }
 
-    private static void validateNotice(CitizenClaimNotice notice, List<String> errors) {
+    private static void validateNotice(CitizenClaimNotice notice, boolean wales, List<String> errors) {
         if (notice == null || notice.getNoticeServed() == null) {
             errors.add(required("notice.noticeServed"));
             return;
         }
         if (notice.getNoticeServed() == VerticalYesNo.YES) {
-            validateServedNotice(notice, errors);
+            validateServedNotice(notice, wales, errors);
         } else {
             maxLength(errors, "notice.noNoticeReason", notice.getNoNoticeReason(), REASON_MAX);
         }
@@ -463,8 +581,10 @@ public class CitizenPossessionClaimValidator {
         }
     }
 
-    private static void validateServedNotice(CitizenClaimNotice notice, List<String> errors) {
-        if (notice.getNoticeType() == null) {
+    private static void validateServedNotice(CitizenClaimNotice notice, boolean wales, List<String> errors) {
+        if (wales) {
+            requireText(errors, "notice.walesNoticeType", notice.getWalesNoticeType(), NAME_MAX);
+        } else if (notice.getNoticeType() == null) {
             errors.add(required("notice.noticeType"));
         }
         Set<CitizenClaimNoticeMethod> methods = notice.getNoticeMethods();
