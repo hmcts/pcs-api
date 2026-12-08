@@ -21,7 +21,6 @@ public class ClaimantTypeNotEligibleWales implements CcdPageConfiguration {
             .pageLabel("You cannot use this online service")
             .showCondition("showClaimantTypeNotEligibleWales=\"Yes\"")
             .readonly(PCSCase::getShowClaimantTypeNotEligibleWales, NEVER_SHOW)
-            .readonly(PCSCase::getFeatureFlags, NEVER_SHOW, true)
             .label("claimantTypeNotEligibleWales-info",
                    content("This service is currently only available for community landlords."),
                    featureFlagsDisabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM))
