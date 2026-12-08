@@ -19,4 +19,9 @@ public class FeatureFlags {
     private VerticalYesNo caseManagementR2Enabled;
     private VerticalYesNo lrPrivateLandlordMakeAClaimEnabled;
 
+    public static boolean isLrPrivateLandlordMakeAClaimEnabled(PCSCase caseData) {
+        FeatureFlags featureFlags = caseData.getFeatureFlags();
+        return featureFlags != null && featureFlags.getLrPrivateLandlordMakeAClaimEnabled() == VerticalYesNo.YES;
+    }
+
 }

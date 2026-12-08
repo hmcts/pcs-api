@@ -43,10 +43,8 @@ public class ClaimService {
         List<ClaimGroundEntity> claimGrounds = claimGroundService.createClaimGroundEntities(pcsCase);
         claimEntity.addClaimGrounds(claimGrounds);
 
-        if (!isPrivateLandlord(pcsCase)) {
-            claimEntity.setPossessionAlternativesEntity(
-                possessionAlternativesService.createPossessionAlternativesEntity(pcsCase));
-        }
+        claimEntity.setPossessionAlternativesEntity(
+            possessionAlternativesService.createPossessionAlternativesEntity(pcsCase));
 
         if (pcsCase.getLegislativeCountry() == LegislativeCountry.WALES) {
             claimEntity
@@ -109,15 +107,12 @@ public class ClaimService {
         ClaimantCircumstances claimantCircumstances = pcsCase.getClaimantCircumstances();
         DefendantCircumstances defendantCircumstances = pcsCase.getDefendantCircumstances();
 
-        boolean privateLandlord = isPrivateLandlord(pcsCase);
-
         return ClaimEntity.builder()
             .claimantType(ClaimantType.fromSelection(pcsCase.getClaimantType()))
             .againstTrespassers(pcsCase.getClaimAgainstTrespassers())
             .dueToRentArrears(pcsCase.getClaimDueToRentArrears())
-            .preActionProtocolFollowed(privateLandlord ? null : pcsCase.getPreActionProtocolCompleted())
-            .preActionProtocolIncompleteExplanation(
-                privateLandlord ? null : pcsCase.getPreActionProtocolIncompleteExplanation())
+            .preActionProtocolFollowed(pcsCase.getPreActionProtocolCompleted())
+            .preActionProtocolIncompleteExplanation(pcsCase.getPreActionProtocolIncompleteExplanation())
             .mediationAttempted(pcsCase.getMediationAttempted())
             .settlementAttempted(pcsCase.getSettlementAttempted())
             .claimantCircumstancesProvided(claimantCircumstances != null
@@ -140,12 +135,6 @@ public class ClaimService {
             .languageUsed(pcsCase.getLanguageUsed())
             .isExemptLandlord(pcsCase.getIsExemptLandlord())
             .build();
-    }
-
-    // The pre-action protocol and alternatives to possession pages are hidden for a private landlord, so any answers
-    // left from an earlier claimant type in the draft are not part of the claim.
-    private static boolean isPrivateLandlord(PCSCase pcsCase) {
-        return ClaimantType.fromSelection(pcsCase.getClaimantType()) == ClaimantType.PRIVATE_LANDLORD;
     }
 
     public ClaimEntity loadClaim(long caseReference) {

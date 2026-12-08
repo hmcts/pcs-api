@@ -8,17 +8,15 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.COMMUNITY_LANDLORD;
-import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PRIVATE_LANDLORD;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PROVIDER_OF_SOCIAL_HOUSING;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
 import static uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry.ENGLAND;
@@ -29,7 +27,6 @@ import static uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry.WAL
 public class SelectClaimantType implements CcdPageConfiguration {
 
     private final DraftCaseDataService draftCaseDataService;
-    private final FeatureToggleService featureToggleService;
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -65,8 +62,8 @@ public class SelectClaimantType implements CcdPageConfiguration {
 
         LegislativeCountry legislativeCountry = caseData.getLegislativeCountry();
 
-        boolean privateLandlordAllowed = claimantType == PRIVATE_LANDLORD
-            && featureToggleService.isEnabled(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM);
+        boolean privateLandlordAllowed = ClaimantType.isPrivateLandlord(claimantType)
+            && FeatureFlags.isLrPrivateLandlordMakeAClaimEnabled(caseData);
 
         caseData.setShowClaimantTypeNotEligibleEngland(
             YesOrNo.from(isNotEligibleInEngland(legislativeCountry, claimantType, privateLandlordAllowed)));
@@ -76,9 +73,26 @@ public class SelectClaimantType implements CcdPageConfiguration {
 
         caseData.setClaimantTypePrivateLandlord(YesOrNo.from(privateLandlordAllowed));
 
+        if (privateLandlordAllowed) {
+            clearAnswersForHiddenPages(caseData);
+        }
+
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .data(caseData)
             .build();
+    }
+
+    // Answers left from an earlier claimant type on pages a private landlord never sees.
+    private void clearAnswersForHiddenPages(PCSCase caseData) {
+        caseData.setPreActionProtocolCompleted(null);
+        caseData.setPreActionProtocolIncompleteExplanation(null);
+        caseData.setAlternativesToPossession(null);
+        caseData.setSuspensionOfRightToBuy(null);
+        caseData.setDemotionOfTenancy(null);
+        caseData.setSuspensionOfRightToBuyDemotionOfTenancy(null);
+        caseData.setProhibitedConductWalesClaim(null);
+        caseData.setProhibitedConductWalesClaimDetails(null);
+        caseData.setPeriodicContractTermsWales(null);
     }
 
     private boolean isNotEligibleInEngland(LegislativeCountry legislativeCountry, ClaimantType claimantType,

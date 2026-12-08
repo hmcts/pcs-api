@@ -7,14 +7,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.junit.jupiter.MockitoExtension;
-import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.ASBQuestionsDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PeriodicContractTermsWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AsbProhibitedConductEntity;
-import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
-import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 
 import java.util.stream.Stream;
 
@@ -40,54 +37,6 @@ class AsbProhibitedConductServiceTest {
 
         // Then
         assertThat(asbProhibitedConductEntity).isNull();
-    }
-
-    @Test
-    void shouldLeaveOutProhibitedConductForAPrivateLandlord() {
-        // Given
-        PCSCase pcsCase = PCSCase.builder()
-            .claimantType(claimantTypeSelection(ClaimantType.PRIVATE_LANDLORD))
-            .prohibitedConductWalesClaim(VerticalYesNo.YES)
-            .prohibitedConductWalesClaimDetails("Should be ignored")
-            .asbQuestionsWales(ASBQuestionsDetailsWales.builder()
-                                   .antisocialBehaviour(VerticalYesNo.NO)
-                                   .illegalPurposesUse(VerticalYesNo.NO)
-                                   .otherProhibitedConduct(VerticalYesNo.NO)
-                                   .build())
-            .build();
-
-        // When
-        AsbProhibitedConductEntity asbProhibitedConductEntity = underTest.createAsbProhibitedConductEntity(pcsCase);
-
-        // Then
-        assertThat(asbProhibitedConductEntity)
-            .usingRecursiveComparison()
-            .isEqualTo(AsbProhibitedConductEntity.builder()
-                           .antisocialBehaviour(VerticalYesNo.NO)
-                           .illegalPurposes(VerticalYesNo.NO)
-                           .otherProhibitedConduct(VerticalYesNo.NO)
-                           .build());
-    }
-
-    @Test
-    void shouldReturnNullForAPrivateLandlordWithOnlyProhibitedConductAnswers() {
-        // Given
-        PCSCase pcsCase = PCSCase.builder()
-            .claimantType(claimantTypeSelection(ClaimantType.PRIVATE_LANDLORD))
-            .prohibitedConductWalesClaim(VerticalYesNo.NO)
-            .build();
-
-        // When
-        AsbProhibitedConductEntity asbProhibitedConductEntity = underTest.createAsbProhibitedConductEntity(pcsCase);
-
-        // Then
-        assertThat(asbProhibitedConductEntity).isNull();
-    }
-
-    private static DynamicStringList claimantTypeSelection(ClaimantType claimantType) {
-        return DynamicStringList.builder()
-            .value(DynamicStringListElement.builder().code(claimantType.name()).build())
-            .build();
     }
 
     @Test

@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service;
 
 import org.springframework.stereotype.Service;
-import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.ASBQuestionsDetailsWales;
@@ -17,9 +16,7 @@ public class AsbProhibitedConductService {
         VerticalYesNo prohibitedConductWalesClaim = pcsCase.getProhibitedConductWalesClaim();
 
         boolean hasAsbDetails = (asbQuestionsWales != null && asbQuestionsWales.getAntisocialBehaviour() != null);
-        // The prohibited conduct standard contract page is hidden for a private landlord.
-        boolean hasProhibitedConductClaimDetails = prohibitedConductWalesClaim != null
-            && ClaimantType.fromSelection(pcsCase.getClaimantType()) != ClaimantType.PRIVATE_LANDLORD;
+        boolean hasProhibitedConductClaimDetails = (prohibitedConductWalesClaim != null);
 
         if (!hasAsbDetails && !hasProhibitedConductClaimDetails) {
             return null;

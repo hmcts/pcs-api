@@ -41,6 +41,10 @@ public enum ClaimantType implements HasLabel {
             .orElse(null);
     }
 
+    public static boolean isPrivateLandlord(ClaimantType claimantType) {
+        return claimantType == PRIVATE_LANDLORD;
+    }
+
     public static ClaimantType fromSelection(DynamicStringList selection) {
         return selection != null ? fromName(selection.getValueCode()) : null;
     }

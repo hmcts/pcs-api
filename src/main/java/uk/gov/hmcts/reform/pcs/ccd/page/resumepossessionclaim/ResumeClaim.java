@@ -75,9 +75,15 @@ public class ResumeClaim implements CcdPageConfiguration {
                     }
                 );
 
-            // The draft keeps the options offered when it was saved; offer the ones the start callback chose now.
-            if (claimantTypeOptions != null && caseData.getClaimantType() != null) {
-                caseData.getClaimantType().setListItems(claimantTypeOptions);
+            // The draft keeps the options offered when it was saved; offer the ones the start callback chose now,
+            // and drop a saved choice that is no longer offered so the user chooses again.
+            DynamicStringList draftClaimantType = caseData.getClaimantType();
+            if (claimantTypeOptions != null && draftClaimantType != null) {
+                draftClaimantType.setListItems(claimantTypeOptions);
+                String savedCode = draftClaimantType.getValueCode();
+                if (savedCode != null && claimantTypeOptions.stream().noneMatch(o -> savedCode.equals(o.getCode()))) {
+                    draftClaimantType.setValue(null);
+                }
             }
         }
 
