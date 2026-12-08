@@ -137,7 +137,7 @@ public class PCSCase {
     public static final int MIN_MONETARY_AMOUNT = 1;
     public static final int MAX_MONETARY_AMOUNT = 1_000_000_000;
 
-    @CCD(searchable = false, access = BailiffAccess.class)
+    @CCD(searchable = false)
     private FeatureFlags featureFlags;
 
     @CCD(searchable = false)
@@ -317,7 +317,6 @@ public class PCSCase {
     @CCD(access = {ClaimantAccess.class, CitizenAccess.class, DefendantReadAccess.class})
     private NoticeServedDetails noticeServedDetails;
 
-    @CCD(access = BailiffAccess.class)
     private String caseTitleMarkdown;
 
     @CCD(access = {DefendantAccess.class})
