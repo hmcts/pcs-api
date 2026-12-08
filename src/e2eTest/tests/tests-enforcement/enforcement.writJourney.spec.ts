@@ -88,7 +88,7 @@ test.afterEach(async () => {
   PageContentValidation.finaliseTest();
 });
 
-test.describe('[Enforcement - Writ of Possession]', async () => {
+test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
   test('Writ - Apply for a Writ of Possession - Have you hired HCEO [Yes] - Repayment [SOME] - ClaimantSOT',
     {
       tag: ['@enforcement', '@regression','@writ'],

@@ -5,8 +5,11 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.HasDraftVersion;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 
+import java.util.List;
 import java.util.Set;
 
 @Builder(toBuilder = true)
@@ -20,6 +23,19 @@ public class CitizenPossessionClaim implements HasDraftVersion {
     private CitizenClaimEligibility eligibility;
 
     private CitizenClaimClaimant claimant;
+
+    private List<ListValue<CitizenClaimDefendant>> defendants;
+
+    private VerticalYesNo additionalDefendants;
+
+    // The claimants claiming alongside the claimant
+    private List<ListValue<CitizenClaimAdditionalClaimant>> additionalClaimants;
+
+    // Draft only: the frontend's record of the claimant confirming there are no more claimants
+    private VerticalYesNo additionalClaimantsConfirmed;
+
+    // Draft only: the frontend's record of the claimant confirming there are no more defendants
+    private VerticalYesNo defendantsConfirmed;
 
     // Draft only: the sections whose check your answers page the claimant has continued from
     private Set<CitizenClaimSection> confirmedSections;

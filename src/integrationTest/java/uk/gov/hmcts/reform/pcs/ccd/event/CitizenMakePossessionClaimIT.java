@@ -15,12 +15,15 @@ import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport.Actor;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
@@ -138,6 +141,191 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("saves a registered company claimant's name, which the next start reads")
+    void savesACompanyClaimantsName() {
+        CitizenPossessionClaim company = claimFrom(startedClaim().getDraftVersion(), null);
+        company.setClaimant(CitizenClaimClaimant.builder()
+                                .individualOrOrganisation(CitizenClaimantKind.ORGANISATION)
+                                .organisationName("Landlord Lettings Ltd")
+                                .build());
+
+        assertThat(saveDraft(company).getErrors()).isNullOrEmpty();
+
+        CitizenClaimClaimant reread = startedClaim().getClaimant();
+        assertThat(reread.getIndividualOrOrganisation()).isEqualTo(CitizenClaimantKind.ORGANISATION);
+        assertThat(reread.getOrganisationName()).isEqualTo("Landlord Lettings Ltd");
+        assertThat(reread.getFirstName()).isNull();
+    }
+
+    @Test
+    @DisplayName("saves the claimant's postal address and contact preferences, which the next start reads")
+    void savesTheClaimantsContactDetails() {
+        CitizenPossessionClaim contactDetails = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        contactDetails.getClaimant().setAddress(AddressUK.builder()
+                                                    .addressLine1("2 Landlord Lane").postTown("Leeds")
+                                                    .postCode("LS1 1AA").build());
+        contactDetails.getClaimant().setContactByEmail(VerticalYesNo.NO);
+        contactDetails.getClaimant().setEmailAddress("lettings@example.com");
+        contactDetails.getClaimant().setContactByPhone(VerticalYesNo.YES);
+        contactDetails.getClaimant().setPhoneNumber("01234 567890");
+        contactDetails.getClaimant().setContactByText(VerticalYesNo.YES);
+        contactDetails.getClaimant().setTextMessageNumber("07700 900123");
+
+        assertThat(saveDraft(contactDetails).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim reread = startedClaim();
+        CitizenClaimClaimant claimant = reread.getClaimant();
+        assertThat(claimant.getAddress().getAddressLine1()).isEqualTo("2 Landlord Lane");
+        assertThat(claimant.getAddress().getPostCode()).isEqualTo("LS1 1AA");
+        assertThat(claimant.getContactByEmail()).isEqualTo(VerticalYesNo.NO);
+        assertThat(claimant.getEmailAddress()).isEqualTo("lettings@example.com");
+        assertThat(claimant.getContactByPhone()).isEqualTo(VerticalYesNo.YES);
+        assertThat(claimant.getPhoneNumber()).isEqualTo("01234 567890");
+        assertThat(claimant.getContactByText()).isEqualTo(VerticalYesNo.YES);
+        assertThat(claimant.getTextMessageNumber()).isEqualTo("07700 900123");
+        assertThat(reread.getPropertyAddress().getPostCode()).isEqualTo("BD10 0JB");
+    }
+
+    @Test
+    @DisplayName("saves whether anyone else is claiming with the claimant, which the next start reads")
+    void savesWhetherThereAreOtherClaimants() {
+        CitizenPossessionClaim otherClaimants = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        otherClaimants.getClaimant().setMultipleClaimants(VerticalYesNo.NO);
+
+        assertThat(saveDraft(otherClaimants).getErrors()).isNullOrEmpty();
+
+        assertThat(startedClaim().getClaimant().getMultipleClaimants()).isEqualTo(VerticalYesNo.NO);
+        assertThat(storedDraftJson()).contains("\"multipleClaimants\":\"NO\"");
+    }
+
+    @Test
+    @DisplayName("saves an individual and a company claiming with the claimant, which the next start reads")
+    void savesTheAdditionalClaimants() {
+        CitizenPossessionClaim withClaimants = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        withClaimants.getClaimant().setMultipleClaimants(VerticalYesNo.YES);
+        withClaimants.setAdditionalClaimantsConfirmed(VerticalYesNo.YES);
+        withClaimants.setAdditionalClaimants(List.of(
+            ListValue.<CitizenClaimAdditionalClaimant>builder().id("1").value(
+                CitizenClaimAdditionalClaimant.builder()
+                    .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL)
+                    .firstName("Pat").lastName("Jones")
+                    .address(AddressUK.builder().addressLine1("4 Partner Place").postTown("Leeds")
+                                 .postCode("LS2 2BB").build())
+                    .emailAddress("pat@example.com")
+                    .contactByPhone(VerticalYesNo.YES).phoneNumber("01234 111222")
+                    .contactByText(VerticalYesNo.YES).textMessageNumber("07700 900982")
+                    .build()).build(),
+            ListValue.<CitizenClaimAdditionalClaimant>builder().id("2").value(
+                CitizenClaimAdditionalClaimant.builder()
+                    .individualOrOrganisation(CitizenClaimantKind.ORGANISATION)
+                    .organisationName("Co-Owners Ltd")
+                    .address(AddressUK.builder().addressLine1("5 Business Park").postTown("York")
+                                 .postCode("YO1 7HH").build())
+                    .contactByPhone(VerticalYesNo.NO)
+                    .contactByText(VerticalYesNo.NO)
+                    .build()).build()));
+
+        assertThat(saveDraft(withClaimants).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim reread = startedClaim();
+        assertThat(reread.getClaimant().getMultipleClaimants()).isEqualTo(VerticalYesNo.YES);
+        assertThat(reread.getAdditionalClaimantsConfirmed()).isEqualTo(VerticalYesNo.YES);
+        List<ListValue<CitizenClaimAdditionalClaimant>> claimants = reread.getAdditionalClaimants();
+        assertThat(claimants).extracting(ListValue::getId).containsExactly("1", "2");
+        CitizenClaimAdditionalClaimant individual = claimants.get(0).getValue();
+        assertThat(individual.getIndividualOrOrganisation()).isEqualTo(CitizenClaimantKind.INDIVIDUAL);
+        assertThat(individual.getFirstName()).isEqualTo("Pat");
+        assertThat(individual.getLastName()).isEqualTo("Jones");
+        assertThat(individual.getOrganisationName()).isNull();
+        assertThat(individual.getAddress().getAddressLine1()).isEqualTo("4 Partner Place");
+        assertThat(individual.getAddress().getPostCode()).isEqualTo("LS2 2BB");
+        assertThat(individual.getEmailAddress()).isEqualTo("pat@example.com");
+        assertThat(individual.getContactByPhone()).isEqualTo(VerticalYesNo.YES);
+        assertThat(individual.getPhoneNumber()).isEqualTo("01234 111222");
+        assertThat(individual.getContactByText()).isEqualTo(VerticalYesNo.YES);
+        assertThat(individual.getTextMessageNumber()).isEqualTo("07700 900982");
+        CitizenClaimAdditionalClaimant company = claimants.get(1).getValue();
+        assertThat(company.getIndividualOrOrganisation()).isEqualTo(CitizenClaimantKind.ORGANISATION);
+        assertThat(company.getOrganisationName()).isEqualTo("Co-Owners Ltd");
+        assertThat(company.getFirstName()).isNull();
+        assertThat(company.getAddress().getPostCode()).isEqualTo("YO1 7HH");
+        assertThat(company.getEmailAddress()).isNull();
+        assertThat(company.getContactByPhone()).isEqualTo(VerticalYesNo.NO);
+        assertThat(company.getContactByText()).isEqualTo(VerticalYesNo.NO);
+        assertThat(storedDraftJson()).contains("\"organisationName\":\"Co-OwnersLtd\"");
+    }
+
+    @Test
+    @DisplayName("saves the defendants' names, or that a name is not known, and their addresses for service")
+    void savesTheDefendants() {
+        CitizenPossessionClaim withDefendants = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        withDefendants.setDefendants(List.of(
+            ListValue.<CitizenClaimDefendant>builder().id("1").value(
+                CitizenClaimDefendant.builder()
+                    .nameKnown(VerticalYesNo.YES).firstName("Sam").lastName("Smith")
+                    .addressKnown(VerticalYesNo.YES).addressSameAsProperty(VerticalYesNo.YES)
+                    .build()).build(),
+            ListValue.<CitizenClaimDefendant>builder().id("2").value(
+                CitizenClaimDefendant.builder()
+                    .nameKnown(VerticalYesNo.NO)
+                    .addressKnown(VerticalYesNo.YES).addressSameAsProperty(VerticalYesNo.NO)
+                    .address(AddressUK.builder().addressLine1("3 Elsewhere Road").postTown("York")
+                                 .postCode("YO1 7HH").build())
+                    .build()).build()));
+        withDefendants.setDefendantsConfirmed(VerticalYesNo.NO);
+
+        assertThat(saveDraft(withDefendants).getErrors()).isNullOrEmpty();
+
+        assertThat(startedClaim().getDefendantsConfirmed()).isEqualTo(VerticalYesNo.NO);
+        List<ListValue<CitizenClaimDefendant>> reread = startedClaim().getDefendants();
+        assertThat(reread).extracting(ListValue::getId).containsExactly("1", "2");
+        CitizenClaimDefendant named = reread.get(0).getValue();
+        assertThat(named.getNameKnown()).isEqualTo(VerticalYesNo.YES);
+        assertThat(named.getFirstName()).isEqualTo("Sam");
+        assertThat(named.getLastName()).isEqualTo("Smith");
+        assertThat(named.getAddressSameAsProperty()).isEqualTo(VerticalYesNo.YES);
+        assertThat(named.getAddress()).isNull();
+        CitizenClaimDefendant unnamed = reread.get(1).getValue();
+        assertThat(unnamed.getNameKnown()).isEqualTo(VerticalYesNo.NO);
+        assertThat(unnamed.getFirstName()).isNull();
+        assertThat(unnamed.getAddressKnown()).isEqualTo(VerticalYesNo.YES);
+        assertThat(unnamed.getAddressSameAsProperty()).isEqualTo(VerticalYesNo.NO);
+        assertThat(unnamed.getAddress().getAddressLine1()).isEqualTo("3 Elsewhere Road");
+        assertThat(unnamed.getAddress().getPostCode()).isEqualTo("YO1 7HH");
+    }
+
+    @Test
+    @DisplayName("saves that the defendants list is confirmed, and reopened when a defendant is added")
+    void savesTheConfirmedListOfDefendants() {
+        CitizenPossessionClaim confirmed = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        confirmed.setDefendants(List.of(namedDefendant("1", "Sam"), namedDefendant("2", "Alex")));
+        confirmed.setAdditionalDefendants(VerticalYesNo.YES);
+        confirmed.setDefendantsConfirmed(VerticalYesNo.YES);
+        confirmed.setConfirmedSections(Set.of(CitizenClaimSection.DEFENDANT));
+
+        assertThat(saveDraft(confirmed).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim reread = startedClaim();
+        assertThat(reread.getDefendants()).hasSize(2);
+        assertThat(reread.getAdditionalDefendants()).isEqualTo(VerticalYesNo.YES);
+        assertThat(reread.getDefendantsConfirmed()).isEqualTo(VerticalYesNo.YES);
+        assertThat(reread.getConfirmedSections()).containsExactly(CitizenClaimSection.DEFENDANT);
+        assertThat(storedDraftJson()).contains("\"confirmedSections\":[\"defendant-cya\"]");
+
+        reread.setDefendants(List.of(namedDefendant("1", "Sam"), namedDefendant("2", "Alex"),
+                                     namedDefendant("3", "Jo")));
+        reread.setDefendantsConfirmed(VerticalYesNo.NO);
+        reread.setConfirmedSections(Set.of());
+        assertThat(saveDraft(reread).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim reopened = startedClaim();
+        assertThat(reopened.getDefendants()).hasSize(3);
+        assertThat(reopened.getAdditionalDefendants()).isEqualTo(VerticalYesNo.YES);
+        assertThat(reopened.getDefendantsConfirmed()).isEqualTo(VerticalYesNo.NO);
+        assertThat(reopened.getConfirmedSections()).isEmpty();
+    }
+
+    @Test
     @DisplayName("refuses a save from a page shown before another save, and keeps the answers of the first")
     void refusesASaveFromAStaleVersion() {
         Long shownVersion = startedClaim().getDraftVersion();
@@ -211,6 +399,14 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
                           .build())
             .draftVersion(draftVersion)
             .build();
+    }
+
+    private static ListValue<CitizenClaimDefendant> namedDefendant(String id, String firstName) {
+        return ListValue.<CitizenClaimDefendant>builder().id(id).value(
+            CitizenClaimDefendant.builder()
+                .nameKnown(VerticalYesNo.YES).firstName(firstName).lastName("Smith")
+                .addressKnown(VerticalYesNo.YES).addressSameAsProperty(VerticalYesNo.YES)
+                .build()).build();
     }
 
     private AboutToStartOrSubmitResponse<PCSCase, State> saveDraft(CitizenPossessionClaim claim) {
