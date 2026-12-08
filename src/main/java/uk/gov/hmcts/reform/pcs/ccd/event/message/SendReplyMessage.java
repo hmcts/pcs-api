@@ -28,7 +28,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.CaseMessageEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseMessageEntryEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.pebble.PlainTextFilter;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
@@ -75,7 +74,6 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
     private static final String REPLYING = "messageNeedReply=\"YES\"";
     static final String NO_MESSAGES = "There are no open messages for you to reply to on this case";
     static final String NOT_AVAILABLE = "Messages are not available";
-    static final String NO_ACTION = "Select whether you want to send a message or reply to a message.";
     private static final UserRole[] JUDGE_ROLES = {
         UserRole.JUDGE, UserRole.FEE_PAID_JUDGE, UserRole.CIRCUIT_JUDGE, UserRole.LEADERSHIP_JUDGE};
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("d MMM yyyy, h:mma");
@@ -109,12 +107,14 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         String sending = fieldEquals(MESSAGE_ACTION, MessageAction.SEND);
         String replying = fieldEquals(MESSAGE_ACTION, MessageAction.REPLY);
         PageBuilder pages = new PageBuilder(eventBuilder);
-        // Optional to CCD, so the page, not CCD's own check, says what is missing.
-        pages.page(MESSAGE_ACTION, (details, before) -> respond(details.getData(), actionErrors(details.getData())))
+        // Replying asks which message straight away, from those waiting for the user's side.
+        pages.page(MESSAGE_ACTION, this::chooseAction)
             .pageLabel("Send or reply to a message")
-            .optional(PCSCase::getMessageAction)
+            .mandatory(PCSCase::getMessageAction)
+            .mandatory(PCSCase::getMessageReplyList, replying + " AND messageHasOpenMessages=\"Yes\"")
             .readonly(PCSCase::getMessageTaskMessageId, ShowConditions.NEVER_SHOW, true)
-            .readonly(PCSCase::getMessageHasOpenGenApps, ShowConditions.NEVER_SHOW, true);
+            .readonly(PCSCase::getMessageHasOpenGenApps, ShowConditions.NEVER_SHOW, true)
+            .readonly(PCSCase::getMessageHasOpenMessages, ShowConditions.NEVER_SHOW, true);
         pages.page("sendMessage", (details, before) -> respond(details.getData(), messageErrors(details.getData())))
             .showCondition(sending)
             .pageLabel("Send a new message")
@@ -125,14 +125,11 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
             .mandatory(PCSCase::getMessageSubject)
             .mandatory(PCSCase::getMessageUrgent)
             .mandatory(PCSCase::getMessageBody);
-        pages.page("chooseMessage", this::summarise)
-            .showCondition(replying)
-            .pageLabel("Reply to a message")
-            .mandatory(PCSCase::getMessageReplyList);
         pages.page("replyOrClose", (details, before) -> respond(details.getData(), replyErrors(details.getData())))
             .showCondition(replying)
             .pageLabel("Reply to a message")
             .readonly(PCSCase::getMessageSummaryMarkdown, ShowConditions.NEVER_SHOW, true)
+            .readonly(PCSCase::getMessageReplySubject)
             .label("replyOrClose-summary", "${messageSummaryMarkdown}")
             .readonly(PCSCase::getMessageHistory)
             .mandatory(PCSCase::getMessageNeedReply)
@@ -168,15 +165,12 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         Optional<DynamicListElement> tasks = choices.stream()
             .filter(choice -> taskMessage.filter(choice.getCode()::equals).isPresent()).findFirst();
         caseData.setMessageReplyList(DynamicList.builder().listItems(choices).value(tasks.orElse(null)).build());
+        caseData.setMessageHasOpenMessages(YesOrNo.from(!choices.isEmpty()));
         if (tasks.isPresent()) {
             caseData.setMessageAction(MessageAction.REPLY);
         }
         caseData.setMessageTaskMessageId(taskMessage.map(UUID::toString).orElse(null));
         return caseData;
-    }
-
-    private static List<String> actionErrors(PCSCase caseData) {
-        return caseData.getMessageAction() == null ? List.of(NO_ACTION) : List.of();
     }
 
     private List<String> messageErrors(PCSCase caseData) {
@@ -186,14 +180,21 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         return errors;
     }
 
+    /** Replying goes on to the message chosen, which sending leaves alone. */
+    private AboutToStartOrSubmitResponse<PCSCase, State> chooseAction(CaseDetails<PCSCase, State> details,
+                                                                      CaseDetails<PCSCase, State> before) {
+        return details.getData().getMessageAction() == MessageAction.REPLY
+            ? summarise(details) : respond(details.getData(), List.of());
+    }
+
     /** The message chosen to reply to, as the next page shows it, with the reply addressed to whoever sent it. */
-    private AboutToStartOrSubmitResponse<PCSCase, State> summarise(CaseDetails<PCSCase, State> details,
-                                                                   CaseDetails<PCSCase, State> before) {
+    private AboutToStartOrSubmitResponse<PCSCase, State> summarise(CaseDetails<PCSCase, State> details) {
         PCSCase caseData = details.getData();
         Optional<CaseMessageEntity> message = chosen(pcsCaseService.loadCase(details.getId()), caseData);
         if (message.isEmpty()) {
             return respond(caseData, List.of(NO_MESSAGES));
         }
+        caseData.setMessageReplySubject(message.get().getSubject());
         caseData.setMessageSummaryMarkdown(summary(message.get()));
         caseData.setMessageHistory(history(message.get()));
         // A reply goes back to court staff, or to a judge of whichever rank the replier chooses.
@@ -218,9 +219,6 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
             return rejected(List.of(NOT_AVAILABLE));
         }
         PCSCase caseData = eventPayload.caseData();
-        if (caseData.getMessageAction() == null) {
-            return rejected(actionErrors(caseData));
-        }
         PcsCaseEntity pcsCase = pcsCaseService.loadCase(eventPayload.caseReference());
         MessageSide side = MessageSide.of(userRoleService.isJudge());
         UserInfo user = securityContextService.getCurrentUserDetails();
@@ -269,8 +267,7 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
         String note = caseData.getMessageClosureNote() == null || caseData.getMessageClosureNote().isBlank()
             ? null : caseData.getMessageClosureNote().trim();
         messageService.closeWithoutReply(message.get(), sender.idamUserId(), sender.name(), note, fromItsTask);
-        // What happens next is for the service to word, so for now the confirmation says only that it is closed.
-        return confirmed("Message closed", null);
+        return confirmed("Message closed", "A review task has been created.");
     }
 
     private SubmitResponse<State> send(PcsCaseEntity pcsCase, PCSCase caseData, Sender sender) {
@@ -329,8 +326,7 @@ public class SendReplyMessage implements CCDConfig<PCSCase, State, UserRole> {
 
     /** The message's subject and what it is about, heading the reply page, the subject as written, not as markdown. */
     static String summary(CaseMessageEntity message) {
-        return "### " + PlainTextFilter.encode(message.getSubject()) + "\n\n**What it relates to:** "
-            + message.categoryLabels();
+        return "**What it relates to:** " + message.categoryLabels();
     }
 
     /** Every message so far, which the reply page and check your answers play back. */
