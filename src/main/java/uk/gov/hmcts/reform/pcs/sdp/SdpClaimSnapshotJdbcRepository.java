@@ -98,11 +98,6 @@ public class SdpClaimSnapshotJdbcRepository {
         ORDER BY c.id
         """;
 
-    // Clear bookmarks so the next export treats every claim as new (snapshot_version 1).
-    private static final String DELETE_ALL_SNAPSHOTS_SQL = """
-        DELETE FROM sdp_claim_snapshot
-        """;
-
     // Insert a snapshot bookmark or update version and exported_at when the claim already has a row.
     private static final String UPSERT_SQL = """
         INSERT INTO sdp_claim_snapshot (claim_id, snapshot_version, exported_at)
@@ -186,19 +181,6 @@ public class SdpClaimSnapshotJdbcRepository {
         );
     }
 
-    private int deleteAllSnapshots() {
-        return jdbcTemplate.update(DELETE_ALL_SNAPSHOTS_SQL, new MapSqlParameterSource());
-    }
-
-    /**
-     * After a successful full upload: drop every bookmark, then insert the exported set.
-     */
-    @Transactional
-    public void replaceAllSnapshots(List<SdpClaimSnapshotEntity> snapshots) {
-        deleteAllSnapshots();
-        batchUpsert(snapshots);
-    }
-
     public List<SdpClaimSnapshotHeader> findHeadersByClaimId(Collection<UUID> ids) {
         return query(HEADER_SQL, ids, this::mapHeader);
     }
@@ -221,10 +203,6 @@ public class SdpClaimSnapshotJdbcRepository {
 
     @Transactional
     public void upsertSnapshots(List<SdpClaimSnapshotEntity> snapshots) {
-        batchUpsert(snapshots);
-    }
-
-    private void batchUpsert(List<SdpClaimSnapshotEntity> snapshots) {
         if (snapshots == null || snapshots.isEmpty()) {
             return;
         }

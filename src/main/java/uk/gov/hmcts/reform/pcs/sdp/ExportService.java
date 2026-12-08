@@ -85,9 +85,9 @@ public class ExportService {
     }
 
     /**
-     * Full baseline at version 1. Slim claim-id list first (no early bookmark delete),
-     * same chunked reads as delta. Requires upload to be enabled; bookmarks are replaced
-     * only after a successful upload so SDP always receives the baseline first.
+     * Full export of every claim's latest state. Same chunked reads and version increment
+     * as delta. Requires upload to be enabled; bookmarks are upserted only after a successful
+     * upload so SDP receives the file first.
      */
     public ExportResult exportAllClaims() {
         requireUploader();
@@ -112,8 +112,8 @@ public class ExportService {
         Path snapshotFile = createSnapshotFile();
         try {
             List<SdpClaimSnapshotEntity> changed = writeSnapshotFile(
-                snapshotFile, ids, extractDate, publishedDate, now, mode);
-            persistExport(mode, filename, snapshotFile, changed);
+                snapshotFile, ids, extractDate, publishedDate, now);
+            persistExport(filename, snapshotFile, changed);
             log.info("SDP claim snapshot export complete: {} record(s) -> {}", changed.size(), filename);
             return new ExportResult(filename, changed.size());
         } finally {
@@ -121,19 +121,15 @@ public class ExportService {
         }
     }
 
-    private void persistExport(ExportMode mode,
-                               String filename,
+    private void persistExport(String filename,
                                Path snapshotFile,
                                List<SdpClaimSnapshotEntity> changed) {
         if (changed.isEmpty()) {
             return;
         }
+        // Full export has already been checked by requireUploader(); delta skips upload when disabled.
         blobUploader.ifPresent(uploader -> uploader.upload(filename, snapshotFile));
-        if (mode == ExportMode.FULL) {
-            sdpClaimSnapshotJdbcRepository.replaceAllSnapshots(changed);
-        } else {
-            sdpClaimSnapshotJdbcRepository.upsertSnapshots(changed);
-        }
+        sdpClaimSnapshotJdbcRepository.upsertSnapshots(changed);
     }
 
     private String snapshotFilename(String exportFilenamePrefix, String extractDate) {
@@ -144,8 +140,7 @@ public class ExportService {
                                                            List<UUID> ids,
                                                            String extractDate,
                                                            String publishedDate,
-                                                           LocalDateTime now,
-                                                           ExportMode mode) {
+                                                           LocalDateTime now) {
         try (OutputStream out = Files.newOutputStream(snapshotFile);
              JsonGenerator generator = objectMapper.getFactory().createGenerator(out)) {
             claimSnapshotFileWriter.writeStartArray(generator);
@@ -172,8 +167,7 @@ public class ExportService {
                         publishedDate,
                         now,
                         generator,
-                        changed,
-                        mode
+                        changed
                     );
                 }
                 log.info(
@@ -198,11 +192,10 @@ public class ExportService {
                                 String publishedDate,
                                 LocalDateTime now,
                                 JsonGenerator generator,
-                                List<SdpClaimSnapshotEntity> changed,
-                                ExportMode mode) throws IOException {
+                                List<SdpClaimSnapshotEntity> changed) throws IOException {
         ClaimSnapshotRecord snapshotRecord = mapClaim(header, parties, payments, grounds, responses,
             extractDate, publishedDate);
-        int version = mode.nextSnapshotVersion(header.snapshotVersion());
+        int version = nextSnapshotVersion(header.snapshotVersion());
         changed.add(SdpClaimSnapshotEntity.builder()
             .claimId(header.claimId())
             .snapshotVersion(version)
@@ -210,6 +203,10 @@ public class ExportService {
             .build());
         snapshotRecord.getClaim().setSnapshotVersion(version);
         claimSnapshotFileWriter.writeRecord(generator, snapshotRecord);
+    }
+
+    private static int nextSnapshotVersion(Integer currentVersion) {
+        return currentVersion == null ? 1 : currentVersion + 1;
     }
 
     private static Path createSnapshotFile() {

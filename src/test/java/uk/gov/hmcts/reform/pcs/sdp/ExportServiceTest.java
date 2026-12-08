@@ -174,8 +174,7 @@ class ExportServiceTest {
     }
 
     @Test
-    void shouldExportAllClaimsAsVersionOneThenReplaceBookmarksAfterUpload() {
-        // Existing bookmark version must be ignored for the full baseline
+    void shouldExportAllClaimsIncrementingVersionThenUpsertBookmarksAfterUpload() {
         stubClaimsForExport(
             List.of(header(CLAIM_ID, 7)),
             List.of(new SdpClaimSnapshotParty(CLAIM_ID, PARTY_ID, PartyRole.DEFENDANT.name(), false)),
@@ -188,26 +187,25 @@ class ExportServiceTest {
 
         assertThat(result.filename()).isEqualTo("claim_snapshot_full_2026-03-08.json");
         assertThat(result.recordCount()).isEqualTo(1);
-        assertThat(uploadedJson()).contains("\"snapshot_version\":1");
+        assertThat(uploadedJson()).contains("\"snapshot_version\":8");
         verify(sdpClaimSnapshotJdbcRepository).findAllClaimIds();
         verify(sdpClaimSnapshotJdbcRepository, never()).findIdsForExport();
         verify(blobUploader).upload(eq("claim_snapshot_full_2026-03-08.json"), any(Path.class));
-        verify(sdpClaimSnapshotJdbcRepository).replaceAllSnapshots(savedCaptor.capture());
+        verify(sdpClaimSnapshotJdbcRepository).upsertSnapshots(savedCaptor.capture());
         assertThat(savedCaptor.getValue()).singleElement().satisfies(saved -> {
             assertThat(saved.getClaimId()).isEqualTo(CLAIM_ID);
-            assertThat(saved.getSnapshotVersion()).isEqualTo(1);
+            assertThat(saved.getSnapshotVersion()).isEqualTo(8);
         });
     }
 
     @Test
-    void shouldNotReplaceBookmarksWhenFullExportUploadFails() {
+    void shouldNotUpsertBookmarksWhenFullExportUploadFails() {
         stubDefaultClaim();
         doThrow(new IllegalStateException("upload failed"))
             .when(blobUploader).upload(any(), any(Path.class));
 
         assertThatThrownBy(() -> exportService.exportAllClaims())
             .isInstanceOf(IllegalStateException.class);
-        verify(sdpClaimSnapshotJdbcRepository, never()).replaceAllSnapshots(anyList());
         verify(sdpClaimSnapshotJdbcRepository, never()).upsertSnapshots(anyList());
     }
 
@@ -220,7 +218,7 @@ class ExportServiceTest {
             .hasMessageContaining("upload-enabled");
 
         verify(sdpClaimSnapshotJdbcRepository, never()).findAllClaimIds();
-        verify(sdpClaimSnapshotJdbcRepository, never()).replaceAllSnapshots(anyList());
+        verify(sdpClaimSnapshotJdbcRepository, never()).upsertSnapshots(anyList());
         verifyNoInteractions(blobUploader);
     }
 
