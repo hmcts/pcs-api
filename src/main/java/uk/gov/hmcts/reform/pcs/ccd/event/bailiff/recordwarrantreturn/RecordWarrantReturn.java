@@ -4,11 +4,14 @@ import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.DecentralisedConfigBuilder;
+import uk.gov.hmcts.ccd.sdk.api.Event;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
+import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
+import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.bailiff.WarrantReturn;
@@ -39,7 +42,7 @@ public class RecordWarrantReturn implements CCDConfig<PCSCase, State, UserRole> 
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
-        configBuilder
+        Event.EventBuilder<PCSCase, UserRole, State> eventBuilder = configBuilder
             .decentralisedEvent("ext:recordWarrantReturn", this::submit)
             .forStates(EventStates.recordWarrantOutcome())
             .name("Record warrant return")
@@ -49,6 +52,10 @@ public class RecordWarrantReturn implements CCDConfig<PCSCase, State, UserRole> 
             ))
             .grant(Permission.CRU, UserRole.BAILIFF_ADMIN)
             .grantHistoryOnly(JUDICIAL_HISTORY_ROLES);
+
+        new PageBuilder(eventBuilder)
+            .add(new PlaceholderPage());
+
     }
 
     private SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
@@ -77,5 +84,24 @@ public class RecordWarrantReturn implements CCDConfig<PCSCase, State, UserRole> 
         return SubmitResponse.<State>builder()
             .errors(List.of(NO_WARRANT_ERROR_MESSAGE))
             .build();
+    }
+
+    /**
+     * A workaround so that the bailiff-admin role configured for this event gets at least one field permission
+     * from the event, (as opposed to explicit assignment). The means that the role will then be granted read access
+     * to all fields on any tabs that have either no configured roles, or a list of roles including `bailiff-admin`.
+     * This is primarily needed so that this user gets access to the fields on the HiddenFields tab, specifically
+     * the featureFlags and caseTitleMarkdown fields.
+     * <br>
+     * The alternative is to add an explicit access grant on the field itself in PCSCase, but that means that
+     * all other roles that get R access via the tab permissions mechanism would lose access.
+     */
+    private static class PlaceholderPage implements CcdPageConfiguration {
+        @Override
+        public void addTo(PageBuilder pageBuilder) {
+            pageBuilder
+                .page("placeholder")
+                .readonly(PCSCase::getFeatureFlags);
+        }
     }
 }
