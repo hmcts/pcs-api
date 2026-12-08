@@ -22,8 +22,8 @@ class RetainAndDisposeConfigurationTest {
 
             assertThat(properties.getMaximumCandidatePercentage()).isEqualTo(5);
             assertThat(properties.getMaximumCandidatePercentageByState())
-                .containsEntry("AWAITING_SUBMISSION_TO_HMCTS", 50)
-                .containsEntry("PENDING_CASE_ISSUED", 50);
+                .containsEntry("AWAITING_SUBMISSION_TO_HMCTS", 5)
+                .containsEntry("PENDING_CASE_ISSUED", 5);
         });
     }
 

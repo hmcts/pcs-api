@@ -73,6 +73,8 @@ java:
     SDP_EXPORT_ACCOUNT_URL: "https://pcssdp{{ .Values.global.environment }}.blob.core.windows.net"
     MANAGE_CASE_BASE_URL: "https://manage-case.{{ .Values.global.environment }}.platform.hmcts.net"
     DOCMOSIS_CONVERT_ENDPOINT: "https://docmosis.{{ .Values.global.environment }}.platform.hmcts.net/rs/convert"
+    CCD_RETAIN_AND_DISPOSE_MAX_PCT_AWAITING_SUBMISSION: "50"
+    CCD_RETAIN_AND_DISPOSE_MAX_PCT_PENDING_CASE_ISSUED: "50"
 servicebus:
   enabled: false
 ccd:
