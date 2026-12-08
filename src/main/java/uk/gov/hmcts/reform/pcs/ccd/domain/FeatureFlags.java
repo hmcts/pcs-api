@@ -18,5 +18,6 @@ public class FeatureFlags {
     private VerticalYesNo enforcementEnabled;
     private VerticalYesNo caseManagementR2Enabled;
     private VerticalYesNo uploadTranslatedDocumentEnabled;
+    private VerticalYesNo hearingAndNotificationTabsEnabled;
 
 }
