@@ -17,6 +17,7 @@ class NotificationClaimTypeTest {
             case NOTICE_OF_CHANGE -> "notice_of_change";
             case HEARING -> "hearing";
             case ORDER -> "order";
+            case ENFORCEMENT -> "enforcement";
         };
 
         assertThat(claimType.getValue()).isEqualTo(expectedValue);

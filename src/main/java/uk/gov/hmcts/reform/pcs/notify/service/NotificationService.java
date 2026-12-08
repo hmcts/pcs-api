@@ -12,6 +12,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyContactDetailsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyOrganisationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.OrganisationEntity;
@@ -205,6 +206,31 @@ public class NotificationService {
             log.error("Failed to send draft saved email notification for case reference: {}", caseReference, e);
             return null;
         }
+    }
+
+    /**
+     * Emails whoever last saved a draft enforcement application that it will be deleted soon, recording the
+     * email against the application.
+     */
+    public EmailNotificationResponse sendEnforcementDraftReminderEmailNotification(
+        EnforcementOrderEntity enfApplication,
+        EmailTemplate template,
+        TemplatePersonalisation personalisation
+    ) {
+        String email = enfApplication.getLastSavedByEmail();
+        if (isBlank(email)) {
+            log.info("Skipping enforcement draft reminder for application {}: no saver email",
+                     enfApplication.getId());
+            return null;
+        }
+
+        return scheduleEmailNotification(
+            buildRequest(template, email, NotificationClaimType.ENFORCEMENT, personalisation),
+            enfApplication.getPcsCase(),
+            null,
+            null,
+            enfApplication
+        );
     }
 
     public EmailNotificationResponse sendClaimantDefendantHasMadeCounterclaimEmailNotification(ClaimEntity claim) {
@@ -429,6 +455,22 @@ public class NotificationService {
         ClaimEntity claim,
         PartyEntity party
     ) {
+        return scheduleEmailNotification(emailRequest, pcsCase, claim, party, null);
+    }
+
+    /**
+     * As {@link #scheduleEmailNotification(EmailNotificationRequest, PcsCaseEntity, ClaimEntity, PartyEntity)},
+     * also recording the enforcement application the email is about.
+     *
+     * @param enfApplication the associated enforcement application, or null if the email is not about one
+     */
+    public EmailNotificationResponse scheduleEmailNotification(
+        EmailNotificationRequest emailRequest,
+        PcsCaseEntity pcsCase,
+        ClaimEntity claim,
+        PartyEntity party,
+        EnforcementOrderEntity enfApplication
+    ) {
         String taskId = UUID.randomUUID().toString();
 
         CaseNotification caseNotification = createCaseNotification(
@@ -436,7 +478,8 @@ public class NotificationService {
             taskId,
             pcsCase,
             claim,
-            party
+            party,
+            enfApplication
         );
 
         SendEmailTaskData taskData = new SendEmailTaskData(
@@ -524,6 +567,7 @@ public class NotificationService {
      * @param pcsCase the associated case entity
      * @param claim the associated claim entity
      * @param party the associated party entity
+     * @param enfApplication the associated enforcement application, or null
      * @return the saved CaseNotification object
      * @throws NotificationException if an error occurs while saving the notification
      */
@@ -532,12 +576,15 @@ public class NotificationService {
         String taskId,
         PcsCaseEntity pcsCase,
         ClaimEntity claim,
-        PartyEntity party
+        PartyEntity party,
+        EnforcementOrderEntity enfApplication
     ) {
         CaseNotification toSaveNotification = new CaseNotification();
         toSaveNotification.setPcsCase(pcsCase);
         toSaveNotification.setClaimId(claim);
         toSaveNotification.setPartyId(party);
+        toSaveNotification.setEnfApplication(enfApplication);
+        toSaveNotification.setTemplate(request.getTemplateKey());
         toSaveNotification.setClaimType(request.getClaimType());
         toSaveNotification.setStatus(NotificationStatus.PENDING_SCHEDULE);
         toSaveNotification.setType(NotificationType.EMAIL);
@@ -637,7 +684,7 @@ public class NotificationService {
 
         return scheduleEmailNotification(
             buildRequest(
-                templateConfiguration.getTemplateId(template),
+                template,
                 recipient.email(),
                 claimType,
                 personalisation
@@ -669,7 +716,7 @@ public class NotificationService {
 
         return scheduleEmailNotification(
             buildRequest(
-                templateConfiguration.getTemplateId(template),
+                template,
                 recipient.email(),
                 claimType,
                 personalisation
@@ -678,6 +725,22 @@ public class NotificationService {
             recipient.claim(),
             recipient.party()
         );
+    }
+
+    protected EmailNotificationRequest buildRequest(
+        EmailTemplate template,
+        String email,
+        NotificationClaimType claimType,
+        TemplatePersonalisation personalisation
+    ) {
+        EmailNotificationRequest request = buildRequest(
+            templateConfiguration.getTemplateId(template),
+            email,
+            claimType,
+            personalisation
+        );
+        request.setTemplateKey(template.getTemplateKey());
+        return request;
     }
 
     protected EmailNotificationRequest buildRequest(

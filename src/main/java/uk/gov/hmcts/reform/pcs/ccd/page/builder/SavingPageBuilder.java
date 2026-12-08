@@ -12,19 +12,29 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 
+import java.util.List;
 import java.util.Optional;
 
 public class SavingPageBuilder extends PageBuilder {
 
     private final DraftCaseDataService draftCaseDataService;
     private final EventId eventId;
+    private final List<DraftSavedListener> draftSavedListeners;
 
     public SavingPageBuilder(DraftCaseDataService draftCaseDataService,
                              EventBuilder<PCSCase, UserRole, State> eventBuilder, EventId eventId) {
 
+        this(draftCaseDataService, eventBuilder, eventId, List.of());
+    }
+
+    public SavingPageBuilder(DraftCaseDataService draftCaseDataService,
+                             EventBuilder<PCSCase, UserRole, State> eventBuilder, EventId eventId,
+                             List<DraftSavedListener> draftSavedListeners) {
+
         super(eventBuilder);
         this.draftCaseDataService = draftCaseDataService;
         this.eventId = eventId;
+        this.draftSavedListeners = List.copyOf(draftSavedListeners);
     }
 
     @Override
@@ -78,6 +88,7 @@ public class SavingPageBuilder extends PageBuilder {
             PCSCase caseData = details.getData();
 
             draftCaseDataService.patchUnsubmittedEventData(caseReference, caseData, caseEventId);
+            draftSavedListeners.forEach(listener -> listener.onDraftSaved(caseReference));
         }
     }
 }

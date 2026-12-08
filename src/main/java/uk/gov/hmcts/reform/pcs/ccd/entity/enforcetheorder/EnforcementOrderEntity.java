@@ -84,6 +84,23 @@ public class EnforcementOrderEntity {
     @Column(name = "last_modified_at", nullable = false)
     private Instant lastModifiedAt;
 
+    /** IDAM id of the user who last saved or submitted the application. */
+    @Column(name = "last_saved_by_user_id")
+    private String lastSavedByUserId;
+
+    @Column(name = "last_saved_by_email")
+    private String lastSavedByEmail;
+
+    @Column(name = "last_saved_by_first_name")
+    private String lastSavedByFirstName;
+
+    @Column(name = "last_saved_by_last_name")
+    private String lastSavedByLastName;
+
+    /** When the draft reminder email was last sent. Written by a bulk update so it does not move lastModifiedAt. */
+    @Column(name = "draft_reminder_sent_at")
+    private Instant draftReminderSentAt;
+
     @OneToOne(mappedBy = "enfApplication", cascade = ALL)
     private WarrantOfRestitutionEntity warrantOfRestitutionDetails;
 

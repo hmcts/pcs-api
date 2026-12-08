@@ -22,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyContactDetailsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyOrganisationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.OrganisationEntity;
@@ -669,6 +670,7 @@ class NotificationServiceTest {
             CaseNotification firstSave = notificationCaptor.getAllValues().get(0);
             assertThat(firstSave.getPartyId()).isEqualTo(claimantParty);
             assertThat(firstSave.getClaimId()).isEqualTo(claim);
+            assertThat(firstSave.getTemplate()).isEqualTo(EmailTemplate.MAKE_A_CLAIM_CLAIM_ISSUED.getTemplateKey());
             assertThat(firstSave.getClaimType()).isEqualTo(NotificationClaimType.POSSESSION_CLAIM);
             assertThat(firstSave.getStatus()).isEqualTo(NotificationStatus.PENDING_SCHEDULE);
 
@@ -1609,6 +1611,81 @@ class NotificationServiceTest {
             assertThat(saved.getPcsCase()).isEqualTo(pcsCase);
             assertThat(saved.getClaimId()).isEqualTo(claim);
             assertThat(saved.getPartyId()).isEqualTo(party);
+            assertThat(saved.getEnfApplication()).isNull();
+        }
+
+        @Test
+        @DisplayName("Should persist the enforcement application and template into notification")
+        void shouldPersistEnforcementApplicationAndTemplateIntoNotification() {
+            EmailNotificationRequest request = createValidEmailRequest();
+            request.setTemplateKey(EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WARRANT.getTemplateKey());
+            EnforcementOrderEntity enfApplication = new EnforcementOrderEntity();
+
+            when(notificationRepository.save(any())).thenReturn(createCaseNotification());
+            when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
+
+            notificationService.scheduleEmailNotification(
+                request,
+                createCase(),
+                null,
+                null,
+                enfApplication
+            );
+
+            ArgumentCaptor<CaseNotification> captor = ArgumentCaptor.forClass(CaseNotification.class);
+            verify(notificationRepository, times(2)).save(captor.capture());
+
+            CaseNotification saved = captor.getAllValues().getFirst();
+            assertThat(saved.getEnfApplication()).isSameAs(enfApplication);
+            assertThat(saved.getTemplate()).isEqualTo("enforcement-draft-reminder-warrant");
+        }
+    }
+
+    @Nested
+    @DisplayName("Enforcement draft reminder")
+    class EnforcementDraftReminderTests {
+
+        @Test
+        void shouldEmailWhoeverLastSavedTheApplicationAndLinkTheNotificationToIt() {
+            PcsCaseEntity pcsCase = createCase();
+            EnforcementOrderEntity enfApplication = EnforcementOrderEntity.builder()
+                .pcsCase(pcsCase)
+                .lastSavedByEmail("saver@example.com")
+                .build();
+            when(templateConfiguration.getTemplateId(EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WRIT))
+                .thenReturn(TEMPLATE_ID);
+            when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
+            when(notificationRepository.save(any())).thenReturn(createCaseNotification());
+
+            EmailNotificationResponse response = notificationService.sendEnforcementDraftReminderEmailNotification(
+                enfApplication,
+                EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WRIT,
+                () -> Map.of("caseNumber", "1234")
+            );
+
+            assertThat(response).isNotNull();
+            ArgumentCaptor<CaseNotification> captor = ArgumentCaptor.forClass(CaseNotification.class);
+            verify(notificationRepository, times(2)).save(captor.capture());
+            CaseNotification saved = captor.getAllValues().getFirst();
+            assertThat(saved.getRecipient()).isEqualTo("saver@example.com");
+            assertThat(saved.getEnfApplication()).isSameAs(enfApplication);
+            assertThat(saved.getPcsCase()).isSameAs(pcsCase);
+            assertThat(saved.getTemplate()).isEqualTo("enforcement-draft-reminder-writ");
+            assertThat(saved.getClaimType()).isEqualTo(NotificationClaimType.ENFORCEMENT);
+        }
+
+        @Test
+        void shouldSkipWhenNobodyIsRecordedAsHavingSavedTheApplication() {
+            EnforcementOrderEntity enfApplication = EnforcementOrderEntity.builder().pcsCase(createCase()).build();
+
+            EmailNotificationResponse response = notificationService.sendEnforcementDraftReminderEmailNotification(
+                enfApplication,
+                EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WRIT,
+                mock(TemplatePersonalisation.class)
+            );
+
+            assertThat(response).isNull();
+            verify(notificationRepository, never()).save(any());
         }
     }
 

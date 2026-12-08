@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrderEntity, UUID> {
@@ -73,4 +74,60 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrd
     );
 
     int deleteByState(@Param("state") EnforcementState state);
+
+    Optional<EnforcementOrderEntity> findFirstByPcsCaseCaseReferenceAndState(long caseReference,
+                                                                             EnforcementState state);
+
+    /**
+     * Applications awaiting submission that are due a draft reminder. Counted as the deletion job counts it
+     * ({@link #updateStateForExpiredUnsubmittedDrafts}), from the oldest enforcement draft on the case: last saved
+     * before {@code remindIfSavedBefore}, not yet old enough to have been discarded, and not reminded since.
+     */
+    @Query("""
+        select application.id from EnforcementOrderEntity application
+        where application.state = :awaitingState
+          and (select min(draft.lastModifiedAt) from DraftCaseDataEntity draft
+               where draft.caseReference = application.pcsCase.caseReference
+                 and draft.eventId = :eventId) < :remindIfSavedBefore
+          and (select min(draft.lastModifiedAt) from DraftCaseDataEntity draft
+               where draft.caseReference = application.pcsCase.caseReference
+                 and draft.eventId = :eventId) >= :deletedIfSavedBefore
+          and (application.draftReminderSentAt is null
+               or application.draftReminderSentAt < (select min(draft.lastModifiedAt) from DraftCaseDataEntity draft
+                                                      where draft.caseReference = application.pcsCase.caseReference
+                                                        and draft.eventId = :eventId))
+        """)
+    List<UUID> findIdsOfAwaitingApplicationsDueDraftReminder(
+        @Param("awaitingState") EnforcementState awaitingState,
+        @Param("eventId") EventId eventId,
+        @Param("remindIfSavedBefore") Instant remindIfSavedBefore,
+        @Param("deletedIfSavedBefore") Instant deletedIfSavedBefore
+    );
+
+    /**
+     * Submitted applications not yet paid for that are due a draft reminder. Counted as the deletion job counts it
+     * ({@link #updateStateForExpiredSubmittedDrafts}), from the application's own {@code lastModifiedAt}, which is
+     * set when it is submitted.
+     */
+    @Query("""
+        select application.id from EnforcementOrderEntity application
+        where application.state = :pendingState
+          and application.lastModifiedAt < :remindIfSavedBefore
+          and application.lastModifiedAt >= :deletedIfSavedBefore
+          and (application.draftReminderSentAt is null
+               or application.draftReminderSentAt < application.lastModifiedAt)
+        """)
+    List<UUID> findIdsOfSubmittedApplicationsDueDraftReminder(
+        @Param("pendingState") EnforcementState pendingState,
+        @Param("remindIfSavedBefore") Instant remindIfSavedBefore,
+        @Param("deletedIfSavedBefore") Instant deletedIfSavedBefore
+    );
+
+    /**
+     * Records that the draft reminder was sent. A bulk update, so {@code lastModifiedAt} is not changed: for a
+     * submitted application that would restart the deletion clock.
+     */
+    @Modifying
+    @Query("update EnforcementOrderEntity e set e.draftReminderSentAt = :sentAt where e.id = :id")
+    int markDraftReminderSent(@Param("id") UUID id, @Param("sentAt") Instant sentAt);
 }
