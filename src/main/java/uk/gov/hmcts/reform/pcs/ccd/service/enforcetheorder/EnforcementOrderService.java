@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder;
 
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
@@ -124,8 +125,10 @@ public class EnforcementOrderService {
      * The time until the draft is deleted is counted from the draft itself (HDPI-9684), so it is not changed here,
      * and saving again as the same user writes nothing. Does nothing until the application has been created, when
      * the enforcement type is chosen.
+     *
+     * <p>Runs in its own transaction, so a failure here cannot roll back work done by whatever called it.
      */
-    @Transactional
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordDraftSaved(long caseReference) {
         enforcementOrderRepository
             .findFirstByPcsCaseCaseReferenceAndState(caseReference, AWAITING_SUBMISSION_TO_HMCTS)
