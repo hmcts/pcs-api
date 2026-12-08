@@ -26,14 +26,16 @@ public class FeatureFlagView {
                                     .makeOrderEnabled(getFlag(FeatureFlag.MAKE_ORDER))
                                     .enforcementEnabled(getFlag(FeatureFlag.ENFORCEMENT))
                                     .caseManagementR2Enabled(getFlag(FeatureFlag.CASE_MANAGEMENT_R2))
-                                    .hearingAndNotificationTabsEnabled(hearingAndNotificationTabs())
+                                    .hearingAndNotificationTabsEnabled(
+                                        chosenUsersOrRelease2(FeatureFlag.HEARING_AND_NOTIFICATION_TABS))
                                     .recordWarrantReturnEnabled(getFlag(FeatureFlag.RECORD_WARRANT_RETURN))
+                                    .manageHearingR2Enabled(chosenUsersOrRelease2(FeatureFlag.MANAGE_HEARING_R2))
                                     .build());
     }
 
-    /** Case management release 2 shows the tabs to all court staff; until then, only to the users chosen for them. */
-    private VerticalYesNo hearingAndNotificationTabs() {
-        return VerticalYesNo.from(featureToggleService.isEnabled(FeatureFlag.HEARING_AND_NOTIFICATION_TABS)
+    /** Case management release 2 gives the feature to all court staff; until then, only the users chosen for it. */
+    private VerticalYesNo chosenUsersOrRelease2(FeatureFlag featureFlag) {
+        return VerticalYesNo.from(featureToggleService.isEnabled(featureFlag)
                                       || featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2));
     }
 
