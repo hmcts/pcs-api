@@ -5,11 +5,14 @@ import com.github.kagkarlsson.scheduler.ScheduledExecution;
 import com.github.kagkarlsson.scheduler.SchedulerClient;
 import com.github.kagkarlsson.scheduler.serializer.JacksonSerializer;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.launchdarkly.sdk.server.integrations.TestData;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -124,6 +127,8 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
     private TransactionTemplate transaction;
     @Autowired
     private ObjectMapper objectMapper;
+    @Autowired
+    private TestData flags;
 
     private Actor staff;
     private long reference;
@@ -146,6 +151,41 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
         jdbc.update("DELETE FROM scheduled_tasks WHERE task_name IN (?, 'send-email-task')",
             HEARING_NOTICE_TASK_DESCRIPTOR.getTaskName());
         templates.getTemplates().remove("hearing-change-notice");
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(true));
+        flags.update(flags.flag(FeatureFlag.MANAGE_HEARING_R2.key()).clearTargets().variationForAll(false));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false,false,true", "true,false,false", "false,true,true", "true,true,true"})
+    void onlyRelease2EnablesEmailsFromTheNewWorkflow(boolean manageHearing, boolean release2, boolean emailsExpected) {
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(release2));
+        flags.update(flags.flag(FeatureFlag.MANAGE_HEARING_R2.key()).clearTargets().variationForAll(false)
+            .variationForUser(staff.uid(), manageHearing));
+        templates.getTemplates().put("hearing-change-notice", "change-notice-template");
+        cases.update(reference, pcsCase -> {
+            PartyEntity jane = partyOf(pcsCase, "Jane");
+            jane.setEmailAddress("jane@example.com");
+            jane.setContactPreferences(ContactPreferencesEntity.builder().contactByEmail(VerticalYesNo.YES).build());
+            partyOf(pcsCase, IssuedCases.CLAIMANT).setEmailAddress("claimant@example.com");
+        });
+
+        final int hearing = listHearingWithNotice(ORIGINAL, null);
+        assertThat(emails()).hasSize(emailsExpected ? 2 : 0);
+        assertThat(emails()).allSatisfy(email ->
+            assertThat(email.isCaseManagementR2Required()).isEqualTo(manageHearing || release2));
+        jdbc.update("DELETE FROM scheduled_tasks WHERE task_name = 'send-email-task'");
+
+        edit(hearing, HearingNoticeWording.TPL, REPLACEMENT, null);
+        noticeJobs().forEach(hearingNoticeService::generateAndAttach);
+        assertThat(noticesOfHearing(courtStaff())).hasSize(4);
+        assertThat(emails()).hasSize(emailsExpected ? 2 : 0);
+        jdbc.update("DELETE FROM scheduled_tasks WHERE task_name IN (?, 'send-email-task')",
+            HEARING_NOTICE_TASK_DESCRIPTOR.getTaskName());
+
+        edit(hearing, HearingNoticeWording.ADJ, LATER, null);
+        noticeJobs().forEach(hearingNoticeService::generateAndAttach);
+        assertThat(changeNotices(courtStaff())).hasSize(manageHearing || release2 ? 2 : 0);
+        assertThat(emails()).hasSize(emailsExpected ? 2 : 0);
     }
 
     @Test

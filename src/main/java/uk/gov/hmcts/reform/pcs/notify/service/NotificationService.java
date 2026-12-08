@@ -37,6 +37,8 @@ import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
 import uk.gov.hmcts.reform.pcs.notify.task.SendEmailTaskComponent;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.TemplatePersonalisation;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import uk.gov.service.notify.SendEmailResponse;
 
 import java.time.Instant;
@@ -62,6 +64,7 @@ public class NotificationService {
     private final NotificationTemplateConfiguration templateConfiguration;
     private final NotificationPersonalisationFactory notificationPersonalisationFactory;
     private final PcsCaseService pcsCaseService;
+    private final FeatureToggleService featureToggleService;
 
     public EmailNotificationResponse sendDefendantResponseNoCounterclaimEmailNotification(
         DefendantResponseEntity defendantResponse
@@ -328,21 +331,32 @@ public class NotificationService {
     }
 
     public void sendHearingNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role) {
-        sendHearingNoticeEmail(pcsCase, recipient, role, EmailTemplate.NOTICE_OF_HEARING);
+        sendHearingNoticeEmail(pcsCase, recipient, role, false);
+    }
+
+    public void sendHearingNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role,
+                                       boolean caseManagementR2Required) {
+        sendHearingNoticeEmail(pcsCase, recipient, role, EmailTemplate.NOTICE_OF_HEARING, caseManagementR2Required);
     }
 
     private void sendHearingNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role,
-                                        EmailTemplate template) {
+                                        EmailTemplate template, boolean caseManagementR2Required) {
+        if (caseManagementR2Required && !featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)) {
+            log.info("Skipping release 2 hearing email for case {}: case management release 2 is off",
+                pcsCase.getCaseReference());
+            return;
+        }
         sendCaseDocumentEmail(pcsCase, recipient, role, template, NotificationClaimType.HEARING,
             notificationPersonalisationFactory.hearingNotice(pcsCase, recipient, null),
-            legalRep -> notificationPersonalisationFactory.hearingNotice(pcsCase, recipient, legalRep));
+            legalRep -> notificationPersonalisationFactory.hearingNotice(pcsCase, recipient, legalRep),
+            caseManagementR2Required);
     }
 
     /** Tells a party an order has been issued to them, or a defendant's legal representative when they have one. */
     public void sendOrderIssuedEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role) {
         sendCaseDocumentEmail(pcsCase, recipient, role, EmailTemplate.ORDER_ISSUED, NotificationClaimType.ORDER,
             notificationPersonalisationFactory.orderIssued(recipient, pcsCase),
-            legalRep -> notificationPersonalisationFactory.orderIssued(legalRep, pcsCase));
+            legalRep -> notificationPersonalisationFactory.orderIssued(legalRep, pcsCase), false);
     }
 
     // A defendant with an active legal representative is emailed through them; anyone else directly, if they accept
@@ -350,7 +364,8 @@ public class NotificationService {
     private void sendCaseDocumentEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role,
                                        EmailTemplate template, NotificationClaimType claimType,
                                        TemplatePersonalisation partyPersonalisation,
-                                       Function<OrganisationEntity, TemplatePersonalisation> legalRepPersonalisation) {
+                                       Function<OrganisationEntity, TemplatePersonalisation> legalRepPersonalisation,
+                                       boolean caseManagementR2Required) {
         ClaimEntity claim = pcsCase.getClaims().getFirst();
         OrganisationEntity legalRep = role == PartyRole.DEFENDANT ? activeLegalRep(recipient) : null;
 
@@ -361,14 +376,16 @@ public class NotificationService {
                     contactDetails != null ? contactDetails.getEmailAddress() : null, recipient, pcsCase, claim),
                 template,
                 claimType,
-                legalRepPersonalisation.apply(legalRep)
+                legalRepPersonalisation.apply(legalRep),
+                caseManagementR2Required
             );
         } else {
             sendEmail(
                 new NotificationRecipient(recipient.getEmailAddress(), recipient, pcsCase, claim, role),
                 template,
                 claimType,
-                partyPersonalisation
+                partyPersonalisation,
+                caseManagementR2Required
             );
         }
     }
@@ -384,7 +401,7 @@ public class NotificationService {
                 recipient.getId());
             return;
         }
-        sendHearingNoticeEmail(pcsCase, recipient, role, EmailTemplate.HEARING_CHANGE_NOTICE);
+        sendHearingNoticeEmail(pcsCase, recipient, role, EmailTemplate.HEARING_CHANGE_NOTICE, true);
     }
 
     private static OrganisationEntity activeLegalRep(PartyEntity party) {
@@ -429,6 +446,16 @@ public class NotificationService {
         ClaimEntity claim,
         PartyEntity party
     ) {
+        return scheduleEmailNotification(emailRequest, pcsCase, claim, party, false);
+    }
+
+    private EmailNotificationResponse scheduleEmailNotification(
+        EmailNotificationRequest emailRequest,
+        PcsCaseEntity pcsCase,
+        ClaimEntity claim,
+        PartyEntity party,
+        boolean caseManagementR2Required
+    ) {
         String taskId = UUID.randomUUID().toString();
 
         CaseNotification caseNotification = createCaseNotification(
@@ -447,7 +474,8 @@ public class NotificationService {
             emailRequest.getReference(),
             emailRequest.getEmailReplyToId(),
             null, // notification ID will be set after sending
-            caseNotification.getId()
+            caseNotification.getId(),
+            caseManagementR2Required
         );
 
         boolean scheduled = schedulerClient.scheduleIfNotExists(
@@ -629,6 +657,16 @@ public class NotificationService {
         NotificationClaimType claimType,
         TemplatePersonalisation personalisation
     ) {
+        return sendEmailForOrganisation(recipient, template, claimType, personalisation, false);
+    }
+
+    private EmailNotificationResponse sendEmailForOrganisation(
+        OrganisationNotificationRecipient recipient,
+        EmailTemplate template,
+        NotificationClaimType claimType,
+        TemplatePersonalisation personalisation,
+        boolean caseManagementR2Required
+    ) {
 
         if (isBlank(recipient.email())) {
             log.info("Skipping email notification because recipient email is null");
@@ -644,7 +682,8 @@ public class NotificationService {
             ),
             recipient.pcsCase(),
             recipient.claim(),
-            recipient.party()
+            recipient.party(),
+            caseManagementR2Required
         );
     }
 
@@ -653,6 +692,16 @@ public class NotificationService {
         EmailTemplate template,
         NotificationClaimType claimType,
         TemplatePersonalisation personalisation
+    ) {
+        return sendEmail(recipient, template, claimType, personalisation, false);
+    }
+
+    private EmailNotificationResponse sendEmail(
+        NotificationRecipient recipient,
+        EmailTemplate template,
+        NotificationClaimType claimType,
+        TemplatePersonalisation personalisation,
+        boolean caseManagementR2Required
     ) {
         if (recipient.email() == null || recipient.email().isBlank()) {
             log.info("Skipping email notification because recipient email is blank");
@@ -676,7 +725,8 @@ public class NotificationService {
             ),
             recipient.pcsCase(),
             recipient.claim(),
-            recipient.party()
+            recipient.party(),
+            caseManagementR2Required
         );
     }
 
