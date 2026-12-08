@@ -1317,6 +1317,10 @@ public class PCSCase {
         return featureFlags != null && featureFlags.getCaseManagementR2Enabled() == VerticalYesNo.YES;
     }
 
+    public boolean hearingAndNotificationTabsEnabled() {
+        return featureFlags != null && featureFlags.getHearingAndNotificationTabsEnabled() == VerticalYesNo.YES;
+    }
+
     public boolean makeOrderEnabled() {
         return featureFlags != null && featureFlags.getMakeOrderEnabled() == VerticalYesNo.YES;
     }

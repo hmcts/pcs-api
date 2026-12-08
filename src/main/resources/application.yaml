@@ -155,6 +155,9 @@ location-reference:
 notify:
   api-url: ${NOTIFY_URL:http://localhost:8083}
   api-key: ${PCS_NOTIFY_API_KEY:AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA}
+  links:
+    frontend-url: https://pcs.platform.hmcts.net
+    manage-case-url: https://manage-case.platform.hmcts.net
   send-email:
     max-retries: ${NOTIFY_SEND_EMAIL_MAX_RETRIES:5}
     backoff-delay-seconds: ${NOTIFY_SEND_EMAIL_BACKOFF_DELAY_SECONDS:300s}
@@ -531,6 +534,11 @@ service-hearing-values:
       - "45"
   preferred-hearing-channel: INTER
   number-of-days-offset: 57
+  number-of-days-start-offset: 27
+  hearing-type: AAA3-FPH
+  hearing-channels:
+    - INTER
+  hearing-priority: Standard
   case-type-category: caseType
   case-sub-type-category: caseSubType
 
