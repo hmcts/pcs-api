@@ -29,7 +29,9 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.HEARING_AND_NOTIFICATION_TABS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MANAGE_HEARING_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RECORD_WARRANT_RETURN;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
@@ -51,7 +53,9 @@ class FeatureFlagViewTest {
         Map.entry(MAKE_ORDER, FeatureFlags::getMakeOrderEnabled),
         Map.entry(ENFORCEMENT, FeatureFlags::getEnforcementEnabled),
         Map.entry(CASE_MANAGEMENT_R2, FeatureFlags::getCaseManagementR2Enabled),
-        Map.entry(RECORD_WARRANT_RETURN, FeatureFlags::getRecordWarrantReturnEnabled)
+        Map.entry(HEARING_AND_NOTIFICATION_TABS, FeatureFlags::getHearingAndNotificationTabsEnabled),
+        Map.entry(RECORD_WARRANT_RETURN, FeatureFlags::getRecordWarrantReturnEnabled),
+        Map.entry(MANAGE_HEARING_R2, FeatureFlags::getManageHearingR2Enabled)
     );
 
     @Mock
