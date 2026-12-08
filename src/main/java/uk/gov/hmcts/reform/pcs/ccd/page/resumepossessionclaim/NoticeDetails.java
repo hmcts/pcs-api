@@ -128,11 +128,11 @@ public class NoticeDetails implements CcdPageConfiguration {
             .mandatory(NoticeServedDetails::getAbleToUploadDocument, NOT_PRIVATE_LANDLORD)
             .mandatory(NoticeServedDetails::getPrivateLandlordAbleToUploadDocument, PRIVATE_LANDLORD)
             .optional(NoticeServedDetails::getDocuments,
-                    or(group(and(NOT_PRIVATE_LANDLORD, "notice_AbleToUploadDocument=\"Yes\"")),
-                       group(and(PRIVATE_LANDLORD, fieldEquals(PRIVATE_LANDLORD_UPLOAD_FIELD, VerticalYesNo.YES)))))
+                    or("notice_AbleToUploadDocument=\"Yes\"",
+                       fieldEquals(PRIVATE_LANDLORD_UPLOAD_FIELD, VerticalYesNo.YES)))
             .mandatory(NoticeServedDetails::getUnableToUploadReason,
-                    or(group(and(NOT_PRIVATE_LANDLORD, "notice_AbleToUploadDocument=\"No\"")),
-                       group(and(PRIVATE_LANDLORD, fieldEquals(PRIVATE_LANDLORD_UPLOAD_FIELD, VerticalYesNo.NO)))))
+                    or("notice_AbleToUploadDocument=\"No\"",
+                       fieldEquals(PRIVATE_LANDLORD_UPLOAD_FIELD, VerticalYesNo.NO)))
             .label("noticeDetails-saveAndReturn", CommonPageContent.SAVE_AND_RETURN);
     }
 
@@ -144,12 +144,10 @@ public class NoticeDetails implements CcdPageConfiguration {
         return and(NOT_PRIVATE_LANDLORD, NOTICE_SERVICE_METHOD_CONDITION + method + "\"");
     }
 
+    // CCD rejects an OR of AND groups, so the shared fields show on either model's answer. Changing the claimant
+    // type clears the other model's answers (SelectClaimantType), so only one of them can be set.
     private static String methodChosen(NoticeServiceMethod method) {
-        return or(group(singleChosen(method)), group(methodTicked(method)));
-    }
-
-    private static String group(String condition) {
-        return "(" + condition + ")";
+        return or(NOTICE_SERVICE_METHOD_CONDITION + method + "\"", fieldContains(NOTICE_SERVICE_METHODS_FIELD, method));
     }
 
     private AboutToStartOrSubmitResponse<PCSCase, State> midEvent(CaseDetails<PCSCase, State> details,

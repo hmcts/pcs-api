@@ -55,11 +55,17 @@ class NoticeDetailsPrivateLandlordTest extends BasePageTest {
         assertThat(field("notice_PrivateLandlordAbleToUploadDocument").getShowCondition())
             .isEqualTo(PRIVATE_LANDLORD);
         assertThat(field("notice_Documents").getShowCondition())
-            .isEqualTo("(" + NOT_PRIVATE_LANDLORD + " AND notice_AbleToUploadDocument=\"Yes\") OR ("
-                + PRIVATE_LANDLORD + " AND notice_PrivateLandlordAbleToUploadDocument=\"YES\")");
+            .isEqualTo("notice_AbleToUploadDocument=\"Yes\" OR notice_PrivateLandlordAbleToUploadDocument=\"YES\"");
         assertThat(field("notice_UnableToUploadReason").getShowCondition())
-            .isEqualTo("(" + NOT_PRIVATE_LANDLORD + " AND notice_AbleToUploadDocument=\"No\") OR ("
-                + PRIVATE_LANDLORD + " AND notice_PrivateLandlordAbleToUploadDocument=\"NO\")");
+            .isEqualTo("notice_AbleToUploadDocument=\"No\" OR notice_PrivateLandlordAbleToUploadDocument=\"NO\"");
+    }
+
+    @Test
+    void shouldNotPutANotEqualsConditionNextToABracket() {
+        // The definition store refuses "(field!=..." and "...!=\"x\")"
+        assertThat(event.getFields().getFields().stream().map(builder -> builder.build().getShowCondition()))
+            .filteredOn(condition -> condition != null)
+            .noneMatch(condition -> condition.matches(".*\\(\\s*\\w+!=.*") || condition.matches(".*!=\"[^\"]*\"\\).*"));
     }
 
     @ParameterizedTest
@@ -77,7 +83,7 @@ class NoticeDetailsPrivateLandlordTest extends BasePageTest {
     }
 
     private static String chosen(String method) {
-        return "(" + single(method) + ") OR (" + multi(method) + ")";
+        return "notice_ServiceMethod=\"" + method + "\" OR notice_ServiceMethodsCONTAINS\"" + method + "\"";
     }
 
     private static Stream<Arguments> methodFields() {
