@@ -346,6 +346,50 @@
         },
         "authorisations": []
       }
+    ],
+    "hearing-centre-admin-wales": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hearing-centre-admin",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "366572",
+          "region": "7",
+          "workTypes": "routine_work,applications,decision_making_work,error_management,appeals"
+        },
+        "authorisations": []
+      },
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hmcts-admin",
+        "grantType": "BASIC",
+        "roleCategory": "ADMIN",
+        "classification": "PRIVATE",
+        "readOnly": true,
+        "attributes": {},
+        "authorisations": []
+      }
+    ],
+    "hearing-centre-team-leader-wales": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hearing-centre-team-leader",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "366572",
+          "region": "7",
+          "workTypes": "routine_work,applications,decision_making_work,error_management,appeals"
+        },
+        "authorisations": []
+      }
     ]
   },
   "users": {
@@ -464,14 +508,14 @@
       "ctsc-admin"
     ],
     "pcs-hearing-administrator-wales@justice.gov.uk": [
-      "hearing-centre-admin"
+      "hearing-centre-admin-wales"
     ],
     "pcs-hearing-centre-wales1@hmcts.net": [
-      "hearing-centre-admin"
+      "hearing-centre-admin-wales"
     ],
     "pcs-hearing-centre-team-leader-other-wales@justice.gov.uk": [
-      "hearing-centre-admin",
-      "hearing-centre-team-leader"
+      "hearing-centre-admin-wales",
+      "hearing-centre-team-leader-wales"
     ],
     "pcs-caseworker@test.com": [
       "hearing-centre-admin",
