@@ -21,6 +21,7 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.HEARING_AND_NOTIFICATION_TABS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
@@ -30,7 +31,20 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.WALES_MAKE_A_CLAIM;
 
 class ShowConditionsTest {
 
-    private static final Map<FeatureFlag, String> CCD_FIELDS_BY_FLAG = getFeatureFlagFieldMap();
+    private static final Map<FeatureFlag, String> CCD_FIELDS_BY_FLAG = Map.ofEntries(
+        Map.entry(RELEASE_1_DOT_2, "featureFlags.release1dot2Enabled"),
+        Map.entry(RELEASE_1_DOT_3, "featureFlags.release1dot3Enabled"),
+        Map.entry(RELEASE_1B, "featureFlags.release1bEnabled"),
+        Map.entry(RELEASE_1_DOT_4, "featureFlags.release1dot4Enabled"),
+        Map.entry(CASEWORKER_EVENTS, "featureFlags.caseWorkerEventsEnabled"),
+        Map.entry(WALES_MAKE_A_CLAIM, "featureFlags.walesMakeAClaimEnabled"),
+        Map.entry(CUI_RESPOND_TO_CLAIM_LR, "featureFlags.cuiRespondToClaimLrEnabled"),
+        Map.entry(MAKE_ORDER, "featureFlags.makeOrderEnabled"),
+        Map.entry(ENFORCEMENT, "featureFlags.enforcementEnabled"),
+        Map.entry(CASE_MANAGEMENT_R2, "featureFlags.caseManagementR2Enabled"),
+        Map.entry(HEARING_AND_NOTIFICATION_TABS, "featureFlags.hearingAndNotificationTabsEnabled"),
+        Map.entry(BAILIFF_MANAGEMENT, "featureFlags.bailiffManagementEnabled")
+    );
 
     @Test
     void shouldCreateShowConditionForStateEquals() {

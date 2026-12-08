@@ -8,7 +8,7 @@ export const evictionRisksPosed = {
   criminalOrAntisocialBehaviourCheckbox: `Ymddygiad troseddol neu wrthgymdeithasol`,
   verbalOrWrittenThreatsCheckbox: `Bygythiadau llafar neu ysgrifenedig`,
   protestGroupCheckbox: `Aelod o grŵp sy'n protestio yn erbyn troi allan`,
-  policeOrSocialServiceCheckbox: `Ymweliadau gan yr heddlu neu'r gwasanaethau cymdeithasol i'r eiddo`,
+  policeVisitsCheckbox: `Ymweliadau gan yr heddlu neu'r gwasanaethau cymdeithasol i'r eiddo`,
   aggressiveAnimalsCheckbox: `Cŵn neu anifeiliaid eraill ymosodol`,
   summarySaveApplicationLink: `Rwyf eisiau cadw'r cais hwn a dychwelyd ato'n ddiweddarach`,
   previousButton: `Yn ôl`,

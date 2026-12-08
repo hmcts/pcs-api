@@ -31,6 +31,7 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.HEARING_AND_NOTIFICATION_TABS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
@@ -41,7 +42,20 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.WALES_MAKE_A_CLAIM;
 @ExtendWith(MockitoExtension.class)
 class FeatureFlagViewTest {
 
-    private static final Map<FeatureFlag, Function<FeatureFlags, VerticalYesNo>> FLAG_GETTERS = createFlagGetterMap();
+    private static final Map<FeatureFlag, Function<FeatureFlags, VerticalYesNo>> FLAG_GETTERS = Map.ofEntries(
+        Map.entry(CASEWORKER_EVENTS, FeatureFlags::getCaseWorkerEventsEnabled),
+        Map.entry(RELEASE_1_DOT_2, FeatureFlags::getRelease1dot2Enabled),
+        Map.entry(RELEASE_1_DOT_3, FeatureFlags::getRelease1dot3Enabled),
+        Map.entry(RELEASE_1B, FeatureFlags::getRelease1bEnabled),
+        Map.entry(RELEASE_1_DOT_4, FeatureFlags::getRelease1dot4Enabled),
+        Map.entry(WALES_MAKE_A_CLAIM, FeatureFlags::getWalesMakeAClaimEnabled),
+        Map.entry(CUI_RESPOND_TO_CLAIM_LR, FeatureFlags::getCuiRespondToClaimLrEnabled),
+        Map.entry(MAKE_ORDER, FeatureFlags::getMakeOrderEnabled),
+        Map.entry(ENFORCEMENT, FeatureFlags::getEnforcementEnabled),
+        Map.entry(CASE_MANAGEMENT_R2, FeatureFlags::getCaseManagementR2Enabled),
+        Map.entry(HEARING_AND_NOTIFICATION_TABS, FeatureFlags::getHearingAndNotificationTabsEnabled),
+        Map.entry(BAILIFF_MANAGEMENT, FeatureFlags::getBailiffManagementEnabled)
+    );
 
     @Mock
     private FeatureToggleService featureToggleService;
