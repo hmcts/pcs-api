@@ -7,6 +7,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.template.TemplateService;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 import static uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter.COMMA_DELIMITER;
 
@@ -20,11 +22,13 @@ public class ConfirmationPanelBuilder {
     public String buildStandardConfirmationPanel(String title, PCSCase caseData, long caseReference) {
         String formattedAddress = addressFormatter.formatShortAddress(caseData.getPropertyAddress(), COMMA_DELIMITER);
 
-        List<String> bodyLines = List.of(
-            "Case number #%s".formatted(caseReference),
-            formattedAddress,
-            caseData.getCaseNameHmctsInternal()
-        );
+        List<String> bodyLines = Stream.of(
+                "Case number #%s".formatted(caseReference),
+                formattedAddress,
+                caseData.getCaseNameHmctsInternal()
+            )
+            .filter(Objects::nonNull)
+            .toList();
 
         return buildConfirmationPanel(title, bodyLines);
     }
