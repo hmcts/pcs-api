@@ -17,6 +17,9 @@ import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 import java.util.ArrayList;
 import java.util.List;
 
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
+
 @AllArgsConstructor
 @Component
 public class SuspensionToBuyDemotionOfTenancyOrderReasons implements CcdPageConfiguration {
@@ -28,7 +31,7 @@ public class SuspensionToBuyDemotionOfTenancyOrderReasons implements CcdPageConf
         pageBuilder
             .page("suspensionToBuyDemotionOfTenancyOrderReasons", this::midEvent)
             .pageLabel("Reasons for requesting a suspension of right to buy and demotion of tenancy")
-            .showCondition("suspensionToBuyDemotionOfTenancyPages=\"Yes\"")
+            .showCondition(and("suspensionToBuyDemotionOfTenancyPages=\"Yes\"", NOT_PRIVATE_LANDLORD))
             .label("suspensionToBuyDemotionOfTenancyOrderReasons-info", "---")
             .complex(PCSCase::getSuspensionOfRightToBuyDemotionOfTenancy)
                 .mandatory(SuspensionOfRightToBuyDemotionOfTenancy::getSuspensionOrderReason)

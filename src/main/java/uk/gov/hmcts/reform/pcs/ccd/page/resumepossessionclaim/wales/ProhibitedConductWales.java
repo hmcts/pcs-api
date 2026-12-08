@@ -17,6 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.WALES;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
 
 @Component
 @AllArgsConstructor
@@ -29,7 +31,7 @@ public class ProhibitedConductWales implements CcdPageConfiguration {
         pageBuilder
             .page("prohibitedConductWales", this::midEvent)
             .pageLabel("Prohibited conduct standard contract")
-            .showCondition(WALES)
+            .showCondition(and(WALES, NOT_PRIVATE_LANDLORD))
             .label("prohibitedConductWales-info", """
                  ---
                 <p class="govuk-body" tabindex="0">

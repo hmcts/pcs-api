@@ -8,6 +8,8 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.api.DisplayContext;
+import uk.gov.hmcts.ccd.sdk.api.Field;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -17,14 +19,19 @@ import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.util.List;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static uk.gov.hmcts.ccd.sdk.type.YesOrNo.NO;
 import static uk.gov.hmcts.ccd.sdk.type.YesOrNo.YES;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.COMMUNITY_LANDLORD;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.MORTGAGE_LENDER;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.OTHER;
@@ -38,21 +45,27 @@ class SelectClaimantTypeTest extends BasePageTest {
 
     @Mock
     private DraftCaseDataService draftCaseDataService;
+    @Mock
+    private FeatureToggleService featureToggleService;
 
     private final EventId eventId = EventId.resumePossessionClaim;
 
     @BeforeEach
     void setUp() {
-        setPageUnderTest(new SelectClaimantType(draftCaseDataService));
+        setPageUnderTest(new SelectClaimantType(draftCaseDataService, featureToggleService));
     }
 
     @ParameterizedTest
     @MethodSource("claimantTypeScenarios")
     void shouldSetDisplayFlagsInMidEventCallback(LegislativeCountry legislativeCountry,
                                                  ClaimantType claimantType,
+                                                 boolean privateLandlordFlagEnabled,
                                                  YesOrNo showNotEligibleEngland,
-                                                 YesOrNo showNotEligibleWales) {
+                                                 YesOrNo showNotEligibleWales,
+                                                 YesOrNo privateLandlord) {
         // Given
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM))
+            .thenReturn(privateLandlordFlagEnabled);
         DynamicStringList claimantTypeSelection = createClaimantTypeSelection(claimantType);
 
         PCSCase caseData = PCSCase.builder()
@@ -66,6 +79,24 @@ class SelectClaimantTypeTest extends BasePageTest {
         // Then
         assertThat(caseData.getShowClaimantTypeNotEligibleEngland()).isEqualTo(showNotEligibleEngland);
         assertThat(caseData.getShowClaimantTypeNotEligibleWales()).isEqualTo(showNotEligibleWales);
+        assertThat(caseData.getClaimantTypePrivateLandlord()).isEqualTo(privateLandlord);
+    }
+
+    @Test
+    void shouldRetainDerivedFieldsAcrossPages() {
+        List<Field> fields = event.getFields().getFields().stream()
+            .map(Field.FieldBuilder::build)
+            .toList();
+
+        assertThat(fields)
+            .filteredOn(field -> "claimantTypePrivateLandlord".equals(field.getId())
+                || "featureFlags".equals(field.getId()))
+            .hasSize(2)
+            .allSatisfy(field -> {
+                assertThat(field.getShowCondition()).isEqualTo(NEVER_SHOW);
+                assertThat(field.getContext()).isEqualTo(DisplayContext.ReadOnly);
+                assertThat(field.isRetainHiddenValue()).isTrue();
+            });
     }
 
     @Test
@@ -90,16 +121,26 @@ class SelectClaimantTypeTest extends BasePageTest {
     private static Stream<Arguments> claimantTypeScenarios() {
 
         return Stream.of(
-            // Country, claimant type, show England ineligible page, show Wales ineligble page
-            arguments(ENGLAND, PROVIDER_OF_SOCIAL_HOUSING, NO, NO),
-            arguments(WALES, COMMUNITY_LANDLORD, NO, NO),
+            // Country, claimant type, flag on, show England ineligible page, show Wales ineligible page,
+            // private landlord
+            arguments(ENGLAND, PROVIDER_OF_SOCIAL_HOUSING, false, NO, NO, NO),
+            arguments(ENGLAND, PROVIDER_OF_SOCIAL_HOUSING, true, NO, NO, NO),
+            arguments(WALES, COMMUNITY_LANDLORD, false, NO, NO, NO),
+            arguments(WALES, COMMUNITY_LANDLORD, true, NO, NO, NO),
 
-            arguments(ENGLAND, PRIVATE_LANDLORD, YES, NO),
-            arguments(ENGLAND, MORTGAGE_LENDER, YES, NO),
-            arguments(ENGLAND, OTHER, YES, NO),
-            arguments(WALES, PRIVATE_LANDLORD, NO, YES),
-            arguments(WALES, MORTGAGE_LENDER, NO, YES),
-            arguments(WALES, OTHER, NO, YES)
+            arguments(ENGLAND, PRIVATE_LANDLORD, false, YES, NO, NO),
+            arguments(ENGLAND, PRIVATE_LANDLORD, true, NO, NO, YES),
+            arguments(WALES, PRIVATE_LANDLORD, false, NO, YES, NO),
+            arguments(WALES, PRIVATE_LANDLORD, true, NO, NO, YES),
+
+            arguments(ENGLAND, MORTGAGE_LENDER, false, YES, NO, NO),
+            arguments(ENGLAND, MORTGAGE_LENDER, true, YES, NO, NO),
+            arguments(ENGLAND, OTHER, false, YES, NO, NO),
+            arguments(ENGLAND, OTHER, true, YES, NO, NO),
+            arguments(WALES, MORTGAGE_LENDER, false, NO, YES, NO),
+            arguments(WALES, MORTGAGE_LENDER, true, NO, YES, NO),
+            arguments(WALES, OTHER, false, NO, YES, NO),
+            arguments(WALES, OTHER, true, NO, YES, NO)
         );
 
     }

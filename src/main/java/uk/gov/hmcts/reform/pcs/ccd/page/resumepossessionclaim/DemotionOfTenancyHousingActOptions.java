@@ -6,6 +6,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DemotionOfTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
+
 public class DemotionOfTenancyHousingActOptions implements CcdPageConfiguration {
 
     @Override
@@ -13,7 +16,7 @@ public class DemotionOfTenancyHousingActOptions implements CcdPageConfiguration 
         pageBuilder
             .page("demotionOfTenancyHousingActOptions")
             .pageLabel("Housing Act")
-            .showCondition("demotionOfTenancy_ShowHousingActsPage=\"Yes\"")
+            .showCondition(and("demotionOfTenancy_ShowHousingActsPage=\"Yes\"", NOT_PRIVATE_LANDLORD))
             .label("demotionOfTenancyHousingActOptions-info", """
                 ---
                   <ul tabindex="0">

@@ -6,6 +6,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuy;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
+
 public class SuspensionOfRightToBuyHousingActOptions implements CcdPageConfiguration {
 
     @Override
@@ -13,7 +16,7 @@ public class SuspensionOfRightToBuyHousingActOptions implements CcdPageConfigura
         pageBuilder
             .page("suspensionOfRightToBuyHousingActOptions")
             .pageLabel("Housing Act")
-            .showCondition("suspensionOfRTB_ShowHousingActsPage=\"Yes\"")
+            .showCondition(and("suspensionOfRTB_ShowHousingActsPage=\"Yes\"", NOT_PRIVATE_LANDLORD))
             .label("suspensionOfRightToBuyHousingActOptions-info", """
                 ---
                   <ul tabindex="0">

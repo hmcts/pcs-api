@@ -19,5 +19,6 @@ public class FeatureFlags {
     private VerticalYesNo caseManagementR2Enabled;
     private VerticalYesNo hearingAndNotificationTabsEnabled;
     private VerticalYesNo manageHearingR2Enabled;
+    private VerticalYesNo lrPrivateLandlordMakeAClaimEnabled;
 
 }

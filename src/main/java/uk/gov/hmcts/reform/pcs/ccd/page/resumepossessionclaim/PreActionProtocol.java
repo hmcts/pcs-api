@@ -16,6 +16,7 @@ import java.util.List;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase.PRE_ACTION_PROTOCOL_INCOMPLETE_EXPLANATION_LABEL;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.WALES;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.ENGLAND;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
 
 
 @AllArgsConstructor
@@ -29,6 +30,7 @@ public class PreActionProtocol implements CcdPageConfiguration {
         pageBuilder
                 .page("preActionProtocol", this::midEvent)
                 .pageLabel("Pre-action protocol")
+                .showCondition(NOT_PRIVATE_LANDLORD)
                 .label("preActionProtocol-info-england",
                         """
                   ---

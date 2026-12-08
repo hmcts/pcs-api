@@ -13,9 +13,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.COMMUNITY_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PRIVATE_LANDLORD;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PROVIDER_OF_SOCIAL_HOUSING;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
 import static uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry.ENGLAND;
@@ -26,6 +29,7 @@ import static uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry.WAL
 public class SelectClaimantType implements CcdPageConfiguration {
 
     private final DraftCaseDataService draftCaseDataService;
+    private final FeatureToggleService featureToggleService;
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -37,6 +41,9 @@ public class SelectClaimantType implements CcdPageConfiguration {
                         A claimant is the person or organisation who is making the possession claim.
                         """)
             .readonly(PCSCase::getLegislativeCountry, NEVER_SHOW, true)
+            .readonly(PCSCase::getClaimantTypePrivateLandlord, NEVER_SHOW, true)
+            // The event lists featureFlags once, on the first page that adds it; this page is never skipped.
+            .readonly(PCSCase::getFeatureFlags, NEVER_SHOW, true)
             .mandatory(PCSCase::getClaimantType)
             .label("selectClaimantType-saveAndReturn", CommonPageContent.SAVE_AND_RETURN);
     }
@@ -58,24 +65,30 @@ public class SelectClaimantType implements CcdPageConfiguration {
 
         LegislativeCountry legislativeCountry = caseData.getLegislativeCountry();
 
-        caseData
-            .setShowClaimantTypeNotEligibleEngland(YesOrNo.from(isEligibleInEngland(legislativeCountry, claimantType)));
+        boolean privateLandlordAllowed = claimantType == PRIVATE_LANDLORD
+            && featureToggleService.isEnabled(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM);
 
-        caseData
-            .setShowClaimantTypeNotEligibleWales(YesOrNo.from(isEligibleInWales(legislativeCountry, claimantType)));
+        caseData.setShowClaimantTypeNotEligibleEngland(
+            YesOrNo.from(isNotEligibleInEngland(legislativeCountry, claimantType, privateLandlordAllowed)));
 
+        caseData.setShowClaimantTypeNotEligibleWales(
+            YesOrNo.from(isNotEligibleInWales(legislativeCountry, claimantType, privateLandlordAllowed)));
+
+        caseData.setClaimantTypePrivateLandlord(YesOrNo.from(privateLandlordAllowed));
 
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .data(caseData)
             .build();
     }
 
-    private boolean isEligibleInEngland(LegislativeCountry legislativeCountry, ClaimantType claimantType) {
-        return legislativeCountry == ENGLAND && claimantType != PROVIDER_OF_SOCIAL_HOUSING;
+    private boolean isNotEligibleInEngland(LegislativeCountry legislativeCountry, ClaimantType claimantType,
+                                           boolean privateLandlordAllowed) {
+        return legislativeCountry == ENGLAND && claimantType != PROVIDER_OF_SOCIAL_HOUSING && !privateLandlordAllowed;
     }
 
-    private Boolean isEligibleInWales(LegislativeCountry legislativeCountry, ClaimantType claimantType) {
-        return legislativeCountry == WALES && claimantType != COMMUNITY_LANDLORD;
+    private boolean isNotEligibleInWales(LegislativeCountry legislativeCountry, ClaimantType claimantType,
+                                         boolean privateLandlordAllowed) {
+        return legislativeCountry == WALES && claimantType != COMMUNITY_LANDLORD && !privateLandlordAllowed;
     }
 
 }

@@ -29,6 +29,8 @@ public class FeatureFlagView {
                                     .hearingAndNotificationTabsEnabled(
                                         chosenUsersOrRelease2(FeatureFlag.HEARING_AND_NOTIFICATION_TABS))
                                     .manageHearingR2Enabled(chosenUsersOrRelease2(FeatureFlag.MANAGE_HEARING_R2))
+                                    .lrPrivateLandlordMakeAClaimEnabled(
+                                        getFlag(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM))
                                     .build());
     }
 

@@ -12,7 +12,11 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.exception.UnsubmittedDataException;
+
+import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
@@ -61,6 +65,8 @@ public class ResumeClaim implements CcdPageConfiguration {
         log.debug("Resuming claim - keep existing answers = " + caseData.getResumeClaimKeepAnswers());
 
         if (caseData.getResumeClaimKeepAnswers() == YesOrNo.YES) {
+            List<DynamicStringListElement> claimantTypeOptions = claimantTypeOptions(caseData);
+
             draftCaseDataService.getUnsubmittedCaseData(caseReference, resumePossessionClaim)
                 .ifPresentOrElse(
                     unsubmittedCaseData -> modelMapper.map(unsubmittedCaseData, caseData),
@@ -68,11 +74,24 @@ public class ResumeClaim implements CcdPageConfiguration {
                         throw new UnsubmittedDataException("No unsubmitted case data found for case " + caseReference);
                     }
                 );
+
+            // The draft keeps the options offered when it was saved; offer the ones the start callback chose now.
+            if (claimantTypeOptions != null && caseData.getClaimantType() != null) {
+                caseData.getClaimantType().setListItems(claimantTypeOptions);
+            }
         }
 
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .data(caseData)
             .build();
+    }
+
+    private static List<DynamicStringListElement> claimantTypeOptions(PCSCase caseData) {
+        DynamicStringList claimantType = caseData.getClaimantType();
+        if (claimantType == null || claimantType.getListItems() == null) {
+            return null;
+        }
+        return List.copyOf(claimantType.getListItems());
     }
 
 }

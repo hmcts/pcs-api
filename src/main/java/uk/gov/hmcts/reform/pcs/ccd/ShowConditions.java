@@ -14,6 +14,7 @@ public class ShowConditions {
     public static final String NEVER_SHOW = "[STATE]=\"NEVER_SHOW\"";
     public static final String ENGLAND = "legislativeCountry=\"England\"";
     public static final String WALES = "legislativeCountry=\"Wales\"";
+    public static final String NOT_PRIVATE_LANDLORD = "claimantTypePrivateLandlord!=\"Yes\"";
 
     public static String stateEquals(State state) {
         return "[STATE]=\"%s\"".formatted(state.name());
@@ -75,6 +76,7 @@ public class ShowConditions {
             case CASE_MANAGEMENT_R2 -> "caseManagementR2Enabled";
             case HEARING_AND_NOTIFICATION_TABS -> "hearingAndNotificationTabsEnabled";
             case MANAGE_HEARING_R2 -> "manageHearingR2Enabled";
+            case LR_PRIVATE_LANDLORD_MAKE_A_CLAIM -> "lrPrivateLandlordMakeAClaimEnabled";
             default -> throw new IllegalArgumentException("Flag %s does not have a CCD field yet"
                                                               .formatted(featureFlag.name()));
         };

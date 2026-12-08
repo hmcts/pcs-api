@@ -150,7 +150,7 @@ test.describe('[Eligibility Check - Create Case] @nightly @MAC', async () => {
     await performAction('provideMoreDetailsOfClaim');
     await performAction('selectClaimantName', claimantInformation.yesRadioOption);
     await performValidation('mainHeader', claimantType.mainHeader);
-    await performAction('selectClaimantType', claimantType.privateLandlordRadioOption);
+    await performAction('selectClaimantType', claimantType.mortgageLenderRadioOption);
     await performValidation('text', {"text": userIneligible.thisServiceIsCurrentlyOnlyAvailableParagraph, "elementType": "paragraph"})
     await performValidation('text', {"text": userIneligible.formN5Wales, "elementType": "paragraph"})
     await performValidation('text', {"text": userIneligible.propertyPossessionsFullListLink, "elementType": "paragraph"})
