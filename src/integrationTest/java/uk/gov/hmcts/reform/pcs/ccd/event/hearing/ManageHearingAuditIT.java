@@ -16,6 +16,7 @@ import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
+import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.time.LocalDateTime;
 
@@ -37,7 +38,7 @@ class ManageHearingAuditIT extends AbstractPostgresContainerIT {
             .featureFlags(events.start(reference, "manageHearing").as(staff).startExpectingSuccess()
                 .caseData().getFeatureFlags())
             .caseNameHmctsInternal("Test case name")
-            .propertyAddress(AddressUK.builder().addressLine1("Test address line 1").build())
+            .propertyAddress(cases.claim(LegislativeCountry.ENGLAND).getPropertyAddress())
             .showManageHearingPage(VerticalYesNo.YES)
             .manageHearingOption(ManageHearingOption.ADD)
             .hearing(Hearing.builder().type(HearingType.POSSESSION).noticeWording(HearingNoticeWording.TPL)
