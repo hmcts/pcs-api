@@ -8,12 +8,13 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.COMMUNITY_LANDLORD;
@@ -27,6 +28,7 @@ import static uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry.WAL
 public class SelectClaimantType implements CcdPageConfiguration {
 
     private final DraftCaseDataService draftCaseDataService;
+    private final FeatureToggleService featureToggleService;
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -39,8 +41,6 @@ public class SelectClaimantType implements CcdPageConfiguration {
                         """)
             .readonly(PCSCase::getLegislativeCountry, NEVER_SHOW, true)
             .readonly(PCSCase::getClaimantTypePrivateLandlord, NEVER_SHOW, true)
-            // The event lists featureFlags once, on the first page that adds it; this page is never skipped.
-            .readonly(PCSCase::getFeatureFlags, NEVER_SHOW, true)
             .mandatory(PCSCase::getClaimantType)
             .label("selectClaimantType-saveAndReturn", CommonPageContent.SAVE_AND_RETURN);
     }
@@ -63,7 +63,7 @@ public class SelectClaimantType implements CcdPageConfiguration {
         LegislativeCountry legislativeCountry = caseData.getLegislativeCountry();
 
         boolean privateLandlordAllowed = ClaimantType.isPrivateLandlord(claimantType)
-            && FeatureFlags.isLrPrivateLandlordMakeAClaimEnabled(caseData);
+            && featureToggleService.isEnabled(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM);
 
         caseData.setShowClaimantTypeNotEligibleEngland(
             YesOrNo.from(isNotEligibleInEngland(legislativeCountry, claimantType, privateLandlordAllowed)));

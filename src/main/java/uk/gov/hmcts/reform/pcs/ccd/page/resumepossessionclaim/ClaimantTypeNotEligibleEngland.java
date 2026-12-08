@@ -21,7 +21,6 @@ public class ClaimantTypeNotEligibleEngland implements CcdPageConfiguration {
             .pageLabel("You cannot use this online service")
             .showCondition("showClaimantTypeNotEligibleEngland=\"Yes\"")
             .readonly(PCSCase::getShowClaimantTypeNotEligibleEngland, NEVER_SHOW)
-            .readonly(PCSCase::getFeatureFlags, NEVER_SHOW, true)
             .label("claimantTypeNotEligibleEngland-info",
                    content("This service is currently only available for registered providers of social housing."),
                    featureFlagsDisabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM))
