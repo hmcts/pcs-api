@@ -50,7 +50,7 @@ public class UploadRequiredDocumentsWales implements CcdPageConfiguration {
                 """)
             .complex(PCSCase::getRequiredDocumentsWales)
             .mandatory(WalesDocuments::getHasEnergyPerformanceCertificate)
-            .optional(
+            .mandatory(
                 WalesDocuments::getEnergyPerformance,
                 "walesDocs_HasEnergyPerformanceCertificate=\"YES\""
             )
@@ -59,7 +59,7 @@ public class UploadRequiredDocumentsWales implements CcdPageConfiguration {
                 "walesDocs_HasEnergyPerformanceCertificate=\"NO\""
             )
             .mandatory(WalesDocuments::getHasGasSafetyReport)
-            .optional(
+            .mandatory(
                 WalesDocuments::getGasSafetyReport,
                 "walesDocs_HasGasSafetyReport=\"YES\""
             )
@@ -68,7 +68,7 @@ public class UploadRequiredDocumentsWales implements CcdPageConfiguration {
                 "walesDocs_HasGasSafetyReport=\"NO\""
             )
             .mandatory(WalesDocuments::getHasElectricalInstallationConditionReport)
-            .optional(
+            .mandatory(
                 WalesDocuments::getElectricalInstallation,
                 "walesDocs_HasElectricalInstallationConditionReport=\"YES\""
             )
