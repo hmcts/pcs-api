@@ -44,6 +44,8 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.reference.dto.OrganisationDetailsResponse;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -105,6 +107,8 @@ class ResumePossessionClaimTest extends BaseEventTest {
     private NotificationService notificationService;
     @Mock
     private FeatureFlagView featureFlagView;
+    @Mock
+    private FeatureToggleService featureToggleService;
 
     @BeforeEach
     void setUp() {
@@ -118,7 +122,8 @@ class ResumePossessionClaimTest extends BaseEventTest {
             pcsCaseService, partyService, securityContextService,
             savingPageBuilderFactory,
             organisationService, schedulerClient, draftCaseDataService, addressFormatter, feeService,
-            moneyFormatter, resumePossessionClaimConfigurer, notificationService, featureFlagView
+            moneyFormatter, resumePossessionClaimConfigurer, notificationService, featureFlagView,
+            featureToggleService
         );
 
         setEventUnderTest(underTest);
@@ -293,8 +298,12 @@ class ResumePossessionClaimTest extends BaseEventTest {
         @ParameterizedTest
         @MethodSource("claimantTypeScenarios")
         void shouldSetClaimantTypeList(LegislativeCountry legislativeCountry,
+                                       boolean privateLandlordFlagEnabled,
                                        List<ClaimantType> expectedClaimantTypes) {
             // Given
+            when(featureToggleService.isEnabled(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM))
+                .thenReturn(privateLandlordFlagEnabled);
+
             PCSCase caseData = PCSCase.builder()
                 .propertyAddress(mock(AddressUK.class))
                 .legislativeCountry(legislativeCountry)
@@ -318,7 +327,7 @@ class ResumePossessionClaimTest extends BaseEventTest {
         private static Stream<Arguments> claimantTypeScenarios() {
             return Stream.of(
                 arguments(
-                    ENGLAND, List.of(
+                    ENGLAND, true, List.of(
                         ClaimantType.PRIVATE_LANDLORD,
                         ClaimantType.PROVIDER_OF_SOCIAL_HOUSING,
                         ClaimantType.MORTGAGE_LENDER,
@@ -326,14 +335,29 @@ class ResumePossessionClaimTest extends BaseEventTest {
                     )
                 ),
                 arguments(
-                    WALES, List.of(
+                    ENGLAND, false, List.of(
+                        ClaimantType.PROVIDER_OF_SOCIAL_HOUSING,
+                        ClaimantType.MORTGAGE_LENDER,
+                        ClaimantType.OTHER
+                    )
+                ),
+                arguments(
+                    WALES, true, List.of(
                         ClaimantType.PRIVATE_LANDLORD,
                         ClaimantType.COMMUNITY_LANDLORD,
                         ClaimantType.MORTGAGE_LENDER,
                         ClaimantType.OTHER
                     )
                 ),
-                arguments(SCOTLAND, List.of())
+                arguments(
+                    WALES, false, List.of(
+                        ClaimantType.COMMUNITY_LANDLORD,
+                        ClaimantType.MORTGAGE_LENDER,
+                        ClaimantType.OTHER
+                    )
+                ),
+                arguments(SCOTLAND, true, List.of()),
+                arguments(SCOTLAND, false, List.of())
             );
         }
 

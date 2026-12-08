@@ -26,6 +26,8 @@ public class FeatureFlagView {
                                     .makeOrderEnabled(getFlag(FeatureFlag.MAKE_ORDER))
                                     .enforcementEnabled(getFlag(FeatureFlag.ENFORCEMENT))
                                     .caseManagementR2Enabled(getFlag(FeatureFlag.CASE_MANAGEMENT_R2))
+                                    .lrPrivateLandlordMakeAClaimEnabled(
+                                        getFlag(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM))
                                     .build());
     }
 

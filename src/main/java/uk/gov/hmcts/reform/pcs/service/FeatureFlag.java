@@ -26,7 +26,10 @@ public enum FeatureFlag {
     HMC_INTEGRATION("hmc-integration-enabled", false),
     CASE_MANAGEMENT_R2("case-management-r-2-enabled", false),
     BAILIFF_MANAGEMENT_ENABLED("bailiff-management-enabled", false),
-    PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false);
+    PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false),
+    // Lets chosen legal representatives make a claim for a private landlord in Manage Case. The citizen journey is
+    // gated separately by PRIVATE_LANDLORD_MAKE_A_CLAIM.
+    LR_PRIVATE_LANDLORD_MAKE_A_CLAIM("lr-private-landlord-make-a-claim-enabled", false, true);
 
     private final String key;
     private final boolean defaultValue;

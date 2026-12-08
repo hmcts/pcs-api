@@ -334,6 +334,12 @@ public class PCSCase {
     @CCD(searchable = false)
     private YesOrNo showClaimantTypeNotEligibleWales;
 
+    /**
+     * Set from the claimant type so that page show conditions can hide the social and community landlord pages.
+     */
+    @CCD(searchable = false)
+    private YesOrNo claimantTypePrivateLandlord;
+
     @CCD(
         label = "Is your claim a trespass claim?"
     )

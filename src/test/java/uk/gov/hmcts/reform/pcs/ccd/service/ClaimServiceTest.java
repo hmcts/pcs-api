@@ -133,6 +133,29 @@ class ClaimServiceTest {
     }
 
     @Test
+    void shouldLeaveOutSocialLandlordAnswersForAPrivateLandlord() {
+        // Given
+        when(pcsCase.getClaimantType()).thenReturn(claimantTypeSelection(ClaimantType.PRIVATE_LANDLORD));
+
+        // When
+        ClaimEntity createdClaimEntity = claimService.createMainClaimEntity(pcsCase);
+
+        // Then
+        assertThat(createdClaimEntity.getClaimantType()).isEqualTo(ClaimantType.PRIVATE_LANDLORD);
+        assertThat(createdClaimEntity.getPreActionProtocolFollowed()).isNull();
+        assertThat(createdClaimEntity.getPreActionProtocolIncompleteExplanation()).isNull();
+        assertThat(createdClaimEntity.getPossessionAlternativesEntity()).isNull();
+        verify(pcsCase, never()).getPreActionProtocolCompleted();
+        verify(possessionAlternativesService, never()).createPossessionAlternativesEntity(any());
+    }
+
+    private static DynamicStringList claimantTypeSelection(ClaimantType claimantType) {
+        return DynamicStringList.builder()
+            .value(DynamicStringListElement.builder().code(claimantType.name()).build())
+            .build();
+    }
+
+    @Test
     void shouldReturnSavedClaimEntity() {
         // Given
         ClaimEntity savedClaimEntity = mock(ClaimEntity.class);

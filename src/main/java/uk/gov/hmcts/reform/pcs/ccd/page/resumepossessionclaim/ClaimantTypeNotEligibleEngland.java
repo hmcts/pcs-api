@@ -8,6 +8,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagsDisabled;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagsEnabled;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM;
 
 public class ClaimantTypeNotEligibleEngland implements CcdPageConfiguration {
 
@@ -18,10 +21,21 @@ public class ClaimantTypeNotEligibleEngland implements CcdPageConfiguration {
             .pageLabel("You cannot use this online service")
             .showCondition("showClaimantTypeNotEligibleEngland=\"Yes\"")
             .readonly(PCSCase::getShowClaimantTypeNotEligibleEngland, NEVER_SHOW)
-            .label("claimantTypeNotEligibleEngland-info", """
+            .readonly(PCSCase::getFeatureFlags, NEVER_SHOW, true)
+            .label("claimantTypeNotEligibleEngland-info",
+                   content("This service is currently only available for registered providers of social housing."),
+                   featureFlagsDisabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM))
+            .label("claimantTypeNotEligibleEngland-infoPrivateLandlord",
+                   content("This service is currently only available for registered providers of social housing "
+                               + "and private landlords."),
+                   featureFlagsEnabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM));
+    }
+
+    private static String content(String whoCanUseTheService) {
+        return """
                 ---
                 <p class="govuk-body">
-                This service is currently only available for registered providers of social housing.
+                %s
 
                 <h3 class="govuk-heading-s govuk-!-font-size-19">What to do next</h3>
 
@@ -51,7 +65,7 @@ public class ClaimantTypeNotEligibleEngland implements CcdPageConfiguration {
                     </span>
                   </strong>
                 </div>
-                """);
+                """.formatted(whoCanUseTheService);
     }
 
     private AboutToStartOrSubmitResponse<PCSCase, State> midEvent(CaseDetails<PCSCase, State> details,
