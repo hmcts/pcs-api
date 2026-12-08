@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.OptimisticLockingFailureException;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
@@ -39,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -138,6 +140,26 @@ class SubmitEventHandlerTest {
 
         assertThat(response.getConfirmationBody())
             .contains(confirmationPanelMarkup);
+    }
+
+    @Test
+    void shouldShowAValidationErrorWhenTheSelectedPartyHasChanged() {
+        // Given
+        UpdatePartyDetails details = UpdatePartyDetails.builder().build();
+        PCSCase caseData = PCSCase.builder()
+            .addPartyDetails(AddPartyDetails.builder().managePartyOptions(ManagePartyOptions.UPDATE).build())
+            .updatePartyDetails(details)
+            .build();
+        doThrow(new OptimisticLockingFailureException("Party changed"))
+            .when(updatePartyService).updateParty(details, TEST_CASE_REFERENCE);
+
+        // When
+        SubmitResponse<State> response = underTest.submit(new EventPayload<>(TEST_CASE_REFERENCE, caseData, null));
+
+        // Then
+        assertThat(response.getErrors()).containsExactly(UpdatePartyService.PARTY_UPDATED_ERROR);
+        assertThat(response.getConfirmationBody()).isNull();
+        verifyNoInteractions(confirmationPanelBuilder, addPartyService, removePartyService);
     }
 
     @ParameterizedTest

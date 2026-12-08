@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.event.caseworker.manageparty;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.callback.Submit;
@@ -22,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.caseworker.manageparty.RemovePartySer
 import uk.gov.hmcts.reform.pcs.ccd.service.caseworker.manageparty.UpdatePartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.ConfirmationPanelBuilder;
 
+import java.util.List;
 import java.util.UUID;
 
 @Component("managePartySubmitEventHandler")
@@ -42,7 +44,13 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
 
         if (partyDetails.getManagePartyOptions() == ManagePartyOptions.UPDATE) {
             UpdatePartyDetails updatePartyDetails = caseData.getUpdatePartyDetails();
-            updatePartyService.updateParty(updatePartyDetails, eventPayload.caseReference());
+            try {
+                updatePartyService.updateParty(updatePartyDetails, eventPayload.caseReference());
+            } catch (OptimisticLockingFailureException exception) {
+                return SubmitResponse.<State>builder()
+                    .errors(List.of(UpdatePartyService.PARTY_UPDATED_ERROR))
+                    .build();
+            }
 
             return SubmitResponse.<State>builder()
                 .confirmationBody(buildUpdateConfirmationMarkdown(caseData, eventPayload.caseReference()))

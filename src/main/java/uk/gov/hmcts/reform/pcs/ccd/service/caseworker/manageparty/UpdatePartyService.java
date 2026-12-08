@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.caseworker.manageparty;
 
 import lombok.AllArgsConstructor;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
@@ -20,6 +21,9 @@ import static org.apache.commons.lang3.StringUtils.isNotBlank;
 @AllArgsConstructor
 public class UpdatePartyService {
 
+    public static final String PARTY_UPDATED_ERROR =
+        "This party has been updated by someone else. Start Manage parties again to see the latest details.";
+
     private final PartyService partyService;
     private final PartyRepository partyRepository;
     private final AddressMapper addressMapper;
@@ -28,6 +32,10 @@ public class UpdatePartyService {
     public void updateParty(UpdatePartyDetails updatePartyDetails, long caseReference) {
         UUID partyId = updatePartyDetails.getPartyToUpdate().getValueCode();
         PartyEntity partyEntity = partyService.getPartyEntityById(partyId, caseReference);
+        if (updatePartyDetails.getPartyVersion() == null
+            || !updatePartyDetails.getPartyVersion().equals(partyEntity.getVersion())) {
+            throw new OptimisticLockingFailureException(PARTY_UPDATED_ERROR);
+        }
 
         AddressUK address = updatePartyDetails.getAddress();
         partyEntity.setAddressKnown(VerticalYesNo.from(address != null));
@@ -42,6 +50,6 @@ public class UpdatePartyService {
             partyEntity.setDateOfBirth(updatePartyDetails.getDateOfBirth().orElse(null));
         }
 
-        partyRepository.save(partyEntity);
+        partyRepository.saveAndFlush(partyEntity);
     }
 }
