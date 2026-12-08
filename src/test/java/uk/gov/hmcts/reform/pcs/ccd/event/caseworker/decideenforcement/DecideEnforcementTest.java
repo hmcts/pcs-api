@@ -16,7 +16,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnforcementDecision;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RejectionReason;
-import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationDecisionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
@@ -25,14 +26,14 @@ import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
 import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.decideenforcement.AcceptOrRejectPage;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
-import uk.gov.hmcts.reform.pcs.ccd.service.ClaimService;
+import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
-import uk.gov.hmcts.reform.pcs.exception.ClaimNotFoundException;
+import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
+import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.WarrantNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.WritNotFoundException;
 
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -47,9 +48,11 @@ class DecideEnforcementTest extends BaseEventTest {
     private static final long CASE_REFERENCE = 1234L;
 
     @Mock
-    private ClaimService claimService;
-    @Mock
     private AddressFormatter addressFormatter;
+    @Mock
+    private PcsCaseService pcsCaseService;
+    @Mock
+    private EnforcementOrderMediator enforcementOrderMediator;
     @Mock
     private WarrantRepository warrantRepository;
     @Mock
@@ -57,13 +60,14 @@ class DecideEnforcementTest extends BaseEventTest {
     @Mock
     private AcceptOrRejectPage acceptOrRejectPage;
     @Mock
-    private ClaimEntity claimEntity;
+    private PcsCaseEntity pcsCaseEntity;
 
     @BeforeEach
     void setUp() {
         DecideEnforcement underTest = new DecideEnforcement(
-            claimService,
             addressFormatter,
+            pcsCaseService,
+            enforcementOrderMediator,
             warrantRepository,
             writRepository,
             acceptOrRejectPage
@@ -76,11 +80,16 @@ class DecideEnforcementTest extends BaseEventTest {
     @DisplayName("Start Handler")
     class StartHandlerTests {
 
+        @BeforeEach
+        void setUp() {
+            when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+        }
+
         @Test
-        void shouldPropagateExceptionWhenLoadingClaim() {
+        void shouldPropagateExceptionWhenLoadingCase() {
             // Given
-            ClaimNotFoundException claimNotFoundException = new ClaimNotFoundException(CASE_REFERENCE);
-            when(claimService.loadClaim(CASE_REFERENCE)).thenThrow(claimNotFoundException);
+            CaseNotFoundException caseNotFoundException = new CaseNotFoundException(CASE_REFERENCE);
+            when(pcsCaseService.loadCase(CASE_REFERENCE)).thenThrow(caseNotFoundException);
 
             PCSCase caseData = PCSCase.builder().build();
 
@@ -88,14 +97,13 @@ class DecideEnforcementTest extends BaseEventTest {
             Throwable throwable = catchThrowable(() -> callStartHandler(caseData));
 
             // Then
-            assertThat(throwable).isSameAs(claimNotFoundException);
+            assertThat(throwable).isSameAs(caseNotFoundException);
         }
 
         @Test
         void shouldThrowExceptionWhenNoEnforcementOrder() {
             // Given
-            when(claimService.loadClaim(CASE_REFERENCE)).thenReturn(claimEntity);
-            when(claimEntity.getEnforcementOrders()).thenReturn(Set.of());
+            when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)).thenReturn(Optional.empty());
 
             PCSCase caseData = PCSCase.builder().build();
 
@@ -104,40 +112,19 @@ class DecideEnforcementTest extends BaseEventTest {
 
             // Then
             assertThat(throwable)
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessage("No enforcement order found for case %s", CASE_REFERENCE);
-        }
-
-        @Test
-        void shouldThrowExceptionWhenMultipleEnforcementOrders() {
-            // Given
-            when(claimService.loadClaim(CASE_REFERENCE)).thenReturn(claimEntity);
-            EnforcementOrderEntity order1 = EnforcementOrderEntity.builder().build();
-            EnforcementOrderEntity order2 = EnforcementOrderEntity.builder().build();
-            when(claimEntity.getEnforcementOrders()).thenReturn(Set.of(order1, order2));
-
-            PCSCase caseData = PCSCase.builder().build();
-
-            // When
-            Throwable throwable = catchThrowable(() -> callStartHandler(caseData));
-
-            // Then
-            assertThat(throwable)
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessage("Multiple active enforcement orders found for case %s", CASE_REFERENCE);
+                .isInstanceOf(EnforcementApplicationNotFoundException.class)
+                .hasMessage("No enforcement application found for case %s", CASE_REFERENCE);
         }
 
         @Test
         void shouldThrowExceptionWhenNoWarrantOrWritForEnforcementOrder() {
             // Given
-            when(claimService.loadClaim(CASE_REFERENCE)).thenReturn(claimEntity);
-
             UUID enforcementOrderId = UUID.randomUUID();
             EnforcementOrderEntity enforcementOrder = EnforcementOrderEntity.builder()
                 .id(enforcementOrderId)
                 .build();
 
-            when(claimEntity.getEnforcementOrders()).thenReturn(Set.of(enforcementOrder));
+            when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)).thenReturn(Optional.of(enforcementOrder));
 
             PCSCase caseData = PCSCase.builder().build();
 
@@ -153,8 +140,6 @@ class DecideEnforcementTest extends BaseEventTest {
         @Test
         void shouldSetWarrantIdOnDecision() {
             // Given
-            when(claimService.loadClaim(CASE_REFERENCE)).thenReturn(claimEntity);
-
             int warrantEntityId = 1001;
             WarrantEntity warrantEntity = WarrantEntity.builder()
                 .id(warrantEntityId)
@@ -164,7 +149,7 @@ class DecideEnforcementTest extends BaseEventTest {
                 .warrantDetails(warrantEntity)
                 .build();
 
-            when(claimEntity.getEnforcementOrders()).thenReturn(Set.of(enforcementOrder));
+            when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)).thenReturn(Optional.of(enforcementOrder));
 
             PCSCase caseData = PCSCase.builder()
                 .enforcementDecision(EnforcementDecision.builder().build())
@@ -181,8 +166,6 @@ class DecideEnforcementTest extends BaseEventTest {
         @Test
         void shouldSetWritIdOnDecision() {
             // Given
-            when(claimService.loadClaim(CASE_REFERENCE)).thenReturn(claimEntity);
-
             int writEntityId = 1002;
             WritEntity writEntity = WritEntity.builder()
                 .id(writEntityId)
@@ -192,7 +175,7 @@ class DecideEnforcementTest extends BaseEventTest {
                 .writDetails(writEntity)
                 .build();
 
-            when(claimEntity.getEnforcementOrders()).thenReturn(Set.of(enforcementOrder));
+            when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)).thenReturn(Optional.of(enforcementOrder));
 
             PCSCase caseData = PCSCase.builder()
                 .enforcementDecision(EnforcementDecision.builder().build())
