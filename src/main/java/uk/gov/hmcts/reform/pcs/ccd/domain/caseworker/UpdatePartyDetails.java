@@ -55,7 +55,6 @@ public class UpdatePartyDetails {
     @JsonSerialize(using = EmptyStringLocalDateSerializer.class)
     private Optional<LocalDate> dateOfBirth;
 
-    /** The version shown when the party was selected, retained while the user edits its details. */
     @JsonProperty("updateParty_PartyVersion")
     @CCD(label = "Party version", searchable = false)
     private Integer partyVersion;
