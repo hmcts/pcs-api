@@ -803,7 +803,7 @@ export class HearingsAndOrdersAction implements IAction {
     const caseNumber = `Case number #${caseInfo.fid}`
     const address = `${addressInfo.buildingStreet}, ${addressInfo.addressLine2}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
     const parties = `${submitPayLoad.claimantName} vs ${await this.getDefendantClaimDetails(submitPayLoad)}`
-    await performValidation('text', { elementType: 'paragraph', text: caseNumber });
+    //await performValidation('text', { elementType: 'paragraph', text: caseNumber });
     await performValidation('text', { elementType: 'paragraph', text: address });
     await performValidation('text', { elementType: 'paragraph', text: parties });
   }

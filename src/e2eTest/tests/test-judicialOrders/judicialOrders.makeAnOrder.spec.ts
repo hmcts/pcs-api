@@ -10,23 +10,19 @@ import {
 import { makeAnOrder } from "@data/page-data-figma/page-data-judicialOrders-figma";
 import { midEventLRRespondPossessionClaimApiData } from '@data/api-data/respondPossessionClaimMidEventLR.api.data';
 import { initializeHOExecutor, performAction } from '@utils/controller-hearingsAndOrders';
-import { resolveLdFlagged, whenLdFlag, MAKE_AN_ORDER } from '@utils/actions/custom-actions/launchDarkly.action';
+import { MAKE_AN_ORDER } from '@utils/actions/custom-actions/launchDarkly.action';
 
 
 test.use({ storageState: undefined })
 let submitPayload: Record<string, any>;
 let genAppPayload: (id: string, name: string) => any;
-let featureFlag = false;
+
 test.beforeEach(async ({ page, context }) => {
   await context.clearCookies();
   initializeExecutor(page);
   initializeHOExecutor(page);
-  featureFlag = await resolveLdFlagged(
-    whenLdFlag(MAKE_AN_ORDER, {
-      on: true,
-      off: false,
-    })
-  ) as unknown as boolean;
+  
+  await performAction('skipTestIfFlagOff', MAKE_AN_ORDER)
   await test.step(`Given the user creates a case and completes the payment via API,`, async () => {
     submitPayload = submitCaseApiData.submitCasePayloadCaseFileView();
     await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
@@ -157,7 +153,7 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
     });
 
 
-  test('Judicial Orders - Verify the Judge user creates multiple numbered lists sequentially',
+  test('Judicial Orders - Judge creates an order to List the application for hearing',
     {
       tag: ['@HO, @regression'],
       annotation: [
@@ -174,21 +170,6 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
       });
 
       await test.step(`When the user provides input in make an order `, async () => {
-        // await performAction('makeAnOrderDetailsProvided', {
-        //   submitPayload: submitPayload,
-        //   claimantRadioOption: makeAnOrder.radioOptions[0],
-        //   defendantRadioOption: makeAnOrder.radioOptions[1],
-        //   label: makeAnOrder.recitalParagraphHiddenTextLabel,
-        //   recitalInput: recitalTextInput,
-        //   question: makeAnOrder.possessionLabel,
-        //   option: makeAnOrder.forthwithRadioOption,
-        //   question1: makeAnOrder.groundsLabel,
-        //   option1: makeAnOrder.mandatoryRadioOption,
-        //   question2: makeAnOrder.additionOrderLabel,
-        //   option2: makeAnOrder.transferToHighCourtCheckBox,
-        //   question3: makeAnOrder.costHeader,
-        //   option3: makeAnOrder.costRadioOption[4],
-        // });
         await performAction('makeAnOrderRecitalSection', {
           submitPayload: submitPayload,
           recitalCheckBox: makeAnOrder.recitalCheckBox,
@@ -228,9 +209,63 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
         await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload })
 
       });
-      // await test.step(`And the user verify order preview section displays the expected numbered list in sequence`, async () => {
-      //   await performAction('verifyPreviewSectionNumberedList');
-      // });
+    });
+  
+    test('Judicial Orders - Judge creates an order to Adjourn the application hearing',
+    {
+      tag: ['@HO, @regression'],
+      annotation: [
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
+        { type: 'ac', description: 'AC1 and AC2' },
+      ],
+    },
+    async () => {
+      await performAction('fetchCurrentUserAPI', { email: user.judicialJudgeUser.email });
+      const recitalTextInput = CaseManagementCommonUtils.generateRandomString(makeAnOrder.recitalParagraphHiddenTextInput);
+      await test.step(`Given the user selects the "Make an Order" event from the event dropdown`, async () => {
+        await performAction('selectAnEvent', { eventType: caseSummary.makeAnOrder });
+        await performValidation('mainHeader', makeAnOrder.mainHeader);
+      });
+
+      await test.step(`When the user provides input in make an order `, async () => {
+        await performAction('makeAnOrderRecitalSection', {
+          submitPayload: submitPayload,
+          recitalCheckBox: makeAnOrder.recitalCheckBox,
+          textLabel: makeAnOrder.recitalParagraphHiddenTextLabel,
+          recitalInput: recitalTextInput,
+        });
+
+        for (const [index] of defendantUserDetails.entries()) {
+          await performAction('makeAnOrderApplicationsSection', {
+            question: `${makeAnOrder.appDecisionHiddenQuestion} GA${index + 1}?`,
+            option: makeAnOrder.decisionHiddenOptions[1],
+            appType: `GA${index + 1}: Adjourn the hearing`,
+            index: index
+          });
+        };
+
+        await performAction('makeAnOrderClaimSection', {
+          question: makeAnOrder.makeAnOrderOnTheClaimQuestion,
+          option: makeAnOrder.claimOrderRadioOption,
+          decision: 'Adjournment',
+          adjournQuestion: makeAnOrder.whatIsAdjourned,
+          adjournOption: makeAnOrder.adjournedOption
+        });
+
+        await performAction('makeAnOrderCostsSection', {
+          question: makeAnOrder.neitherPartyQuestion,
+          option: makeAnOrder.neitherPartyCostsRadioOption[Math.floor(Math.random() * makeAnOrder.neitherPartyCostsRadioOption.length)],
+        });
+
+        await performAction('makeAnOrderNoticeSection', {
+          question: makeAnOrder.noticeQuestion,
+          option: makeAnOrder.noticeRadioOptions[Math.floor(Math.random() * makeAnOrder.noticeRadioOptions.length)],
+        });
+
+        await performAction('validateOrderPreview', { judicialUser: user.judicialJudgeUser });
+        await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload })
+
+      });
     });
 
 });

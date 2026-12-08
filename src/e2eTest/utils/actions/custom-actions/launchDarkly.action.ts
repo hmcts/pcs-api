@@ -4,6 +4,7 @@ import { Page, test } from '@playwright/test';
 import { IAction, actionData, actionRecord } from '../../interfaces';
 
 export const BAILIFF_MANAGEMENT_ENABLED = 'bailiff-management-enabled';
+export const RECORD_WARRANT_RETURN_ENABLED = 'record-warrant-return-enabled';
 
 export const MAKE_AN_ORDER = 'make-order-enabled'
 
@@ -82,7 +83,11 @@ export function resolveLdEnvironment(): string | undefined {
   }
   try {   
     const hostname = new URL(manageURL).hostname   
-    const envMatch = /^xui-(pcs-api-pr-\d+)\.preview\.platform\.hmcts\.net$/.exec(hostname);
+    const previewMatch = /^xui-(pcs-api-pr-\d+)\.preview\.platform\.hmcts\.net$/.exec(hostname);
+    if (previewMatch) {
+      return previewMatch[1];
+    }
+    const envMatch = /^manage-case\.([a-z0-9-]+)\.platform\.hmcts\.net$/.exec(hostname);
     return envMatch ? envMatch[1] : hostname;
   } catch {
     return undefined;
@@ -90,11 +95,30 @@ export function resolveLdEnvironment(): string | undefined {
 }
 
 export class LaunchDarklyAction implements IAction {
-  async execute(page: Page, action: string, fieldName?: actionData | actionRecord): Promise<void> {
-    const flagKey = fieldName as string;
-    const flagValue = await this.getFlagValue(flagKey);
-    test.skip(flagValue !== true, `Flag "${flagKey}" is OFF / could not be evaluated`);
+  async execute( page: Page, action: string, data?: actionData ): Promise<void> {
+    const actionsMap = new Map<string, () => Promise<void>>([
+      
+        ['skipTestIfFlagOff', () => this.skipTestIfFlagOff(data as string)],
+      
+    ]);
+
+    const actionToPerform = actionsMap.get(action);
+
+    if (!actionToPerform) {
+      throw new Error(`No action found for '${action}'`);
+    }
+
+    await actionToPerform();
   }
+
+  private async skipTestIfFlagOff(flagKey: string): Promise<void> {
+  const flagValue = await this.getFlagValue(flagKey);
+  test.skip(
+    flagValue !== true,
+    `Skipping test(s): Feature flag "${flagKey}" is not enabled in the current environment`
+  );
+}
+
 
   /** Returns undefined when the real value cannot be determined. */
   async getFlagValue(flagKey: string): Promise<boolean | undefined> {
@@ -128,4 +152,5 @@ export class LaunchDarklyAction implements IAction {
       return undefined;
     }
   }
+  
 }

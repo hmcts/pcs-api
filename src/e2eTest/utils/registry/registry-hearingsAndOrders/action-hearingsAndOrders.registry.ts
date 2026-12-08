@@ -1,6 +1,7 @@
 import { LoginAction, NavigateToUrlAction, CreateCaseAPIAction, CreateCaseAction } from "@utils/actions/custom-actions";
 import { ErrorValidationAction } from "@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementErrorValidation.action";
 import { ErrorValidationHOAction, HearingsAndOrdersAction } from "@utils/actions/custom-actions/custom-actions-hearingsAndOrder";
+import { LaunchDarklyAction } from "@utils/actions/custom-actions/launchDarkly.action";
 import { LinkSolicitorAPIAction } from "@utils/actions/custom-actions/linkSolicitorAPI.action";
 import { CheckAction, ClickButtonAction, ClickRadioButtonAction, ClickTabAction, InputDateAction, InputTextAction, SelectAction, UploadFileAction } from "@utils/actions/element-actions";
 import { ClickLinkAction } from "@utils/actions/element-actions/clickLink.action";
@@ -91,6 +92,7 @@ export class ActionHORegistry {
     ['makeAnOrderNoticeSection', new HearingsAndOrdersAction()],
     ['validateOrderPreview', new HearingsAndOrdersAction()],
     ['confirmMakeJudicialOrder', new HearingsAndOrdersAction()],
+    ['skipTestIfFlagOff', new LaunchDarklyAction()],
     ['errorValidationAddJudicialNotes', new ErrorValidationHOAction()],
       ]);
 
