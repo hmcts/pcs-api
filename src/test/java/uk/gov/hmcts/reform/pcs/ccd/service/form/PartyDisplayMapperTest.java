@@ -44,5 +44,12 @@ class PartyDisplayMapperTest {
             );
     }
 
-}
+    @Test
+    void shouldPreferOrganisationNameOverPersonName() {
+        assertThat(PartyDisplayMapper.displayName("Acme", "Jo", "Smith")).isEqualTo("Acme");
+        assertThat(PartyDisplayMapper.displayName(" ", "Jo", "Smith")).isEqualTo("Jo Smith");
+        assertThat(PartyDisplayMapper.displayName(null, null, "Smith")).isEqualTo("Smith");
+        assertThat(PartyDisplayMapper.displayName(null, null, null)).isEmpty();
+    }
 
+}

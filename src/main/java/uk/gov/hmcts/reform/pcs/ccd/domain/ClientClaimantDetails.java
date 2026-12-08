@@ -7,10 +7,9 @@ import lombok.NoArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.FieldType;
+import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 
 import java.util.Optional;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * The claimant a legal representative names when making the claim for a client, rather than for their own
@@ -75,9 +74,7 @@ public class ClientClaimantDetails {
         if (clientClaimantType == ClientClaimantType.ORGANISATION) {
             return organisationName;
         }
-        return Stream.of(firstName, lastName)
-            .filter(part -> part != null && !part.isBlank())
-            .collect(Collectors.joining(" "));
+        return PartyDisplayMapper.joinName(firstName, lastName);
     }
 
 }

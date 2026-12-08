@@ -703,6 +703,26 @@ class ServiceHearingValuesMapperTest {
     }
 
     @Test
+    void shouldSendAnIndividualClientClaimantAsAnIndividualWithTheirName() {
+        PartyEntity claimant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .claimCreator(true)
+            .organisationId("ORG1234")
+            .firstName("Jo")
+            .lastName("Smith")
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(claimant))).build());
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement().satisfies(party -> {
+            assertThat(party.getPartyType()).isEqualTo("IND");
+            assertThat(party.getIndividualDetails().getFirstName()).isEqualTo("Jo");
+            assertThat(party.getIndividualDetails().getLastName()).isEqualTo("Smith");
+            assertThat(party.getOrganisationDetails()).isNull();
+        });
+    }
+
+    @Test
     void shouldSetPartyRoleFromEntityRoleCode() {
         PartyEntity defendant = PartyEntity.builder().id(UUID.randomUUID()).entityRoleCodeKey("DEFENDANT-ROLE").build();
         givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());

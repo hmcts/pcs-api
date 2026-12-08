@@ -28,9 +28,14 @@ public final class PartyDisplayMapper {
     }
 
     public static String displayName(Party party) {
-        return isPopulated(party.getOrgName())
-            ? party.getOrgName()
-            : joinName(party.getFirstName(), party.getLastName());
+        return displayName(party.getOrgName(), party.getFirstName(), party.getLastName());
+    }
+
+    /**
+     * The organisation name when there is one, otherwise the first and last names joined.
+     */
+    public static String displayName(String orgName, String firstName, String lastName) {
+        return isPopulated(orgName) ? orgName : joinName(firstName, lastName);
     }
 
     public static List<Party> toDomainParties(List<PartyEntity> parties) {

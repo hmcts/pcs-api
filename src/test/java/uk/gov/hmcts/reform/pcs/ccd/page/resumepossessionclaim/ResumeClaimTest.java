@@ -26,8 +26,6 @@ import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.config.MapperConfig;
 import uk.gov.hmcts.reform.pcs.exception.UnsubmittedDataException;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.List;
 import java.util.Optional;
@@ -51,14 +49,12 @@ class ResumeClaimTest extends BasePageTest {
     private DraftCaseDataService draftCaseDataService;
     @Mock
     private ModelMapper modelMapper;
-    @Mock(strictness = LENIENT)
-    private FeatureToggleService featureToggleService;
 
     private final EventId eventId = EventId.resumePossessionClaim;
 
     @BeforeEach
     void setUp() {
-        setPageUnderTest(new ResumeClaim(draftCaseDataService, modelMapper, featureToggleService));
+        setPageUnderTest(new ResumeClaim(draftCaseDataService, modelMapper));
     }
 
     @ParameterizedTest
@@ -190,11 +186,10 @@ class ResumeClaimTest extends BasePageTest {
 
     @ParameterizedTest
     @MethodSource("claimMadeForFlagScenarios")
-    void shouldKeepWhoTheClaimIsForOnlyWhenTheFlagIsOn(boolean flagEnabled, ClaimMadeFor expectedClaimMadeFor,
+    void shouldKeepWhoTheClaimIsForOnlyWhenTheFlagIsOn(FeatureFlags flags, ClaimMadeFor expectedClaimMadeFor,
                                                         boolean expectClientDetails) {
         // Given
         setPageUnderTest(resumeClaimWithRealMapper());
-        when(featureToggleService.isEnabled(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(flagEnabled);
         PCSCase draft = PCSCase.builder()
             .claimMadeFor(ClaimMadeFor.A_CLIENT)
             .clientClaimantDetails(ClientClaimantDetails.builder()
@@ -206,7 +201,7 @@ class ResumeClaimTest extends BasePageTest {
         when(draftCaseDataService.getUnsubmittedCaseData(TEST_CASE_REFERENCE, eventId))
             .thenReturn(Optional.of(draft));
 
-        PCSCase caseData = PCSCase.builder().resumeClaimKeepAnswers(YesOrNo.YES).build();
+        PCSCase caseData = PCSCase.builder().resumeClaimKeepAnswers(YesOrNo.YES).featureFlags(flags).build();
 
         // When
         PCSCase resumed = callMidEventHandler(caseData).getData();
@@ -216,15 +211,21 @@ class ResumeClaimTest extends BasePageTest {
         assertThat(resumed.getClientClaimantDetails() != null).isEqualTo(expectClientDetails);
     }
 
+    private static FeatureFlags flags(VerticalYesNo lrPrivateLandlord) {
+        return FeatureFlags.builder().lrPrivateLandlordMakeAClaimEnabled(lrPrivateLandlord).build();
+    }
+
     private static Stream<Arguments> claimMadeForFlagScenarios() {
         return Stream.of(
-            arguments(true, ClaimMadeFor.A_CLIENT, true),
-            arguments(false, null, false)
+            arguments(flags(VerticalYesNo.YES), ClaimMadeFor.A_CLIENT, true),
+            arguments(flags(VerticalYesNo.NO), null, false),
+            arguments(FeatureFlags.builder().build(), null, false),
+            arguments(null, null, false)
         );
     }
 
     private ResumeClaim resumeClaimWithRealMapper() {
-        return new ResumeClaim(draftCaseDataService, new MapperConfig().modelMapper(), featureToggleService);
+        return new ResumeClaim(draftCaseDataService, new MapperConfig().modelMapper());
     }
 
     @Test

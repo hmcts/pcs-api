@@ -30,7 +30,13 @@ public class CoveringLetterPayloadBuilder {
             ? null
             : String.join(", ", courtLines.subList(1, courtLines.size()));
         String recipientAddressLine2 = secondAddressLine(address);
-        boolean isOrganisation = StringUtils.isNotBlank(recipient.getOrgName());
+        // A client claimant's letters go to the firm's service address and the firm's name is not stored on the
+        // case, so the letter uses the organisation layout with the claimant's display name.
+        boolean clientClaimant = recipient.getRegisteredAddress() != null;
+        boolean isOrganisation = StringUtils.isNotBlank(recipient.getOrgName()) || clientClaimant;
+        String organisationName = StringUtils.isNotBlank(recipient.getOrgName())
+            ? recipient.getOrgName().trim()
+            : StringUtils.trimToNull(recipientName);
         String personalName = isOrganisation ? null : StringUtils.trimToNull(recipientName);
 
         return CoveringLetterPayload.builder()
@@ -44,7 +50,7 @@ public class CoveringLetterPayloadBuilder {
             .courtPostcode(StringUtils.trimToNull(court.postcode()))
             .recipientName(recipientName)
             .recipientPersonalName(personalName)
-            .recipientOrganisationName(isOrganisation ? recipient.getOrgName().trim() : null)
+            .recipientOrganisationName(isOrganisation ? organisationName : null)
             .recipientAddressLine1(address.getAddressLine1())
             .recipientAddressLine2(recipientAddressLine2)
             .recipientPostTown(StringUtils.trimToNull(address.getPostTown()))
@@ -55,6 +61,7 @@ public class CoveringLetterPayloadBuilder {
 
     private boolean namedPerson(PartyEntity recipient) {
         return StringUtils.isBlank(recipient.getOrgName())
+            && recipient.getRegisteredAddress() == null
             && recipient.getNameKnown() != VerticalYesNo.NO
             && StringUtils.isNotBlank(joinName(recipient.getFirstName(), recipient.getLastName()));
     }

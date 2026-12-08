@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.hearings.service;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -238,7 +239,9 @@ public class ServiceHearingValuesMapper {
 
     private static String partyType(PartyEntity party) {
         // party.type is not set on model and is null in the database
-        return party.isClaimCreator() && party.getOrganisationId() != null
+        boolean individualClient = StringUtils.isBlank(party.getOrgName())
+            && (StringUtils.isNotBlank(party.getFirstName()) || StringUtils.isNotBlank(party.getLastName()));
+        return party.isClaimCreator() && party.getOrganisationId() != null && !individualClient
             ? PARTY_TYPE_ORGANISATION
             : PARTY_TYPE_INDIVIDUAL;
     }

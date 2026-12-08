@@ -23,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.util.PostcodeValidator;
 import uk.gov.hmcts.reform.pcs.exception.PartyNotFoundException;
@@ -35,8 +36,6 @@ import java.util.UUID;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static java.util.Objects.requireNonNull;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
@@ -94,15 +93,9 @@ public class PartyService {
         if (partyEntity.getNameKnown() == VerticalYesNo.NO) {
             return PERSON_UNKNOWN_NAME;
         }
-        if (StringUtils.isNotBlank(partyEntity.getOrgName())) {
-            return partyEntity.getOrgName();
-        } else {
-            String partyName = Stream.of(partyEntity.getFirstName(), partyEntity.getLastName())
-                .filter(StringUtils::isNotBlank)
-                .collect(Collectors.joining(" "));
-
-            return !partyName.isBlank() ? partyName : PERSON_UNKNOWN_NAME;
-        }
+        String partyName = PartyDisplayMapper.displayName(
+            partyEntity.getOrgName(), partyEntity.getFirstName(), partyEntity.getLastName());
+        return partyName.isBlank() ? PERSON_UNKNOWN_NAME : partyName;
     }
 
     public boolean isActive(PartyEntity partyEntity) {
@@ -272,6 +265,9 @@ public class PartyService {
     }
 
     private static void setClaimantOrgName(ClaimantInformation claimantInformation, PartyEntity claimantParty) {
+        claimantParty.setFirstName(null);
+        claimantParty.setLastName(null);
+        claimantParty.setRegisteredAddress(null);
         if (claimantInformation.getOrgNameFound() == YesOrNo.NO) {
             claimantParty.setNameOverridden(YesOrNo.YES);
             claimantParty.setOrgName(claimantInformation.getFallbackClaimantName());

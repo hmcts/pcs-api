@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.coverletter;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.document.model.coverletter.CoveringLetterPayload;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
@@ -52,6 +53,36 @@ class CoveringLetterPayloadBuilderTest {
         assertThat(payload.getRecipientPersonalName()).isNull();
         assertThat(payload.getCourtAddressLine2()).isNull();
         assertThat(payload.getRecipientAddressLine2()).isNull();
+    }
+
+    @Test
+    void shouldAddressClientClaimantUsingOrganisationLayoutAndDisplayName() {
+        PartyEntity recipient = PartyEntity.builder()
+            .firstName("Jo").lastName("Smith").nameKnown(VerticalYesNo.YES)
+            .registeredAddress(new AddressEntity()).build();
+        AddressUK address = AddressUK.builder().addressLine1("1 Firm Street").postCode("LS1 1AA").build();
+
+        CoveringLetterPayload payload = underTest.build(
+            recipient, "Jo Smith", address, "1234-5678-9012-3456", "Jo Smith vs Jane Doe",
+            court("Leeds County Court", "HAGLEY ROAD", "B16 8PE"), LocalDate.of(2026, 10, 15));
+
+        assertThat(payload.getSignOff()).isEqualTo(YOURS_FAITHFULLY);
+        assertThat(payload.getRecipientOrganisationName()).isEqualTo("Jo Smith");
+        assertThat(payload.getRecipientPersonalName()).isNull();
+    }
+
+    @Test
+    void shouldKeepOrganisationNameForClientOrganisationClaimant() {
+        PartyEntity recipient = PartyEntity.builder()
+            .orgName("Acme Lettings Ltd").registeredAddress(new AddressEntity()).build();
+        AddressUK address = AddressUK.builder().addressLine1("1 Firm Street").postCode("LS1 1AA").build();
+
+        CoveringLetterPayload payload = underTest.build(
+            recipient, "Acme Lettings Ltd", address, "1234-5678-9012-3456", "Acme Lettings Ltd vs Jane Doe",
+            court("Leeds County Court", "HAGLEY ROAD", "B16 8PE"), LocalDate.of(2026, 10, 15));
+
+        assertThat(payload.getRecipientOrganisationName()).isEqualTo("Acme Lettings Ltd");
+        assertThat(payload.getRecipientPersonalName()).isNull();
     }
 
     private CourtVenue court(String courtName, String courtAddress, String postcode) {

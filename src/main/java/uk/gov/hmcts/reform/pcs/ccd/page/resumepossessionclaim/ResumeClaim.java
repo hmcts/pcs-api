@@ -16,8 +16,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.exception.UnsubmittedDataException;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.List;
 
@@ -31,7 +29,6 @@ public class ResumeClaim implements CcdPageConfiguration {
 
     private final DraftCaseDataService draftCaseDataService;
     private final ModelMapper modelMapper;
-    private final FeatureToggleService featureToggleService;
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -83,7 +80,7 @@ public class ResumeClaim implements CcdPageConfiguration {
 
             // Pages follow the flags read when this event started, not those saved with the draft.
             caseData.setFeatureFlags(currentFeatureFlags);
-            if (!featureToggleService.isEnabled(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM)) {
+            if (!FeatureFlags.isLrPrivateLandlordMakeAClaimEnabled(caseData)) {
                 caseData.setClaimMadeFor(null);
                 caseData.setClientClaimantDetails(null);
             }

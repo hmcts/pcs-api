@@ -879,6 +879,36 @@ class PartyServiceTest {
         }
 
         @Test
+        void shouldClearClientDataWhenAPartyFirstFilledForAClientIsMadeForMyOrganisation() {
+            // Given
+            PartyEntity stub = new PartyEntity();
+            stub.setClaimCreator(true);
+            stub.setFirstName("Jo");
+            stub.setLastName("Smith");
+            stub.setRegisteredAddress(mock(AddressEntity.class));
+            when(pcsCaseEntity.getParties()).thenReturn(Set.of(stub));
+            when(pcsCase.getClaimMadeFor()).thenReturn(ClaimMadeFor.MY_ORGANISATION);
+            when(pcsCase.getClaimantInformation()).thenReturn(ClaimantInformation.builder()
+                                                                  .orgNameFound(YesOrNo.YES)
+                                                                  .claimantName("Firm name")
+                                                                  .isClaimantNameCorrect(VerticalYesNo.YES)
+                                                                  .build());
+            when(pcsCase.getClaimantContactPreferences()).thenReturn(ClaimantContactPreferences.builder()
+                                                                         .claimantContactEmail("firm@test.com")
+                                                                         .claimantProvidePhoneNumber(VerticalYesNo.NO)
+                                                                         .build());
+
+            // When
+            underTest.createAllParties(pcsCase, pcsCaseEntity, claimEntity);
+
+            // Then
+            assertThat(stub.getOrgName()).isEqualTo("Firm name");
+            assertThat(stub.getFirstName()).isNull();
+            assertThat(stub.getLastName()).isNull();
+            assertThat(stub.getRegisteredAddress()).isNull();
+        }
+
+        @Test
         void shouldUseOrganisationAddressWhenNoOverriddenContactAddress() {
             // Given
             AddressUK organisationAddress = mock(AddressUK.class);
