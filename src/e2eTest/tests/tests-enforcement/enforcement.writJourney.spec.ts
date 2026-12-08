@@ -21,9 +21,8 @@ import {
   defendantInBreathingSpace,
   enforcementApplication,
   languageUsed, missedPayments,
-  nameAndAddressForEviction, statementOfTruth, statementOfTruthWrit,
+  nameAndAddressForEviction, statementOfTruth, caseSummary,
 } from '@data/index.selector.enforcement';
-import { caseSummary } from '@data/page-data-figma/page-data-enforcement-figma';
 import { confirm } from '@data/page-data-figma/page-data-enforcement-figma/confirm.page.data';
 import {home} from "@data/page-data-cy";
 import { chooseAnApplication } from '@data/index.selector.genApps';
