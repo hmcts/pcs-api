@@ -19,7 +19,7 @@ import uk.gov.hmcts.reform.pcs.exception.HearingNotFoundException;
 import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MANAGE_HEARING_R2;
 
 @Component
 @AllArgsConstructor
@@ -40,7 +40,7 @@ public class ManageHearingPage implements CcdPageConfiguration, CcdPage {
             .mandatory(PCSCase::getManageHearingOption)
             .readonly(PCSCase::getFeatureFlags, NEVER_SHOW, true)
             .mandatory(PCSCase::getHearingSelection,
-                ShowConditions.and(ShowConditions.featureFlagsEnabled(CASE_MANAGEMENT_R2),
+                ShowConditions.and(ShowConditions.featureFlagsEnabled(MANAGE_HEARING_R2),
                     "(manageHearingOption=\"EDIT\" OR manageHearingOption=\"CANCEL\")"), true)
             .readonly(PCSCase::getHearingSummaryLocation, NEVER_SHOW, true)
             .readonly(PCSCase::getSelectedHearingId, NEVER_SHOW, true)
@@ -86,19 +86,19 @@ public class ManageHearingPage implements CcdPageConfiguration, CcdPage {
                 String previousId = caseData.getSelectedHearingId();
                 caseData.setSelectedHearingId(selected.getId().toString());
                 hearingService.initialiseEditableHearing(details.getId(), caseData, previousId);
-                if (caseData.caseManagementR2Enabled()
+                if (caseData.manageHearingR2Enabled()
                         && caseData.getManageHearingOption() == ManageHearingOption.CANCEL) {
                     caseData.getHearing().setCancellationReasonSelection(
                         hearingService.buildCancellationReasonSelection());
                 }
-                if (caseData.caseManagementR2Enabled()
+                if (caseData.manageHearingR2Enabled()
                         && caseData.getManageHearingOption() == ManageHearingOption.EDIT) {
                     caseData.getHearing().setAmendmentReasonSelection(hearingService
                         .buildAmendmentReasonSelection(caseData.getHearing().getAmendmentReasonSelection()));
                 }
                 caseData.getHearing().setHearingSummaryMarkdown(
                     hearingSummaryRenderer.renderMarkdown(selected, caseData.getHearingSummaryLocation(),
-                        caseData.caseManagementR2Enabled()));
+                        caseData.manageHearingR2Enabled()));
             } catch (HearingNotFoundException e) {
                 return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
                     .data(caseData).errors(List.of(e.getMessage())).build();
