@@ -7,8 +7,11 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.UnderlesseeMortgageeDetails;
@@ -21,9 +24,11 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.util.PostcodeValidator;
 import uk.gov.hmcts.reform.pcs.exception.PartyNotFoundException;
+import uk.gov.hmcts.reform.pcs.reference.dto.OrganisationDetailsResponse;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 
 import java.util.ArrayList;
@@ -33,8 +38,6 @@ import java.util.UUID;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static java.util.Objects.requireNonNull;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
@@ -54,6 +57,7 @@ public class PartyService {
 
     public void createAllParties(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity, ClaimEntity claimEntity) {
         var orgDetails = organisationService.getOrganisationDetailsForCurrentUser();
+        claimEntity.setLegalRepOrganisationName(legalRepOrganisationName(orgDetails, pcsCase));
         PartyEntity claimant = findClaimantStub(pcsCaseEntity).orElseGet(PartyEntity::new);
         populateClaimant(claimant, pcsCase, orgDetails.getOrganisationIdentifier(), orgDetails.getOrgProfileId());
         pcsCaseEntity.addParty(claimant);
@@ -92,15 +96,9 @@ public class PartyService {
         if (partyEntity.getNameKnown() == VerticalYesNo.NO) {
             return PERSON_UNKNOWN_NAME;
         }
-        if (StringUtils.isNotBlank(partyEntity.getOrgName())) {
-            return partyEntity.getOrgName();
-        } else {
-            String partyName = Stream.of(partyEntity.getFirstName(), partyEntity.getLastName())
-                .filter(StringUtils::isNotBlank)
-                .collect(Collectors.joining(" "));
-
-            return !partyName.isBlank() ? partyName : PERSON_UNKNOWN_NAME;
-        }
+        String partyName = PartyDisplayMapper.displayName(
+            partyEntity.getOrgName(), partyEntity.getFirstName(), partyEntity.getLastName());
+        return partyName.isBlank() ? PERSON_UNKNOWN_NAME : partyName;
     }
 
     public boolean isActive(PartyEntity partyEntity) {
@@ -194,6 +192,20 @@ public class PartyService {
         pcsCaseEntity.addParty(claimantParty);
     }
 
+    /**
+     * The firm's name, stored on the claim because later emails are not sent as a user of the firm. It is the name
+     * My HMCTS holds for the current user's organisation, or failing that the one the claim was started with.
+     */
+    private static String legalRepOrganisationName(OrganisationDetailsResponse orgDetails, PCSCase pcsCase) {
+        if (isNotBlank(orgDetails.getName())) {
+            return orgDetails.getName();
+        }
+        ClaimantInformation claimantInformation = pcsCase.getClaimantInformation();
+        return claimantInformation != null && isNotBlank(claimantInformation.getClaimantName())
+            ? claimantInformation.getClaimantName()
+            : null;
+    }
+
     private Optional<PartyEntity> findClaimantStub(PcsCaseEntity pcsCaseEntity) {
         return pcsCaseEntity.getParties().stream()
             .filter(PartyEntity::isClaimCreator)
@@ -203,10 +215,15 @@ public class PartyService {
     private void populateClaimant(PartyEntity claimantParty, PCSCase pcsCase,
                                   String organisationIdForCurrentUser, String orgProfileId) {
 
-        ClaimantInformation claimantInformation = pcsCase.getClaimantInformation();
-        requireNonNull(claimantInformation, "Claimant must be provided");
-
-        setClaimantOrgName(claimantInformation, claimantParty);
+        if (ClaimMadeFor.isForClient(pcsCase.getClaimMadeFor())) {
+            ClientClaimantDetails client = ClientClaimantDetails.forClient(pcsCase)
+                .orElseThrow(() -> new IllegalArgumentException("Client claimant details must be provided"));
+            setClientClaimant(client, claimantParty);
+        } else {
+            ClaimantInformation claimantInformation = pcsCase.getClaimantInformation();
+            requireNonNull(claimantInformation, "Claimant must be provided");
+            setClaimantOrgName(claimantInformation, claimantParty);
+        }
         claimantParty.setRemoved(false);
         setClaimantOrganisation(claimantParty, organisationIdForCurrentUser, orgProfileId);
 
@@ -252,7 +269,24 @@ public class PartyService {
         }
     }
 
+    private void setClientClaimant(ClientClaimantDetails client, PartyEntity claimantParty) {
+        if (client.getClientClaimantType() == ClientClaimantType.ORGANISATION) {
+            claimantParty.setOrgName(StringUtils.trimToNull(client.getOrganisationName()));
+            claimantParty.setFirstName(null);
+            claimantParty.setLastName(null);
+        } else {
+            claimantParty.setOrgName(null);
+            claimantParty.setFirstName(client.getFirstName());
+            claimantParty.setLastName(client.getLastName());
+        }
+        claimantParty.setNameOverridden(null);
+        claimantParty.setRegisteredAddress(mapAddress(client.getRegisteredAddress()));
+    }
+
     private static void setClaimantOrgName(ClaimantInformation claimantInformation, PartyEntity claimantParty) {
+        claimantParty.setFirstName(null);
+        claimantParty.setLastName(null);
+        claimantParty.setRegisteredAddress(null);
         if (claimantInformation.getOrgNameFound() == YesOrNo.NO) {
             claimantParty.setNameOverridden(YesOrNo.YES);
             claimantParty.setOrgName(claimantInformation.getFallbackClaimantName());

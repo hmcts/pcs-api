@@ -52,6 +52,27 @@ class ClaimantOrgNameListCreatorTest {
     }
 
     @Test
+    void shouldUseTheClientClaimantNameForAnIndividual() {
+        // given
+        PCSCase pcsCase = PCSCase.builder()
+            .allClaimants(List.of(
+                ListValue.<Party>builder()
+                    .id("1")
+                    .value(Party.builder().firstName("Jo").lastName("Smith").build())
+                    .build()
+            )).build();
+
+        // when
+        List<ListValue<String>> result = underTest.createClaimantOrgNameList(pcsCase);
+
+        // then
+        assertThat(result).singleElement().satisfies(item -> {
+            assertThat(item.getId()).isEqualTo("1");
+            assertThat(item.getValue()).isEqualTo("Jo Smith");
+        });
+    }
+
+    @Test
     void shouldReturnEmptyClaimantOrganisationListWhenNoClaimants() {
         // given
         PCSCase pcsCase = PCSCase.builder().allClaimants(List.of()).build();

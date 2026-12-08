@@ -12,6 +12,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
+import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.DefendantAccessValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.DefendantResponseService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
@@ -65,11 +66,15 @@ public class DefendantResponseView {
 
     private void enrichClaimantOrganisations(PcsCaseEntity caseEntity, PossessionClaimResponse response) {
         findPrimaryClaimant(caseEntity).ifPresent(claimant -> {
-            if (StringUtils.isNotBlank(claimant.getOrgName())) {
+            String name = caseEntity.isCitizenClaim()
+                ? claimant.getOrgName()
+                : PartyDisplayMapper.displayName(
+                    claimant.getOrgName(), claimant.getFirstName(), claimant.getLastName());
+            if (StringUtils.isNotBlank(name)) {
                 response.setClaimantOrganisations(List.of(
                     ListValue.<String>builder()
                         .id(claimant.getId() != null ? claimant.getId().toString() : null)
-                        .value(claimant.getOrgName())
+                        .value(name)
                         .build()
                 ));
             }

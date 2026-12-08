@@ -14,7 +14,7 @@ import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
 class ClaimantTypeNotEligiblePagesTest extends BasePageTest {
 
-    private static final String FLAG_OFF = "featureFlags.lrPrivateLandlordMakeAClaimEnabled=\"NO\"";
+    private static final String FLAG_OFF = "featureFlags.lrPrivateLandlordMakeAClaimEnabled!=\"YES\"";
     private static final String FLAG_ON = "featureFlags.lrPrivateLandlordMakeAClaimEnabled=\"YES\"";
 
     @ParameterizedTest

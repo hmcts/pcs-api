@@ -155,6 +155,17 @@ public class PCSCase {
     @JsonUnwrapped
     private ClaimantInformation claimantInformation;
 
+    @CCD(
+        label = "Select who you’re making this claim for",
+        typeOverride = FieldType.FixedRadioList,
+        typeParameterOverride = "ClaimMadeFor",
+        searchable = false
+    )
+    private ClaimMadeFor claimMadeFor;
+
+    @CCD(searchable = false)
+    private ClientClaimantDetails clientClaimantDetails;
+
     @CCD(access = {ClaimantAccess.class, DefendantAccess.class})
     private List<ListValue<Party>> allClaimants;
 

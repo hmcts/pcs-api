@@ -478,6 +478,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
 
         ClaimEntity claim = pcsCase.getClaims().getFirst();
         assertThat(claim.getClaimantType()).isEqualTo(ClaimantType.PRIVATE_LANDLORD);
+        assertThat(claim.getLegalRepOrganisationName()).isNull();
         assertThat(claim.getClaimGrounds()).extracting(ClaimGroundEntity::getCode)
             .containsExactlyInAnyOrder("GROUND_1A", "GROUND_8", "GROUND_10", "GROUND_14");
         assertThat(claim.getRentArrears().getTotalRentArrears()).isEqualByComparingTo("5000.00");

@@ -44,6 +44,7 @@ public class ClaimView {
 
     private void mapBasicClaimFields(PCSCase pcsCase, ClaimEntity claim) {
         pcsCase.setClaimAgainstTrespassers(claim.getAgainstTrespassers());
+        pcsCase.setClaimMadeFor(claim.getClaimMadeFor());
         pcsCase.setClaimDueToRentArrears(claim.getDueToRentArrears());
         pcsCase.setPreActionProtocolCompleted(claim.getPreActionProtocolFollowed());
         pcsCase.setPreActionProtocolIncompleteExplanation(claim.getPreActionProtocolIncompleteExplanation());

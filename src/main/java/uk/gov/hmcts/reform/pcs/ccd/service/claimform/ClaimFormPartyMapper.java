@@ -7,6 +7,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
+import uk.gov.hmcts.reform.pcs.ccd.util.PersonNames;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormAddress;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormAddressRow;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormDefendantRow;
@@ -149,7 +150,7 @@ class ClaimFormPartyMapper {
         if (isNo(party.getNameKnown())) {
             return "Persons unknown";
         }
-        String name = PartyDisplayMapper.joinName(party.getFirstName(), party.getLastName());
+        String name = PersonNames.joinName(party.getFirstName(), party.getLastName());
         return name.isEmpty() ? "Persons unknown" : name;
     }
 }

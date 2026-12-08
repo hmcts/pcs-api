@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.util.PersonNames;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.isPopulated;
@@ -31,7 +32,7 @@ public class RecipientAddressResolver {
         if (party.getNameKnown() == VerticalYesNo.NO) {
             return PERSONS_UNKNOWN;
         }
-        String name = PartyDisplayMapper.joinName(party.getFirstName(), party.getLastName());
+        String name = PersonNames.joinName(party.getFirstName(), party.getLastName());
         return name.isBlank() ? PERSONS_UNKNOWN : name;
     }
 

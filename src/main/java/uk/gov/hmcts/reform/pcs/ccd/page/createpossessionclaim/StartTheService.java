@@ -5,7 +5,7 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
-import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagsDisabled;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagNotEnabled;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagsEnabled;
 import static uk.gov.hmcts.reform.pcs.ccd.util.FeeApplier.UNABLE_TO_RETRIEVE;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM;
@@ -46,7 +46,7 @@ public class StartTheService implements CcdPageConfiguration {
                    + "using Possession Claim Online (PCOL) or by using a claim form with the relevant particulars "
                    + "of claim form.</p>"
                    + WELSH,
-               featureFlagsDisabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM)
+               featureFlagNotEnabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM)
             )
             .label("mainContentTopPrivateLandlord",
                HEADING

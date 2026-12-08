@@ -8,7 +8,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
-import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagsDisabled;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagNotEnabled;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagsEnabled;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM;
 
@@ -23,7 +23,7 @@ public class ClaimantTypeNotEligibleWales implements CcdPageConfiguration {
             .readonly(PCSCase::getShowClaimantTypeNotEligibleWales, NEVER_SHOW)
             .label("claimantTypeNotEligibleWales-info",
                    content("This service is currently only available for community landlords."),
-                   featureFlagsDisabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM))
+                   featureFlagNotEnabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM))
             .label("claimantTypeNotEligibleWales-infoPrivateLandlord",
                    content("This service is currently only available for community landlords and private landlords."),
                    featureFlagsEnabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM));

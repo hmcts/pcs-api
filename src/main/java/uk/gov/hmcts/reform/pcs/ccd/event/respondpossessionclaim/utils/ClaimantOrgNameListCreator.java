@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
+import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 
 import java.util.List;
 
@@ -23,8 +24,13 @@ public class ClaimantOrgNameListCreator {
         return allClaimants.stream()
             .map(claimant -> ListValue.<String>builder()
                 .id(claimant.getId())
-                .value(claimant.getValue().getOrgName())
+                .value(claimantName(claimant.getValue()))
                 .build())
             .toList();
+    }
+
+    private static String claimantName(Party claimant) {
+        String displayName = PartyDisplayMapper.displayName(claimant);
+        return displayName.isEmpty() ? claimant.getOrgName() : displayName;
     }
 }

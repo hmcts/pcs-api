@@ -109,6 +109,7 @@ public class ClaimService {
 
         return ClaimEntity.builder()
             .claimantType(ClaimantType.fromSelection(pcsCase.getClaimantType()))
+            .claimMadeFor(pcsCase.getClaimMadeFor())
             .againstTrespassers(pcsCase.getClaimAgainstTrespassers())
             .dueToRentArrears(pcsCase.getClaimDueToRentArrears())
             .preActionProtocolFollowed(pcsCase.getPreActionProtocolCompleted())

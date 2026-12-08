@@ -9,12 +9,15 @@ import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.exception.UnsubmittedDataException;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.List;
 
@@ -28,6 +31,7 @@ public class ResumeClaim implements CcdPageConfiguration {
 
     private final DraftCaseDataService draftCaseDataService;
     private final ModelMapper modelMapper;
+    private final FeatureToggleService featureToggleService;
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -65,7 +69,9 @@ public class ResumeClaim implements CcdPageConfiguration {
         log.debug("Resuming claim - keep existing answers = " + caseData.getResumeClaimKeepAnswers());
 
         if (caseData.getResumeClaimKeepAnswers() == YesOrNo.YES) {
-            List<DynamicStringListElement> claimantTypeOptions = claimantTypeOptions(caseData);
+            final List<DynamicStringListElement> claimantTypeOptions = claimantTypeOptions(caseData);
+            final FeatureFlags currentFeatureFlags = caseData.getFeatureFlags();
+            caseData.setFeatureFlags(null);
 
             draftCaseDataService.getUnsubmittedCaseData(caseReference, resumePossessionClaim)
                 .ifPresentOrElse(
@@ -74,6 +80,13 @@ public class ResumeClaim implements CcdPageConfiguration {
                         throw new UnsubmittedDataException("No unsubmitted case data found for case " + caseReference);
                     }
                 );
+
+            // Pages follow the flags read when this event started, not those saved with the draft.
+            caseData.setFeatureFlags(currentFeatureFlags);
+            if (!featureToggleService.isEnabled(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM)) {
+                caseData.setClaimMadeFor(null);
+                caseData.setClientClaimantDetails(null);
+            }
 
             // The draft keeps the options offered when it was saved; offer the ones the start callback chose now,
             // and drop a saved choice that is no longer offered so the user chooses again.

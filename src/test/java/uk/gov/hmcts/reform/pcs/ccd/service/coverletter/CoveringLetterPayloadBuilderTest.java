@@ -28,7 +28,7 @@ class CoveringLetterPayloadBuilderTest {
         CoveringLetterPayload payload = underTest.build(
             recipient, "Jane Doe", address, "1234-5678-9012-3456", "Sarah Freeman vs Jane Doe",
             court("Leeds County Court", "Y Lanfa, Trefechan, Aberystwyth", "LS1 3BG"),
-            LocalDate.of(2026, 10, 15));
+            LocalDate.of(2026, 10, 15), false, null);
 
         assertThat(payload.getSignOff()).isEqualTo(YOURS_SINCERELY);
         assertThat(payload.getLetterDate()).isEqualTo("15 October 2026");
@@ -45,13 +45,87 @@ class CoveringLetterPayloadBuilderTest {
 
         CoveringLetterPayload payload = underTest.build(
             recipient, "Acme Ltd", address, "1234-5678-9012-3456", "Acme Ltd vs Jane Doe",
-            court("Leeds County Court", "HAGLEY ROAD", "B16 8PE"), LocalDate.of(2026, 10, 15));
+            court("Leeds County Court", "HAGLEY ROAD", "B16 8PE"), LocalDate.of(2026, 10, 15), false, null);
 
         assertThat(payload.getSignOff()).isEqualTo(YOURS_FAITHFULLY);
         assertThat(payload.getRecipientOrganisationName()).isEqualTo("Acme Ltd");
         assertThat(payload.getRecipientPersonalName()).isNull();
         assertThat(payload.getCourtAddressLine2()).isNull();
         assertThat(payload.getRecipientAddressLine2()).isNull();
+    }
+
+    @Test
+    void shouldAddressClientClaimantUsingOrganisationLayoutAndDisplayName() {
+        PartyEntity recipient = PartyEntity.builder()
+            .firstName("Jo").lastName("Smith").nameKnown(VerticalYesNo.YES)
+            .build();
+        AddressUK address = AddressUK.builder().addressLine1("1 Firm Street").postCode("LS1 1AA").build();
+
+        CoveringLetterPayload payload = underTest.build(
+            recipient, "Jo Smith", address, "1234-5678-9012-3456", "Jo Smith vs Jane Doe",
+            court("Leeds County Court", "HAGLEY ROAD", "B16 8PE"), LocalDate.of(2026, 10, 15), true, null);
+
+        assertThat(payload.getSignOff()).isEqualTo(YOURS_FAITHFULLY);
+        assertThat(payload.getRecipientOrganisationName()).isEqualTo("Jo Smith");
+        assertThat(payload.getRecipientPersonalName()).isNull();
+    }
+
+    @Test
+    void shouldKeepOrganisationNameForClientOrganisationClaimant() {
+        PartyEntity recipient = PartyEntity.builder()
+            .orgName("Acme Lettings Ltd").build();
+        AddressUK address = AddressUK.builder().addressLine1("1 Firm Street").postCode("LS1 1AA").build();
+
+        CoveringLetterPayload payload = underTest.build(
+            recipient, "Acme Lettings Ltd", address, "1234-5678-9012-3456", "Acme Lettings Ltd vs Jane Doe",
+            court("Leeds County Court", "HAGLEY ROAD", "B16 8PE"), LocalDate.of(2026, 10, 15), true, null);
+
+        assertThat(payload.getRecipientOrganisationName()).isEqualTo("Acme Lettings Ltd");
+        assertThat(payload.getRecipientPersonalName()).isNull();
+    }
+
+    @Test
+    void shouldFallBackToThePartysNameWhenAClientClaimantHasNoRecipientName() {
+        PartyEntity recipient = PartyEntity.builder().firstName("Jo").lastName("Smith").build();
+        AddressUK address = AddressUK.builder().addressLine1("1 Firm Street").postCode("LS1 1AA").build();
+
+        CoveringLetterPayload payload = underTest.build(
+            recipient, " ", address, "1234-5678-9012-3456", "Jo Smith vs Jane Doe",
+            court("Leeds County Court", "HAGLEY ROAD", "B16 8PE"), LocalDate.of(2026, 10, 15), true, null);
+
+        assertThat(payload.getRecipientOrganisationName()).isEqualTo("Jo Smith");
+    }
+
+    @Test
+    void shouldAddressClientClaimantLetterToTheFirmWhenItsNameIsStored() {
+        PartyEntity recipient = PartyEntity.builder()
+            .firstName("Jo").lastName("Smith").nameKnown(VerticalYesNo.YES)
+            .build();
+        AddressUK address = AddressUK.builder().addressLine1("1 Firm Street").postCode("LS1 1AA").build();
+
+        CoveringLetterPayload payload = underTest.build(
+            recipient, "Jo Smith", address, "1234-5678-9012-3456", "Jo Smith vs Jane Doe",
+            court("Leeds County Court", "HAGLEY ROAD", "B16 8PE"), LocalDate.of(2026, 10, 15), true,
+            " Smith & Co Solicitors ");
+
+        assertThat(payload.getSignOff()).isEqualTo(YOURS_FAITHFULLY);
+        assertThat(payload.getRecipientOrganisationName()).isEqualTo("Smith & Co Solicitors");
+        assertThat(payload.getRecipientPersonalName()).isNull();
+    }
+
+    @Test
+    void shouldIgnoreTheFirmNameForARecipientThatIsNotAClientClaimant() {
+        PartyEntity recipient = PartyEntity.builder()
+            .firstName("Jane").lastName("Doe").nameKnown(VerticalYesNo.YES).build();
+        AddressUK address = AddressUK.builder().addressLine1("1 High Street").postCode("LS1 1AA").build();
+
+        CoveringLetterPayload payload = underTest.build(
+            recipient, "Jane Doe", address, "1234-5678-9012-3456", "Jo Smith vs Jane Doe",
+            court("Leeds County Court", "HAGLEY ROAD", "B16 8PE"), LocalDate.of(2026, 10, 15), false,
+            "Smith & Co Solicitors");
+
+        assertThat(payload.getRecipientOrganisationName()).isNull();
+        assertThat(payload.getRecipientPersonalName()).isEqualTo("Jane Doe");
     }
 
     private CourtVenue court(String courtName, String courtAddress, String postcode) {

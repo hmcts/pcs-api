@@ -15,6 +15,7 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.UploadedDocumentChecklistType;
@@ -59,6 +60,16 @@ class ClaimViewTest {
     void setUp() {
         pcsCase = PCSCase.builder().build();
         underTest = new ClaimView(uploadTimestampProvider, addressFormatter);
+    }
+
+    @Test
+    void shouldMapWhoTheClaimWasMadeFor() {
+        when(pcsCaseEntity.getClaims()).thenReturn(List.of(claimEntity));
+        when(claimEntity.getClaimMadeFor()).thenReturn(ClaimMadeFor.A_CLIENT);
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        assertThat(pcsCase.getClaimMadeFor()).isEqualTo(ClaimMadeFor.A_CLIENT);
     }
 
     @Test
