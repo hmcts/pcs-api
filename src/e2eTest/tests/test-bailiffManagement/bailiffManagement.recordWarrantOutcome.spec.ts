@@ -8,7 +8,7 @@ import { dismissCookieBanner } from '@config/cookie-banner';
 import { initializeCMExecutor, performAction } from '@utils/controller-caseManagement';
 import { recordWarrantReturn } from '@data/page-data-figma/page-data-caseManagement-figma';
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
-import { BAILIFF_MANAGEMENT_ENABLED } from '@utils/actions/custom-actions/launchDarkly.action';
+import { RECORD_WARRANT_RETURN_ENABLED } from '@utils/actions/custom-actions/launchDarkly.action';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 
@@ -18,7 +18,7 @@ test.beforeEach(async ({ page, context }) => {
   await context.clearCookies();
   initializeExecutor(page);
   initializeCMExecutor(page);
-  await performAction('skipTestIfFlagOff', BAILIFF_MANAGEMENT_ENABLED)
+  await performAction('skipTestIfFlagOff', RECORD_WARRANT_RETURN_ENABLED)
   await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
   await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayloadCaseFileView() });
   await performAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
@@ -61,7 +61,7 @@ test.afterEach(async () => {
 test.describe('Bailiff management - Bailiff records warrant outcome @nightly', async () => {
   test('Bailiff management - Bailiff records successful eviction warrant outcome',
     {
-      tag: ['@CM', '@regression'],
+      tag: ['@BM', '@regression'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7347` },
       ],
@@ -103,7 +103,7 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
 
   test('Bailiff management - Bailiff records unsuccessful eviction warrant outcome',
     {
-      tag: ['@CM', '@regression'],
+      tag: ['@BM', '@regression'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7347` },
       ],
@@ -137,7 +137,7 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
 
   test('Bailiff management - Bailiff records interim warrant return',
     {
-      tag: ['@CM', '@regression'],
+      tag: ['@BM', '@regression'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7347` },
       ],
