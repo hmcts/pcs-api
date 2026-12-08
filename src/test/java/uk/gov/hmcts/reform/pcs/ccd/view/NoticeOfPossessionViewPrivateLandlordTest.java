@@ -53,6 +53,12 @@ class NoticeOfPossessionViewPrivateLandlordTest {
         assertThat(details.getPersonName()).isEqualTo("J Smith");
         assertThat(details.getPrivateLandlordAbleToUploadDocument()).isEqualTo(VerticalYesNo.NO);
         assertThat(details.getUnableToUploadReason()).isEqualTo("Lost it");
+        assertThat(details.getServiceMethod()).isNull();
+        assertThat(details.getAbleToUploadDocument()).isNull();
+        assertThat(details.getHandedOverDateTime()).isNull();
+        assertThat(details.getEmailSentDateTime()).isNull();
+        assertThat(details.getOtherElectronicDateTime()).isNull();
+        assertThat(details.getOtherDateTime()).isNull();
     }
 
     @Test

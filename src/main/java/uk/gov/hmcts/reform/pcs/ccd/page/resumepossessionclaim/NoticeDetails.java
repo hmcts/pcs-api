@@ -24,6 +24,7 @@ import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.fieldContains;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.fieldEquals;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.or;
@@ -76,7 +77,7 @@ public class NoticeDetails implements CcdPageConfiguration {
             .optional(NoticeServedDetails::getPersonName, methodChosen(NoticeServiceMethod.PERSONALLY_HANDED))
             .optional(
                 NoticeServedDetails::getHandedOverDateTime,
-                NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.PERSONALLY_HANDED + "\""
+                singleChosen(NoticeServiceMethod.PERSONALLY_HANDED)
             )
             .optional(
                 NoticeServedDetails::getHandedOverDate,
@@ -90,7 +91,7 @@ public class NoticeDetails implements CcdPageConfiguration {
             .optional(NoticeServedDetails::getEmailAddress, methodChosen(NoticeServiceMethod.EMAIL))
             .optional(
                 NoticeServedDetails::getEmailSentDateTime,
-                NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.EMAIL + "\""
+                singleChosen(NoticeServiceMethod.EMAIL)
             )
             .optional(NoticeServedDetails::getEmailSentDate, methodTicked(NoticeServiceMethod.EMAIL))
 
@@ -104,7 +105,7 @@ public class NoticeDetails implements CcdPageConfiguration {
             )
             .optional(
                 NoticeServedDetails::getOtherElectronicDateTime,
-                NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.OTHER_ELECTRONIC + "\""
+                singleChosen(NoticeServiceMethod.OTHER_ELECTRONIC)
             )
             .optional(
                 NoticeServedDetails::getOtherElectronicDate,
@@ -118,7 +119,7 @@ public class NoticeDetails implements CcdPageConfiguration {
             .optional(NoticeServedDetails::getOtherExplanation, methodChosen(NoticeServiceMethod.OTHER))
             .optional(
                 NoticeServedDetails::getOtherDateTime,
-                NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.OTHER + "\""
+                singleChosen(NoticeServiceMethod.OTHER)
             )
             .optional(NoticeServedDetails::getOtherDate, methodTicked(NoticeServiceMethod.OTHER))
 
@@ -127,20 +128,28 @@ public class NoticeDetails implements CcdPageConfiguration {
             .mandatory(NoticeServedDetails::getAbleToUploadDocument, NOT_PRIVATE_LANDLORD)
             .mandatory(NoticeServedDetails::getPrivateLandlordAbleToUploadDocument, PRIVATE_LANDLORD)
             .optional(NoticeServedDetails::getDocuments,
-                    or("notice_AbleToUploadDocument=\"Yes\"",
-                       fieldEquals(PRIVATE_LANDLORD_UPLOAD_FIELD, VerticalYesNo.YES)))
+                    or(group(and(NOT_PRIVATE_LANDLORD, "notice_AbleToUploadDocument=\"Yes\"")),
+                       group(and(PRIVATE_LANDLORD, fieldEquals(PRIVATE_LANDLORD_UPLOAD_FIELD, VerticalYesNo.YES)))))
             .mandatory(NoticeServedDetails::getUnableToUploadReason,
-                    or("notice_AbleToUploadDocument=\"No\"",
-                       fieldEquals(PRIVATE_LANDLORD_UPLOAD_FIELD, VerticalYesNo.NO)))
+                    or(group(and(NOT_PRIVATE_LANDLORD, "notice_AbleToUploadDocument=\"No\"")),
+                       group(and(PRIVATE_LANDLORD, fieldEquals(PRIVATE_LANDLORD_UPLOAD_FIELD, VerticalYesNo.NO)))))
             .label("noticeDetails-saveAndReturn", CommonPageContent.SAVE_AND_RETURN);
     }
 
     private static String methodTicked(NoticeServiceMethod method) {
-        return fieldContains(NOTICE_SERVICE_METHODS_FIELD, method);
+        return and(PRIVATE_LANDLORD, fieldContains(NOTICE_SERVICE_METHODS_FIELD, method));
+    }
+
+    private static String singleChosen(NoticeServiceMethod method) {
+        return and(NOT_PRIVATE_LANDLORD, NOTICE_SERVICE_METHOD_CONDITION + method + "\"");
     }
 
     private static String methodChosen(NoticeServiceMethod method) {
-        return or(NOTICE_SERVICE_METHOD_CONDITION + method + "\"", methodTicked(method));
+        return or(group(singleChosen(method)), group(methodTicked(method)));
+    }
+
+    private static String group(String condition) {
+        return "(" + condition + ")";
     }
 
     private AboutToStartOrSubmitResponse<PCSCase, State> midEvent(CaseDetails<PCSCase, State> details,

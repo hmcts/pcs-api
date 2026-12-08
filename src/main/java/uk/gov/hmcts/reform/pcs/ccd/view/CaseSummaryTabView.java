@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.view;
 
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -170,7 +171,7 @@ public class CaseSummaryTabView {
 
     private NoticeTabDetails buildNoticeTabDetails(PCSCase pcsCase) {
         NoticeServedDetails noticeServedDetails = pcsCase.getNoticeServedDetails();
-        String noticeServedDate = getNoticeServedDate(noticeServedDetails);
+        String noticeServedDate = getNoticeServedDate(noticeServedDetails, pcsCase);
 
         if (noticeServedDate == null) {
             return null;
@@ -181,12 +182,12 @@ public class CaseSummaryTabView {
             .build();
     }
 
-    private String getNoticeServedDate(NoticeServedDetails noticeServedDetails) {
+    private String getNoticeServedDate(NoticeServedDetails noticeServedDetails, PCSCase pcsCase) {
         if (noticeServedDetails == null) {
             return null;
         }
 
-        if (PrivateLandlordNoticeMethods.hasTickedMethods(noticeServedDetails)) {
+        if (ClaimantType.isPrivateLandlord(ClaimantType.fromSelection(pcsCase.getClaimantType()))) {
             return PrivateLandlordNoticeMethods.earliestMethod(noticeServedDetails)
                 .map(method -> formatSummaryDate(PrivateLandlordNoticeMethods.dateFor(noticeServedDetails, method)))
                 .orElse(null);

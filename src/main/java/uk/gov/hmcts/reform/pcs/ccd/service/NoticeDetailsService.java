@@ -45,6 +45,18 @@ public class NoticeDetailsService {
             NoticeServiceMethod.OTHER, "Enter the date the document was served"
     );
 
+    private static final Map<NoticeServiceMethod, String> PRIVATE_LANDLORD_DATE_FUTURE_ERRORS = Map.of(
+            NoticeServiceMethod.FIRST_CLASS_POST, "The date the notice was posted cannot be today or in the future",
+            NoticeServiceMethod.DELIVERED_PERMITTED_PLACE,
+                "The date the notice was delivered cannot be today or in the future",
+            NoticeServiceMethod.PERSONALLY_HANDED,
+                "The date the notice was handed over cannot be today or in the future",
+            NoticeServiceMethod.EMAIL, "The date the notice was emailed cannot be today or in the future",
+            NoticeServiceMethod.OTHER_ELECTRONIC,
+                "The date the notice was sent cannot be today or in the future",
+            NoticeServiceMethod.OTHER, "The date the notice was served cannot be today or in the future"
+    );
+
     private final TextAreaValidationService textAreaValidationService;
 
     public List<String> validateNoticeDetails(PCSCase caseData) {
@@ -111,6 +123,11 @@ public class NoticeDetailsService {
     public List<String> validatePrivateLandlordNoticeDetails(NoticeServedDetails noticeServedDetails) {
         List<String> errors = new ArrayList<>();
 
+        if (noticeServedDetails == null) {
+            errors.add(SELECT_SERVICE_METHOD_ERROR);
+            return errors;
+        }
+
         List<NoticeServiceMethod> methods = PrivateLandlordNoticeMethods.tickedMethods(noticeServedDetails);
         if (methods.isEmpty()) {
             errors.add(SELECT_SERVICE_METHOD_ERROR);
@@ -126,8 +143,8 @@ public class NoticeDetailsService {
             LocalDate date = PrivateLandlordNoticeMethods.dateFor(noticeServedDetails, method);
             if (date == null) {
                 errors.add(PRIVATE_LANDLORD_DATE_REQUIRED_ERRORS.get(method));
-            } else if (isTodayOrFutureDate(date) && !errors.contains(FUTURE_DATE_ERROR)) {
-                errors.add(FUTURE_DATE_ERROR);
+            } else if (isTodayOrFutureDate(date)) {
+                errors.add(PRIVATE_LANDLORD_DATE_FUTURE_ERRORS.get(method));
             }
         }
 

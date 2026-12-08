@@ -13,7 +13,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.routing.RentSectionRoutingService;
-import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 
 import java.util.List;
 
@@ -75,7 +74,7 @@ public class CheckingNotice implements CcdPageConfiguration {
                 caseData.setNoticeServedDetails(new NoticeServedDetails());
                 List<String> errors = textAreaValidationService.validateSingleTextArea(
                     caseData.getNoticeNotServedReason(),
-                    PrivateLandlordNoticeMethods.NOTICE_NOT_SERVED_REASON_LABEL,
+                    PCSCase.NOTICE_NOT_SERVED_REASON_LABEL,
                     TextAreaValidationService.MEDIUM_TEXT_LIMIT
                 );
                 if (!errors.isEmpty()) {

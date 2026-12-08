@@ -55,9 +55,11 @@ class NoticeDetailsPrivateLandlordTest extends BasePageTest {
         assertThat(field("notice_PrivateLandlordAbleToUploadDocument").getShowCondition())
             .isEqualTo(PRIVATE_LANDLORD);
         assertThat(field("notice_Documents").getShowCondition())
-            .isEqualTo("notice_AbleToUploadDocument=\"Yes\" OR notice_PrivateLandlordAbleToUploadDocument=\"YES\"");
+            .isEqualTo("(" + NOT_PRIVATE_LANDLORD + " AND notice_AbleToUploadDocument=\"Yes\") OR ("
+                + PRIVATE_LANDLORD + " AND notice_PrivateLandlordAbleToUploadDocument=\"YES\")");
         assertThat(field("notice_UnableToUploadReason").getShowCondition())
-            .isEqualTo("notice_AbleToUploadDocument=\"No\" OR notice_PrivateLandlordAbleToUploadDocument=\"NO\"");
+            .isEqualTo("(" + NOT_PRIVATE_LANDLORD + " AND notice_AbleToUploadDocument=\"No\") OR ("
+                + PRIVATE_LANDLORD + " AND notice_PrivateLandlordAbleToUploadDocument=\"NO\")");
     }
 
     @ParameterizedTest
@@ -66,31 +68,40 @@ class NoticeDetailsPrivateLandlordTest extends BasePageTest {
         assertThat(field(fieldId).getShowCondition()).isEqualTo(expectedShowCondition);
     }
 
+    private static String single(String method) {
+        return NOT_PRIVATE_LANDLORD + " AND notice_ServiceMethod=\"" + method + "\"";
+    }
+
+    private static String multi(String method) {
+        return PRIVATE_LANDLORD + " AND notice_ServiceMethodsCONTAINS\"" + method + "\"";
+    }
+
+    private static String chosen(String method) {
+        return "(" + single(method) + ") OR (" + multi(method) + ")";
+    }
+
     private static Stream<Arguments> methodFields() {
         return Stream.of(
             argumentSet("Posted date", "notice_PostedDate",
-                        "notice_ServiceMethod=\"FIRST_CLASS_POST\""
-                            + " OR notice_ServiceMethodsCONTAINS\"FIRST_CLASS_POST\""),
+                        chosen("FIRST_CLASS_POST")),
             argumentSet("Delivered date", "notice_DeliveredDate",
-                        "notice_ServiceMethod=\"DELIVERED_PERMITTED_PLACE\""
-                            + " OR notice_ServiceMethodsCONTAINS\"DELIVERED_PERMITTED_PLACE\""),
+                        chosen("DELIVERED_PERMITTED_PLACE")),
             argumentSet("Person name", "notice_PersonName",
-                        "notice_ServiceMethod=\"PERSONALLY_HANDED\""
-                            + " OR notice_ServiceMethodsCONTAINS\"PERSONALLY_HANDED\""),
+                        chosen("PERSONALLY_HANDED")),
             argumentSet("Handed over date and time", "notice_HandedOverDateTime",
-                        "notice_ServiceMethod=\"PERSONALLY_HANDED\""),
+                        single("PERSONALLY_HANDED")),
             argumentSet("Handed over date", "notice_HandedOverDate",
-                        "notice_ServiceMethodsCONTAINS\"PERSONALLY_HANDED\""),
+                        multi("PERSONALLY_HANDED")),
             argumentSet("Email address", "notice_EmailAddress",
-                        "notice_ServiceMethod=\"EMAIL\" OR notice_ServiceMethodsCONTAINS\"EMAIL\""),
-            argumentSet("Emailed date and time", "notice_EmailSentDateTime", "notice_ServiceMethod=\"EMAIL\""),
-            argumentSet("Emailed date", "notice_EmailSentDate", "notice_ServiceMethodsCONTAINS\"EMAIL\""),
+                        chosen("EMAIL")),
+            argumentSet("Emailed date and time", "notice_EmailSentDateTime", single("EMAIL")),
+            argumentSet("Emailed date", "notice_EmailSentDate", multi("EMAIL")),
             argumentSet("Other electronic date and time", "notice_OtherElectronicDateTime",
-                        "notice_ServiceMethod=\"OTHER_ELECTRONIC\""),
+                        single("OTHER_ELECTRONIC")),
             argumentSet("Other electronic date", "notice_OtherElectronicDate",
-                        "notice_ServiceMethodsCONTAINS\"OTHER_ELECTRONIC\""),
-            argumentSet("Other date and time", "notice_OtherDateTime", "notice_ServiceMethod=\"OTHER\""),
-            argumentSet("Other date", "notice_OtherDate", "notice_ServiceMethodsCONTAINS\"OTHER\"")
+                        multi("OTHER_ELECTRONIC")),
+            argumentSet("Other date and time", "notice_OtherDateTime", single("OTHER")),
+            argumentSet("Other date", "notice_OtherDate", multi("OTHER"))
         );
     }
 
@@ -166,7 +177,9 @@ class NoticeDetailsPrivateLandlordTest extends BasePageTest {
 
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(privateLandlord(details));
 
-        assertThat(errors(response)).containsExactly("The date cannot be today or in the future");
+        assertThat(errors(response)).containsExactly(
+            "The date the notice was posted cannot be today or in the future",
+            "The date the notice was delivered cannot be today or in the future");
     }
 
     @Test

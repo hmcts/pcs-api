@@ -95,7 +95,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PeriodicContractTermsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.UploadedDocumentChecklistType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WalesDocuments;
-import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
@@ -125,6 +124,7 @@ public class PCSCase {
 
     // Field label constants - shared between domain annotations and validation
     public static final String NOTICE_EMAIL_EXPLANATION_LABEL = "Explain how it was served by email";
+    public static final String NOTICE_NOT_SERVED_REASON_LABEL = "Why haven’t you served notice?";
     public static final String NOTICE_OTHER_EXPLANATION_LABEL = "Explain what the other means were";
     public static final String OTHER_GROUND_DESCRIPTION_LABEL = "Enter your grounds for possession";
     public static final String PRE_ACTION_PROTOCOL_INCOMPLETE_EXPLANATION_LABEL =
@@ -311,9 +311,10 @@ public class PCSCase {
     private YesOrNo noticeServed;
 
     @CCD(
-        label = PrivateLandlordNoticeMethods.NOTICE_NOT_SERVED_REASON_LABEL,
+        label = NOTICE_NOT_SERVED_REASON_LABEL,
         hint = "You can enter up to 500 characters",
-        typeOverride = TextArea
+        typeOverride = TextArea,
+        access = {CitizenAccess.class, DefendantReadAccess.class}
     )
     private String noticeNotServedReason;
 

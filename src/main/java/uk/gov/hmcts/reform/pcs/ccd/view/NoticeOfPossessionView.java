@@ -30,20 +30,24 @@ public class NoticeOfPossessionView {
         getMainClaim(pcsCaseEntity).ifPresent(claim -> {
             NoticeOfPossessionEntity noticeOfPossession = claim.getNoticeOfPossession();
             if (noticeOfPossession != null) {
-                setNoticeOfPossessionFields(pcsCase, noticeOfPossession);
-                if (ClaimantType.isPrivateLandlord(claim.getClaimantType())) {
+                boolean privateLandlord = ClaimantType.isPrivateLandlord(claim.getClaimantType());
+                setNoticeOfPossessionFields(pcsCase, noticeOfPossession, privateLandlord);
+                if (privateLandlord) {
                     setPrivateLandlordFields(pcsCase, noticeOfPossession);
                 }
             }
         });
     }
 
-    private void setNoticeOfPossessionFields(PCSCase pcsCase, NoticeOfPossessionEntity noticeOfPossessionEntity) {
+    private void setNoticeOfPossessionFields(PCSCase pcsCase, NoticeOfPossessionEntity noticeOfPossessionEntity,
+                                           boolean privateLandlord) {
         NoticeServedDetails noticeServedDetails = new NoticeServedDetails();
 
-        NoticeServiceMethod servingMethod = noticeOfPossessionEntity.getServingMethod();
+        NoticeServiceMethod servingMethod = privateLandlord ? null : noticeOfPossessionEntity.getServingMethod();
         noticeServedDetails.setServiceMethod(servingMethod);
-        setAbletoUploadDocument(noticeServedDetails, noticeOfPossessionEntity);
+        if (!privateLandlord) {
+            setAbletoUploadDocument(noticeServedDetails, noticeOfPossessionEntity);
+        }
         noticeServedDetails.setUnableToUploadReason(noticeOfPossessionEntity.getUnableToUploadReason());
 
         if (pcsCase.getLegislativeCountry() == LegislativeCountry.WALES) {

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -13,7 +14,10 @@ import uk.gov.hmcts.ccd.sdk.api.Field;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AlternativesToPossession;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CanUploadNoticeServedDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DemotionOfTenancy;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuyDemotionOfTenancy;
@@ -29,6 +33,8 @@ import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -106,6 +112,48 @@ class SelectClaimantTypeTest extends BasePageTest {
         assertThat(caseData.getProhibitedConductWalesClaimDetails()).isNull();
         assertThat(caseData.getPeriodicContractTermsWales()).isNull();
         assertThat(caseData.getAsbQuestionsWales()).isNotNull();
+    }
+
+    @Test
+    void shouldClearTheSingleSelectNoticeAnswersForAPrivateLandlord() {
+        givenPrivateLandlordFlag(true);
+        PCSCase caseData = caseDataWithAnswers(PRIVATE_LANDLORD);
+
+        callMidEventHandler(caseData);
+
+        NoticeServedDetails details = caseData.getNoticeServedDetails();
+        assertThat(details.getServiceMethod()).isNull();
+        assertThat(details.getHandedOverDateTime()).isNull();
+        assertThat(details.getEmailSentDateTime()).isNull();
+        assertThat(details.getOtherElectronicDateTime()).isNull();
+        assertThat(details.getOtherDateTime()).isNull();
+        assertThat(details.getAbleToUploadDocument()).isNull();
+        assertThat(details.getServiceMethods()).containsExactly(NoticeServiceMethod.EMAIL);
+        assertThat(details.getEmailSentDate()).isNotNull();
+        assertThat(details.getPersonName()).isEqualTo("J Smith");
+        assertThat(caseData.getNoticeNotServedReason()).isEqualTo("reason");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = ClaimantType.class, names = "PRIVATE_LANDLORD", mode = EnumSource.Mode.EXCLUDE)
+    void shouldClearThePrivateLandlordNoticeAnswersForAnyoneElse(ClaimantType claimantType) {
+        givenPrivateLandlordFlag(true);
+        PCSCase caseData = caseDataWithAnswers(claimantType);
+
+        callMidEventHandler(caseData);
+
+        NoticeServedDetails details = caseData.getNoticeServedDetails();
+        assertThat(details.getServiceMethods()).isNull();
+        assertThat(details.getEmailSentDate()).isNull();
+        assertThat(details.getHandedOverDate()).isNull();
+        assertThat(details.getOtherElectronicDate()).isNull();
+        assertThat(details.getOtherDate()).isNull();
+        assertThat(details.getPrivateLandlordAbleToUploadDocument()).isNull();
+        assertThat(caseData.getNoticeNotServedReason()).isNull();
+        assertThat(details.getServiceMethod()).isEqualTo(NoticeServiceMethod.EMAIL);
+        assertThat(details.getEmailSentDateTime()).isNotNull();
+        assertThat(details.getAbleToUploadDocument()).isEqualTo(CanUploadNoticeServedDocument.Yes);
+        assertThat(details.getPersonName()).isEqualTo("J Smith");
     }
 
     @ParameterizedTest
@@ -216,6 +264,16 @@ class SelectClaimantTypeTest extends BasePageTest {
             .prohibitedConductWalesClaimDetails("details")
             .periodicContractTermsWales(PeriodicContractTermsWales.builder().detailsOfTerms("terms").build())
             .asbQuestionsWales(ASBQuestionsDetailsWales.builder().antisocialBehaviour(VerticalYesNo.YES).build())
+            .noticeNotServedReason("reason")
+            .noticeServedDetails(NoticeServedDetails.builder()
+                .serviceMethod(NoticeServiceMethod.EMAIL)
+                .emailSentDateTime(LocalDateTime.of(2026, 3, 1, 10, 0))
+                .ableToUploadDocument(CanUploadNoticeServedDocument.Yes)
+                .serviceMethods(Set.of(NoticeServiceMethod.EMAIL))
+                .emailSentDate(LocalDate.of(2026, 3, 1))
+                .privateLandlordAbleToUploadDocument(VerticalYesNo.YES)
+                .personName("J Smith")
+                .build())
             .build();
     }
 

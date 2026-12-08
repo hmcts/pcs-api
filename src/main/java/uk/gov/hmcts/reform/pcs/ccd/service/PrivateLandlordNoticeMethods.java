@@ -9,7 +9,6 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -18,8 +17,6 @@ import java.util.Set;
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class PrivateLandlordNoticeMethods {
-
-    public static final String NOTICE_NOT_SERVED_REASON_LABEL = "Why haven’t you served notice?";
 
     public static List<NoticeServiceMethod> tickedMethods(NoticeServedDetails details) {
         Set<NoticeServiceMethod> methods = details != null ? details.getServiceMethods() : null;
@@ -93,10 +90,5 @@ public final class PrivateLandlordNoticeMethods {
         Arrays.stream(NoticeServiceMethod.values())
             .filter(method -> !ticked.contains(method))
             .forEach(method -> setFor(details, method, null, null));
-    }
-
-    public static boolean hasTickedMethods(NoticeServedDetails details) {
-        return details != null && details.getServiceMethods() != null
-            && details.getServiceMethods().stream().anyMatch(Objects::nonNull);
     }
 }

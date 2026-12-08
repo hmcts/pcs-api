@@ -8,6 +8,7 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
@@ -75,6 +76,9 @@ public class SelectClaimantType implements CcdPageConfiguration {
 
         if (privateLandlordAllowed) {
             clearAnswersForHiddenPages(caseData);
+            clearSocialLandlordNoticeAnswers(caseData);
+        } else {
+            clearPrivateLandlordNoticeAnswers(caseData);
         }
 
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
@@ -93,6 +97,34 @@ public class SelectClaimantType implements CcdPageConfiguration {
         caseData.setProhibitedConductWalesClaim(null);
         caseData.setProhibitedConductWalesClaimDetails(null);
         caseData.setPeriodicContractTermsWales(null);
+    }
+
+    // A private landlord records notice by the multi-select method; everyone else by the single-select.
+    private void clearSocialLandlordNoticeAnswers(PCSCase caseData) {
+        NoticeServedDetails details = caseData.getNoticeServedDetails();
+        if (details == null) {
+            return;
+        }
+        details.setServiceMethod(null);
+        details.setHandedOverDateTime(null);
+        details.setEmailSentDateTime(null);
+        details.setOtherElectronicDateTime(null);
+        details.setOtherDateTime(null);
+        details.setAbleToUploadDocument(null);
+    }
+
+    private void clearPrivateLandlordNoticeAnswers(PCSCase caseData) {
+        caseData.setNoticeNotServedReason(null);
+        NoticeServedDetails details = caseData.getNoticeServedDetails();
+        if (details == null) {
+            return;
+        }
+        details.setServiceMethods(null);
+        details.setHandedOverDate(null);
+        details.setEmailSentDate(null);
+        details.setOtherElectronicDate(null);
+        details.setOtherDate(null);
+        details.setPrivateLandlordAbleToUploadDocument(null);
     }
 
     private boolean isNotEligibleInEngland(LegislativeCountry legislativeCountry, ClaimantType claimantType,
