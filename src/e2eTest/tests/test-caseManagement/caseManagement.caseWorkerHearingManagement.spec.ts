@@ -37,7 +37,6 @@ test.beforeEach(async ({ page, context }, testInfo) => {
   await performAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
   await performAction('updatePaymentAPI');
   await waitForClaimIssuance(1 + submitPayload.additionalDefendants.length);
-  await performAction('getCaseAPI', 'Link Solicitor');
   await performAction('getAllPartyDetails', {
     defendant1NameKnown: submitPayload.defendant1.nameKnown,
     additionalDefendants: submitPayload.addAnotherDefendant,
@@ -115,7 +114,6 @@ test.describe('Case management - Case Worker Manage Hearing @nightly', async () 
     });
     await performAction('errorValidationCancelHearing', cancelHearing.errorValidation);
     await performAction('cancelHearing', {
-      label: cancelHearing.enterReasonForCancellationLabel,
       input: cancelHearing.reasonForCancellationTextInput,
       submitPayload: submitPayload,
       nextPage: manageHearing.mainHeader
