@@ -161,6 +161,15 @@ class TranslationRelatesToListServiceTest {
             .containsExactly("Main claim - submitted 20 January 2026", "Other");
     }
 
+    @Test
+    void shouldShowDatesInUkTime() {
+        // 23:30 UTC on 30 June is 00:30 BST on 1 July
+        PcsCaseEntity pcsCase = caseWithMainClaim(mainClaim(LocalDateTime.of(2026, 6, 30, 23, 30), null));
+
+        assertThat(labels(underTest.buildRelatesToList(pcsCase)).getFirst())
+            .isEqualTo("Main claim - submitted 1 July 2026");
+    }
+
     private static ClaimEntity mainClaim(LocalDateTime issued, LocalDateTime submitted) {
         return ClaimEntity.builder()
             .claimIssuedDate(issued)
