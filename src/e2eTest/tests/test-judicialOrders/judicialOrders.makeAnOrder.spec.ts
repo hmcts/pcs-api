@@ -10,7 +10,7 @@ import {
 import { makeAnOrder } from "@data/page-data-figma/page-data-judicialOrders-figma";
 import { midEventLRRespondPossessionClaimApiData } from '@data/api-data/respondPossessionClaimMidEventLR.api.data';
 import { initializeHOExecutor, performAction } from '@utils/controller-hearingsAndOrders';
-import { MAKE_AN_ORDER } from '@utils/actions/custom-actions/launchDarkly.action';
+import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 
@@ -24,7 +24,7 @@ test.beforeEach(async ({ page, context }) => {
   initializeExecutor(page);
   initializeHOExecutor(page);
 
-  await performAction('skipTestIfFlagOff', MAKE_AN_ORDER)
+  await performAction('skipTestIfFlagOff', LD_FLAGS.MAKE_AN_ORDER);
   await test.step(`Given the user creates a case and completes the payment via API,`, async () => {
     submitPayload = submitCaseApiData.submitCasePayloadCaseFileView();
     await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
