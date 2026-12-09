@@ -188,6 +188,34 @@ class HmcHearingPersistenceServiceTest {
     }
 
     @Test
+    void shouldSaveADayWithNoTimesOrVenue() {
+        HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
+        PlannedHearingEntity previous = plannedHearing(existing, 1, "FIXED",
+                                                       LocalDateTime.of(2026, 11, 20, 9, 0), "827534");
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
+            .thenReturn(Optional.of(previous));
+        GetHearingResponse reply = reply();
+        HearingDaySchedule day = reply.getHearingResponse().getHearingDaySchedule().getFirst();
+        day.setHearingStartDateTime(null);
+        day.setHearingEndDateTime(null);
+        day.setHearingVenueId(null);
+
+        underTest.save(notification(CASE_REFERENCE), reply, IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        ArgumentCaptor<PlannedHearingEntity> planned = ArgumentCaptor.forClass(PlannedHearingEntity.class);
+        verify(plannedHearingRepository).save(planned.capture());
+        assertThat(planned.getValue().getPcsPlannedHearingVersion()).isEqualTo(2);
+        assertThat(planned.getValue().getSchedule()).singleElement()
+            .satisfies(saved -> {
+                assertThat(saved.getPlannedStartDatetime()).isNull();
+                assertThat(saved.getPlannedDurationMinutes()).isNull();
+                assertThat(saved.getPlannedHearingVenueKey()).isNull();
+            });
+    }
+
+    @Test
     void shouldNotSaveAPlannedHearingForAHearingThatIsNotListedYet() {
         when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.empty());
         when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(pcsCase));

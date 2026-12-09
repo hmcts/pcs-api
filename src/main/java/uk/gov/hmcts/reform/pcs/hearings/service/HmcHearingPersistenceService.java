@@ -151,7 +151,7 @@ public class HmcHearingPersistenceService {
         return days.stream()
             .map(day -> new DayKey(day.getPlannedStartDatetime(), day.getPlannedEndDatetime(),
                                    day.getPlannedHearingVenueKey()))
-            .sorted(Comparator.comparing(DayKey::start))
+            .sorted(Comparator.comparing(DayKey::start, Comparator.nullsLast(Comparator.naturalOrder())))
             .toList();
     }
 
@@ -162,11 +162,18 @@ public class HmcHearingPersistenceService {
         return PlannedHearingScheduleEntity.builder()
             .plannedStartDatetime(day.getHearingStartDateTime())
             .plannedEndDatetime(day.getHearingEndDateTime())
-            .plannedDurationMinutes(
-                (int) Duration.between(inUtc(day.getHearingStartDateTime()), inUtc(day.getHearingEndDateTime()))
-                    .toMinutes())
+            .plannedDurationMinutes(durationMinutes(day))
             .plannedHearingVenueKey(day.getHearingVenueId())
             .build();
+    }
+
+    // HMC lets a day have no start or end time, and then there is no length to work out.
+    private static Integer durationMinutes(HearingDaySchedule day) {
+        if (day.getHearingStartDateTime() == null || day.getHearingEndDateTime() == null) {
+            return null;
+        }
+        return (int) Duration.between(inUtc(day.getHearingStartDateTime()), inUtc(day.getHearingEndDateTime()))
+            .toMinutes();
     }
 
     // HMC sends start and end times without a time zone. Reading both at the same fixed offset gives the
