@@ -4,78 +4,85 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.VulnerableAdultsChildren;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.AdditionalInformation;
-import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.RawWarrantRestDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.WarrantOfRestitutionDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.PropertyAccessDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskCategory;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantOfRestitutionEntity;
-
-import java.util.HashSet;
-import java.util.Set;
 
 @Component
 public class WarrantOfRestitutionMapper {
 
-    public void prePopulateFieldsFromWarrantDetails(EnforcementOrder warrantEnforcementOrder,
-                                                    EnforcementOrder currentEnfOrder) {
-        WarrantDetails warrantDetails = warrantEnforcementOrder.getWarrantDetails();
+    /**
+     * Pre-fills a Warrant of Restitution from a submitted warrant: the risk to the bailiff, the risk details,
+     * vulnerable people, property access and additional information.
+     */
+    public void prePopulateFieldsFromWarrant(EnforcementOrderEntity warrantOrder, EnforcementOrder currentEnfOrder) {
+        WarrantEntity warrant = warrantOrder.getWarrantDetails();
+        RiskProfileEntity riskProfile = warrantOrder.getRiskProfileDetails();
 
         WarrantOfRestitutionDetails warrantRestDetails = new WarrantOfRestitutionDetails();
-        warrantRestDetails.setAnyRiskToBailiff(warrantDetails.getAnyRiskToBailiff());
-
-        if (warrantDetails.getRiskCategories() != null) {
-            Set<RiskCategory> riskCategorySet = warrantDetails.getRiskCategories();
-            warrantRestDetails.setRiskCategories(new HashSet<>(riskCategorySet));
-        }
-
-        if (warrantDetails.getRiskDetails() != null) {
-            RiskDetails src = warrantDetails.getRiskDetails();
-            RiskDetails target = new RiskDetails();
-            target.setViolentDetails(src.getViolentDetails());
-            target.setFirearmsDetails(src.getFirearmsDetails());
-            target.setCriminalDetails(src.getCriminalDetails());
-            target.setVerbalThreatsDetails(src.getVerbalThreatsDetails());
-            target.setProtestGroupDetails(src.getProtestGroupDetails());
-            target.setPoliceSocialServicesDetails(src.getPoliceSocialServicesDetails());
-            target.setAnimalsDetails(src.getAnimalsDetails());
-            warrantRestDetails.setRiskDetails(target);
-        }
-
-        if (warrantDetails.getPropertyAccessDetails() != null) {
-            PropertyAccessDetails src = warrantDetails.getPropertyAccessDetails();
-            PropertyAccessDetails target = new PropertyAccessDetails();
-            target.setIsDifficultToAccessProperty(src.getIsDifficultToAccessProperty());
-            target.setClarificationOnAccessDifficultyText(src.getClarificationOnAccessDifficultyText());
-            warrantRestDetails.setPropertyAccessDetails(target);
-        }
-
-        if (warrantDetails.getAdditionalInformation() != null) {
-            AdditionalInformation additionalInformation = new AdditionalInformation();
-            additionalInformation.setAdditionalInformationSelect(warrantDetails.getAdditionalInformation()
-                    .getAdditionalInformationSelect());
-            additionalInformation.setAdditionalInformationDetails(warrantDetails.getAdditionalInformation()
-                    .getAdditionalInformationDetails());
-            warrantRestDetails.setAdditionalInformation(additionalInformation);
-        }
-        currentEnfOrder.setWarrantOfRestitutionDetails(warrantRestDetails);
-
-        RawWarrantDetails rawWarrantDetails = warrantEnforcementOrder.getRawWarrantDetails();
         RawWarrantRestDetails rawWarrantRestDetails = new RawWarrantRestDetails();
 
-        rawWarrantRestDetails.setVulnerablePeoplePresentWarrantRest(rawWarrantDetails.getVulnerablePeoplePresent());
-        if (rawWarrantDetails.getVulnerableAdultsChildren() != null) {
-            VulnerableAdultsChildren src = rawWarrantDetails.getVulnerableAdultsChildren();
-            VulnerableAdultsChildren target = new VulnerableAdultsChildren();
-            target.setVulnerableCategory(src.getVulnerableCategory());
-            target.setVulnerableReasonText(src.getVulnerableReasonText());
-            rawWarrantRestDetails.setVulnerableAdultsChildrenWarrantRest(target);
+        if (riskProfile != null) {
+            warrantRestDetails.setAnyRiskToBailiff(riskProfile.getAnyRiskToBailiff());
+            warrantRestDetails.setRiskDetails(toRiskDetails(riskProfile));
+            rawWarrantRestDetails.setVulnerablePeoplePresentWarrantRest(riskProfile.getVulnerablePeoplePresent());
+            rawWarrantRestDetails.setVulnerableAdultsChildrenWarrantRest(toVulnerableAdultsChildren(riskProfile));
         }
 
+        if (warrant != null) {
+            warrantRestDetails.setPropertyAccessDetails(toPropertyAccessDetails(warrant));
+            warrantRestDetails.setAdditionalInformation(toAdditionalInformation(warrant));
+        }
+
+        currentEnfOrder.setWarrantOfRestitutionDetails(warrantRestDetails);
         currentEnfOrder.setRawWarrantRestDetails(rawWarrantRestDetails);
+    }
+
+    private static RiskDetails toRiskDetails(RiskProfileEntity riskProfile) {
+        RiskDetails riskDetails = new RiskDetails();
+        riskDetails.setViolentDetails(riskProfile.getViolentDetails());
+        riskDetails.setFirearmsDetails(riskProfile.getFirearmsDetails());
+        riskDetails.setCriminalDetails(riskProfile.getCriminalDetails());
+        riskDetails.setVerbalThreatsDetails(riskProfile.getVerbalThreatsDetails());
+        riskDetails.setProtestGroupDetails(riskProfile.getProtestGroupDetails());
+        riskDetails.setPoliceSocialServicesDetails(riskProfile.getPoliceSocialServicesDetails());
+        riskDetails.setAnimalsDetails(riskProfile.getAnimalsDetails());
+        return riskDetails;
+    }
+
+    private static VulnerableAdultsChildren toVulnerableAdultsChildren(RiskProfileEntity riskProfile) {
+        if (riskProfile.getVulnerableCategory() == null && riskProfile.getVulnerableReasonText() == null) {
+            return null;
+        }
+        VulnerableAdultsChildren vulnerableAdultsChildren = new VulnerableAdultsChildren();
+        vulnerableAdultsChildren.setVulnerableCategory(riskProfile.getVulnerableCategory());
+        vulnerableAdultsChildren.setVulnerableReasonText(riskProfile.getVulnerableReasonText());
+        return vulnerableAdultsChildren;
+    }
+
+    private static PropertyAccessDetails toPropertyAccessDetails(WarrantEntity warrant) {
+        if (warrant.getIsDifficultToAccessProperty() == null) {
+            return null;
+        }
+        PropertyAccessDetails propertyAccessDetails = new PropertyAccessDetails();
+        propertyAccessDetails.setIsDifficultToAccessProperty(warrant.getIsDifficultToAccessProperty());
+        propertyAccessDetails.setClarificationOnAccessDifficultyText(warrant.getClarificationOnAccessDifficultyText());
+        return propertyAccessDetails;
+    }
+
+    private static AdditionalInformation toAdditionalInformation(WarrantEntity warrant) {
+        if (warrant.getAdditionalInformationSelect() == null) {
+            return null;
+        }
+        AdditionalInformation additionalInformation = new AdditionalInformation();
+        additionalInformation.setAdditionalInformationSelect(warrant.getAdditionalInformationSelect());
+        additionalInformation.setAdditionalInformationDetails(warrant.getAdditionalInformationDetails());
+        return additionalInformation;
     }
 
     public WarrantOfRestitutionEntity toEntity(EnforcementOrder enforcementOrder,
