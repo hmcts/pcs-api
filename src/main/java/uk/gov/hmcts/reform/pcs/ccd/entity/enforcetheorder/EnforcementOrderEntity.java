@@ -26,6 +26,7 @@ import org.hibernate.type.SqlTypes;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
 
@@ -101,6 +102,11 @@ public class EnforcementOrderEntity {
     @Builder.Default
     @JsonManagedReference
     private List<DocumentEntity> documents = new ArrayList<>();
+
+    @OneToOne(fetch = LAZY)
+    @JoinColumn(name = "draft_case_data_id")
+    @JsonBackReference
+    private DraftCaseDataEntity draftCaseData;
 
     public void addDocuments(List<DocumentEntity> documents) {
         for (DocumentEntity document : documents) {

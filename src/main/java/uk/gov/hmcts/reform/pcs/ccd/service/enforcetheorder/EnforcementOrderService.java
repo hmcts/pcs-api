@@ -4,8 +4,10 @@ import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
@@ -35,21 +37,10 @@ public class EnforcementOrderService {
     public void createEnforcementOrder(long caseReference) {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         Set<EnforcementOrderEntity> enforcementOrders = pcsCaseEntity.getEnforcementOrders();
-        if (!CollectionUtils.isEmpty(enforcementOrders)) {
-            if (enforcementOrders.stream().anyMatch(order ->
+        if (!CollectionUtils.isEmpty(enforcementOrders)
+                && enforcementOrders.stream().anyMatch(order ->
                     order.getState() == AWAITING_SUBMISSION_TO_HMCTS)) {
-                return;
-            }
-
-            EnforcementOrderEntity discardedOrder = enforcementOrders.stream()
-                    .filter(order -> order.getState() == REQUESTED_FOR_DELETION)
-                    .findFirst()
-                    .orElse(null);
-            if (discardedOrder != null) {
-                discardedOrder.setState(AWAITING_SUBMISSION_TO_HMCTS);
-                enforcementOrderRepository.save(discardedOrder);
-                return;
-            }
+            return;
         }
 
         EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
@@ -112,6 +103,22 @@ public class EnforcementOrderService {
         draftCaseDataService.deleteUnsubmittedCaseData(caseReference, EventId.enforceTheOrder);
 
         return enforcementOrderRepository.save(enfEntity);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasDraftEnforcementOrder(long caseReference) {
+        PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
+        return pcsCaseEntity.getEnforcementOrders().stream()
+                .anyMatch(order -> order.getState() == AWAITING_SUBMISSION_TO_HMCTS);
+    }
+
+    @Transactional(readOnly = true)
+    public PCSCase findDraftCaseData(long caseReference) {
+        PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
+        EnforcementOrderEntity enfEntity = findDraftEnforcementOrderEntity(pcsCaseEntity);
+        DraftCaseDataEntity draftCaseDataEntity = enfEntity.getDraftCaseData();
+        return draftCaseDataEntity == null
+                ? null : draftCaseDataService.parseCaseDataJson(draftCaseDataEntity.getCaseData());
     }
 
     private EnforcementOrderEntity findDraftEnforcementOrderEntity(PcsCaseEntity pcsCaseEntity) {

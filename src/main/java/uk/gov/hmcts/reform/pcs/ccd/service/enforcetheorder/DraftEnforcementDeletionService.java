@@ -49,8 +49,12 @@ public class DraftEnforcementDeletionService {
     }
 
     @Transactional
-    public void markCasesRequestedForDeletionAsDraftDiscarded() {
-        List<Long> caseReferences = enforcementOrderRepository.findCaseReferencesByState(REQUESTED_FOR_DELETION);
+    public void markCasesRequestedForDeletionAsDraftDiscarded(int discardDays) {
+        Instant cutoff = Instant.now().minus(discardDays, ChronoUnit.DAYS);
+        List<Long> caseReferences = enforcementOrderRepository.findCaseReferencesByStateAndLastModifiedAtBefore(
+            REQUESTED_FOR_DELETION,
+            cutoff
+        );
         if (caseReferences.isEmpty()) {
             log.info("No enforcement applications are marked for deletion.");
             return;

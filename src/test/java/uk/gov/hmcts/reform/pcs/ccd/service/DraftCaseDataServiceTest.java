@@ -20,6 +20,7 @@ import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.DefendantResponses;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
 import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
@@ -27,6 +28,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.exception.OrganisationDetailsException;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DraftCaseDataRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.exception.UnsubmittedDataException;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
@@ -64,6 +66,8 @@ class DraftCaseDataServiceTest {
     private DraftCaseJsonMerger draftCaseJsonMerger;
     @Mock
     private SecurityContextService securityContextService;
+    @Mock
+    private EnforcementOrderRepository enforcementOrderRepository;
     @Captor
     private ArgumentCaptor<DraftCaseDataEntity> unsubmittedCaseDataEntityCaptor;
 
@@ -80,7 +84,8 @@ class DraftCaseDataServiceTest {
             objectMapper,
             draftCaseJsonMerger,
             securityContextService,
-            new TransactionTemplate(mock(PlatformTransactionManager.class))
+            new TransactionTemplate(mock(PlatformTransactionManager.class)),
+            enforcementOrderRepository
         );
     }
 
@@ -276,6 +281,26 @@ class DraftCaseDataServiceTest {
 
         assertThat(savedEntity.getCaseReference()).isEqualTo(CASE_REFERENCE);
         assertThat(savedEntity.getCaseData()).isEqualTo(caseDataJson);
+    }
+
+    @Test
+    void shouldAssociateNewEnforcementDraftWithExistingApplication() {
+        EnforcementOrderEntity enforcementOrder = new EnforcementOrderEntity();
+        when(securityContextService.getCurrentUserDetails())
+            .thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+        when(enforcementOrderRepository.findFirstByPcsCaseCaseReferenceAndState(
+            CASE_REFERENCE,
+            uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS
+        )).thenReturn(Optional.of(enforcementOrder));
+        when(draftCaseDataRepository.save(any(DraftCaseDataEntity.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+
+        underTest.patchUnsubmittedCaseData(CASE_REFERENCE, EventId.enforceTheOrder, "case data json");
+
+        verify(draftCaseDataRepository).save(unsubmittedCaseDataEntityCaptor.capture());
+        DraftCaseDataEntity savedEntity = unsubmittedCaseDataEntityCaptor.getValue();
+        assertThat(savedEntity.getEnfApplication()).isSameAs(enforcementOrder);
     }
 
     @Test

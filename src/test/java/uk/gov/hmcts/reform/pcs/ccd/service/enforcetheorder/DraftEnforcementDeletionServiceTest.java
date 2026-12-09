@@ -135,16 +135,26 @@ class DraftEnforcementDeletionServiceTest {
     }
 
     @Test
-    void shouldDeleteDraftDataAndMarkRequestedApplicationsAsDiscarded() {
+    void shouldDeleteDraftDataAndMarkRequestedApplicationsAsDiscardedAfterExpiry() {
         List<Long> caseReferences = List.of(1001L, 1002L);
-        when(enforcementOrderRepository.findCaseReferencesByState(EnforcementState.REQUESTED_FOR_DELETION))
+        int discardDays = 30;
+        final Instant beforeInvocation = Instant.now();
+        when(enforcementOrderRepository.findCaseReferencesByStateAndLastModifiedAtBefore(
+            eq(EnforcementState.REQUESTED_FOR_DELETION),
+            any(Instant.class)
+        ))
                 .thenReturn(caseReferences);
 
-        underTest.markCasesRequestedForDeletionAsDraftDiscarded();
+        underTest.markCasesRequestedForDeletionAsDraftDiscarded(discardDays);
 
+        Instant afterInvocation = Instant.now();
+        ArgumentCaptor<Instant> cutoffCaptor = ArgumentCaptor.forClass(Instant.class);
         var deletionOrder = inOrder(enforcementOrderRepository, draftCaseDataRepository);
         deletionOrder.verify(enforcementOrderRepository)
-                .findCaseReferencesByState(EnforcementState.REQUESTED_FOR_DELETION);
+            .findCaseReferencesByStateAndLastModifiedAtBefore(
+                eq(EnforcementState.REQUESTED_FOR_DELETION),
+                cutoffCaptor.capture()
+            );
         deletionOrder.verify(draftCaseDataRepository).deleteByEventIdAndCaseReferenceIn(
                 EventId.enforceTheOrder,
                 caseReferences
@@ -154,14 +164,20 @@ class DraftEnforcementDeletionServiceTest {
                 EnforcementState.REQUESTED_FOR_DELETION,
                 EnforcementState.DRAFT_DISCARDED
         );
+        assertThat(cutoffCaptor.getValue())
+            .isAfterOrEqualTo(beforeInvocation.minus(discardDays, ChronoUnit.DAYS))
+            .isBeforeOrEqualTo(afterInvocation.minus(discardDays, ChronoUnit.DAYS));
     }
 
     @Test
-    void shouldNotDeleteDraftDataWhenNoApplicationsAreMarkedForDeletion() {
-        when(enforcementOrderRepository.findCaseReferencesByState(EnforcementState.REQUESTED_FOR_DELETION))
+    void shouldNotDeleteDraftDataWhenNoDeletionRequestsHaveExpired() {
+        when(enforcementOrderRepository.findCaseReferencesByStateAndLastModifiedAtBefore(
+            eq(EnforcementState.REQUESTED_FOR_DELETION),
+            any(Instant.class)
+        ))
                 .thenReturn(List.of());
 
-        underTest.markCasesRequestedForDeletionAsDraftDiscarded();
+        underTest.markCasesRequestedForDeletionAsDraftDiscarded(30);
 
         verify(draftCaseDataRepository, never()).deleteByEventIdAndCaseReferenceIn(
                 eq(EventId.enforceTheOrder),

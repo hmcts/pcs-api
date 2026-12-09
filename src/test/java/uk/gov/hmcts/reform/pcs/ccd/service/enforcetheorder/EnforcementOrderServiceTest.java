@@ -9,10 +9,12 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
@@ -181,6 +183,27 @@ class EnforcementOrderServiceTest {
         // Then
         assertThat(pcsCaseEntity.getEnforcementOrders()).containsExactly(enforcementOrderEntity);
         verify(enforcementOrderRepository, never()).save(any(EnforcementOrderEntity.class));
+    }
+
+    @Test
+    void shouldFindAndParseDraftCaseDataForAwaitingEnforcementOrder() {
+        String caseData = "{\"caseReference\":1234}";
+        DraftCaseDataEntity draftCaseDataEntity = new DraftCaseDataEntity();
+        draftCaseDataEntity.setCaseData(caseData);
+        EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
+                .state(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS)
+                .draftCaseData(draftCaseDataEntity)
+                .build();
+        PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
+        pcsCaseEntity.setEnforcementOrders(Set.of(enforcementOrderEntity));
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+        PCSCase expectedCase = mock(PCSCase.class);
+        when(draftCaseDataService.parseCaseDataJson(caseData)).thenReturn(expectedCase);
+
+        PCSCase result = enforcementOrderService.findDraftCaseData(CASE_REFERENCE);
+
+        assertThat(result).isSameAs(expectedCase);
+        verify(draftCaseDataService).parseCaseDataJson(caseData);
     }
 
     @ParameterizedTest

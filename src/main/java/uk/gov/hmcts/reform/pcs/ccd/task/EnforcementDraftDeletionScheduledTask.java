@@ -58,7 +58,7 @@ public class EnforcementDraftDeletionScheduledTask {
         if (featureToggleService.isEnabled(ENFORCEMENT)) {
             log.info("runSweep starting up for Enforcement drafts deletion ...");
             draftEnforcementDeletionService.markExpiredCasesAsDraftDiscarded(discardAfterDays);
-            draftEnforcementDeletionService.markCasesRequestedForDeletionAsDraftDiscarded();
+            draftEnforcementDeletionService.markCasesRequestedForDeletionAsDraftDiscarded(discardAfterDays);
             draftEnforcementDeletionService.deleteCasesMarkedAsDraftDiscarded(discardAfterDays);
             log.info("--- runSweep closing down for Enforcement drafts deletion");
         } else {

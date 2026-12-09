@@ -8,6 +8,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
@@ -19,6 +20,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.listener.DraftCaseDataEntityListener;
 
@@ -59,6 +61,9 @@ public class DraftCaseDataEntity {
     @UpdateTimestamp
     @Column(name = "last_modified_at", nullable = false)
     private Instant lastModifiedAt;
+
+    @OneToOne(mappedBy = "draftCaseData")
+    private EnforcementOrderEntity enfApplication;
 
     @Version
     @Column(name = "version", nullable = false)

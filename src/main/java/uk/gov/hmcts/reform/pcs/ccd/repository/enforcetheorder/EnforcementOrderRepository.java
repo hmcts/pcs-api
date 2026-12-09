@@ -11,17 +11,27 @@ import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrderEntity, UUID> {
+
+    Optional<EnforcementOrderEntity> findFirstByPcsCaseCaseReferenceAndState(
+        long caseReference,
+        EnforcementState state
+    );
 
     @Query("""
         SELECT DISTINCT pcsCase.caseReference
         FROM EnforcementOrderEntity application
         JOIN application.pcsCase pcsCase
         WHERE application.state = :state
+          AND application.lastModifiedAt < :cutoff
         """)
-    List<Long> findCaseReferencesByState(@Param("state") EnforcementState state);
+    List<Long> findCaseReferencesByStateAndLastModifiedAtBefore(
+        @Param("state") EnforcementState state,
+        @Param("cutoff") Instant cutoff
+    );
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""

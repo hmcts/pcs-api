@@ -64,7 +64,8 @@ class EnforcementDraftDeletionScheduledTaskTest {
 
         // Then
         verify(draftEnforcementDeletionService, never()).markExpiredCasesAsDraftDiscarded(DISCARD_AFTER_DAYS);
-        verify(draftEnforcementDeletionService, never()).markCasesRequestedForDeletionAsDraftDiscarded();
+        verify(draftEnforcementDeletionService, never())
+                .markCasesRequestedForDeletionAsDraftDiscarded(DISCARD_AFTER_DAYS);
         verify(draftEnforcementDeletionService, never()).deleteCasesMarkedAsDraftDiscarded(DISCARD_AFTER_DAYS);
     }
 
@@ -76,7 +77,7 @@ class EnforcementDraftDeletionScheduledTaskTest {
         // Then
         verify(draftEnforcementDeletionService).markExpiredCasesAsDraftDiscarded(DISCARD_AFTER_DAYS);
         verify(draftEnforcementDeletionService)
-                .markCasesRequestedForDeletionAsDraftDiscarded();
+                .markCasesRequestedForDeletionAsDraftDiscarded(DISCARD_AFTER_DAYS);
         verify(draftEnforcementDeletionService).deleteCasesMarkedAsDraftDiscarded(DISCARD_AFTER_DAYS);
     }
 
@@ -132,7 +133,7 @@ class EnforcementDraftDeletionScheduledTaskTest {
         // Then
         verify(draftEnforcementDeletionService).markExpiredCasesAsDraftDiscarded(DISCARD_AFTER_DAYS);
         verify(draftEnforcementDeletionService)
-                .markCasesRequestedForDeletionAsDraftDiscarded();
+                .markCasesRequestedForDeletionAsDraftDiscarded(DISCARD_AFTER_DAYS);
         verify(draftEnforcementDeletionService).deleteCasesMarkedAsDraftDiscarded(DISCARD_AFTER_DAYS);
     }
 

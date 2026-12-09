@@ -11,16 +11,16 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
-import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
 
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.enforceTheOrder;
 
 @ExtendWith(MockitoExtension.class)
 class EnforcementOrderViewTest {
@@ -28,10 +28,7 @@ class EnforcementOrderViewTest {
     private static final long CASE_REFERENCE = 1234L;
 
     @Mock
-    private DraftCaseDataService draftCaseDataService;
-
-    @Mock
-    private AddressFormatter addressFormatter;
+    private EnforcementOrderService enforcementOrderService;
 
     @InjectMocks
     private EnforcementOrderView underTest;
@@ -41,23 +38,32 @@ class EnforcementOrderViewTest {
     void shouldSetUnsubmittedEnforcementDataFlag(State state, boolean hasDraftData, YesOrNo expectedFlag) {
         // Given
         if (state == State.CASE_ISSUED) {
-            when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, enforceTheOrder)).thenReturn(hasDraftData);
+            when(enforcementOrderService.hasDraftEnforcementOrder(CASE_REFERENCE)).thenReturn(hasDraftData);
         }
 
         PCSCase pcsCase = PCSCase.builder().build();
+        EnforcementOrder draftEnforcementOrder = mock(EnforcementOrder.class);
+        if (state == State.CASE_ISSUED && hasDraftData) {
+            when(enforcementOrderService.findDraftCaseData(CASE_REFERENCE))
+                .thenReturn(PCSCase.builder().enforcementOrder(draftEnforcementOrder).build());
+        }
 
         // When
         underTest.setCaseFields(pcsCase, CASE_REFERENCE, state);
 
         // Then
         if (state == State.CASE_ISSUED) {
-            verify(draftCaseDataService).hasUnsubmittedCaseData(CASE_REFERENCE, enforceTheOrder);
+            verify(enforcementOrderService).hasDraftEnforcementOrder(CASE_REFERENCE);
             assertThat(pcsCase.getHasUnsubmittedEnforcementData()).isEqualTo(expectedFlag);
             if (hasDraftData) {
-                verify(draftCaseDataService).getUnsubmittedCaseData(CASE_REFERENCE, enforceTheOrder);
+                verify(enforcementOrderService).findDraftCaseData(CASE_REFERENCE);
+                assertThat(pcsCase.getEnforcementOrder()).isSameAs(draftEnforcementOrder);
+            } else {
+                verify(enforcementOrderService, never()).findDraftCaseData(CASE_REFERENCE);
             }
         } else {
-            verify(draftCaseDataService, never()).hasUnsubmittedCaseData(CASE_REFERENCE, enforceTheOrder);
+            verify(enforcementOrderService, never()).hasDraftEnforcementOrder(CASE_REFERENCE);
+            verify(enforcementOrderService, never()).findDraftCaseData(CASE_REFERENCE);
         }
     }
 
@@ -70,7 +76,8 @@ class EnforcementOrderViewTest {
         underTest.setCaseFields(pcsCase, CASE_REFERENCE, State.PENDING_CASE_ISSUED);
 
         // Then
-        verify(draftCaseDataService, never()).hasUnsubmittedCaseData(CASE_REFERENCE, enforceTheOrder);
+        verify(enforcementOrderService, never()).hasDraftEnforcementOrder(CASE_REFERENCE);
+        verify(enforcementOrderService, never()).findDraftCaseData(CASE_REFERENCE);
         assertThat(pcsCase.getEnforcementOrder()).isNull();
     }
 
