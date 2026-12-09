@@ -27,7 +27,16 @@ public class FeatureFlagView {
                                     .enforcementEnabled(getFlag(FeatureFlag.ENFORCEMENT))
                                     .deleteUnissuedClaimEnabled(getFlag(FeatureFlag.DELETE_UNISSUED_CLAIM))
                                     .caseManagementR2Enabled(getFlag(FeatureFlag.CASE_MANAGEMENT_R2))
+                                    .hearingAndNotificationTabsEnabled(
+                                        chosenUsersOrRelease2(FeatureFlag.HEARING_AND_NOTIFICATION_TABS))
+                                    .manageHearingR2Enabled(chosenUsersOrRelease2(FeatureFlag.MANAGE_HEARING_R2))
                                     .build());
+    }
+
+    /** Case management release 2 gives the feature to all court staff; until then, only the users chosen for it. */
+    private VerticalYesNo chosenUsersOrRelease2(FeatureFlag featureFlag) {
+        return VerticalYesNo.from(featureToggleService.isEnabled(featureFlag)
+                                      || featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2));
     }
 
     private VerticalYesNo getFlag(FeatureFlag featureFlag) {
