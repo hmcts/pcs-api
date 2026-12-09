@@ -63,6 +63,12 @@ export const makeAnOrder = {
   closeAndReturnToCaseDetailsButton: `Close and Return to case details`,
   whatHappensNextHeader: `What happens next`,
   caseWorkerWillReviewParagraph: `A caseworker will review the order.`,
-  confirmHeader: `Order sent to caseworker for review`
+  confirmHeader: `Order sent to caseworker for review`,
+  nextStepsLabel: `Next steps`,
+  orderSubmittedForReviewText: `has submitted an order for review.`,
+  reviewOrderLinkPrefix: `Review the`,
+  returnOrIssueOrderText: `then either return it to the judge with a query or issue it. The task will close when the order is returned or issued.`,
+  reviewOrderHeader: `Review the order`,
+  orderToIssueHeader: `Order to issue`
 
 };

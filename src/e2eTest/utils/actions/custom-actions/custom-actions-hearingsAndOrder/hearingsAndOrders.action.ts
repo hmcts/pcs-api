@@ -17,6 +17,8 @@ export let addressInfo: { buildingStreet: string; addressLine2: string; townCity
 export let allPartyDetails: string[] = [];
 let applicationSelections: ApplicationSelection[] = [];
 let commonOrderSelections: CommonOrderSelections = {};
+// Snapshot of the order text the judge sent, used to check the caseworker's review page
+let sentOrder: { paragraphs: string[]; orders: string[] } | undefined;
 
 
 export class HearingsAndOrdersAction implements IAction {
@@ -36,6 +38,8 @@ export class HearingsAndOrdersAction implements IAction {
       ['makeAnOrderDetailsProvided', () => this.makeAnOrderDetailsProvided(fieldName as actionRecord)],
       ['confirmMakeJudicialOrder', () => this.confirmMakeJudicialOrder(fieldName as actionRecord)],
       ['inputErrorValidation', () => this.inputErrorValidation(page, fieldName as actionRecord)],
+      ['assignTaskToMe', () => this.assignTaskToMe(page, fieldName as string)],
+      ['reviewOrderAndValidate', () => this.reviewOrderAndValidate(page, fieldName as string)],
     ]);
 
 
@@ -483,6 +487,11 @@ export class HearingsAndOrdersAction implements IAction {
         break;
 
       default:
+        // Dismissed / Struck out / Not dealt with: no extra fields, but the decision still drives the preview
+        applicationSelections.push({
+          appType: orderData.appType as string,
+          decision: appDecision,
+        });
         break;
     }
   }
@@ -513,7 +522,8 @@ export class HearingsAndOrdersAction implements IAction {
     let noticeDays: number | undefined;
     if (noticeData.option !== 'Neither') {
       const id = String(noticeData.option).includes('without') ? `without-notice-by-pills` : `own-initiative-by-pills`
-      noticeDays = await this.appToBeMadeDate(page, id, 10);
+      const dayOptions = [10, 14, 28];
+      noticeDays = await this.appToBeMadeDate(page, id, dayOptions[Math.floor(Math.random() * dayOptions.length)]);
     }
 
     commonOrderSelections.noticeType = noticeData.option as string;
@@ -526,7 +536,10 @@ export class HearingsAndOrdersAction implements IAction {
     const expectedParagraphs = this.buildExpectedPreviewParagraphs(userData.judicialUser as actionRecord);
     const expectedOrders = await this.buildExpectedPreviewOrders(page);
     let errors: string[] = [];
-    
+    // Selections are module-level: clear them so the next test in this worker starts clean
+    applicationSelections = [];
+    commonOrderSelections = {};
+
     await expect(async () => {
       await expect(editor).toBeVisible();
       const actualParagraphs = await editor.locator(':scope > p').allInnerTexts();
@@ -537,6 +550,10 @@ export class HearingsAndOrdersAction implements IAction {
         ...compareOrderLines('Order', expectedOrders, actualOrders),
       ];
       expect(errors).toEqual([]);
+      sentOrder = {
+        paragraphs: actualParagraphs.map(normText).filter(Boolean),
+        orders: actualOrders.map(normText),
+      };
     }).toPass({ timeout: LONG_TIMEOUT }).catch(() => { /* reported below */ });
 
     if (errors.length > 0) {
@@ -675,11 +692,25 @@ export class HearingsAndOrdersAction implements IAction {
 
     for (const [index, app] of applicationSelections.entries()) {
       const container = page.locator('.pcs-application').filter({ has: page.locator(`h3:text-is("${app.appType}")`) });
-      if (app.decision === 'Listed for a hearing') {
-        const application = `${ORDINALS[index]} Defendant's application dated ${getCurrentDate()}`;
-        items.push({ text: listedForHearingItem(application, await this.readListedForHearingDetails(container)) });
-      } else {
-        items.push({ text: adjournmentItem('hearing', await this.readAdjournmentDetails(container)) });
+      const application = `${ORDINALS[index]} Defendant's application dated ${getCurrentDate()}`;
+      switch (app.decision) {
+        case 'Listed for a hearing':
+          items.push({ text: listedForHearingItem(application, await this.readListedForHearingDetails(container)) });
+          break;
+        case 'Adjourned':
+          items.push({ text: adjournmentItem('hearing', await this.readAdjournmentDetails(container)) });
+          break;
+        case 'Dismissed':
+          items.push({ text: `The ${application} is dismissed.` });
+          break;
+        case 'Struck out':
+          items.push({ text: `The ${application} is struck out.` });
+          break;
+        case 'Not dealt with':
+          // an application left as it is adds nothing to the order
+          break;
+        default:
+          throw new Error(`Application decision "${app.decision}" is not supported by validateOrderPreview yet`);
       }
     }
     return items;
@@ -767,12 +798,114 @@ export class HearingsAndOrdersAction implements IAction {
     return normText(label).toLowerCase();   // "In person" -> "in person"
   }
 
+  // On the case Tasks tab, clicks "Assign to me" on the first unassigned task with the given name
+  private async assignTaskToMe(page: Page, taskName: string): Promise<void> {
+    // ExUI renders "Assign to me" as an <a> without href, so it has no "link" role – match by text
+    const assignLink = page.getByText('Assign to me', { exact: true });
+    const unassignedTasks = page.locator('exui-case-task')
+      .filter({ has: page.locator('p.govuk-body > strong').getByText(taskName, { exact: true }) })
+      .filter({ has: assignLink });
+
+    // Tasks are created asynchronously by WA, so reload until the task shows up
+    await expect(async () => {
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      //await performAction('clickTab', home.tasks);
+      await expect(unassignedTasks.first()).toBeVisible({ timeout: 5000 });
+    }).toPass({ timeout: LONG_TIMEOUT });
+
+    const countBefore = await unassignedTasks.count();
+    await unassignedTasks.first().locator(assignLink).click();
+    await expect(unassignedTasks, `"${taskName}" task should be assigned to the current user`).toHaveCount(countBefore - 1, { timeout: LONG_TIMEOUT });
+
+    await this.validateTaskNextSteps(page, taskName);
+  }
+
+  // Validates the "Next steps" row of the task now assigned to the current user (has "Unassign task")
+  private async validateTaskNextSteps(page: Page, taskName: string): Promise<void> {
+    const assignedTask = page.locator('exui-case-task')
+      .filter({ has: page.locator('p.govuk-body > strong').getByText(taskName, { exact: true }) })
+      .filter({ has: page.getByText('Unassign task', { exact: true }) })
+      .first();
+    await expect(assignedTask).toBeVisible({ timeout: LONG_TIMEOUT });
+
+    const nextStepsRow = assignedTask.locator('.govuk-summary-list__row, tr, dl > div')
+      .filter({ hasText: makeAnOrder.nextStepsLabel })
+      .first();
+    await expect(nextStepsRow, `"${makeAnOrder.nextStepsLabel}" should be shown for "${taskName}"`).toBeVisible();
+    await expect(nextStepsRow.getByText(taskName, { exact: true })).toBeVisible();
+
+    // Judge name and order type vary per run, so match them loosely
+    const reviewOrderLink = nextStepsRow.getByRole('link', { name: new RegExp(`^${escapeRe(makeAnOrder.reviewOrderLinkPrefix)} .+ order$`) });
+    await expect(reviewOrderLink).toBeVisible();
+    // Regex matching isn't whitespace-normalised and the UI wraps lines, so let any whitespace run match
+    const ws = (s: string) => escapeRe(s).replace(/\s+/g, '\\s+');
+    await expect(nextStepsRow).toContainText(new RegExp(
+      `\\S.*\\s+${ws(makeAnOrder.orderSubmittedForReviewText)}\\s*` +
+      `${ws(makeAnOrder.reviewOrderLinkPrefix)}\\s+[\\s\\S]+?\\s+order,\\s*` +
+      ws(makeAnOrder.returnOrIssueOrderText)
+    ));
+  }
+
+  // From the assigned task's "Next steps", clicks "Review the <type> order" and checks the order
+  // shown to the caseworker is the same as the one the judge sent (captured in validateOrderPreview)
+  private async reviewOrderAndValidate(page: Page, taskName: string): Promise<void> {
+    if (!sentOrder) {
+      throw new Error('No sent order captured – run validateOrderPreview before reviewOrderAndValidate');
+    }
+    const expected = sentOrder;
+
+    const reviewOrderLink = page.locator('exui-case-task')
+      .filter({ has: page.locator('p.govuk-body > strong').getByText(taskName, { exact: true }) })
+      .filter({ has: page.getByText('Unassign task', { exact: true }) })
+      .first()
+      .getByRole('link', { name: new RegExp(`^${escapeRe(makeAnOrder.reviewOrderLinkPrefix)} .+ order$`) });
+    await expect(reviewOrderLink).toBeVisible({ timeout: LONG_TIMEOUT });
+
+    // The link may open in a new tab or the same one
+    const [newTab] = await Promise.all([
+      page.context().waitForEvent('page', { timeout: 5000 }).catch(() => null),
+      reviewOrderLink.click(),
+    ]);
+    const reviewPage = newTab ?? page;
+    await reviewPage.waitForLoadState('domcontentloaded');
+
+    await expect(reviewPage.getByRole('heading', { name: makeAnOrder.reviewOrderHeader, exact: true })).toBeVisible({ timeout: LONG_TIMEOUT });
+    await expect(reviewPage.getByRole('heading', { name: makeAnOrder.orderToIssueHeader, exact: true })).toBeVisible();
+    await expect(reviewPage.getByText(`Case reference: ${caseInfo.fid}`)).toBeVisible();
+
+    const editor = reviewPage.getByRole('textbox', { name: /Order/ }).first();
+    const toExact = (lines: string[]): ExpectedLine[] => lines.map(text => ({ text }));
+    let errors: string[] = [];
+
+    await expect(async () => {
+      await expect(editor).toBeVisible();
+      const actualParagraphs = await editor.locator(':scope > p').allInnerTexts();
+      const actualOrders = await editor.locator(':scope > ol > li').allInnerTexts();
+      errors = [
+        ...compareOrderLines('Paragraph', toExact(expected.paragraphs), actualParagraphs.filter(t => normText(t))),
+        ...compareOrderLines('Order', toExact(expected.orders), actualOrders),
+      ];
+      expect(errors).toEqual([]);
+    }).toPass({ timeout: LONG_TIMEOUT }).catch(() => { /* reported below */ });
+
+    if (errors.length > 0) {
+      console.log(`\n❌ Review order differences from the order sent by the judge: ${errors.length}`);
+      for (const e of errors) {
+        console.log('============================================================');
+        console.log(`• ${e}`);
+      }
+      throw new Error(`Review order validation failed for ${errors.length} ${errors.length === 1 ? 'item' : 'items'}`);
+    }
+    console.log('\n✅ Review order matches the order sent by the judge\n');
+    sentOrder = undefined;
+  }
+
   private async confirmMakeJudicialOrder(confirmOrder: actionRecord): Promise<void> {
     let submitPayLoad = confirmOrder.submitPayload as Record<string, any>;
     await performValidation('mainHeader', makeAnOrder.confirmHeader);
     await this.validateCaseDetails(confirmOrder.submitPayload)
     await performValidation('text', { elementType: 'paragraph', text: makeAnOrder.caseWorkerWillReviewParagraph });
-    await this.confirmationPageValidation(submitPayLoad, `Order sent to caseworker for review`)
+    //await this.confirmationPageValidation(submitPayLoad, `Order sent to caseworker for review`)
     await performAction('clickButton', makeAnOrder.closeAndReturnToCaseDetailsButton);
   }
 

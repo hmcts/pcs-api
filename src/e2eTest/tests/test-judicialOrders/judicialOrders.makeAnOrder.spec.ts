@@ -1,9 +1,9 @@
 import { createCaseApiData, makeAnApplicationApiData, submitCaseApiData } from '@data/api-data';
 import { initializeExecutor, performValidation } from '@utils/controller';
-import test from '@playwright/test';
+import test, { BrowserContext, expect, Page } from '@playwright/test';
 import { caseInfo, defendantUserDetails } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
-import { caseSummary, user } from '@data/page-data';
+import { caseSummary, home, user } from '@data/page-data';
 import {
   CaseManagementCommonUtils
 } from "@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action";
@@ -11,6 +11,8 @@ import { makeAnOrder } from "@data/page-data-figma/page-data-judicialOrders-figm
 import { midEventLRRespondPossessionClaimApiData } from '@data/api-data/respondPossessionClaimMidEventLR.api.data';
 import { initializeHOExecutor, performAction } from '@utils/controller-hearingsAndOrders';
 import { MAKE_AN_ORDER } from '@utils/actions/custom-actions/launchDarkly.action';
+import { dismissCookieBanner } from '@config/cookie-banner';
+import { getCaseTypeId } from '@utils/common/caseType.utils';
 
 
 test.use({ storageState: undefined })
@@ -21,7 +23,7 @@ test.beforeEach(async ({ page, context }) => {
   await context.clearCookies();
   initializeExecutor(page);
   initializeHOExecutor(page);
-  
+
   await performAction('skipTestIfFlagOff', MAKE_AN_ORDER)
   await test.step(`Given the user creates a case and completes the payment via API,`, async () => {
     submitPayload = submitCaseApiData.submitCasePayloadCaseFileView();
@@ -210,8 +212,8 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
 
       });
     });
-  
-    test('Judicial Orders - Judge creates an order to Adjourn the application hearing',
+
+  test('Judicial Orders - Judge creates an order to Adjourn the application hearing',
     {
       tag: ['@HO, @regression'],
       annotation: [
@@ -268,6 +270,95 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
       });
     });
 
+  test('Judicial Orders - Judge creates an order to Dismiss the application hearing',
+    {
+      tag: ['@HO, @regression'],
+      annotation: [
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
+        { type: 'ac', description: 'AC1 and AC2' },
+      ],
+    },
+    async ({ page, context }) => {
+      await performAction('fetchCurrentUserAPI', { email: user.judicialJudgeUser.email });
+      const recitalTextInput = CaseManagementCommonUtils.generateRandomString(makeAnOrder.recitalParagraphHiddenTextInput);
+      await test.step(`Given the user selects the "Make an Order" event from the event dropdown`, async () => {
+        await performAction('selectAnEvent', { eventType: caseSummary.makeAnOrder });
+        await performValidation('mainHeader', makeAnOrder.mainHeader);
+      });
+
+      await test.step(`When the user provides input in make an order `, async () => {
+        await performAction('makeAnOrderRecitalSection', {
+          submitPayload: submitPayload,
+          recitalCheckBox: makeAnOrder.recitalCheckBox,
+          textLabel: makeAnOrder.recitalParagraphHiddenTextLabel,
+          recitalInput: recitalTextInput,
+        });
+
+        for (const [index] of defendantUserDetails.entries()) {
+          await performAction('makeAnOrderApplicationsSection', {
+            question: `${makeAnOrder.appDecisionHiddenQuestion} GA${index + 1}?`,
+            option: makeAnOrder.decisionHiddenOptions[2],
+            appType: `GA${index + 1}: Adjourn the hearing`,
+            index: index
+          });
+        };
+
+        await performAction('makeAnOrderClaimSection', {
+          question: makeAnOrder.makeAnOrderOnTheClaimQuestion,
+          option: makeAnOrder.claimOrderRadioOption,
+          decision: 'Adjournment',
+          adjournQuestion: makeAnOrder.whatIsAdjourned,
+          adjournOption: makeAnOrder.adjournedOption
+        });
+
+        await performAction('makeAnOrderCostsSection', {
+          question: makeAnOrder.neitherPartyQuestion,
+          option: makeAnOrder.neitherPartyCostsRadioOption[Math.floor(Math.random() * makeAnOrder.neitherPartyCostsRadioOption.length)],
+        });
+
+        await performAction('makeAnOrderNoticeSection', {
+          question: makeAnOrder.noticeQuestion,
+          option: makeAnOrder.noticeRadioOptions[Math.floor(Math.random() * makeAnOrder.noticeRadioOptions.length)],
+        });
+
+        await performAction('validateOrderPreview', { judicialUser: user.judicialJudgeUser });
+        await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
+
+        await clearBrowserSession(page, context);
+        await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
+        const pages = page.context().pages();
+        const firstTab = pages[0];
+        await firstTab.bringToFront();
+        await dismissCookieBanner(page, 'additional');
+        await performAction('login', user.hearingCenterAdmin);
+        await dismissCookieBanner(page, 'analytics');
+        await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
+        await performValidation('mainHeader', home.caseSummary);
+        await performAction('clickTab', home.tasks);
+        await performAction('assignTaskToMe', 'Confirm order review');
+        await performAction('reviewOrderAndValidate', 'Confirm order review');
+
+      });
+    });
+
 });
+
+async function clearBrowserSession(page: Page, context: BrowserContext): Promise<void> {
+  await context.clearCookies();
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  const storageInfo = await page.evaluate(() => ({
+    localStorageLength: localStorage.length,
+    sessionStorageLength: sessionStorage.length,
+  }));
+
+  const cookies = await context.cookies();
+  expect(cookies, 'Checking if all the cookies have cleared').toHaveLength(0);
+  expect(storageInfo.localStorageLength, 'Checking if local storage have cleared').toBe(0);
+  expect(storageInfo.sessionStorageLength, 'Checking if session storage have cleared').toBe(0);
+}
 
 

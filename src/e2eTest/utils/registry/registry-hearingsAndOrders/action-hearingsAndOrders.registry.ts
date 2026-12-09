@@ -46,6 +46,8 @@ export class ActionHORegistry {
     ['validateCaseSummaryDetails', new CreateCaseAction()],
     ['navigateToSummaryPage', new HearingsAndOrdersAction()],
     ['selectAnEvent', new HearingsAndOrdersAction()],
+    ['assignTaskToMe', new HearingsAndOrdersAction()],
+    ['reviewOrderAndValidate', new HearingsAndOrdersAction()],
     ['selectDocumentToAmend', new HearingsAndOrdersAction()],
     ['changeCaseState', new HearingsAndOrdersAction()],
     ['confirmCaseStateChange', new HearingsAndOrdersAction()],
