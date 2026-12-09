@@ -338,6 +338,8 @@ bulk-print:
     enabled: ${BULK_PRINT_WORKER_ENABLED:true}
   # Claim packs for claims where the claimant said a gen app would follow are held for this long after issue.
   claim-pack-gen-app-expected-hold: ${CLAIM_PACK_GEN_APP_EXPECTED_HOLD:24h}
+  # A defendant claim pack longer than this goes without the claimant's evidence: one envelope's worth for Xerox.
+  claim-pack-max-pages: ${BULK_PRINT_CLAIM_PACK_MAX_PAGES:150}
   blank-forms:
     defence-form: classpath:forms/ONC-002R-defence-form.pdf
     counterclaim-form: classpath:forms/ONC-003-counterclaim.pdf

@@ -11,6 +11,7 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.DocToolkitException;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.service.coverletter.CoveringLetterProvider;
 import uk.gov.hmcts.reform.pcs.ccd.service.coversheet.CoversheetProvider;
@@ -35,6 +36,7 @@ import static org.assertj.core.api.InstanceOfAssertFactories.list;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -496,6 +498,30 @@ class BulkPrintServiceTest {
 
         verify(pdfMerger).merge(any());
         verifyNoInteractions(letterAssembler);
+    }
+
+    @Test
+    @DisplayName("Fails a claim pack with evidence on a passing failure, to retry it with the evidence")
+    void shouldFailAClaimPackWithEvidenceOnATransientFailure() {
+        when(caseReferenceFormatter.formatCaseReferenceWithDashes(any())).thenReturn("1234-5678-9012-3456");
+        when(coversheetProvider.render(any(), any(), any())).thenReturn("coversheet".getBytes());
+        when(letterDocumentFetcher.fetchBytes(any())).thenReturn("document".getBytes());
+        when(blankClaimPackFormsProvider.getBlankResponseForm()).thenReturn("blank-response".getBytes());
+        when(blankClaimPackFormsProvider.getBlankCounterclaimForm()).thenReturn("blank-counterclaim".getBytes());
+        BulkPrintMergeException transientFailure = new BulkPrintMergeException("converter unavailable",
+            new DocToolkitException(DocToolkitException.Reason.DOCUMENTS_FAILED, "converter unavailable", true,
+                null));
+        when(letterAssembler.assembleLetter(any(), any(), any())).thenThrow(transientFailure);
+        DocumentEntity claimForm = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .build();
+        DocumentEntity evidence = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .build();
+        AddressUK address = AddressUK.builder()
+            .addressLine1("1 High Street").postTown("London").postCode("W1 1AA").build();
+
+        assertThatThrownBy(() -> underTest.sendPack(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK,
+            "Jane Doe", address, List.of(claimForm, evidence), List.of(evidence))).isSameAs(transientFailure);
+        verify(sendLetterApi, never()).sendLetter(any(), any(LetterV3.class));
     }
 
     private void stubSend(byte[] coversheetBytes) {

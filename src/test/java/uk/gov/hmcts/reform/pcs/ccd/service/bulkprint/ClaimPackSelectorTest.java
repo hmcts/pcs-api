@@ -159,8 +159,10 @@ class ClaimPackSelectorTest {
         PcsCaseEntity pcsCase = englishCase(pinA);
         attachEvidence(pcsCase, notice);
 
-        assertThat(defendantCandidates(pcsCase)).singleElement()
-            .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(pinA, claimForm, notice));
+        assertThat(defendantCandidates(pcsCase)).singleElement().satisfies(candidate -> {
+            assertThat(candidate.documents()).containsExactly(pinA, claimForm, notice);
+            assertThat(candidate.evidence()).containsExactly(notice);
+        });
     }
 
     @Test
