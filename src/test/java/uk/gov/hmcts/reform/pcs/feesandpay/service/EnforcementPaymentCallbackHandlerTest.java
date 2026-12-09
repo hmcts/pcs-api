@@ -43,7 +43,7 @@ class EnforcementPaymentCallbackHandlerTest {
         when(enforcementOrderRepository.findById(enforcementApplicationId))
             .thenReturn(Optional.of(enforcementOrderEntity));
 
-        underTest.handle(paymentStatusCallback, feePaymentEntity);
+        underTest.handle(paymentStatusCallback, feePaymentEntity, null);
 
         assertThat(enforcementOrderEntity.getState()).isEqualTo(EnforcementState.CASE_PROGRESSION);
         verify(enforcementOrderRepository).save(enforcementOrderEntity);
@@ -58,7 +58,7 @@ class EnforcementPaymentCallbackHandlerTest {
         when(enforcementOrderRepository.findById(enforcementApplicationId))
             .thenReturn(Optional.of(enforcementOrderEntity));
 
-        underTest.handle(paymentStatusCallback, feePaymentEntity);
+        underTest.handle(paymentStatusCallback, feePaymentEntity, null);
 
         assertThat(enforcementOrderEntity.getState()).isEqualTo(EnforcementState.CASE_PROGRESSION);
         verify(enforcementOrderRepository, never()).save(enforcementOrderEntity);
@@ -68,7 +68,7 @@ class EnforcementPaymentCallbackHandlerTest {
     void shouldNotLookUpEnforcementApplicationWhenPaymentIsNotPaid() {
         FeePaymentEntity feePaymentEntity = feePayment(UUID.randomUUID(), PaymentStatus.NOT_PAID);
 
-        underTest.handle(paymentStatusCallback, feePaymentEntity);
+        underTest.handle(paymentStatusCallback, feePaymentEntity, null);
 
         verify(enforcementOrderRepository, never()).findById(any());
     }
@@ -79,7 +79,7 @@ class EnforcementPaymentCallbackHandlerTest {
         FeePaymentEntity feePaymentEntity = feePayment(enforcementApplicationId, PaymentStatus.PAID);
         when(enforcementOrderRepository.findById(enforcementApplicationId)).thenReturn(Optional.empty());
 
-        Throwable throwable = catchThrowable(() -> underTest.handle(paymentStatusCallback, feePaymentEntity));
+        Throwable throwable = catchThrowable(() -> underTest.handle(paymentStatusCallback, feePaymentEntity, null));
 
         assertThat(throwable).isInstanceOf(EnforcementApplicationNotFoundException.class);
         verify(enforcementOrderRepository).findById(enforcementApplicationId);

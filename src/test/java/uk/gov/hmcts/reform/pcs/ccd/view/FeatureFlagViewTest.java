@@ -19,7 +19,6 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
-import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 import static org.mockito.ArgumentMatchers.any;
@@ -27,8 +26,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.HEARING_AND_NOTIFICATION_TABS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.EVICTION_SCHEDULING;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RECORD_WARRANT_RETURN;
@@ -42,17 +43,19 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.WALES_MAKE_A_CLAIM;
 class FeatureFlagViewTest {
 
     private static final Map<FeatureFlag, Function<FeatureFlags, VerticalYesNo>> FLAG_GETTERS = Map.ofEntries(
-        entry(CASEWORKER_EVENTS, FeatureFlags::getCaseWorkerEventsEnabled),
-        entry(RELEASE_1_DOT_2, FeatureFlags::getRelease1dot2Enabled),
-        entry(RELEASE_1_DOT_3, FeatureFlags::getRelease1dot3Enabled),
-        entry(RELEASE_1B, FeatureFlags::getRelease1bEnabled),
-        entry(RELEASE_1_DOT_4, FeatureFlags::getRelease1dot4Enabled),
-        entry(WALES_MAKE_A_CLAIM, FeatureFlags::getWalesMakeAClaimEnabled),
-        entry(CUI_RESPOND_TO_CLAIM_LR, FeatureFlags::getCuiRespondToClaimLrEnabled),
-        entry(MAKE_ORDER, FeatureFlags::getMakeOrderEnabled),
-        entry(ENFORCEMENT, FeatureFlags::getEnforcementEnabled),
-        entry(RECORD_WARRANT_RETURN, FeatureFlags::getRecordWarrantReturnEnabled),
-        entry(EVICTION_SCHEDULING, FeatureFlags::getEvictionSchedulingEnabled)
+        Map.entry(CASEWORKER_EVENTS, FeatureFlags::getCaseWorkerEventsEnabled),
+        Map.entry(RELEASE_1_DOT_2, FeatureFlags::getRelease1dot2Enabled),
+        Map.entry(RELEASE_1_DOT_3, FeatureFlags::getRelease1dot3Enabled),
+        Map.entry(RELEASE_1B, FeatureFlags::getRelease1bEnabled),
+        Map.entry(RELEASE_1_DOT_4, FeatureFlags::getRelease1dot4Enabled),
+        Map.entry(WALES_MAKE_A_CLAIM, FeatureFlags::getWalesMakeAClaimEnabled),
+        Map.entry(CUI_RESPOND_TO_CLAIM_LR, FeatureFlags::getCuiRespondToClaimLrEnabled),
+        Map.entry(MAKE_ORDER, FeatureFlags::getMakeOrderEnabled),
+        Map.entry(ENFORCEMENT, FeatureFlags::getEnforcementEnabled),
+        Map.entry(CASE_MANAGEMENT_R2, FeatureFlags::getCaseManagementR2Enabled),
+        Map.entry(HEARING_AND_NOTIFICATION_TABS, FeatureFlags::getHearingAndNotificationTabsEnabled),
+        Map.entry(RECORD_WARRANT_RETURN, FeatureFlags::getRecordWarrantReturnEnabled),
+        Map.entry(EVICTION_SCHEDULING, FeatureFlags::getEvictionSchedulingEnabled)
     );
 
     @Mock

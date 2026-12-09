@@ -72,6 +72,8 @@ public class ShowConditions {
             case CUI_RESPOND_TO_CLAIM_LR -> "cuiRespondToClaimLrEnabled";
             case MAKE_ORDER -> "makeOrderEnabled";
             case ENFORCEMENT -> "enforcementEnabled";
+            case CASE_MANAGEMENT_R2 -> "caseManagementR2Enabled";
+            case HEARING_AND_NOTIFICATION_TABS -> "hearingAndNotificationTabsEnabled";
             case RECORD_WARRANT_RETURN -> "recordWarrantReturnEnabled";
             case EVICTION_SCHEDULING -> "evictionSchedulingEnabled";
             default -> throw new IllegalArgumentException("Flag %s does not have a CCD field yet"

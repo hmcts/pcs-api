@@ -32,6 +32,9 @@ class BreathingSpaceRepositoryIT extends AbstractPostgresContainerIT {
     private PcsCaseRepository pcsCaseRepository;
 
     @Autowired
+    private ClaimRepository claimRepository;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @Autowired
@@ -59,7 +62,7 @@ class BreathingSpaceRepositoryIT extends AbstractPostgresContainerIT {
 
         // When
         List<BreathingSpaceEntity> results =
-            breathingSpaceRepository.findByCaseReference(CASE_REFERENCE);
+            breathingSpaceRepository.findByPcsCase_CaseReferenceOrderByCreatedAtDescIdDesc(CASE_REFERENCE);
 
         // Then
         assertThat(results)
@@ -77,7 +80,7 @@ class BreathingSpaceRepositoryIT extends AbstractPostgresContainerIT {
         jdbcTemplate.update(
             """
                 INSERT INTO breathing_space
-                    (id, pcs_case_id, reference_number)
+                    (id, case_id, reference_number)
                 VALUES (?, ?, ?)
                 """,
             id,
@@ -111,7 +114,7 @@ class BreathingSpaceRepositoryIT extends AbstractPostgresContainerIT {
     ) {
         jdbcTemplate.update("""
             INSERT INTO breathing_space
-                (id, pcs_case_id, reference_number, created_at)
+                (id, case_id, reference_number, created_at)
             VALUES (?, ?, ?, ?)
             """,
                             UUID.randomUUID(),
