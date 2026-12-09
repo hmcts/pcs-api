@@ -14,7 +14,13 @@ ALTER TABLE public.hearing
   ALTER COLUMN notice_issued DROP NOT NULL,
   ADD COLUMN hmc_hearing_id VARCHAR(60) CONSTRAINT case_hearing_hmc_hearing_id_uk UNIQUE,
   ADD COLUMN hmc_hearing_status VARCHAR(64),
-  ADD COLUMN pcs_hearing_status VARCHAR(64);
+  ADD COLUMN pcs_hearing_status VARCHAR(64),
+  -- Hearings made in PCS still need every one of these.
+  ADD CONSTRAINT case_hearing_pcs_hearing_fields_ck CHECK (
+    hmc_hearing_id IS NOT NULL
+    OR (type IS NOT NULL AND notice_wording IS NOT NULL AND hearing_date IS NOT NULL AND date IS NOT NULL
+      AND duration_hours IS NOT NULL AND duration_minutes IS NOT NULL AND issue_notice IS NOT NULL
+      AND notice_issued IS NOT NULL));
 
 -- What was asked for, one row per version of the request: HMC raises the version each time it is amended.
 -- HMC's hearing window is either a date range or a date and time the hearing must start, so it takes three columns.
