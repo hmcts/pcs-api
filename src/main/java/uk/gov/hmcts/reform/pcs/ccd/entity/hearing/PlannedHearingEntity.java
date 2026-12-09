@@ -73,8 +73,10 @@ public class PlannedHearingEntity {
 
     /** Sets the hearing days of this version, linking each back to it. */
     public void replaceSchedule(List<PlannedHearingScheduleEntity> days) {
+        // Copied first, so passing this version's own schedule does not empty it.
+        List<PlannedHearingScheduleEntity> newDays = List.copyOf(days);
         schedule.clear();
-        days.forEach(day -> {
+        newDays.forEach(day -> {
             day.setPlannedHearing(this);
             schedule.add(day);
         });

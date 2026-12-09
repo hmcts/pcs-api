@@ -24,10 +24,12 @@ import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingDaySchedule;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingDetails;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingListingResponse;
+import uk.gov.hmcts.reform.pcs.hearings.model.HearingWindow;
 import uk.gov.hmcts.reform.pcs.hearings.model.HmcHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HmcHearingUpdate;
 import uk.gov.hmcts.reform.pcs.hearings.model.RequestDetails;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -93,18 +95,120 @@ class HmcHearingPersistenceServiceTest {
         ArgumentCaptor<HearingRequirementsEntity> requirements =
             ArgumentCaptor.forClass(HearingRequirementsEntity.class);
         verify(hearingRequirementsRepository).save(requirements.capture());
-        assertThat(requirements.getValue().getHmcHearingRequestVersion()).isEqualTo(1);
-        assertThat(requirements.getValue().getHearingChannelKeys()).containsExactly("INTER");
+        HearingRequirementsEntity saved = requirements.getValue();
+        assertThat(saved.getHmcHearingRequestVersion()).isEqualTo(1);
+        assertThat(saved.getHearingTypeKey()).isEqualTo("AAA3-DIS");
+        assertThat(saved.getHearingPriorityKey()).isEqualTo("Standard");
+        assertThat(saved.getHearingChannelKeys()).containsExactly("INTER");
+        assertThat(saved.getIsAutoListFlag()).isTrue();
+        assertThat(saved.getIsHearingInWelshFlag()).isFalse();
+        assertThat(saved.getHearingWindowStartDate()).isEqualTo(LocalDate.of(2026, 11, 30));
+        assertThat(saved.getHearingWindowEndDate()).isEqualTo(LocalDate.of(2026, 12, 11));
+        assertThat(saved.getHearingWindowFirstDatetime()).isNull();
+        assertThat(saved.getDurationMinutes()).isEqualTo(90);
+        assertThat(saved.getListingComments()).isEqualTo("Needs a hearing loop");
+        assertThat(saved.getNumberOfPhysicalAttendees()).isEqualTo(2);
+        assertThat(saved.getIsPrivateHearingRequiredFlag()).isFalse();
+        assertThat(saved.getIsLinkedHearing()).isFalse();
 
         ArgumentCaptor<PlannedHearingEntity> planned = ArgumentCaptor.forClass(PlannedHearingEntity.class);
         verify(plannedHearingRepository).save(planned.capture());
         assertThat(planned.getValue().getPcsPlannedHearingVersion()).isEqualTo(1);
         assertThat(planned.getValue().getListingStatusKey()).isEqualTo("FIXED");
+        assertThat(planned.getValue().getListingCaseStatusKey()).isEqualTo("LISTED");
+        assertThat(planned.getValue().getPlannedHearingCancellationReasonKey()).isNull();
         assertThat(planned.getValue().getSchedule()).singleElement()
             .satisfies(day -> {
                 assertThat(day.getPlannedDurationMinutes()).isEqualTo(90);
                 assertThat(day.getPlannedHearingVenueKey()).isEqualTo("231596");
+                assertThat(day.getPlannedHearingRoomKey()).isEqualTo("Court 1");
             });
+    }
+
+    @Test
+    void shouldKeepTheSavedHmcStatusWhenANotificationHasNone() {
+        HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID)
+            .hmcHearingStatus("LISTED").build();
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
+            .thenReturn(Optional.empty());
+        HmcHearingResponse noUpdate = notification(CASE_REFERENCE);
+        noUpdate.setHearingUpdate(null);
+
+        underTest.save(noUpdate, reply(), IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        assertThat(existing.getHmcHearingStatus()).isEqualTo("LISTED");
+    }
+
+    @Test
+    void shouldSaveTheCancellationReasonAsANewVersion() {
+        HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
+        PlannedHearingEntity latest = plannedHearing(existing, 1, "FIXED",
+                                                     LocalDateTime.of(2026, 12, 1, 10, 0), "231596");
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
+            .thenReturn(Optional.of(latest));
+        GetHearingResponse cancelled = reply();
+        cancelled.getHearingResponse().setListingStatus("CNCL");
+        cancelled.getHearingResponse().setHearingCancellationReason("withdraw");
+
+        underTest.save(notification(CASE_REFERENCE), cancelled, IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        ArgumentCaptor<PlannedHearingEntity> planned = ArgumentCaptor.forClass(PlannedHearingEntity.class);
+        verify(plannedHearingRepository).save(planned.capture());
+        assertThat(planned.getValue().getPcsPlannedHearingVersion()).isEqualTo(2);
+        assertThat(planned.getValue().getListingStatusKey()).isEqualTo("CNCL");
+        assertThat(planned.getValue().getPlannedHearingCancellationReasonKey()).isEqualTo("withdraw");
+    }
+
+    @Test
+    void shouldAddANewVersionWhenOnlyTheRoomChanges() {
+        HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
+        PlannedHearingEntity latest = plannedHearing(existing, 1, "FIXED",
+                                                     LocalDateTime.of(2026, 12, 1, 10, 0), "231596");
+        latest.getSchedule().getFirst().setPlannedHearingRoomKey("Court 2");
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
+            .thenReturn(Optional.of(latest));
+
+        underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        ArgumentCaptor<PlannedHearingEntity> planned = ArgumentCaptor.forClass(PlannedHearingEntity.class);
+        verify(plannedHearingRepository).save(planned.capture());
+        assertThat(planned.getValue().getPcsPlannedHearingVersion()).isEqualTo(2);
+        assertThat(planned.getValue().getSchedule()).singleElement()
+            .satisfies(day -> assertThat(day.getPlannedHearingRoomKey()).isEqualTo("Court 1"));
+    }
+
+    @Test
+    void shouldNotAddAVersionWhenTheSameDaysArriveInADifferentOrder() {
+        HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
+        PlannedHearingEntity latest = plannedHearing(existing, 1, "FIXED",
+                                                     LocalDateTime.of(2026, 12, 1, 10, 0), "231596");
+        latest.replaceSchedule(List.of(savedDay("827534"), savedDay("231596")));
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
+            .thenReturn(Optional.of(latest));
+        GetHearingResponse reply = reply();
+        reply.getHearingResponse().setHearingDaySchedule(List.of(undatedDay("231596"), undatedDay("827534")));
+
+        underTest.save(notification(CASE_REFERENCE), reply, IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        verify(plannedHearingRepository, never()).save(any());
+    }
+
+    private static PlannedHearingScheduleEntity savedDay(String venueKey) {
+        return PlannedHearingScheduleEntity.builder().plannedHearingVenueKey(venueKey).build();
+    }
+
+    private static HearingDaySchedule undatedDay(String venueKey) {
+        HearingDaySchedule day = new HearingDaySchedule();
+        day.setHearingVenueId(venueKey);
+        return day;
     }
 
     @Test
@@ -177,12 +281,14 @@ class HmcHearingPersistenceServiceTest {
             .hearing(hearing)
             .pcsPlannedHearingVersion(version)
             .listingStatusKey(listingStatus)
+            .listingCaseStatusKey("LISTED")
             .build();
         plannedHearing.replaceSchedule(List.of(PlannedHearingScheduleEntity.builder()
             .plannedStartDatetime(start)
             .plannedEndDatetime(start.plusMinutes(90))
             .plannedDurationMinutes(90)
             .plannedHearingVenueKey(venueKey)
+            .plannedHearingRoomKey("Court 1")
             .build()));
         return plannedHearing;
     }
@@ -219,8 +325,9 @@ class HmcHearingPersistenceServiceTest {
     void shouldNotSaveAPlannedHearingForAHearingThatIsNotListedYet() {
         when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.empty());
         when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(pcsCase));
+        // HMC sends an empty hearingResponse until List Assist lists the hearing.
         GetHearingResponse notListed = reply();
-        notListed.setHearingResponse(null);
+        notListed.setHearingResponse(new HearingListingResponse());
 
         underTest.save(notification(CASE_REFERENCE), notListed, IDEMPOTENCY_KEY);
         runTheEvent();
@@ -295,12 +402,25 @@ class HmcHearingPersistenceServiceTest {
         details.setHearingType("AAA3-DIS");
         details.setHearingPriorityType("Standard");
         details.setHearingChannels(List.of("INTER"));
+        details.setAutoListFlag(true);
+        details.setHearingInWelshFlag(false);
+        HearingWindow window = new HearingWindow();
+        window.setDateRangeStart(LocalDate.of(2026, 11, 30));
+        window.setDateRangeEnd(LocalDate.of(2026, 12, 11));
+        details.setHearingWindow(window);
+        details.setDuration(90);
+        details.setListingComments("Needs a hearing loop");
+        details.setNumberOfPhysicalAttendees(2);
+        details.setPrivateHearingRequiredFlag(false);
+        details.setHearingIsLinkedFlag(false);
         HearingDaySchedule day = new HearingDaySchedule();
         day.setHearingStartDateTime(LocalDateTime.of(2026, 12, 1, 10, 0));
         day.setHearingEndDateTime(LocalDateTime.of(2026, 12, 1, 11, 30));
         day.setHearingVenueId("231596");
+        day.setHearingRoomId("Court 1");
         HearingListingResponse listing = new HearingListingResponse();
         listing.setListingStatus("FIXED");
+        listing.setLaCaseStatus("LISTED");
         listing.setHearingDaySchedule(List.of(day));
 
         GetHearingResponse reply = new GetHearingResponse();
