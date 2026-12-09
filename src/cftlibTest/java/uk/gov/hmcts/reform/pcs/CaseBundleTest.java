@@ -12,6 +12,7 @@ import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.idam.client.IdamClient;
+import uk.gov.hmcts.reform.pcs.auth.ServiceAuthorizationGenerator;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CompletionNextStep;
@@ -109,6 +110,29 @@ class CaseBundleTest extends CftlibTest {
             assertThat(text).contains("Case bundle", "Index", "Statements of case", "Evidence",
                                       "Uncategorised documents", "of " + pdf.getNumberOfPages());
         }
+
+        // What CDAM asks the data store before serving an attached document: a judge can read the bundle, the
+        // claimant's solicitor cannot. Asked directly, as CDAM skips it for the mock dm-store's documents.
+        String judgeToken = idamClient.getAccessToken("judge@pcs.com", "password");
+        String permission = "/cases/" + reference + "/documents/" + bundle.getDocumentId();
+        assertThat(getFromDataStore(permission, judgeToken).statusCode()).isEqualTo(200);
+        assertThat(getFromDataStore(permission, solicitorToken).statusCode()).isEqualTo(404);
+
+        // Case file view has no folder for it and does not list it.
+        HttpResponse<String> caseFileView = getFromDataStore("/categoriesAndDocuments/" + reference, judgeToken);
+        assertThat(caseFileView.statusCode()).isEqualTo(200);
+        assertThat(caseFileView.body()).contains("Statements of case")
+            .doesNotContain("\"bundles\"", bundle.getDocumentId().toString());
+    }
+
+    private static HttpResponse<String> getFromDataStore(String path, String token) throws Exception {
+        return HttpClient.newHttpClient().send(
+            HttpRequest.newBuilder(URI.create("http://localhost:4452" + path))
+                .header("Authorization", token)
+                .header("ServiceAuthorization",
+                        ServiceAuthorizationGenerator.generateTestS2SToken("ccd_case_document_am_api"))
+                .GET().build(),
+            HttpResponse.BodyHandlers.ofString());
     }
 
     private List<CaseBundleEntity> versions(long reference) {
