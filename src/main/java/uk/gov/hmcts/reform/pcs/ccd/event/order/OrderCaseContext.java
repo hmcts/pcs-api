@@ -82,7 +82,10 @@ class OrderCaseContext {
         );
     }
 
-    /** The court managing the case, as an order names where the judge sits: its name, or its venue's without one. */
+    /**
+     * The court managing the case, as an order names where the judge sits: its site name, which reference data cases
+     * as written ("County Court and Family Court", where its court name has "And"), else its court or venue name.
+     */
     private String court(PcsCaseEntity pcsCase) {
         Integer epimsId = pcsCase.getCaseManagementLocation();
         List<CourtVenue> venues = epimsId == null ? List.of()
@@ -92,7 +95,7 @@ class OrderCaseContext {
                 "No court venue found for epimsId " + epimsId + " on case " + pcsCase.getCaseReference());
         }
         CourtVenue venue = venues.getFirst();
-        return StringUtils.firstNonBlank(venue.courtName(), venue.venueName());
+        return StringUtils.firstNonBlank(venue.siteName(), venue.courtName(), venue.venueName());
     }
 
     /** The case's current bundle, for those given the case's bundles. */
