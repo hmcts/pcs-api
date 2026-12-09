@@ -8,7 +8,7 @@ import { initializeCMExecutor, performAction } from '@utils/controller-caseManag
 import {
   checkYourAnswersSendNewMessage, sendAndReplyMessage, sendNewMessage, replyToMessageDetails, replyToMessage
 } from "@data/page-data-figma/page-data-caseManagement-figma";
-import {getCurrentBSTTime} from "@utils/common/string.utils";
+import {getBSTMinutesBetween} from "@utils/common/string.utils";
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 
 
@@ -51,7 +51,8 @@ test.use({ storageState: undefined })
           ],
         },
         async () => {
-          const currentTime = getCurrentBSTTime().replace(/(\d{1,2}:\d{2}):\d{2}/, '$1');
+          let sentTimes: string[] = [];
+          let repliedTimes: string[] = [];
         await test.step(`Given the user selects the "Send and Reply Messages" event from the event dropdown`, async () => {
             await performAction('selectAnEvent', {eventType: caseSummary.sendAndReplyMessage});
             await performValidation('mainHeader', sendAndReplyMessage.mainHeader);
@@ -85,14 +86,16 @@ test.use({ storageState: undefined })
             });
           });
 
+          const sentStart = new Date();
           await test.step('And the Case Worker saves and continues from the Check Your Answers screen', async () => {
-          await performAction('clickButton', checkYourAnswersSendNewMessage.saveAndContinueButton);
+          await performAction('clickButton', checkYourAnswersSendNewMessage.submitButton);
           });
 
           await test.step('Then the Case Worker confirms that the message has been sent successfully', async () => {
             await performAction('confirmSentMessage');
             await performValidation('bannerAlert', 'Case #.* has been updated with event: Send and reply to messages');
           });
+          sentTimes = getBSTMinutesBetween(sentStart);
 
           await test.step('And the Case Worker verifies that the sent message is displayed in the Open Messages section of the Messages tab', async () => {
             await performAction('clickTab', home.messagesTab);
@@ -100,8 +103,8 @@ test.use({ storageState: undefined })
               messageTitle: sendNewMessage.subjectTextInput,
               from: user.hearingCenterAdmin.userName,
               to: sendNewMessage.messageDropDownOptions[1],
-              sentDateTime: currentTime,
-              lastUpdatedDateTime: currentTime
+              sentDateTime: sentTimes,
+              lastUpdatedDateTime: sentTimes
             });
           });
 
@@ -152,14 +155,16 @@ test.use({ storageState: undefined })
               });
           });
 
+          const replyStart = new Date();
           await test.step('And the Judge saves and continues from the Check Your Answers screen', async () => {
-              await performAction('clickButton', checkYourAnswersSendNewMessage.saveAndContinueButton);
+              await performAction('clickButton', checkYourAnswersSendNewMessage.submitButton);
           });
 
           await test.step('Then the Judge confirms that the reply has been sent successfully', async () => {
             await performAction('confirmReplyMessage');
             await performValidation('bannerAlert', 'Case #.* has been updated with event: Send and reply to messages');
           });
+          repliedTimes = getBSTMinutesBetween(replyStart);
 
           await test.step('And the Judge verifies that the replied message is displayed in the Open Messages section of the Messages tab', async () => {
             await performAction('clickTab', home.messagesTab);
@@ -167,8 +172,8 @@ test.use({ storageState: undefined })
               messageTitle: sendNewMessage.subjectTextInput,
               from: user.hearingCenterAdmin.userName,
               to: sendNewMessage.messageDropDownOptions[1],
-              sentDateTime: currentTime,
-              lastUpdatedDateTime: currentTime
+              sentDateTime: sentTimes,
+              lastUpdatedDateTime: repliedTimes
             });
           });
         });

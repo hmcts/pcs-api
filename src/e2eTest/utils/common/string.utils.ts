@@ -34,8 +34,7 @@ export function stringToCamelCase(input: string): string {
 /**
  * Returns a formatted British standard time
  */
-export function getCurrentBSTTime(): string {
-  const now = new Date();
+export function getCurrentBSTTime(now: Date = new Date()): string {
 
   const day = now.toLocaleString("en-GB", {
     timeZone: "Europe/London",
@@ -63,6 +62,21 @@ export function getCurrentBSTTime(): string {
   const currentTime = `${day} ${month} ${year}, ${time}`.replace(/am|pm/i,match => match.toUpperCase());
 
   return currentTime;
+}
+
+/**
+ * Returns every BST time (to the minute, e.g. "9 Dec 2026, 4:35 PM") between start and end inclusive.
+ * Useful for asserting UI timestamps that may roll over to the next minute during a test.
+ */
+export function getBSTMinutesBetween(start: Date, end: Date = new Date()): string[] {
+  const times: string[] = [];
+  const cursor = new Date(start);
+  cursor.setSeconds(0, 0);
+  while (cursor.getTime() <= end.getTime()) {
+    times.push(getCurrentBSTTime(cursor).replace(/(\d{1,2}:\d{2}):\d{2}/, '$1'));
+    cursor.setMinutes(cursor.getMinutes() + 1);
+  }
+  return times;
 }
 
 /* convert YYY-MM-DD to DD/MM/YYYY format or DD MONTH YYYY */

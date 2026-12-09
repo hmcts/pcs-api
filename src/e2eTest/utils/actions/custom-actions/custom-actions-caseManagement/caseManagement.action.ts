@@ -1179,7 +1179,10 @@ private formatDisplayDate(entered: string): string {
   question: sendOrReplyMessageData.question,
   option: sendOrReplyMessageData.option,
   });
-  await performAction('reTryOnCallBackError', sendAndReplyMessage.continueButton, sendOrReplyMessageData.nextPage as string);
+
+    if (sendOrReplyMessageData.option === sendAndReplyMessage.sendANewMessageRadioOptions) {
+      await performAction('reTryOnCallBackError', sendAndReplyMessage.continueButton, sendOrReplyMessageData.nextPage as string);
+    }
 }
 
   private async sendNewMessage(sendMessageData: actionRecord): Promise<void> {
@@ -1228,8 +1231,13 @@ private formatDisplayDate(entered: string): string {
     await expect(messageDetails).toBeVisible();
     await expect(messageDetails).toContainText(`From ${from}`);
     await expect(messageDetails).toContainText(`to ${to}`);
-    await expect(messageDetails).toContainText(`sent ${sentDateTime}`);
-    await expect(messageDetails).toContainText(`last updated ${lastUpdatedDateTime}`);
+    // Timestamps are shown to the minute, so accept any minute in the window in which the event was submitted
+    const anyOf = (times: unknown) =>
+      ([] as string[]).concat(times as string | string[])
+        .map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .join('|');
+    await expect(messageDetails).toContainText(new RegExp(`sent (${anyOf(sentDateTime)})`));
+    await expect(messageDetails).toContainText(new RegExp(`last updated (${anyOf(lastUpdatedDateTime)})`));
     await performAction('signOutAction');
   }
 

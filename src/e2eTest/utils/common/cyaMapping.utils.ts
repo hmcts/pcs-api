@@ -19,7 +19,8 @@ export const skipNormalization = new Set([
   'Message',
   'What does the message relate to?',
   'Reply',
-  'Who is the reply for?'
+  'Who is the reply for?',
+  'Do you need to reply?'
 
   ]);
 

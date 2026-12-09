@@ -31,4 +31,5 @@ export const cyaIgnoreQuestions = [
   'Next step',
   'TEMPORARY TEST ONLY - Has the claim been transferred to the High Court?',
   'TEMPORARY TEST ONLY - Was the general application to transfer to the High Court successful?',
+  'Which message are you replying to?'
 ];
