@@ -678,6 +678,12 @@ tasks.withType(CftlibExec).configureEach {
   if (!aatAuth) {
     environment 'IDAM_CLIENT_SECRET', 'dummy-secret-for-local'
   }
+  if (aatAuth) {
+    // The pod seeds solicitors' case access group roles, as professional refresh does in AAT. Without the group
+    // matcher the data store applies them to every case, so each solicitor gets both parties' events.
+    environment 'ENABLE_CASE_GROUP_ACCESS', 'true'
+    environment 'ENABLE_CASE_GROUP_ACCESS_FILTERING', 'true'
+  }
   environment 'CASE_DOCUMENT_S2S_AUTHORISED_SERVICES', 'ccd_case_document_am_api,ccd_gw,xui_webapp,ccd_data,pcs_frontend,pcs_api'
   environment 'DATA_STORE_S2S_AUTHORISED_SERVICES', 'ccd_data,ccd_gw,pcs_frontend,pcs_api,wa_task_management_api,aac_manage_case_assignment,ccd_case_document_am_api'
   environment 'CCD_S2S-AUTHORISED_SERVICES_CASE_USER_ROLES', 'aac_manage_case_assignment,pcs_api'
