@@ -78,4 +78,24 @@ class OrderCaseContextTest {
         // Then
         assertThat(orderStartCaseContext.caseName()).isEqualTo(expectedCaseName);
     }
+
+    @Test
+    void shouldNameTheCourtByItsCourtNameAlone() {
+        // Given
+        CourtVenue venue = mock(CourtVenue.class);
+        when(venue.courtName()).thenReturn("Bradford Combined Court Centre");
+        when(locationReferenceService.getCourtVenues(List.of(COURT))).thenReturn(List.of(venue));
+
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder()
+            .caseReference(CASE_REFERENCE)
+            .caseManagementLocation(COURT)
+            .claims(List.of(ClaimEntity.builder().build()))
+            .build();
+
+        // When
+        OrderStart.CaseContext orderStartCaseContext = underTest.of(pcsCaseEntity);
+
+        // Then
+        assertThat(orderStartCaseContext.court()).isEqualTo("Bradford Combined Court Centre");
+    }
 }
