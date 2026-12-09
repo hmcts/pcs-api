@@ -12,6 +12,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPosse
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedDiscretionaryGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGroundReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGroundReasonsFields;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedMandatoryGround;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
@@ -154,7 +155,7 @@ class PrivateLandlordRegulatedGroundsPagesTest {
 
         @Test
         void shouldListTheReasonsMandatoryGroundsFirst() {
-            assertThat(PrivateLandlordRegulatedGroundReasons.REASON_FIELDS.keySet())
+            assertThat(PrivateLandlordRegulatedGroundReasonsFields.REASON_FIELDS.keySet())
                 .startsWith(PrivateLandlordRegulatedGround.REGULATED_GROUND_11)
                 .endsWith(PrivateLandlordRegulatedGround.REGULATED_GROUND_10A)
                 .hasSize(PrivateLandlordRegulatedGround.values().length);

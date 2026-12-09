@@ -9,10 +9,6 @@ import lombok.NoArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.api.TypedPropertyGetter;
 
-import java.util.Collections;
-import java.util.EnumMap;
-import java.util.Map;
-
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.TextArea;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.constants.ReasonForPossessionHintText.REASON_FOR_POSSESSION_HINT_TEXT;
 
@@ -26,83 +22,6 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.constants.ReasonForPossessionHi
 @AllArgsConstructor
 @JsonNaming(PropertyNamingStrategies.UpperCamelCaseStrategy.class)
 public class PrivateLandlordAssuredGroundReasons {
-
-    /**
-     * The reason field for each ground that has one, in the order the grounds pages list them.
-     */
-    public static final Map<PrivateLandlordAssuredGround, ReasonField> REASON_FIELDS =
-        Collections.unmodifiableMap(new EnumMap<>(Map.ofEntries(
-            Map.entry(PrivateLandlordAssuredGround.GROUND_1,
-                      PrivateLandlordAssuredGroundReasons::getGround1),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_1A,
-                      PrivateLandlordAssuredGroundReasons::getGround1A),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_1B,
-                      PrivateLandlordAssuredGroundReasons::getGround1B),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_2,
-                      PrivateLandlordAssuredGroundReasons::getGround2),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_2ZA,
-                      PrivateLandlordAssuredGroundReasons::getGround2ZA),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_2ZB,
-                      PrivateLandlordAssuredGroundReasons::getGround2ZB),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_2ZC,
-                      PrivateLandlordAssuredGroundReasons::getGround2ZC),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_2ZD,
-                      PrivateLandlordAssuredGroundReasons::getGround2ZD),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_4,
-                      PrivateLandlordAssuredGroundReasons::getGround4),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_4A,
-                      PrivateLandlordAssuredGroundReasons::getGround4A),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_5,
-                      PrivateLandlordAssuredGroundReasons::getGround5),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_5A,
-                      PrivateLandlordAssuredGroundReasons::getGround5A),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_5B,
-                      PrivateLandlordAssuredGroundReasons::getGround5B),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_5C,
-                      PrivateLandlordAssuredGroundReasons::getGround5C),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_5D,
-                      PrivateLandlordAssuredGroundReasons::getGround5D),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_5E,
-                      PrivateLandlordAssuredGroundReasons::getGround5E),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_5F,
-                      PrivateLandlordAssuredGroundReasons::getGround5F),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_5G,
-                      PrivateLandlordAssuredGroundReasons::getGround5G),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_5H,
-                      PrivateLandlordAssuredGroundReasons::getGround5H),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_6,
-                      PrivateLandlordAssuredGroundReasons::getGround6),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_6A,
-                      PrivateLandlordAssuredGroundReasons::getGround6A),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_6B,
-                      PrivateLandlordAssuredGroundReasons::getGround6B),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_7,
-                      PrivateLandlordAssuredGroundReasons::getGround7),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_7A,
-                      PrivateLandlordAssuredGroundReasons::getGround7A),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_7B,
-                      PrivateLandlordAssuredGroundReasons::getGround7B),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_9,
-                      PrivateLandlordAssuredGroundReasons::getGround9),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_12,
-                      PrivateLandlordAssuredGroundReasons::getGround12),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_13,
-                      PrivateLandlordAssuredGroundReasons::getGround13),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_14,
-                      PrivateLandlordAssuredGroundReasons::getGround14),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_14A,
-                      PrivateLandlordAssuredGroundReasons::getGround14A),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_14ZA,
-                      PrivateLandlordAssuredGroundReasons::getGround14ZA),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_15,
-                      PrivateLandlordAssuredGroundReasons::getGround15),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_17,
-                      PrivateLandlordAssuredGroundReasons::getGround17),
-            Map.entry(PrivateLandlordAssuredGround.GROUND_18,
-                      PrivateLandlordAssuredGroundReasons::getGround18),
-            Map.entry(PrivateLandlordAssuredGround.OTHER,
-                      PrivateLandlordAssuredGroundReasons::getOtherGrounds)
-        )));
 
     @CCD(
         searchable = false,
@@ -420,7 +339,7 @@ public class PrivateLandlordAssuredGroundReasons {
     private String otherGrounds;
 
     public String reasonFor(PrivateLandlordAssuredGround ground) {
-        ReasonField getter = REASON_FIELDS.get(ground);
+        ReasonField getter = PrivateLandlordAssuredGroundReasonsFields.REASON_FIELDS.get(ground);
         return getter == null ? null : getter.get(this);
     }
 

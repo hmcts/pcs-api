@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredAddition
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredDiscretionaryGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGroundReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGroundReasonsFields;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredMandatoryGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
@@ -194,7 +195,7 @@ class PrivateLandlordAssuredGroundsPagesTest {
 
         @Test
         void shouldAskNoReasonForTheRentArrearsGroundsAndListTheRestInTheGroundsPagesOrder() {
-            assertThat(PrivateLandlordAssuredGroundReasons.REASON_FIELDS.keySet())
+            assertThat(PrivateLandlordAssuredGroundReasonsFields.REASON_FIELDS.keySet())
                 .doesNotContain(PrivateLandlordAssuredGround.GROUND_8, PrivateLandlordAssuredGround.GROUND_10,
                                 PrivateLandlordAssuredGround.GROUND_11)
                 .containsExactlyElementsOf(Arrays.stream(PrivateLandlordAssuredGround.values())

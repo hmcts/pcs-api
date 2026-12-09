@@ -25,9 +25,11 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWalesGroundReason;
@@ -114,6 +116,23 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
             .noGasSafetyReportReason("No gas supply")
             .hasElectricalInstallationConditionReport(VerticalYesNo.NO)
             .noElectricalInstallationConditionReason("Not carried out")
+            .energyPerformanceServed(VerticalYesNo.NO)
+            .noEnergyPerformanceServedReason("Not issued")
+            .gasSafetyReportServed(VerticalYesNo.NO)
+            .noGasSafetyReportServedReason("No gas supply")
+            .electricalInstallationServed(VerticalYesNo.NO)
+            .noElectricalInstallationServedReason("Not carried out")
+            .writtenTermsServed(VerticalYesNo.YES)
+            .writtenTermsService(CitizenClaimServiceDetails.builder()
+                                     .methods(Set.of(CitizenClaimNoticeMethod.FIRST_CLASS_POST))
+                                     .postedDate(LocalDate.of(2023, 4, 1))
+                                     .build())
+            .writtenTermsAvailable(VerticalYesNo.NO)
+            .noWrittenTermsReason("Lost it")
+            .rentSmartWalesLicensed(VerticalYesNo.YES)
+            .landlordRegistrationNumber("RSW123456")
+            .depositReceived(VerticalYesNo.NO)
+            .houseInMultipleOccupation(VerticalYesNo.NO)
             .build();
 
         CitizenPossessionClaim startedDraft =

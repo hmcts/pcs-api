@@ -9,10 +9,6 @@ import lombok.NoArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.api.TypedPropertyGetter;
 
-import java.util.Collections;
-import java.util.EnumMap;
-import java.util.Map;
-
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.TextArea;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.constants.ReasonForPossessionHintText.REASON_FOR_POSSESSION_HINT_TEXT;
 
@@ -25,47 +21,6 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.constants.ReasonForPossessionHi
 @AllArgsConstructor
 @JsonNaming(PropertyNamingStrategies.UpperCamelCaseStrategy.class)
 public class PrivateLandlordRegulatedGroundReasons {
-
-    /**
-     * The reason field for each ground that has one, in the order the grounds pages list them.
-     */
-    public static final Map<PrivateLandlordRegulatedGround, ReasonField> REASON_FIELDS =
-        Collections.unmodifiableMap(new EnumMap<>(Map.ofEntries(
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_11,
-                      PrivateLandlordRegulatedGroundReasons::getGround11),
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_12,
-                      PrivateLandlordRegulatedGroundReasons::getGround12),
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_13,
-                      PrivateLandlordRegulatedGroundReasons::getGround13),
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_14,
-                      PrivateLandlordRegulatedGroundReasons::getGround14),
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_15,
-                      PrivateLandlordRegulatedGroundReasons::getGround15),
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_16,
-                      PrivateLandlordRegulatedGroundReasons::getGround16),
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_20,
-                      PrivateLandlordRegulatedGroundReasons::getGround20),
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_1,
-                      PrivateLandlordRegulatedGroundReasons::getGround1),
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_2,
-                      PrivateLandlordRegulatedGroundReasons::getGround2),
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_3,
-                      PrivateLandlordRegulatedGroundReasons::getGround3),
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_4,
-                      PrivateLandlordRegulatedGroundReasons::getGround4),
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_5,
-                      PrivateLandlordRegulatedGroundReasons::getGround5),
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_6,
-                      PrivateLandlordRegulatedGroundReasons::getGround6),
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_8,
-                      PrivateLandlordRegulatedGroundReasons::getGround8),
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_9,
-                      PrivateLandlordRegulatedGroundReasons::getGround9),
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_10,
-                      PrivateLandlordRegulatedGroundReasons::getGround10),
-            Map.entry(PrivateLandlordRegulatedGround.REGULATED_GROUND_10A,
-                      PrivateLandlordRegulatedGroundReasons::getGround10A)
-        )));
 
     @CCD(
         searchable = false,
@@ -221,7 +176,7 @@ public class PrivateLandlordRegulatedGroundReasons {
     private String ground10A;
 
     public String reasonFor(PrivateLandlordRegulatedGround ground) {
-        ReasonField getter = REASON_FIELDS.get(ground);
+        ReasonField getter = PrivateLandlordRegulatedGroundReasonsFields.REASON_FIELDS.get(ground);
         return getter == null ? null : getter.get(this);
     }
 

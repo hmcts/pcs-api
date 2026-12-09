@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGroundReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGroundReasonsFields;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
@@ -47,7 +48,7 @@ public class PrivateLandlordRegulatedGroundsReasonsPage implements CcdPageConfig
             .complex(PrivateLandlordClaim::getRegulatedGroundReasons);
 
         for (Map.Entry<PrivateLandlordRegulatedGround, PrivateLandlordRegulatedGroundReasons.ReasonField> entry
-            : PrivateLandlordRegulatedGroundReasons.REASON_FIELDS.entrySet()) {
+            : PrivateLandlordRegulatedGroundReasonsFields.REASON_FIELDS.entrySet()) {
             PrivateLandlordRegulatedGround ground = entry.getKey();
             String showCondition = chosen(ground);
             reasons
@@ -75,7 +76,7 @@ public class PrivateLandlordRegulatedGroundsReasonsPage implements CcdPageConfig
         }
 
         List<String> errors = textAreaValidationService.validateMultipleTextAreas(
-            PrivateLandlordRegulatedGroundReasons.REASON_FIELDS.entrySet().stream()
+            PrivateLandlordRegulatedGroundReasonsFields.REASON_FIELDS.entrySet().stream()
                 .map(entry -> FieldValidation.of(entry.getValue().get(reasons), entry.getKey().getLegalRepLabel(),
                                                  TextAreaValidationService.MEDIUM_TEXT_LIMIT))
                 .toArray(FieldValidation[]::new));

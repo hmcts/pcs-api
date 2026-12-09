@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGroundReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGroundReasonsFields;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
@@ -52,7 +53,7 @@ public class PrivateLandlordAssuredGroundsReasonsPage implements CcdPageConfigur
             .complex(PrivateLandlordClaim::getAssuredGroundReasons);
 
         for (Map.Entry<PrivateLandlordAssuredGround, PrivateLandlordAssuredGroundReasons.ReasonField> entry
-            : PrivateLandlordAssuredGroundReasons.REASON_FIELDS.entrySet()) {
+            : PrivateLandlordAssuredGroundReasonsFields.REASON_FIELDS.entrySet()) {
             PrivateLandlordAssuredGround ground = entry.getKey();
             String showCondition = chosen(ground);
             String heading = ground == PrivateLandlordAssuredGround.OTHER ? "Other grounds" : ground.getLegalRepLabel();
@@ -89,7 +90,7 @@ public class PrivateLandlordAssuredGroundsReasonsPage implements CcdPageConfigur
         }
 
         List<String> errors = textAreaValidationService.validateMultipleTextAreas(
-            PrivateLandlordAssuredGroundReasons.REASON_FIELDS.entrySet().stream()
+            PrivateLandlordAssuredGroundReasonsFields.REASON_FIELDS.entrySet().stream()
                 .map(entry -> FieldValidation.of(
                     entry.getValue().get(reasons),
                     entry.getKey() == PrivateLandlordAssuredGround.OTHER
