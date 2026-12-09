@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.entity.hearing;
 
 import jakarta.persistence.CascadeType;
-import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -43,17 +42,13 @@ public class PlannedHearingScheduleEntity {
     @JoinColumn(name = "planned_hearing_id", nullable = false)
     private PlannedHearingEntity plannedHearing;
 
-    @Column(nullable = false)
     private LocalDateTime plannedStartDatetime;
 
-    @Column(nullable = false)
     private LocalDateTime plannedEndDatetime;
 
-    @Column(nullable = false)
     private Integer plannedDurationMinutes;
 
     /** HMC's venue ID (an ePIMS ID). */
-    @Column(nullable = false)
     private String plannedHearingVenueKey;
 
     /** HMC's courtroom ID for the day, if List Assist gave one. */
