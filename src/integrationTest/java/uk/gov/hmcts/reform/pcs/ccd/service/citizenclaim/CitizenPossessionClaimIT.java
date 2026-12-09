@@ -710,6 +710,9 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
             entityManager.clear();
         }
 
+        assertThat(pcsCaseRepository.findByCaseReference(withGrounds).orElseThrow().getTenancyLicence().getType())
+            .isEqualTo(CombinedLicenceType.EXCLUDED_TENANCY);
+        assertThat(jdbcTypeOf(withoutGrounds)).isEqualTo("EXCLUDED_TENANCY");
         assertThat(pcsCaseRepository.findByCaseReference(withGrounds).orElseThrow()
                        .getClaims().getFirst().getClaimGrounds())
             .extracting(ClaimGroundEntity::getCategory, ClaimGroundEntity::getCode, ClaimGroundEntity::getReason)
@@ -1038,8 +1041,8 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         entityManager.clear();
 
         PcsCaseEntity pcsCase = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow();
-        assertThat(pcsCase.getTenancyLicence().getType()).isEqualTo(CombinedLicenceType.OTHER);
-        assertThat(pcsCase.getTenancyLicence().getOtherTypeDetails()).isEqualTo("Regulated tenancy");
+        assertThat(pcsCase.getTenancyLicence().getType()).isEqualTo(CombinedLicenceType.REGULATED_TENANCY);
+        assertThat(pcsCase.getTenancyLicence().getOtherTypeDetails()).isNull();
         ClaimEntity claim = pcsCase.getClaims().getFirst();
         assertThat(claim.getClaimGrounds())
             .extracting(ClaimGroundEntity::getCategory, ClaimGroundEntity::getCode, ClaimGroundEntity::getReason,
@@ -1059,6 +1062,15 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
             .containsExactlyInAnyOrder("Let as a holiday home", "Rent unpaid since March");
         assertThat(payload.isHasRentArrearsGround()).isTrue();
         assertThat(payload.getOtherGroundsDescription()).isEqualTo("Another reason");
+        assertThat(payload.isRegulatedTenancy()).isTrue();
+        assertThat(payload.getTenancyTypeLabel()).isEqualTo("Regulated tenancy");
+        assertThat(jdbcTypeOf(caseReference)).isEqualTo("REGULATED_TENANCY");
+    }
+
+    private String jdbcTypeOf(long caseReference) {
+        return jdbcTemplate.queryForObject(
+            "SELECT t.type FROM tenancy_licence t JOIN pcs_case c ON c.id = t.case_id WHERE c.case_reference = ?",
+            String.class, caseReference);
     }
 
     private static ListValue<CitizenClaimRegulatedGroundReason> regulatedReason(PrivateLandlordRegulatedGround ground,

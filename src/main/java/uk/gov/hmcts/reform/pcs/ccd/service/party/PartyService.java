@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
@@ -14,6 +16,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.UnderlesseeMortgageeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
@@ -33,6 +36,7 @@ import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
@@ -62,6 +66,13 @@ public class PartyService {
         populateClaimant(claimant, pcsCase, orgDetails.getOrganisationIdentifier(), orgDetails.getOrgProfileId());
         pcsCaseEntity.addParty(claimant);
         claimEntity.addParty(claimant, PartyRole.CLAIMANT);
+
+        createAdditionalClaimants(pcsCase, claimant).forEach(
+            additionalClaimant -> {
+                pcsCaseEntity.addParty(additionalClaimant);
+                claimEntity.addParty(additionalClaimant, PartyRole.CLAIMANT);
+            }
+        );
 
         List<PartyEntity> defendants = createDefendants(pcsCase);
         defendants.forEach(
@@ -297,6 +308,61 @@ public class PartyService {
             claimantParty.setNameOverridden(YesOrNo.NO);
             claimantParty.setOrgName(claimantInformation.getClaimantName());
         }
+    }
+
+    /**
+     * The other claimants a legal representative names for a private landlord client, each mapped as the client
+     * claimant is: the name, the registered address, and the firm's service address and organisation, as the firm
+     * represents every claimant.
+     */
+    private List<PartyEntity> createAdditionalClaimants(PCSCase pcsCase, PartyEntity claimant) {
+        PrivateLandlordClaim privateLandlordClaim = pcsCase.getPrivateLandlordClaim();
+        if (!pcsCase.isLegalRepPrivateLandlordClaim()
+            || !ClaimMadeFor.isForClient(pcsCase.getClaimMadeFor())
+            || privateLandlordClaim == null
+            || privateLandlordClaim.getHasAdditionalClaimants() != VerticalYesNo.YES
+            || privateLandlordClaim.getAdditionalClaimants() == null) {
+            return List.of();
+        }
+
+        List<PartyEntity> additionalClaimants = privateLandlordClaim.getAdditionalClaimants().stream()
+            .map(ListValue::getValue)
+            .filter(Objects::nonNull)
+            .map(details -> createAdditionalClaimant(details, claimant))
+            .toList();
+        return partyRepository.saveAll(additionalClaimants);
+    }
+
+    private PartyEntity createAdditionalClaimant(AdditionalClaimantDetails details, PartyEntity claimant) {
+        PartyEntity party = new PartyEntity();
+        party.setRemoved(false);
+        party.setNameKnown(VerticalYesNo.YES);
+        if (details.getClaimantType() == AdditionalClaimantType.ORGANISATION) {
+            party.setOrgName(StringUtils.trimToNull(details.getOrganisationName()));
+        } else {
+            party.setFirstName(details.getFirstName());
+            party.setLastName(details.getLastName());
+        }
+        party.setRegisteredAddress(mapAddress(details.getAddress()));
+        party.setAddress(copyOf(claimant.getAddress()));
+        party.setOrganisationId(claimant.getOrganisationId());
+        party.setOrganisationProfileId(claimant.getOrganisationProfileId());
+        return party;
+    }
+
+    private static AddressEntity copyOf(AddressEntity address) {
+        if (address == null) {
+            return null;
+        }
+        return AddressEntity.builder()
+            .addressLine1(address.getAddressLine1())
+            .addressLine2(address.getAddressLine2())
+            .addressLine3(address.getAddressLine3())
+            .postTown(address.getPostTown())
+            .county(address.getCounty())
+            .postcode(address.getPostcode())
+            .country(address.getCountry())
+            .build();
     }
 
     private List<PartyEntity> createDefendants(PCSCase pcsCase) {

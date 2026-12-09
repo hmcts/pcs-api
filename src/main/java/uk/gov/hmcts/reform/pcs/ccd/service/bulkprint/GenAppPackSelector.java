@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
+import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.postalClaimants;
 
 /**
  * Selects gen-app envelopes per recipient. Issued with-notice defendant self-serve GAs (made through
@@ -50,11 +51,10 @@ public class GenAppPackSelector {
             return List.of();
         }
         ClaimEntity claim = pcsCase.getClaims().getFirst();
-        List<PartyEntity> claimants = partiesByRole(claim, PartyRole.CLAIMANT);
         List<PartyEntity> defendants = partiesByRole(claim, PartyRole.DEFENDANT);
         List<PartyEntity> candidateParties = new ArrayList<>();
         if (!packSkipRules.shouldExcludeClaimant()) {
-            candidateParties.addAll(claimants);
+            candidateParties.addAll(postalClaimants(claim));
         }
         candidateParties.addAll(defendants);
         if (candidateParties.isEmpty()) {
@@ -63,6 +63,7 @@ public class GenAppPackSelector {
 
         Set<UUID> defendantIds = defendants.stream().map(PartyEntity::getId).collect(Collectors.toSet());
 
+        List<PartyEntity> claimants = partiesByRole(claim, PartyRole.CLAIMANT);
         Map<UUID, PartyRole> roleByPartyId = Stream.concat(
                 claimants.stream().map(party -> Map.entry(party.getId(), PartyRole.CLAIMANT)),
                 defendants.stream().map(party -> Map.entry(party.getId(), PartyRole.DEFENDANT)))

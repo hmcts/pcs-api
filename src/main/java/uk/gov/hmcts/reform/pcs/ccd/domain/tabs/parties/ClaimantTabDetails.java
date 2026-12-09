@@ -16,6 +16,9 @@ public class ClaimantTabDetails {
     @CCD(label = "Name")
     private String name;
 
+    @CCD(label = "Registered address")
+    private AddressUK registeredAddress;
+
     @CCD(label = "Service address")
     private AddressUK serviceAddress;
 

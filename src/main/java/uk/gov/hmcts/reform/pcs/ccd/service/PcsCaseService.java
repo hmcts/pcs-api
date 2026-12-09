@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.RentSectionRoutingService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
@@ -57,6 +58,8 @@ public class PcsCaseService {
     private final SecurityContextService securityContextService;
     private final DefendantSupportEligibilityResolver defendantSupportEligibilityResolver;
     private final FeatureToggleService featureToggleService;
+    private final PrivateLandlordTenancyAnswersCleaner privateLandlordTenancyAnswersCleaner;
+    private final RentSectionRoutingService rentSectionRoutingService;
 
     public PcsCaseEntity createCase(long caseReference, AddressUK propertyAddress,
                                     LegislativeCountry legislativeCountry) {
@@ -76,6 +79,9 @@ public class PcsCaseService {
 
     @Transactional
     public void createMainClaimOnCase(long caseReference, PCSCase pcsCase) {
+        if (pcsCase.isLegalRepPrivateLandlordClaim()) {
+            privateLandlordTenancyAnswersCleaner.clearStaleAnswers(pcsCase, rentSectionRoutingService);
+        }
         PcsCaseEntity pcsCaseEntity = loadCase(caseReference);
         ClaimEntity claimEntity = claimService.createMainClaimEntity(pcsCase);
         List<DocumentEntity> documentEntities = documentService.createAllDocuments(pcsCase);

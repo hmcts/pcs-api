@@ -18,6 +18,7 @@ import java.util.stream.Collectors;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState.ISSUED;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
+import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.postalClaimants;
 
 /**
  * Selects the issued orders to post once their document is on the case. An order served on all parties goes to each
@@ -60,7 +61,7 @@ public class OrderPackSelector {
 
         List<ClaimParty> claimParties = new ArrayList<>();
         if (!packSkipRules.shouldExcludeClaimant()) {
-            partiesByRole(claim, PartyRole.CLAIMANT).forEach(party ->
+            postalClaimants(claim).forEach(party ->
                 claimParties.add(new ClaimParty(party, PartyRole.CLAIMANT)));
         }
         partiesByRole(claim, PartyRole.DEFENDANT).forEach(party ->

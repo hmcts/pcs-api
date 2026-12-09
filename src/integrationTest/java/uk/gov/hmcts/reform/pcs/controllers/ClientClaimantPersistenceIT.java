@@ -7,12 +7,17 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
@@ -31,6 +36,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.doReturn;
 
 @PcsCcdEventTest
@@ -133,6 +139,74 @@ class ClientClaimantPersistenceIT extends AbstractPostgresContainerIT {
         assertThat(jdbcTemplate.queryForObject(
             "SELECT legal_rep_organisation_name FROM claim WHERE case_id = ?", String.class, caseId))
             .isEqualTo("Firm LLP");
+    }
+
+    @Test
+    void submitsAPrivateLandlordClientClaimWithOtherClaimants() {
+        doReturn(OrganisationDetailsResponse.builder()
+                     .organisationIdentifier("ORG1")
+                     .organisationProfileIds(List.of("SOLICITOR_PROFILE"))
+                     .name("Firm LLP")
+                     .build())
+            .when(organisationService).getOrganisationDetailsForCurrentUser();
+
+        long caseReference = 1781000000000073L;
+        PcsCaseEntity newCase = new PcsCaseEntity();
+        newCase.setCaseReference(caseReference);
+        newCase.addClaim(ClaimEntity.builder().claimMadeFor(ClaimMadeFor.A_CLIENT).build());
+        pcsCaseRepository.saveAndFlush(newCase);
+
+        PCSCase pcsCase = PCSCase.builder()
+            .claimantTypePrivateLandlord(YesOrNo.YES)
+            .claimMadeFor(ClaimMadeFor.A_CLIENT)
+            .clientClaimantDetails(ClientClaimantDetails.builder()
+                .clientClaimantType(ClientClaimantType.INDIVIDUAL)
+                .firstName("Jo")
+                .lastName("Smith")
+                .registeredAddress(addressUk("2 Client Street", "SW1A 2AA"))
+                .build())
+            .privateLandlordClaim(PrivateLandlordClaim.builder()
+                .hasAdditionalClaimants(VerticalYesNo.YES)
+                .additionalClaimants(List.of(
+                    ListValue.<AdditionalClaimantDetails>builder().value(AdditionalClaimantDetails.builder()
+                        .claimantType(AdditionalClaimantType.INDIVIDUAL).firstName("Pat").lastName("Jones")
+                        .address(addressUk("3 Co-owner Road", "SW1A 3AA")).build()).build(),
+                    ListValue.<AdditionalClaimantDetails>builder().value(AdditionalClaimantDetails.builder()
+                        .claimantType(AdditionalClaimantType.ORGANISATION).organisationName("Acme Lettings Ltd")
+                        .address(addressUk("4 Company Road", "SW1A 4AA")).build()).build()))
+                .build())
+            .claimantContactPreferences(ClaimantContactPreferences.builder()
+                .organisationAddress(addressUk("1 Firm Street", "SW1A 1AA"))
+                .claimantContactEmail("firm@test.com")
+                .claimantProvidePhoneNumber(VerticalYesNo.NO)
+                .build())
+            .defendant1(DefendantDetails.builder().nameKnown(VerticalYesNo.NO).build())
+            .build();
+
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            PcsCaseEntity caseEntity = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow();
+            partyService.createAllParties(pcsCase, caseEntity, caseEntity.getClaims().getFirst());
+            pcsCaseRepository.flush();
+        });
+
+        UUID caseId = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow().getId();
+        List<Map<String, Object>> claimants = jdbcTemplate.queryForList(
+            "SELECT p.first_name, p.org_name, p.organisation_id, s.address_line1 AS service,"
+                + " r.address_line1 AS registered FROM claim_party cp"
+                + " JOIN claim c ON c.id = cp.claim_id JOIN party p ON p.id = cp.party_id"
+                + " JOIN address s ON s.id = p.address_id JOIN address r ON r.id = p.registered_address_id"
+                + " WHERE c.case_id = ? AND cp.role = 'CLAIMANT' ORDER BY cp.rank", caseId);
+        assertThat(claimants).extracting(row -> row.get("first_name"), row -> row.get("org_name"),
+                                         row -> row.get("organisation_id"), row -> row.get("service"),
+                                         row -> row.get("registered"))
+            .containsExactly(
+                tuple("Jo", null, "ORG1", "1 Firm Street", "2 Client Street"),
+                tuple("Pat", null, "ORG1", "1 Firm Street", "3 Co-owner Road"),
+                tuple(null, "Acme Lettings Ltd", "ORG1", "1 Firm Street", "4 Company Road"));
+    }
+
+    private static AddressUK addressUk(String line1, String postcode) {
+        return AddressUK.builder().addressLine1(line1).postTown("London").postCode(postcode).build();
     }
 
     private static AddressEntity address(String line1, String postcode) {

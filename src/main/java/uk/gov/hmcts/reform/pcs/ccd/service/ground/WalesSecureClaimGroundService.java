@@ -28,8 +28,8 @@ public class WalesSecureClaimGroundService {
 
         Set<SecureContractMandatoryGroundsWales> mandatoryGrounds
             = Objects.requireNonNullElse(possessionGrounds.getMandatoryGrounds(), Set.of());
-        Set<SecureContractDiscretionaryGroundsWales> discretionaryGrounds
-            = Objects.requireNonNullElse(possessionGrounds.getDiscretionaryGrounds(), Set.of());
+        Set<SecureContractDiscretionaryGroundsWales> discretionaryGrounds =
+            possessionGrounds.chosenDiscretionaryGrounds();
         Set<EstateManagementGroundsWales> estateGrounds
             = Objects.requireNonNullElse(possessionGrounds.getEstateManagementGrounds(), Set.of());
 
@@ -41,6 +41,11 @@ public class WalesSecureClaimGroundService {
 
         if (discretionaryGrounds.contains(ESTATE_MANAGEMENT_GROUNDS_S160)) {
             addSecureEstateManagementGroundEntities(claimGroundEntities, estateGrounds, reasons);
+        }
+
+        if (possessionGrounds.hasPrivateLandlordOthers()) {
+            claimGroundEntities.add(PrivateLandlordClaimGroundService.othersGround(
+                possessionGrounds.getPrivateLandlordOtherGroundsDetails()));
         }
 
         return claimGroundEntities;

@@ -265,6 +265,7 @@ public class CaseTabView {
     private ClaimantTabDetails createClaimantTabDetails(Party claimant) {
         return ClaimantTabDetails.builder()
             .name(resolvePartyName(claimant))
+            .registeredAddress(claimant.getRegisteredAddress())
             .emailAddress(claimant.getEmailAddress())
             .serviceAddress(claimant.getAddress())
             .telephoneNumber(claimant.getPhoneNumber())

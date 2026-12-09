@@ -44,6 +44,12 @@ public class ClaimFormPayload implements FormPayload {
     private boolean hasClaimantAddressLine2;
     private boolean hasClaimantAddressLine3;
     private boolean hasClaimantCounty;
+    // A legal representative's client claimant: the address the client gave, kept apart from the firm's
+    // service address.
+    private ClaimFormAddress claimantRegisteredAddress;
+    private boolean showClaimantRegisteredAddress;
+    private List<ClaimFormAdditionalClaimantRow> additionalClaimants;
+    private boolean showAdditionalClaimants;
     private boolean showExemptLandlordQuestion;
     private String claimantIsExemptLandlord;
 
@@ -67,6 +73,13 @@ public class ClaimFormPayload implements FormPayload {
     private boolean showDescriptionOfGrounds;
     @JsonProperty("isNoOrAbsoluteOrOtherGrounds")
     private boolean isNoOrAbsoluteOrOtherGrounds;
+    // Private landlord claims: the assured grounds of the Renters' Rights Act list, and regulated tenancy grounds.
+    @JsonProperty("isPrivateLandlordClaim")
+    private boolean isPrivateLandlordClaim;
+    private boolean showPrivateLandlordAssuredGrounds;
+    private boolean showRegulatedGrounds;
+    private boolean showRegulatedOwedRent;
+    private String regulatedOwedRentYesNo;
     // One row per Absolute/Other/No-grounds ground; nameAndNumber is the bracket label (null = no-grounds).
     private List<ClaimFormGround> whyClaimingPossessionGrounds;
     private String hasAdditionalReasonsYesNo;
@@ -147,6 +160,10 @@ public class ClaimFormPayload implements FormPayload {
 
     // ---------- Tenancy / licence ----------
     private String tenancyTypeLabel;
+    @JsonProperty("isRegulatedTenancy")
+    private boolean isRegulatedTenancy;
+    @JsonProperty("isExcludedTenancy")
+    private boolean isExcludedTenancy;
     private String tenancyStartDate;
     private boolean showTenancyStartDate;
     private VerticalYesNo tenancyUploadedYesNo;

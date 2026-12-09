@@ -19,12 +19,13 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessi
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractMandatoryGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
+import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 
 public class SecureContractGroundsForPossessionWalesTest extends BasePageTest {
 
     @BeforeEach
     void setUp() {
-        setPageUnderTest(new SecureContractGroundsForPossessionWalesPage());
+        setPageUnderTest(new SecureContractGroundsForPossessionWalesPage(new TextAreaValidationService()));
     }
 
     @ParameterizedTest

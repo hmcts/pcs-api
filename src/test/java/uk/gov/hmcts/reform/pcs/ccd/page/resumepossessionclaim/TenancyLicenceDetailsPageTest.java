@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
+import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordTenancyAnswersCleaner;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 import uk.gov.hmcts.reform.pcs.ccd.testutil.DocumentTestData;
 
@@ -65,7 +66,8 @@ class TenancyLicenceDetailsPageTest extends BasePageTest {
 
         setPageUnderTest(new TenancyLicenceDetailsPage(
             ukClock, textAreaValidationService,
-            DocumentTestData.restrictionEnabledFileUploadValidationService()));
+            DocumentTestData.restrictionEnabledFileUploadValidationService(),
+            new PrivateLandlordTenancyAnswersCleaner()));
     }
 
     @ParameterizedTest

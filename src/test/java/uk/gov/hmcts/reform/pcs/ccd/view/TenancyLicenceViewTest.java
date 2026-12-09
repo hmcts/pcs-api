@@ -3,6 +3,8 @@ package uk.gov.hmcts.reform.pcs.ccd.view;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -11,11 +13,13 @@ import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -90,6 +94,68 @@ class TenancyLicenceViewTest {
 
         verify(pcsCase).setTenancyLicenceDetails(tenancyLicenceDetailsCaptor.capture());
         assertThat(tenancyLicenceDetailsCaptor.getValue().getTenancyLicenceDocuments()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CombinedLicenceType.class, names = {"REGULATED_TENANCY", "EXCLUDED_TENANCY"})
+    void shouldShowARegulatedOrExcludedTenancyAsThePrivateLandlordType(CombinedLicenceType type) {
+        TenancyLicenceEntity tenancyLicenceEntity = TenancyLicenceEntity.builder().type(type).build();
+        when(pcsCaseEntity.getTenancyLicence()).thenReturn(tenancyLicenceEntity);
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        ArgumentCaptor<TenancyLicenceDetails> captor = ArgumentCaptor.forClass(TenancyLicenceDetails.class);
+        verify(pcsCase).setTenancyLicenceDetails(captor.capture());
+        assertThat(captor.getValue().getTypeOfTenancyLicence()).isNull();
+        assertThat(captor.getValue().getPrivateLandlordTypeOfTenancyLicence())
+            .isEqualTo(PrivateLandlordTenancyLicenceType.from(type));
+        assertThat(captor.getValue().combinedLicenceType()).isEqualTo(type);
+    }
+
+    @Test
+    void shouldShowAnAssuredTenancyAsTheEnglandType() {
+        when(pcsCaseEntity.getTenancyLicence())
+            .thenReturn(TenancyLicenceEntity.builder().type(CombinedLicenceType.ASSURED_TENANCY).build());
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        ArgumentCaptor<TenancyLicenceDetails> captor = ArgumentCaptor.forClass(TenancyLicenceDetails.class);
+        verify(pcsCase).setTenancyLicenceDetails(captor.capture());
+        assertThat(captor.getValue().getTypeOfTenancyLicence()).isEqualTo(TenancyLicenceType.ASSURED_TENANCY);
+        assertThat(captor.getValue().getPrivateLandlordTypeOfTenancyLicence()).isNull();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CombinedLicenceType.class, names = {"ASSURED_TENANCY", "OTHER", "REGULATED_TENANCY"})
+    void shouldShowALegalRepPrivateLandlordClaimsTypeAsThePrivateLandlordType(CombinedLicenceType type) {
+        ClaimEntity claim = mock(ClaimEntity.class);
+        when(claim.isLegalRepPrivateLandlordClaim()).thenReturn(true);
+        when(pcsCaseEntity.getClaims()).thenReturn(List.of(claim));
+        when(pcsCaseEntity.getTenancyLicence()).thenReturn(TenancyLicenceEntity.builder().type(type).build());
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        ArgumentCaptor<TenancyLicenceDetails> captor = ArgumentCaptor.forClass(TenancyLicenceDetails.class);
+        verify(pcsCase).setTenancyLicenceDetails(captor.capture());
+        assertThat(captor.getValue().getTypeOfTenancyLicence()).isNull();
+        assertThat(captor.getValue().getPrivateLandlordTypeOfTenancyLicence())
+            .isEqualTo(PrivateLandlordTenancyLicenceType.from(type));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CombinedLicenceType.class, names = {"ASSURED_TENANCY", "OTHER"})
+    void shouldKeepTheEnglandTypeForAClaimThatIsNotALegalRepPrivateLandlordClaim(CombinedLicenceType type) {
+        ClaimEntity claim = mock(ClaimEntity.class);
+        when(claim.isLegalRepPrivateLandlordClaim()).thenReturn(false);
+        when(pcsCaseEntity.getClaims()).thenReturn(List.of(claim));
+        when(pcsCaseEntity.getTenancyLicence()).thenReturn(TenancyLicenceEntity.builder().type(type).build());
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        ArgumentCaptor<TenancyLicenceDetails> captor = ArgumentCaptor.forClass(TenancyLicenceDetails.class);
+        verify(pcsCase).setTenancyLicenceDetails(captor.capture());
+        assertThat(captor.getValue().getTypeOfTenancyLicence()).isEqualTo(TenancyLicenceType.from(type));
+        assertThat(captor.getValue().getPrivateLandlordTypeOfTenancyLicence()).isNull();
     }
 
     @Test

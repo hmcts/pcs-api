@@ -84,6 +84,18 @@ public final class PartyDisplayMapper {
             .toList();
     }
 
+    /**
+     * The claimants a pack is posted to. A firm acting for a client represents every claimant at one service address,
+     * so it gets one pack, addressed to the first claimant, not one per co-owner.
+     */
+    public static List<PartyEntity> postalClaimants(ClaimEntity claim) {
+        List<PartyEntity> claimants = partiesByRole(claim, PartyRole.CLAIMANT);
+        if (ClaimMadeFor.isForClient(claim.getClaimMadeFor()) && claimants.size() > 1) {
+            return claimants.subList(0, 1);
+        }
+        return claimants;
+    }
+
     private static boolean isActive(PartyEntity party) {
         return party != null && !party.isRemoved();
     }

@@ -25,6 +25,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuyHousingAct;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -769,6 +770,32 @@ class CaseDetailsTabViewTest {
         } finally {
             TimeZone.setDefault(originalTimeZone);
         }
+    }
+
+    @Test
+    void shouldShowAPrivateLandlordsRegulatedTenancyAndItsOthersDescription() {
+        PCSCase pcsCase = PCSCase.builder()
+            .legislativeCountry(LegislativeCountry.ENGLAND)
+            .tenancyLicenceDetails(TenancyLicenceDetails.builder()
+                                       .privateLandlordTypeOfTenancyLicence(
+                                           PrivateLandlordTenancyLicenceType.REGULATED_TENANCY)
+                                       .hasCopyOfTenancyLicence(VerticalYesNo.NO)
+                                       .build())
+            .claimGroundSummaries(List.of(
+                listValue(ClaimGroundSummary.builder()
+                              .category(ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_OTHER)
+                              .code(PrivateLandlordAssuredGround.OTHER.name())
+                              .label("Other grounds")
+                              .description("Another reason")
+                              .build())))
+            .build();
+
+        CaseDetailsTab caseDetailsTab = caseDetailsTabView.buildCaseDetailsTab(pcsCase, null, false);
+
+        assertThat(caseDetailsTab.getTenancyLicenceDetails().getTypeOfTenancyLicence()).isEqualTo("Regulated tenancy");
+        assertThat(caseDetailsTab.getTenancyLicenceDetails().getTenancyLicenceDescription()).isNull();
+        assertThat(caseDetailsTab.getGroundsForPossessionDetails().getOtherGroundsDescription())
+            .isEqualTo("Another reason");
     }
 
     @Test

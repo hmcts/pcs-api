@@ -99,6 +99,28 @@ class CaseTabViewTest {
     }
 
     @Test
+    void shouldShowEachClaimantsRegisteredAddressApartFromTheServiceAddress() {
+        AddressUK serviceAddress = AddressUK.builder().addressLine1("1 Firm Street").build();
+        AddressUK clientAddress = AddressUK.builder().addressLine1("2 Client Street").build();
+        AddressUK coOwnerAddress = AddressUK.builder().addressLine1("3 Co-owner Road").build();
+        PCSCase pcsCase = PCSCase.builder()
+            .allClaimants(new ArrayList<>(List.of(
+                ListValue.<Party>builder().value(Party.builder().firstName("Jo").lastName("Smith")
+                    .address(serviceAddress).registeredAddress(clientAddress).build()).build(),
+                ListValue.<Party>builder().value(Party.builder().firstName("Pat").lastName("Jones")
+                    .address(serviceAddress).registeredAddress(coOwnerAddress).build()).build())))
+            .build();
+
+        underTest.setCaseTabFields(pcsCase, pcsCaseEntity);
+
+        ClaimantTabDetails client = pcsCase.getCasePartiesTab().getClaimantDetails();
+        assertThat(client.getServiceAddress()).isEqualTo(serviceAddress);
+        assertThat(client.getRegisteredAddress()).isEqualTo(clientAddress);
+        assertThat(pcsCase.getCasePartiesTab().getClaimantsDetails().getFirst().getValue().getRegisteredAddress())
+            .isEqualTo(coOwnerAddress);
+    }
+
+    @Test
     void shouldSetMultipleClaimantDetailsInCasePartiesTab() {
         // Given
         String claimant1Name = "claimant1";
