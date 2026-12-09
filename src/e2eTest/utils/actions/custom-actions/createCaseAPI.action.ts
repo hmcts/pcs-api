@@ -152,14 +152,23 @@ export class CreateCaseAPIAction implements IAction {
     try {
       process.env.ENFORCE_EVENT_TOKEN = (await this.apiRetry(() => enforceCaseApi.get(enforceOrderEventTokenApiData.enforceEventTokenApiEndPoint()))).data.token;
       const enforceCasePayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
-      const enforceResponse = await this.apiRetry(() => enforceCaseApi.post(enforceWarrantApiData.enforceCaseApiEndPoint(), {
-        data: enforceCasePayloadData,
+      const requestBody = {
         event: { id: enforceWarrantApiData.enforceCaseEventName },
         event_token: process.env.ENFORCE_EVENT_TOKEN,
+        case_reference: process.env.CASE_NUMBER,
+      };
+      
+      const draftResponse = await this.apiRetry(() => enforceCaseApi.post(enforceWarrantApiData.enforceCaseDraftApiEndPoint(), {
+        event_data: enforceCasePayloadData,
+        ...requestBody
       }));
-      caseInfo.id = enforceResponse.data.id;
-      caseInfo.fid = enforceResponse.data.id.replace(/(.{4})(?=.)/g, "$1-");
-      caseInfo.state = enforceResponse.data.state;
+      console.log(`\n✅ ENFORCEMENT DRAFT APPLICATION SUCCESSFUL WITH STATUS: ${draftResponse.status}`);
+
+      const submitResponse = await this.apiRetry(() => enforceCaseApi.post(enforceWarrantApiData.enforceCaseSubmissionApiEndPoint(), {
+        data: enforceCasePayloadData,
+        ...requestBody
+      }));
+      console.log(`\n✅ ENFORCEMENT APPLICATION SUBMISSION SUCCESSFUL WITH STATUS: ${submitResponse.status}`);
     } catch (error: any) {
       const status = error?.response?.status;
       const responseBody = error?.response?.data;
@@ -179,6 +188,7 @@ export class CreateCaseAPIAction implements IAction {
       if (!status) {
         throw new Error('Enforce the order failed: no response from server.');
       }
+      console.error(enforceWarrantApiData.enforceCasePayloadYesJourney);
       throw new Error(`Enforce the order failed with status ${status}.Response received is ${responseBody?.message}}`);
     }
   }
