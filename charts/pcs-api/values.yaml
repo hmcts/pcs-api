@@ -93,8 +93,7 @@ wa:
   enabled: false
 pcs-frontend:
    enabled: false
-
-# Single-pod preview, the cftlib chart (charts/cftlib): see values.preview.template.yaml. Previews that carry
-# pr-values labels leave it off and use the java chart.
+ccd-case-disposer:
+  enabled: false
 cftlib:
   enabled: false
