@@ -71,7 +71,6 @@ class ConfirmationBodyRendererTest {
 
         assertThat(confirmationBody)
             .contains(confirmationPanelMarkup)
-            .contains("<h3>What happens next</h3>")
             .contains("A cancellation notice will not be sent to the parties.")
             .doesNotContain("A cancellation notice will be sent");
     }

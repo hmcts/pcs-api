@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.pcs.controllers;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -77,8 +76,8 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new Error("Access denied"));
     }
 
-    @ExceptionHandler({IllegalStateException.class, OptimisticLockingFailureException.class})
-    public ResponseEntity<Error> handleConflict(RuntimeException ex) {
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<Error> handleConflict(IllegalStateException ex) {
         log.error("Conflict state detected", ex);
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new Error("Conflict state detected"));
     }

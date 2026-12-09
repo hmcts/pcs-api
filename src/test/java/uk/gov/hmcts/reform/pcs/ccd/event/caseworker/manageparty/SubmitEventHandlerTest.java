@@ -9,6 +9,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpStatus;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.web.server.ResponseStatusException;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
@@ -143,20 +146,50 @@ class SubmitEventHandlerTest {
             .contains(confirmationPanelMarkup);
     }
 
+    @ParameterizedTest
+    @MethodSource("partyConflicts")
+    void shouldReturnHttpConflictWhenTheSelectedPartyHasChanged(OptimisticLockingFailureException conflict) {
+        // Given
+        UpdatePartyDetails details = UpdatePartyDetails.builder()
+            .partyToUpdate(DynamicList.builder()
+                .value(DynamicListElement.builder().code(UUID.randomUUID()).build()).build())
+            .build();
+        PCSCase caseData = PCSCase.builder()
+            .addPartyDetails(AddPartyDetails.builder().managePartyOptions(ManagePartyOptions.UPDATE).build())
+            .updatePartyDetails(details)
+            .build();
+        doThrow(conflict).when(updatePartyService).updateParty(details, TEST_CASE_REFERENCE);
+
+        // When / Then
+        assertThatThrownBy(() -> underTest.submit(new EventPayload<>(TEST_CASE_REFERENCE, caseData, null)))
+            .isInstanceOfSatisfying(ResponseStatusException.class, exception -> {
+                assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                assertThat(exception.getCause()).isSameAs(conflict);
+            });
+        verifyNoInteractions(confirmationPanelBuilder, addPartyService, removePartyService);
+    }
+
+    private static Stream<OptimisticLockingFailureException> partyConflicts() {
+        return Stream.of(
+            new OptimisticLockingFailureException("Party changed"),
+            new ObjectOptimisticLockingFailureException(Object.class, UUID.randomUUID())
+        );
+    }
+
     @Test
-    void shouldPropagateConflictWhenTheSelectedPartyHasChanged() {
+    void shouldPropagateUnexpectedPartyUpdateFailure() {
         // Given
         UpdatePartyDetails details = UpdatePartyDetails.builder().build();
         PCSCase caseData = PCSCase.builder()
             .addPartyDetails(AddPartyDetails.builder().managePartyOptions(ManagePartyOptions.UPDATE).build())
             .updatePartyDetails(details)
             .build();
-        var conflict = new OptimisticLockingFailureException("Party changed");
-        doThrow(conflict).when(updatePartyService).updateParty(details, TEST_CASE_REFERENCE);
+        var failure = new IllegalArgumentException("Invalid party update");
+        doThrow(failure).when(updatePartyService).updateParty(details, TEST_CASE_REFERENCE);
 
         // When / Then
         assertThatThrownBy(() -> underTest.submit(new EventPayload<>(TEST_CASE_REFERENCE, caseData, null)))
-            .isSameAs(conflict);
+            .isSameAs(failure);
         verifyNoInteractions(confirmationPanelBuilder, addPartyService, removePartyService);
     }
 
