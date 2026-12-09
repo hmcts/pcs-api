@@ -51,7 +51,7 @@ public class PrivateLandlordRegulatedGroundsReasonsPage implements CcdPageConfig
             PrivateLandlordRegulatedGround ground = entry.getKey();
             String showCondition = chosen(ground);
             reasons
-                .label(PAGE_ID + "-" + ground.name() + "-label", reasonHeading(ground.getLegalRepLabel()),
+                .label("reason-" + ground.name(), reasonHeading(ground.getLegalRepLabel()),
                        showCondition)
                 .mandatory(entry.getValue(), showCondition);
         }

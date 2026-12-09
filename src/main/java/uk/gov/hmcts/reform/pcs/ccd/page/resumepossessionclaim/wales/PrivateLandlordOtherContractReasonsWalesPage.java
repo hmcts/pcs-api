@@ -49,22 +49,22 @@ public class PrivateLandlordOtherContractReasonsWalesPage implements CcdPageConf
             .label(PAGE_ID + "-lineSeparator", "---")
             .complex(PCSCase::getPrivateLandlordClaim)
             .complex(PrivateLandlordClaim::getPrivateLandlordOtherContractReasonsWales)
-                .label(PAGE_ID + "-antiSocial-label",
+                .label("reason-antiSocial",
                        heading("Antisocial behaviour", MAKING_A_CLAIM_UNDER_THIS_GROUND),
                        chosen(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL))
                 .mandatory(IntroductoryDemotedOtherGroundReason::getAntiSocialBehaviourGround,
                            chosen(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL))
-                .label(PAGE_ID + "-breachOfTenancy-label",
+                .label("reason-breachOfTenancy",
                        heading("Breach of the tenancy", MAKING_A_CLAIM_UNDER_THIS_GROUND),
                        chosen(IntroductoryDemotedOrOtherGrounds.BREACH_OF_THE_TENANCY))
                 .mandatory(IntroductoryDemotedOtherGroundReason::getBreachOfTheTenancyGround,
                            chosen(IntroductoryDemotedOrOtherGrounds.BREACH_OF_THE_TENANCY))
-                .label(PAGE_ID + "-absoluteGrounds-label",
+                .label("reason-absoluteGrounds",
                        heading("Absolute grounds", CLAIMING_POSSESSION),
                        chosen(IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS))
                 .mandatory(IntroductoryDemotedOtherGroundReason::getAbsoluteGrounds,
                            chosen(IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS))
-                .label(PAGE_ID + "-otherGround-label",
+                .label("reason-otherGround",
                        heading("Other grounds", CLAIMING_POSSESSION),
                        chosen(IntroductoryDemotedOrOtherGrounds.OTHER))
                 .mandatory(IntroductoryDemotedOtherGroundReason::getOtherGround,

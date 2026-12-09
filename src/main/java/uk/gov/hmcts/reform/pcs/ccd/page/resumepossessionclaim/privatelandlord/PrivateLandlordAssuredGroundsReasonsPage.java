@@ -57,7 +57,7 @@ public class PrivateLandlordAssuredGroundsReasonsPage implements CcdPageConfigur
             String showCondition = chosen(ground);
             String heading = ground == PrivateLandlordAssuredGround.OTHER ? "Other grounds" : ground.getLegalRepLabel();
             reasons
-                .label(PAGE_ID + "-" + ground.name() + "-label", reasonHeading(heading), showCondition)
+                .label("reason-" + ground.name(), reasonHeading(heading), showCondition)
                 .mandatory(entry.getValue(), showCondition);
         }
 
