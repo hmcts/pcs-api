@@ -182,12 +182,9 @@ public class EnforcementApplicationPage implements CcdPageConfiguration {
     }
 
     private void populateWarrantRestDetails(EnforcementOrder currentEnforcementOrder, long caseReference) {
-        EnforcementOrder warrantEnforcementOrder =
-                enforcementOrderService.retrieveEnforcementOrder(caseReference, SelectEnforcementType.WARRANT);
-        if (warrantEnforcementOrder != null) {
-            warrantOfRestitutionMapper.prePopulateFieldsFromWarrantDetails(
-                    warrantEnforcementOrder, currentEnforcementOrder);
-        }
+        enforcementOrderService.findLatestWarrant(caseReference)
+                .ifPresent(warrant -> warrantOfRestitutionMapper.prePopulateFieldsFromWarrant(
+                        warrant, currentEnforcementOrder));
     }
 
 }
