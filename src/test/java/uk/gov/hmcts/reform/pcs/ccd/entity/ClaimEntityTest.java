@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.entity;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.PossessionAlternativesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
@@ -123,6 +124,40 @@ class ClaimEntityTest {
 
         assertThat(claimParties.get(2).getRole()).isEqualTo(PartyRole.DEFENDANT);
         assertThat(claimParties.get(2).getRank()).isEqualTo(2);
+    }
+
+    @Test
+    void shouldDualWriteEntityRoleCodeKeyAlongsideRole() {
+        // Given
+        PartyEntity claimant = mock(PartyEntity.class);
+        PartyEntity defendant = mock(PartyEntity.class);
+
+        // When
+        underTest.addParty(claimant, PartyRole.CLAIMANT);
+        underTest.addParty(defendant, PartyRole.DEFENDANT);
+
+        // Then
+        List<ClaimPartyEntity> claimParties = underTest.getClaimParties();
+        assertThat(claimParties.get(0).getEntityRoleCodeKey()).isEqualTo(PartyRole.CLAIMANT.getMrdKey());
+        assertThat(claimParties.get(1).getEntityRoleCodeKey()).isEqualTo(PartyRole.DEFENDANT.getMrdKey());
+    }
+
+    @Test
+    void shouldWriteClaimantTypeKeyOnClaimantPartyOnly() {
+        // Given
+        underTest.setClaimantType(ClaimantType.PRIVATE_LANDLORD);
+        PartyEntity claimant = mock(PartyEntity.class);
+        PartyEntity defendant = mock(PartyEntity.class);
+
+        // When
+        underTest.addParty(claimant, PartyRole.CLAIMANT);
+        underTest.addParty(defendant, PartyRole.DEFENDANT);
+
+        // Then
+        List<ClaimPartyEntity> claimParties = underTest.getClaimParties();
+        assertThat(claimParties.get(0).getClaimantTypeKey())
+            .isEqualTo(ClaimantType.PRIVATE_LANDLORD.getMrdKey());
+        assertThat(claimParties.get(1).getClaimantTypeKey()).isNull();
     }
 
 }

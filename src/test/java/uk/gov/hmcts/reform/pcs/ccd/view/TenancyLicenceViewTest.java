@@ -216,6 +216,44 @@ class TenancyLicenceViewTest {
     }
 
     @Test
+    void shouldResolveTenancyTypeFromMrdKeyWhenKeyPresent() {
+        // Given
+        TenancyLicenceEntity tenancyLicenceEntity = mock(TenancyLicenceEntity.class);
+        when(pcsCaseEntity.getTenancyLicence()).thenReturn(tenancyLicenceEntity);
+
+        // Key is the source of truth: it resolves without consulting the legacy type column
+        when(tenancyLicenceEntity.getTenancyTypeKey())
+            .thenReturn(CombinedLicenceType.SECURE_TENANCY.getMrdKey());
+
+        // When
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        // Then
+        ArgumentCaptor<TenancyLicenceDetails> captor = ArgumentCaptor.forClass(TenancyLicenceDetails.class);
+        verify(pcsCase).setTenancyLicenceDetails(captor.capture());
+        assertThat(captor.getValue().getTypeOfTenancyLicence()).isEqualTo(TenancyLicenceType.SECURE_TENANCY);
+    }
+
+    @Test
+    void shouldFallBackToLegacyTypeColumnWhenMrdKeyMissing() {
+        // Given
+        TenancyLicenceEntity tenancyLicenceEntity = mock(TenancyLicenceEntity.class);
+        when(pcsCaseEntity.getTenancyLicence()).thenReturn(tenancyLicenceEntity);
+
+        // No key (old un-backfilled case) -> fall back to the stored enum column
+        when(tenancyLicenceEntity.getTenancyTypeKey()).thenReturn(null);
+        when(tenancyLicenceEntity.getType()).thenReturn(CombinedLicenceType.ASSURED_TENANCY);
+
+        // When
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        // Then
+        ArgumentCaptor<TenancyLicenceDetails> captor = ArgumentCaptor.forClass(TenancyLicenceDetails.class);
+        verify(pcsCase).setTenancyLicenceDetails(captor.capture());
+        assertThat(captor.getValue().getTypeOfTenancyLicence()).isEqualTo(TenancyLicenceType.ASSURED_TENANCY);
+    }
+
+    @Test
     void shouldNotIncludeAdditionalDocumentUploaded() {
         // Given
         TenancyLicenceEntity tenancyLicenceEntity = mock(TenancyLicenceEntity.class);

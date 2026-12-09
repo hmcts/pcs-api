@@ -20,6 +20,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.UploadedDocumentChecklistType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WalesDocuments;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimUploadedDocumentChecklistEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
@@ -161,6 +163,40 @@ class ClaimViewTest {
         } else {
             assertThat(pcsCase.getClaimantType()).isNull();
         }
+    }
+
+    @Test
+    void shouldResolveClaimantTypeFromClaimantPartyKeyWhenKeyPresent() {
+        // Given: the claimant party's MRD key is the source of truth, overriding the legacy claim column
+        when(pcsCaseEntity.getClaims()).thenReturn(List.of(claimEntity));
+        when(claimEntity.getClaimParties()).thenReturn(List.of(
+            ClaimPartyEntity.builder()
+                .role(PartyRole.CLAIMANT)
+                .claimantTypeKey(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING.getMrdKey())
+                .build()
+        ));
+
+        // When
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        // Then
+        assertThat(pcsCase.getClaimantType().getValue().getCode())
+            .isEqualTo(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING.name());
+    }
+
+    @Test
+    void shouldFallBackToLegacyClaimantTypeColumnWhenKeyMissing() {
+        // Given: no claimant-party key (old un-backfilled case) -> fall back to the legacy claim column
+        when(pcsCaseEntity.getClaims()).thenReturn(List.of(claimEntity));
+        when(claimEntity.getClaimParties()).thenReturn(List.of());
+        when(claimEntity.getClaimantType()).thenReturn(ClaimantType.PRIVATE_LANDLORD);
+
+        // When
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        // Then
+        assertThat(pcsCase.getClaimantType().getValue().getCode())
+            .isEqualTo(ClaimantType.PRIVATE_LANDLORD.name());
     }
 
     @Test

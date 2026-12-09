@@ -37,3 +37,43 @@ INSERT INTO eligibility_whitelisted_epim (epims_id, eligible_from, audit) VALUES
     (28837, '2025-07-14', '{}'::jsonb),
     (425094, '2025-07-14', '{}'::jsonb)
 ON CONFLICT (epims_id) DO NOTHING;
+
+
+-- HDPI-8826 test scaffolding (NOT a deliverable): seed the tenancy_type reference-data cache so that
+-- tenancy_licence.tenancy_type_key (a FK) can be written and resolved. Ticket HDPI-9562's sync populates
+-- these tables for real; it does not run in tests. Keys are the real AAA3 MRD keys (CRD category tenancyType).
+INSERT INTO tenancy_type (key, value_en, value_cy, lov_order, active) VALUES
+    ('AAA3-ATY', 'Assured tenancy', 'Tenantiaeth sicr', 1, 'YES'),
+    ('AAA3-STY', 'Secure tenancy', 'Tenantiaeth ddiogel', 2, 'YES'),
+    ('AAA3-ITY', 'Introductory tenancy', 'Tenantiaeth ragarweiniol', 3, 'YES'),
+    ('AAA3-FTY', 'Flexible tenancy', 'Tenantiaeth hyblyg', 4, 'YES'),
+    ('AAA3-DTY', 'Demoted tenancy', 'Tenantiaeth wedi''i Israddio', 5, 'YES'),
+    ('AAA3-SEC', 'Secure contract', 'Tenantiaeth ddiogel', 6, 'YES'),
+    ('AAA3-STN', 'Standard contract', 'Tenantiaeth safonol', 7, 'YES'),
+    ('AAA3-OTH', 'Other', 'Arall', 8, 'YES')
+ON CONFLICT (key) DO NOTHING;
+
+-- HDPI-8826 test scaffolding: seed entity_role_code (real AAA3 keys, CRD category EntityRoleCode) for
+-- claim_party.entity_role_code_key. UNDERLESSEE_OR_MORTGAGEE has no AAA3 catalogue key yet (placeholder).
+INSERT INTO entity_role_code (key, value_en, value_cy, active) VALUES
+    ('CLAI', 'Claimant', 'Hawlydd', 'YES'),
+    ('DEFE', 'Defendant', 'Diffynnydd', 'YES'),
+    ('LIFR', 'Litigation Friend', 'Cyfaill cyfreitha', 'YES'),
+    ('TODO-entityRoleCode-UNDERLESSEE_OR_MORTGAGEE', 'Underlessee or mortgagee', 'Is-lesddeiliad neu forgeisai', 'YES')
+ON CONFLICT (key) DO NOTHING;
+
+-- HDPI-8826 test scaffolding: seed claimant_type (real AAA3 keys, CRD category claimantType) for
+-- claim_party.claimant_type_key.
+INSERT INTO claimant_type (key, value_en, value_cy, active) VALUES
+    ('AAA3-PLD', 'Private Landlord', 'Landlord Preifat', 'YES'),
+    ('AAA3-SHS', 'Social Housing', 'Tai Cymdeithasol', 'YES'),
+    ('AAA3-RCL', 'Registered Community Landlord', 'Landlord Cymunedol Cofrestredig', 'YES'),
+    ('AAA3-MPL', 'Mortgage Lender', 'Benthyciwr Morgeisi', 'YES'),
+    ('AAA3-OTH', 'Other', 'Arall', 'YES')
+ON CONFLICT (key) DO NOTHING;
+
+-- HDPI-8826 test scaffolding: the real AAA3 hearing_type rows (AAA3-FPH/APP/AFP) already exist from V038.
+-- HearingType.OTHER has no AAA3 catalogue key yet, so seed just that placeholder for the FK.
+INSERT INTO hearing_type (key, value_en, value_cy, lov_order, active) VALUES
+    ('TODO-hearingType-OTHER', 'Other', 'Arall', 99, 'YES')
+ON CONFLICT (key) DO NOTHING;

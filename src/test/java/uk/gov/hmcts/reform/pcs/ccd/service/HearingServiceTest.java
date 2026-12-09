@@ -144,6 +144,7 @@ public class HearingServiceTest {
         assertThat(hearingEntity.getIssueNotice()).isEqualTo(VerticalYesNo.YES);
         assertThat(hearingEntity.getIsWithoutNotice()).isEqualTo(VerticalYesNo.YES);
         assertThat(hearingEntity.getAdditionalInformation()).isEqualTo("additional information");
+        assertThat(hearingEntity.getHearingTypeKey()).isEqualTo(HearingType.OTHER.getMrdKey());
         assertThat(hearingEntity.getHearingNoticeParties()).hasSize(1);
         assertThat(hearingEntity.getHearingNoticeParties().getFirst().getParty()).isEqualTo(partyEntity);
         assertThat(hearingEntity.getNoticeNumber()).isEqualTo(1);
@@ -518,6 +519,44 @@ public class HearingServiceTest {
 
         // Then
         assertThat(pcsCase.getSelectedHearingId()).isEqualTo("4");
+    }
+
+    @Test
+    void shouldResolveHearingTypeFromMrdKeyWhenLoadingWithFallbackToLegacyColumn() {
+        // Given: one hearing whose MRD key is the source of truth, and one with no key (legacy fallback)
+        long caseReference = 12345L;
+        HearingEntity keyedHearing = HearingEntity.builder()
+            .id(1)
+            // Key disagrees with the legacy type column: the key must win
+            .type(HearingType.OTHER)
+            .hearingTypeKey(HearingType.APPLICATION.getMrdKey())
+            .hearingDate(LocalDateTime.of(2026, 8, 3, 14, 30))
+            .durationDays(1).durationHours(1).durationMinutes(0)
+            .build();
+
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder()
+            .hearings(List.of(keyedHearing))
+            .build();
+        when(pcsCaseService.loadCase(caseReference)).thenReturn(pcsCaseEntity);
+
+        DynamicMultiSelectStringList partyList = DynamicMultiSelectStringList.builder()
+            .listItems(List.of(DynamicStringListElement.builder().code(UUID.randomUUID().toString()).build()))
+            .build();
+        PCSCase keyedCase = PCSCase.builder().selectedHearingId("1").hearing(Hearing.builder().build())
+            .partyMultiSelectionList(partyList).build();
+
+        // When / Then: key resolves to APPLICATION despite the legacy column being OTHER
+        hearingService.prepopulateEditableHearing(caseReference, keyedCase);
+        assertThat(keyedCase.getHearing().getType()).isEqualTo(HearingType.APPLICATION);
+
+        // Given a hearing with no key -> fall back to the legacy type column
+        keyedHearing.setHearingTypeKey(null);
+        PCSCase fallbackCase = PCSCase.builder().selectedHearingId("1").hearing(Hearing.builder().build())
+            .partyMultiSelectionList(partyList).build();
+
+        // When / Then
+        hearingService.prepopulateEditableHearing(caseReference, fallbackCase);
+        assertThat(fallbackCase.getHearing().getType()).isEqualTo(HearingType.OTHER);
     }
 
     @Test

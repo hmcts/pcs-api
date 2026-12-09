@@ -292,7 +292,12 @@ public class ClaimEntity {
             .rank(rank)
             .claim(this)
             .party(party)
+            // Dual-write: keep the legacy role enum column and set the new MRD entity_role_code key
+            // (transition fallback; the legacy column is dropped in a later cleanup ticket).
             .role(partyRole)
+            .entityRoleCodeKey(partyRole != null ? partyRole.getMrdKey() : null)
+            // The claimant type belongs to the claimant party; mirror the claim's claimant type as its MRD key.
+            .claimantTypeKey(partyRole == PartyRole.CLAIMANT && claimantType != null ? claimantType.getMrdKey() : null)
             .actingForParty(actingForParty)
             .build();
         claimParties.add(claimPartyEntity);

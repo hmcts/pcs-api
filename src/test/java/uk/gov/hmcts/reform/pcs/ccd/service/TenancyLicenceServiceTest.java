@@ -91,6 +91,8 @@ class TenancyLicenceServiceTest {
 
         // Then
         assertThat(tenancyLicenceEntity.getType()).isEqualTo(CombinedLicenceType.ASSURED_TENANCY);
+        assertThat(tenancyLicenceEntity.getTenancyTypeKey())
+            .isEqualTo(CombinedLicenceType.ASSURED_TENANCY.getMrdKey());
         assertThat(tenancyLicenceEntity.getOtherTypeDetails()).isNull();
         assertThat(tenancyLicenceEntity.getStartDate()).isEqualTo(tenancyLicenceDate);
         assertThat(tenancyLicenceEntity.getHasCopyOfTenancyLicence()).isEqualTo(VerticalYesNo.YES);
@@ -164,6 +166,8 @@ class TenancyLicenceServiceTest {
 
         // Then
         assertThat(tenancyLicenceEntity.getType()).isEqualTo(CombinedLicenceType.SECURE_CONTRACT);
+        assertThat(tenancyLicenceEntity.getTenancyTypeKey())
+            .isEqualTo(CombinedLicenceType.SECURE_CONTRACT.getMrdKey());
         assertThat(tenancyLicenceEntity.getOtherTypeDetails()).isNull();
         assertThat(tenancyLicenceEntity.getStartDate()).isEqualTo(licenceStartDate);
     }

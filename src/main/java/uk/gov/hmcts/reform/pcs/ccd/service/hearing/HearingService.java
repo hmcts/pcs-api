@@ -439,7 +439,10 @@ public class HearingService {
         VerticalYesNo issueNotice = hearing.getIssueNotice();
         VerticalYesNo isWithoutNotice = hearing.getIsWithoutNotice();
 
+        // Dual-write: keep the legacy type enum column and set the new MRD hearing_type key
+        // (transition fallback; the legacy column is dropped in a later cleanup ticket).
         hearingEntity.setType(hearingType);
+        hearingEntity.setHearingTypeKey(hearingType != null ? hearingType.getMrdKey() : null);
         hearingEntity.setNoticeWording(hearing.getNoticeWording());
         hearingEntity.setHearingDate(hearing.getDate());
         hearingEntity.setDurationDays(hearing.getDurationDays());
@@ -548,7 +551,7 @@ public class HearingService {
     private Hearing mapToHearing(HearingEntity hearing) {
         return Hearing.builder()
             .hearingId(hearing.getId())
-            .type(hearing.getType())
+            .type(resolveHearingType(hearing))
             .otherHearingType(hearing.getOtherHearingType())
             .noticeWording(hearing.getNoticeWording())
             .date(hearing.getHearingDate())
@@ -561,6 +564,15 @@ public class HearingService {
             .additionalInformation(hearing.getAdditionalInformation())
             .cancellationReason(hearing.getCancellationReason())
             .build();
+    }
+
+    /**
+     * Resolves the hearing type from the MRD key ({@code hearing_type_key}), falling back to the legacy
+     * {@code type} column when the key is null/unresolved (e.g. old un-backfilled hearings).
+     */
+    private HearingType resolveHearingType(HearingEntity hearing) {
+        return HearingType.fromMrdKey(hearing.getHearingTypeKey())
+            .orElseGet(hearing::getType);
     }
 
     private Hearing copyHearing(Hearing hearing) {
