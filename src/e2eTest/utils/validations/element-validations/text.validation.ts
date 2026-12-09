@@ -51,8 +51,10 @@ export class TextValidation implements IValidation {
       case 'warningText':
         const locator = page.locator('.govuk-warning-text__text').filter({ visible: true }).first();
         await locator.waitFor({ state: 'visible' });
+        // GOV.UK's warning text macro puts whitespace before the hidden "Warning", so trim before stripping it.
         const actualText = (await locator.textContent())
-          ?.replace(/^Warning\s*/, '')
+          ?.trim()
+          .replace(/^Warning\s*/, '')
           .trim();
         expect(actualText).toBe(data.text);
         return;
