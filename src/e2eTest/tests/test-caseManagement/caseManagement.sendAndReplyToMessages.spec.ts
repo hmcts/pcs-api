@@ -10,6 +10,7 @@ import {
 } from "@data/page-data-figma/page-data-caseManagement-figma";
 import {getBSTMinutesBetween} from "@utils/common/string.utils";
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
+import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 
 
 test.use({ storageState: undefined })
@@ -17,6 +18,7 @@ test.use({ storageState: undefined })
     await context.clearCookies();
     initializeExecutor(page);
     initializeCMExecutor(page);
+    await performAction('skipTestIfFlagOff', LD_FLAGS.MAKE_AN_ORDER)
     await test.step(`Given the user creates a case and completes the payment via API,`, async () => {
       await performAction('createCaseAPI', {data: createCaseApiData.createCasePayload});
       await performAction('submitCaseAPI', {data: submitCaseApiData.submitCasePayload()});
@@ -44,10 +46,9 @@ test.use({ storageState: undefined })
     test.describe('Case management - Send and Reply Messages Event to a case @nightly', async () => {
       test('Case management - As a Case Worker successfully Send Messages to Judge user for a case',
         {
-          tag: ['@CM, @regression'],
+          tag: ['@SR, @regression'],
           annotation: [
-            {type: 'jira', description: `The corresponding jira ticket :`},
-            {type: 'ac', description: 'AC1 to AC7'},
+            {type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7771`},
           ],
         },
         async () => {

@@ -57,7 +57,7 @@ import {
 import path from 'path';
 import { compareMaps } from '@utils/common/compareMaps.util';
 import {manageHearingApiData} from "@data/api-data";
-import { resolveLdFlagged, whenLdFlag, BAILIFF_MANAGEMENT_ENABLED } from '../launchDarkly.action';
+import { resolveLdFlagged, whenLdFlag, LD_FLAGS } from '../launchDarkly.action';
 export let addressInfo: { buildingStreet: string; addressLine2: string; townCity: string; country: string; engOrWalPostcode: string; };
 
 export let allPartyDetails: string[] = [];
@@ -1736,12 +1736,12 @@ private formatDisplayDate(entered: string): string {
   private async validateCaseDetails(payLoadInput: any) {
     const payLoad = payLoadInput as Record<string, any>;
     const featureFlag = await resolveLdFlagged(
-      whenLdFlag(BAILIFF_MANAGEMENT_ENABLED, {
+      whenLdFlag(LD_FLAGS.BAILIFF_MANAGEMENT, {
         on: true,
         off: false,
       })
     );
-    await test.step(`Validate party details only when feature flag  ${BAILIFF_MANAGEMENT_ENABLED} is ON - It is ${featureFlag} for current run`, async () => {
+    await test.step(`Validate party details only when feature flag  ${LD_FLAGS.BAILIFF_MANAGEMENT} is ON - It is ${featureFlag} for current run`, async () => {
       await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
       await performValidation('text', {
         elementType: 'paragraph',
