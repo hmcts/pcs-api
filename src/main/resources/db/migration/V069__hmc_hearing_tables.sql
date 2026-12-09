@@ -83,16 +83,16 @@ CREATE TABLE public.planned_hearing
 );
 
 -- One row per day of the planned hearing. Times are UTC, as HMC sends them. The venue is HMC's venue ID (an ePIMS
--- ID), which has no reference table to point at.
+-- ID), which has no reference table to point at. HMC lets a day have no times or venue, so none are required here.
 CREATE TABLE public.planned_hearing_schedule
 (
   id UUID CONSTRAINT planned_hearing_schedule_pk PRIMARY KEY,
   planned_hearing_id UUID NOT NULL
     CONSTRAINT planned_hearing_schedule_planned_hearing_fk REFERENCES public.planned_hearing (id) ON DELETE CASCADE,
-  planned_start_datetime TIMESTAMP WITHOUT TIME ZONE NOT NULL,
-  planned_end_datetime TIMESTAMP WITHOUT TIME ZONE NOT NULL,
-  planned_duration_minutes INTEGER NOT NULL,
-  planned_hearing_venue_key VARCHAR(64) NOT NULL,
+  planned_start_datetime TIMESTAMP WITHOUT TIME ZONE,
+  planned_end_datetime TIMESTAMP WITHOUT TIME ZONE,
+  planned_duration_minutes INTEGER,
+  planned_hearing_venue_key VARCHAR(64),
   planned_hearing_room_key VARCHAR(64)
 );
 
