@@ -1,18 +1,11 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication;
 
-import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
-import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
-import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 
 public class StartTransferToHighCourt implements CcdPageConfiguration {
-
-    static final String ERROR_MESSAGE =
-        "You cannot apply to transfer enforcement of the possession order to the High Court online yet";
 
     private static final String INFO_MARKDOWN = """
         <p class="govuk-body">If you transfer enforcement of the possession order to the High Court, this means you can
@@ -47,20 +40,11 @@ public class StartTransferToHighCourt implements CcdPageConfiguration {
     @Override
     public void addTo(PageBuilder pageBuilder) {
         pageBuilder
-            .page("startTransferToHighCourt", this::midEvent)
+            .page("startTransferToHighCourt")
             .pageLabel("Transfer enforcement of the possession order to the High Court")
             .showCondition(ShowConditions.fieldEquals("xui_genapp_ApplicationType", GenAppType.TRANSFER_TO_HIGH_COURT))
             .label("cma-startTransferToHighCourt-lineSeparator", "---")
             .label("cma-startTransferToHighCourt-info", INFO_MARKDOWN);
-    }
-
-
-    private AboutToStartOrSubmitResponse<PCSCase, State> midEvent(CaseDetails<PCSCase, State> details,
-                                                                  CaseDetails<PCSCase, State> before) {
-
-        return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
-            .errorMessageOverride(ERROR_MESSAGE)
-            .build();
     }
 
 }
