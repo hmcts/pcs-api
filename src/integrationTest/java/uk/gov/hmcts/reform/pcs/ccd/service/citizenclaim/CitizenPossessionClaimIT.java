@@ -47,6 +47,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherTenancyG
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRegulatedGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWalesGroundReason;
@@ -425,6 +426,34 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         return configBuilder.build().getEvents().get(EventId.citizenMakePossessionClaim.name());
     }
 
+    /**
+     * The Wales landlord answers every Wales claim needs at submit. With no section 173/178 ground, documents not
+     * served do not stop the claim.
+     */
+    private static void answerWalesLandlordQuestions(CitizenPossessionClaim answers) {
+        CitizenClaimTenancy tenancy = answers.getTenancy();
+        tenancy.setEnergyPerformanceServed(VerticalYesNo.NO);
+        tenancy.setNoEnergyPerformanceServedReason("Not needed");
+        tenancy.setGasSafetyReportServed(VerticalYesNo.NO);
+        tenancy.setNoGasSafetyReportServedReason("The property has no gas supply");
+        tenancy.setElectricalInstallationServed(VerticalYesNo.NO);
+        tenancy.setNoElectricalInstallationServedReason("Not inspected yet");
+        tenancy.setWrittenTermsServed(VerticalYesNo.YES);
+        tenancy.setWrittenTermsService(CitizenClaimServiceDetails.builder()
+            .methods(Set.of(CitizenClaimNoticeMethod.FIRST_CLASS_POST))
+            .postedDate(LocalDate.of(2025, 1, 2))
+            .build());
+        tenancy.setWrittenTermsAvailable(VerticalYesNo.NO);
+        tenancy.setNoWrittenTermsReason("Lost");
+        tenancy.setRentSmartWalesLicensed(VerticalYesNo.YES);
+        tenancy.setLandlordRegistrationNumber("RSW-0001");
+        tenancy.setDepositReceived(VerticalYesNo.NO);
+        tenancy.setHouseInMultipleOccupation(VerticalYesNo.NO);
+        answers.getNotice().setNoticeType(null);
+        answers.getNotice().setNoticeTypeOther(null);
+        answers.getNotice().setWalesNoticeType("Form RHW20");
+    }
+
     private CitizenPossessionClaim completeClaimOrThrow() {
         try {
             return completeClaim();
@@ -715,6 +744,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         tenancy.setNoGasSafetyReportReason("The property has no gas supply");
         tenancy.setHasElectricalInstallationConditionReport(VerticalYesNo.YES);
         tenancy.setElectricalInstallationDocuments(List.of(requiredDocument("eicr.pdf")));
+        answerWalesLandlordQuestions(answers);
         CitizenClaimGrounds grounds = answers.getGrounds();
         grounds.setHasRentArrearsGrounds(VerticalYesNo.YES);
         grounds.setRentArrearsGrounds(null);
@@ -812,6 +842,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         tenancy.setNoGasSafetyReportReason("The property has no gas supply");
         tenancy.setHasElectricalInstallationConditionReport(VerticalYesNo.NO);
         tenancy.setNoElectricalInstallationConditionReason("Not inspected yet");
+        answerWalesLandlordQuestions(answers);
         // Section 181 is a standard contract ground, left from before the contract type was changed to secure
         answers.setGrounds(CitizenClaimGrounds.builder()
             .walesDiscretionaryGrounds(Set.of(DiscretionaryGroundWales.ANTISOCIAL_BEHAVIOUR_S157,
