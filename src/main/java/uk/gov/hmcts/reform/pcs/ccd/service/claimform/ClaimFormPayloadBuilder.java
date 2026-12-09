@@ -4,10 +4,12 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsOrBreachOfTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
@@ -70,9 +72,13 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.format
 @Service
 public class ClaimFormPayloadBuilder {
 
+    // Regulated and excluded tenancies were held as Other before they had types of their own, so they keep the
+    // Other rows; isRegulatedTenancy and isExcludedTenancy let the template tell them apart.
     private static final Set<CombinedLicenceType> INTRO_DEMOTED_OTHER_TYPES = Set.of(
         CombinedLicenceType.INTRODUCTORY_TENANCY,
         CombinedLicenceType.DEMOTED_TENANCY,
+        CombinedLicenceType.REGULATED_TENANCY,
+        CombinedLicenceType.EXCLUDED_TENANCY,
         CombinedLicenceType.OTHER
     );
 
@@ -136,8 +142,10 @@ public class ClaimFormPayloadBuilder {
         // question belongs to the England intro/demoted/other journey, not the Wales flow.
         payloadBuilder.showGroundsYesNoQuestion(isEngland && isIntroDemotedOther);
         // "Description of grounds" covers any England "Other" ground (intro/demoted/other or assured), and the
-        // Other ground of a citizen Wales claim, which legal-rep Wales claims have no equivalent of.
-        payloadBuilder.showDescriptionOfGrounds((isEngland || claim.isCitizenClaim()) && hasOtherGround);
+        // "Others" ground of a private landlord's Wales claim, which social landlord Wales claims have no
+        // equivalent of.
+        payloadBuilder.showDescriptionOfGrounds(
+            (isEngland || claim.isCitizenClaim() || claim.isLegalRepPrivateLandlordClaim()) && hasOtherGround);
         payloadBuilder.showAsbSection(isWales && hasWalesAsbGround
             && (!claim.isCitizenClaim() || claim.getAsbProhibitedConductEntity() != null));
         // ExUI England claims never record a notice type, so only citizen claims show it in England.
@@ -155,6 +163,28 @@ public class ClaimFormPayloadBuilder {
         TenancyLicenceEntity tenancyLicence = pcsCase.getTenancyLicence();
         boolean tenancyCopyAnswered = tenancyLicence != null && tenancyLicence.getHasCopyOfTenancyLicence() != null;
         payloadBuilder.showTenancyUploadedQuestion(isEngland && tenancyCopyAnswered);
+        mapPrivateLandlordGroundFlags(claim, grounds, payloadBuilder);
+    }
+
+    private static void mapPrivateLandlordGroundFlags(ClaimEntity claim, List<ClaimGroundEntity> grounds,
+                                                      ClaimFormPayload.ClaimFormPayloadBuilder payloadBuilder) {
+        payloadBuilder.isPrivateLandlordClaim(ClaimantType.isPrivateLandlord(claim.getClaimantType()));
+        payloadBuilder.showPrivateLandlordAssuredGrounds(grounds.stream().anyMatch(
+            g -> g.getCategory() == ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_MANDATORY
+                || g.getCategory() == ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_DISCRETIONARY));
+        payloadBuilder.showRegulatedGrounds(grounds.stream().anyMatch(
+            g -> g.getCategory() == ClaimGroundCategory.PRIVATE_LANDLORD_REGULATED_MANDATORY
+                || g.getCategory() == ClaimGroundCategory.PRIVATE_LANDLORD_REGULATED_DISCRETIONARY));
+        // Ground 1 of a regulated tenancy is held as a rent arrears ground only when the claimant is owed rent.
+        Optional<ClaimGroundEntity> regulatedGround1 = grounds.stream()
+            .filter(g -> g.getCategory() == ClaimGroundCategory.PRIVATE_LANDLORD_REGULATED_DISCRETIONARY
+                && PrivateLandlordRegulatedGround.REGULATED_GROUND_1.name().equals(g.getCode()))
+            .findFirst();
+        payloadBuilder.showRegulatedOwedRent(regulatedGround1.isPresent());
+        payloadBuilder.regulatedOwedRentYesNo(regulatedGround1
+            .map(g -> Boolean.TRUE.equals(g.getIsRentArrears()) ? VerticalYesNo.YES : VerticalYesNo.NO)
+            .map(VerticalYesNo::getLabel)
+            .orElse(null));
     }
 
     private static boolean pcscAnswered(AsbProhibitedConductEntity asb) {
@@ -548,6 +578,8 @@ public class ClaimFormPayloadBuilder {
         }
         if (tenancy.getType() != null) {
             payloadBuilder.isIntroDemotedOtherTenancy(INTRO_DEMOTED_OTHER_TYPES.contains(tenancy.getType()));
+            payloadBuilder.isRegulatedTenancy(tenancy.getType() == CombinedLicenceType.REGULATED_TENANCY);
+            payloadBuilder.isExcludedTenancy(tenancy.getType() == CombinedLicenceType.EXCLUDED_TENANCY);
             payloadBuilder.tenancyTypeLabel(formatTenancyLabel(tenancy));
         }
         payloadBuilder.tenancyStartDate(formatLongDate(tenancy.getStartDate()));

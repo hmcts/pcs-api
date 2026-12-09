@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import lombok.AllArgsConstructor;
@@ -38,6 +39,13 @@ public class TenancyLicenceDetails {
     private TenancyLicenceType typeOfTenancyLicence;
 
     @CCD(
+        label = "What type of tenancy or licence is in place, or was in place?",
+        searchable = false,
+        access = {CaseworkerReadAccess.class, CitizenAccess.class, DefendantReadAccess.class}
+    )
+    private PrivateLandlordTenancyLicenceType privateLandlordTypeOfTenancyLicence;
+
+    @CCD(
         label = DETAILS_OF_OTHER_TYPE_OF_TENANCY_LICENCE_LABEL,
         hint = "You can enter up to 500 characters",
         typeOverride = TextArea,
@@ -68,4 +76,31 @@ public class TenancyLicenceDetails {
         typeOverride = TextArea
     )
     private String reasonsForNoTenancyLicenceDocuments;
+
+    /**
+     * The tenancy type answered, from whichever of the two type questions was asked.
+     */
+    @JsonIgnore
+    public CombinedLicenceType combinedLicenceType() {
+        if (privateLandlordTypeOfTenancyLicence != null) {
+            return privateLandlordTypeOfTenancyLicence.getCombinedLicenceType();
+        }
+        return typeOfTenancyLicence != null ? typeOfTenancyLicence.getCombinedLicenceType() : null;
+    }
+
+    @JsonIgnore
+    public String tenancyTypeLabel() {
+        if (privateLandlordTypeOfTenancyLicence != null) {
+            return privateLandlordTypeOfTenancyLicence.getLabel();
+        }
+        return typeOfTenancyLicence != null ? typeOfTenancyLicence.getLabel() : null;
+    }
+
+    /**
+     * The details of an "Other" tenancy type, or null for any other type.
+     */
+    @JsonIgnore
+    public String otherTenancyTypeDetails() {
+        return combinedLicenceType() == CombinedLicenceType.OTHER ? detailsOfOtherTypeOfTenancyLicence : null;
+    }
 }

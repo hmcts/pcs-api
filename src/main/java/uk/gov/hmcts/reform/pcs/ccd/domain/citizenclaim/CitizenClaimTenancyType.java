@@ -10,8 +10,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 public enum CitizenClaimTenancyType implements HasLabel {
 
     ASSURED("Assured or assured periodic tenancy", CombinedLicenceType.ASSURED_TENANCY),
-    EXCLUDED("Excluded tenancy or licence", CombinedLicenceType.OTHER),
-    REGULATED("Regulated tenancy", CombinedLicenceType.OTHER),
+    EXCLUDED("Excluded tenancy or licence", CombinedLicenceType.EXCLUDED_TENANCY),
+    REGULATED("Regulated tenancy", CombinedLicenceType.REGULATED_TENANCY),
     OTHER("Other", CombinedLicenceType.OTHER);
 
     private final String label;

@@ -6,7 +6,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.GroundsForPossessionTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.NoticeTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.OccupationContractOrLicenceTabDetails;
@@ -111,17 +110,17 @@ public class CaseSummaryTabView {
         TenancyLicenceDetails tenancyLicenceDetails = pcsCase.getTenancyLicenceDetails();
         OccupationLicenceDetailsWales occupationLicenceDetailsWales = pcsCase.getOccupationLicenceDetailsWales();
 
-        if ((tenancyLicenceDetails == null || tenancyLicenceDetails.getTypeOfTenancyLicence() == null)
+        if ((tenancyLicenceDetails == null || tenancyLicenceDetails.combinedLicenceType() == null)
             && (occupationLicenceDetailsWales == null
             || occupationLicenceDetailsWales.getOccupationLicenceTypeWales() == null)) {
             return null;
         }
 
-        String agreementType = tenancyLicenceDetails != null && tenancyLicenceDetails.getTypeOfTenancyLicence() != null
+        String agreementType = tenancyLicenceDetails != null && tenancyLicenceDetails.combinedLicenceType() != null
             ? getAgreementType(tenancyLicenceDetails)
             : getOccupationLicenceAgreementType(occupationLicenceDetailsWales);
         String agreementTypeDescription = tenancyLicenceDetails != null
-            && tenancyLicenceDetails.getTypeOfTenancyLicence() != null
+            && tenancyLicenceDetails.combinedLicenceType() != null
             ? getAgreementTypeDescription(tenancyLicenceDetails)
             : getOccupationLicenceAgreementTypeDescription(occupationLicenceDetailsWales);
         String agreementStartDate = tenancyLicenceDetails != null
@@ -137,13 +136,11 @@ public class CaseSummaryTabView {
     }
 
     private String getAgreementTypeDescription(TenancyLicenceDetails tenancyLicenceDetails) {
-        return tenancyLicenceDetails.getTypeOfTenancyLicence() == TenancyLicenceType.OTHER
-            ? tenancyLicenceDetails.getDetailsOfOtherTypeOfTenancyLicence()
-            : null;
+        return tenancyLicenceDetails.otherTenancyTypeDetails();
     }
 
     private String getAgreementType(TenancyLicenceDetails tenancyLicenceDetails) {
-        return tenancyLicenceDetails.getTypeOfTenancyLicence().getLabel();
+        return tenancyLicenceDetails.tenancyTypeLabel();
     }
 
     private String getOccupationLicenceAgreementType(OccupationLicenceDetailsWales occupationLicenceDetailsWales) {

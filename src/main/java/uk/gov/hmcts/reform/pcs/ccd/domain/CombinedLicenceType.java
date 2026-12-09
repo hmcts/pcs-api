@@ -8,6 +8,8 @@ public enum CombinedLicenceType {
     INTRODUCTORY_TENANCY,
     FLEXIBLE_TENANCY,
     DEMOTED_TENANCY,
+    REGULATED_TENANCY,
+    EXCLUDED_TENANCY,
 
     // Wales
     SECURE_CONTRACT,

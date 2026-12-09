@@ -769,8 +769,6 @@ public class CitizenPossessionClaimSubmitService {
             entity.setType(type.getCombinedLicenceType());
             if (type == CitizenClaimTenancyType.OTHER || type == CitizenClaimTenancyType.ASSURED) {
                 entity.setOtherTypeDetails(tenancy.getOtherTenancyTypeDetails());
-            } else {
-                entity.setOtherTypeDetails(type.getLabel());
             }
         }
         entity.setStartDate(tenancy.getTenancyStartDate());

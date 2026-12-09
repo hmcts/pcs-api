@@ -19,7 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuyHousingAct;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.ClaimGroundSummary;
@@ -73,10 +73,12 @@ import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.AlternativesToPossession.DEMOTION_OF_TENANCY;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.AlternativesToPossession.SUSPENSION_OF_RIGHT_TO_BUY;
-import static uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType.ASSURED_TENANCY;
-import static uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType.DEMOTED_TENANCY;
-import static uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType.INTRODUCTORY_TENANCY;
-import static uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType.OTHER;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.ASSURED_TENANCY;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.DEMOTED_TENANCY;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.EXCLUDED_TENANCY;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.INTRODUCTORY_TENANCY;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.OTHER;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.REGULATED_TENANCY;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.NO_ANSWER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.formatSubmittedDate;
@@ -195,11 +197,12 @@ public class CaseDetailsTabView {
         }
 
         TenancyLicenceDetails tenancyLicenceDetails = pcsCase.getTenancyLicenceDetails();
-        TenancyLicenceType tenancyType = tenancyLicenceDetails != null
-            ? tenancyLicenceDetails.getTypeOfTenancyLicence() : null;
+        CombinedLicenceType tenancyType = tenancyLicenceDetails != null
+            ? tenancyLicenceDetails.combinedLicenceType() : null;
         String otherGroundsDescription = "";
 
-        if (tenancyType == INTRODUCTORY_TENANCY || tenancyType == DEMOTED_TENANCY || tenancyType == OTHER) {
+        if (tenancyType == INTRODUCTORY_TENANCY || tenancyType == DEMOTED_TENANCY || tenancyType == EXCLUDED_TENANCY
+            || tenancyType == OTHER) {
             otherGroundsDescription = groundSummaries.stream().filter(
                 claimGroundSummaryListValue -> {
                     ClaimGroundSummary claimGroundSummary = claimGroundSummaryListValue.getValue();
@@ -219,7 +222,7 @@ public class CaseDetailsTabView {
                 .map(ClaimGroundSummary::getDescription)
                 .findFirst()
                 .orElse("");
-        } else if (pcsCase.getLegislativeCountry() == LegislativeCountry.WALES) {
+        } else if (tenancyType == REGULATED_TENANCY || pcsCase.getLegislativeCountry() == LegislativeCountry.WALES) {
             otherGroundsDescription = groundSummaries.stream()
                 .map(ListValue::getValue)
                 .filter(summary -> summary.getCategory() == ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_OTHER
@@ -250,7 +253,7 @@ public class CaseDetailsTabView {
                 .build();
         }
 
-        TenancyLicenceType tenancyType = tenancyLicenceDetails.getTypeOfTenancyLicence();
+        String tenancyTypeLabel = tenancyLicenceDetails.tenancyTypeLabel();
         LocalDate tenancyDate = tenancyLicenceDetails.getTenancyLicenceDate();
         VerticalYesNo hasTenancyLicence = tenancyLicenceDetails.getHasCopyOfTenancyLicence();
         List<ListValue<Document>> documents = tenancyLicenceDetails.getTenancyLicenceDocuments();
@@ -260,10 +263,8 @@ public class CaseDetailsTabView {
         }
 
         return TenancyLicenceTabDetails.builder()
-            .typeOfTenancyLicence(tenancyType != null ? tenancyType.getLabel() : NO_ANSWER)
-            .tenancyLicenceDescription(
-                tenancyType == OTHER ? tenancyLicenceDetails.getDetailsOfOtherTypeOfTenancyLicence() : null
-            )
+            .typeOfTenancyLicence(tenancyTypeLabel != null ? tenancyTypeLabel : NO_ANSWER)
+            .tenancyLicenceDescription(tenancyLicenceDetails.otherTenancyTypeDetails())
             .tenancyLicenceDate(tenancyDate != null ? tenancyDate.format(DATE_FORMATTER) : NO_ANSWER)
             .hasCopyOfTenancyLicence(hasTenancyLicence != null ? hasTenancyLicence.getLabel() : NO_ANSWER)
             .tenancyLicenceDocuments(documents)

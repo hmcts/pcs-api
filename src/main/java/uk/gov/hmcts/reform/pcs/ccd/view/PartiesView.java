@@ -124,6 +124,7 @@ public class PartiesView {
             .nameKnown(entity.getNameKnown())
             .emailAddress(entity.getEmailAddress())
             .address(convertAddress(entity.getAddress()))
+            .registeredAddress(convertAddress(entity.getRegisteredAddress()))
             .addressKnown(entity.getAddressKnown())
             .addressSameAsProperty(entity.getAddressSameAsProperty())
             .phoneNumber(entity.getPhoneNumber())

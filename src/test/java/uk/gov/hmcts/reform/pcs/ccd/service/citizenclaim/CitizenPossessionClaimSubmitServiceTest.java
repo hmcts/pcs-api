@@ -572,8 +572,8 @@ class CitizenPossessionClaimSubmitServiceTest {
             .extracting(ClaimGroundEntity::getDescription)
             .isEqualTo("Another reason");
         TenancyLicenceEntity tenancy = pcsCaseEntity.getTenancyLicence();
-        assertThat(tenancy.getType()).isEqualTo(CombinedLicenceType.OTHER);
-        assertThat(tenancy.getOtherTypeDetails()).isEqualTo("Regulated tenancy");
+        assertThat(tenancy.getType()).isEqualTo(CombinedLicenceType.REGULATED_TENANCY);
+        assertThat(tenancy.getOtherTypeDetails()).isNull();
         assertThat(tenancy.getRentAmount()).isEqualByComparingTo("1250.00");
     }
 
@@ -1029,15 +1029,39 @@ class CitizenPossessionClaimSubmitServiceTest {
         assertThat(pcsCaseEntity.getTenancyLicence().getOtherRentFrequency()).isEqualTo("Informal arrangement");
     }
 
-    @Test
-    void shouldRecordExcludedAndRegulatedTenanciesAsOtherWithTheirName() {
+    @ParameterizedTest
+    @CsvSource({"REGULATED, REGULATED_TENANCY", "EXCLUDED, EXCLUDED_TENANCY"})
+    void shouldRecordExcludedAndRegulatedTenanciesAsTheirOwnTypes(CitizenClaimTenancyType tenancyType,
+                                                                  CombinedLicenceType expectedType) {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getTenancy().setTenancyType(CitizenClaimTenancyType.REGULATED);
+        claim.getTenancy().setTenancyType(tenancyType);
+        claim.getTenancy().setOtherTenancyTypeDetails("Not asked for this type");
 
         submit(claim);
 
-        assertThat(pcsCaseEntity.getTenancyLicence().getType()).isEqualTo(CombinedLicenceType.OTHER);
-        assertThat(pcsCaseEntity.getTenancyLicence().getOtherTypeDetails()).isEqualTo("Regulated tenancy");
+        assertThat(pcsCaseEntity.getTenancyLicence().getType()).isEqualTo(expectedType);
+        assertThat(pcsCaseEntity.getTenancyLicence().getOtherTypeDetails()).isNull();
+    }
+
+    @Test
+    void shouldKeepTheGroundsOfAnExcludedTenancyAsTheyWereFiledWhenItWasHeldAsOther() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getTenancy().setTenancyType(CitizenClaimTenancyType.EXCLUDED);
+        claim.getGrounds().setHasExcludedGrounds(VerticalYesNo.YES);
+        claim.getGrounds().setExcludedGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS,
+                                                     IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS));
+        claim.getGrounds().setExcludedReason("The occupier is a lodger");
+
+        submit(claim);
+
+        verify(claimRepository).save(claimCaptor.capture());
+        assertThat(claimCaptor.getValue().getClaimGrounds())
+            .extracting(ClaimGroundEntity::getCategory, ClaimGroundEntity::getCode, ClaimGroundEntity::getReason,
+                        ClaimGroundEntity::getIsRentArrears)
+            .containsExactlyInAnyOrder(
+                tuple(ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER, "RENT_ARREARS", null, true),
+                tuple(ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER, "ABSOLUTE_GROUNDS",
+                      "The occupier is a lodger", false));
     }
 
     @ParameterizedTest

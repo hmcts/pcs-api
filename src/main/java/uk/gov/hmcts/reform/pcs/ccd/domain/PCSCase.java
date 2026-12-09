@@ -520,6 +520,9 @@ public class PCSCase {
     @JsonUnwrapped(prefix = "assuredNoArrearsReasons_")
     private NoRentArrearsGroundsReasons noRentArrearsGroundsReasons;
 
+    @JsonUnwrapped
+    private PrivateLandlordClaim privateLandlordClaim;
+
     private YesOrNo showRentSectionPage;
 
     @CCD(searchable = false)
@@ -752,6 +755,17 @@ public class PCSCase {
     @JsonIgnore
     public boolean isLegalRepPrivateLandlordClaim() {
         return claimantTypePrivateLandlord == YesOrNo.YES;
+    }
+
+    /**
+     * The private landlord answers, created when the case has none yet.
+     */
+    @JsonIgnore
+    public PrivateLandlordClaim privateLandlordClaim() {
+        if (privateLandlordClaim == null) {
+            privateLandlordClaim = new PrivateLandlordClaim();
+        }
+        return privateLandlordClaim;
     }
 
     @JsonUnwrapped
