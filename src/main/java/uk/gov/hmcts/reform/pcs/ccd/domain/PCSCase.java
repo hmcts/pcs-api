@@ -738,7 +738,7 @@ public class PCSCase {
      * only to a user who can see it in the case, so the case view returns them. Not shown in any tab.
      */
     @CCD(access = DraftUploadAccess.class)
-    private List<ListValue<DraftUpload>> draftUploads;
+    private List<ListValue<UnlistedDocument>> draftUploads;
 
     @CCD(
         label = "Case file view",
@@ -837,12 +837,20 @@ public class PCSCase {
     @CCD(label = "Which message are you replying to?", searchable = false)
     private DynamicList messageReplyList;
 
+    /** Whether a message is waiting for the user's side, which the event asks them to choose only if one is. */
+    @CCD(searchable = false)
+    private YesOrNo messageHasOpenMessages;
+
     @CCD(searchable = false)
     private String messageSummaryMarkdown;
 
     /** The message the task the event was started from is for, which the event holds the user to. */
     @CCD(searchable = false)
     private String messageTaskMessageId;
+
+    /** The subject of the message being replied to, which the reply page and check your answers show. */
+    @CCD(label = "Message subject", searchable = false)
+    private String messageReplySubject;
 
     @CCD(label = "Message history", searchable = false, typeOverride = TextArea)
     private String messageHistory;
@@ -1077,11 +1085,11 @@ public class PCSCase {
     private CaseDetailsTab caseDetailsTab;
 
     /**
-     * Every version of the case bundle, newest first. In no tab: it is here so CDAM serves each version to whoever
-     * can read it, and the case title links the newest.
+     * The case bundle's readable versions, newest first. In no tab, nor case file view: it is here so CDAM serves
+     * each version to whoever can read it, and the case title links the newest.
      */
     @CCD(label = "Case bundles", searchable = false, access = {BundleReadAccess.class})
-    private List<ListValue<Document>> caseBundles;
+    private List<ListValue<UnlistedDocument>> caseBundles;
 
     @CCD(
         label = NOTE_LABEL,
@@ -1300,6 +1308,14 @@ public class PCSCase {
 
     public boolean caseManagementR2Enabled() {
         return featureFlags != null && featureFlags.getCaseManagementR2Enabled() == VerticalYesNo.YES;
+    }
+
+    public boolean manageHearingR2Enabled() {
+        return featureFlags != null && featureFlags.getManageHearingR2Enabled() == VerticalYesNo.YES;
+    }
+
+    public boolean hearingAndNotificationTabsEnabled() {
+        return featureFlags != null && featureFlags.getHearingAndNotificationTabsEnabled() == VerticalYesNo.YES;
     }
 
     public boolean makeOrderEnabled() {

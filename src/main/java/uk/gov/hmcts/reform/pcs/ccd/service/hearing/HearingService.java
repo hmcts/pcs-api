@@ -49,6 +49,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partie
 @Service
 public class HearingService {
 
+    public static final String AMENDMENT_REASON_REQUIRED = "Select a reason for amending the hearing";
+
     private static final List<DocumentType> ISSUED_NOTICE_TYPES =
         List.of(DocumentType.NOTICE_OF_HEARING, DocumentType.HEARING_CHANGE_NOTICE);
 
@@ -93,11 +95,20 @@ public class HearingService {
     public HearingUpdate updateHearing(long caseReference, PCSCase pcsCase, boolean changeNoticesEnabled) {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         HearingEntity hearingEntity = requireAvailableHearing(pcsCaseEntity, pcsCase.getSelectedHearingId(),
-            pcsCase.caseManagementR2Enabled());
-        LocalDateTime originalHearingDate = hearingEntity.getHearingDate();
-        List<UUID> originalRecipients = withoutNoticeRecipients(hearingEntity);
+            pcsCase.manageHearingR2Enabled());
+        final LocalDateTime originalHearingDate = hearingEntity.getHearingDate();
+        final List<UUID> originalRecipients = withoutNoticeRecipients(hearingEntity);
 
+        // Resolve the reason before changing the hearing so its lookup cannot flush a partial amendment
+        var amendmentReason = pcsCase.manageHearingR2Enabled()
+            ? requireAmendmentReason(pcsCase.getHearing()) : null;
+        Map<String, String> originalDetails = HearingChanges.details(hearingEntity, recipientNames(hearingEntity));
         populateHearingEntity(hearingEntity, pcsCase);
+        final String changes = HearingChanges.describe(originalDetails,
+            HearingChanges.details(hearingEntity, recipientNames(hearingEntity)));
+        if (amendmentReason != null) {
+            hearingEntity.setChangeReasonKey(amendmentReason.getCode());
+        }
         HearingChangeNotice adjournment = null;
         List<UUID> newlyIncluded = List.of();
         if (changeNoticesEnabled && isAdjournment(hearingEntity, originalHearingDate)) {
@@ -116,7 +127,8 @@ public class HearingService {
                 hearingEntity.getNoticeNumber())) {
             assignNoticeNumber(pcsCaseEntity, hearingEntity);
         }
-        return new HearingUpdate(hearingRepository.save(hearingEntity), adjournment, newlyIncluded);
+        return new HearingUpdate(hearingRepository.save(hearingEntity), adjournment, newlyIncluded,
+            amendmentReason == null ? null : amendmentReason.getLabel(), changes);
     }
 
     /**
@@ -125,7 +137,20 @@ public class HearingService {
      * the new listing instead.
      */
     public record HearingUpdate(HearingEntity hearing, HearingChangeNotice changeNotice,
-                                List<UUID> newlyIncludedPartyIds) {
+                                List<UUID> newlyIncludedPartyIds, String amendmentReason, String changes) {
+
+        public HearingUpdate(HearingEntity hearing, HearingChangeNotice changeNotice,
+                             List<UUID> newlyIncludedPartyIds) {
+            this(hearing, changeNotice, newlyIncludedPartyIds, null, null);
+        }
+    }
+
+    private List<String> recipientNames(HearingEntity hearing) {
+        return hearing.getHearingNoticeParties().stream()
+            .map(recipient -> partyService.getPartyName(recipient.getParty()))
+            .filter(Objects::nonNull)
+            .sorted()
+            .toList();
     }
 
     // The parties entitled to the new listing who were not entitled to the original one.
@@ -191,9 +216,9 @@ public class HearingService {
             // A cancellation opened with the previous definition carries only the hearing's ID.
             hearingId = pcsCase.getHearing().getHearingId().toString();
         }
-        HearingEntity hearingEntity = requireAvailableHearing(entity, hearingId, pcsCase.caseManagementR2Enabled());
+        HearingEntity hearingEntity = requireAvailableHearing(entity, hearingId, pcsCase.manageHearingR2Enabled());
         Hearing form = pcsCase.getHearing();
-        if (pcsCase.caseManagementR2Enabled()) {
+        if (pcsCase.manageHearingR2Enabled()) {
             hearingEntity.setCaseManagementCancellationReasonKey(requireCancellationReason(form).getCode());
         } else {
             hearingEntity.setCancellationReason(form.getCancellationReason());
@@ -222,6 +247,28 @@ public class HearingService {
         throw new CaseDataValidationException("Select a valid reason for cancellation");
     }
 
+    public DynamicStringList buildAmendmentReasonSelection(DynamicStringList current) {
+        String selectedCode = current == null ? null : current.getValueCode();
+        var options = hearingRepository.findActiveChangeReasons().stream()
+            .map(reason -> new DynamicStringListElement(reason.getCode(), reason.getLabel()))
+            .toList();
+        var selected = options.stream().filter(option -> option.getCode().equals(selectedCode)).findFirst();
+        return DynamicStringList.builder().listItems(options).value(selected.orElse(null)).build();
+    }
+
+    public HearingRepository.ChangeReason requireAmendmentReason(Hearing form) {
+        var selection = form == null ? null : form.getAmendmentReasonSelection();
+        String code = selection == null ? null : selection.getValueCode();
+        if (code != null) {
+            for (var reason : hearingRepository.findActiveChangeReasons()) {
+                if (code.equals(reason.getCode())) {
+                    return reason;
+                }
+            }
+        }
+        throw new CaseDataValidationException(AMENDMENT_REASON_REQUIRED);
+    }
+
     public DynamicStringList buildHearingSelection(PcsCaseEntity pcsCaseEntity) {
         var formatter = DateTimeFormatter.ofPattern("d MMMM yyyy 'at' h:mma", Locale.UK);
         LocalDateTime now = LocalDateTime.now(ukClock);
@@ -243,7 +290,7 @@ public class HearingService {
 
     public HearingEntity resolveHearingSelection(long caseReference, PCSCase form) {
         PcsCaseEntity pcsCase = pcsCaseService.loadCase(caseReference);
-        if (!form.caseManagementR2Enabled()) {
+        if (!form.manageHearingR2Enabled()) {
             return findEditableHearing(pcsCase).orElseThrow(HearingService::unavailableHearing);
         }
         String selectedId = form.getHearingSelection() == null ? null : form.getHearingSelection().getValueCode();
@@ -536,6 +583,7 @@ public class HearingService {
             .isWithoutNotice(hearing.getIsWithoutNotice())
             .additionalInformation(hearing.getAdditionalInformation())
             .cancellationReason(hearing.getCancellationReason())
+            .amendmentReasonSelection(hearing.getAmendmentReasonSelection())
             .build();
     }
 

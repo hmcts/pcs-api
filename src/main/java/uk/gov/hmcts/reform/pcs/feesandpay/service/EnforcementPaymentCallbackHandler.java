@@ -4,20 +4,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.SystemEventResult;
-import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
-import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
-import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
-import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
-import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentStatusCallback;
-import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
-import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
+import uk.gov.hmcts.reform.pcs.notify.service.EnforcementNotificationService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -33,10 +26,8 @@ import static uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentStatus.PAID;
 public class EnforcementPaymentCallbackHandler implements PaymentCallbackStrategy {
 
     private final EnforcementOrderRepository enforcementOrderRepository;
-    private final NotificationService notificationService;
-    private final PartyService partyService;
     private final FeatureToggleService featureToggleService;
-    private final CaseFlagService caseFlagService;
+    private final EnforcementNotificationService enforcementNotificationService;
 
     @Override
     public SystemEventResult handle(PaymentStatusCallback paymentStatusCallback, FeePaymentEntity feePaymentEntity,
@@ -77,36 +68,10 @@ public class EnforcementPaymentCallbackHandler implements PaymentCallbackStrateg
         }
 
         try {
-            SelectEnforcementType enforcementType = SelectEnforcementType.valueOf(
-                enforcementOrderEntity.getEnforcementOrder()
-                    .getChooseEnforcementType()
-                    .getValueCode());
-
-            EmailTemplate template = submittedEmailTemplate(enforcementType);
-
-            if (template == null) {
-                log.info("No submitted email for enforcement type {} on enforcement app {}",
-                         enforcementType, enforcementOrderEntity.getId());
-                return;
-            }
-
-            PcsCaseEntity pcsCase = enforcementOrderEntity.getPcsCase();
-            PartyEntity claimant = partyService.getPrimaryClaimantPartyEntity(pcsCase);
-            LanguageUsed languageUsed = caseFlagService.shouldReceiveWelshCommunications(claimant, pcsCase)
-                ? LanguageUsed.WELSH
-                : LanguageUsed.ENGLISH;
-            notificationService.sendEnforcementSubmittedEmail(claimant, template, languageUsed);
+            enforcementNotificationService.sendApplicationSubmittedEmail(enforcementOrderEntity);
         } catch (Exception e) {
             log.error("Failed to send submitted email for enforcement app {}. Reason: {}",
                       enforcementOrderEntity.getId(), e.getMessage(), e);
         }
-    }
-
-    private static EmailTemplate submittedEmailTemplate(SelectEnforcementType enforcementType) {
-        return switch (enforcementType) {
-            case WARRANT -> EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED;
-            case WRIT -> EmailTemplate.WRIT_OF_POSSESSION_SUBMITTED;
-            case WARRANT_OF_RESTITUTION, WRIT_OF_RESTITUTION -> null;
-        };
     }
 }

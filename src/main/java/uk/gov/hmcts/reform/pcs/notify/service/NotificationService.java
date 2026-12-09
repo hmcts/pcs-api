@@ -388,13 +388,12 @@ public class NotificationService {
         sendHearingNoticeEmail(pcsCase, recipient, role, EmailTemplate.HEARING_CHANGE_NOTICE);
     }
 
-    public void sendEnforcementSubmittedEmail(PartyEntity claimant, EmailTemplate template,
-                                              LanguageUsed languageUsed) {
+    public void sendEnforcementEmail(PartyEntity recipient, EmailTemplate template, LanguageUsed languageUsed) {
         sendEmail(
-            partyRecipient(claimant),
+            partyRecipient(recipient),
             template,
             NotificationClaimType.ENFORCEMENT,
-            notificationPersonalisationFactory.forParty(claimant, claimant.getPcsCase()),
+            notificationPersonalisationFactory.forParty(recipient, recipient.getPcsCase()),
             languageUsed
         );
     }
