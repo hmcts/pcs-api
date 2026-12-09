@@ -104,13 +104,13 @@ public class HmcHearingPersistenceService {
     // One row per request version: an amended request gets a new row, and a version already saved is left alone.
     private void saveRequirements(HearingEntity hearingEntity, GetHearingResponse hearing) {
         Integer version = hearing.getRequestDetails().getVersionNumber();
-        if (hearingRequirementsRepository.existsByHearingAndVersionNumber(hearingEntity, version)) {
+        if (hearingRequirementsRepository.existsByHearingAndHmcHearingRequestVersion(hearingEntity, version)) {
             return;
         }
         HearingDetails details = hearing.getHearingDetails();
         hearingRequirementsRepository.save(HearingRequirementsEntity.builder()
             .hearing(hearingEntity)
-            .versionNumber(version)
+            .hmcHearingRequestVersion(version)
             .hearingTypeKey(details.getHearingType())
             .hearingPriorityKey(details.getHearingPriorityType())
             .hearingChannelKeys(details.getHearingChannels() == null ? List.of() : details.getHearingChannels())

@@ -92,7 +92,7 @@ class HmcHearingPersistenceServiceTest {
         ArgumentCaptor<HearingRequirementsEntity> requirements =
             ArgumentCaptor.forClass(HearingRequirementsEntity.class);
         verify(hearingRequirementsRepository).save(requirements.capture());
-        assertThat(requirements.getValue().getVersionNumber()).isEqualTo(1);
+        assertThat(requirements.getValue().getHmcHearingRequestVersion()).isEqualTo(1);
         assertThat(requirements.getValue().getHearingChannelKeys()).containsExactly("INTER");
 
         ArgumentCaptor<PlannedHearingEntity> planned = ArgumentCaptor.forClass(PlannedHearingEntity.class);
@@ -109,7 +109,7 @@ class HmcHearingPersistenceServiceTest {
     void shouldNotSaveARequestVersionTwice() {
         HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
         when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
-        when(hearingRequirementsRepository.existsByHearingAndVersionNumber(existing, 1)).thenReturn(true);
+        when(hearingRequirementsRepository.existsByHearingAndHmcHearingRequestVersion(existing, 1)).thenReturn(true);
         when(plannedHearingRepository.findByHearing(existing)).thenReturn(Optional.empty());
 
         underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
