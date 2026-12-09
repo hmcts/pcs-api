@@ -136,10 +136,9 @@ class ClaimEntityTest {
         underTest.addParty(claimant, PartyRole.CLAIMANT);
         underTest.addParty(defendant, PartyRole.DEFENDANT);
 
-        // Then
-        List<ClaimPartyEntity> claimParties = underTest.getClaimParties();
-        assertThat(claimParties.get(0).getEntityRoleCodeKey()).isEqualTo(PartyRole.CLAIMANT.getMrdKey());
-        assertThat(claimParties.get(1).getEntityRoleCodeKey()).isEqualTo(PartyRole.DEFENDANT.getMrdKey());
+        // Then: per migration V066 the entity_role_code key is written on the party, not the claim_party
+        verify(claimant).setEntityRoleCodeKey(PartyRole.CLAIMANT.getMrdKey());
+        verify(defendant).setEntityRoleCodeKey(PartyRole.DEFENDANT.getMrdKey());
     }
 
     @Test
