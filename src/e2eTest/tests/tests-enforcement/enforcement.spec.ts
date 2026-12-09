@@ -1,4 +1,5 @@
 import { expect, test } from '@utils/test-fixtures';
+import { Page } from '@playwright/test';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
@@ -8,6 +9,8 @@ import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-act
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
+import * as fs from 'fs';
+import * as path from 'path';
 import {
   aggressiveAnimalsRisk,
   additionalInformation,
@@ -46,6 +49,122 @@ let sotWarrant: ReturnType<typeof statementOfTruth>;
 
 let payClaimFeeWarrant: ReturnType<typeof payTheClaimFeeConfirm>;
 
+/**
+ * Test-local: run Enforce-the-order Go, then wait for the application page.
+ * Success is navigation/readiness only — not event-triggers HTTP 200.
+ * Not a shared action; do not use from other specs without review.
+ */
+async function runEnforceGoAndAwaitApplication(
+  page: Page,
+  label: string,
+  runGoAction: () => Promise<void>,
+): Promise<void> {
+  const triggerRequests: { method: string; url: string; t: string }[] = [];
+  const triggerResponses: { status: number; url: string; t: string }[] = [];
+
+  const onRequest = (req: { method: () => string; url: () => string }) => {
+    const url = req.url();
+    if (url.includes('event-triggers/enforceTheOrder')) {
+      triggerRequests.push({ method: req.method(), url, t: new Date().toISOString() });
+    }
+  };
+  const onResponse = (res: { status: () => number; url: () => string }) => {
+    const url = res.url();
+    if (url.includes('event-triggers/enforceTheOrder')) {
+      triggerResponses.push({ status: res.status(), url, t: new Date().toISOString() });
+    }
+  };
+
+  page.on('request', onRequest);
+  page.on('response', onResponse);
+
+  const nextStep = page.getByRole('combobox', { name: /Next step/i });
+  const goButton = page.getByRole('button', { name: caseSummary.go, exact: true });
+  const applicationHeading = page.getByRole('heading', {
+    name: enforcementApplication.mainHeader,
+    exact: true,
+  });
+
+  const snapshot = async () => {
+    const selectedLabel = await nextStep
+      .evaluate((el) => {
+        const select = el as HTMLSelectElement;
+        return select.options[select.selectedIndex]?.text ?? '';
+      })
+      .catch(() => '<unavailable>');
+    const selectedValue = await nextStep.inputValue().catch(() => '<unavailable>');
+    return {
+      url: page.url(),
+      selectedLabel,
+      selectedValue,
+      goVisible: await goButton.isVisible().catch(() => false),
+      goEnabled: await goButton.isEnabled().catch(() => false),
+      summaryHeadingVisible: await page.getByRole('heading', { name: 'Summary', exact: true }).isVisible().catch(() => false),
+      yourApplicationVisible: await applicationHeading.isVisible().catch(() => false),
+    };
+  };
+
+  const writeEvidence = async (phase: string, extra: Record<string, unknown> = {}) => {
+    const state = await snapshot();
+    const evidence = {
+      label,
+      phase,
+      ...extra,
+      state,
+      triggerRequestSent: triggerRequests.length > 0,
+      triggerStatuses: triggerResponses.map((r) => r.status),
+      triggerRequests,
+      triggerResponses,
+    };
+    console.log(`[ENFORCE-GO] ${label} ${phase}`, JSON.stringify({
+      state,
+      triggerRequestSent: evidence.triggerRequestSent,
+      triggerStatuses: evidence.triggerStatuses,
+    }));
+    const outDir = '/tmp/pcs-e2e-diag';
+    fs.mkdirSync(outDir, { recursive: true });
+    const file = path.join(outDir, `enforce-go-await-${label.replace(/\W+/g, '-').toLowerCase()}.json`);
+    fs.writeFileSync(file, JSON.stringify(evidence, null, 2));
+    await test.info().attach(`enforce-go-await-${label}-${phase}`, {
+      body: Buffer.from(JSON.stringify(evidence, null, 2)),
+      contentType: 'application/json',
+    });
+    return evidence;
+  };
+
+  await writeEvidence('before');
+
+  try {
+    await runGoAction();
+
+    // Wait for XUI to leave Summary into the enforceTheOrder event URL.
+    // HTTP 200 on event-triggers alone is not treated as success.
+    await page.waitForURL(/\/trigger\/enforceTheOrder/, {
+      timeout: VERY_LONG_TIMEOUT,
+      waitUntil: 'domcontentloaded',
+    });
+
+    // Confirm the application page is actually ready before later assertions.
+    await expect(applicationHeading).toBeVisible({ timeout: VERY_LONG_TIMEOUT });
+    await writeEvidence('after-ready');
+  } catch (err) {
+    const evidence = await writeEvidence('failure', {
+      error: String(err).slice(0, 800),
+    });
+    throw new Error(
+      `Enforce the order application did not load (${label}). `
+        + `url=${evidence.state.url}; nextStep=${evidence.state.selectedLabel}; `
+        + `goVisible=${evidence.state.goVisible}; goEnabled=${evidence.state.goEnabled}; `
+        + `triggerRequestSent=${evidence.triggerRequestSent}; `
+        + `triggerStatuses=${JSON.stringify(evidence.triggerStatuses)}. `
+        + `Original: ${String(err).slice(0, 400)}`,
+    );
+  } finally {
+    page.off('request', onRequest);
+    page.off('response', onResponse);
+  }
+}
+
 test.beforeEach(async ({ page }, testInfo) => {
   initializeExecutor(page);
   initializeEnforcementExecutor(page);
@@ -78,13 +197,24 @@ test.beforeEach(async ({ page }, testInfo) => {
     });
   }
   await performAction('updatePaymentAPI');
-  await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
   // Login and cookie consent are handled globally via storageState in global-setup.config.ts
+  await performAction(
+    'navigateToUrl',
+    `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`
+  );
+
   await expect(async () => {
-    await page.waitForURL(`${process.env.MANAGE_CASE_BASE_URL}/**/**/**/**/**#Summary`);
+    await page.waitForURL(
+      `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`,
+      { waitUntil: 'domcontentloaded' }
+    );
   }).toPass({
     timeout: VERY_LONG_TIMEOUT,
   });
+
+  await page.waitForLoadState();
+
+  await page.locator('.spinner-container').waitFor({ state: 'detached' });
   payClaimFeeWarrant = payTheClaimFeeConfirm(test.info().title);
   sotWarrant = statementOfTruth(test.info().title);
 
@@ -739,9 +869,15 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       });
   });
 
-  test('Warrant of Possession - Missed payment: claimant selects No and is directed to the judge permission screen @enforcement @regression', async ({ page }) => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-    await performAction('clickButton', caseSummary.go);
+  test('Warrant of Possession - Missed payment: claimant selects No and is directed to the judge permission screen @enforcement @regression', async ({ page }, testInfo) => {
+    await page.context().tracing.start({ screenshots: true, snapshots: true, sources: true });
+    try {
+    await runEnforceGoAndAwaitApplication(page, 'missed-payment', async () => {
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enforceTheOrderEvent,
+        nextPage: enforcementApplication.mainHeader
+      });
+    });
     await performValidation('mainHeader', enforcementApplication.mainHeader);
     await performAction('validateWritOrWarrantFeeAmount', {
       journey: enforcementApplication.warrantOfPossessionRadioOption,
@@ -772,14 +908,23 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
     });
     await performAction('cannotApplyForWarrantInfo');
     await performAction('errorValidationCannotApplyForWarrantPage', cannotApplyForWarrantInfo.errorValidation);
+    } finally {
+      const tracePath = testInfo.outputPath('enforce-go-trace.zip');
+      await page.context().tracing.stop({ path: tracePath });
+      await testInfo.attach('enforce-go-trace', { path: tracePath, contentType: 'application/zip' });
+    }
   });
 });
 
 test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
-  test('As a Claimant user, the enforcement draft application can be deleted after selecting a warrant of possession @enforcement @regression', async () => {
-    await performAction('selectEventAndGo', {
-      eventType: caseSummary.enforceTheOrderEvent,
-      nextPage: enforcementApplication.mainHeader
+  test('As a Claimant user, the enforcement draft application can be deleted after selecting a warrant of possession @enforcement @regression', async ({ page }, testInfo) => {
+    await page.context().tracing.start({ screenshots: true, snapshots: true, sources: true });
+    try {
+    await runEnforceGoAndAwaitApplication(page, 'delete-draft-warrant', async () => {
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enforceTheOrderEvent,
+        nextPage: enforcementApplication.mainHeader
+      });
     });
     await performValidation('mainHeader', enforcementApplication.mainHeader);
     await performAction('selectApplicationType', {
@@ -790,6 +935,11 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
     await performAction('clickButton', nameAndAddressForEviction.cancelLink);
     await performValidation('mainHeader', caseSummary.mainHeader);
     await performAction('resumeDraftApplication');
+    } finally {
+      const tracePath = testInfo.outputPath('enforce-go-trace.zip');
+      await page.context().tracing.stop({ path: tracePath });
+      await testInfo.attach('enforce-go-trace', { path: tracePath, contentType: 'application/zip' });
+    }
   });
 
   test('As a Claimant user, the enforcement draft application can be deleted after selecting a writ of possession @enforcement @regression', async () => {

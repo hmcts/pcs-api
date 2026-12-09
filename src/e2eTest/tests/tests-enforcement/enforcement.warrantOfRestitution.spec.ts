@@ -55,13 +55,24 @@ test.beforeEach(async ({ page }, testInfo) => {
       await performAction('enforceCaseAPI', { data: enforceWarrantApiData.enforceCasePayloadNoJourney });
     }
   }
-  await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
   // Login and cookie consent are handled globally via storageState in global-setup.config.ts
+  await performAction(
+    'navigateToUrl',
+    `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`
+  );
+
   await expect(async () => {
-    await page.waitForURL(`${process.env.MANAGE_CASE_BASE_URL}/**/**/**/**/**#Summary`);
+    await page.waitForURL(
+      `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`,
+      { waitUntil: 'domcontentloaded' }
+    );
   }).toPass({
     timeout: VERY_LONG_TIMEOUT,
   });
+
+  await page.waitForLoadState();
+
+  await page.locator('.spinner-container').waitFor({ state: 'detached' });
 });
 
 test.afterEach(async () => {

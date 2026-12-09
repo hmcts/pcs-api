@@ -28,7 +28,11 @@ import {
   triggerInvalidBreathingSpaceDetailsAndAssertErrors,
 } from '@utils/actions/custom-actions/custom-actions-enforcement/breathingSpaceCaseworker.action';
 
-test.beforeEach(async ({ page }) => {
+// Sign-out/re-login journey: do not load or invalidate the shared LA storageState used by other enforcement specs.
+test.use({ storageState: undefined });
+
+test.beforeEach(async ({ page, context }) => {
+  await context.clearCookies();
   initializeExecutor(page);
   initializeEnforcementExecutor(page);
   defendantDetails.length = 0;
@@ -66,7 +70,9 @@ test.describe('[Enforcement - Breathing Space Caseworker] HDPI-6354 @nightly', a
         capturedCaseId = await createPaidPossessionClaim();
         expect(capturedCaseId).toBeTruthy();
         expect(caseInfo.id).toBe(capturedCaseId);
-        expect(process.env.CASE_NUMBER).toBe(capturedCaseId);       
+        expect(process.env.CASE_NUMBER).toBe(capturedCaseId);
+        // Explicit LA ExUI login — this file opts out of shared storageState so sign-out cannot invalidate other tests.
+        await loginAsExUiClaimantUser(page);
         await openCreatedCaseAsLocalAuthority(page);
 
         expect(caseInfo.id).toBe(capturedCaseId);
