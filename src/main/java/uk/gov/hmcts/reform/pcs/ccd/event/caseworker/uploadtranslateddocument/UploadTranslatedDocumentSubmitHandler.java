@@ -38,7 +38,6 @@ public class UploadTranslatedDocumentSubmitHandler implements Submit<PCSCase, St
             .build();
     }
 
-    // The ticket gives no confirmation wording; this follows the iteration 4 design until the BA confirms it.
     private String confirmation(PCSCase caseData, long caseReference) {
         String panel = confirmationPanelBuilder
             .buildStandardConfirmationPanel("Translated document uploaded", caseData, caseReference);
