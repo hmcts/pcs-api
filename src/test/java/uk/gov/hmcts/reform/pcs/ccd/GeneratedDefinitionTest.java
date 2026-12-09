@@ -158,7 +158,7 @@ class GeneratedDefinitionTest {
             "hidden/caseTitleMarkdown", "hidden/featureFlags",
             // Welsh case title and Continue button proofs of concept: not for merge.
             "hidden/welshPocCaseTitleAddress",
-            "nextSteps/welshPocContinueLabel", "nextSteps/welshPocShowContinueLabel"
+            "nextSteps/welshPocContinueLabel", "nextSteps/welshPocShowContinueLabel",
             "hidden/formattedDefendantNames", "hidden/formattedPropertyAddress"
         );
     }

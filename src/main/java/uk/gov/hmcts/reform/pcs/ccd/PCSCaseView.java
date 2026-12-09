@@ -259,8 +259,8 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
         pcsCase.setParties(mapAndWrapParties(pcsCaseEntity.getParties()));
     }
 
-    private void setMarkdownFields(PCSCase pcsCase, boolean hasUnsubmittedCaseData) {
-        pcsCase.setCaseTitleMarkdown(caseTitleService.buildCaseTitle(pcsCase));
+    private void setMarkdownFields(PCSCase pcsCase, long caseReference, boolean hasUnsubmittedCaseData) {
+        pcsCase.setCaseTitleMarkdown(caseTitleService.buildCaseTitle(pcsCase, caseReference));
         pcsCase.setWelshPocCaseTitleAddress(caseTitleService.buildWelshPocCaseTitleAddress(pcsCase));
         // Welsh Continue button proof of concept: not for merge. nextStepsMarkdown is still built for both cases.
         pcsCase.setWelshPocShowContinueLabel(YesOrNo.from(!hasUnsubmittedCaseData));

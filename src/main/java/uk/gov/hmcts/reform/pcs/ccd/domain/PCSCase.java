@@ -152,42 +152,10 @@ public class PCSCase {
     @CCD(label = "Do you want to resume your claim using your saved answers?")
     private YesOrNo resumeClaimKeepAnswers;
 
-    // Welsh Yes/No context proof of concept: not for merge.
-    // YesOrNo radios are translated using the label's yes/no columns; VerticalYesNo (FixedRadioList) radios
-    // are not.
-    @CCD(label = "Welsh Placeholder YesNo 1", searchable = false)
-    private YesOrNo welshPlaceholderYesNo1;
-
-    @CCD(label = "Welsh Placeholder YesNo 2", searchable = false)
-    private YesOrNo welshPlaceholderYesNo2;
-
-    @CCD(label = "Welsh Placeholder VerticalYesNo 1", searchable = false)
-    private VerticalYesNo welshPlaceholderVerticalYesNo1;
-
-    @CCD(label = "Welsh Placeholder VerticalYesNo 2", searchable = false)
-    private VerticalYesNo welshPlaceholderVerticalYesNo2;
-
-    // Welsh dynamic list interpolation proof of concept: not for merge.
-    // ExUI fills in ${} placeholders in field labels but not in dynamic list option labels.
-    @CCD(
-        label = "TEST- Welsh Placeholder dynamic list question",
-        typeOverride = DynamicRadioList,
-        searchable = false
-    )
-    private DynamicStringList welshPocDynamicRadioList;
-
-    @CCD(label = "TEST- Welsh Placeholder GA rank", searchable = false)
-    private String welshPocGaRank;
-
-    @CCD(label = "TEST- Welsh Placeholder party rank", searchable = false)
-    private String welshPocPartyRank;
-
-    @CCD(label = "TEST- Welsh Placeholder submitted date", searchable = false)
-    private LocalDate welshPocSubmittedDate;
-
-    // Welsh fee confirmation proof of concept: not for merge. A fee in pence for ${welshPocFeeAmount} to point at.
-    @CCD(label = "TEST- Welsh Placeholder fee amount", typeOverride = FieldType.MoneyGBP, searchable = false)
-    private String welshPocFeeAmount;
+    // Welsh Yes/No, dynamic list and fee confirmation proofs of concept: not for merge. Grouped and unwrapped so
+    // the field IDs are unchanged while PCSCase stays under the JVM's 255 constructor parameter limit.
+    @JsonUnwrapped
+    private WelshPocFields welshPocFields;
 
     @JsonUnwrapped
     private ClaimantInformation claimantInformation;

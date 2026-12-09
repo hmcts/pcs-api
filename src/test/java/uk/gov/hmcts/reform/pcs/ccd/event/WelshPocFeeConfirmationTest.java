@@ -24,7 +24,7 @@ class WelshPocFeeConfirmationTest extends BaseEventTest {
         PCSCase caseData = callStartHandler(PCSCase.builder().build());
 
         // Then
-        assertThat(caseData.getWelshPocFeeAmount()).isEqualTo("40400");
+        assertThat(caseData.getWelshPocFields().getWelshPocFeeAmount()).isEqualTo("40400");
     }
 
     @Test

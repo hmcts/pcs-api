@@ -43,11 +43,11 @@ public enum EventId {
     DocumentUpdated,
     resumeEnforcementOrder,
     deleteDraftApplication,
-    // Welsh fee confirmation proof of concept: not for merge.
-    welshPocFeeConfirmation
     citizenCreatePossessionClaim,
     citizenMakePossessionClaim,
     enforcementPayment,
     MarkForDisposal,
-    ConfirmDisposal
+    ConfirmDisposal,
+    // Welsh fee confirmation proof of concept: not for merge.
+    welshPocFeeConfirmation
 }

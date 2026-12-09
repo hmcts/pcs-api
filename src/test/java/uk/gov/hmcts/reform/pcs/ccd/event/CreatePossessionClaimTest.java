@@ -100,8 +100,8 @@ class CreatePossessionClaimTest extends BaseEventTest {
         PCSCase result = callStartHandler(PCSCase.builder().build());
 
         // Then
-        assertThat(result.getWelshPocGaRank()).isEqualTo("3");
-        assertThat(result.getWelshPocDynamicRadioList().getListItems())
+        assertThat(result.getWelshPocFields().getWelshPocGaRank()).isEqualTo("3");
+        assertThat(result.getWelshPocFields().getWelshPocDynamicRadioList().getListItems())
             .extracting(DynamicStringListElement::getLabel)
             .containsExactly(WelshDynamicListInterpolationPoc.TEMPLATE, WelshDynamicListInterpolationPoc.RESOLVED);
     }

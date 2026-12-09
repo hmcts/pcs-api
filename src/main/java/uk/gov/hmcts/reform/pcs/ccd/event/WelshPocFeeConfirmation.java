@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WelshPocFields;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
@@ -56,13 +57,15 @@ public class WelshPocFeeConfirmation implements CCDConfig<PCSCase, State, UserRo
         new PageBuilder(eventBuilder)
             .page("welshPocFeeConfirmation")
             .pageLabel("TEST- Welsh fee confirmation proof of concept")
-            .readonly(PCSCase::getWelshPocFeeAmount, NEVER_SHOW, true)
-            .label("welshPocFeeLabel", PAGE_LABEL);
+            .complex(PCSCase::getWelshPocFields)
+            .readonly(WelshPocFields::getWelshPocFeeAmount, NEVER_SHOW, true)
+            .label("welshPocFeeLabel", PAGE_LABEL)
+            .done();
     }
 
     private PCSCase start(EventPayload<PCSCase, State> eventPayload) {
         PCSCase caseData = eventPayload.caseData();
-        caseData.setWelshPocFeeAmount(FEE_IN_PENCE);
+        WelshPocFields.of(caseData).setWelshPocFeeAmount(FEE_IN_PENCE);
         return caseData;
     }
 

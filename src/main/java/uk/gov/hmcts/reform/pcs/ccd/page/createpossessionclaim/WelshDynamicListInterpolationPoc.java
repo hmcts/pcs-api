@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.page.createpossessionclaim;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WelshPocFields;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 
@@ -38,11 +39,13 @@ public class WelshDynamicListInterpolationPoc implements CcdPageConfiguration {
         pageBuilder
             .page("welshDynamicListInterpolationPoc")
             .pageLabel("TEST- Welsh dynamic list interpolation proof of concept")
-            .readonly(PCSCase::getWelshPocGaRank, NEVER_SHOW, true)
-            .readonly(PCSCase::getWelshPocPartyRank, NEVER_SHOW, true)
-            .readonly(PCSCase::getWelshPocSubmittedDate, NEVER_SHOW, true)
+            .complex(PCSCase::getWelshPocFields)
+            .readonly(WelshPocFields::getWelshPocGaRank, NEVER_SHOW, true)
+            .readonly(WelshPocFields::getWelshPocPartyRank, NEVER_SHOW, true)
+            .readonly(WelshPocFields::getWelshPocSubmittedDate, NEVER_SHOW, true)
             .label("welshPocTemplateAsLabel", TEMPLATE)
-            .optional(PCSCase::getWelshPocDynamicRadioList);
+            .optional(WelshPocFields::getWelshPocDynamicRadioList)
+            .done();
     }
 
     /**
@@ -50,10 +53,11 @@ public class WelshDynamicListInterpolationPoc implements CcdPageConfiguration {
      * which is where LegalRepDocumentUpload builds its real options.
      */
     public static void populate(PCSCase caseData) {
-        caseData.setWelshPocGaRank("3");
-        caseData.setWelshPocPartyRank("1");
-        caseData.setWelshPocSubmittedDate(LocalDate.of(2026, 11, 16));
-        caseData.setWelshPocDynamicRadioList(
+        WelshPocFields welshPocFields = WelshPocFields.of(caseData);
+        welshPocFields.setWelshPocGaRank("3");
+        welshPocFields.setWelshPocPartyRank("1");
+        welshPocFields.setWelshPocSubmittedDate(LocalDate.of(2026, 11, 16));
+        welshPocFields.setWelshPocDynamicRadioList(
             DynamicStringList.builder()
                 .listItems(List.of(
                     DynamicStringListElement.builder().code("TEMPLATE").label(TEMPLATE).build(),

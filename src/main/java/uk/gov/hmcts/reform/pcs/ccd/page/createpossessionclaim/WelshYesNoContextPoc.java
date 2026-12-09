@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.page.createpossessionclaim;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WelshPocFields;
 
 /**
  * Proof of concept page for a Welsh translation bug report. Not for merge.
@@ -19,9 +20,11 @@ public class WelshYesNoContextPoc implements CcdPageConfiguration {
         pageBuilder
             .page("welshYesNoContextPoc")
             .pageLabel("Welsh Yes/No context proof of concept")
-            .optional(PCSCase::getWelshPlaceholderYesNo1)
-            .optional(PCSCase::getWelshPlaceholderYesNo2)
-            .optional(PCSCase::getWelshPlaceholderVerticalYesNo1)
-            .optional(PCSCase::getWelshPlaceholderVerticalYesNo2);
+            .complex(PCSCase::getWelshPocFields)
+            .optional(WelshPocFields::getWelshPlaceholderYesNo1)
+            .optional(WelshPocFields::getWelshPlaceholderYesNo2)
+            .optional(WelshPocFields::getWelshPlaceholderVerticalYesNo1)
+            .optional(WelshPocFields::getWelshPlaceholderVerticalYesNo2)
+            .done();
     }
 }
