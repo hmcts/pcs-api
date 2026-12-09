@@ -23,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.hearings.config.ServiceHearingValuesConfiguration;
 import uk.gov.hmcts.reform.pcs.hearings.model.CaseFlags;
+import uk.gov.hmcts.reform.pcs.hearings.model.CaseCategory;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingWindow;
 import uk.gov.hmcts.reform.pcs.hearings.model.IndividualDetails;
 import uk.gov.hmcts.reform.pcs.hearings.model.OrganisationDetails;
@@ -70,7 +71,7 @@ public class ServiceHearingValuesMapper {
     private static final String COMMENT_OPEN = " (Comments: ";
     private static final String COMMENT_CLOSE = ")";
     private static final String CASE_FILE_VIEW_PATH = "/cases/case-details/%d#Case%%20File%%20View";
-    static final String CASE_FLAGS_PATH = "/cases/case-details/%d#Case%%20flags";
+    private static final String CASE_FLAGS_PATH = "/cases/case-details/%d#Case%%20flags";
     private static final String PARTY_ROLE_SEPARATOR = " - ";
     private static final String HEARING_PRIORITY_URGENT = "Urgent";
     private static final String PERSONS_UNKNOWN_FIRST_NAME = "Persons";
@@ -82,6 +83,7 @@ public class ServiceHearingValuesMapper {
     private final CaseNameFormatter caseNameFormatter;
     private final IndividualDetailsFlagMapper individualDetailsFlagMapper;
     private final EntityRoleCodeRepository entityRoleCodeRepository;
+
     private final String manageCaseUrl;
     private final String hmctsServiceId;
 
@@ -127,9 +129,9 @@ public class ServiceHearingValuesMapper {
         if (!parties.isEmpty()) {
             values.setParties(parties);
         }
-        values.setCaseFlags(caseFlags(pcsCase, parties));
-
         values.setCaseInterpreterRequiredFlag(caseInterpreterRequired(pcsCase));
+        values.setCaseCategories(caseCategories(pcsCase));
+        values.setCaseFlags(caseFlags(pcsCase, parties));
 
         log.info("Built service hearing values for case {}", caseReference);
         return values;
@@ -207,7 +209,9 @@ public class ServiceHearingValuesMapper {
     }
     
     private List<PartyDetails> parties(PcsCaseEntity pcsCase) {
-        return activeParties(pcsCase)
+        return pcsCase.getParties().stream()
+            .filter(Objects::nonNull)
+            .filter(party -> !party.isRemoved())
             .map(this::partyDetails)
             .toList();
     }
@@ -313,7 +317,11 @@ public class ServiceHearingValuesMapper {
     }
 
     private int numberOfPhysicalAttendees(PcsCaseEntity pcsCase) {
-        return Math.toIntExact(activeParties(pcsCase).count()) + DUTY_SOLICITOR_ATTENDEES;
+        long activeParties = pcsCase.getParties().stream()
+            .filter(Objects::nonNull)
+            .filter(party -> !party.isRemoved())
+            .count();
+        return Math.toIntExact(activeParties) + DUTY_SOLICITOR_ATTENDEES;
     }
 
     // Case-level flags have no party, so partyID and partyName are left empty
@@ -401,6 +409,33 @@ public class ServiceHearingValuesMapper {
         return roleName == null ? name : name + PARTY_ROLE_SEPARATOR + roleName;
     }
 
+    private List<CaseCategory> caseCategories(PcsCaseEntity pcsCase) {
+        if (pcsCase.getCaseTypeKey() == null) {
+            log.warn("No case type key found for case {}", pcsCase.getCaseReference());
+            return List.of();
+        }
+
+        return List.of(
+            CaseCategory.builder()
+                .categoryType(defaults.getCaseTypeCategory())
+                .categoryValue(pcsCase.getCaseTypeKey())
+                .build(),
+            CaseCategory.builder()
+                .categoryType(defaults.getCaseSubTypeCategory())
+                .categoryValue(pcsCase.getCaseSubtypeKey())
+                .categoryParent(pcsCase.getCaseTypeKey())
+                .build());
+    }
+
+    /**
+     * Lists the case's active case-level flags for the listing officer, as
+     * {@code Case Flags: name, name (Comments: comment)}, within HMC's 2000-character limit.
+     *
+     * <p>With fewer than {@value #FULL_TEXT_MAX_COMMENTED_FLAGS} commented flags the full text is tried
+     * first and returned if it fits. Otherwise every flag name is kept in full and the comments are
+     * shortened to share the space that is left (see {@link #fitCommentsFairly}).
+     */
+
     private String listingComments(PcsCaseEntity pcsCase) {
         List<FlagText> flags = pcsCase.getCaseFlags().stream()
             .filter(flag -> ACTIVE_FLAG_STATUS.equals(flag.getDefaultStatus()))
@@ -418,7 +453,7 @@ public class ServiceHearingValuesMapper {
         }
 
         // text is over 2000 characters
-        log.info("listingComments has been truncated for case {} ({} characters, limit {})",
+        log.warn("listingComments has been truncated for case {} ({} characters, limit {})",
                  pcsCase.getCaseReference(), fullText.length(), MAX_LISTING_COMMENTS_LENGTH);
         String fittedText = render(fitCommentsFairly(flags));
         // Only reachable if the flag names alone use up the limit; cut rather than have HMC reject the request

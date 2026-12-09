@@ -35,6 +35,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.hearings.config.ServiceHearingValuesConfiguration;
 import uk.gov.hmcts.reform.pcs.hearings.model.CaseFlags;
+import uk.gov.hmcts.reform.pcs.hearings.model.CaseCategory;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingWindow;
 import uk.gov.hmcts.reform.pcs.hearings.model.IndividualDetails;
 import uk.gov.hmcts.reform.pcs.hearings.model.OrganisationDetails;
@@ -84,6 +85,7 @@ class ServiceHearingValuesMapperTest {
     private CaseNameFormatter caseNameFormatter;
     @Mock
     private IndividualDetailsFlagMapper individualDetailsFlagMapper;
+
     @Mock
     private EntityRoleCodeRepository entityRoleCodeRepository;
 
@@ -100,11 +102,14 @@ class ServiceHearingValuesMapperTest {
         defaults.setHearingPriority(STANDARD_PRIORITY);
         defaults.setNumberOfDaysStartOffset(27);
         defaults.setNumberOfDaysOffset(57);
+        defaults.setCaseTypeCategory("caseType");
+        defaults.setCaseSubTypeCategory("caseSubType");
 
         underTest = new ServiceHearingValuesMapper(
             defaults, pcsCaseService, pcsCaseRepository, caseNameFormatter, 
             individualDetailsFlagMapper, entityRoleCodeRepository, MANAGE_CASE_URL, HMCTS_SERVICE_ID);
         lenient().when(individualDetailsFlagMapper.map(any())).thenAnswer(invocation -> new IndividualDetails());
+
     }
 
     @Test
@@ -282,6 +287,36 @@ class ServiceHearingValuesMapperTest {
 
         assertThat(values.getCaseDeepLink())
             .isEqualTo(MANAGE_CASE_URL + "/cases/case-details/1234567890123456#Case%20File%20View");
+    }
+
+    @Test
+    void shouldSetCaseTypeAndSubTypeCategoriesFromCaseKeys() {
+        givenCase(caseBuilder()
+                      .caseTypeKey("AAA3-RA-SL")
+                      .caseSubtypeKey("AAA3-RA-SL")
+                      .build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseCategories()).containsExactly(
+            CaseCategory.builder()
+                .categoryType("caseType")
+                .categoryValue("AAA3-RA-SL")
+                .build(),
+            CaseCategory.builder()
+                .categoryType("caseSubType")
+                .categoryValue("AAA3-RA-SL")
+                .categoryParent("AAA3-RA-SL")
+                .build());
+    }
+
+    @Test
+    void shouldOmitCaseCategoriesWhenCaseHasNoCaseType() {
+        givenCase(caseBuilder().build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseCategories()).isEmpty();
     }
 
     @Test
@@ -1427,5 +1462,4 @@ class ServiceHearingValuesMapperTest {
             .defaultStatus("Active")
             .build();
     }
-
 }

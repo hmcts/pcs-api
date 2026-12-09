@@ -138,7 +138,27 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
                 .andExpect(jsonPath("$.hearingWindow.dateRangeEnd").value("2026-08-27"))
                 .andExpect(jsonPath("$.hearingWindow.firstDateTimeMustBe").doesNotExist())
                 .andExpect(jsonPath("$.panelRequirements.roleType", contains("24", "45")))
-                .andExpect(jsonPath("$.listingComments").doesNotExist());
+                .andExpect(jsonPath("$.listingComments").doesNotExist())
+                .andExpect(jsonPath("$.caseCategories").doesNotExist());
+        }
+
+        @Test
+        @DisplayName("sets the stored case type and subtype keys as case categories")
+        void shouldReturnCaseCategoriesFromStoredCaseTypeKeys() throws Exception {
+            PcsCaseEntity pcsCase = newCase(CASE_REFERENCE, null);
+            pcsCase.setCaseTypeKey("AAA3-RA-SL");
+            pcsCase.setCaseSubtypeKey("AAA3-RA-SL");
+            persist(pcsCase);
+
+            postFor(HEARING_VALUES_PATH, CASE_REFERENCE)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.caseCategories.length()").value(2))
+                .andExpect(jsonPath("$.caseCategories[0].categoryType").value("caseType"))
+                .andExpect(jsonPath("$.caseCategories[0].categoryValue").value("AAA3-RA-SL"))
+                .andExpect(jsonPath("$.caseCategories[0].categoryParent").doesNotExist())
+                .andExpect(jsonPath("$.caseCategories[1].categoryType").value("caseSubType"))
+                .andExpect(jsonPath("$.caseCategories[1].categoryValue").value("AAA3-RA-SL"))
+                .andExpect(jsonPath("$.caseCategories[1].categoryParent").value("AAA3-RA-SL"));
         }
 
         @Test
@@ -277,8 +297,8 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
         @Test
         @DisplayName("sets each party's role from its entity role code")
         void shouldSetPartyRoleFromEntityRoleCode() throws Exception {
-            givenEntityRoleCode("TEST-CLAIMANT-ROLE");
-            givenEntityRoleCode("TEST-DEFENDANT-ROLE");
+            givenEntityRoleCode("TEST-CLAIMANT-ROLE", "Claimaint");
+            givenEntityRoleCode("TEST-DEFENDANT-ROLE", "Defendant");
             PcsCaseEntity pcsCase = newCase(CASE_REFERENCE, null);
             partyWithOrgName(pcsCase, "Test Claimant").setEntityRoleCodeKey("TEST-CLAIMANT-ROLE");
             partyWithFirstName(pcsCase, "John").setEntityRoleCodeKey("TEST-DEFENDANT-ROLE");
@@ -630,10 +650,6 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
     }
 
     // entity_role_code has no seed data, and party.entity_role_code_key references it
-    private void givenEntityRoleCode(String key) {
-        givenEntityRoleCode(key, null);
-    }
-
     private void givenEntityRoleCode(String key, String valueEn) {
         entityManager.createNativeQuery(
                 "INSERT INTO entity_role_code (key, value_en, active) VALUES (:key, :valueEn, 'Y')")
@@ -673,6 +689,7 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
         flag.setParty(party);
         party.getDefendantFlags().add(flag);
     }
+
 
     /** Adds an application made by the case's first party; type, rank, case and party are the NOT NULL columns. */
     private static void addGenApp(PcsCaseEntity pcsCase, GenAppType type, GenAppState state) {

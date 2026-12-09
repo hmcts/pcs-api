@@ -17,8 +17,10 @@ public enum LetterType {
     DEFENCE_PACK("DEF-01-IN0", true),
     DEFENCE_PACK_LEGAL_REP("DEF-01-IN1", true),
     GEN_APP_PACK("GEN-00-IN0", true),
-    // Placeholder until the print team confirms the hearing notice code (HDPI-9626).
-    HEARING_NOTICE_PACK("HNO-01-IN0", false);
+    // Notices of hearing and hearing change notices: pack HRG, universal (00), no insert (IN0).
+    HEARING_NOTICE_PACK("HRG-00-IN0", false),
+    // Order, universal case type, no insert (print filename structure v2).
+    ORDER_PACK("ORD-00-IN0", false);
 
     @Getter
     private final String code;
