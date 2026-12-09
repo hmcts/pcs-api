@@ -127,7 +127,6 @@ public class ExportService {
         if (changed.isEmpty()) {
             return;
         }
-        // Full export has already been checked by requireUploader(); delta skips upload when disabled.
         blobUploader.ifPresent(uploader -> uploader.upload(filename, snapshotFile));
         sdpClaimSnapshotJdbcRepository.upsertSnapshots(changed);
     }
