@@ -5,14 +5,14 @@ import { caseInfo, defendantUserDetails } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import { home } from '@data/page-data';
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
-import { resolveLdFlagged, whenLdFlag, BAILIFF_MANAGEMENT_ENABLED } from '@utils/actions/custom-actions/launchDarkly.action';
+import { resolveLdFlagged, whenLdFlag, LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 
 let enforceDocs: string[] = [];
 let featureFlag = false;
 test.beforeEach(async ({ page }) => {
   initializeExecutor(page);
   featureFlag = await resolveLdFlagged(
-    whenLdFlag(BAILIFF_MANAGEMENT_ENABLED, {
+    whenLdFlag(LD_FLAGS.BAILIFF_MANAGEMENT, {
       on: true,
       off: false,
     })

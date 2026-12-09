@@ -1,3 +1,4 @@
+import { resolveLdFlagged } from '@utils/actions/custom-actions/launchDarkly.action';
 import {actionData, actionRecord, IAction} from '@utils/interfaces';
 import test, {expect, Page} from '@playwright/test';
 import {getCaseTypeId} from '@utils/common/caseType.utils';
@@ -1630,7 +1631,8 @@ export class CreateCaseAction implements IAction {
 
   public async validateCaseFileViewFolders(page: Page, caseFileView: actionData) {
     const folderLocator = page.locator('button.node').filter({ visible: true });
-    const folder: string[] = caseFileView as string[];
+    // Folders behind a LaunchDarkly flag resolve to [] when the flag is off.
+    const folder = (await resolveLdFlagged(caseFileView as unknown[])).flat() as string[];
     // The tree renders progressively and allTextContents() does not poll.
     await expect(async () => {
       const folderRetrieved = (await folderLocator.allTextContents()).map(item => item.slice(1));
