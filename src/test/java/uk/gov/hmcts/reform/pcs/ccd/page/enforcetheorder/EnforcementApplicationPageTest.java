@@ -14,19 +14,20 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.writ.WritDetails;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDataUtil;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.WarrantOfRestitutionMapper;
+
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType.WARRANT;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType.WARRANT_OF_RESTITUTION;
-import static uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDataUtil.buildEnforcementOrder;
 
 @ExtendWith(MockitoExtension.class)
 class EnforcementApplicationPageTest extends BasePageTest {
@@ -134,16 +135,14 @@ class EnforcementApplicationPageTest extends BasePageTest {
                 .enforcementOrder(EnforcementDataUtil.buildEnforcementOrderWithSpecifiedType(WARRANT_OF_RESTITUTION))
                 .build();
 
-        EnforcementOrder warrantEnforcementOrder = buildEnforcementOrder();
+        EnforcementOrderEntity warrant = EnforcementOrderEntity.builder().build();
 
-        when(enforcementOrderService.retrieveEnforcementOrder(TEST_CASE_REFERENCE, WARRANT))
-                .thenReturn(warrantEnforcementOrder);
+        when(enforcementOrderService.findLatestWarrant(TEST_CASE_REFERENCE)).thenReturn(Optional.of(warrant));
         // When
         callMidEventHandler(caseData);
 
         // Then
-        verify(warrantOfRestitutionMapper).prePopulateFieldsFromWarrantDetails(warrantEnforcementOrder,
-                caseData.getEnforcementOrder());
+        verify(warrantOfRestitutionMapper).prePopulateFieldsFromWarrant(warrant, caseData.getEnforcementOrder());
     }
 
     @Test
@@ -153,13 +152,12 @@ class EnforcementApplicationPageTest extends BasePageTest {
                 .enforcementOrder(EnforcementDataUtil.buildEnforcementOrderWithSpecifiedType(WARRANT_OF_RESTITUTION))
                 .build();
 
-        when(enforcementOrderService.retrieveEnforcementOrder(TEST_CASE_REFERENCE, WARRANT))
-                .thenReturn(null);
+        when(enforcementOrderService.findLatestWarrant(TEST_CASE_REFERENCE)).thenReturn(Optional.empty());
         // When
         callMidEventHandler(caseData);
 
         // Then
-        verify(warrantOfRestitutionMapper, never()).prePopulateFieldsFromWarrantDetails(any(), any());
+        verify(warrantOfRestitutionMapper, never()).prePopulateFieldsFromWarrant(any(), any());
     }
 
     private PCSCase createCaseWithEnforcementType(WritDetails writDetails, SelectEnforcementType enforcementType) {

@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDataUtil.buildEnforcementOrderWithSelectedDefendants;
 
@@ -16,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.SelectedDefendantEntit
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.SelectedDefendantsMapper;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 
 import java.util.List;
@@ -61,15 +63,13 @@ class SelectedDefendantsMapperTest {
 
         final EnforcementOrder enforcementOrder = buildEnforcementOrderWithSelectedDefendants(selected, listItems);
 
-        enforcementOrderEntity.setEnforcementOrder(enforcementOrder);
-
         when(partyRepository.findAllById(List.of(jessMayID, jamesMayID)))
             .thenReturn(List.of(partyJessMay, partyJamesMay));
 
         // When
 
         List<SelectedDefendantEntity> entities =
-            selectedDefendantsMapper.mapToEntities(enforcementOrderEntity);
+            selectedDefendantsMapper.mapToEntities(enforcementOrderEntity, enforcementOrder);
 
         // Then
         assertThat(entities).hasSize(2);
@@ -93,13 +93,48 @@ class SelectedDefendantsMapperTest {
                                    .build())
             .build();
 
-        enforcementOrderEntity.setEnforcementOrder(enforcementOrder);
-
         // When
         List<SelectedDefendantEntity> entities =
-            selectedDefendantsMapper.mapToEntities(enforcementOrderEntity);
+            selectedDefendantsMapper.mapToEntities(enforcementOrderEntity, enforcementOrder);
 
         // Then
         assertThat(entities).isEmpty();
+    }
+
+    @Test
+    void shouldReturnEmptyListWhenNoRawWarrantDetails() {
+        // Given
+        EnforcementOrderEntity enforcementOrderEntity = new EnforcementOrderEntity();
+        EnforcementOrder enforcementOrder = EnforcementOrder.builder().build();
+
+        // When
+        List<SelectedDefendantEntity> entities =
+            selectedDefendantsMapper.mapToEntities(enforcementOrderEntity, enforcementOrder);
+
+        // Then
+        assertThat(entities).isEmpty();
+        verifyNoInteractions(partyRepository);
+    }
+
+    @Test
+    void shouldReturnEmptyListWhenSelectionHasNoValue() {
+        // Given
+        EnforcementOrderEntity enforcementOrderEntity = new EnforcementOrderEntity();
+        DynamicMultiSelectStringList selectedDefendants = DynamicMultiSelectStringList.builder()
+            .listItems(List.of(new DynamicStringListElement(UUID.randomUUID().toString(), "Jess May")))
+            .build();
+        EnforcementOrder enforcementOrder = EnforcementOrder.builder()
+            .rawWarrantDetails(RawWarrantDetails.builder()
+                                   .selectedDefendants(selectedDefendants)
+                                   .build())
+            .build();
+
+        // When
+        List<SelectedDefendantEntity> entities =
+            selectedDefendantsMapper.mapToEntities(enforcementOrderEntity, enforcementOrder);
+
+        // Then
+        assertThat(entities).isEmpty();
+        verifyNoInteractions(partyRepository);
     }
 }
