@@ -25,8 +25,10 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -117,15 +119,43 @@ public class HmcHearingPersistenceService {
             .build());
     }
 
-    // A hearing has one planned hearing; a relisting replaces its days.
+    // Each change to the listing is a new planned hearing version, so earlier versions stay as they were. HMC sends a
+    // message for every status change, so a listing that has not changed since the latest version adds nothing.
     private void savePlannedHearing(HearingEntity hearingEntity, HearingListingResponse listing) {
-        PlannedHearingEntity plannedHearing = plannedHearingRepository.findByHearing(hearingEntity)
-            .orElseGet(() -> PlannedHearingEntity.builder().hearing(hearingEntity).build());
-        plannedHearing.setListingStatusKey(listing.getListingStatus());
-        List<HearingDaySchedule> days = listing.getHearingDaySchedule() == null
+        List<HearingDaySchedule> hmcDays = listing.getHearingDaySchedule() == null
             ? List.of() : listing.getHearingDaySchedule();
-        plannedHearing.replaceSchedule(days.stream().map(HmcHearingPersistenceService::toDay).toList());
+        List<PlannedHearingScheduleEntity> days = hmcDays.stream().map(HmcHearingPersistenceService::toDay).toList();
+
+        Optional<PlannedHearingEntity> latest =
+            plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(hearingEntity);
+        if (latest.isPresent() && isSameListing(latest.get(), listing.getListingStatus(), days)) {
+            return;
+        }
+
+        PlannedHearingEntity plannedHearing = PlannedHearingEntity.builder()
+            .hearing(hearingEntity)
+            .pcsPlannedHearingVersion(latest.map(previous -> previous.getPcsPlannedHearingVersion() + 1).orElse(1))
+            .listingStatusKey(listing.getListingStatus())
+            .build();
+        plannedHearing.replaceSchedule(days);
         plannedHearingRepository.save(plannedHearing);
+    }
+
+    private static boolean isSameListing(PlannedHearingEntity latest, String listingStatus,
+                                         List<PlannedHearingScheduleEntity> days) {
+        return Objects.equals(latest.getListingStatusKey(), listingStatus)
+            && dayKeys(latest.getSchedule()).equals(dayKeys(days));
+    }
+
+    private static List<DayKey> dayKeys(List<PlannedHearingScheduleEntity> days) {
+        return days.stream()
+            .map(day -> new DayKey(day.getPlannedStartDatetime(), day.getPlannedEndDatetime(),
+                                   day.getPlannedHearingVenueKey()))
+            .sorted(Comparator.comparing(DayKey::start))
+            .toList();
+    }
+
+    private record DayKey(LocalDateTime start, LocalDateTime end, String venueKey) {
     }
 
     private static PlannedHearingScheduleEntity toDay(HearingDaySchedule day) {

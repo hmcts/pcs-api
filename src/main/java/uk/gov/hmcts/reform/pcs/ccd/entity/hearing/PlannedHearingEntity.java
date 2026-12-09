@@ -71,7 +71,7 @@ public class PlannedHearingEntity {
     @Builder.Default
     private List<PlannedHearingScheduleEntity> schedule = new ArrayList<>();
 
-    /** Replaces the hearing days with the given ones: a relisting can add, move or drop days. */
+    /** Sets the hearing days of this version, linking each back to it. */
     public void replaceSchedule(List<PlannedHearingScheduleEntity> days) {
         schedule.clear();
         days.forEach(day -> {

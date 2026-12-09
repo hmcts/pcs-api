@@ -75,7 +75,8 @@ class HmcHearingPersistenceServiceTest {
     void shouldSaveANewHearingAsASystemEventOnItsCase() {
         when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.empty());
         when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(pcsCase));
-        when(plannedHearingRepository.findByHearing(any())).thenReturn(Optional.empty());
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(any()))
+            .thenReturn(Optional.empty());
 
         underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
         SystemEventResult result = runTheEvent();
@@ -97,6 +98,7 @@ class HmcHearingPersistenceServiceTest {
 
         ArgumentCaptor<PlannedHearingEntity> planned = ArgumentCaptor.forClass(PlannedHearingEntity.class);
         verify(plannedHearingRepository).save(planned.capture());
+        assertThat(planned.getValue().getPcsPlannedHearingVersion()).isEqualTo(1);
         assertThat(planned.getValue().getListingStatusKey()).isEqualTo("FIXED");
         assertThat(planned.getValue().getSchedule()).singleElement()
             .satisfies(day -> {
@@ -110,7 +112,8 @@ class HmcHearingPersistenceServiceTest {
         HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
         when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
         when(hearingRequirementsRepository.existsByHearingAndHmcHearingRequestVersion(existing, 1)).thenReturn(true);
-        when(plannedHearingRepository.findByHearing(existing)).thenReturn(Optional.empty());
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
+            .thenReturn(Optional.empty());
 
         underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
         runTheEvent();
@@ -127,29 +130,61 @@ class HmcHearingPersistenceServiceTest {
     }
 
     @Test
-    void shouldReplaceTheDaysOfAnExistingPlannedHearingWhenRelisted() {
+    void shouldAddANewPlannedHearingVersionWhenRelisted() {
         HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
-        PlannedHearingEntity plannedHearing = PlannedHearingEntity.builder().hearing(existing).listingStatusKey("PROV")
-            .build();
-        plannedHearing.replaceSchedule(List.of(PlannedHearingScheduleEntity.builder()
-            .plannedStartDatetime(LocalDateTime.of(2026, 11, 20, 9, 0))
-            .plannedEndDatetime(LocalDateTime.of(2026, 11, 20, 10, 0))
-            .plannedDurationMinutes(60)
-            .plannedHearingVenueKey("827534")
-            .build()));
+        PlannedHearingEntity previous = plannedHearing(existing, 1, "PROV",
+                                                       LocalDateTime.of(2026, 11, 20, 9, 0), "827534");
         when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
-        when(plannedHearingRepository.findByHearing(existing)).thenReturn(Optional.of(plannedHearing));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
+            .thenReturn(Optional.of(previous));
 
         underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
         runTheEvent();
 
-        verify(plannedHearingRepository).save(plannedHearing);
-        assertThat(plannedHearing.getListingStatusKey()).isEqualTo("FIXED");
-        assertThat(plannedHearing.getSchedule()).singleElement()
+        ArgumentCaptor<PlannedHearingEntity> planned = ArgumentCaptor.forClass(PlannedHearingEntity.class);
+        verify(plannedHearingRepository).save(planned.capture());
+        assertThat(planned.getValue()).isNotSameAs(previous);
+        assertThat(planned.getValue().getPcsPlannedHearingVersion()).isEqualTo(2);
+        assertThat(planned.getValue().getListingStatusKey()).isEqualTo("FIXED");
+        assertThat(planned.getValue().getSchedule()).singleElement()
             .satisfies(day -> {
                 assertThat(day.getPlannedStartDatetime()).isEqualTo(LocalDateTime.of(2026, 12, 1, 10, 0));
                 assertThat(day.getPlannedHearingVenueKey()).isEqualTo("231596");
             });
+        assertThat(previous.getListingStatusKey()).isEqualTo("PROV");
+        assertThat(previous.getSchedule()).singleElement()
+            .satisfies(day -> assertThat(day.getPlannedHearingVenueKey()).isEqualTo("827534"));
+    }
+
+    @Test
+    void shouldNotAddAPlannedHearingVersionWhenTheListingHasNotChanged() {
+        HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
+        PlannedHearingEntity latest = plannedHearing(existing, 3, "FIXED",
+                                                     LocalDateTime.of(2026, 12, 1, 10, 0), "231596");
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
+            .thenReturn(Optional.of(latest));
+
+        underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        verify(plannedHearingRepository, never()).save(any());
+    }
+
+    private static PlannedHearingEntity plannedHearing(HearingEntity hearing, int version, String listingStatus,
+                                                       LocalDateTime start, String venueKey) {
+        PlannedHearingEntity plannedHearing = PlannedHearingEntity.builder()
+            .hearing(hearing)
+            .pcsPlannedHearingVersion(version)
+            .listingStatusKey(listingStatus)
+            .build();
+        plannedHearing.replaceSchedule(List.of(PlannedHearingScheduleEntity.builder()
+            .plannedStartDatetime(start)
+            .plannedEndDatetime(start.plusMinutes(90))
+            .plannedDurationMinutes(90)
+            .plannedHearingVenueKey(venueKey)
+            .build()));
+        return plannedHearing;
     }
 
     @Test
@@ -163,7 +198,7 @@ class HmcHearingPersistenceServiceTest {
         runTheEvent();
 
         verify(hearingRequirementsRepository).save(any());
-        verify(plannedHearingRepository, never()).findByHearing(any());
+        verify(plannedHearingRepository, never()).findFirstByHearingOrderByPcsPlannedHearingVersionDesc(any());
         verify(plannedHearingRepository, never()).save(any());
     }
 
@@ -171,7 +206,8 @@ class HmcHearingPersistenceServiceTest {
     void shouldSaveNoChannelsWhenNoneWereRequested() {
         when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.empty());
         when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(pcsCase));
-        when(plannedHearingRepository.findByHearing(any())).thenReturn(Optional.empty());
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(any()))
+            .thenReturn(Optional.empty());
         GetHearingResponse noChannels = reply();
         noChannels.getHearingDetails().setHearingChannels(null);
 
