@@ -27,6 +27,12 @@ public interface HearingRepository extends JpaRepository<HearingEntity, Integer>
     @Query(value = "SELECT value_en FROM public.hearing_channel WHERE key = :key", nativeQuery = true)
     Optional<String> findHearingChannelLabel(@Param("key") String key);
 
+    @Query(value = "SELECT value_cy FROM public.hearing_type WHERE key = :key", nativeQuery = true)
+    Optional<String> findWelshHearingTypeLabel(@Param("key") String key);
+
+    @Query(value = "SELECT value_cy FROM public.hearing_channel WHERE key = :key", nativeQuery = true)
+    Optional<String> findWelshHearingChannelLabel(@Param("key") String key);
+
     // Every hearing on the case, including those requested through HMC, which PcsCaseEntity.getHearings() leaves out.
     @Query("SELECT MAX(h.noticeNumber) FROM HearingEntity h WHERE h.pcsCase = :pcsCase")
     Integer findLatestNoticeNumber(@Param("pcsCase") PcsCaseEntity pcsCase);

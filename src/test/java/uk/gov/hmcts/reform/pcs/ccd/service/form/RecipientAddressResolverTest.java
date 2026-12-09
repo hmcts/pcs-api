@@ -70,6 +70,28 @@ class RecipientAddressResolverTest {
     }
 
     @Test
+    void shouldUseTheWelshPersonsUnknownWhenNameNotKnownInWelsh() {
+        PartyEntity party = PartyEntity.builder().nameKnown(VerticalYesNo.NO).build();
+
+        assertThat(underTest.resolveDisplayName(party, true)).isEqualTo("Unigolion yn anhysbys");
+    }
+
+    @Test
+    void shouldUseTheWelshPersonsUnknownWhenNameIsBlankInWelsh() {
+        PartyEntity party = PartyEntity.builder().nameKnown(VerticalYesNo.YES).build();
+
+        assertThat(underTest.resolveDisplayName(party, true)).isEqualTo("Unigolion yn anhysbys");
+    }
+
+    @Test
+    void shouldKeepTheNameWhenItIsKnownInWelsh() {
+        PartyEntity party = PartyEntity.builder()
+            .nameKnown(VerticalYesNo.YES).firstName("Jane").lastName("Roe").build();
+
+        assertThat(underTest.resolveDisplayName(party, true)).isEqualTo("Jane Roe");
+    }
+
+    @Test
     void shouldJoinFirstAndLastNameForDisplayName() {
         PartyEntity party = PartyEntity.builder()
             .nameKnown(VerticalYesNo.YES).firstName("Jane").lastName("Roe").build();

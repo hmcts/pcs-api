@@ -34,13 +34,13 @@ class HearingNoticeDocumentGeneratorTest {
     }
 
     @Test
-    void shouldGenerateTheHmcNoticeFromTheNewHearingNoticeTemplate() {
+    void shouldGenerateTheHmcNoticeFromTheTemplateInItsContext() {
         HmcHearingNoticePayload payload = HmcHearingNoticePayload.builder().build();
-        when(docAssemblyService.generateDocument(payload, HearingNoticeDocumentGenerator.HMC_TEMPLATE_ID,
-            OutputType.PDF, "Hearing Notice 1 - Defendant 1")).thenReturn("document url");
+        when(docAssemblyService.generateDocument(payload, HearingNoticeDocumentGenerator.HMC_WELSH_TEMPLATE_ID,
+            OutputType.PDF, "Hearing Notice 1 Welsh - Defendant 1")).thenReturn("document url");
 
         assertThat(underTest.generate(new HmcHearingNoticeRenderContext(null, payload,
-            "Hearing Notice 1 - Defendant 1", 1)))
+            HearingNoticeDocumentGenerator.HMC_WELSH_TEMPLATE_ID, "Hearing Notice 1 Welsh - Defendant 1", 1)))
             .isEqualTo("document url");
     }
 }

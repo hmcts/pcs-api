@@ -44,9 +44,11 @@ class HmcHearingNoticeServiceTest {
     private static final UUID CLAIMANT_ID = UUID.randomUUID();
     private static final UUID DEFENDANT_ID = UUID.randomUUID();
     private static final HmcHearingNoticeRenderContext CLAIMANT_CONTEXT = new HmcHearingNoticeRenderContext(
-        CLAIMANT_ID, HmcHearingNoticePayload.builder().build(), "Hearing Notice 3 - Claimant 1", 3);
+        CLAIMANT_ID, HmcHearingNoticePayload.builder().build(), HearingNoticeDocumentGenerator.HMC_TEMPLATE_ID,
+        "Hearing Notice 3 - Claimant 1", 3);
     private static final HmcHearingNoticeRenderContext DEFENDANT_CONTEXT = new HmcHearingNoticeRenderContext(
-        DEFENDANT_ID, HmcHearingNoticePayload.builder().build(), "Hearing Notice 3 - Defendant 1", 3);
+        DEFENDANT_ID, HmcHearingNoticePayload.builder().build(), HearingNoticeDocumentGenerator.HMC_TEMPLATE_ID,
+        "Hearing Notice 3 - Defendant 1", 3);
 
     @Mock
     private HmcHearingNoticePersistenceService persistenceService;

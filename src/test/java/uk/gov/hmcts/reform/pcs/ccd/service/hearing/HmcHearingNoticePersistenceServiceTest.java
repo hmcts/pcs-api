@@ -191,6 +191,8 @@ class HmcHearingNoticePersistenceServiceTest {
         assertThat(contexts).extracting(HmcHearingNoticeRenderContext::filename)
             .containsExactly("Hearing Notice 1 - Claimant 1", "Hearing Notice 1 - Defendant 1");
         assertThat(contexts).extracting(HmcHearingNoticeRenderContext::noticeNumber).containsOnly(1);
+        assertThat(contexts).extracting(HmcHearingNoticeRenderContext::templateId)
+            .containsOnly(HearingNoticeDocumentGenerator.HMC_TEMPLATE_ID);
     }
 
     @Test
@@ -360,6 +362,28 @@ class HmcHearingNoticePersistenceServiceTest {
     }
 
     @Test
+    void shouldShowADefendantWhoseNameIsNotKnownAsUnigolionYnAnhysbysOnTheWelshNotice() {
+        defendant1.setFirstName(null);
+        defendant1.setLastName(null);
+        defendant1.setNameKnown(VerticalYesNo.NO);
+        flagWelsh(defendant1);
+        claimParties.add(claimParty(defendant2, PartyRole.DEFENDANT, 2));
+
+        List<HmcHearingNoticeRenderContext> contexts = underTest.buildNoticeContexts(TASK);
+        HmcHearingNoticePayload welsh = welshPayload();
+        HmcHearingNoticePayload english = contexts.stream()
+            .filter(context -> HearingNoticeDocumentGenerator.HMC_TEMPLATE_ID.equals(context.templateId()))
+            .findFirst()
+            .orElseThrow()
+            .payload();
+
+        assertThat(welsh.getDefendantName()).isEqualTo("Unigolion yn anhysbys ac Eraill");
+        assertThat(welsh.getRecipientName()).isEqualTo("Unigolion yn anhysbys");
+        assertThat(welsh.getSalutationName()).isEqualTo("Unigolion yn anhysbys");
+        assertThat(english.getDefendantName()).isEqualTo("Persons unknown and Others");
+    }
+
+    @Test
     void shouldSendTheFieldNamesTheTemplateUses() {
         HmcHearingNoticePayload payload = underTest.buildNoticeContexts(TASK).getFirst().payload();
 
@@ -374,13 +398,70 @@ class HmcHearingNoticePersistenceServiceTest {
     }
 
     @Test
-    void shouldLeaveOutARecipientWithTheWelshCommunicationsFlag() {
-        CasePartyFlagEntity welshFlag = mock(CasePartyFlagEntity.class);
-        defendant1.getDefendantFlags().add(welshFlag);
-        when(caseFlagService.isWelshCommunicationsPreference(welshFlag)).thenReturn(true);
+    void shouldSendTheWelshNoticeOnlyToARecipientWithTheWelshCommunicationsFlag() {
+        flagWelsh(defendant1);
 
-        assertThat(underTest.buildNoticeContexts(TASK)).extracting(HmcHearingNoticeRenderContext::partyId)
-            .containsExactly(claimant.getId());
+        List<HmcHearingNoticeRenderContext> contexts = underTest.buildNoticeContexts(TASK);
+
+        assertThat(contexts).extracting(HmcHearingNoticeRenderContext::partyId)
+            .containsExactly(claimant.getId(), defendant1.getId());
+        assertThat(contexts).extracting(HmcHearingNoticeRenderContext::templateId).containsExactly(
+            HearingNoticeDocumentGenerator.HMC_TEMPLATE_ID, HearingNoticeDocumentGenerator.HMC_WELSH_TEMPLATE_ID);
+        assertThat(contexts).extracting(HmcHearingNoticeRenderContext::filename)
+            .containsExactly("Hearing Notice 1 - Claimant 1", "Hearing Notice 1 Welsh - Defendant 1");
+        assertThat(contexts.getFirst().payload().getHearingChannel()).isEqualTo("In Person");
+    }
+
+    @Test
+    void shouldFillTheWelshNoticeWithTheWelshValues() {
+        flagWelsh(defendant1);
+        claimParties.add(claimParty(defendant2, PartyRole.DEFENDANT, 2));
+        List<CourtVenue> welshVenues = List.of(
+            welshVenue(CARDIFF_EPIMS, "Canolfan Cyfiawnder Sifil a Theulu Caerdydd", "Caerdydd", "2 Stryd y Parc",
+                "CF10 1ET"),
+            welshVenue(NEWPORT_EPIMS, "Llys Sirol Casnewydd", "Casnewydd", "Tŷ Clarence", "NP19 7AA"));
+        when(locationReferenceService.getCourtVenues(anyList())).thenReturn(welshVenues);
+        when(hearingRepository.findWelshHearingTypeLabel(HEARING_TYPE_KEY))
+            .thenReturn(Optional.of("Gwrandawiad Meddiant Cyntaf"));
+        when(hearingRepository.findWelshHearingChannelLabel("INTER")).thenReturn(Optional.of("Yn Bersonol"));
+
+        HmcHearingNoticePayload payload = welshPayload();
+
+        assertThat(payload.getCourtHeading()).isEqualTo("Llys");
+        assertThat(payload.getCourtShortName()).isEqualTo("Caerdydd");
+        assertThat(payload.getDefendantName()).isEqualTo("Ann Tenant ac Eraill");
+        assertThat(payload.getIssueDate()).isEqualTo("7 Rhagfyr 2026");
+        assertThat(payload.getHearingType()).isEqualTo("Gwrandawiad Meddiant Cyntaf");
+        assertThat(payload.getHearingChannel()).isEqualTo("Yn Bersonol");
+        assertThat(payload.getHearingDays()).containsExactly(
+            HmcHearingNoticeDay.builder().hearingDate("1 Gorffennaf 2026").hearingTime("10am")
+                .hearingDuration("1 awr 15 munud").courtName("Canolfan Cyfiawnder Sifil a Theulu Caerdydd")
+                .courtAddress("2 Stryd y Parc, CF10 1ET").build(),
+            HmcHearingNoticeDay.builder().hearingDate("2 Gorffennaf 2026").hearingTime("2:30pm")
+                .hearingDuration("2 awr").courtName("Llys Sirol Casnewydd")
+                .courtAddress("Tŷ Clarence, NP19 7AA").build());
+    }
+
+    @Test
+    void shouldShowTheEnglishValueOnTheWelshNoticeWhereThereIsNoWelshValue() {
+        flagWelsh(defendant1);
+
+        HmcHearingNoticePayload payload = welshPayload();
+
+        assertThat(payload.getCourtShortName()).isEqualTo("Cardiff CJC");
+        assertThat(payload.getHearingType()).isEqualTo("First Possession Hearing");
+        assertThat(payload.getHearingChannel()).isEqualTo("In Person");
+        assertThat(payload.getHearingDays().getFirst().getCourtName())
+            .isEqualTo("Cardiff Civil and Family Justice Centre");
+        assertThat(payload.getHearingDays().getFirst().getCourtAddress()).isEqualTo("2 Park Street, CF10 1ET");
+    }
+
+    @Test
+    void shouldShowAHybridHearingAsCymysgOnTheWelshNotice() {
+        flagWelsh(defendant1);
+        requirements.setHearingChannelKeys(List.of("INTER", "VID"));
+
+        assertThat(welshPayload().getHearingChannel()).isEqualTo("Cymysg");
     }
 
     @Test
@@ -628,5 +709,28 @@ class HmcHearingNoticePersistenceServiceTest {
         lenient().when(venue.courtAddress()).thenReturn(address);
         lenient().when(venue.postcode()).thenReturn(postcode);
         return venue;
+    }
+
+    private static CourtVenue welshVenue(String epimsId, String welshSiteName, String welshShortName,
+                                         String welshAddress, String postcode) {
+        CourtVenue venue = venue(epimsId, "English site", "English short name", "English address", postcode);
+        lenient().when(venue.welshSiteName()).thenReturn(welshSiteName);
+        lenient().when(venue.welshExternalShortName()).thenReturn(welshShortName);
+        lenient().when(venue.welshCourtAddress()).thenReturn(welshAddress);
+        return venue;
+    }
+
+    private void flagWelsh(PartyEntity party) {
+        CasePartyFlagEntity welshFlag = mock(CasePartyFlagEntity.class);
+        party.getDefendantFlags().add(welshFlag);
+        when(caseFlagService.isWelshCommunicationsPreference(welshFlag)).thenReturn(true);
+    }
+
+    private HmcHearingNoticePayload welshPayload() {
+        return underTest.buildNoticeContexts(TASK).stream()
+            .filter(context -> HearingNoticeDocumentGenerator.HMC_WELSH_TEMPLATE_ID.equals(context.templateId()))
+            .findFirst()
+            .orElseThrow()
+            .payload();
     }
 }

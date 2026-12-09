@@ -24,6 +24,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.format
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatOrdinalDate;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatShortTime;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatUkDate;
+import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatWelshLongDate;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.isNo;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.isPopulated;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.isYes;
@@ -42,6 +43,13 @@ class FormFieldFormatterTest {
     void formatsLongDate() {
         assertThat(formatLongDate(LocalDate.of(2024, 1, 10))).isEqualTo("10 January 2024");
         assertThat(formatLongDate(null)).isNull();
+    }
+
+    @Test
+    void formatsLongDateWithTheWelshMonth() {
+        assertThat(formatWelshLongDate(LocalDate.of(2026, 10, 10))).isEqualTo("10 Hydref 2026");
+        assertThat(formatWelshLongDate(LocalDate.of(2026, 7, 1))).isEqualTo("1 Gorffennaf 2026");
+        assertThat(formatWelshLongDate(null)).isNull();
     }
 
     @Test

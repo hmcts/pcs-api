@@ -51,10 +51,12 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -63,7 +65,10 @@ import java.util.stream.Stream;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatLongDate;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatShortTime;
+import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatWelshLongDate;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
+import static uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeDocumentGenerator.HMC_TEMPLATE_ID;
+import static uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeDocumentGenerator.HMC_WELSH_TEMPLATE_ID;
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
 /**
@@ -73,16 +78,20 @@ import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
  *
  * <p>Recipients are every claimant and defendant, or only the selected parties for a without-notice hearing. Each
  * notice is linked to its recipient, so the case file view shows it only to that party, their legal representative
- * and staff. Recipients with the Welsh communications flag get no notice until the Welsh notice exists (AC03).
+ * and staff. A recipient with the Welsh communications flag gets the notice in Welsh instead of English (AC03).
  */
 @Slf4j
 @Service
 public class HmcHearingNoticePersistenceService {
 
     static final String FILENAME_FORMAT = "Hearing Notice %d";
+    static final String WELSH_FILENAME_FORMAT = "Hearing Notice %d Welsh";
     static final String COURT_HEADING = "Court";
+    static final String WELSH_COURT_HEADING = "Llys";
     static final String HYBRID_CHANNEL = "Hybrid";
+    static final String WELSH_HYBRID_CHANNEL = "Cymysg";
     static final String AND_OTHERS = " and Others";
+    static final String WELSH_AND_OTHERS = " ac Eraill";
     static final String HEARING_TYPE = "hearing type";
     static final String HEARING_METHOD = "hearing method";
     static final String HEARING_PRIORITY = "hearing priority";
@@ -170,31 +179,21 @@ public class HmcHearingNoticePersistenceService {
             .sorted(Comparator.comparing(PlannedHearingScheduleEntity::getPlannedStartDatetime))
             .toList();
         Map<String, CourtVenue> venues = loadVenues(task, days);
-        String hearingType = hearingRepository.findHearingTypeLabel(requirements.getHearingTypeKey())
-            .orElseThrow(() -> missing(task,
-                HEARING_TYPE + " (unknown key " + requirements.getHearingTypeKey() + ")"));
-        String hearingChannel = hearingChannel(task, requirements.getHearingChannelKeys());
-        List<HmcHearingNoticeDay> hearingDays = days.stream().map(day -> toNoticeDay(day, venues)).toList();
-        String courtShortName = venues.get(days.getFirst().getPlannedHearingVenueKey()).externalShortName();
 
         PcsCaseEntity pcsCase = hearing.getPcsCase();
         ClaimEntity claim = pcsCase.getMainClaim();
         List<PartyEntity> claimants = partiesByRole(claim, PartyRole.CLAIMANT);
         List<PartyEntity> defendants = partiesByRole(claim, PartyRole.DEFENDANT);
-        String claimantName = claimants.isEmpty()
-            ? null : recipientAddressResolver.resolveDisplayName(claimants.getFirst());
-        String defendantName = defendantName(defendants);
         int noticeNumber = nextNoticeNumber(pcsCase);
-        String filenamePrefix = FILENAME_FORMAT.formatted(noticeNumber);
 
+        // Built at most once per language, and only for a language a recipient needs (AC03)
+        Map<Boolean, NoticeText> textsByWelsh = new HashMap<>();
         List<HmcHearingNoticeRenderContext> contexts = new ArrayList<>();
         for (PartyEntity recipient : resolveRecipients(hearing, claimants, defendants)) {
-            if (hasWelshCommunicationsFlag(recipient)) {
-                log.info("No English hearing notice for party {} on hearing {}: they have the Welsh communications "
-                    + "flag and the Welsh notice is not available yet", recipient.getId(), task.getHmcHearingId());
-                continue;
-            }
-            Addressee addressee = addressee(pcsCase, claim, recipient, claimants.contains(recipient));
+            boolean welshRecipient = hasWelshCommunicationsFlag(recipient);
+            NoticeText text = textsByWelsh.computeIfAbsent(welshRecipient,
+                welsh -> noticeText(task, welsh, requirements, days, venues, claimants, defendants, noticeNumber));
+            Addressee addressee = addressee(pcsCase, claim, recipient, claimants.contains(recipient), welshRecipient);
             AddressUK address = addressee.address();
             HmcHearingNoticePayload payload = HmcHearingNoticePayload.builder()
                 .recipientName(addressee.name())
@@ -209,22 +208,48 @@ public class HmcHearingNoticePersistenceService {
                 .hasAddressLine2(address != null && StringUtils.isNotBlank(address.getAddressLine2()))
                 .hasAddressLine3(address != null && StringUtils.isNotBlank(address.getAddressLine3()))
                 .hasCounty(address != null && StringUtils.isNotBlank(address.getCounty()))
-                .courtHeading(COURT_HEADING)
-                .courtShortName(courtShortName)
+                .courtHeading(text.courtHeading())
+                .courtShortName(text.courtShortName())
                 .caseReference(caseReferenceFormatter.formatCaseReferenceWithDashes(pcsCase.getCaseReference()))
-                .claimantName(claimantName)
-                .defendantName(defendantName)
+                .claimantName(text.claimantName())
+                .defendantName(text.defendantName())
                 .reference(addressee.reference())
-                .issueDate(formatLongDate(LocalDate.now(ukClock)))
+                .issueDate(text.issueDate())
                 .salutationName(addressee.salutationName())
-                .hearingType(hearingType)
-                .hearingChannel(hearingChannel)
-                .hearingDays(hearingDays)
+                .hearingType(text.hearingType())
+                .hearingChannel(text.hearingChannel())
+                .hearingDays(text.hearingDays())
                 .build();
-            String filename = documentNameService.appendPartyPostfix(filenamePrefix, claim, recipient.getId());
-            contexts.add(new HmcHearingNoticeRenderContext(recipient.getId(), payload, filename, noticeNumber));
+            String filename = documentNameService.appendPartyPostfix(text.filenamePrefix(), claim, recipient.getId());
+            contexts.add(new HmcHearingNoticeRenderContext(recipient.getId(), payload, text.templateId(), filename,
+                noticeNumber));
         }
         return contexts;
+    }
+
+    /**
+     * The parts of the notice that are the same for every recipient who reads it in the same language. The Welsh
+     * notice (AC03) uses the Welsh value of each reference data item, falling back to the English one where MRD or
+     * PCS has no Welsh value, and Welsh months and durations.
+     */
+    private NoticeText noticeText(HmcHearingNoticeTaskData task, boolean welsh,
+                                  HearingRequirementsEntity requirements, List<PlannedHearingScheduleEntity> days,
+                                  Map<String, CourtVenue> venues, List<PartyEntity> claimants,
+                                  List<PartyEntity> defendants, int noticeNumber) {
+        CourtVenue firstVenue = venues.get(days.getFirst().getPlannedHearingVenueKey());
+        LocalDate today = LocalDate.now(ukClock);
+        return new NoticeText(
+            welsh ? HMC_WELSH_TEMPLATE_ID : HMC_TEMPLATE_ID,
+            (welsh ? WELSH_FILENAME_FORMAT : FILENAME_FORMAT).formatted(noticeNumber),
+            welsh ? WELSH_COURT_HEADING : COURT_HEADING,
+            welsh ? StringUtils.firstNonBlank(firstVenue.welshExternalShortName(), firstVenue.externalShortName())
+                : firstVenue.externalShortName(),
+            claimants.isEmpty() ? null : recipientAddressResolver.resolveDisplayName(claimants.getFirst(), welsh),
+            defendantName(defendants, welsh),
+            welsh ? formatWelshLongDate(today) : formatLongDate(today),
+            hearingType(task, requirements.getHearingTypeKey(), welsh),
+            hearingChannel(task, requirements.getHearingChannelKeys(), welsh),
+            days.stream().map(day -> toNoticeDay(day, venues, welsh)).toList());
     }
 
     /**
@@ -396,39 +421,64 @@ public class HmcHearingNoticePersistenceService {
         return venuesByKey;
     }
 
+    private String hearingType(HmcHearingNoticeTaskData task, String key, boolean welsh) {
+        String english = hearingRepository.findHearingTypeLabel(key)
+            .orElseThrow(() -> missing(task, HEARING_TYPE + " (unknown key " + key + ")"));
+        return welsh ? welshOrEnglish(hearingRepository.findWelshHearingTypeLabel(key), english, HEARING_TYPE, key)
+            : english;
+    }
+
     // HMC sends one channel per way of attending; more than one makes the hearing hybrid.
-    private String hearingChannel(HmcHearingNoticeTaskData task, List<String> channelKeys) {
+    private String hearingChannel(HmcHearingNoticeTaskData task, List<String> channelKeys, boolean welsh) {
         if (channelKeys.size() > 1) {
-            return HYBRID_CHANNEL;
+            return welsh ? WELSH_HYBRID_CHANNEL : HYBRID_CHANNEL;
         }
         String key = channelKeys.getFirst();
-        return hearingRepository.findHearingChannelLabel(key)
+        String english = hearingRepository.findHearingChannelLabel(key)
             .orElseThrow(() -> missing(task, HEARING_METHOD + " (unknown key " + key + ")"));
+        return welsh
+            ? welshOrEnglish(hearingRepository.findWelshHearingChannelLabel(key), english, HEARING_METHOD, key)
+            : english;
+    }
+
+    private static String welshOrEnglish(Optional<String> welsh, String english, String item, String key) {
+        return welsh.filter(StringUtils::isNotBlank).orElseGet(() -> {
+            log.warn("No Welsh {} for key {}: the Welsh hearing notice shows it in English", item, key);
+            return english;
+        });
     }
 
     // HMC's times are UTC; the notice shows UK time.
-    private HmcHearingNoticeDay toNoticeDay(PlannedHearingScheduleEntity day, Map<String, CourtVenue> venues) {
+    private HmcHearingNoticeDay toNoticeDay(PlannedHearingScheduleEntity day, Map<String, CourtVenue> venues,
+                                            boolean welsh) {
         LocalDateTime ukStart = day.getPlannedStartDatetime().atZone(ZoneOffset.UTC)
             .withZoneSameInstant(UK_ZONE_ID).toLocalDateTime();
         int minutes = day.getPlannedDurationMinutes();
         CourtVenue venue = venues.get(day.getPlannedHearingVenueKey());
+        String courtAddress = welsh
+            ? StringUtils.firstNonBlank(venue.welshCourtAddress(), venue.courtAddress()) : venue.courtAddress();
         return HmcHearingNoticeDay.builder()
-            .hearingDate(formatLongDate(ukStart.toLocalDate()))
+            .hearingDate(welsh ? formatWelshLongDate(ukStart.toLocalDate()) : formatLongDate(ukStart.toLocalDate()))
             .hearingTime(formatShortTime(ukStart))
-            .hearingDuration(durationFormatter.format(null, minutes / 60, minutes % 60))
-            .courtName(venue.siteName())
-            .courtAddress(Stream.of(venue.courtAddress(), venue.postcode())
+            .hearingDuration(welsh
+                ? durationFormatter.formatWelsh(null, minutes / 60, minutes % 60)
+                : durationFormatter.format(null, minutes / 60, minutes % 60))
+            .courtName(welsh ? StringUtils.firstNonBlank(venue.welshSiteName(), venue.siteName()) : venue.siteName())
+            .courtAddress(Stream.of(courtAddress, venue.postcode())
                               .filter(StringUtils::isNotBlank)
                               .collect(Collectors.joining(", ")))
             .build();
     }
 
-    private String defendantName(List<PartyEntity> defendants) {
+    private String defendantName(List<PartyEntity> defendants, boolean welsh) {
         if (defendants.isEmpty()) {
             return null;
         }
-        String firstDefendant = recipientAddressResolver.resolveDisplayName(defendants.getFirst());
-        return defendants.size() > 1 ? firstDefendant + AND_OTHERS : firstDefendant;
+        String firstDefendant = recipientAddressResolver.resolveDisplayName(defendants.getFirst(), welsh);
+        if (defendants.size() == 1) {
+            return firstDefendant;
+        }
+        return firstDefendant + (welsh ? WELSH_AND_OTHERS : AND_OTHERS);
     }
 
     private boolean hasWelshCommunicationsFlag(PartyEntity party) {
@@ -442,7 +492,7 @@ public class HmcHearingNoticePersistenceService {
      * "by way of litigation friend" line, and the notice is addressed to the litigation friend.
      */
     private Addressee addressee(PcsCaseEntity pcsCase, ClaimEntity claim, PartyEntity recipient,
-                                boolean isClaimant) {
+                                boolean isClaimant, boolean welsh) {
         OrganisationEntity legalRep = activeLegalRep(recipient);
         ClaimPartyContactDetailsEntity legalRepContact = legalRep == null || legalRep.getOrganisationId() == null
             ? null
@@ -452,7 +502,7 @@ public class HmcHearingNoticePersistenceService {
                 .orElse(null);
         PartyEntity litigationFriend = litigationFriendFor(claim, recipient);
         String litigationFriendName = litigationFriend == null
-            ? null : recipientAddressResolver.resolveDisplayName(litigationFriend);
+            ? null : recipientAddressResolver.resolveDisplayName(litigationFriend, welsh);
 
         if (legalRep != null) {
             AddressEntity legalRepAddress = legalRepContact == null ? null : legalRepContact.getAddress();
@@ -463,7 +513,7 @@ public class HmcHearingNoticePersistenceService {
                 legalRep.getOrganisationName(), legalRepContact == null ? null : legalRepContact.getContactReference());
         }
 
-        String partyName = recipientAddressResolver.resolveDisplayName(recipient);
+        String partyName = recipientAddressResolver.resolveDisplayName(recipient, welsh);
         if (litigationFriend != null) {
             AddressUK address = litigationFriend.getAddress() != null
                 ? addressMapper.toAddressUK(litigationFriend.getAddress())
@@ -512,6 +562,11 @@ public class HmcHearingNoticePersistenceService {
 
     private static MissingHearingDataException missing(HmcHearingNoticeTaskData task, String what) {
         return new MissingHearingDataException(task.getHmcHearingId(), task.getCaseReference(), List.of(what));
+    }
+
+    private record NoticeText(String templateId, String filenamePrefix, String courtHeading, String courtShortName,
+                              String claimantName, String defendantName, String issueDate, String hearingType,
+                              String hearingChannel, List<HmcHearingNoticeDay> hearingDays) {
     }
 
     private record Addressee(String name, String litigationFriendName, AddressUK address, String salutationName,

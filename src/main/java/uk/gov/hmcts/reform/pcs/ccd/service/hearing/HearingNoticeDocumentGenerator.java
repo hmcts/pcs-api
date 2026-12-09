@@ -17,6 +17,7 @@ public class HearingNoticeDocumentGenerator {
     static final String TEMPLATE_ID = "CV-PCS-HNO-ENG-Hearing-Notice.docx";
     static final String CHANGE_TEMPLATE_ID = "CV-PCS-HNO-ENG-Hearing-Change-Notice.docx";
     static final String HMC_TEMPLATE_ID = "CV-PCS-HNO-ENG-New-Hearing-Notice.docx";
+    static final String HMC_WELSH_TEMPLATE_ID = "CV-PCS-HNO-WEL-New-Hearing-Notice.docx";
 
     private final DocAssemblyService docAssemblyService;
 
@@ -26,7 +27,7 @@ public class HearingNoticeDocumentGenerator {
     }
 
     public String generate(HmcHearingNoticeRenderContext context) {
-        return docAssemblyService.generateDocument(context.payload(), HMC_TEMPLATE_ID, OutputType.PDF,
+        return docAssemblyService.generateDocument(context.payload(), context.templateId(), OutputType.PDF,
             context.filename());
     }
 }
