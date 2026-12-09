@@ -23,6 +23,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.EnumSet;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,6 +35,8 @@ class NoticeDetailsPrivateLandlordTest extends BasePageTest {
     private static final LocalDate YESTERDAY = LocalDate.now().minusDays(1);
     private static final String NOT_PRIVATE_LANDLORD = "claimantTypePrivateLandlord!=\"Yes\"";
     private static final String PRIVATE_LANDLORD = "claimantTypePrivateLandlord=\"Yes\"";
+    private static final Pattern OPEN_BRACKET_NOT_EQUALS = Pattern.compile("\\(\\s*+\\w++!=");
+    private static final Pattern NOT_EQUALS_CLOSE_BRACKET = Pattern.compile("!=\"[^\"]*+\"\\)");
 
     @BeforeEach
     void setUp() {
@@ -65,7 +68,8 @@ class NoticeDetailsPrivateLandlordTest extends BasePageTest {
         // The definition store refuses "(field!=..." and "...!=\"x\")"
         assertThat(event.getFields().getFields().stream().map(builder -> builder.build().getShowCondition()))
             .filteredOn(condition -> condition != null)
-            .noneMatch(condition -> condition.matches(".*\\(\\s*\\w+!=.*") || condition.matches(".*!=\"[^\"]*\"\\).*"));
+            .noneMatch(condition -> OPEN_BRACKET_NOT_EQUALS.matcher(condition).find()
+                || NOT_EQUALS_CLOSE_BRACKET.matcher(condition).find());
     }
 
     @ParameterizedTest

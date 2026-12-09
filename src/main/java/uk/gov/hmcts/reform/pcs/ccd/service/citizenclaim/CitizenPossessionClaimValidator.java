@@ -542,7 +542,7 @@ public class CitizenPossessionClaimValidator {
         CitizenClaimGrounds grounds = claim.getGrounds();
         Set<IntroductoryDemotedOrOtherGrounds> chosen =
             grounds == null ? Set.of() : grounds.chosenOtherTenancyGrounds();
-        if (chosen.isEmpty()) {
+        if (grounds == null || chosen.isEmpty()) {
             errors.add(required("grounds.otherTenancyGrounds"));
             return;
         }

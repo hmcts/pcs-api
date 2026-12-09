@@ -13,8 +13,9 @@ import java.util.regex.Pattern;
 public final class ShowConditionEvaluator {
 
     private static final Pattern TOKEN = Pattern.compile(
-        "\\s*(\\(|\\)|AND\\b|OR\\b|[\\w.\\[\\]]+(?:!=|=|CONTAINS)\"[^\"]*\")");
-    private static final Pattern COMPARISON = Pattern.compile("([\\w.\\[\\]]+)(!=|=|CONTAINS)\"([^\"]*)\"");
+        "\\s*+(\\(|\\)|AND\\b|OR\\b|(?:(?!CONTAINS)[\\w.\\[\\]])++(?:!=|=|CONTAINS)\"[^\"]*+\")");
+    private static final Pattern COMPARISON = Pattern.compile(
+        "((?:(?!CONTAINS)[\\w.\\[\\]])++)(!=|=|CONTAINS)\"([^\"]*+)\"");
 
     private final String condition;
     private final Map<String, ?> data;
