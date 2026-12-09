@@ -13,6 +13,8 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
+import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationRecipient;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
@@ -38,7 +40,13 @@ public class EvictionScheduledNotificationServiceTest {
     private NotificationService notificationService;
 
     @Mock
+    private PartyService partyService;
+
+    @Mock
     private NotificationPersonalisationFactory notificationPersonalisationFactory;
+
+    @Mock
+    private CaseReferenceFormatter caseReferenceFormatter;
 
     @Captor
     private ArgumentCaptor<NotificationRecipient> recipientCaptor;
@@ -55,7 +63,7 @@ public class EvictionScheduledNotificationServiceTest {
     }
 
     @Test
-    void shouldSendNotificationToOrganisationClaimant() {
+    void shouldSendNotificationToClaimant() {
         // Given
         PartyEntity claimant = PartyEntity.builder()
             .orgName("Org Ltd")
@@ -68,6 +76,9 @@ public class EvictionScheduledNotificationServiceTest {
         pcsCase.addClaim(claim);
 
         when(notificationPersonalisationFactory.getFormattedCaseName(pcsCase)).thenReturn(CASE_NAME);
+        when(partyService.getPartyName(claimant)).thenReturn("Org Ltd");
+        when(caseReferenceFormatter.formatCaseReferenceWithDashes(TEST_CASE_REFERENCE))
+            .thenReturn(FORMATTED_CASE_REFERENCE);
 
         // When
         evictionScheduledNotificationService.sendClaimantEvictionScheduledEmailNotification(pcsCase);
@@ -86,42 +97,6 @@ public class EvictionScheduledNotificationServiceTest {
             "caseNumber", FORMATTED_CASE_REFERENCE,
             "caseName", CASE_NAME,
             "claimantName", "Org Ltd",
-            "nextStepUrl", MANAGE_CASE_URL + "/cases/case-details/PCS/PCS/" + TEST_CASE_REFERENCE
-        ));
-    }
-
-    @Test
-    void shouldSendNotificationToIndividualClaimant() {
-        // Given
-        PartyEntity claimant = PartyEntity.builder()
-            .firstName("John")
-            .lastName("Smith")
-            .emailAddress("john.smith@example.com")
-            .build();
-        ClaimEntity claim = ClaimEntity.builder().build();
-        claim.addParty(claimant, PartyRole.CLAIMANT);
-        PcsCaseEntity pcsCase = PcsCaseEntity.builder().caseReference(TEST_CASE_REFERENCE).build();
-        pcsCase.addClaim(claim);
-
-        when(notificationPersonalisationFactory.getFormattedCaseName(pcsCase)).thenReturn(CASE_NAME);
-
-        // When
-        evictionScheduledNotificationService.sendClaimantEvictionScheduledEmailNotification(pcsCase);
-
-        // Then
-        verify(notificationService).sendEmail(
-            recipientCaptor.capture(),
-            eq(EmailTemplate.EVICTION_DATE_SCHEDULED),
-            eq(NotificationClaimType.ENFORCEMENT),
-            personalisationCaptor.capture()
-        );
-        assertThat(recipientCaptor.getValue()).isEqualTo(
-            new NotificationRecipient("john.smith@example.com", claimant, pcsCase, null, PartyRole.CLAIMANT)
-        );
-        assertThat(personalisationCaptor.getValue().toMap()).isEqualTo(Map.of(
-            "caseNumber", FORMATTED_CASE_REFERENCE,
-            "caseName", CASE_NAME,
-            "claimantName", "John Smith",
             "nextStepUrl", MANAGE_CASE_URL + "/cases/case-details/PCS/PCS/" + TEST_CASE_REFERENCE
         ));
     }
@@ -146,6 +121,10 @@ public class EvictionScheduledNotificationServiceTest {
         pcsCase.addClaim(claim);
 
         when(notificationPersonalisationFactory.getFormattedCaseName(pcsCase)).thenReturn(CASE_NAME);
+        when(partyService.getPartyName(orgClaimant)).thenReturn("Org Ltd");
+        when(partyService.getPartyName(individualClaimant)).thenReturn("John Smith");
+        when(caseReferenceFormatter.formatCaseReferenceWithDashes(TEST_CASE_REFERENCE))
+            .thenReturn(FORMATTED_CASE_REFERENCE);
 
         // When
         evictionScheduledNotificationService.sendClaimantEvictionScheduledEmailNotification(pcsCase);

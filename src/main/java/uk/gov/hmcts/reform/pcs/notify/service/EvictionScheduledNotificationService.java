@@ -7,6 +7,8 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
+import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationRecipient;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
@@ -20,6 +22,8 @@ public class EvictionScheduledNotificationService {
 
     private final NotificationService notificationService;
     private final NotificationPersonalisationFactory notificationPersonalisationFactory;
+    private final PartyService partyService;
+    private final CaseReferenceFormatter caseReferenceFormatter;
 
     @Value("${manage_case.url}")
     private String manageCaseUrl;
@@ -63,22 +67,16 @@ public class EvictionScheduledNotificationService {
         PcsCaseEntity pcsCaseEntity,
         PartyEntity partyEntity
     ) {
-        String caseReference = pcsCaseEntity.getCaseReference().toString();
+        Long caseReference = pcsCaseEntity.getCaseReference();
         return EvictionScheduledPersonalisation.builder()
-            .caseNumber(NotificationPersonalisationFactory.formatCaseReference(caseReference))
+            .caseNumber(caseReferenceFormatter.formatCaseReferenceWithDashes(caseReference))
             .caseName(notificationPersonalisationFactory.getFormattedCaseName(pcsCaseEntity))
-            .claimantName(getClaimantName(partyEntity))
-            .nextStepUrl(manageCasesUrl(caseReference))
+            .claimantName(partyService.getPartyName(partyEntity))
+            .nextStepUrl(manageCasesUrl(caseReference.toString()))
             .build();
     }
 
     private String manageCasesUrl(String caseReference) {
         return String.format("%s/cases/case-details/PCS/PCS/%s", manageCaseUrl, caseReference);
-    }
-
-    private String getClaimantName(PartyEntity partyEntity) {
-        return partyEntity.getOrgName() != null
-            ? partyEntity.getOrgName()
-            : (partyEntity.getFirstName() + " " + partyEntity.getLastName()).trim();
     }
 }
