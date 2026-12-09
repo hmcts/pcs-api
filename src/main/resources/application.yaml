@@ -368,6 +368,12 @@ enforcement-draft-deletion:
     max-retries: ${ENFORCEMENT_DRAFT_DELETION_REQUEST_MAX_RETRIES:3}
     backoff-delay-seconds: ${ENFORCEMENT_DRAFT_DELETION_REQUEST_BACKOFF_DELAY_SECONDS:10s}
 
+fee-refresh:
+  schedule: ${FEE_REFRESH_SCHEDULE:DAILY|00:10}
+  request:
+    max-retries: ${FEE_REFRESH_MAX_RETRIES:3}
+    backoff-delay-seconds: ${FEE_REFRESH_BACKOFF_DELAY_SECONDS:10s}
+
 send-letter:
   # Default to localhost so a higher environment fails loudly if SEND_LETTER_URL is not set, rather than
   # silently posting to AAT.

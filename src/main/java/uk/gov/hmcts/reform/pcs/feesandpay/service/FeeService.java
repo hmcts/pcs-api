@@ -12,13 +12,35 @@ import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
 
 import java.math.BigDecimal;
+import java.util.EnumSet;
+import java.util.Set;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class FeeService {
 
+    /**
+     * Flat fees with a single price. hearingFee is excluded: it has no fees.lookup entry.
+     * Ranged counterclaim fees are also excluded and are always read from the Fee Register.
+     */
+    static final Set<FeeType> CACHED_FLAT_FEES = EnumSet.of(
+        FeeType.CASE_ISSUE_FEE,
+        FeeType.GEN_APP_STANDARD_FEE,
+        FeeType.GEN_APP_MAX_FEE,
+        FeeType.GEN_APP_SUSPEND_FEE,
+        FeeType.COUNTER_CLAIM_FLAT_FEE,
+        FeeType.ENFORCEMENT_WARRANT_FEE,
+        FeeType.ENFORCEMENT_WRIT_FEE
+    );
+
+    private static final Set<FeeType> RANGED_FEES = EnumSet.of(
+        FeeType.COUNTER_CLAIM_RANGED,
+        FeeType.COUNTER_CLAIM
+    );
+
     private final PCSFeesClient pcsFeesClient;
+    private final FeeRegisterCacheService feeRegisterCacheService;
 
     /**
      * Retrieves fee information from the Fees Register based on a configured fee type key.
@@ -34,6 +56,16 @@ public class FeeService {
 
     public FeeDetails getFee(FeeType feeType, BigDecimal amountOrVolume) {
         log.debug("Requesting fee of type: {} amountOrVolume={}", feeType, amountOrVolume);
+        if (RANGED_FEES.contains(feeType)) {
+            return lookupLive(feeType, amountOrVolume);
+        }
+        if (CACHED_FLAT_FEES.contains(feeType)) {
+            return feeRegisterCacheService.getFlatFee(feeType);
+        }
+        return lookupLive(feeType, amountOrVolume);
+    }
+
+    private FeeDetails lookupLive(FeeType feeType, BigDecimal amountOrVolume) {
         try {
             FeeLookupResponseDto feeLookupResponse = pcsFeesClient.lookupFee(feeType, amountOrVolume);
             log.debug("Successfully retrieved fee: type={}, code={}, amount={}",

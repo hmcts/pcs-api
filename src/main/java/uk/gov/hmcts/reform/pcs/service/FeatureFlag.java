@@ -32,7 +32,8 @@ public enum FeatureFlag {
     // staff.
     MANAGE_HEARING_R2("manage-hearing-r-2-enabled", false, true),
     BAILIFF_MANAGEMENT_ENABLED("bailiff-management-enabled", false),
-    PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false);
+    PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false),
+    FEE_REFRESH("fee-refresh-enabled", false);
 
     private final String key;
     private final boolean defaultValue;
