@@ -32,7 +32,8 @@ import {
   addHearing,
   confirmHearing,
   updatePartyDetails,
-  confirmCancelHearing, confirmJudicialNotes, addJudicialNotes,checkFullPartyDetails, enterBreathingSpace,enterBreathingSpacecheckYourAnswers
+  confirmCancelHearing, confirmJudicialNotes, addJudicialNotes,checkFullPartyDetails, enterBreathingSpace,enterBreathingSpacecheckYourAnswers,
+  recordWarrantReturn
 } from '@data/page-data-figma/page-data-caseManagement-figma';
 import { caseInfo } from '../createCaseAPI.action';
 import { CaseManagementCommonUtils } from './caseManagementUtils.action';
@@ -105,8 +106,10 @@ export class CaseManagementAction implements IAction {
       ['submitCheckYourAnswers', () => this.submitCheckYourAnswers()],
       ['clickPreviousAndValidateAnswersRetained', () => this.clickPreviousAndValidateAnswersRetained()],
       ['cancelCheckYourAnswersAndValidate', () => this.cancelCheckYourAnswersAndValidate(fieldName as any)],
-    ]); 
-    
+      ['recordWarrantReturn', () => this.recordWarrantReturn(page, fieldName as actionRecord)],
+      ['validateEvictionDetails', () => this.validateEvictionDetails(page, fieldName as actionRecord)],
+    ]);
+
 
     const actionToPerform = actionsMap.get(action);
     if (!actionToPerform) {
@@ -136,7 +139,7 @@ private async validateCheckYourAnswersPage(data: {
   await performValidation('text', { elementType: 'paragraph', text: data.referenceNumber });
   await performValidation('text', { elementType: 'paragraph', text: enterBreathingSpacecheckYourAnswers.answerLabels.referenceNumber });
   await performValidation('text', { elementType: 'paragraph', text: enterBreathingSpacecheckYourAnswers.answerLabels.startDate });
-  
+
   await performValidation('text', {
     elementType: 'paragraph',
     text: finalStartDate,
@@ -154,7 +157,7 @@ private async validateCheckYourAnswersPage(data: {
 private async completeBreathingSpaceFormHappyPath(data: { targetType: string; referenceNumber: string }) {
     await performValidation('mainHeader', enterBreathingSpace.mainHeader);
     await performAction('fillBreathingSpaceStartDateWithToday');
-    await performAction('selectBreathingSpaceType', { type: data.targetType }); 
+    await performAction('selectBreathingSpaceType', { type: data.targetType });
     await performAction('fillExpectedEndDateWithFutureDate');
     await performAction('inputText', enterBreathingSpace.referenceNumberTextLabel, data.referenceNumber);
     enterBreathingSpacecheckYourAnswers.happyPathConfig.startDateDisplay = this.formatDisplayDate(CaseManagementAction.enteredStartDate);
@@ -193,15 +196,15 @@ public async changeReferenceNumberAndValidate(data: { updatedReferenceNumber: st
 }
 public async submitCheckYourAnswers() {
   await performAction('clickButton', enterBreathingSpacecheckYourAnswers.submitButton);
-  await performValidation('text', { 
-    elementType: 'inlineText', 
-    text: enterBreathingSpacecheckYourAnswers.confirmationHeader 
+  await performValidation('text', {
+    elementType: 'inlineText',
+    text: enterBreathingSpacecheckYourAnswers.confirmationHeader
   });
 }
 private async clickPreviousAndValidateAnswersRetained() {
   await performAction('clickButton', enterBreathingSpacecheckYourAnswers.previousButton);
   await performValidation('mainHeader', enterBreathingSpace.mainHeader);
-  await performValidation('validateInputTextValues', 
+  await performValidation('validateInputTextValues',
     { textLabel: enterBreathingSpace.referenceNumberTextLabel },
     { expected: enterBreathingSpacecheckYourAnswers.happyPathConfig.referenceNumber }
   );
@@ -273,7 +276,7 @@ private async validateFutureStartDateError() {
   private static enteredExpectedEndDate = '';
   private async fillBreathingSpaceStartDateWithToday(): Promise<void> {
     const today = CaseManagementCommonUtils.getRandomDate('today');
-    CaseManagementAction.enteredStartDate = String(today); 
+    CaseManagementAction.enteredStartDate = String(today);
     await performAction('inputDate', enterBreathingSpace.whenDidBreathingSpaceStartQuestion, today);
   }
   private async validateEnterBreathingSpacePage(): Promise<void> {
@@ -305,14 +308,14 @@ private async validateFutureStartDateError() {
     await performValidation('text', { elementType: 'inlineText', text: enterBreathingSpace.whenIsExpectedEndDateHiddenHintText });
 
     const futureDate = CaseManagementCommonUtils.getRandomDate(enterBreathingSpace.dateTypeHiddenUserInput);
-     CaseManagementAction.enteredExpectedEndDate = String(futureDate); 
+     CaseManagementAction.enteredExpectedEndDate = String(futureDate);
     await performAction(
       'inputDate',
       enterBreathingSpace.whenIsExpectedEndDateHiddenTextLabel,
       futureDate
     );
   }
-  
+
 private static readonly months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 private formatDisplayDate(entered: string): string {
   const [d, m, y] = entered.split(/[\/\-\s]/).map(Number);
@@ -1049,6 +1052,79 @@ private formatDisplayDate(entered: string): string {
     await performAction('reTryOnCallBackError', addJudicialNotes.continueButton, judicialNotes.nextPage as string);
   }
 
+  private async recordWarrantReturn(page: Page, warrantReturn: actionRecord): Promise<void> {
+    //await this.validateCaseDetails(warrantReturn.submitPayload);
+    await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid});
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+    });
+    await performAction('select', warrantReturn.question, warrantReturn.option);
+    // Outcome, Return name and Eviction date and time only render for some returns (e.g. Final).
+    if (warrantReturn.outcome) {
+      await performAction('select', recordWarrantReturn.outcomeSelectLabel, warrantReturn.outcome);
+    }
+    if (warrantReturn.outcome === recordWarrantReturn.outcomeEvictionUnsuccessfulOption) {
+      // Eviction unsuccessful: pick a reason from Return name; there is no Eviction date and time.
+      const returnName = (warrantReturn.returnName as string) ?? recordWarrantReturn.returnNameEvictionUnsuccessfulOption;
+      await performAction('select', recordWarrantReturn.returnNameSelectLabel, returnName);
+    } else {
+      if (warrantReturn.returnName) {
+        await performAction('select', recordWarrantReturn.returnNameSelectLabel, warrantReturn.returnName);
+      }
+      if (warrantReturn.evictionDateTime) {
+        await this.enterEvictionDateTime(page, warrantReturn.evictionDateTime as string);
+      }
+    }
+    if (warrantReturn.additionalDetails) {
+      await performAction('inputText', warrantReturn.label, warrantReturn.additionalDetails);
+    }
+    await performAction('clickButton', recordWarrantReturn.continueButton);
+  }
+
+  // dateTime is DD/MM/YYYY/HH/mm, the same order as the Day, Month, Year, Hour and Minute inputs.
+  private async enterEvictionDateTime(page: Page, dateTime: string): Promise<void> {
+    const [day, month, year, hour, minute] = dateTime.split('/');
+    const group = page.getByRole('group', { name: recordWarrantReturn.evictionDateTimeQuestion });
+    const fields: [string, string][] = [
+      [recordWarrantReturn.dayTextLabel, day],
+      [recordWarrantReturn.monthTextLabel, month],
+      [recordWarrantReturn.yearTextLabel, year],
+      [recordWarrantReturn.hourTextLabel, hour],
+      [recordWarrantReturn.minuteTextLabel, minute],
+    ];
+    for (const [label, value] of fields) {
+      await group.getByLabel(label, { exact: true }).fill(value);
+    }
+  }
+
+  private async validateEvictionDetails(page: Page, evictionDetails: actionRecord): Promise<void> {
+    const payLoad = evictionDetails.submitPayload as Record<string, any>;
+    const summaryValue = (key: string) =>
+      page.locator('.govuk-summary-list__row')
+        .filter({ has: page.locator('.govuk-summary-list__key', { hasText: key }) })
+        .locator('.govuk-summary-list__value');
+
+    await expect(summaryValue(recordWarrantReturn.claimantTypeTableHeader)).toHaveText(payLoad.claimantType.value.label);
+    await expect(summaryValue(recordWarrantReturn.claimantNameTableHeader)).toHaveText(payLoad.claimantName);
+
+    const defendantNames: string[] = [];
+    if (payLoad.defendant1.nameKnown === 'YES') {
+      defendantNames.push(`${payLoad.defendant1.firstName} ${payLoad.defendant1.lastName}`);
+    }
+    if (payLoad.addAnotherDefendant === 'YES') {
+      for (const defendant of payLoad.additionalDefendants) {
+        if (defendant.value.nameKnown === 'YES') {
+          defendantNames.push(`${defendant.value.firstName} ${defendant.value.lastName}`);
+        }
+      }
+    }
+    for (const name of defendantNames) {
+      await expect(summaryValue(recordWarrantReturn.defendantsNamesTableHeader)).toContainText(name);
+    }
+  }
+
+
   private async confirmAddJudicialNotes(): Promise<void> {
     await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
     await performValidation('text', {
@@ -1134,7 +1210,7 @@ private formatDisplayDate(entered: string): string {
       let submitPayLoad = confirmAdd.submitPayload as Record<string, any>;
       const newUser = `${confirmAdd.userType} ${confirmAdd.name}`
       await performValidation('text', { elementType: 'inlineText', text: 'Case number: ' + caseInfo.fid });
-    await performValidation('text', {
+      await performValidation('text', {
       elementType: 'inlineText',
       text: `${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
     });
@@ -1143,6 +1219,7 @@ private formatDisplayDate(entered: string): string {
     await performValidation('mainHeader', confirmManageParties.mainHeader);
     await performAction('clickButton', confirmManageParties.closeAndReturnToCaseOverviewButton);
   }
+
 
 
   private async inputErrorValidation(page: Page, validationArr: actionRecord) {
@@ -1522,7 +1599,7 @@ private formatDisplayDate(entered: string): string {
 
   private async caseTabReviewDateTableData(page: Page, mainTable: string, subTable?: string) {
 
-    
+
     const summaryLocator =  `//h2[normalize-space()="${mainTable}"]
                              /ancestor::div[@class="govuk-summary-card"]
                              //dl[@class="govuk-summary-list"]`;

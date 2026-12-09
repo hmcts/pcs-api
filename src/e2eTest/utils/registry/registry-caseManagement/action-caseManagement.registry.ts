@@ -38,6 +38,7 @@ export class ActionCMRegistry {
     ['fetchCurrentUserAPI', new CreateCaseAPIAction()],
     ['submitPossessionClaimResponseLRAPI', new CreateCaseAPIAction()],
     ['midEventRespondPossessionClaimLRAPI', new CreateCaseAPIAction()],
+    ['enforceCaseAPI', new CreateCaseAPIAction()],
     ['validateCaseFileViewFolders', new CreateCaseAction()],
     ['validateCaseFileViewIndividualFolder', new CreateCaseAction()],
     ['validateDefendantDetails', new CaseManagementAction()],
@@ -116,6 +117,9 @@ export class ActionCMRegistry {
     ['submitCheckYourAnswers', new CaseManagementAction()],
     ['clickPreviousAndValidateAnswersRetained', new CaseManagementAction()],
     ['cancelCheckYourAnswersAndValidate', new CaseManagementAction()],
+    ['recordWarrantReturn', new CaseManagementAction()],
+    ['validateEvictionDetails', new CaseManagementAction()],
+    ['errorValidationRecordWarrantReturn', new ErrorValidationAction()]
       ]);
 
   static getAction(actionName: string): IAction {

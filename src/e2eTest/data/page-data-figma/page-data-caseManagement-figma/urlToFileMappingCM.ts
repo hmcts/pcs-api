@@ -34,6 +34,6 @@ export default {
   'addJudicialNote/submit': 'checkYourAnswersJudicialNotes',
   'addJudicialNote/confirm': 'confirmJudicialNotes',
   'managePartiesremovePartyDetails': 'checkFullPartyDetails',
-  'enterBreathingSpacebreathingSpaceApplication': 'enterBreathingSpace'
-  
+  'enterBreathingSpacebreathingSpaceApplication': 'enterBreathingSpace',
+  'record-warrant-return': 'recordWarrantReturn'
 };
