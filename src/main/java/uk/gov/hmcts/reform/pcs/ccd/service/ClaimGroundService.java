@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalDiscretionaryGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalMandatoryGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
@@ -30,6 +31,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesSecureClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesStandardClaimGroundService;
+import uk.gov.hmcts.reform.pcs.ccd.service.refdata.GroundsKeyMapper;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.util.ArrayList;
@@ -56,26 +58,49 @@ public class ClaimGroundService {
 
     public List<ClaimGroundEntity> createClaimGroundEntities(PCSCase pcsCase) {
 
+        List<ClaimGroundEntity> grounds;
+        CombinedLicenceType tenancyType;
+
         if (LegislativeCountry.WALES.equals(pcsCase.getLegislativeCountry())) {
             OccupationLicenceDetailsWales licenceDetails = pcsCase.getOccupationLicenceDetailsWales();
             OccupationLicenceTypeWales licenceType = licenceDetails.getOccupationLicenceTypeWales();
+            tenancyType = licenceType.getCombinedLicenceType();
 
-            return switch (licenceType) {
+            grounds = switch (licenceType) {
                 case SECURE_CONTRACT -> walesSecureClaimGroundService.createClaimGroundEntities(pcsCase);
                 case STANDARD_CONTRACT, OTHER -> walesStandardClaimGroundService.createClaimGroundEntities(pcsCase);
             };
+        } else {
+            TenancyLicenceDetails tenancyDetails = pcsCase.getTenancyLicenceDetails();
+            TenancyLicenceType tenancyLicenceType = tenancyDetails.getTypeOfTenancyLicence();
+            tenancyType = tenancyLicenceType.getCombinedLicenceType();
+
+            grounds = switch (tenancyLicenceType) {
+                case ASSURED_TENANCY -> getAssuredTenancyGroundsWithReason(pcsCase);
+                case INTRODUCTORY_TENANCY, DEMOTED_TENANCY, OTHER ->
+                    getIntroductoryDemotedOtherTenancyGroundsWithReason(pcsCase);
+                case SECURE_TENANCY, FLEXIBLE_TENANCY ->
+                    getSecureFlexibleTenancyGroundsWithReason(pcsCase);
+            };
         }
 
-        TenancyLicenceDetails tenancyDetails = pcsCase.getTenancyLicenceDetails();
-        TenancyLicenceType tenancyLicenceType = tenancyDetails.getTypeOfTenancyLicence();
+        grounds.forEach(ground -> setGroundsKeys(ground, tenancyType));
+        return grounds;
+    }
 
-        return switch (tenancyLicenceType) {
-            case ASSURED_TENANCY -> getAssuredTenancyGroundsWithReason(pcsCase);
-            case INTRODUCTORY_TENANCY, DEMOTED_TENANCY, OTHER ->
-                getIntroductoryDemotedOtherTenancyGroundsWithReason(pcsCase);
-            case SECURE_TENANCY, FLEXIBLE_TENANCY ->
-                getSecureFlexibleTenancyGroundsWithReason(pcsCase);
-        };
+    /**
+     * Dual-writes the MRD grounds keys alongside the legacy code/category: the specific ground maps to a
+     * grounds type key, and secure/flexible ground 1 also records its sub-grounds. Unmapped grounds keep a
+     * null type key until the full DA crosswalk lands.
+     */
+    private void setGroundsKeys(ClaimGroundEntity ground, CombinedLicenceType tenancyType) {
+        GroundsKeyMapper.groundsTypeKey(ground.getCategory(), ground.getCode(), tenancyType)
+            .ifPresent(ground::setGroundsTypeKey);
+
+        boolean hasReason = ground.getReason() != null && !ground.getReason().isBlank();
+        boolean isRentArrears = Boolean.TRUE.equals(ground.getIsRentArrears());
+        ground.getGroundsSubtypeKeys().addAll(
+            GroundsKeyMapper.subGroundKeys(ground.getCategory(), ground.getCode(), isRentArrears, hasReason));
     }
 
     private List<ClaimGroundEntity> getAssuredTenancyGroundsWithReason(PCSCase pcsCase) {
