@@ -37,6 +37,7 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_4;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1B;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.UPLOAD_TRANSLATED_DOCUMENT;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.WALES_MAKE_A_CLAIM;
 
 @ExtendWith(MockitoExtension.class)
@@ -54,6 +55,7 @@ class FeatureFlagViewTest {
         Map.entry(ENFORCEMENT, FeatureFlags::getEnforcementEnabled),
         Map.entry(DELETE_UNISSUED_CLAIM, FeatureFlags::getDeleteUnissuedClaimEnabled),
         Map.entry(CASE_MANAGEMENT_R2, FeatureFlags::getCaseManagementR2Enabled),
+        Map.entry(UPLOAD_TRANSLATED_DOCUMENT, FeatureFlags::getUploadTranslatedDocumentEnabled),
         Map.entry(HEARING_AND_NOTIFICATION_TABS, FeatureFlags::getHearingAndNotificationTabsEnabled),
         Map.entry(MANAGE_HEARING_R2, FeatureFlags::getManageHearingR2Enabled)
     );

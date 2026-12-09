@@ -61,6 +61,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.documentamend.DocumentAmendDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentremoval.DocumentRemovalDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentupload.CaseworkerDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentupload.DocumentUploadDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslatedDocumentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.breathingspace.BreathingSpaceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.message.MessageAction;
@@ -576,6 +577,9 @@ public class PCSCase {
 
     @JsonUnwrapped(prefix = "documentRemoval_")
     private DocumentRemovalDetails documentRemovalDetails;
+
+    @JsonUnwrapped(prefix = "translatedDoc_")
+    private TranslatedDocumentDetails translatedDocumentDetails;
 
     @CCD(searchable = false, typeOverride = DynamicRadioList)
     private DynamicList statementsOfCaseDocuments;

@@ -47,5 +47,6 @@ public enum EventId {
     citizenMakePossessionClaim,
     enforcementPayment,
     MarkForDisposal,
-    ConfirmDisposal
+    ConfirmDisposal,
+    uploadTranslatedDocument
 }

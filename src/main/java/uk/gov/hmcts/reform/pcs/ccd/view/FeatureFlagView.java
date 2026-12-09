@@ -27,6 +27,7 @@ public class FeatureFlagView {
                                     .enforcementEnabled(getFlag(FeatureFlag.ENFORCEMENT))
                                     .deleteUnissuedClaimEnabled(getFlag(FeatureFlag.DELETE_UNISSUED_CLAIM))
                                     .caseManagementR2Enabled(getFlag(FeatureFlag.CASE_MANAGEMENT_R2))
+                                    .uploadTranslatedDocumentEnabled(getFlag(FeatureFlag.UPLOAD_TRANSLATED_DOCUMENT))
                                     .hearingAndNotificationTabsEnabled(
                                         chosenUsersOrRelease2(FeatureFlag.HEARING_AND_NOTIFICATION_TABS))
                                     .manageHearingR2Enabled(chosenUsersOrRelease2(FeatureFlag.MANAGE_HEARING_R2))
