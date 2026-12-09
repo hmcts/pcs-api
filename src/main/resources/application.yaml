@@ -364,6 +364,9 @@ shutter:
   service: ${SHUTTER_SERVICE:false}
 
 ccd:
+  # PCS publishes no CCD case event messages and ships no definition snapshots.
+  messaging:
+    enabled: false
   decentralised-runtime:
     noc:
       enabled: true
