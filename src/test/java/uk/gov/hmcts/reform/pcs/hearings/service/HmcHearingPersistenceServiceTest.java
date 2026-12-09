@@ -164,6 +164,46 @@ class HmcHearingPersistenceServiceTest {
     }
 
     @Test
+    void shouldTakeTheStatusFromHmcsReplyRatherThanTheMessage() {
+        HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
+            .thenReturn(Optional.empty());
+        HmcHearingResponse olderMessage = notification(CASE_REFERENCE);
+        olderMessage.getHearingUpdate().setHmcStatus("UPDATE_SUBMITTED");
+        GetHearingResponse reply = reply();
+        reply.getRequestDetails().setStatus("LISTED");
+
+        underTest.save(olderMessage, reply, IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        assertThat(existing.getHmcHearingStatus()).isEqualTo("LISTED");
+    }
+
+    @Test
+    void shouldSaveACancellationThatHasNoListingStatusOrDays() {
+        HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
+        PlannedHearingEntity latest = plannedHearing(existing, 1, "FIXED",
+                                                     LocalDateTime.of(2026, 12, 1, 10, 0), "231596");
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
+            .thenReturn(Optional.of(latest));
+        HearingListingResponse cancelledOnly = new HearingListingResponse();
+        cancelledOnly.setHearingCancellationReason("withdraw");
+        GetHearingResponse reply = reply();
+        reply.setHearingResponse(cancelledOnly);
+
+        underTest.save(notification(CASE_REFERENCE), reply, IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        ArgumentCaptor<PlannedHearingEntity> planned = ArgumentCaptor.forClass(PlannedHearingEntity.class);
+        verify(plannedHearingRepository).save(planned.capture());
+        assertThat(planned.getValue().getPcsPlannedHearingVersion()).isEqualTo(2);
+        assertThat(planned.getValue().getPlannedHearingCancellationReasonKey()).isEqualTo("withdraw");
+        assertThat(planned.getValue().getSchedule()).isEmpty();
+    }
+
+    @Test
     void shouldAddANewVersionWhenOnlyTheRoomChanges() {
         HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
         PlannedHearingEntity latest = plannedHearing(existing, 1, "FIXED",

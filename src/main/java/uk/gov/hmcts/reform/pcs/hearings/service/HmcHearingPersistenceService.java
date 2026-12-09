@@ -72,8 +72,7 @@ public class HmcHearingPersistenceService {
                                            UUID idempotencyKey) {
         long caseReference = Long.parseLong(notification.getCaseRef());
         String hmcHearingId = notification.getHearingID();
-        String hmcStatus = notification.getHearingUpdate() == null
-            ? null : notification.getHearingUpdate().getHmcStatus();
+        String hmcStatus = currentStatus(notification, hearing);
 
         SystemEventExecutionResult result = systemEventExecutor.execute(caseReference, idempotencyKey, context -> {
             apply(caseReference, hmcHearingId, hmcStatus, hearing);
@@ -82,6 +81,15 @@ public class HmcHearingPersistenceService {
         log.info("Saved HMC hearing {} on case {}: {} (event {})",
                  hmcHearingId, caseReference, result.outcome(), result.eventId());
         return result;
+    }
+
+    // Messages can arrive out of order, so the status in HMC's reply, which is always current, wins over the one
+    // in the message.
+    private static String currentStatus(HmcHearingResponse notification, GetHearingResponse hearing) {
+        if (hearing.getRequestDetails() != null && hearing.getRequestDetails().getStatus() != null) {
+            return hearing.getRequestDetails().getStatus();
+        }
+        return notification.getHearingUpdate() == null ? null : notification.getHearingUpdate().getHmcStatus();
     }
 
     private void apply(long caseReference, String hmcHearingId, String hmcStatus, GetHearingResponse hearing) {
@@ -103,10 +111,11 @@ public class HmcHearingPersistenceService {
         }
     }
 
-    // HMC always sends a hearingResponse, empty until List Assist has listed the hearing.
+    // HMC always sends a hearingResponse, empty until List Assist has listed or cancelled the hearing.
     private static boolean isListed(HearingListingResponse listing) {
         return listing != null
             && (listing.getListingStatus() != null
+                || listing.getHearingCancellationReason() != null
                 || listing.getHearingDaySchedule() != null && !listing.getHearingDaySchedule().isEmpty());
     }
 
