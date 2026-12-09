@@ -421,6 +421,7 @@ To override a flag in CftLib tests only, set the **system** property for that ta
 
   }
 ```
+Dummy PR will be created for testing HDPI-10359.
 
 ## License
 
