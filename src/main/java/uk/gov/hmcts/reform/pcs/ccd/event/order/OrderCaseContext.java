@@ -103,7 +103,7 @@ class OrderCaseContext {
         if (!bundleView.shownInMakeOrder()) {
             return null;
         }
-        return bundles.findFirstByCaseIdOrderByCaseRevisionDesc(pcsCase.getId())
+        return bundles.findFirstByCaseIdOrderByCaseRevisionDescCreatedAtDesc(pcsCase.getId())
             .map(bundle -> new OrderStart.CaseBundle(bundle.getDocumentId(), bundle.getFileName(),
                                                      bundle.getCreatedAt()))
             .orElse(null);
