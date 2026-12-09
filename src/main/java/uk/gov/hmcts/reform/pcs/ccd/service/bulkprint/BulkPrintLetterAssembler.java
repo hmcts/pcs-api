@@ -99,6 +99,23 @@ public class BulkPrintLetterAssembler {
      * An assembled letter and how many pages it has.
      */
     public record AssembledLetter(byte[] pdf, int pageCount) {
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof AssembledLetter(byte[] otherPdf, int otherPageCount)
+                && pageCount == otherPageCount
+                && Arrays.equals(pdf, otherPdf);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Integer.hashCode(pageCount) + Arrays.hashCode(pdf);
+        }
+
+        @Override
+        public String toString() {
+            return "AssembledLetter[pageCount=" + pageCount + ", " + (pdf == null ? 0 : pdf.length) + " bytes]";
+        }
     }
 
     /**
