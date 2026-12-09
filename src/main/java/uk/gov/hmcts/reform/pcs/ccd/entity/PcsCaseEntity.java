@@ -138,7 +138,7 @@ public class PcsCaseEntity {
     private List<CaseLinkEntity> caseLinks = new ArrayList<>();
 
     // Hearings requested through HMC are left out until the hearing screens can show them: they have no notice
-    // wording or decision, and their dates are in planned_hearing_schedule. HearingRepository finds them.
+    // wording or decision, and their dates are in planned_hearing_schedule.
     @SQLRestriction("hmc_hearing_id IS NULL")
     @OneToMany(mappedBy = "pcsCase", fetch = LAZY, cascade = ALL)
     @Builder.Default
