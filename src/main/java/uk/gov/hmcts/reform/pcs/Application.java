@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.camunda.WorkAllocationWorkflowApi;
 import uk.gov.hmcts.reform.pcs.hearings.service.api.HmcHearingApi;
 import uk.gov.hmcts.reform.pcs.idam.IdamUserInfoApi;
 import uk.gov.hmcts.reform.pcs.location.service.api.LocationReferenceApi;
+import uk.gov.hmcts.reform.pcs.reference.api.CommonDataApi;
 import uk.gov.hmcts.reform.pcs.reference.api.RdJudicialApi;
 import uk.gov.hmcts.reform.pcs.reference.api.RdProfessionalApi;
 import uk.gov.hmcts.reform.payments.client.PaymentsApi;
@@ -43,6 +44,7 @@ import uk.gov.hmcts.reform.sendletter.api.proxy.SendLetterApiProxy;
         IdamApi.class, // not used by pcs-api code; required so ccd-sdk's IdamClient can wire.
         RdJudicialApi.class,
         RdProfessionalApi.class,
+        CommonDataApi.class,
         FeesApi.class,
         CoreCaseDataApi.class,
         CaseAssignmentApi.class,
