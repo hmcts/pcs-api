@@ -742,7 +742,7 @@ public class PCSCase {
      * only to a user who can see it in the case, so the case view returns them. Not shown in any tab.
      */
     @CCD(access = DraftUploadAccess.class)
-    private List<ListValue<DraftUpload>> draftUploads;
+    private List<ListValue<UnlistedDocument>> draftUploads;
 
     @CCD(
         label = "Case file view",
@@ -1096,11 +1096,11 @@ public class PCSCase {
     private CaseDetailsTab caseDetailsTab;
 
     /**
-     * Every version of the case bundle, newest first. In no tab: it is here so CDAM serves each version to whoever
-     * can read it, and the case title links the newest.
+     * The case bundle's readable versions, newest first. In no tab, nor case file view: it is here so CDAM serves
+     * each version to whoever can read it, and the case title links the newest.
      */
     @CCD(label = "Case bundles", searchable = false, access = {BundleReadAccess.class})
-    private List<ListValue<Document>> caseBundles;
+    private List<ListValue<UnlistedDocument>> caseBundles;
 
     @CCD(
         label = NOTE_LABEL,
