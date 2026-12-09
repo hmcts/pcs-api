@@ -118,6 +118,8 @@ export const enforceWarrantApiData = {
     }
 
   },
-  enforceCaseApiEndPoint: () =>
+  enforceCaseDraftApiEndPoint: () =>
+  `/case-types/PCS/validate?pageId=enforceTheOrderenforcementApplication`,
+  enforceCaseSubmissionApiEndPoint: () =>
     `/cases/${process.env.CASE_NUMBER}/events`,
 }

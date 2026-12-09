@@ -2,7 +2,7 @@ type BreathingSpaceDate = { day: string; month: string; year: string };
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 
 import {
-  BAILIFF_MANAGEMENT_ENABLED,
+  LD_FLAGS,
   resolveLdFlagged,
   whenLdFlag,
 } from '@utils/actions/custom-actions/launchDarkly.action'
@@ -1566,12 +1566,12 @@ private async validateReferenceNumberLengthError() {
 
       const payLoad = payLoadInput as Record<string, any>;
       const featureFlag = await resolveLdFlagged(
-        whenLdFlag(BAILIFF_MANAGEMENT_ENABLED, {
+        whenLdFlag(LD_FLAGS.BAILIFF_MANAGEMENT, {
           on: true,
           off: false,
         })
       );
-    await test.step(`Validate party details only when feature flag  ${BAILIFF_MANAGEMENT_ENABLED} is ON - It is ${featureFlag} for current run`, async () => {
+    await test.step(`Validate party details only when feature flag  ${LD_FLAGS.BAILIFF_MANAGEMENT} is ON - It is ${featureFlag} for current run`, async () => {
 
       await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
       await performValidation('text', {

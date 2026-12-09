@@ -15,7 +15,7 @@ import {
 import {
   CaseManagementCommonUtils
 } from "@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action";
-import { BAILIFF_MANAGEMENT_ENABLED } from '@utils/actions/custom-actions/launchDarkly.action';
+import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 
 test.use({ storageState: undefined })
 
@@ -25,7 +25,7 @@ test.beforeEach(async ({ page, context }) => {
   await context.clearCookies();
   initializeExecutor(page);
   initializeCMExecutor(page);
-  await performAction('skipTestIfFlagOff', BAILIFF_MANAGEMENT_ENABLED)
+  await performAction('skipTestIfFlagOff', LD_FLAGS.BAILIFF_MANAGEMENT)
   allPartyDetails.length = 0;
   await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
   await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayloadCaseFileView() });
