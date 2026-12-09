@@ -2,6 +2,8 @@ package uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper;
 
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.SelectedDefendantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -19,13 +21,14 @@ public class SelectedDefendantsMapper {
 
     private final PartyRepository partyRepository;
 
-    public List<SelectedDefendantEntity> mapToEntities(
-        EnforcementOrderEntity enforcementOrderEntity) {
+    public List<SelectedDefendantEntity> mapToEntities(EnforcementOrderEntity enforcementOrderEntity,
+                                                       EnforcementOrder enforcementOrder) {
 
+        RawWarrantDetails rawWarrantDetails = enforcementOrder.getRawWarrantDetails();
         DynamicMultiSelectStringList selectedDefendants =
-            enforcementOrderEntity.getEnforcementOrder().getRawWarrantDetails().getSelectedDefendants();
+            rawWarrantDetails == null ? null : rawWarrantDetails.getSelectedDefendants();
 
-        if (selectedDefendants == null) {
+        if (selectedDefendants == null || selectedDefendants.getValue() == null) {
             return Collections.emptyList();
         }
 
