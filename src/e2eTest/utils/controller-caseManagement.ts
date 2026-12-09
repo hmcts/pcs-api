@@ -10,6 +10,7 @@ import { ActionCMRegistry } from './registry/registry-caseManagement/action-case
 import { ValidationRegistry } from './registry/registry-caseManagement/validation-caseManagement.registry';
 import { axe_Exclusions } from '@config/axe_exclusions.config';
 import { CYA_CAPTURE_ACTIONS, CYA_EXCLUDED_ACTIONS, CYA_FLOW_EXCLUDED_ACTIONS } from './validations/custom-validations/CYA/cya-actions-constants';
+import { resolveLdFlagged } from './actions/custom-actions/launchDarkly.action';
 
 let testExecutor: { page: Page };
 let previousUrl: string = '';
@@ -91,7 +92,9 @@ function captureDataForCYA(action: string, fieldName?: actionData | actionRecord
   }
 }
 
-export async function performAction(action: string, fieldName?: actionData | actionRecord, value?: actionData | actionRecord): Promise<void> {
+export async function performAction(action: string, flaggedFieldName?: actionData | actionRecord, flaggedValue?: actionData | actionRecord): Promise<void> {
+  const fieldName = await resolveLdFlagged(flaggedFieldName);
+  const value = await resolveLdFlagged(flaggedValue);
   const executor = getExecutor();
   const actionInstance = ActionCMRegistry.getAction(action);
   const isExcludedFlowAction = CYA_FLOW_EXCLUDED_ACTIONS.has(action) || action.includes('errorValidation');

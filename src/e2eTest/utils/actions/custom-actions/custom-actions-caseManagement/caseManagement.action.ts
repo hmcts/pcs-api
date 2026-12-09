@@ -1,5 +1,10 @@
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 
+import {
+  LD_FLAGS,
+  resolveLdFlagged,
+  whenLdFlag,
+} from '@utils/actions/custom-actions/launchDarkly.action'
 import test, { errors, expect, Page } from '@playwright/test';
 import { waitForSpinner } from '@utils/common/locator.utils';
 import { IAction, actionData, actionRecord } from '@utils/interfaces';
@@ -32,7 +37,9 @@ import {
   addHearing,
   confirmHearing,
   updatePartyDetails,
-  confirmCancelHearing, confirmJudicialNotes, addJudicialNotes, checkFullPartyDetails, enterBreathingSpace, enterBreathingSpacecheckYourAnswers
+  confirmCancelHearing, confirmJudicialNotes, addJudicialNotes, checkFullPartyDetails, enterBreathingSpace, enterBreathingSpacecheckYourAnswers,
+  decideEnforcement,
+  confirmEnforcementDecision
 } from '@data/page-data-figma/page-data-caseManagement-figma';
 import { caseInfo } from '../createCaseAPI.action';
 import { CaseManagementCommonUtils } from './caseManagementUtils.action';
@@ -49,7 +56,6 @@ import path from 'path';
 import { compareMaps } from '@utils/common/compareMaps.util';
 import {manageHearingApiData} from "@data/api-data";
 import {makeAnOrder} from "@data/page-data-figma/page-data-judicialOrders-figma";
-import { resolveLdFlagged, whenLdFlag, BAILIFF_MANAGEMENT_ENABLED } from '../launchDarkly.action';
 export let addressInfo: { buildingStreet: string; addressLine2: string; townCity: string; country: string; engOrWalPostcode: string; };
 
 export let allPartyDetails: string[] = [];
@@ -119,6 +125,8 @@ export class CaseManagementAction implements IAction {
       ['submitCheckYourAnswers', () => this.submitCheckYourAnswers()],
       ['clickPreviousAndValidateAnswersRetained', () => this.clickPreviousAndValidateAnswersRetained()],
       ['cancelCheckYourAnswersAndValidate', () => this.cancelCheckYourAnswersAndValidate(fieldName as any)],
+      ['decideEnforcementDecision', () => this.decideEnforcementDecision(fieldName as any)],
+      ['confirmEnforcementDecision', () => this.confirmEnforcementDecision(page, fieldName as any)],
     ]);
 
 
@@ -239,12 +247,12 @@ export class CaseManagementAction implements IAction {
     });
   }
 
-  private async cancelCheckYourAnswersAndValidate(data: { referenceNumber: string }) {
-    await performAction('clickButton', enterBreathingSpacecheckYourAnswers.cancelLink);
-    await performValidation('mainHeader', enterBreathingSpace.cancelReturnHeader);
-    await performValidation('elementNotToBeVisible', { elementType: 'text', text: data.referenceNumber });
-  }
-  private async validateReferenceNumberLengthError() {
+private async cancelCheckYourAnswersAndValidate(data: { referenceNumber: string }) {
+  await performAction('clickButton', enterBreathingSpacecheckYourAnswers.cancelLink);
+  await performValidation('mainHeader', enterBreathingSpace.cancelReturnHiddenHeader);
+  await performValidation('elementNotToBeVisible', { elementType: 'text', text: data.referenceNumber });
+}
+private async validateReferenceNumberLengthError() {
     await performAction('inputErrorValidation', {
       validationType: enterBreathingSpace.errorValidationType.one,
       inputArray: enterBreathingSpace.errorValidationField.errorTextField,
@@ -256,15 +264,15 @@ export class CaseManagementAction implements IAction {
   }
   private async validateFutureStartDateError() {
     await performAction('inputErrorValidation', {
-      validationType: enterBreathingSpace.errorValidationType.five,
-      inputArray: enterBreathingSpace.errorValidationField.errorDateField,
-      label1: enterBreathingSpace.dayTextLabel,
-      label2: enterBreathingSpace.monthTextLabel,
-      label3: enterBreathingSpace.yearTextLabel,
-      question: enterBreathingSpace.whenDidBreathingSpaceStartQuestion,
-      header: enterBreathingSpace.eventCouldNotBeCreatedHeader,
-      header1: enterBreathingSpace.eventCouldNotBeCreatedHeader,
-      button: enterBreathingSpace.continueButton,
+        validationType: enterBreathingSpace.errorValidationType.five,
+        inputArray: enterBreathingSpace.errorValidationField.errorDateField,
+        label1: enterBreathingSpace.dayTextLabel,
+        label2: enterBreathingSpace.monthTextLabel,
+        label3: enterBreathingSpace.yearTextLabel,
+        question: enterBreathingSpace.whenDidBreathingSpaceStartQuestion,
+        header: enterBreathingSpace.eventCouldNotBeCreatedErrorMessageHeader,
+        header1: enterBreathingSpace.eventCouldNotBeCreatedErrorMessageHeader,
+        button: enterBreathingSpace.continueButton,
     });
   }
   private async enterBreathingSpaceDetailsAndCancel(data: {
@@ -1508,23 +1516,74 @@ export class CaseManagementAction implements IAction {
       .innerText();
   }
 
+  private async decideEnforcementDecision(enfDecision: actionRecord) {
+    await this.validateCaseDetails(enfDecision.submitPayload);
+    await performAction('clickRadioButton', { question: enfDecision.acceptOrRejectQn, option: enfDecision.option });
+
+    if (enfDecision.option === 'Reject') {
+      const { rejectOption, rejectLabel } = this.checkValueExistence(enfDecision.rejectOption as string);
+      await performAction('clickRadioButton', { question: enfDecision.reasonForRejectQn, option: enfDecision.rejectOption });
+      if (rejectOption) {
+        await performAction('inputText', rejectLabel, enfDecision.rejectTextInput as string);
+      } else if (enfDecision.rejectOption === 'Other') {
+        await performAction('inputText', decideEnforcement.explainOtherHiddenTextLabel, enfDecision.rejectTextInput as string);
+      }
+    }
+    await performAction('reTryOnCallBackError', decideEnforcement.continueButton, enfDecision.nextPage as string);
+  }
+
+  private async confirmEnforcementDecision(page: Page, confirmEnf: actionRecord): Promise<void> {
+    const confirm = confirmEnf.confirmData as ReturnType<typeof confirmEnforcementDecision>;
+    const submitPayLoad = confirmEnf.submitPayload as Record<string, any>;
+    await this.validateCaseDetails(submitPayLoad);
+    const text = `Case number #${caseInfo.fid} ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode} ${submitPayLoad.claimantName} vs ${await this.getDefendantClaimDetails(submitPayLoad)}`
+    const loc = page.locator(`span:has-Text("${text}")`).filter({ visible: true }).first();
+
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+    });
+
+    await performValidation('mainHeader', confirm.mainHeader);
+    await performValidation('text', { elementType: 'inlineText', text: confirmEnf.decisionText });
+    const actual = await loc.innerText();
+
+    const normalized = (s: string) => (s ?? '').replace(/\s+/g, ' ').trim();
+    expect(normalized(actual ?? ''), `Expected text "${text}"`).toBe(normalized(text));
+    await performAction('clickButton', confirm.closeAndReturnToCaseDetailsButton);
+  }
+
+  private checkValueExistence(option: string): { rejectOption: boolean; rejectLabel?: string } {
+    const reasonMap: Record<string, string> = {
+      'Change in party circumstances': 'Provide details about the change in party circumstances',
+      'Order not enforceable': 'Provide details about why the order is not enforceable',
+      'Possession order set aside or suspended': 'Provide more details about the possession order being set aside or suspended',
+    };
+
+    return {
+      rejectOption: option in reasonMap,
+      rejectLabel: reasonMap[option],
+    };
+  }
+
   private async validateCaseDetails(payLoadInput: any) {
-    
+
       const payLoad = payLoadInput as Record<string, any>;
       const featureFlag = await resolveLdFlagged(
-        whenLdFlag(BAILIFF_MANAGEMENT_ENABLED, {
+        whenLdFlag(LD_FLAGS.BAILIFF_MANAGEMENT, {
           on: true,
           off: false,
         })
       );
-    await test.step(`Validate party details only when feature flag  ${BAILIFF_MANAGEMENT_ENABLED} is ON - It is ${featureFlag} for current run`, async () => {
+    await test.step(`Validate party details only when feature flag  ${LD_FLAGS.BAILIFF_MANAGEMENT} is ON - It is ${featureFlag} for current run`, async () => {
 
       await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
       await performValidation('text', {
         elementType: 'paragraph',
         text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
       });
-      
+
       if (featureFlag) {
         await performValidation('text', { elementType: 'paragraph', text: `${payLoad.claimantName} vs ${await this.getDefendantClaimDetails(payLoad)}` });
       }

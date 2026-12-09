@@ -34,6 +34,9 @@ export default {
   'addJudicialNoteaddJudicialNote': 'addJudicialNotes',
   'addJudicialNote/submit': 'checkYourAnswersJudicialNotes',
   'addJudicialNote/confirm': 'confirmJudicialNotes',
-  'enterBreathingSpacebreathingSpaceApplication': 'enterBreathingSpace'
+  'enterBreathingSpacebreathingSpaceApplication': 'enterBreathingSpace',
+  'decideEnforcementacceptOrReject' : 'decideEnforcement',
+  'decideEnforcement/submit/submit': 'checkYourAnswersDecideEnforcement',
+  'decideEnforcement/confirm': 'confirmEnforcementDecision'
   
 };
