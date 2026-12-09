@@ -38,7 +38,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -74,7 +73,6 @@ class EnforcementDraftReminderServiceTest {
     private static final Instant LAST_SAVED = Instant.parse("2026-11-17T10:00:00Z");
     private static final LocalDate DELETION_DATE = LocalDate.of(2026, 12, 17);
     private static final long CASE_REFERENCE = 1234567890123456L;
-    private static final Locale WELSH = Locale.forLanguageTag("cy");
 
     @Mock
     private EnforcementOrderRepository enforcementOrderRepository;
@@ -144,7 +142,7 @@ class EnforcementDraftReminderServiceTest {
         application.setLastModifiedAt(NOW);
         dueApplications(application);
         draftWithType(WRIT);
-        EnforcementDraftReminderPersonalisation personalisation = personalisationFor(application, Locale.UK);
+        EnforcementDraftReminderPersonalisation personalisation = personalisationFor(application);
         emailScheduled(application, ENFORCEMENT_DRAFT_REMINDER_WRIT, personalisation);
 
         // When
@@ -162,7 +160,7 @@ class EnforcementDraftReminderServiceTest {
         // Given
         EnforcementOrderEntity application = application(PENDING_CASE_ISSUED, enforcementOrder(WARRANT));
         dueApplications(application);
-        EnforcementDraftReminderPersonalisation personalisation = personalisationFor(application, Locale.UK);
+        EnforcementDraftReminderPersonalisation personalisation = personalisationFor(application);
         emailScheduled(application, ENFORCEMENT_DRAFT_REMINDER_WARRANT, personalisation);
 
         // When
@@ -183,7 +181,7 @@ class EnforcementDraftReminderServiceTest {
         application.getPcsCase().setCaseFlags(List.of(welshFlag));
         when(caseFlagService.isWelshCommunicationsPreference(welshFlag)).thenReturn(true);
         dueApplications(application);
-        EnforcementDraftReminderPersonalisation personalisation = personalisationFor(application, WELSH);
+        EnforcementDraftReminderPersonalisation personalisation = personalisationFor(application);
         emailScheduled(application, ENFORCEMENT_DRAFT_REMINDER_WARRANT_WELSH, personalisation);
 
         // When
@@ -204,7 +202,7 @@ class EnforcementDraftReminderServiceTest {
         when(partyService.getPrimaryClaimantPartyEntity(application.getPcsCase())).thenReturn(claimant);
         when(caseFlagService.isWelshCommunicationsPreference(welshFlag)).thenReturn(true);
         dueApplications(application);
-        EnforcementDraftReminderPersonalisation personalisation = personalisationFor(application, WELSH);
+        EnforcementDraftReminderPersonalisation personalisation = personalisationFor(application);
         emailScheduled(application, ENFORCEMENT_DRAFT_REMINDER_WRIT_WELSH, personalisation);
 
         // When
@@ -253,7 +251,7 @@ class EnforcementDraftReminderServiceTest {
         // Given
         EnforcementOrderEntity application = application(PENDING_CASE_ISSUED, enforcementOrder(WARRANT));
         dueApplications(application);
-        when(personalisationFactory.enforcementDraftReminder(any(), any(), any()))
+        when(personalisationFactory.enforcementDraftReminder(any(), any()))
             .thenReturn(EnforcementDraftReminderPersonalisation.builder().build());
         when(notificationService.sendEnforcementDraftReminderEmailNotification(any(), any(), any()))
             .thenReturn(null);
@@ -272,7 +270,7 @@ class EnforcementDraftReminderServiceTest {
         EnforcementOrderEntity failing = application(PENDING_CASE_ISSUED, enforcementOrder(WARRANT));
         EnforcementOrderEntity succeeding = application(PENDING_CASE_ISSUED, enforcementOrder(WRIT));
         dueApplications(failing, succeeding);
-        when(personalisationFactory.enforcementDraftReminder(any(), any(), any()))
+        when(personalisationFactory.enforcementDraftReminder(any(), any()))
             .thenReturn(EnforcementDraftReminderPersonalisation.builder().build());
         when(notificationService.sendEnforcementDraftReminderEmailNotification(eq(failing), any(), any()))
             .thenThrow(new IllegalArgumentException("Missing release 1.4 template"));
@@ -391,10 +389,9 @@ class EnforcementDraftReminderServiceTest {
         when(draftCaseDataService.parseCaseDataJson("{draft json}")).thenReturn(draftCase);
     }
 
-    private EnforcementDraftReminderPersonalisation personalisationFor(EnforcementOrderEntity application,
-                                                                       Locale locale) {
+    private EnforcementDraftReminderPersonalisation personalisationFor(EnforcementOrderEntity application) {
         EnforcementDraftReminderPersonalisation personalisation = mock(EnforcementDraftReminderPersonalisation.class);
-        when(personalisationFactory.enforcementDraftReminder(application, DELETION_DATE, locale))
+        when(personalisationFactory.enforcementDraftReminder(application, DELETION_DATE))
             .thenReturn(personalisation);
         return personalisation;
     }

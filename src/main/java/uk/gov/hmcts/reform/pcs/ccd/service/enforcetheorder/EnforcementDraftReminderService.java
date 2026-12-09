@@ -30,7 +30,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -56,8 +55,6 @@ import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 @Slf4j
 @Service
 public class EnforcementDraftReminderService {
-
-    private static final String WELSH_LANGUAGE_TAG = "cy";
 
     private final EnforcementOrderRepository enforcementOrderRepository;
     private final DraftCaseDataRepository draftCaseDataRepository;
@@ -148,12 +145,11 @@ public class EnforcementDraftReminderService {
         EmailTemplate template = selectTemplate(enforcementType.get(), welsh);
         LocalDate deletionDate = LocalDate.ofInstant(
             lastSaved.get().plus(Duration.ofDays(discardAfterDays)), UK_ZONE_ID);
-        Locale locale = welsh ? Locale.forLanguageTag(WELSH_LANGUAGE_TAG) : Locale.UK;
 
         if (notificationService.sendEnforcementDraftReminderEmailNotification(
             enfApplication,
             template,
-            personalisationFactory.enforcementDraftReminder(enfApplication, deletionDate, locale)
+            personalisationFactory.enforcementDraftReminder(enfApplication, deletionDate)
         ) == null) {
             return false;
         }

@@ -50,6 +50,10 @@ import java.util.ArrayList;
 @RequiredArgsConstructor
 public class NotificationPersonalisationFactory {
 
+    private static final DateTimeFormatter ENGLISH_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK);
+    private static final DateTimeFormatter WELSH_DATE =
+        DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("cy"));
+
     private final PartyService partyService;
     private final AddressFormatter addressFormatter;
     private final AddressMapper addressMapper;
@@ -111,12 +115,11 @@ public class NotificationPersonalisationFactory {
     /**
      * Personalisation for the draft enforcement application reminder, addressed to whoever last saved the draft.
      *
-     * @param deletionDate the date the draft will be deleted
-     * @param locale the language of the email, used for the month in the deletion date
+     * @param deletionDate the date the draft will be deleted, sent in English ({@code deletionDate}) and Welsh
+     *                     ({@code deletionDateCy})
      */
     public EnforcementDraftReminderPersonalisation enforcementDraftReminder(EnforcementOrderEntity enfApplication,
-                                                                            LocalDate deletionDate,
-                                                                            Locale locale) {
+                                                                            LocalDate deletionDate) {
         PcsCaseEntity pcsCase = enfApplication.getPcsCase();
         String caseReference = pcsCase.getCaseReference().toString();
 
@@ -125,7 +128,8 @@ public class NotificationPersonalisationFactory {
             .lastName(enfApplication.getLastSavedByLastName())
             .caseNumber(formatCaseReference(caseReference))
             .caseName(getFormattedCaseName(pcsCase))
-            .deletionDate(DateTimeFormatter.ofPattern("d MMMM yyyy", locale).format(deletionDate))
+            .deletionDate(ENGLISH_DATE.format(deletionDate))
+            .deletionDateCy(WELSH_DATE.format(deletionDate))
             .nextStepUrl(manageCaseDetailsUrl(caseReference))
             .build();
     }

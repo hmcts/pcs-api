@@ -40,7 +40,6 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -176,7 +175,7 @@ class NotificationPersonalisationFactoryTest {
                 .build();
 
             Map<String, Object> map = factory
-                .enforcementDraftReminder(enfApplication, LocalDate.of(2026, 12, 17), Locale.UK)
+                .enforcementDraftReminder(enfApplication, LocalDate.of(2026, 12, 17))
                 .toMap();
 
             assertThat(map)
@@ -185,19 +184,21 @@ class NotificationPersonalisationFactoryTest {
                 .containsEntry("caseNumber", "1234-5678-90")
                 .containsEntry("caseName", "Jane Smith vs John Doe")
                 .containsEntry("deletionDate", "17 December 2026")
+                .containsEntry("deletionDateCy", "17 Rhagfyr 2026")
                 .containsEntry("nextStepUrl", "manageCaseUrl/cases/case-details/PCS/PCS/1234567890");
         }
 
         @Test
-        void shouldWriteTheDeletionDateInWelshForWelshEmails() {
+        void shouldSendTheDeletionDateInEnglishAndWelshAndBlankNamesWhenUnknown() {
             EnforcementOrderEntity enfApplication = EnforcementOrderEntity.builder().pcsCase(pcsCaseEntity).build();
 
             Map<String, Object> map = factory
-                .enforcementDraftReminder(enfApplication, LocalDate.of(2026, 12, 17), Locale.forLanguageTag("cy"))
+                .enforcementDraftReminder(enfApplication, LocalDate.of(2026, 1, 5))
                 .toMap();
 
             assertThat(map)
-                .containsEntry("deletionDate", "17 Rhagfyr 2026")
+                .containsEntry("deletionDate", "5 January 2026")
+                .containsEntry("deletionDateCy", "5 Ionawr 2026")
                 .containsEntry("firstName", "")
                 .containsEntry("lastName", "");
         }
