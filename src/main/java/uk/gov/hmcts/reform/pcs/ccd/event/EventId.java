@@ -39,10 +39,15 @@ public enum EventId {
     legalRepresentativeContactDetails,
     deleteDraftResponse,
     addJudicialNote,
-    // Must match the system event id CCD data-store sends for CFV moves
+    submitDraftOrder,
     DocumentUpdated,
     resumeEnforcementOrder,
     deleteDraftApplication,
     // Welsh fee confirmation proof of concept: not for merge.
     welshPocFeeConfirmation
+    citizenCreatePossessionClaim,
+    citizenMakePossessionClaim,
+    enforcementPayment,
+    MarkForDisposal,
+    ConfirmDisposal
 }

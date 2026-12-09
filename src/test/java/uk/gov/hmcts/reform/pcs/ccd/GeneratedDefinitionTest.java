@@ -84,7 +84,7 @@ class GeneratedDefinitionTest {
             .distinct()
             .toList()));
 
-        assertThat(roleByTab).hasSize(19);
+        assertThat(roleByTab).hasSize(20);
         roleByTab.forEach((tabId, roles) -> {
             if (tabId.startsWith("support")) {
                 assertThat(roles).as(tabId).hasSize(1);
@@ -115,6 +115,12 @@ class GeneratedDefinitionTest {
             }
         }
         assertThat(duplicates).isEmpty();
+    }
+
+    @Test
+    void onlyJudiciaryAndHearingCentreStaffCanReadCaseBundles() {
+        assertThat(readers.get("caseBundles")).containsExactlyInAnyOrderElementsOf(
+            union(JUDICIAL_PROFILES, Set.of("hearing-centre-admin", "hearing-centre-team-leader")));
     }
 
     @Test
@@ -153,6 +159,7 @@ class GeneratedDefinitionTest {
             // Welsh case title and Continue button proofs of concept: not for merge.
             "hidden/welshPocCaseTitleAddress",
             "nextSteps/welshPocContinueLabel", "nextSteps/welshPocShowContinueLabel"
+            "hidden/formattedDefendantNames", "hidden/formattedPropertyAddress"
         );
     }
 
@@ -166,6 +173,21 @@ class GeneratedDefinitionTest {
         assertThat(readers.get("caseReviewDatesMarkdownLabel")).containsExactlyInAnyOrderElementsOf(INTERNAL_PROFILES);
         assertThat(readers.get("orderListMarkdownLabel")).containsExactlyInAnyOrderElementsOf(INTERNAL_PROFILES);
         assertThat(readers.get("orderListMarkdown")).containsExactlyInAnyOrderElementsOf(INTERNAL_PROFILES);
+    }
+
+    @Test
+    void caseHearingsTabUsesItsTabsFlagAndIsVisibleToStaffOnly() {
+        Set<String> staffProfiles = Set.of("hearing-centre-admin", "hearing-centre-team-leader",
+            "ctsc", "ctsc-team-leader", "wlu-admin", "wlu-team-leader");
+        List<JsonNode> caseHearingsTab = tabs.get("caseHearings");
+
+        assertThat(caseHearingsTab).extracting(row -> row.path("CaseFieldID").asText())
+            .containsExactlyInAnyOrder("hearingListMarkdownLabel", "hearingListMarkdown");
+        assertThat(caseHearingsTab).filteredOn(row -> row.path("TabFieldDisplayOrder").asInt() == 1)
+            .singleElement().satisfies(row -> assertThat(row.path("TabShowCondition").asText())
+                .contains("featureFlags.hearingAndNotificationTabsEnabled=\"YES\""));
+        assertThat(readers.get("hearingListMarkdownLabel")).containsExactlyInAnyOrderElementsOf(staffProfiles);
+        assertThat(readers.get("hearingListMarkdown")).containsExactlyInAnyOrderElementsOf(staffProfiles);
     }
 
     @Test

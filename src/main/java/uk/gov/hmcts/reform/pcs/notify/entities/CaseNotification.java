@@ -14,7 +14,6 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
-import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -35,8 +34,6 @@ import java.util.UUID;
 @Table(name = "case_notification")
 @Getter
 @Setter
-@ToString
-@EqualsAndHashCode(of = "id")
 public class CaseNotification {
 
     @Id
@@ -71,13 +68,21 @@ public class CaseNotification {
     @Column(name = "recipient", nullable = false)
     private String recipient;
 
+    @ToString.Exclude
+    @Column(name = "subject")
+    private String subject;
+
+    @ToString.Exclude
+    @Column(name = "body")
+    private String body;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "party_id")
     private PartyEntity partyId;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "claim_id")
-    private ClaimEntity claimId;
+    private ClaimEntity claim;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "claim_type", nullable = false)

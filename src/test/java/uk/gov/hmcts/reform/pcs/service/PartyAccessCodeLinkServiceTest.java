@@ -7,6 +7,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.SystemEventAction;
+import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
 import uk.gov.hmcts.reform.ccd.client.model.CaseAssignmentUserRolesResponse;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
@@ -26,6 +28,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
@@ -48,6 +52,9 @@ class PartyAccessCodeLinkServiceTest {
     @Mock
     private CaseRoleAssignmentService caseRoleAssignmentService;
 
+    @Mock
+    private SystemEventExecutor systemEventExecutor;
+
     private static final long CASE_REFERENCE = 123456L;
     private static final String ACCESS_CODE = "ABCD1234";
     private static final String USER_ID = "123e4567-e89b-12d3-a456-426614174000";
@@ -57,6 +64,10 @@ class PartyAccessCodeLinkServiceTest {
     @BeforeEach
     void setUp() {
         testUser = createUser();
+        when(systemEventExecutor.execute(anyLong(), any(), any())).thenAnswer(invocation -> {
+            invocation.getArgument(2, SystemEventAction.class).execute(null);
+            return null;
+        });
     }
 
     private UserInfo createUser() {
@@ -95,7 +106,9 @@ class PartyAccessCodeLinkServiceTest {
         PcsCaseEntity caseEntity = createCaseWithDefendants(caseId, List.of(defendantEntity));
 
         PartyAccessCodeEntity pac = PartyAccessCodeEntity.builder()
-            .partyId(partyId)
+            .party(PartyEntity.builder()
+                    .id(partyId)
+                    .build())
             .code(ACCESS_CODE)
             .build();
 
@@ -147,7 +160,9 @@ class PartyAccessCodeLinkServiceTest {
         PcsCaseEntity caseEntity = createCaseWithDefendants(caseId, List.of(activeDefendant, removedDefendant));
 
         PartyAccessCodeEntity pac = PartyAccessCodeEntity.builder()
-            .partyId(removedPartyId)
+            .party(PartyEntity.builder()
+                    .id(removedPartyId)
+                    .build())
             .code(ACCESS_CODE)
             .build();
 
@@ -173,7 +188,9 @@ class PartyAccessCodeLinkServiceTest {
         PcsCaseEntity caseEntity = createCaseWithDefendants(caseId, List.of(defendantEntity));
 
         PartyAccessCodeEntity pac = PartyAccessCodeEntity.builder()
-            .partyId(partyId)
+            .party(PartyEntity.builder()
+                    .id(partyId)
+                    .build())
             .code(ACCESS_CODE)
             .build();
 
@@ -207,7 +224,9 @@ class PartyAccessCodeLinkServiceTest {
         PcsCaseEntity caseEntity = createCaseWithDefendants(caseId, allDefendants);
 
         PartyAccessCodeEntity pac = PartyAccessCodeEntity.builder()
-            .partyId(partyId2) // Access code for defendant 2
+            .party(PartyEntity.builder()
+                    .id(partyId2)
+                    .build()) // Access code for defendant 2
             .code(ACCESS_CODE)
             .build();
 
@@ -244,7 +263,9 @@ class PartyAccessCodeLinkServiceTest {
         PcsCaseEntity caseEntity = createCaseWithDefendants(caseId, allDefendants);
 
         PartyAccessCodeEntity pac = PartyAccessCodeEntity.builder()
-            .partyId(partyId2)
+            .party(PartyEntity.builder()
+                    .id(partyId2)
+                    .build())
             .code(ACCESS_CODE)
             .build();
 

@@ -1,14 +1,19 @@
 package uk.gov.hmcts.reform.pcs.hearings.model;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+@Builder
+@JsonInclude(JsonInclude.Include.NON_EMPTY)
 @Data
 @NoArgsConstructor
+@AllArgsConstructor 
 public class IndividualDetails {
-
-    private String title;
 
     private String firstName;
 
@@ -26,10 +31,7 @@ public class IndividualDetails {
 
     private List<String> hearingChannelEmail;
 
-
     private List<String> hearingChannelPhone;
-
-    private List<RelatedParty> relatedParties;
 
     private String custodyStatus;
 
