@@ -70,5 +70,4 @@ export const makeAnOrder = {
   returnOrIssueOrderText: `then either return it to the judge with a query or issue it. The task will close when the order is returned or issued.`,
   reviewOrderHeader: `Review the order`,
   orderToIssueHeader: `Order to issue`
-
 };

@@ -171,14 +171,16 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
         await performValidation('mainHeader', makeAnOrder.mainHeader);
       });
 
-      await test.step(`When the user provides input in make an order `, async () => {
+      await test.step(`When the user provides the recital details in make an order`, async () => {
         await performAction('makeAnOrderRecitalSection', {
           submitPayload: submitPayload,
           recitalCheckBox: makeAnOrder.recitalCheckBox,
           textLabel: makeAnOrder.recitalParagraphHiddenTextLabel,
           recitalInput: recitalTextInput,
         });
+      });
 
+      await test.step(`And the user provides a decision for each application`, async () => {
         for (const [index] of defendantUserDetails.entries()) {
           await performAction('makeAnOrderApplicationsSection', {
             question: `${makeAnOrder.appDecisionHiddenQuestion} GA${index + 1}?`,
@@ -187,8 +189,10 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
             appType: `GA${index + 1}: Adjourn the hearing`,
             index: index
           });
-        };
+        }
+      });
 
+      await test.step(`And the user makes an order on the claim`, async () => {
         await performAction('makeAnOrderClaimSection', {
           question: makeAnOrder.makeAnOrderOnTheClaimQuestion,
           option: makeAnOrder.claimOrderRadioOption,
@@ -196,20 +200,28 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
           adjournQuestion: makeAnOrder.whatIsAdjourned,
           adjournOption: makeAnOrder.adjournedOption
         });
+      });
 
+      await test.step(`And the user provides the costs details`, async () => {
         await performAction('makeAnOrderCostsSection', {
           question: makeAnOrder.neitherPartyQuestion,
           option: makeAnOrder.neitherPartyCostsRadioOption[Math.floor(Math.random() * makeAnOrder.neitherPartyCostsRadioOption.length)],
         });
+      });
 
+      await test.step(`And the user provides the notice details`, async () => {
         await performAction('makeAnOrderNoticeSection', {
           question: makeAnOrder.noticeQuestion,
           option: makeAnOrder.noticeRadioOptions[Math.floor(Math.random() * makeAnOrder.noticeRadioOptions.length)],
         });
+      });
 
+      await test.step(`Then the user validates the order preview`, async () => {
         await performAction('validateOrderPreview', { judicialUser: user.judicialJudgeUser });
-        await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload })
+      });
 
+      await test.step(`And the user confirms and makes the judicial order`, async () => {
+        await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
       });
     });
 
@@ -229,14 +241,16 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
         await performValidation('mainHeader', makeAnOrder.mainHeader);
       });
 
-      await test.step(`When the user provides input in make an order `, async () => {
+      await test.step(`When the user provides the recital details in make an order`, async () => {
         await performAction('makeAnOrderRecitalSection', {
           submitPayload: submitPayload,
           recitalCheckBox: makeAnOrder.recitalCheckBox,
           textLabel: makeAnOrder.recitalParagraphHiddenTextLabel,
           recitalInput: recitalTextInput,
         });
+      });
 
+      await test.step(`And the user provides a decision for each application`, async () => {
         for (const [index] of defendantUserDetails.entries()) {
           await performAction('makeAnOrderApplicationsSection', {
             question: `${makeAnOrder.appDecisionHiddenQuestion} GA${index + 1}?`,
@@ -244,8 +258,10 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
             appType: `GA${index + 1}: Adjourn the hearing`,
             index: index
           });
-        };
+        }
+      });
 
+      await test.step(`And the user makes an order on the claim`, async () => {
         await performAction('makeAnOrderClaimSection', {
           question: makeAnOrder.makeAnOrderOnTheClaimQuestion,
           option: makeAnOrder.claimOrderRadioOption,
@@ -253,20 +269,28 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
           adjournQuestion: makeAnOrder.whatIsAdjourned,
           adjournOption: makeAnOrder.adjournedOption
         });
+      });
 
+      await test.step(`And the user provides the costs details`, async () => {
         await performAction('makeAnOrderCostsSection', {
           question: makeAnOrder.neitherPartyQuestion,
           option: makeAnOrder.neitherPartyCostsRadioOption[Math.floor(Math.random() * makeAnOrder.neitherPartyCostsRadioOption.length)],
         });
+      });
 
+      await test.step(`And the user provides the notice details`, async () => {
         await performAction('makeAnOrderNoticeSection', {
           question: makeAnOrder.noticeQuestion,
           option: makeAnOrder.noticeRadioOptions[Math.floor(Math.random() * makeAnOrder.noticeRadioOptions.length)],
         });
+      });
 
+      await test.step(`Then the user validates the order preview`, async () => {
         await performAction('validateOrderPreview', { judicialUser: user.judicialJudgeUser });
-        await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload })
+      });
 
+      await test.step(`And the user confirms and makes the judicial order`, async () => {
+        await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
       });
     });
 
@@ -286,14 +310,16 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
         await performValidation('mainHeader', makeAnOrder.mainHeader);
       });
 
-      await test.step(`When the user provides input in make an order `, async () => {
+      await test.step(`When the user provides the recital details in make an order`, async () => {
         await performAction('makeAnOrderRecitalSection', {
           submitPayload: submitPayload,
           recitalCheckBox: makeAnOrder.recitalCheckBox,
           textLabel: makeAnOrder.recitalParagraphHiddenTextLabel,
           recitalInput: recitalTextInput,
         });
+      });
 
+      await test.step(`And the user provides a decision for each application`, async () => {
         for (const [index] of defendantUserDetails.entries()) {
           await performAction('makeAnOrderApplicationsSection', {
             question: `${makeAnOrder.appDecisionHiddenQuestion} GA${index + 1}?`,
@@ -301,8 +327,10 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
             appType: `GA${index + 1}: Adjourn the hearing`,
             index: index
           });
-        };
+        }
+      });
 
+      await test.step(`And the user makes an order on the claim`, async () => {
         await performAction('makeAnOrderClaimSection', {
           question: makeAnOrder.makeAnOrderOnTheClaimQuestion,
           option: makeAnOrder.claimOrderRadioOption,
@@ -310,20 +338,31 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
           adjournQuestion: makeAnOrder.whatIsAdjourned,
           adjournOption: makeAnOrder.adjournedOption
         });
+      });
 
+      await test.step(`And the user provides the costs details`, async () => {
         await performAction('makeAnOrderCostsSection', {
           question: makeAnOrder.neitherPartyQuestion,
           option: makeAnOrder.neitherPartyCostsRadioOption[Math.floor(Math.random() * makeAnOrder.neitherPartyCostsRadioOption.length)],
         });
+      });
 
+      await test.step(`And the user provides the notice details`, async () => {
         await performAction('makeAnOrderNoticeSection', {
           question: makeAnOrder.noticeQuestion,
           option: makeAnOrder.noticeRadioOptions[Math.floor(Math.random() * makeAnOrder.noticeRadioOptions.length)],
         });
+      });
 
+      await test.step(`Then the user validates the order preview`, async () => {
         await performAction('validateOrderPreview', { judicialUser: user.judicialJudgeUser });
-        await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
+      });
 
+      await test.step(`And the user confirms and makes the judicial order`, async () => {
+        await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
+      });
+
+      await test.step(`Given the hearing centre admin logs in to the Manage Cases application`, async () => {
         await clearBrowserSession(page, context);
         await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
         const pages = page.context().pages();
@@ -332,12 +371,29 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
         await dismissCookieBanner(page, 'additional');
         await performAction('login', user.hearingCenterAdmin);
         await dismissCookieBanner(page, 'analytics');
+      });
+
+      await test.step(`And the user navigates to the case summary page`, async () => {
         await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
         await performValidation('mainHeader', home.caseSummary);
+      });
+
+      await test.step(`When the user assigns the "Confirm order review" task to themselves`, async () => {
         await performAction('clickTab', home.tasks);
         await performAction('assignTaskToMe', 'Confirm order review');
-        await performAction('reviewOrderAndValidate', 'Confirm order review');
+      });
 
+      await test.step(`Then the user reviews the order and validates the details`, async () => {
+        await performAction('reviewOrderAndValidate', 'Confirm order review');
+      });
+
+      await test.step(`And the user records and issues the order`, async () => {
+        await performAction('recordAndIssueOrder', {});
+        await performAction('checkYourAnswersAndIssueOrder');
+      });
+
+      await test.step(`Then the user sees the order issued confirmation and returns to the case summary`, async () => {
+        await performAction('confirmOrderIssued', { submitPayload: submitPayload });
       });
     });
 

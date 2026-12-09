@@ -3,10 +3,10 @@ import { IAction, actionData, actionRecord } from '@utils/interfaces';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { LONG_TIMEOUT, VERY_LONG_TIMEOUT } from 'playwright.config';
 import { caseSummary, home } from '@data/page-data';
-import { escapeRe, generateRandomString, getCurrentDate, normText } from "@utils/common/string.utils";
+import { escapeRe, generateRandomString, getCurrentDate, getWorkingDate, normText } from "@utils/common/string.utils";
 import { performActions } from "@utils/controller";
 import { caseInfo, defendantUserDetails } from '../createCaseAPI.action';
-import { makeAnOrder } from "@data/page-data-figma/page-data-judicialOrders-figma";
+import { confirmOrderReview, makeAnOrder } from "@data/page-data-figma/page-data-judicialOrders-figma";
 import { CaseManagementCommonUtils } from '../custom-actions-caseManagement/caseManagementUtils.action';
 import { adjournmentItem, compareOrderLines, formatOrderDate, listedForHearingItem } from './hearingAndOrdersUtils.action';
 import { AdjournmentDetails, ApplicationSelection, CommonOrderSelections, ExpectedLine, ListedForHearingDetails, ORDINALS, POSSESSION_LIST_OPTION, TimeEstimate } from './hearingsAndOrder.constants';
@@ -19,6 +19,12 @@ let applicationSelections: ApplicationSelection[] = [];
 let commonOrderSelections: CommonOrderSelections = {};
 // Snapshot of the order text the judge sent, used to check the caseworker's review page
 let sentOrder: { paragraphs: string[]; orders: string[] } | undefined;
+// The tab the caseworker's order review opened in, carried from reviewOrderAndValidate to recordAndIssueOrder
+let orderReviewPage: Page | undefined;
+// The judge's selections behind the sent order, kept for the caseworker's "About this order" summary
+let sentSelections: { applications: ApplicationSelection[]; common: CommonOrderSelections } | undefined;
+// The caseworker's answers on Record and issue, checked again on Check your answers
+let issueAnswers: Record<string, string> | undefined;
 
 
 export class HearingsAndOrdersAction implements IAction {
@@ -40,6 +46,9 @@ export class HearingsAndOrdersAction implements IAction {
       ['inputErrorValidation', () => this.inputErrorValidation(page, fieldName as actionRecord)],
       ['assignTaskToMe', () => this.assignTaskToMe(page, fieldName as string)],
       ['reviewOrderAndValidate', () => this.reviewOrderAndValidate(page, fieldName as string)],
+      ['recordAndIssueOrder', () => this.recordAndIssueOrder(page, (fieldName ?? {}) as actionRecord)],
+      ['checkYourAnswersAndIssueOrder', () => this.checkYourAnswersAndIssueOrder(page)],
+      ['confirmOrderIssued', () => this.confirmOrderIssued(page, fieldName as actionRecord)],
     ]);
 
 
@@ -412,7 +421,7 @@ export class HearingsAndOrdersAction implements IAction {
 
   private async verifyPreviewSectionNumberedList(page: Page): Promise<void> {
     const orderedList = page
-      .getByRole('textbox', { name: 'Order' })
+      .getByRole('textbox', { name: 'Order', exact: true })
       .locator('ol');
 
     const listItems = orderedList.locator('li');
@@ -527,20 +536,30 @@ export class HearingsAndOrdersAction implements IAction {
     }
 
     commonOrderSelections.noticeType = noticeData.option as string;
-    commonOrderSelections.noticeDays = getCurrentDate(noticeDays);
+    commonOrderSelections.noticeDays = await getWorkingDate(noticeDays);
   }
 
   private async validateOrderPreview(page: Page, userData: actionRecord) {
-    const editor = page.getByRole('textbox', { name: 'Order' });
+    const editor = page.getByRole('textbox', { name: 'Order', exact: true });
 
     const expectedParagraphs = this.buildExpectedPreviewParagraphs(userData.judicialUser as actionRecord);
     const expectedOrders = await this.buildExpectedPreviewOrders(page);
     let errors: string[] = [];
-    // Selections are module-level: clear them so the next test in this worker starts clean
+    let captured: { paragraphs: string[]; orders: string[] } | undefined;
+    // Selections are module-level: keep a copy for the caseworker's Check your answers, then
+    // clear them so the next test in this worker starts clean
+    sentSelections = { applications: [...applicationSelections], common: { ...commonOrderSelections } };
+    issueAnswers = undefined;
     applicationSelections = [];
     commonOrderSelections = {};
+    sentOrder = undefined;
+    orderReviewPage = undefined;
 
-    await expect(async () => {
+    const outcome = await expect(async () => {
+      // Reset each attempt so a failure before the comparison (e.g. editor not visible)
+      // can't leave a stale empty error list that reads as a pass
+      errors = [];
+      captured = undefined;
       await expect(editor).toBeVisible();
       const actualParagraphs = await editor.locator(':scope > p').allInnerTexts();
       const actualOrders = await editor.locator(':scope > ol > li').allInnerTexts();
@@ -549,12 +568,17 @@ export class HearingsAndOrdersAction implements IAction {
         ...compareOrderLines('Paragraph', expectedParagraphs, actualParagraphs.filter(t => normText(t))),
         ...compareOrderLines('Order', expectedOrders, actualOrders),
       ];
-      expect(errors).toEqual([]);
-      sentOrder = {
+      captured = {
         paragraphs: actualParagraphs.map(normText).filter(Boolean),
         orders: actualOrders.map(normText),
       };
-    }).toPass({ timeout: LONG_TIMEOUT }).catch(() => { /* reported below */ });
+      expect(errors).toEqual([]);
+    }).toPass({ timeout: LONG_TIMEOUT }).then(() => null, (e: unknown) => e);
+
+    if (outcome && errors.length === 0) {
+      // toPass failed for a reason other than a text mismatch: surface it instead of passing silently
+      throw new Error(`Order preview could not be read: ${(outcome as Error).message ?? outcome}`);
+    }
 
     if (errors.length > 0) {
       console.log(`\n❌ Order preview differences found: ${errors.length}`);
@@ -566,6 +590,7 @@ export class HearingsAndOrdersAction implements IAction {
       throw new Error(`Order preview validation failed for ${errors.length} ${errors.length === 1 ? 'item' : 'items'}`);
     }
     console.log('\n✅ Order preview VALIDATION PASSED!\n');
+    sentOrder = captured;
 
     await performAction('clickButton', makeAnOrder.sendOrder)
 
@@ -646,7 +671,7 @@ export class HearingsAndOrdersAction implements IAction {
   private buildExpectedPreviewParagraphs(user: actionRecord): ExpectedLine[] {
     const s = commonOrderSelections;
     const lines: ExpectedLine[] = [
-      { text: `This order is made by ${user.org} Judge ${user.name} on ${getCurrentDate()} at the ${user.court} ${user.location}.` },
+      { text: `This order is made by ${user.org} Judge ${user.name} on ${getCurrentDate()} at the ${user.court}.` },
       { text: 'UPON the Court considering the papers without a hearing' },
     ];
 
@@ -877,7 +902,8 @@ export class HearingsAndOrdersAction implements IAction {
     const toExact = (lines: string[]): ExpectedLine[] => lines.map(text => ({ text }));
     let errors: string[] = [];
 
-    await expect(async () => {
+    const outcome = await expect(async () => {
+      errors = [];
       await expect(editor).toBeVisible();
       const actualParagraphs = await editor.locator(':scope > p').allInnerTexts();
       const actualOrders = await editor.locator(':scope > ol > li').allInnerTexts();
@@ -886,7 +912,11 @@ export class HearingsAndOrdersAction implements IAction {
         ...compareOrderLines('Order', toExact(expected.orders), actualOrders),
       ];
       expect(errors).toEqual([]);
-    }).toPass({ timeout: LONG_TIMEOUT }).catch(() => { /* reported below */ });
+    }).toPass({ timeout: LONG_TIMEOUT }).then(() => null, (e: unknown) => e);
+
+    if (outcome && errors.length === 0) {
+      throw new Error(`Review order could not be read: ${(outcome as Error).message ?? outcome}`);
+    }
 
     if (errors.length > 0) {
       console.log(`\n❌ Review order differences from the order sent by the judge: ${errors.length}`);
@@ -897,7 +927,224 @@ export class HearingsAndOrdersAction implements IAction {
       throw new Error(`Review order validation failed for ${errors.length} ${errors.length === 1 ? 'item' : 'items'}`);
     }
     console.log('\n✅ Review order matches the order sent by the judge\n');
+    // Kept for recordAndIssueOrder, which checks the order again on the Record and issue page
+    orderReviewPage = reviewPage;
+
+    await performAction('clickButton', confirmOrderReview.continueButton);
+  }
+
+  // Order text on a read-only order panel ("Order to issue" on Record and issue / Check your answers)
+  private async validateIssuingOrder(container: Locator, pageName: string): Promise<void> {
+    const expected = sentOrder!;
+    const toExact = (lines: string[]): ExpectedLine[] => lines.map(text => ({ text }));
+    let errors: string[] = [];
+
+    const outcome = await expect(async () => {
+      errors = [];
+      await expect(container).toBeVisible();
+      const actualParagraphs = await container.locator('xpath=.//p[not(ancestor::li)]').allInnerTexts();
+      const actualOrders = await container.locator('xpath=.//ol/li').allInnerTexts();
+      errors = [
+        ...compareOrderLines('Paragraph', toExact(expected.paragraphs), actualParagraphs.filter(t => normText(t))),
+        ...compareOrderLines('Order', toExact(expected.orders), actualOrders),
+      ];
+      expect(errors).toEqual([]);
+    }).toPass({ timeout: LONG_TIMEOUT }).then(() => null, (e: unknown) => e);
+
+    if (outcome && errors.length === 0) {
+      throw new Error(`${pageName}: order to issue could not be read: ${(outcome as Error).message ?? outcome}`);
+    }
+    if (errors.length > 0) {
+      console.log(`\n❌ ${pageName}: order to issue differs from the order sent by the judge: ${errors.length}`);
+      for (const e of errors) {
+        console.log('============================================================');
+        console.log(`• ${e}`);
+      }
+      throw new Error(`${pageName}: order to issue validation failed for ${errors.length} ${errors.length === 1 ? 'item' : 'items'}`);
+    }
+    console.log(`\n✅ ${pageName}: order to issue matches the order sent by the judge\n`);
+  }
+
+  /**
+   * Continues from "Review the order" to "Record and issue", checks the order to issue is the one the judge sent,
+   * answers the remaining questions and continues to "Check your answers", where the order is checked again.
+   * All fields are optional:
+   *  costs            – costs option text; omitted keeps (and requires) the option pre-selected from the judge's order
+   *  reviewDate       – { daysFromToday, reason, description }; omitted ticks "The order needs no review dates"
+   *  serveAllParties  – 'Yes' (default) | 'No'; with 'No', partiesToServe lists the party names to tick
+   *  finalOrder       – 'Yes' | 'No' (default)
+   *  restitution      – 'Yes' | 'No' (default)
+   *  seal             – seal option text, default County Court seal
+   */
+  private async recordAndIssueOrder(page: Page, data: actionRecord): Promise<void> {
+    if (!sentOrder) {
+      throw new Error('No sent order captured – run validateOrderPreview and reviewOrderAndValidate before recordAndIssueOrder');
+    }
+    const p = orderReviewPage ?? page;
+    const radio = (question: string, option: string) =>
+      p.getByRole('group', { name: question, exact: true }).getByRole('radio', { name: option, exact: true }).check();
+
+    // reviewOrderAndValidate normally continues already; only click Continue if still on Review the order
+    const recordHeader = p.getByRole('heading', { level: 1, name: confirmOrderReview.recordAndIssueHeader, exact: true });
+    const reviewHeader = p.getByRole('heading', { name: makeAnOrder.reviewOrderHeader, exact: true });
+    await expect(recordHeader.or(reviewHeader).first()).toBeVisible({ timeout: LONG_TIMEOUT });
+    if (!(await recordHeader.isVisible())) {
+      await p.getByRole('button', { name: confirmOrderReview.continueButton, exact: true }).click();
+    }
+    await expect(recordHeader).toBeVisible({ timeout: LONG_TIMEOUT });
+    await expect(p.getByText(confirmOrderReview.confirmOrderReviewCaption, { exact: true })).toBeVisible();
+    await expect(p.getByText(`Case reference: ${caseInfo.fid}`)).toBeVisible();
+    await this.validateIssuingOrder(p.locator('#issuing-order'), confirmOrderReview.recordAndIssueHeader);
+
+    // Money judgments and costs
+    await expect(p.getByRole('heading', { name: confirmOrderReview.moneyJudgmentsAndCostsHeader, exact: true })).toBeVisible();
+    const costs = p.getByLabel(confirmOrderReview.costsLabel, { exact: true });
+    if (data.costs) {
+      await costs.selectOption({ label: data.costs as string });
+    } else {
+      // Pre-filled from the judge's order
+      await expect(costs).not.toHaveValue('');
+    }
+    const noMoneyJudgment = p.getByRole('checkbox', { name: confirmOrderReview.noMoneyJudgmentCheckbox, exact: true });
+    if (await noMoneyJudgment.isVisible()) {
+      await noMoneyJudgment.check();
+    }
+
+    // Review dates
+    await expect(p.getByRole('heading', { name: confirmOrderReview.reviewDatesHeader, exact: true })).toBeVisible();
+    const reviewDate = data.reviewDate as { daysFromToday: number; reason: string; description: string } | undefined;
+    if (reviewDate) {
+      const row = p.locator('#review-date-1');
+      if (!(await row.isVisible())) {
+        await p.getByRole('button', { name: 'Add review date', exact: true }).click();
+        await expect(row).toBeVisible({ timeout: LONG_TIMEOUT });
+      }
+      const d = new Date();
+      d.setDate(d.getDate() + reviewDate.daysFromToday);
+      await row.locator('#review-date-1-date-day').fill(String(d.getDate()));
+      await row.locator('#review-date-1-date-month').fill(String(d.getMonth() + 1));
+      await row.locator('#review-date-1-date-year').fill(String(d.getFullYear()));
+      await row.getByLabel(confirmOrderReview.reviewDateReasonLabel, { exact: true }).selectOption({ label: reviewDate.reason });
+      await row.getByLabel(confirmOrderReview.reviewDateDescriptionLabel, { exact: true }).fill(reviewDate.description);
+    } else {
+      await p.getByRole('checkbox', { name: confirmOrderReview.noReviewDatesCheckbox, exact: true }).check();
+    }
+
+    // Service and seal
+    await expect(p.getByRole('heading', { name: confirmOrderReview.serviceAndSealHeader, exact: true })).toBeVisible();
+    const serveAll = (data.serveAllParties as string) ?? 'Yes';
+    await radio(confirmOrderReview.serveAllPartiesQuestion, serveAll);
+    if (serveAll === 'No') {
+      const partiesGroup = p.getByRole('group', { name: confirmOrderReview.partiesToServeQuestion, exact: true });
+      for (const party of (data.partiesToServe as string[]) ?? []) {
+        await partiesGroup.getByRole('checkbox', { name: party, exact: true }).check();
+      }
+    }
+    await radio(confirmOrderReview.finalOrderQuestion, (data.finalOrder as string) ?? 'No');
+    await radio(confirmOrderReview.restitutionQuestion, (data.restitution as string) ?? 'No');
+    await radio(confirmOrderReview.sealQuestion, (data.seal as string) ?? confirmOrderReview.sealOptions[0]);
+    await p.getByRole('checkbox', { name: confirmOrderReview.nextStepsCompleteCheckbox }).check();
+    issueAnswers = {
+      [confirmOrderReview.nextStepsCompletedRow]: 'Yes',
+      [confirmOrderReview.finalOrderQuestion]: (data.finalOrder as string) ?? 'No',
+      [confirmOrderReview.restitutionQuestion]: (data.restitution as string) ?? 'No',
+      [confirmOrderReview.serveAllPartiesQuestion]: serveAll,
+      [confirmOrderReview.sealQuestion]: (data.seal as string) ?? confirmOrderReview.sealOptions[0],
+    };
+
+    await p.getByRole('button', { name: confirmOrderReview.continueButton, exact: true }).click();
+    await expect(p.getByRole('heading', { level: 1, name: confirmOrderReview.checkYourAnswersHeader, exact: true })).toBeVisible({ timeout: LONG_TIMEOUT });
+  }
+
+  /**
+   * On the caseworker's "Check your answers" (confirm-order-review/check-your-answers): checks the order to issue
+   * is the one the judge sent, checks "About this order" against the judge's selections and the answers given on
+   * Record and issue, then clicks "Issue order". Run recordAndIssueOrder first.
+   */
+  private async checkYourAnswersAndIssueOrder(page: Page): Promise<void> {
+    if (!sentOrder || !sentSelections || !issueAnswers) {
+      throw new Error('Nothing to check – run validateOrderPreview, reviewOrderAndValidate and recordAndIssueOrder before checkYourAnswersAndIssueOrder');
+    }
+    const p = orderReviewPage ?? page;
+    const { applications, common } = sentSelections;
+
+    await expect(p.getByRole('heading', { level: 1, name: confirmOrderReview.checkYourAnswersHeader, exact: true })).toBeVisible({ timeout: LONG_TIMEOUT });
+    await expect(p.getByText(confirmOrderReview.confirmOrderReviewCaption, { exact: true })).toBeVisible();
+    await expect(p.getByText(`Case reference: ${caseInfo.fid}`)).toBeVisible();
+    await expect(p.getByRole('heading', { name: makeAnOrder.orderToIssueHeader, exact: true })).toBeVisible();
+    await this.validateIssuingOrder(p.locator('#issuing-order'), confirmOrderReview.checkYourAnswersHeader);
+
+    // About this order
+    await expect(p.getByRole('heading', { name: confirmOrderReview.aboutThisOrderHeader, exact: true })).toBeVisible();
+    await expect(p.getByText(confirmOrderReview.aboutThisOrderHint, { exact: true })).toBeVisible();
+    const row = (key: string) => p.locator('.govuk-summary-list__row')
+      .filter({ has: p.locator('.govuk-summary-list__key').getByText(key, { exact: true }) })
+      .locator('.govuk-summary-list__value');
+    const errors: string[] = [];
+    const checkRow = async (key: string, expected: string | RegExp) => {
+      const value = row(key);
+      const outcome = await expect(value).toHaveText(expected, { timeout: LONG_TIMEOUT }).then(() => null, (e: unknown) => e);
+      if (outcome) {
+        const actual = (await value.count()) ? normText(await value.first().innerText()) : '<row not found>';
+        errors.push(`${key}: expected "${expected}", got "${actual}"`);
+      }
+    };
+
+    await checkRow(confirmOrderReview.orderMadeRow, /\S/);
+    if (common.noticeType && common.noticeType !== 'Neither') {
+      await checkRow(confirmOrderReview.statementSelectedRow, common.noticeType);
+      await checkRow(confirmOrderReview.applyByDateRow, String(common.noticeDays));
+    }
+    for (const app of applications) {
+      // e.g. "GA1: Adjourn the hearing – Dismissed – Notice request not recorded"
+      await checkRow(confirmOrderReview.applicationsDecidedRow, new RegExp(`${escapeRe(app.appType)}\\s*–\\s*${escapeRe(app.decision)}`));
+    }
+    for (const [key, answer] of Object.entries(issueAnswers)) {
+      await checkRow(key, answer);
+    }
+
+    if (errors.length > 0) {
+      console.log(`\n❌ Check your answers: About this order differences: ${errors.length}`);
+      for (const e of errors) {
+        console.log('============================================================');
+        console.log(`• ${e}`);
+      }
+      throw new Error(`Check your answers validation failed for ${errors.length} ${errors.length === 1 ? 'item' : 'items'}`);
+    }
+    console.log('\n✅ Check your answers: About this order matches the answers given\n');
+
+    const cyaUrl = p.url();
+    await p.getByRole('button', { name: confirmOrderReview.issueOrderButton, exact: true }).click();
+    await expect(p).not.toHaveURL(cyaUrl, { timeout: VERY_LONG_TIMEOUT });
+
     sentOrder = undefined;
+    sentSelections = undefined;
+    issueAnswers = undefined;
+    // orderReviewPage is kept for confirmOrderIssued, which reads the "Order issued" page in the same tab
+  }
+
+  /**
+   * Validates the caseworker's "Order issued" confirmation page (case number, property address and parties)
+   * and clicks "Close and return to case summary". Run checkYourAnswersAndIssueOrder first.
+   */
+  private async confirmOrderIssued(page: Page, confirmOrder: actionRecord): Promise<void> {
+    const p = orderReviewPage ?? page;
+    const payLoad = confirmOrder.submitPayload as Record<string, any>;
+
+    await expect(p.getByRole('heading', { level: 1, name: confirmOrderReview.orderIssuedHeader, exact: true })).toBeVisible({ timeout: VERY_LONG_TIMEOUT });
+    await expect(p.getByText(`${confirmOrderReview.caseNumberPrefix} ${caseInfo.fid}`, { exact: true })).toBeVisible();
+
+    const address = [addressInfo.buildingStreet, addressInfo.addressLine2, addressInfo.townCity, addressInfo.engOrWalPostcode, addressInfo.country]
+      .filter(part => part && String(part).trim())
+      .join(', ');
+    await expect(p.getByText(address, { exact: true })).toBeVisible();
+
+    if (payLoad) {
+      await expect(p.getByText(`${payLoad.claimantName} vs ${await this.getDefendantClaimDetails(payLoad)}`, { exact: true })).toBeVisible();
+    }
+
+    await p.getByRole('button', { name: confirmOrderReview.closeAndReturnToCaseSummaryButton, exact: true }).click();
+    orderReviewPage = undefined;
   }
 
   private async confirmMakeJudicialOrder(confirmOrder: actionRecord): Promise<void> {
