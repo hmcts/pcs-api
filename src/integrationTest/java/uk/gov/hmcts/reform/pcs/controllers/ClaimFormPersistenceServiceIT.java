@@ -3,11 +3,6 @@ package uk.gov.hmcts.reform.pcs.controllers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
 import uk.gov.hmcts.reform.ccd.client.CaseAssignmentApi;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -18,6 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimFormPersistenceService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.idam.IdamUserInfoApi;
 
 import java.util.UUID;
@@ -27,17 +23,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 /**
  * Proves the scheduler's discovery invariant: the claim form document and its DOCUMENTS_CREATED activity-log
  * row are written in one transaction, so a committed document can never exist without its discovery row (and
  * the sweep can never miss a case that has documents).
  */
-@SpringBootTest
-@ActiveProfiles("integration")
+@PcsCcdEventTest
 @DisplayName("Claim form generation - document and DOCUMENTS_CREATED are written atomically")
 class ClaimFormPersistenceServiceIT extends AbstractPostgresContainerIT {
 
@@ -50,17 +45,13 @@ class ClaimFormPersistenceServiceIT extends AbstractPostgresContainerIT {
     @Autowired
     private ClaimRepository claimRepository;
 
-    @MockitoBean
+    @Autowired
     private DocumentImportService documentImportService;
-    @MockitoBean
+    @Autowired
     private ClaimActivityLogService claimActivityLogService;
-    @MockitoBean
-    private AuthTokenGenerator authTokenGenerator;
-    @MockitoBean
+    @Autowired
     private IdamUserInfoApi idamUserInfoApi;
-    @MockitoBean
-    private OAuth2AuthorizedClientManager authorizedClientManager;
-    @MockitoBean
+    @Autowired
     private CaseAssignmentApi caseAssignmentApi;
 
     @Test
@@ -69,8 +60,8 @@ class ClaimFormPersistenceServiceIT extends AbstractPostgresContainerIT {
         long caseReference = 1781000000000011L;
         final PcsCaseEntity caseEntity = caseCreationHelper.createTestCaseWithParty(
             caseReference, UUID.randomUUID().toString(), PartyRole.CLAIMANT);
-        when(documentImportService.addDocumentToCase(eq(caseReference), anyString(), any()))
-            .thenReturn(importedDocument());
+        doReturn(importedDocument()).when(documentImportService)
+            .addDocumentToCase(eq(caseReference), anyString(), any());
         doThrow(new RuntimeException("activity log write failed"))
             .when(claimActivityLogService).logGenerationSuccess(caseReference);
 
@@ -88,8 +79,8 @@ class ClaimFormPersistenceServiceIT extends AbstractPostgresContainerIT {
         long caseReference = 1781000000000012L;
         final PcsCaseEntity caseEntity = caseCreationHelper.createTestCaseWithParty(
             caseReference, UUID.randomUUID().toString(), PartyRole.CLAIMANT);
-        when(documentImportService.addDocumentToCase(eq(caseReference), anyString(), any()))
-            .thenReturn(importedDocument());
+        doReturn(importedDocument()).when(documentImportService)
+            .addDocumentToCase(eq(caseReference), anyString(), any());
 
         claimFormPersistenceService.attach(caseReference, DM_STORE_URL);
 

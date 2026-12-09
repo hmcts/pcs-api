@@ -9,6 +9,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
@@ -22,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.DefendantResponses;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
 import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.exception.OrganisationDetailsException;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DraftCaseDataRepository;
@@ -80,6 +82,61 @@ class DraftCaseDataServiceTest {
             securityContextService,
             new TransactionTemplate(mock(PlatformTransactionManager.class))
         );
+    }
+
+    @Test
+    void shouldReturnEachDocumentUrlOnceFromTheDraftsTheUserOrTheirOrganisationOwns() throws JsonProcessingException {
+        // Given
+        String claimDraft = """
+            {"first": {"document_url": "http://dm-store/documents/abc"},
+             "tab": {"copy": {"document_url": "http://dm-store/documents/abc"}}}""";
+        String responseDraft = """
+            {"second": [{"value": {"document": {"document_url": "http://dm-store/documents/def"}}}]}""";
+        when(securityContextService.getCurrentUserId()).thenReturn(USER_ID);
+        when(organisationService.getOrganisationIdForCurrentUser()).thenReturn("ORG1");
+        when(draftCaseDataRepository.findCaseDataOwnedBy(CASE_REFERENCE, USER_ID, "ORG1"))
+            .thenReturn(List.of(claimDraft, responseDraft));
+        when(objectMapper.readTree(claimDraft)).thenReturn(new ObjectMapper().readTree(claimDraft));
+        when(objectMapper.readTree(responseDraft)).thenReturn(new ObjectMapper().readTree(responseDraft));
+
+        // When
+        List<String> urls = underTest.getOwnDraftDocumentUrls(CASE_REFERENCE);
+
+        // Then
+        assertThat(urls).containsExactly("http://dm-store/documents/abc", "http://dm-store/documents/def");
+    }
+
+    @Test
+    void shouldReturnTheDraftDocumentUrlsOfALegacyUserWithANumericIdamId() throws JsonProcessingException {
+        // Given
+        String legacyUserId = "123456";
+        String draft = """
+            {"first": {"document_url": "http://dm-store/documents/abc"}}""";
+        when(securityContextService.getCurrentUserId()).thenReturn(legacyUserId);
+        when(draftCaseDataRepository.findCaseDataOwnedBy(CASE_REFERENCE, legacyUserId, null))
+            .thenReturn(List.of(draft));
+        when(objectMapper.readTree(draft)).thenReturn(new ObjectMapper().readTree(draft));
+
+        // When
+        List<String> urls = underTest.getOwnDraftDocumentUrls(CASE_REFERENCE);
+
+        // Then
+        assertThat(urls).containsExactly("http://dm-store/documents/abc");
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = " ")
+    void shouldReturnNoDraftDocumentUrlsForACallerWithoutAnIdamUserId(String userId) {
+        // Given
+        when(securityContextService.getCurrentUserId()).thenReturn(userId);
+
+        // When
+        List<String> urls = underTest.getOwnDraftDocumentUrls(CASE_REFERENCE);
+
+        // Then
+        assertThat(urls).isEmpty();
+        verifyNoInteractions(draftCaseDataRepository);
     }
 
     @Test
@@ -277,7 +334,7 @@ class DraftCaseDataServiceTest {
             .isInstanceOf(UnsubmittedDataException.class)
             .hasMessageContaining("No draft found");
 
-        verify(draftCaseDataRepository, never()).save(any());
+        verify(draftCaseDataRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -292,7 +349,7 @@ class DraftCaseDataServiceTest {
         when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
             CASE_REFERENCE, eventId, USER_ID))
             .thenReturn(Optional.of(draftCaseDataEntity));
-        when(draftCaseDataRepository.save(any(DraftCaseDataEntity.class)))
+        when(draftCaseDataRepository.saveAndFlush(any(DraftCaseDataEntity.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
         UserInfo userInfo = UserInfo.builder()
             .uid(USER_ID)
@@ -304,7 +361,7 @@ class DraftCaseDataServiceTest {
         underTest.saveUnsubmittedEventData(CASE_REFERENCE, newCaseData, eventId);
 
         // Then
-        verify(draftCaseDataRepository).save(unsubmittedCaseDataEntityCaptor.capture());
+        verify(draftCaseDataRepository).saveAndFlush(unsubmittedCaseDataEntityCaptor.capture());
         DraftCaseDataEntity savedEntity = unsubmittedCaseDataEntityCaptor.getValue();
 
         assertThat(savedEntity).isSameAs(draftCaseDataEntity);
@@ -603,7 +660,7 @@ class DraftCaseDataServiceTest {
             .isInstanceOf(UnsubmittedDataException.class)
             .hasMessageContaining("No draft found");
 
-        verify(draftCaseDataRepository, never()).save(any());
+        verify(draftCaseDataRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -625,14 +682,14 @@ class DraftCaseDataServiceTest {
                                                                            organisationId, partyId))
             .thenReturn(Optional.of(draftCaseDataEntity));
 
-        when(draftCaseDataRepository.save(any(DraftCaseDataEntity.class)))
+        when(draftCaseDataRepository.saveAndFlush(any(DraftCaseDataEntity.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
 
         // When
         underTest.saveUnsubmittedEventData(CASE_REFERENCE, newCaseData, eventId, partyId, organisationId);
 
         // Then
-        verify(draftCaseDataRepository).save(unsubmittedCaseDataEntityCaptor.capture());
+        verify(draftCaseDataRepository).saveAndFlush(unsubmittedCaseDataEntityCaptor.capture());
 
         DraftCaseDataEntity savedEntity = unsubmittedCaseDataEntityCaptor.getValue();
 
@@ -937,6 +994,28 @@ class DraftCaseDataServiceTest {
     }
 
     @Test
+    void shouldStampDraftVersionOnCitizenPossessionClaimWhenReading() throws JsonProcessingException {
+        String json = "case data json";
+        DraftCaseDataEntity entity = mock(DraftCaseDataEntity.class);
+        PCSCase parsed = PCSCase.builder()
+            .citizenPossessionClaim(CitizenPossessionClaim.builder().build())
+            .build();
+        when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
+            CASE_REFERENCE, eventId, USER_ID)).thenReturn(Optional.of(entity));
+        when(entity.getCaseData()).thenReturn(json);
+        when(entity.getVersion()).thenReturn(7L);
+        when(objectMapper.readValue(json, PCSCase.class)).thenReturn(parsed);
+        when(securityContextService.getCurrentUserDetails())
+            .thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+
+        Optional<PCSCase> result = underTest.getUnsubmittedCaseData(CASE_REFERENCE, eventId);
+
+        assertThat(result).isPresent();
+        assertThat(result.get().getCitizenPossessionClaim().getDraftVersion()).isEqualTo(7L);
+    }
+
+    @Test
     void shouldSaveAndReturnNewVersionWhenExpectedVersionMatches() throws JsonProcessingException {
         // Given
         PCSCase newCaseData = mock(PCSCase.class);
@@ -1002,24 +1081,26 @@ class DraftCaseDataServiceTest {
     }
 
     @Test
-    void shouldNotCheckVersionWhenNoneExpected() throws JsonProcessingException {
-        // Given - ordinary step saves post no version and keep the plain save path
+    void shouldFlushAndReturnTheStoredVersionWhenNoneExpected() throws JsonProcessingException {
+        // Given - ordinary step saves post no version: last write wins, but the caller still learns the new version
         PCSCase newCaseData = mock(PCSCase.class);
         when(objectMapper.writeValueAsString(newCaseData)).thenReturn("new json");
         DraftCaseDataEntity entity = mock(DraftCaseDataEntity.class);
+        when(entity.getVersion()).thenReturn(4L);
         when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
             CASE_REFERENCE, eventId, USER_ID)).thenReturn(Optional.of(entity));
-        when(draftCaseDataRepository.save(entity)).thenReturn(entity);
+        when(draftCaseDataRepository.saveAndFlush(entity)).thenReturn(entity);
         when(securityContextService.getCurrentUserDetails())
             .thenReturn(UserInfo.builder().uid(USER_ID).build());
         when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
 
         // When
-        underTest.saveUnsubmittedEventData(CASE_REFERENCE, newCaseData, eventId, null);
+        Long savedVersion = underTest.saveUnsubmittedEventData(CASE_REFERENCE, newCaseData, eventId, null);
 
         // Then
-        verify(draftCaseDataRepository).save(entity);
-        verify(draftCaseDataRepository, never()).saveAndFlush(any());
+        assertThat(savedVersion).isEqualTo(4L);
+        verify(draftCaseDataRepository).saveAndFlush(entity);
+        verify(draftCaseDataRepository, never()).save(any());
     }
 
     @Test
@@ -1031,7 +1112,7 @@ class DraftCaseDataServiceTest {
         when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
             CASE_REFERENCE, eventId, USER_ID))
             .thenReturn(Optional.of(draftCaseDataEntity));
-        when(draftCaseDataRepository.save(any(DraftCaseDataEntity.class)))
+        when(draftCaseDataRepository.saveAndFlush(any(DraftCaseDataEntity.class)))
             .thenThrow(new ObjectOptimisticLockingFailureException(DraftCaseDataEntity.class, "draft"))
             .thenAnswer(invocation -> invocation.getArgument(0));
         when(securityContextService.getCurrentUserDetails())
@@ -1040,7 +1121,7 @@ class DraftCaseDataServiceTest {
 
         underTest.saveUnsubmittedEventData(CASE_REFERENCE, newCaseData, eventId);
 
-        verify(draftCaseDataRepository, times(2)).save(draftCaseDataEntity);
+        verify(draftCaseDataRepository, times(2)).saveAndFlush(draftCaseDataEntity);
         verify(draftCaseDataRepository, times(2))
             .findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(CASE_REFERENCE, eventId, USER_ID);
     }
@@ -1054,7 +1135,7 @@ class DraftCaseDataServiceTest {
         when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
             CASE_REFERENCE, eventId, USER_ID))
             .thenReturn(Optional.of(draftCaseDataEntity));
-        when(draftCaseDataRepository.save(any(DraftCaseDataEntity.class)))
+        when(draftCaseDataRepository.saveAndFlush(any(DraftCaseDataEntity.class)))
             .thenThrow(new ObjectOptimisticLockingFailureException(DraftCaseDataEntity.class, "draft"))
             .thenAnswer(invocation -> invocation.getArgument(0));
         when(securityContextService.getCurrentUserDetails())
@@ -1063,7 +1144,7 @@ class DraftCaseDataServiceTest {
 
         underTest.saveUnsubmittedEventData(CASE_REFERENCE, newCaseData, eventId, (Long) null);
 
-        verify(draftCaseDataRepository, times(2)).save(draftCaseDataEntity);
+        verify(draftCaseDataRepository, times(2)).saveAndFlush(draftCaseDataEntity);
     }
 
     @Test
@@ -1092,7 +1173,7 @@ class DraftCaseDataServiceTest {
         when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
             CASE_REFERENCE, eventId, USER_ID))
             .thenReturn(Optional.of(mock(DraftCaseDataEntity.class)));
-        when(draftCaseDataRepository.save(any(DraftCaseDataEntity.class)))
+        when(draftCaseDataRepository.saveAndFlush(any(DraftCaseDataEntity.class)))
             .thenThrow(new ObjectOptimisticLockingFailureException(DraftCaseDataEntity.class, "draft"));
         when(securityContextService.getCurrentUserDetails())
             .thenReturn(UserInfo.builder().uid(USER_ID).build());
@@ -1100,6 +1181,6 @@ class DraftCaseDataServiceTest {
 
         assertThatThrownBy(() -> underTest.saveUnsubmittedEventData(CASE_REFERENCE, newCaseData, eventId))
             .isInstanceOf(ObjectOptimisticLockingFailureException.class);
-        verify(draftCaseDataRepository, times(3)).save(any(DraftCaseDataEntity.class));
+        verify(draftCaseDataRepository, times(3)).saveAndFlush(any(DraftCaseDataEntity.class));
     }
 }
