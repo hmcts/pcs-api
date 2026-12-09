@@ -1,0 +1,184 @@
+package uk.gov.hmcts.reform.pcs.hearings.service;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import uk.gov.hmcts.ccd.sdk.SystemEventExecutionResult;
+import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
+import uk.gov.hmcts.ccd.sdk.SystemEventResult;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingRequirementsEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.PlannedHearingEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.PlannedHearingScheduleEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRequirementsRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.PlannedHearingRepository;
+import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
+import uk.gov.hmcts.reform.pcs.hearings.model.HearingDaySchedule;
+import uk.gov.hmcts.reform.pcs.hearings.model.HearingDetails;
+import uk.gov.hmcts.reform.pcs.hearings.model.HearingListingResponse;
+import uk.gov.hmcts.reform.pcs.hearings.model.HmcHearingResponse;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Saves HMC's view of a hearing (HDPI-10300 AC04): the hearing itself, what was requested and what List Assist
+ * scheduled. Each save is a system event on the hearing's case, because the hearing table only accepts changes made
+ * inside a CCD case event.
+ *
+ * <p>Each party's attendance per day (planned_hearing_party) is not saved yet: nothing links HMC's party IDs to
+ * hearing_party rows.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class HmcHearingPersistenceService {
+
+    static final String EVENT_ID = "hmcHearingUpdated";
+    static final String EVENT_NAME = "Hearing updated from HMC";
+
+    private final SystemEventExecutor systemEventExecutor;
+    private final PcsCaseRepository pcsCaseRepository;
+    private final HearingRepository hearingRepository;
+    private final HearingRequirementsRepository hearingRequirementsRepository;
+    private final PlannedHearingRepository plannedHearingRepository;
+
+    /**
+     * Saves the hearing HMC returned for a notification. Call it outside a transaction, after the GET hearing call.
+     * Pass the same idempotency key on every retry of a notification: a repeat is then skipped, not saved twice.
+     *
+     * @param notification HMC's message saying the hearing changed: the case, the hearing ID and HMC's status
+     * @param hearing HMC's GET /hearing/{id} reply
+     */
+    public SystemEventExecutionResult save(HmcHearingResponse notification, GetHearingResponse hearing,
+                                           UUID idempotencyKey) {
+        long caseReference = Long.parseLong(notification.getCaseRef());
+        String hmcHearingId = notification.getHearingID();
+        String hmcStatus = notification.getHearingUpdate() == null
+            ? null : notification.getHearingUpdate().getHmcStatus();
+
+        SystemEventExecutionResult result = systemEventExecutor.execute(caseReference, idempotencyKey, context -> {
+            apply(caseReference, hmcHearingId, hmcStatus, hearing);
+            return SystemEventResult.withoutStateTransition(EVENT_ID, EVENT_NAME);
+        });
+        log.info("Saved HMC hearing {} on case {}: {} (event {})",
+                 hmcHearingId, caseReference, result.outcome(), result.eventId());
+        return result;
+    }
+
+    private void apply(long caseReference, String hmcHearingId, String hmcStatus, GetHearingResponse hearing) {
+        HearingEntity hearingEntity = hearingRepository.findByHmcHearingId(hmcHearingId)
+            .orElseGet(() -> newHearing(caseReference, hmcHearingId));
+        if (!Objects.equals(hearingEntity.getPcsCase().getCaseReference(), caseReference)) {
+            throw new IllegalStateException("HMC hearing " + hmcHearingId + " belongs to case "
+                + hearingEntity.getPcsCase().getCaseReference() + ", not " + caseReference);
+        }
+        hearingEntity.setHmcHearingStatus(hmcStatus);
+        hearingRepository.save(hearingEntity);
+
+        saveRequirements(hearingEntity, hearing);
+        if (hearing.getHearingResponse() != null) {
+            savePlannedHearing(hearingEntity, hearing.getHearingResponse());
+        }
+    }
+
+    private HearingEntity newHearing(long caseReference, String hmcHearingId) {
+        PcsCaseEntity pcsCase = pcsCaseRepository.findByCaseReference(caseReference)
+            .orElseThrow(() -> new IllegalStateException("No case " + caseReference + " for HMC hearing "
+                + hmcHearingId));
+        return HearingEntity.builder()
+            .pcsCase(pcsCase)
+            .hmcHearingId(hmcHearingId)
+            .durationDays(0)
+            .build();
+    }
+
+    // One row per request version: an amended request gets a new row, and a version already saved is left alone.
+    private void saveRequirements(HearingEntity hearingEntity, GetHearingResponse hearing) {
+        Integer version = hearing.getRequestDetails().getVersionNumber();
+        if (hearingRequirementsRepository.existsByHearingAndHmcHearingRequestVersion(hearingEntity, version)) {
+            return;
+        }
+        HearingDetails details = hearing.getHearingDetails();
+        hearingRequirementsRepository.save(HearingRequirementsEntity.builder()
+            .hearing(hearingEntity)
+            .hmcHearingRequestVersion(version)
+            .hearingTypeKey(details.getHearingType())
+            .hearingPriorityKey(details.getHearingPriorityType())
+            .hearingChannelKeys(details.getHearingChannels() == null ? List.of() : details.getHearingChannels())
+            .build());
+    }
+
+    // Each change to the listing is a new planned hearing version, so earlier versions stay as they were. HMC sends a
+    // message for every status change, so a listing that has not changed since the latest version adds nothing.
+    private void savePlannedHearing(HearingEntity hearingEntity, HearingListingResponse listing) {
+        List<HearingDaySchedule> hmcDays = listing.getHearingDaySchedule() == null
+            ? List.of() : listing.getHearingDaySchedule();
+        List<PlannedHearingScheduleEntity> days = hmcDays.stream().map(HmcHearingPersistenceService::toDay).toList();
+
+        Optional<PlannedHearingEntity> latest =
+            plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(hearingEntity);
+        if (latest.isPresent() && isSameListing(latest.get(), listing.getListingStatus(), days)) {
+            return;
+        }
+
+        PlannedHearingEntity plannedHearing = PlannedHearingEntity.builder()
+            .hearing(hearingEntity)
+            .pcsPlannedHearingVersion(latest.map(previous -> previous.getPcsPlannedHearingVersion() + 1).orElse(1))
+            .listingStatusKey(listing.getListingStatus())
+            .build();
+        plannedHearing.replaceSchedule(days);
+        plannedHearingRepository.save(plannedHearing);
+    }
+
+    private static boolean isSameListing(PlannedHearingEntity latest, String listingStatus,
+                                         List<PlannedHearingScheduleEntity> days) {
+        return Objects.equals(latest.getListingStatusKey(), listingStatus)
+            && dayKeys(latest.getSchedule()).equals(dayKeys(days));
+    }
+
+    private static List<DayKey> dayKeys(List<PlannedHearingScheduleEntity> days) {
+        return days.stream()
+            .map(day -> new DayKey(day.getPlannedStartDatetime(), day.getPlannedEndDatetime(),
+                                   day.getPlannedHearingVenueKey()))
+            .sorted(Comparator.comparing(DayKey::start, Comparator.nullsLast(Comparator.naturalOrder())))
+            .toList();
+    }
+
+    private record DayKey(LocalDateTime start, LocalDateTime end, String venueKey) {
+    }
+
+    private static PlannedHearingScheduleEntity toDay(HearingDaySchedule day) {
+        return PlannedHearingScheduleEntity.builder()
+            .plannedStartDatetime(day.getHearingStartDateTime())
+            .plannedEndDatetime(day.getHearingEndDateTime())
+            .plannedDurationMinutes(durationMinutes(day))
+            .plannedHearingVenueKey(day.getHearingVenueId())
+            .build();
+    }
+
+    // HMC lets a day have no start or end time, and then there is no length to work out.
+    private static Integer durationMinutes(HearingDaySchedule day) {
+        if (day.getHearingStartDateTime() == null || day.getHearingEndDateTime() == null) {
+            return null;
+        }
+        return (int) Duration.between(inUtc(day.getHearingStartDateTime()), inUtc(day.getHearingEndDateTime()))
+            .toMinutes();
+    }
+
+    // HMC sends start and end times without a time zone. Reading both at the same fixed offset gives the
+    // plain difference between them, which is the hearing length.
+    private static ZonedDateTime inUtc(LocalDateTime dateTime) {
+        return dateTime.atZone(ZoneOffset.UTC);
+    }
+}

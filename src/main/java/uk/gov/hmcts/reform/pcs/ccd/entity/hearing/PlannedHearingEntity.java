@@ -70,4 +70,13 @@ public class PlannedHearingEntity {
     @OrderBy("plannedStartDatetime")
     @Builder.Default
     private List<PlannedHearingScheduleEntity> schedule = new ArrayList<>();
+
+    /** Sets the hearing days of this version, linking each back to it. */
+    public void replaceSchedule(List<PlannedHearingScheduleEntity> days) {
+        schedule.clear();
+        days.forEach(day -> {
+            day.setPlannedHearing(this);
+            schedule.add(day);
+        });
+    }
 }
