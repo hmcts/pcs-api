@@ -34,7 +34,6 @@ import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.manageparty.ManagePartyOption
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyAccessCodeRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
-import uk.gov.hmcts.reform.pcs.ccd.service.caseworker.manageparty.UpdatePartyService;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
@@ -114,13 +113,13 @@ class ManagePartyOptimisticLockingIT extends AbstractPostgresContainerIT {
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void secondEditToTheSameDefendantReturnsAValidationError(boolean sameCaseworker) {
+    void secondEditToTheSameDefendantReturnsAConflict(boolean sameCaseworker) {
         var first = editing(firstDefendant, staff, details -> details.setEmail("first@test.com"));
         var second = editing(firstDefendant, sameCaseworker ? staff : otherStaff,
                              details -> details.setEmail("overwritten@test.com"));
 
         first.submitExpectingSuccess();
-        assertThat(second.submitExpectingErrors().errors()).containsExactly(UpdatePartyService.PARTY_UPDATED_ERROR);
+        second.submitExpectingFailure(409);
 
         assertThat(stored(firstDefendant).getEmailAddress()).isEqualTo("first@test.com");
         assertThat(events.history(reference)).hasSize(1);
@@ -134,7 +133,7 @@ class ManagePartyOptimisticLockingIT extends AbstractPostgresContainerIT {
         var second = editing(firstDefendant, otherStaff, details -> details.setEmail("overwritten@test.com"));
 
         first.submitExpectingSuccess();
-        assertThat(second.submitExpectingErrors().errors()).containsExactly(UpdatePartyService.PARTY_UPDATED_ERROR);
+        second.submitExpectingFailure(409);
 
         String address = transaction.execute(status -> parties.findById(firstDefendant).orElseThrow()
             .getAddress().getAddressLine1());

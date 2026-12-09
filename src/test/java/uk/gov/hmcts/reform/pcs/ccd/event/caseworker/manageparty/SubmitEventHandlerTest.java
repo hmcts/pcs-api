@@ -37,6 +37,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -143,22 +144,19 @@ class SubmitEventHandlerTest {
     }
 
     @Test
-    void shouldShowAValidationErrorWhenTheSelectedPartyHasChanged() {
+    void shouldPropagateConflictWhenTheSelectedPartyHasChanged() {
         // Given
         UpdatePartyDetails details = UpdatePartyDetails.builder().build();
         PCSCase caseData = PCSCase.builder()
             .addPartyDetails(AddPartyDetails.builder().managePartyOptions(ManagePartyOptions.UPDATE).build())
             .updatePartyDetails(details)
             .build();
-        doThrow(new OptimisticLockingFailureException("Party changed"))
-            .when(updatePartyService).updateParty(details, TEST_CASE_REFERENCE);
+        var conflict = new OptimisticLockingFailureException("Party changed");
+        doThrow(conflict).when(updatePartyService).updateParty(details, TEST_CASE_REFERENCE);
 
-        // When
-        SubmitResponse<State> response = underTest.submit(new EventPayload<>(TEST_CASE_REFERENCE, caseData, null));
-
-        // Then
-        assertThat(response.getErrors()).containsExactly(UpdatePartyService.PARTY_UPDATED_ERROR);
-        assertThat(response.getConfirmationBody()).isNull();
+        // When / Then
+        assertThatThrownBy(() -> underTest.submit(new EventPayload<>(TEST_CASE_REFERENCE, caseData, null)))
+            .isSameAs(conflict);
         verifyNoInteractions(confirmationPanelBuilder, addPartyService, removePartyService);
     }
 

@@ -4,12 +4,15 @@ import feign.FeignException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.validation.BindingResult;
@@ -30,6 +33,7 @@ import uk.gov.hmcts.reform.pcs.exception.InvalidPartyForAccessCodeException;
 
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -203,6 +207,23 @@ class RestExceptionHandlerTest {
         assertThat(responseEntity.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(responseEntity.getBody()).isNotNull();
         assertThat(responseEntity.getBody().message()).isEqualTo("Conflict state detected");
+    }
+
+    @ParameterizedTest
+    @MethodSource("optimisticLockingFailures")
+    void shouldHandleOptimisticLockingFailureAsConflict(OptimisticLockingFailureException exception) {
+        ResponseEntity<RestExceptionHandler.Error> responseEntity = underTest.handleConflict(exception);
+
+        assertThat(responseEntity.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(responseEntity.getBody()).isNotNull();
+        assertThat(responseEntity.getBody().message()).isEqualTo("Conflict state detected");
+    }
+
+    private static Stream<OptimisticLockingFailureException> optimisticLockingFailures() {
+        return Stream.of(
+            new OptimisticLockingFailureException("Concurrent update"),
+            new ObjectOptimisticLockingFailureException(Object.class, "party-id")
+        );
     }
 
     @Test

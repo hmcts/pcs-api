@@ -10,7 +10,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.DynamicList;
@@ -156,8 +155,10 @@ class UpdatePartyServiceTest {
 
         // When / Then
         assertThatThrownBy(() -> underTest.updateParty(details, TEST_CASE_REFERENCE))
-            .isInstanceOf(OptimisticLockingFailureException.class)
-            .hasMessage(UpdatePartyService.PARTY_UPDATED_ERROR);
+            .isInstanceOfSatisfying(ObjectOptimisticLockingFailureException.class, conflict -> {
+                assertThat(conflict.getPersistentClass()).isEqualTo(PartyEntity.class);
+                assertThat(conflict.getIdentifier()).isEqualTo(partyId);
+            });
         assertThat(party.getEmailAddress()).isEqualTo("original@test.com");
         verifyNoInteractions(partyRepository, addressMapper);
     }
