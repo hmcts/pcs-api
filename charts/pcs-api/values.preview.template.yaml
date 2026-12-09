@@ -64,6 +64,21 @@ cftlib:
     RESPOND_TO_CLAIM_DRAFT_DELETION_DISCARD_AFTER_DAYS: "30"
     ENFORCEMENT_DRAFT_DELETION_SCHEDULE: "DAILY|03:15"
     ENFORCEMENT_DRAFT_DELETION_DISCARD_AFTER_DAYS: "30"
+    RSE_LIB_HMC_TO_CFT_TOPIC: ${SERVICE_NAME}-servicebus-hmc-to-cft
+    HEARINGS_SERVICEBUS_ENABLED: "true"
+    HEARINGS_SERVICEBUS_TOPIC: ${SERVICE_NAME}-servicebus-hmc-to-cft
+    HEARINGS_SERVICEBUS_SUBSCRIPTION: ${SERVICE_NAME}-servicebus-hmc-to-cft
+  secretEnv:
+    RSE_LIB_HMC_TO_CFT_CONNECTION_STRING: {secret: pcs-sb-preview, key: connectionString}
+    HEARINGS_SERVICEBUS_CONNECTION_STRING: {secret: pcs-sb-preview, key: connectionString}
+servicebus:
+  enabled: ${CFTLIB_ENABLED}
+  resourceGroup: pcs-aso-preview-rg
+  sbNamespace: pcs-servicebus-preview
+  setup:
+    topics:
+      - name: hmc-to-cft
+        subscriptionNeeded: yes
 java:
   enabled: ${PCS_API_JAVA_ENABLED}
   # Don't modify below here
