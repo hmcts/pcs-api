@@ -362,7 +362,7 @@ export class ErrorValidationAction implements IAction {
         inputArray: recordWarrantReturn.errorValidationField.errorDropDown,
         header: recordWarrantReturn.thereIsProbErrorMessageHeader,
         dropQn: recordWarrantReturn.returnSelectLabel,
-        option: recordWarrantReturn.returnFinalOption,
+        option: recordWarrantReturn.returnFinalHiddenOption,
         button: recordWarrantReturn.continueButton
       });
 
@@ -370,8 +370,8 @@ export class ErrorValidationAction implements IAction {
         validationType: recordWarrantReturn.errorValidationType.four,
         inputArray: recordWarrantReturn.errorValidationField.errorDropDown1,
         header: recordWarrantReturn.thereIsProbErrorMessageHeader,
-        dropQn: recordWarrantReturn.outcomeSelectLabel,
-        option: recordWarrantReturn.outcomeEvictionSuccessfulOption,
+        dropQn: recordWarrantReturn.outcomeSelectHiddenLabel,
+        option: recordWarrantReturn.outcomeEvictionSuccessfulHiddenOption,
         button: recordWarrantReturn.continueButton
       });
 
@@ -379,8 +379,26 @@ export class ErrorValidationAction implements IAction {
         validationType: recordWarrantReturn.errorValidationType.four,
         inputArray: recordWarrantReturn.errorValidationField.errorDropDown2,
         header: recordWarrantReturn.thereIsProbErrorMessageHeader,
-        dropQn: recordWarrantReturn.returnNameSelectLabel,
-        option: recordWarrantReturn.outcomeEvictionSuccessfulOption,
+        dropQn: recordWarrantReturn.returnNameSelectHiddenLabel,
+        option: recordWarrantReturn.outcomeEvictionSuccessfulHiddenOption,
+        button: recordWarrantReturn.continueButton
+      });
+
+      await performAction('inputErrorValidation', {
+        validationType: recordWarrantReturn.errorValidationType.six,
+        inputArray: recordWarrantReturn.errorValidationField.errorBailiffDateField1,
+        header: recordWarrantReturn.thereIsProbErrorMessageHeader,
+        question: recordWarrantReturn.evictionDateTimeHiddenQuestion,
+        button: recordWarrantReturn.continueButton
+      });
+
+      await performAction('inputErrorValidation', {
+        validationType: recordWarrantReturn.errorValidationType.six,
+        inputArray: recordWarrantReturn.errorValidationField.errorBailiffDateField2,
+        header: recordWarrantReturn.thereIsProbErrorMessageHeader,
+        question: recordWarrantReturn.returnDateTimeHiddenQuestion,
+        outcomeQuestion: recordWarrantReturn.outcomeSelectHiddenLabel,
+        option: recordWarrantReturn.outcomeEvictionUnsuccessfulHiddenOption,
         button: recordWarrantReturn.continueButton
       });
     }

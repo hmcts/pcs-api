@@ -11,6 +11,7 @@ import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import {recordWarrantReturn} from "@data/page-data-figma/page-data-caseManagement-figma/recordWarrantReturn.page.data";
+import {checkYourAnswersRecordWarrantOutcome} from "@data/page-data-figma/page-data-caseManagement-figma";
 
 test.use({ storageState: undefined })
 
@@ -59,11 +60,11 @@ test.afterEach(async () => {
 });
 
 test.describe('Bailiff management - Bailiff records warrant outcome @nightly', async () => {
-  test('Bailiff management - Bailiff records successful eviction warrant outcome',
+  test('Bailiff management - Bailiff records Final - successful eviction warrant outcome',
     {
       tag: ['@CM', '@regression'],
       annotation: [
-        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7347` },
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7347 , https://hmcts.atlassian.net/browse/HDPI-9766` },
       ],
     },
     async () => {
@@ -90,9 +91,10 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
       await test.step('When the user records a final return with outcome, return name, eviction date and time and additional details', async () => {
         await performAction('recordWarrantReturn', {
           question: recordWarrantReturn.returnSelectLabel,
-          option: recordWarrantReturn.returnFinalOption,
-          outcome: recordWarrantReturn.outcomeEvictionSuccessfulOption,
-          returnName: recordWarrantReturn.returnNameEvictionSuccessfulOption,
+          option: recordWarrantReturn.returnFinalHiddenOption,
+          outcome: recordWarrantReturn.outcomeEvictionSuccessfulHiddenOption,
+          returnName: recordWarrantReturn.returnNameEvictionSuccessfulHiddenOption,
+          dateAndTimeQuestion: recordWarrantReturn.evictionDateTimeHiddenQuestion,
           evictionDateTime: evictionDateTime,
           label: recordWarrantReturn.additionalDetailsTextLabel,
           additionalDetails: additionalDetailsText,
@@ -101,14 +103,16 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
       });
     });
 
-  test('Bailiff management - Bailiff records unsuccessful eviction warrant outcome',
+  test('Bailiff management - Bailiff records Final - unsuccessful eviction warrant outcome',
     {
       tag: ['@CM', '@regression'],
       annotation: [
-        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7347` },
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7347 , https://hmcts.atlassian.net/browse/HDPI-9766` },
       ],
     },
     async () => {
+      const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const evictionDateTime = `${yesterday.getDate()}/${yesterday.getMonth() + 1}/${yesterday.getFullYear()}/10/30`;
       const additionalDetailsText = CaseManagementCommonUtils.generateRandomString(recordWarrantReturn.additionalDetailsInputText);
 
       await test.step(`Given the user selects the "${caseSummary.recordWarrant}" event from the event dropdown`, async () => {
@@ -122,15 +126,57 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
         });
       });
 
-      await test.step(`When the user records a final return with outcome "${recordWarrantReturn.outcomeEvictionUnsuccessfulOption}", return name "${recordWarrantReturn.returnNameEvictionUnsuccessfulOption}" and additional details`, async () => {
+      await test.step(`When the user records a final return with outcome "${recordWarrantReturn.outcomeEvictionUnsuccessfulHiddenOption}", return name "${recordWarrantReturn.returnNameEvictionUnsuccessfulHiddenOption}" and additional details`, async () => {
         await performAction('recordWarrantReturn', {
           question: recordWarrantReturn.returnSelectLabel,
-          option: recordWarrantReturn.returnFinalOption,
-          outcome: recordWarrantReturn.outcomeEvictionUnsuccessfulOption,
-          returnName: recordWarrantReturn.returnNameEvictionUnsuccessfulOption,
+          option: recordWarrantReturn.returnFinalHiddenOption,
+          outcome: recordWarrantReturn.outcomeEvictionUnsuccessfulHiddenOption,
+          returnName: recordWarrantReturn.returnNameEvictionUnsuccessfulHiddenOption,
+          dateAndTimeQuestion: recordWarrantReturn.returnDateTimeHiddenQuestion,
+          evictionDateTime: evictionDateTime,
           label: recordWarrantReturn.additionalDetailsTextLabel,
           additionalDetails: additionalDetailsText,
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
+          nextPage: checkYourAnswersRecordWarrantOutcome.mainHeader
+        });
+      });
+    });
+
+  test('Bailiff management - Bailiff records Final - cancelled eviction warrant outcome',
+    {
+      tag: ['@CM', '@regression'],
+      annotation: [
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7347 , https://hmcts.atlassian.net/browse/HDPI-9766` },
+      ],
+    },
+    async () => {
+      const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const evictionDateTime = `${yesterday.getDate()}/${yesterday.getMonth() + 1}/${yesterday.getFullYear()}/10/30`;
+      const additionalDetailsText = CaseManagementCommonUtils.generateRandomString(recordWarrantReturn.additionalDetailsInputText);
+
+      await test.step(`Given the user selects the "${caseSummary.recordWarrant}" event from the event dropdown`, async () => {
+        await performAction('selectAnEvent', { eventType: caseSummary.recordWarrant });
+        await performValidation('mainHeader', recordWarrantReturn.mainHeader);
+      });
+
+      await test.step('And the user validates the eviction details on the Record warrant return screen', async () => {
+        await performAction('validateEvictionDetails', {
+          submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
+        });
+      });
+
+      await test.step(`When the user records a final return with outcome "${recordWarrantReturn.outcomeEvictionUnsuccessfulHiddenOption}", return name "${recordWarrantReturn.returnNameEvictionUnsuccessfulHiddenOption}" and additional details`, async () => {
+        await performAction('recordWarrantReturn', {
+          question: recordWarrantReturn.returnSelectLabel,
+          option: recordWarrantReturn.returnFinalHiddenOption,
+          outcome: recordWarrantReturn.outcomeEvictionCancelHiddenOption,
+          returnName: recordWarrantReturn.returnNameEvictionUnsuccessfulHiddenOption,
+          dateAndTimeQuestion: recordWarrantReturn.returnDateTimeHiddenQuestion,
+          evictionDateTime: evictionDateTime,
+          label: recordWarrantReturn.additionalDetailsTextLabel,
+          additionalDetails: additionalDetailsText,
+          submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
+          nextPage: checkYourAnswersRecordWarrantOutcome.mainHeader
         });
       });
     });
@@ -139,10 +185,12 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
     {
       tag: ['@CM', '@regression'],
       annotation: [
-        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7347` },
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7347 , https://hmcts.atlassian.net/browse/HDPI-9766` },
       ],
     },
     async () => {
+      const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const evictionDateTime = `${yesterday.getDate()}/${yesterday.getMonth() + 1}/${yesterday.getFullYear()}/10/30`;
       const additionalDetailsText = CaseManagementCommonUtils.generateRandomString(recordWarrantReturn.additionalDetailsInputText);
 
       await test.step(`Given the user selects the "${caseSummary.recordWarrant}" event from the event dropdown`, async () => {
@@ -156,15 +204,19 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
         });
       });
 
-      await test.step(`When the user records an "${recordWarrantReturn.returnInterimOption}" return with return name "${recordWarrantReturn.returnNameInterimOption}" and additional details`, async () => {
+      await test.step(`When the user records an "${recordWarrantReturn.returnInterimHiddenOption}" return with return name "${recordWarrantReturn.returnNameInterimHiddenOption}" and additional details`, async () => {
         await performAction('recordWarrantReturn', {
           question: recordWarrantReturn.returnSelectLabel,
-          option: recordWarrantReturn.returnInterimOption,
-          returnName: recordWarrantReturn.returnNameInterimOption,
+          option: recordWarrantReturn.returnInterimHiddenOption,
+          returnName: recordWarrantReturn.returnNameInterimHiddenOption,
+          dateAndTimeQuestion: recordWarrantReturn.returnDateTimeHiddenQuestion,
+          evictionDateTime: evictionDateTime,
           label: recordWarrantReturn.additionalDetailsTextLabel,
           additionalDetails: additionalDetailsText,
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
+          nextPage: checkYourAnswersRecordWarrantOutcome.mainHeader
         });
       });
     });
+
 });

@@ -972,45 +972,37 @@ export class CaseManagementAction implements IAction {
   }
 
   private async recordWarrantReturn(page: Page, warrantReturn: actionRecord): Promise<void> {
-    //await this.validateCaseDetails(warrantReturn.submitPayload);
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid});
-    await performValidation('text', {
-      elementType: 'paragraph',
-      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
-    });
+    // await this.validateCaseDetails(warrantReturn.submitPayload);
     await performAction('select', warrantReturn.question, warrantReturn.option);
-    // Outcome, Return name and Eviction date and time only render for some returns (e.g. Final).
+    // Select Outcome.
     if (warrantReturn.outcome) {
-      await performAction('select', recordWarrantReturn.outcomeSelectLabel, warrantReturn.outcome);
+      await performAction('select', recordWarrantReturn.outcomeSelectHiddenLabel, warrantReturn.outcome);
     }
-    if (warrantReturn.outcome === recordWarrantReturn.outcomeEvictionUnsuccessfulOption) {
-      // Eviction unsuccessful: pick a reason from Return name; there is no Eviction date and time.
-      const returnName = (warrantReturn.returnName as string) ?? recordWarrantReturn.returnNameEvictionUnsuccessfulOption;
-      await performAction('select', recordWarrantReturn.returnNameSelectLabel, returnName);
-    } else {
-      if (warrantReturn.returnName) {
-        await performAction('select', recordWarrantReturn.returnNameSelectLabel, warrantReturn.returnName);
-      }
-      if (warrantReturn.evictionDateTime) {
-        await this.enterEvictionDateTime(page, warrantReturn.evictionDateTime as string);
-      }
+    // Return Name is required for all three outcomes.
+    if (warrantReturn.returnName) {
+      await performAction('select', recordWarrantReturn.returnNameSelectHiddenLabel, warrantReturn.returnName);
     }
+    // Return date and time is required for all three outcomes.
+    if (warrantReturn.evictionDateTime) {
+      await this.enterEvictionDateTime(page, warrantReturn.evictionDateTime as string, warrantReturn.dateAndTimeQuestion as string);
+    }
+    // Additional details (optional).
     if (warrantReturn.additionalDetails) {
       await performAction('inputText', warrantReturn.label, warrantReturn.additionalDetails);
     }
-    await performAction('clickButton', recordWarrantReturn.continueButton);
+    await performAction('reTryOnCallBackError', recordWarrantReturn.continueButton, warrantReturn.nextPage as string);
   }
 
   // dateTime is DD/MM/YYYY/HH/mm, the same order as the Day, Month, Year, Hour and Minute inputs.
-  private async enterEvictionDateTime(page: Page, dateTime: string): Promise<void> {
+  private async enterEvictionDateTime(page: Page, dateTime: string, dateAndTimeQuestion: string): Promise<void> {
     const [day, month, year, hour, minute] = dateTime.split('/');
-    const group = page.getByRole('group', { name: recordWarrantReturn.evictionDateTimeQuestion });
+    const group = page.getByRole('group', {name: dateAndTimeQuestion});
     const fields: [string, string][] = [
-      [recordWarrantReturn.dayTextLabel, day],
-      [recordWarrantReturn.monthTextLabel, month],
-      [recordWarrantReturn.yearTextLabel, year],
-      [recordWarrantReturn.hourTextLabel, hour],
-      [recordWarrantReturn.minuteTextLabel, minute],
+      [recordWarrantReturn.dayHiddenTextLabel, day],
+      [recordWarrantReturn.monthHiddenTextLabel, month],
+      [recordWarrantReturn.yearHiddenTextLabel, year],
+      [recordWarrantReturn.hourHiddenTextLabel, hour],
+      [recordWarrantReturn.minuteHiddenTextLabel, minute],
     ];
     for (const [label, value] of fields) {
       await group.getByLabel(label, { exact: true }).fill(value);
@@ -1024,8 +1016,8 @@ export class CaseManagementAction implements IAction {
         .filter({ has: page.locator('.govuk-summary-list__key', { hasText: key }) })
         .locator('.govuk-summary-list__value');
 
-    await expect(summaryValue(recordWarrantReturn.claimantTypeTableHeader)).toHaveText(payLoad.claimantType.value.label);
-    await expect(summaryValue(recordWarrantReturn.claimantNameTableHeader)).toHaveText(payLoad.claimantName);
+    await expect(summaryValue(recordWarrantReturn.claimantTypeTableText)).toHaveText(payLoad.claimantType.value.label);
+    await expect(summaryValue(recordWarrantReturn.claimantNameTableText)).toHaveText(payLoad.claimantName);
 
     const defendantNames: string[] = [];
     if (payLoad.defendant1.nameKnown === 'YES') {
@@ -1039,17 +1031,13 @@ export class CaseManagementAction implements IAction {
       }
     }
     for (const name of defendantNames) {
-      await expect(summaryValue(recordWarrantReturn.defendantsNamesTableHeader)).toContainText(name);
+      await expect(summaryValue(recordWarrantReturn.defendantsNamesTableText)).toContainText(name);
     }
   }
 
 
-  private async confirmAddJudicialNotes(): Promise<void> {
-    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
-    await performValidation('text', {
-      elementType: 'paragraph',
-      text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
-    });
+  private async confirmAddJudicialNotes(confirmNotes: actionRecord): Promise<void> {
+    await this.validateCaseDetails(confirmNotes.submitPayload)
     await performValidation('mainHeader', confirmJudicialNotes.mainHeader);
     await performValidation('text', { elementType: 'inlineText', text: confirmJudicialNotes.judicialNotesAddedParagraph });
     await performValidation('text', { elementType: 'paragraph', text: confirmJudicialNotes.youDoNotNeedParagraph });
@@ -1125,16 +1113,10 @@ export class CaseManagementAction implements IAction {
       `✅ ${judicialNotes.table} validation passed`
     );
   }
-    private async confirmRemoveParty(confirmAdd: actionRecord): Promise<void> {
-      let submitPayLoad = confirmAdd.submitPayload as Record<string, any>;
-      const newUser = `${confirmAdd.userType} ${confirmAdd.name}`
-      await performValidation('text', { elementType: 'inlineText', text: 'Case number: ' + caseInfo.fid });
-      await performValidation('text', {
-      elementType: 'inlineText',
-      text: `${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
-    });
-    await performValidation('text', { elementType: 'inlineText', text: `${newUser} removed` });
-    await performValidation('text', { elementType: 'inlineText', text: `${submitPayLoad.claimantName} vs ${await this.getDefendantClaimDetails(submitPayLoad)}` });
+  private async confirmRemoveParty(page: Page, confirmAdd: actionRecord): Promise<void> {
+    let submitPayLoad = confirmAdd.submitPayload as Record<string, any>;
+    const newUser = `${confirmAdd.userType} ${confirmAdd.name}`
+    await this.confirmationPageValidation(submitPayLoad, `${newUser} removed`)
     await performValidation('mainHeader', confirmManageParties.mainHeader);
     await performAction('clickButton', confirmManageParties.closeAndReturnToCaseOverviewButton);
   }
@@ -1308,6 +1290,43 @@ export class CaseManagementAction implements IAction {
             }).toPass({
               timeout: VERY_LONG_TIMEOUT,
             });
+            break;
+
+          case 'bailiffDateField':
+            if (validationArr.option) {
+              await performAction('select', validationArr.drpDownQuestion, validationArr.option
+              );
+            }
+
+            for (const item of validationArr.inputArray) {
+              if (item.type === 'empty') {
+                await performAction('clickButton', validationArr.button);
+
+                await performValidation('inputError', String(validationArr.question), item.errInlineMessage);
+
+                await performValidation('errorMessage', validationArr.header1 || validationArr.header, item.errMessage
+                );
+
+              } else if (item.type === 'invalid') {
+                await this.enterEvictionDateTime(
+                  page,
+                  String(item.dateTime),
+                  String(validationArr.question)
+                );
+
+                await performAction('clickButton', validationArr.button);
+
+                await expect(async () => {
+                  await performValidation('errorMessage', {
+                    header: validationArr.header1 || validationArr.header,
+                    message: String(item.errMessage).trim()
+                  });
+                }).toPass({
+                  intervals: [1_000, 2_000, 3_000],
+                  timeout: VERY_LONG_TIMEOUT
+                });
+              }
+            }
             break;
 
           default:
@@ -1595,7 +1614,7 @@ export class CaseManagementAction implements IAction {
   }
 
   private async validateCaseDetails(payLoadInput: any) {
-    
+
       const payLoad = payLoadInput as Record<string, any>;
       const featureFlag = await resolveLdFlagged(
         whenLdFlag(BAILIFF_MANAGEMENT_ENABLED, {
@@ -1610,7 +1629,7 @@ export class CaseManagementAction implements IAction {
         elementType: 'paragraph',
         text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
       });
-      
+
       if (featureFlag) {
         await performValidation('text', { elementType: 'paragraph', text: `${payLoad.claimantName} vs ${await this.getDefendantClaimDetails(payLoad)}` });
       }
