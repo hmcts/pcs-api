@@ -27,7 +27,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState.COUNTER_CLAIM_ISSUED;
@@ -83,7 +82,7 @@ class OrderCaseContext {
         );
     }
 
-    /** The court managing the case, as an order names where the judge sits: its name and its venue's short name. */
+    /** The court managing the case, as an order names where the judge sits: its name, or its venue's without one. */
     private String court(PcsCaseEntity pcsCase) {
         Integer epimsId = pcsCase.getCaseManagementLocation();
         List<CourtVenue> venues = epimsId == null ? List.of()
@@ -93,9 +92,7 @@ class OrderCaseContext {
                 "No court venue found for epimsId " + epimsId + " on case " + pcsCase.getCaseReference());
         }
         CourtVenue venue = venues.getFirst();
-        return Stream.of(venue.courtName(), Optional.ofNullable(venue.externalShortName()).orElse(venue.venueName()))
-            .filter(StringUtils::isNotBlank)
-            .collect(Collectors.joining(" "));
+        return StringUtils.firstNonBlank(venue.courtName(), venue.venueName());
     }
 
     /** The case's current bundle, for those given the case's bundles. */
@@ -103,7 +100,7 @@ class OrderCaseContext {
         if (!bundleView.shownInMakeOrder()) {
             return null;
         }
-        return bundles.findFirstByCaseIdOrderByCaseRevisionDesc(pcsCase.getId())
+        return bundles.findFirstByCaseIdOrderByCaseRevisionDescCreatedAtDesc(pcsCase.getId())
             .map(bundle -> new OrderStart.CaseBundle(bundle.getDocumentId(), bundle.getFileName(),
                                                      bundle.getCreatedAt()))
             .orElse(null);

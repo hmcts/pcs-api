@@ -37,7 +37,21 @@ public interface HearingRepository extends JpaRepository<HearingEntity, Integer>
     @Query("SELECT MAX(h.noticeNumber) FROM HearingEntity h WHERE h.pcsCase = :pcsCase")
     Integer findLatestNoticeNumber(@Param("pcsCase") PcsCaseEntity pcsCase);
 
+    @Query(value = """
+        SELECT key AS code, value_en AS label
+        FROM public.change_reasons
+        WHERE active = 'YES'
+        ORDER BY value_en, key
+        """, nativeQuery = true)
+    List<ChangeReason> findActiveChangeReasons();
+
     interface CancellationReason {
+        String getCode();
+
+        String getLabel();
+    }
+
+    interface ChangeReason {
         String getCode();
 
         String getLabel();
