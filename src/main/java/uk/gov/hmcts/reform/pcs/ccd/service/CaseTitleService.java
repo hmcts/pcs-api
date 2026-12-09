@@ -93,7 +93,7 @@ public class CaseTitleService {
         if (bundles == null || bundles.isEmpty()) {
             return "";
         }
-        UUID documentId = documentIds.extractDocumentId(bundles.getFirst().getValue().getUrl());
+        UUID documentId = documentIds.extractDocumentId(bundles.getFirst().getValue().getDocumentUrl());
         return """
 
                 <p class="govuk-body govuk-!-margin-top-2 govuk-!-margin-bottom-0">
