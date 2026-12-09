@@ -995,8 +995,8 @@ class NotificationServiceTest {
         }
 
         @Test
-        @DisplayName("Should send warrant of possession submitted email to the claimant")
-        void givenWarrantOfPossessionIsSubmitted_whenSendEnforcementSubmittedEmail_thenScheduleEmail() {
+        @DisplayName("Should send an enforcement email to a Welsh recipient with the Welsh template")
+        void givenWelshLanguage_whenSendEnforcementEmail_thenScheduleWelshTemplate() {
 
             PcsCaseEntity pcsCaseEntity = mock(PcsCaseEntity.class);
             when(pcsCaseEntity.getClaims()).thenReturn(List.of(mock(ClaimEntity.class)));
@@ -1010,16 +1010,15 @@ class NotificationServiceTest {
 
             when(personalisation.toMap())
                 .thenReturn(expectedPersonalisation);
-
             when(notificationPersonalisationFactory.forParty(claimant, pcsCaseEntity))
                 .thenReturn(personalisation);
             when(templateConfiguration.getWelshTemplateId(EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED))
                 .thenReturn(TEMPLATE_ID);
-
             when(notificationRepository.save(any()))
                 .thenReturn(mock(CaseNotification.class));
 
-            notificationService.sendEnforcementSubmittedEmail(
+
+            notificationService.sendEnforcementEmail(
                 claimant, EmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED, LanguageUsed.WELSH);
 
             verify(schedulerClient).scheduleIfNotExists(schedulableInstanceCaptor.capture());
