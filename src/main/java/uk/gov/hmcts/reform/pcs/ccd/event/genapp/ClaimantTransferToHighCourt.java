@@ -59,9 +59,9 @@ public class ClaimantTransferToHighCourt implements CCDConfig<PCSCase, State, Us
             .readonly(XuiGenAppRequest::getApplicationType, NEVER_SHOW, true)
             .done();
 
+        // TODO: Add other pages for the flow in part 2
         new PageBuilder(eventBuilder)
             .add(new WhyMakingApplication());
-            //TODO:Add other pages for the flow in part 2
     }
 
     PCSCase start(EventPayload<PCSCase, State> eventPayload) {
