@@ -250,7 +250,8 @@ class RespondPossessionClaimTest extends BaseEventTest {
         CounterClaimSubmitConfirmationService confirmationService = new CounterClaimSubmitConfirmationService(
             partyService,
             paymentService,
-            objectMapper
+            objectMapper,
+            organisationService
         );
 
         submitEventHandler = new SubmitEventHandler(
