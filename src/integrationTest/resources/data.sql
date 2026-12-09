@@ -77,3 +77,12 @@ ON CONFLICT (key) DO NOTHING;
 INSERT INTO hearing_type (key, value_en, value_cy, lov_order, active) VALUES
     ('TODO-hearingType-OTHER', 'Other', 'Arall', 99, 'YES')
 ON CONFLICT (key) DO NOTHING;
+
+-- HDPI-8826 test scaffolding: seed claim_type (real AAA3 keys, CRD category claimType) for claim.claim_type_key.
+INSERT INTO claim_type (key, value_en, value_cy, lov_order, active) VALUES
+    ('AAA3-PLD', 'Standard Possession Claim (Private Landlord - England)', NULL, 1, 'YES'),
+    ('AAA3-WPL', 'Standard Possession Claim (Private Landlord - Wales)', NULL, 2, 'YES'),
+    ('AAA3-SLD', 'Standard Possession Claim (Social Landlord - England)', NULL, 3, 'YES'),
+    ('AAA3-WSL', 'Standard Possession Claim (Social Landlord - Wales)', NULL, 4, 'YES'),
+    ('AAA3-MOR', 'Standard Possession Claim (Mortgage)', NULL, 5, 'YES')
+ON CONFLICT (key) DO NOTHING;
