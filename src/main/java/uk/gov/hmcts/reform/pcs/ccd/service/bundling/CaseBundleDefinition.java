@@ -45,9 +45,6 @@ import java.util.stream.Collectors;
 public class CaseBundleDefinition implements CaseEventHook {
 
     public static final String NAME = "case-bundle";
-    /** Case file view folder for generated bundles; not a CaseFileCategory, as those drive the upload journeys. */
-    public static final String FOLDER_ID = "bundles";
-    public static final String FOLDER_LABEL = "Bundles";
     static final String BUNDLE_TITLE = "Case bundle";
     private static final ZoneId UK = ZoneId.of("Europe/London");
 
@@ -96,7 +93,8 @@ public class CaseBundleDefinition implements CaseEventHook {
             .pageNumbers(PageNumbers.BOTTOM_CENTRE_N_OF_M)
             // A document that cannot be included gets a page saying so, rather than no bundle.
             .missingDocuments(MissingDocuments.PLACEHOLDER)
-            .category(FOLDER_ID);
+            // No longer a case file view folder. Kept because changing the request renders every case's bundle again.
+            .category("bundles");
         Arrays.stream(CaseFileCategory.values())
             .sorted(Comparator.comparingInt(CaseFileCategory::getDisplayOrder))
             .forEach(category -> bundle.section(folderSection(category, byFolder.getOrDefault(category, List.of()))));
