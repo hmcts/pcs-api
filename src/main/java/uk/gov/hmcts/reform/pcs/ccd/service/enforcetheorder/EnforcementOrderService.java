@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
@@ -15,9 +16,14 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategyFactory;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 
+import java.util.EnumSet;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.BREATHING_SPACE;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.CASE_PROGRESSION;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.DRAFT_DISCARDED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.PENDING_CASE_ISSUED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.REQUESTED_FOR_DELETION;
@@ -25,6 +31,13 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementStat
 @Service
 @AllArgsConstructor
 public class EnforcementOrderService {
+
+    /**
+     * States of an application that has been submitted and not withdrawn. BREATHING_SPACE is included pending
+     * confirmation from the team.
+     */
+    private static final Set<EnforcementState> SUBMITTED_STATES =
+            EnumSet.of(PENDING_CASE_ISSUED, CASE_PROGRESSION, BREATHING_SPACE);
 
     private final EnforcementOrderRepository enforcementOrderRepository;
     private final PcsCaseService pcsCaseService;
@@ -55,29 +68,29 @@ public class EnforcementOrderService {
 
         EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
                 .pcsCase(pcsCaseEntity)
-                .enforcementOrder(EnforcementOrder.builder().build())
                 .state(AWAITING_SUBMISSION_TO_HMCTS)
                 .build();
         pcsCaseEntity.getEnforcementOrders().add(enforcementOrderEntity);
         enforcementOrderRepository.save(enforcementOrderEntity);
     }
 
-    public EnforcementOrder retrieveEnforcementOrder(long caseReference, SelectEnforcementType enforcementType) {
-        PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        Set<EnforcementOrderEntity> enforcementEntitySet = pcsCaseEntity.getEnforcementOrders();
-        if (CollectionUtils.isEmpty(enforcementEntitySet)) {
-            return null;
-        }
+    /**
+     * Whether the case has a submitted warrant, which makes a Warrant of Restitution available.
+     */
+    public boolean hasWarrant(long caseReference) {
+        UUID pcsCaseId = pcsCaseService.loadCase(caseReference).getId();
+        return enforcementOrderRepository.existsWarrantForCase(pcsCaseId, SUBMITTED_STATES);
+    }
 
-        return enforcementEntitySet
+    /**
+     * The case's most recently submitted warrant, with its warrant and risk profile details loaded.
+     */
+    @Transactional(readOnly = true)
+    public Optional<EnforcementOrderEntity> findLatestWarrant(long caseReference) {
+        UUID pcsCaseId = pcsCaseService.loadCase(caseReference).getId();
+        return enforcementOrderRepository.findWarrantsForCaseNewestFirst(pcsCaseId, SUBMITTED_STATES)
                 .stream()
-                .filter(entity -> entity.getState() != DRAFT_DISCARDED
-                                && entity.getState() != REQUESTED_FOR_DELETION)
-                .map(EnforcementOrderEntity::getEnforcementOrder)
-                .filter(order ->
-                        order.getChooseEnforcementType().getValue().getCode().equals(enforcementType.name()))
-                .findFirst()
-                .orElse(null);
+                .findFirst();
     }
 
     @Transactional
@@ -85,11 +98,11 @@ public class EnforcementOrderService {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
 
         EnforcementOrderEntity enfEntity = findDraftEnforcementOrderEntity(pcsCaseEntity);
-        enfEntity.setEnforcementOrder(enforcementOrder);
+        SelectEnforcementType type =
+                SelectEnforcementType.valueOf(enforcementOrder.getChooseEnforcementType().getValueCode());
+        enfEntity.setType(type);
         enfEntity.setState(PENDING_CASE_ISSUED);
-        strategyFactory.getStrategy(SelectEnforcementType.valueOf(
-                        enforcementOrder.getChooseEnforcementType().getValueCode()))
-                .process(enfEntity, enforcementOrder);
+        strategyFactory.getStrategy(type).process(enfEntity, enforcementOrder);
 
         draftCaseDataService.deleteUnsubmittedCaseData(caseReference, EventId.enforceTheOrder);
 
