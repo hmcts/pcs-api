@@ -475,6 +475,9 @@ shutter:
   service: ${SHUTTER_SERVICE:false}
 
 ccd:
+  # PCS publishes no CCD case event messages and ships no definition snapshots.
+  messaging:
+    enabled: false
   decentralised-runtime:
     retain-and-dispose:
       # off | dry-run | live. Prefer dry-run in preview before enabling live.
