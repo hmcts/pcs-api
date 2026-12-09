@@ -1,6 +1,8 @@
 package uk.gov.hmcts.reform.pcs.ccd.task;
 
 import com.github.kagkarlsson.scheduler.task.helper.RecurringTask;
+import com.github.kagkarlsson.scheduler.task.schedule.Schedule;
+import com.github.kagkarlsson.scheduler.task.schedule.Schedules;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.OrderPackSender;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -53,10 +56,23 @@ class BulkPrintScheduledTaskTest {
     @Mock
     private OrderPackSender orderPackSender;
 
+    private static final String DEFAULT_SCHEDULE = "DAILY|15:00|Europe/London";
+
     @Test
-    @DisplayName("Builds the task with the nightly default schedule")
-    void shouldBuildTaskWithNightlyDefaultSchedule() {
-        assertThat(component("DAILY|02:00", null).bulkPrintTask()).isNotNull();
+    @DisplayName("Builds the task with the daily default schedule")
+    void shouldBuildTaskWithDailyDefaultSchedule() {
+        assertThat(component(DEFAULT_SCHEDULE, null).bulkPrintTask()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("Default schedule runs at 3pm UK time in both GMT and BST")
+    void shouldRunDefaultScheduleAtThreePmUkTimeAcrossClockChanges() {
+        Schedule schedule = Schedules.parseSchedule(DEFAULT_SCHEDULE);
+
+        assertThat(schedule.getInitialExecutionTime(Instant.parse("2026-01-15T09:00:00Z")))
+            .isEqualTo(Instant.parse("2026-01-15T15:00:00Z"));
+        assertThat(schedule.getInitialExecutionTime(Instant.parse("2026-07-15T09:00:00Z")))
+            .isEqualTo(Instant.parse("2026-07-15T14:00:00Z"));
     }
 
     @Test
