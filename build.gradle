@@ -197,7 +197,7 @@ tasks.register('definitionTest', Test) {
   group = "verification"
   dependsOn 'generateCCDConfig'
   inputs.dir(layout.buildDirectory.dir('definitions'))
-  inputs.property('caseTypeSuffix', providers.environmentVariable('CASE_TYPE_SUFFIX').orElse(''))
+  inputs.property('caseTypeSuffix', provider { environment['CASE_TYPE_SUFFIX'] ?: '' })
   testClassesDirs = sourceSets.test.output.classesDirs
   classpath = sourceSets.test.runtimeClasspath
 
@@ -655,7 +655,7 @@ tasks.register('migratePostgresDatabase', FlywayMigrateTask) {
 
 project.tasks.named("generateCCDConfig") {
   // the suffix changes the output directory, so a change must rerun the generator
-  inputs.property('caseTypeSuffix', providers.environmentVariable('CASE_TYPE_SUFFIX').orElse(''))
+  inputs.property('caseTypeSuffix', provider { environment['CASE_TYPE_SUFFIX'] ?: '' })
   // random port, so generating never clashes with a running pcs-api or bootWithCCD
   environment 'SERVER_PORT', '0'
   environment 'SPRING_PROFILES_ACTIVE', 'config-gen'
@@ -790,6 +790,7 @@ cftlibTest {
   // The judges' case bundle is rendered in the background through CDAM (CaseBundleTest)
   environment 'CASE_BUNDLE_ENABLED', 'true'
   environment 'CASE_BUNDLE_WORKER_ENABLED', 'true'
+  systemProperty 'feature.case-bundle-view-enabled', 'true'
 
   // Override feature flags for tests
   systemProperty 'feature.bulk-print-enabled', 'true'
@@ -815,6 +816,17 @@ tasks.register('e2eTest') {
 
 
 check.dependsOn cftlibTest
+
+// Jenkins runs these tests while its deploy track sets these variables for the whole build, so the tests ignore them.
+// Generating definitions on their own, as Jenkins does before importing them, still uses them.
+gradle.taskGraph.whenReady { graph ->
+  def localTests = [test, integration, definitionTest, cftlibTest]
+  if (localTests.any { graph.hasTask(it) }) {
+    (localTests + generateCCDConfig).each { task ->
+      ['CASE_API_URL', 'CASE_TYPE_SUFFIX', 'SHUTTER_SERVICE'].each { task.environment.remove(it) }
+    }
+  }
+}
 
 // Add wiremock docker compose dependency
 dockerCompose.isRequiredBy bootWithCCD
