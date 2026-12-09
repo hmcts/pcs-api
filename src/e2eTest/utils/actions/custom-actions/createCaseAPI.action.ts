@@ -158,7 +158,7 @@ export class CreateCaseAPIAction implements IAction {
         data: enforceCasePayloadData,
         event: { id: enforceWarrantApiData.enforceCaseEventName },
         event_token: process.env.ENFORCE_EVENT_TOKEN,
-      });
+      }));
       console.log(`\n✅ ENFORCEMENT APPLICATION SUCCESSFUL WITH STATUS: ${enforceResponse.status}`);
     } catch (error: any) {
       const status = error?.response?.status;
