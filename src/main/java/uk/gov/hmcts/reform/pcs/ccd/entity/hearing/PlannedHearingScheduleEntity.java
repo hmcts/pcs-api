@@ -56,6 +56,9 @@ public class PlannedHearingScheduleEntity {
     @Column(nullable = false)
     private String plannedHearingVenueKey;
 
+    /** HMC's courtroom ID for the day, if List Assist gave one. */
+    private String plannedHearingRoomKey;
+
     @OneToMany(mappedBy = "plannedHearingDay", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<PlannedHearingPartyEntity> parties = new ArrayList<>();

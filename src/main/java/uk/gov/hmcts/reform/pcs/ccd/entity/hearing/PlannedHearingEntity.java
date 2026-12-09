@@ -16,6 +16,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -43,8 +44,25 @@ public class PlannedHearingEntity {
     @JoinColumn(name = "case_hearing_id", nullable = false, unique = true)
     private HearingEntity hearing;
 
+    private Integer pcsPlannedHearingVersion;
+
+    /** The hearing response this listing came from (no hearing_response table yet). */
+    private UUID hearingResponseId;
+
     /** DRAFT, FIXED, PROV or CNCL, by listing_status key. */
     private String listingStatusKey;
+
+    /** List Assist's case status for the listing (no case_status table yet). */
+    private String listingCaseStatusKey;
+
+    private Boolean sendAmendNotificationFlag;
+
+    private Boolean isIntegratedFlag;
+
+    /** Why the planned hearing was cancelled, by case_management_cancellation_reason key. */
+    private String plannedHearingCancellationReasonKey;
+
+    private LocalDateTime plannedHearingCancellationDatetime;
 
     @OneToMany(mappedBy = "plannedHearing", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("plannedStartDatetime")

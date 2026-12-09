@@ -17,17 +17,31 @@ ALTER TABLE public.hearing
   ADD COLUMN pcs_hearing_status VARCHAR(64);
 
 -- What was asked for, one row per version of the request: HMC raises the version each time it is amended.
+-- HMC's hearing window is either a date range or a date and time the hearing must start, so it takes three columns.
 CREATE TABLE public.hearing_requirements
 (
   id UUID CONSTRAINT hearing_requirements_pk PRIMARY KEY,
   case_hearing_id INTEGER NOT NULL
     CONSTRAINT hearing_requirements_case_hearing_fk REFERENCES public.hearing (id) ON DELETE CASCADE,
-  version_number INTEGER NOT NULL,
+  hmc_hearing_request_version INTEGER NOT NULL,
+  is_auto_list_flag BOOLEAN,
+  hearing_source VARCHAR(64),
   hearing_type_key VARCHAR(64) NOT NULL
     CONSTRAINT hearing_requirements_hearing_type_fk REFERENCES public.hearing_type (key),
   hearing_priority_key VARCHAR(64) NOT NULL
     CONSTRAINT hearing_requirements_hearing_priority_fk REFERENCES public.hearing_priority (key),
-  CONSTRAINT hearing_requirements_version_uk UNIQUE (case_hearing_id, version_number)
+  is_hearing_in_welsh_flag BOOLEAN,
+  hearing_window_start_date DATE,
+  hearing_window_end_date DATE,
+  hearing_window_first_datetime TIMESTAMP WITHOUT TIME ZONE,
+  duration_minutes INTEGER,
+  listing_comments TEXT,
+  number_of_physical_attendees INTEGER,
+  is_private_hearing_required_flag BOOLEAN,
+  additional_security_req_flag BOOLEAN,
+  interpreter_booking_required_flag BOOLEAN,
+  is_linked_hearing BOOLEAN,
+  CONSTRAINT hearing_requirements_version_uk UNIQUE (case_hearing_id, hmc_hearing_request_version)
 );
 
 -- The hearing-level channels requested (in person, video, ...): none, one or several per request version.
@@ -42,14 +56,24 @@ CREATE TABLE public.hearing_channel_requirements
 );
 
 -- What List Assist scheduled, as opposed to what was asked for. A hearing has one, updated as the listing changes.
+-- hearing_response_id and listing_case_status_key have no foreign key: the hearing_response and case_status tables
+-- are not in this version of the model.
 CREATE TABLE public.planned_hearing
 (
   id UUID CONSTRAINT planned_hearing_pk PRIMARY KEY,
   case_hearing_id INTEGER NOT NULL
     CONSTRAINT planned_hearing_case_hearing_fk REFERENCES public.hearing (id) ON DELETE CASCADE
     CONSTRAINT planned_hearing_case_hearing_uk UNIQUE,
+  pcs_planned_hearing_version INTEGER,
+  hearing_response_id UUID,
   listing_status_key VARCHAR(64)
-    CONSTRAINT planned_hearing_listing_status_fk REFERENCES public.listing_status (key)
+    CONSTRAINT planned_hearing_listing_status_fk REFERENCES public.listing_status (key),
+  listing_case_status_key VARCHAR(64),
+  send_amend_notification_flag BOOLEAN,
+  is_integrated_flag BOOLEAN,
+  planned_hearing_cancellation_reason_key VARCHAR(64)
+    CONSTRAINT planned_hearing_cancellation_reason_fk REFERENCES public.case_management_cancellation_reason (key),
+  planned_hearing_cancellation_datetime TIMESTAMP WITHOUT TIME ZONE
 );
 
 -- One row per day of the planned hearing. Times are UTC, as HMC sends them. The venue is HMC's venue ID (an ePIMS
@@ -62,7 +86,8 @@ CREATE TABLE public.planned_hearing_schedule
   planned_start_datetime TIMESTAMP WITHOUT TIME ZONE NOT NULL,
   planned_end_datetime TIMESTAMP WITHOUT TIME ZONE NOT NULL,
   planned_duration_minutes INTEGER NOT NULL,
-  planned_hearing_venue_key VARCHAR(64) NOT NULL
+  planned_hearing_venue_key VARCHAR(64) NOT NULL,
+  planned_hearing_room_key VARCHAR(64)
 );
 
 CREATE INDEX idx_planned_hearing_schedule_planned_hearing_id
