@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
+import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.postalClaimants;
 import static uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticePersistenceService.noticeNumberOf;
 
 /**
@@ -63,7 +64,7 @@ public class HearingNoticePackSelector {
         ClaimEntity claim = pcsCase.getClaims().getFirst();
         Map<UUID, PartyRole> roleByPartyId = new HashMap<>();
         if (!packSkipRules.shouldExcludeClaimant()) {
-            partiesByRole(claim, PartyRole.CLAIMANT).forEach(party -> roleByPartyId.put(party.getId(),
+            postalClaimants(claim).forEach(party -> roleByPartyId.put(party.getId(),
                 PartyRole.CLAIMANT));
         }
         partiesByRole(claim, PartyRole.DEFENDANT).forEach(party -> roleByPartyId.put(party.getId(),

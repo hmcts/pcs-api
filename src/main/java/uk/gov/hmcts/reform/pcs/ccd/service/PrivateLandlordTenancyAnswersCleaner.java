@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGroundRe
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGroundReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.RentArrearsGroundsReasons;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.RentSectionRoutingService;
 
 import java.util.Optional;
 
@@ -29,32 +30,46 @@ import java.util.Optional;
 public class PrivateLandlordTenancyAnswersCleaner {
 
     /**
-     * After the tenancy page: keep only the grounds of the tenancy type chosen. When grounds of another type were
-     * held, the type has changed, so the rent answers given for it go too.
+     * After the tenancy page: the social landlord type question is not asked, and details of another type only
+     * apply to the Other type. Answers on later pages are not available here, so they are cleared on submit.
      */
     public void clearAnswersNotAskedFor(PCSCase caseData) {
         TenancyLicenceDetails tenancy = caseData.getTenancyLicenceDetails();
         tenancy.setTypeOfTenancyLicence(null);
-        CombinedLicenceType type = tenancy.combinedLicenceType();
-        if (type != CombinedLicenceType.OTHER) {
+        if (tenancy.combinedLicenceType() != CombinedLicenceType.OTHER) {
             tenancy.setDetailsOfOtherTypeOfTenancyLicence(null);
         }
+    }
 
-        boolean typeChanged = false;
+    /**
+     * On submit, when every page's answers are present: keep only the grounds of the tenancy type chosen and the
+     * route taken, and drop the rent answers when the rent section does not apply to the grounds left.
+     */
+    public void clearStaleAnswers(PCSCase caseData, RentSectionRoutingService rentSectionRoutingService) {
+        TenancyLicenceDetails tenancy = caseData.getTenancyLicenceDetails();
+        CombinedLicenceType type = tenancy != null ? tenancy.combinedLicenceType() : null;
+        if (type == null) {
+            return;
+        }
+
         if (type != CombinedLicenceType.ASSURED_TENANCY && hasAssuredAnswers(caseData)) {
             clearAssuredAnswers(caseData);
-            typeChanged = true;
         }
         if (type != CombinedLicenceType.REGULATED_TENANCY && hasRegulatedAnswers(caseData)) {
             clearRegulatedAnswers(caseData);
-            typeChanged = true;
         }
         if (type != CombinedLicenceType.EXCLUDED_TENANCY && type != CombinedLicenceType.OTHER
             && hasShortListAnswers(caseData)) {
             clearShortListAnswers(caseData);
-            typeChanged = true;
         }
-        if (typeChanged) {
+        if (type == CombinedLicenceType.ASSURED_TENANCY && caseData.getClaimDueToRentArrears() != null) {
+            clearAssuredRouteNotTaken(caseData);
+        }
+        if (type == CombinedLicenceType.REGULATED_TENANCY && !grounds(caseData).hasRegulatedGround1()) {
+            grounds(caseData).setRegulatedOwedRent(null);
+        }
+
+        if (rentSectionRoutingService.shouldShowRentSection(caseData) != YesOrNo.YES) {
             caseData.setRentDetails(new RentDetails());
             caseData.setRentArrears(new RentArrearsSection());
             caseData.setShowRentSectionPage(null);
@@ -80,9 +95,8 @@ public class PrivateLandlordTenancyAnswersCleaner {
             grounds.setAdditionalOtherGround(null);
             grounds.setAdditionalOtherGroundDescription(null);
         }
-        grounds.setShowAssuredReasonsPage(null);
-        caseData.privateLandlordClaim().setAssuredGroundReasons(new PrivateLandlordAssuredGroundReasons());
     }
+
 
     private static boolean hasAssuredAnswers(PCSCase caseData) {
         PrivateLandlordGroundsForPossession grounds = grounds(caseData);

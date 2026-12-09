@@ -72,12 +72,9 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.format
 @Service
 public class ClaimFormPayloadBuilder {
 
-    // Regulated and excluded tenancies were held as Other before they had types of their own, so they keep the
-    // Other rows; isRegulatedTenancy and isExcludedTenancy let the template tell them apart.
     private static final Set<CombinedLicenceType> INTRO_DEMOTED_OTHER_TYPES = Set.of(
         CombinedLicenceType.INTRODUCTORY_TENANCY,
         CombinedLicenceType.DEMOTED_TENANCY,
-        CombinedLicenceType.REGULATED_TENANCY,
         CombinedLicenceType.EXCLUDED_TENANCY,
         CombinedLicenceType.OTHER
     );
@@ -107,7 +104,7 @@ public class ClaimFormPayloadBuilder {
         partyMapper.mapDefendants(defendants, pcsCase.getPropertyAddress(), payloadBuilder);
         partyMapper.mapUnderlessees(partiesByRole(claim, PartyRole.UNDERLESSEE_OR_MORTGAGEE), payloadBuilder);
 
-        mapGrounds(claim.getClaimGrounds(), payloadBuilder);
+        mapGrounds(claim.getClaimGrounds(), pcsCase.getTenancyLicence(), payloadBuilder);
         mapNotice(claim.getNoticeOfPossession(), claim.isCitizenClaim(), payloadBuilder);
         mapTenancyLicence(pcsCase.getTenancyLicence(), payloadBuilder);
         mapRentArrears(claim.getRentArrears(), payloadBuilder);
@@ -199,6 +196,12 @@ public class ClaimFormPayloadBuilder {
 
     private static boolean isWalesClaim(PcsCaseEntity pcsCase) {
         return pcsCase.getLegislativeCountry() == LegislativeCountry.WALES;
+    }
+
+    // A regulated tenancy is claimed on its own list of grounds, so it is never asked whether there are grounds.
+    private static String groundsYesNoLabel(TenancyLicenceEntity tenancy, VerticalYesNo answer) {
+        boolean regulated = tenancy != null && tenancy.getType() == CombinedLicenceType.REGULATED_TENANCY;
+        return regulated ? null : answer.getLabel();
     }
 
     private static boolean isIntroDemotedOtherTenancy(TenancyLicenceEntity tenancy) {
@@ -409,6 +412,7 @@ public class ClaimFormPayloadBuilder {
     }
 
     private void mapGrounds(Set<ClaimGroundEntity> allGrounds,
+                            TenancyLicenceEntity tenancy,
                             ClaimFormPayload.ClaimFormPayloadBuilder payloadBuilder) {
         List<ClaimGroundEntity> grounds = groundsExcludingNoGroundsSentinel(allGrounds);
         if (grounds.isEmpty()) {
@@ -417,7 +421,7 @@ public class ClaimFormPayloadBuilder {
             // no-grounds reason rides whyClaimingPossessionGrounds (rendered as "(No grounds)") instead.
             payloadBuilder.grounds(Collections.emptyList());
             payloadBuilder.groundsWithReasons(Collections.emptyList());
-            payloadBuilder.hasGroundsYesNo(VerticalYesNo.NO.getLabel());
+            payloadBuilder.hasGroundsYesNo(groundsYesNoLabel(tenancy, VerticalYesNo.NO));
             payloadBuilder.showGroundsList(false);
             payloadBuilder.hasRentArrearsGround(false);
             payloadBuilder.hasAsbGround(false);
@@ -440,7 +444,7 @@ public class ClaimFormPayloadBuilder {
             .flatMap(g -> toClaimFormGrounds(g).stream())
             .filter(ClaimFormGround::isHasReason)
             .toList());
-        payloadBuilder.hasGroundsYesNo(VerticalYesNo.YES.getLabel());
+        payloadBuilder.hasGroundsYesNo(groundsYesNoLabel(tenancy, VerticalYesNo.YES));
         payloadBuilder.showGroundsList(true);
 
         boolean hasRentArrears = grounds.stream()

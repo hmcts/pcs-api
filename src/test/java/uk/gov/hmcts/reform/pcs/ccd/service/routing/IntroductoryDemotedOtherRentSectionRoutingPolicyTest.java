@@ -135,6 +135,15 @@ class IntroductoryDemotedOtherRentSectionRoutingPolicyTest {
     }
 
     @Test
+    void shouldReturnNoWhenNoGroundsAnswersAreHeldAtAll() {
+        PCSCase caseData = PCSCase.builder()
+            .tenancyLicenceDetails(TenancyLicenceDetails.builder().typeOfTenancyLicence(INTRODUCTORY_TENANCY).build())
+            .build();
+
+        assertThat(policy.shouldShowRentSection(caseData)).isEqualTo(YesOrNo.NO);
+    }
+
+    @Test
     void shouldReturnNoWhenGroundsIsNull() {
 
         IntroductoryDemotedOtherGroundsForPossession introductoryDemotedOtherGroundsForPossession =

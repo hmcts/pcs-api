@@ -7,9 +7,7 @@ import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
-import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedDiscretionaryGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
@@ -18,7 +16,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedMandat
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 
-import java.math.BigDecimal;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -98,33 +95,16 @@ class PrivateLandlordRegulatedGroundsPagesTest {
         }
 
         @Test
-        void shouldDropTheOwedRentAndRentAnswersAndOthersDetailsWhenNoLongerAsked() {
+        void shouldDropTheOthersDetailsWhenOthersIsNotChosen() {
             PrivateLandlordGroundsForPossession grounds = PrivateLandlordGroundsForPossession.builder()
                 .regulatedMandatoryGrounds(Set.of(PrivateLandlordRegulatedMandatoryGround.REGULATED_GROUND_13))
                 .regulatedOtherGroundDescription("Left over")
-                .regulatedOwedRent(VerticalYesNo.YES)
-                .build();
-            PCSCase caseData = caseWith(grounds);
-            caseData.setRentDetails(RentDetails.builder().currentRent(BigDecimal.TEN).build());
-
-            AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
-
-            assertThat(grounds.getRegulatedOwedRent()).isNull();
-            assertThat(grounds.getRegulatedOtherGroundDescription()).isNull();
-            assertThat(response.getData().getRentDetails().getCurrentRent()).isNull();
-            assertThat(grounds.getShowRegulatedReasonsPage()).isEqualTo(YesOrNo.YES);
-        }
-
-        @Test
-        void shouldKeepTheOwedRentAnswerWithGround1() {
-            PrivateLandlordGroundsForPossession grounds = PrivateLandlordGroundsForPossession.builder()
-                .regulatedDiscretionaryGrounds(Set.of(PrivateLandlordRegulatedDiscretionaryGround.REGULATED_GROUND_1))
-                .regulatedOwedRent(VerticalYesNo.YES)
                 .build();
 
             callMidEventHandler(caseWith(grounds));
 
-            assertThat(grounds.getRegulatedOwedRent()).isEqualTo(VerticalYesNo.YES);
+            assertThat(grounds.getRegulatedOtherGroundDescription()).isNull();
+            assertThat(grounds.getShowRegulatedReasonsPage()).isEqualTo(YesOrNo.YES);
         }
     }
 

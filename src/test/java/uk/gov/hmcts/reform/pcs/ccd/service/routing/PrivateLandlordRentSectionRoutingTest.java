@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredMandatoryGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredNoArrearsPossessionGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundsForPossession;
@@ -86,6 +87,21 @@ class PrivateLandlordRentSectionRoutingTest {
                                                    .build());
         caseData.setClaimDueToRentArrears(YesOrNo.NO);
         caseData.setNoRentArrearsGroundsOptions(new AssuredNoArrearsPossessionGrounds());
+
+        assertThat(underTest.shouldShowRentSection(caseData)).isEqualTo(YesOrNo.NO);
+    }
+
+    @Test
+    void shouldIgnoreTheSocialLandlordRentArrearsGroundsOfAPrivateLandlordClaim() {
+        PCSCase caseData = privateLandlordCase(PrivateLandlordTenancyLicenceType.ASSURED_TENANCY,
+                                               PrivateLandlordGroundsForPossession.builder()
+                                                   .noArrearsMandatoryGrounds(Set.of(
+                                                       PrivateLandlordAssuredMandatoryGround.GROUND_6))
+                                                   .build());
+        caseData.setClaimDueToRentArrears(YesOrNo.NO);
+        caseData.setNoRentArrearsGroundsOptions(AssuredNoArrearsPossessionGrounds.builder()
+            .mandatoryGrounds(Set.of(AssuredMandatoryGround.SERIOUS_RENT_ARREARS_GROUND8))
+            .build());
 
         assertThat(underTest.shouldShowRentSection(caseData)).isEqualTo(YesOrNo.NO);
     }

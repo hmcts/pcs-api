@@ -9,10 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
-import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
-import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedDiscretionaryGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedMandatoryGround;
@@ -86,9 +83,6 @@ public class PrivateLandlordRegulatedGroundsPage implements CcdPageConfiguration
         if (!grounds.hasRegulatedOthers()) {
             grounds.setRegulatedOtherGroundDescription(null);
         }
-        if (!grounds.hasRegulatedGround1()) {
-            clearOwedRent(caseData, grounds);
-        }
 
         boolean groundNeedingReason = Stream.concat(
                 valuesOf(grounds.getRegulatedMandatoryGrounds()).stream()
@@ -101,15 +95,6 @@ public class PrivateLandlordRegulatedGroundsPage implements CcdPageConfiguration
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .data(caseData)
             .build();
-    }
-
-    // Without Ground 1 the claim is not for rent arrears, so the owed rent answer and the rent answers go.
-    private static void clearOwedRent(PCSCase caseData, PrivateLandlordGroundsForPossession grounds) {
-        if (grounds.getRegulatedOwedRent() == VerticalYesNo.YES) {
-            caseData.setRentDetails(new RentDetails());
-            caseData.setRentArrears(new RentArrearsSection());
-        }
-        grounds.setRegulatedOwedRent(null);
     }
 
     private static <T> Set<T> valuesOf(Set<T> values) {

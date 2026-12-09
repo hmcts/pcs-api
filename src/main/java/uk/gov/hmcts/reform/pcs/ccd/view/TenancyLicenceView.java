@@ -44,10 +44,14 @@ public class TenancyLicenceView {
     private void setTenancyLicenceFields(PCSCase pcsCase, TenancyLicenceEntity tenancyLicence,
                                          PcsCaseEntity pcsCaseEntity) {
         List<ListValue<Document>> documents = getTenancyLicenceDocument(pcsCaseEntity);
+        boolean legalRepPrivateLandlord = !pcsCaseEntity.getClaims().isEmpty()
+            && pcsCaseEntity.getClaims().getFirst().isLegalRepPrivateLandlordClaim();
         CombinedLicenceType combinedLicenceType = tenancyLicence.getType();
         TenancyLicenceDetails tenancyLicenceDetails = TenancyLicenceDetails.builder()
-            .typeOfTenancyLicence(englandTenancyType(combinedLicenceType))
-            .privateLandlordTypeOfTenancyLicence(privateLandlordOnlyTenancyType(combinedLicenceType))
+            .typeOfTenancyLicence(legalRepPrivateLandlord ? null : englandTenancyType(combinedLicenceType))
+            .privateLandlordTypeOfTenancyLicence(legalRepPrivateLandlord
+                ? PrivateLandlordTenancyLicenceType.from(combinedLicenceType)
+                : privateLandlordOnlyTenancyType(combinedLicenceType))
             .tenancyLicenceDate(tenancyLicence.getStartDate())
             .detailsOfOtherTypeOfTenancyLicence(tenancyLicence.getOtherTypeDetails())
             .hasCopyOfTenancyLicence(tenancyLicence.getHasCopyOfTenancyLicence())

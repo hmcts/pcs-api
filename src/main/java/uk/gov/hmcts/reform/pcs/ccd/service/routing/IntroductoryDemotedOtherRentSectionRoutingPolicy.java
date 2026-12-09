@@ -25,7 +25,8 @@ public class IntroductoryDemotedOtherRentSectionRoutingPolicy implements RentSec
 
     @Override
     public YesOrNo shouldShowRentSection(PCSCase caseData) {
-        if (caseData.getIntroductoryDemotedOrOtherGroundsForPossession()
+        if (caseData.getIntroductoryDemotedOrOtherGroundsForPossession() == null
+            || caseData.getIntroductoryDemotedOrOtherGroundsForPossession()
             .getHasIntroductoryDemotedOtherGroundsForPossession() != VerticalYesNo.YES) {
             return YesOrNo.NO;
         }

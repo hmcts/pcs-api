@@ -36,8 +36,9 @@ public class AssuredTenancyRentSectionRoutingPolicy implements RentSectionRoutin
     }
 
     private YesOrNo checkNoRentArrearsGrounds(PCSCase caseData) {
-        if (hasPrivateLandlordRentArrearsGround(caseData.privateLandlordClaim().getGroundsForPossession())) {
-            return YesOrNo.YES;
+        if (caseData.isLegalRepPrivateLandlordClaim()) {
+            return YesOrNo.from(
+                hasPrivateLandlordRentArrearsGround(caseData.privateLandlordClaim().getGroundsForPossession()));
         }
 
         AssuredNoArrearsPossessionGrounds options = caseData.getNoRentArrearsGroundsOptions();

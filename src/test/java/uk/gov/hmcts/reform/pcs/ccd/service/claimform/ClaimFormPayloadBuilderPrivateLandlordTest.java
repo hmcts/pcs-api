@@ -87,21 +87,38 @@ class ClaimFormPayloadBuilderPrivateLandlordTest {
         assertThat(payload.getAdditionalClaimants()).isEmpty();
     }
 
-    @ParameterizedTest
-    @CsvSource({"REGULATED_TENANCY, true, false, Regulated tenancy",
-        "EXCLUDED_TENANCY, false, true, Excluded tenancy or licence"})
-    void shouldFlagRegulatedAndExcludedTenanciesAndKeepTheOtherTenancyRows(CombinedLicenceType type,
-                                                                           boolean regulated, boolean excluded,
-                                                                           String label) {
+    @Test
+    void shouldFlagAnExcludedTenancyAndKeepTheIntroDemotedOtherRows() {
         PcsCaseEntity pcsCase = legalRepCase(LegislativeCountry.ENGLAND);
-        pcsCase.setTenancyLicence(TenancyLicenceEntity.builder().type(type).build());
+        pcsCase.setTenancyLicence(TenancyLicenceEntity.builder().type(CombinedLicenceType.EXCLUDED_TENANCY).build());
 
         ClaimFormPayload payload = builder.build(pcsCase);
 
-        assertThat(payload.isRegulatedTenancy()).isEqualTo(regulated);
-        assertThat(payload.isExcludedTenancy()).isEqualTo(excluded);
-        assertThat(payload.getTenancyTypeLabel()).isEqualTo(label);
+        assertThat(payload.isExcludedTenancy()).isTrue();
+        assertThat(payload.isRegulatedTenancy()).isFalse();
+        assertThat(payload.getTenancyTypeLabel()).isEqualTo("Excluded tenancy or licence");
         assertThat(payload.isIntroDemotedOtherTenancy()).isTrue();
+        assertThat(payload.isShowGroundsYesNoQuestion()).isTrue();
+        assertThat(payload.getHasGroundsYesNo()).isEqualTo("No");
+        assertThat(payload.isPrivateLandlordClaim()).isTrue();
+    }
+
+    @Test
+    void shouldFlagARegulatedTenancyWithoutTheIntroDemotedOtherRowsOrTheGroundsQuestion() {
+        PcsCaseEntity pcsCase = legalRepCase(LegislativeCountry.ENGLAND);
+        pcsCase.setTenancyLicence(TenancyLicenceEntity.builder().type(CombinedLicenceType.REGULATED_TENANCY).build());
+        addGround(pcsCase, ClaimGroundCategory.PRIVATE_LANDLORD_REGULATED_DISCRETIONARY, "REGULATED_GROUND_2",
+                  "Reason", false);
+
+        ClaimFormPayload payload = builder.build(pcsCase);
+
+        assertThat(payload.isRegulatedTenancy()).isTrue();
+        assertThat(payload.isExcludedTenancy()).isFalse();
+        assertThat(payload.getTenancyTypeLabel()).isEqualTo("Regulated tenancy");
+        assertThat(payload.isIntroDemotedOtherTenancy()).isFalse();
+        assertThat(payload.isShowGroundsYesNoQuestion()).isFalse();
+        assertThat(payload.getHasGroundsYesNo()).isNull();
+        assertThat(payload.isShowRegulatedGrounds()).isTrue();
         assertThat(payload.isPrivateLandlordClaim()).isTrue();
     }
 
