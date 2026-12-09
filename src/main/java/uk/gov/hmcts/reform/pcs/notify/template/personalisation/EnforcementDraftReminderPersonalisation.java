@@ -7,7 +7,8 @@ import java.util.Map;
 import static java.util.Objects.requireNonNullElse;
 
 /**
- * Fields for the draft enforcement application reminder (HDPI-2544).
+ * Fields for the draft enforcement application reminder (HDPI-2544). The deletion date is sent in English and in
+ * Welsh, so the bilingual template can show each in its own half.
  */
 @Builder
 public class EnforcementDraftReminderPersonalisation implements TemplatePersonalisation {
@@ -17,6 +18,7 @@ public class EnforcementDraftReminderPersonalisation implements TemplatePersonal
     private final String caseNumber;
     private final String caseName;
     private final String deletionDate;
+    private final String deletionDateCy;
     private final String nextStepUrl;
 
     @Override
@@ -27,6 +29,7 @@ public class EnforcementDraftReminderPersonalisation implements TemplatePersonal
             "caseNumber", requireNonNullElse(caseNumber, ""),
             "caseName", requireNonNullElse(caseName, ""),
             "deletionDate", requireNonNullElse(deletionDate, ""),
+            "deletionDateCy", requireNonNullElse(deletionDateCy, ""),
             "nextStepUrl", requireNonNullElse(nextStepUrl, "")
         );
     }
