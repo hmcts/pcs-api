@@ -334,6 +334,8 @@ class MakeOrderForAHearingIT extends OrderEventIT {
             new HearingChange(firstHearing, null, null, null)));
         var staff = events.registerActor("Hearing", "Administrator", "caseworker-pcs");
         var cancellation = PCSCase.builder()
+            .caseNameHmctsInternal("Test case name")
+            .propertyAddress(cases.claim(ENGLAND).getPropertyAddress())
             .showManageHearingPage(VerticalYesNo.YES)
             .manageHearingOption(ManageHearingOption.CANCEL)
             .selectedHearingId(Integer.toString(firstHearing))
@@ -406,6 +408,24 @@ class MakeOrderForAHearingIT extends OrderEventIT {
 
         assertThat(forHearing(firstJudge, firstHearing).start().hearing().note()).isNull();
         assertThat(forHearing(secondJudge, secondHearing).start().hearing().earlierNotes()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("keeps a note with the judge who wrote it when another judge changes only the hearing's facts")
+    void keepsAnUnchangedNoteWithItsAuthor() {
+        submitForReview(firstJudge, firstHearing, null, facts("900.00"), "Turned up with rent book");
+        Hearing recorded = forHearing(secondJudge, firstHearing).start().hearing();
+
+        submitForReview(secondJudge, firstHearing, recorded.version(), facts("950.00"), "Turned up with rent book");
+
+        assertThat(forHearing(firstJudge, secondHearing).start().hearing().earlierNotes())
+            .singleElement().satisfies(note -> {
+                assertThat(note.by()).isEqualTo("First Judge");
+                assertThat(note.note()).isEqualTo("Turned up with rent book");
+            });
+        assertThat(events.view(caseReference, firstJudge).getJudicialNotesMarkdown())
+            .contains("First Judge")
+            .doesNotContain("Second Judge");
     }
 
     @Test
