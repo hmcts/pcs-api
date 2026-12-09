@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.GroupAccessType;
+import uk.gov.hmcts.reform.pcs.ccd.CaseType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.reference.dto.OrganisationDetailsResponse;
@@ -115,7 +116,7 @@ class CftlibAatUsers {
         }
 
         for (var email : emails) {
-            lib.createProfile(email, "CIVIL", "PCS", State.CASE_ISSUED.name());
+            lib.createProfile(email, "PCS", CaseType.getCaseType(), State.CASE_ISSUED.name());
         }
         lib.configureRoleAssignments(objectMapper.writeValueAsString(entries));
         LOG.info("Seeded role assignments for {} AAT users, skipped {} that IDAM would not sign in",
@@ -142,8 +143,14 @@ class CftlibAatUsers {
      */
     private List<Map<String, Object>> professionalRoleAssignments(String email, String id)
         throws InterruptedException {
-        OrganisationDetailsResponse organisation = retrying(
-            "rd-professional for " + email, () -> organisationDetailsService.requireOrganisationDetails(id));
+        OrganisationDetailsResponse organisation;
+        try {
+            organisation = retrying(
+                "rd-professional for " + email, () -> organisationDetailsService.requireOrganisationDetails(id));
+        } catch (IllegalStateException e) {
+            LOG.warn("{}, so {} gets no organisation role", e.getMessage(), email);
+            return List.of();
+        }
         if (organisation == null) {
             LOG.warn("{} has no organisation in rd-professional, so gets no organisation role", email);
             return List.of();
@@ -174,6 +181,10 @@ class CftlibAatUsers {
      */
     private String idOf(String email) throws InterruptedException {
         var response = retrying("IDAM testing support for " + email, () -> lookUp(email));
+        if (response.statusCode() == 401 || response.statusCode() == 403) {
+            throw new IllegalStateException("IDAM testing support refused the system user (" + response.statusCode()
+                                                + "), so no AAT user can be looked up");
+        }
         if (response.statusCode() != 200) {
             LOG.warn("IDAM testing support has no user {} ({}), so it is skipped", email, response.statusCode());
             return null;

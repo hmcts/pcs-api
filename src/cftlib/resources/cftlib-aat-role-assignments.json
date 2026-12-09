@@ -390,6 +390,36 @@
         },
         "authorisations": []
       }
+    ],
+    "hearing-manager": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hearing-manager",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "region": "1"
+        },
+        "authorisations": []
+      },
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hearing-viewer",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "region": "1"
+        },
+        "authorisations": []
+      }
     ]
   },
   "users": {
@@ -447,7 +477,8 @@
     ],
     "pcs-hearing-centre-team-leader-01@justice.gov.uk": [
       "hearing-centre-admin",
-      "hearing-centre-team-leader"
+      "hearing-centre-team-leader",
+      "hearing-manager"
     ],
     "pcs-hearing-centre-team-leader-ca-01@justice.gov.uk": [
       "hearing-centre-admin",
