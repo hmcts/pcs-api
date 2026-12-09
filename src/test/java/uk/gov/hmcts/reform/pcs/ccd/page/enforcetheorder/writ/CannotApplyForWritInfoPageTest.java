@@ -23,14 +23,14 @@ class CannotApplyForWritInfoPageTest extends BasePageTest {
     }
 
     @Test
-    @DisplayName("Should link to the claimant's Make an application event in a new tab")
-    void shouldLinkToClaimantMakeAnApplicationInNewTab() {
+    @DisplayName("Should link to the claimant's Transfer to the High Court event in a new tab")
+    void shouldLinkToClaimantTransferToHighCourtInNewTab() {
         assertThat(event.getFields().getFields()).map(Field.FieldBuilder::build)
             .filteredOn(field -> "cannotApplyForWritInfo-text".equals(field.getId()))
             .singleElement()
             .extracting(Field::getLabel)
             .asString()
-            .contains("href=\"/cases/case-details/${[CASE_REFERENCE]}/trigger/claimantMakeAnApplication\"")
+            .contains("href=\"/cases/case-details/${[CASE_REFERENCE]}/trigger/claimantTransferToHighCourt\"")
             .contains("target=\"_blank\" rel=\"noopener noreferrer\"");
     }
 

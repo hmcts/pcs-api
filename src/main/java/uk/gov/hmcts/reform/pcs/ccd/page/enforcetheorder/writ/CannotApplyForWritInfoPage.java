@@ -8,7 +8,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.ShowConditionsEnforcementType;
 
-import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.claimantMakeAnApplication;
+import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.claimantTransferToHighCourt;
 
 public class CannotApplyForWritInfoPage implements CcdPageConfiguration {
 
@@ -31,7 +31,7 @@ public class CannotApplyForWritInfoPage implements CcdPageConfiguration {
             target="_blank" rel="noopener noreferrer">
             Transfer your claim from the County Court to the High Court</a>
             (make an application)</p>
-            """.formatted(claimantMakeAnApplication.name());
+            """.formatted(claimantTransferToHighCourt.name());
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
