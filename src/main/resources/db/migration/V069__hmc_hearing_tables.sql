@@ -55,16 +55,15 @@ CREATE TABLE public.hearing_channel_requirements
   CONSTRAINT hearing_channel_requirements_pk PRIMARY KEY (hearing_requirements_id, hearing_channel_key)
 );
 
--- What List Assist scheduled, as opposed to what was asked for. A hearing has one, updated as the listing changes.
+-- What List Assist scheduled, as opposed to what was asked for: a new version each time the listing changes.
 -- hearing_response_id and listing_case_status_key have no foreign key: the hearing_response and case_status tables
 -- are not in this version of the model.
 CREATE TABLE public.planned_hearing
 (
   id UUID CONSTRAINT planned_hearing_pk PRIMARY KEY,
   case_hearing_id INTEGER NOT NULL
-    CONSTRAINT planned_hearing_case_hearing_fk REFERENCES public.hearing (id) ON DELETE CASCADE
-    CONSTRAINT planned_hearing_case_hearing_uk UNIQUE,
-  pcs_planned_hearing_version INTEGER,
+    CONSTRAINT planned_hearing_case_hearing_fk REFERENCES public.hearing (id) ON DELETE CASCADE,
+  pcs_planned_hearing_version INTEGER NOT NULL,
   hearing_response_id UUID,
   listing_status_key VARCHAR(64)
     CONSTRAINT planned_hearing_listing_status_fk REFERENCES public.listing_status (key),
@@ -73,7 +72,8 @@ CREATE TABLE public.planned_hearing
   is_integrated_flag BOOLEAN,
   planned_hearing_cancellation_reason_key VARCHAR(64)
     CONSTRAINT planned_hearing_cancellation_reason_fk REFERENCES public.case_management_cancellation_reason (key),
-  planned_hearing_cancellation_datetime TIMESTAMP WITHOUT TIME ZONE
+  planned_hearing_cancellation_datetime TIMESTAMP WITHOUT TIME ZONE,
+  CONSTRAINT planned_hearing_version_uk UNIQUE (case_hearing_id, pcs_planned_hearing_version)
 );
 
 -- One row per day of the planned hearing. Times are UTC, as HMC sends them. The venue is HMC's venue ID (an ePIMS
