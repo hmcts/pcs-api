@@ -20,11 +20,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
-import org.hibernate.type.SqlTypes;
-import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
@@ -60,9 +58,9 @@ public class EnforcementOrderEntity {
     @JsonBackReference
     private PcsCaseEntity pcsCase;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "enforcement_order")
-    private EnforcementOrder enforcementOrder;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type", length = 30)
+    private SelectEnforcementType type;
 
     @OneToOne(mappedBy = "enfApplication", cascade = ALL)
     private RiskProfileEntity riskProfileDetails;
