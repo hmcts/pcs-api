@@ -19,6 +19,7 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.DEFENDANT_GENERAL_APPLICATIONS_R_2;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.DELETE_UNISSUED_CLAIM;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.HEARING_AND_NOTIFICATION_TABS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
@@ -40,6 +41,7 @@ class ShowConditionsTest {
         Map.entry(CUI_RESPOND_TO_CLAIM_LR, "featureFlags.cuiRespondToClaimLrEnabled"),
         Map.entry(MAKE_ORDER, "featureFlags.makeOrderEnabled"),
         Map.entry(ENFORCEMENT, "featureFlags.enforcementEnabled"),
+        Map.entry(DELETE_UNISSUED_CLAIM, "featureFlags.deleteUnissuedClaimEnabled"),
         Map.entry(CASE_MANAGEMENT_R2, "featureFlags.caseManagementR2Enabled"),
         Map.entry(HEARING_AND_NOTIFICATION_TABS, "featureFlags.hearingAndNotificationTabsEnabled"),
         Map.entry(MANAGE_HEARING_R2, "featureFlags.manageHearingR2Enabled")

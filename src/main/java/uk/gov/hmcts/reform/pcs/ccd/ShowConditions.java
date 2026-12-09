@@ -72,6 +72,7 @@ public class ShowConditions {
             case CUI_RESPOND_TO_CLAIM_LR -> "cuiRespondToClaimLrEnabled";
             case MAKE_ORDER -> "makeOrderEnabled";
             case ENFORCEMENT -> "enforcementEnabled";
+            case DELETE_UNISSUED_CLAIM -> "deleteUnissuedClaimEnabled";
             case CASE_MANAGEMENT_R2 -> "caseManagementR2Enabled";
             case HEARING_AND_NOTIFICATION_TABS -> "hearingAndNotificationTabsEnabled";
             case MANAGE_HEARING_R2 -> "manageHearingR2Enabled";
