@@ -7,11 +7,10 @@ import { caseSummary, user } from '@data/page-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { initializeCMExecutor, performAction } from '@utils/controller-caseManagement';
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
-//import { BAILIFF_MANAGEMENT_ENABLED } from '@utils/actions/custom-actions/launchDarkly.action';
+//import { RECORD_WARRANT_RETURN_ENABLED } from '@utils/actions/custom-actions/launchDarkly.action';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
-import {recordWarrantReturn} from "@data/page-data-figma/page-data-caseManagement-figma/recordWarrantReturn.page.data";
-import {checkYourAnswersRecordWarrantOutcome} from "@data/page-data-figma/page-data-caseManagement-figma";
+import {checkYourAnswersRecordWarrantOutcome, recordWarrantReturn} from "@data/page-data-figma/page-data-caseManagement-figma";
 
 test.use({ storageState: undefined })
 
@@ -19,7 +18,7 @@ test.beforeEach(async ({ page, context }) => {
   await context.clearCookies();
   initializeExecutor(page);
   initializeCMExecutor(page);
-  //await performAction('skipTestIfFlagOff', BAILIFF_MANAGEMENT_ENABLED)
+  //await performAction('skipTestIfFlagOff', RECORD_WARRANT_RETURN_ENABLED)
   await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
   await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayloadCaseFileView() });
   await performAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
