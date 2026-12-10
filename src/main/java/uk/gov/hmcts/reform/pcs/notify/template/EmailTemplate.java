@@ -20,11 +20,18 @@ public enum EmailTemplate {
     MAKE_A_CLAIM_DEFENDANT_RESPONSE_RECEIVED("make-a-claim-defendant-response-received"),
     MAKE_A_CLAIM_CLAIM_ISSUED("make-a-claim-claim-issued"),
 
+    // Citizen Make a Claim Email Templates
+    CITIZEN_CLAIM_SAVED_FOR_LATER("citizen-claim-saved-for-later"),
+
     // Gen App Email Templates
     GENERAL_APPLICATION_RECEIVED("general-application-received"),
 
     // Hearing Notice Email Template
     NOTICE_OF_HEARING("notice-of-hearing"),
+    HEARING_CHANGE_NOTICE("hearing-change-notice"),
+
+    // Order Email Template
+    ORDER_ISSUED("order-issued"),
 
     // Notice of Change Email Templates
     NOTICE_OF_CHANGE_COMPLETED("notice-of-change-completed"),

@@ -39,5 +39,9 @@ export default {
   'sendReplyMessagesendMessage': 'sendNewMessage',
   'sendReplyMessagechooseMessage': 'replyToMessage',
   'sendReplyMessagereplyOrClose': 'replyToMessageDetails',
-  'sendReplyMessage/submit': 'checkYourAnswersSendNewMessage'
+  'sendReplyMessage/submit': 'checkYourAnswersSendNewMessage',
+  'decideEnforcementacceptOrReject' : 'decideEnforcement',
+  'decideEnforcement/submit/submit': 'checkYourAnswersDecideEnforcement',
+  'decideEnforcement/confirm': 'confirmEnforcementDecision'
+  
 };

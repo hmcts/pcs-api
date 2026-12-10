@@ -16,6 +16,10 @@ public class FeatureFlags {
     private VerticalYesNo cuiRespondToClaimLrEnabled;
     private VerticalYesNo makeOrderEnabled;
     private VerticalYesNo enforcementEnabled;
+    private VerticalYesNo deleteUnissuedClaimEnabled;
     private VerticalYesNo caseManagementR2Enabled;
+    private VerticalYesNo bailiffManagementEnabled;
+    private VerticalYesNo hearingAndNotificationTabsEnabled;
+    private VerticalYesNo manageHearingR2Enabled;
 
 }
