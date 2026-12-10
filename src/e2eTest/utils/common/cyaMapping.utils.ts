@@ -15,9 +15,14 @@ export const skipNormalization = new Set([
   'Do you want to use this email address for notifications?',
   'Enter email address',
   'Do you want to tell us anything else that could help with the eviction?',
-  'Tell us anything else that could help with the eviction'
+  'Tell us anything else that could help with the eviction',
+  'Message',
+  'What does the message relate to?',
+  'Reply',
+  'Who is the reply for?',
+  'Do you need to reply?'
 
-]);
+  ]);
 
 export const ignoreAnswerInQuestions = [
   'document',

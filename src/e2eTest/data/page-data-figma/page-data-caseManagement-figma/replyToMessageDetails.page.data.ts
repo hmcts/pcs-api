@@ -1,0 +1,18 @@
+export const replyToMessageDetails = {
+  mainHeader: `Reply to a message`,
+  wholeFileDownLoadLink: `Whole file download (opens in new tab)`,
+  relatesToParagraph: `What it relates to:`,
+  doYouNeedToReplyQuestion: `Do you need to reply?`,
+  yesRadioOption: `Yes`,
+  noRadioOption: `No`,
+  whoIsTheReplyForHiddenQuestion: `Who is the reply for?`,
+  replyUrgentHiddenQuestion:`Is the reply urgent?`,
+  yesHiddenRadioOption: `Yes`,
+  noHiddenRadioOption: `No`,
+  replyHiddenTextArea: `Reply`,
+  youCanEnterUpToHiddenHintText: `You can enter up to 750 characters`,
+  replyHiddenTextAreaInput: 20,
+  continueButton: `Continue`,
+  previousButton: `Previous`,
+  cancelLink: `Cancel`,
+};

@@ -98,6 +98,8 @@ export class CYAStore {
           qaObject = { question: 'Selected options', answer: fieldName };
         } else if (typeof fieldName === 'string') {
           qaObject = { question: this.getMappedQuestion(fieldName), answer: 'Checked' };
+        } else {
+          qaObject = { question: this.getMappedQuestion(fieldName.question), answer: fieldName.option };
         }
         break;
       case 'select':

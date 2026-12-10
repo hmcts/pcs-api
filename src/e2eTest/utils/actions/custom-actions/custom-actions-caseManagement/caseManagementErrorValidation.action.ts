@@ -5,7 +5,7 @@ import {
   addHearing, cancelHearing,
   addReviewDates, changeCaseState, enterGenappApplication, enterGenAppapplicationFee,
   enterGenAppConsentAndNotice, enterGenAppHearingDate, manageHearing, selectDocument, uploadADocument,
-  enterGenAppUploadGeneralApplication, addJudicialNotes,
+  enterGenAppUploadGeneralApplication, addJudicialNotes, sendAndReplyMessage,
   decideEnforcement
 } from '@data/page-data-figma/page-data-caseManagement-figma';
 import { allPartyDetails } from './caseManagement.action';
@@ -29,6 +29,7 @@ export class ErrorValidationAction implements IAction {
       ['errorValidationCancelHearing', () => this.errorValidationCancelHearing(page, errorFlag as string)],
       ['errorValidationUploadGenAppsFile', () => this.errorValidationUploadGenAppsFile(errorFlag as string)],
       ['errorValidationAddJudicialNotes', () => this.errorValidationAddJudicialNotes(errorFlag as string)],
+      ['errorValidationSendReplyMessages', () => this.errorValidationSendReplyMessages(errorFlag as string)],
       ['errorValidationDecideEnforcementPage', () => this.errorValidationDecideEnforcementPage(errorFlag as string)],
     ]);
     const actionToPerform = actionsMap.get(action);
@@ -308,6 +309,7 @@ export class ErrorValidationAction implements IAction {
       });
     }
   }
+
   private async errorValidationManageHearing(validationReq: string) {
     if (validationReq === 'YES') {
       await performAction('inputErrorValidation', {
@@ -355,6 +357,18 @@ export class ErrorValidationAction implements IAction {
       });
     }
   }
+
+  private async errorValidationSendReplyMessages(validationReq: string) {
+      if (validationReq === 'YES') {
+        await performAction('inputErrorValidation', {
+          validationType: sendAndReplyMessage.errorValidationType.two,
+          inputArray: sendAndReplyMessage.errorValidationField.errorRadioOption,
+          question: sendAndReplyMessage.doYouWantToSendOrReplyQuestion,
+          option: sendAndReplyMessage.replyToMessageRadioOptions,
+          button: sendAndReplyMessage.continueButton
+        });
+      }
+    }
 
   private async errorValidationDecideEnforcementPage(validationReq: string) {
 

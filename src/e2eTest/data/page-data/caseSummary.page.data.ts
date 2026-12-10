@@ -35,5 +35,6 @@ export const caseSummary = {
   resumeDraftApplicationEvent: 'Resume draft application',
   deleteDraftResponse: 'Delete draft response',
   addJudicialNote: 'Add a judicial note',
+  sendAndReplyMessage: 'Send and reply to messages',
   decideEnforcement: 'Decide enforcement'
 }
