@@ -1324,7 +1324,7 @@ public class PCSCase {
 
     @CCD(
         searchable = false,
-        access = {BailiffAccess.class}
+        access = {InternalUserAccess.class}
     )
     private EnforcementEventShowConditions enfShowConditions;
 
@@ -1344,7 +1344,7 @@ public class PCSCase {
         typeOverride = FieldType.TTL
     )
     private TTL ttl;
-    
+
     public boolean caseManagementR2Enabled() {
         return featureFlags != null && featureFlags.getCaseManagementR2Enabled() == VerticalYesNo.YES;
     }

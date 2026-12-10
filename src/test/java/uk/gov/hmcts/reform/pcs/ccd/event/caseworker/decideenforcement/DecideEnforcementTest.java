@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.AcceptReject;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnforcementDecision;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RejectionReason;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -270,7 +271,8 @@ class DecideEnforcementTest extends BaseEventTest {
                 .enforcementDecision(enforcementDecision)
                 .build();
 
-            WarrantEntity warrantEntity = WarrantEntity.builder().build();
+            EnforcementOrderEntity enforcementOrder = EnforcementOrderEntity.builder().build();
+            WarrantEntity warrantEntity = WarrantEntity.builder().enfApplication(enforcementOrder).build();
             when(warrantRepository.findById(warrantId)).thenReturn(Optional.of(warrantEntity));
 
             // When
@@ -284,6 +286,7 @@ class DecideEnforcementTest extends BaseEventTest {
             assertThat(decisionEntity.getDecision()).isEqualTo(AcceptReject.ACCEPT);
             assertThat(decisionEntity.getRejectionReason()).isNull();
             assertThat(decisionEntity.getRejectionReasonAdditionalDetails()).isNull();
+            assertThat(enforcementOrder.getState()).isEqualTo(EnforcementState.AWAITING_BAILIFF_ALLOCATION);
 
             assertThat(submitResponse.getConfirmationBody())
                 .contains("Warrant or writ approved")
@@ -309,7 +312,8 @@ class DecideEnforcementTest extends BaseEventTest {
                 .enforcementDecision(enforcementDecision)
                 .build();
 
-            WritEntity writEntity = WritEntity.builder().build();
+            EnforcementOrderEntity enforcementOrder = EnforcementOrderEntity.builder().build();
+            WritEntity writEntity = WritEntity.builder().enfApplication(enforcementOrder).build();
             when(writRepository.findById(writId)).thenReturn(Optional.of(writEntity));
 
             // When
@@ -323,6 +327,7 @@ class DecideEnforcementTest extends BaseEventTest {
             assertThat(decisionEntity.getDecision()).isEqualTo(AcceptReject.ACCEPT);
             assertThat(decisionEntity.getRejectionReason()).isNull();
             assertThat(decisionEntity.getRejectionReasonAdditionalDetails()).isNull();
+            assertThat(enforcementOrder.getState()).isEqualTo(EnforcementState.WRIT_ISSUED);
 
             assertThat(submitResponse.getConfirmationBody())
                 .contains("Warrant or writ approved")
@@ -343,7 +348,8 @@ class DecideEnforcementTest extends BaseEventTest {
                 .enforcementDecision(enforcementDecision)
                 .build();
 
-            WarrantEntity warrantEntity = WarrantEntity.builder().build();
+            EnforcementOrderEntity enforcementOrder = EnforcementOrderEntity.builder().build();
+            WarrantEntity warrantEntity = WarrantEntity.builder().enfApplication(enforcementOrder).build();
             when(warrantRepository.findById(warrantId)).thenReturn(Optional.of(warrantEntity));
 
             // When
@@ -357,6 +363,7 @@ class DecideEnforcementTest extends BaseEventTest {
             assertThat(decisionEntity.getDecision()).isEqualTo(AcceptReject.REJECT);
             assertThat(decisionEntity.getRejectionReason()).isEqualTo(expectedRejectionReason);
             assertThat(decisionEntity.getRejectionReasonAdditionalDetails()).isEqualTo(expectedRejectionDetails);
+            assertThat(enforcementOrder.getState()).isEqualTo(EnforcementState.CLOSED);
 
             assertThat(submitResponse.getConfirmationBody())
                 .contains("Warrant or writ rejected")
@@ -376,7 +383,8 @@ class DecideEnforcementTest extends BaseEventTest {
                 .enforcementDecision(enforcementDecision)
                 .build();
 
-            WritEntity writEntity = WritEntity.builder().build();
+            EnforcementOrderEntity enforcementOrder = EnforcementOrderEntity.builder().build();
+            WritEntity writEntity = WritEntity.builder().enfApplication(enforcementOrder).build();
             when(writRepository.findById(writId)).thenReturn(Optional.of(writEntity));
 
             // When
@@ -390,6 +398,7 @@ class DecideEnforcementTest extends BaseEventTest {
             assertThat(decisionEntity.getDecision()).isEqualTo(AcceptReject.REJECT);
             assertThat(decisionEntity.getRejectionReason()).isEqualTo(expectedRejectionReason);
             assertThat(decisionEntity.getRejectionReasonAdditionalDetails()).isEqualTo(expectedRejectionDetails);
+            assertThat(enforcementOrder.getState()).isEqualTo(EnforcementState.CLOSED);
 
             assertThat(submitResponse.getConfirmationBody())
                 .contains("Warrant or writ rejected")
