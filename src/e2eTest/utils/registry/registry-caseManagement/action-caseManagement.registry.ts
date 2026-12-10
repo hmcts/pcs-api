@@ -8,6 +8,7 @@ import { ClickLinkAction } from "@utils/actions/element-actions/clickLink.action
 import { ClickSummaryAction } from "@utils/actions/element-actions/clickSummary.action";
 import { RetryOnCallBackError } from "@utils/actions/element-actions/reTryOnCallBackError.action";
 import { IAction } from "@utils/interfaces";
+import { LaunchDarklyAction } from "@utils/actions/custom-actions/launchDarkly.action";
 
 
 export class ActionCMRegistry {
@@ -40,6 +41,7 @@ export class ActionCMRegistry {
     ['fetchCurrentUserAPI', new CreateCaseAPIAction()],
     ['submitPossessionClaimResponseLRAPI', new CreateCaseAPIAction()],
     ['midEventRespondPossessionClaimLRAPI', new CreateCaseAPIAction()],
+    ['enforceCaseAPI', new CreateCaseAPIAction()],
     ['validateCaseFileViewFolders', new CreateCaseAction()],
     ['validateCaseFileViewIndividualFolder', new CreateCaseAction()],
     ['validateDefendantDetails', new CaseManagementAction()],
@@ -100,6 +102,9 @@ export class ActionCMRegistry {
     ['confirmAddJudicialNotes', new CaseManagementAction()],
     ['validateJudgeNotesTab', new CaseManagementAction()],
     ['errorValidationAddJudicialNotes', new ErrorValidationAction()],
+    ['recordWarrantReturn', new CaseManagementAction()],
+    ['validateEvictionDetails', new CaseManagementAction()],
+    ['errorValidationRecordWarrantReturn', new ErrorValidationAction()],
     ['validateFullPartyDetails', new CaseManagementAction()],
     ['confirmRemoveParty', new CaseManagementAction()],
     ['validateEnterBreathingSpacePage', new CaseManagementAction()],
@@ -118,6 +123,7 @@ export class ActionCMRegistry {
     ['submitCheckYourAnswers', new CaseManagementAction()],
     ['clickPreviousAndValidateAnswersRetained', new CaseManagementAction()],
     ['cancelCheckYourAnswersAndValidate', new CaseManagementAction()],
+    ['skipTestIfFlagOff', new LaunchDarklyAction()],
       ]);
 
   static getAction(actionName: string): IAction {

@@ -5,7 +5,7 @@ import {
   addHearing, cancelHearing,
   addReviewDates, changeCaseState, enterGenappApplication, enterGenAppapplicationFee,
   enterGenAppConsentAndNotice, enterGenAppHearingDate, manageHearing, selectDocument, uploadADocument,
-  enterGenAppUploadGeneralApplication, addJudicialNotes
+  enterGenAppUploadGeneralApplication, addJudicialNotes, recordWarrantReturn
 } from '@data/page-data-figma/page-data-caseManagement-figma';
 import { allPartyDetails } from './caseManagement.action';
 import { CaseManagementCommonUtils } from './caseManagementUtils.action';
@@ -28,6 +28,7 @@ export class ErrorValidationAction implements IAction {
       ['errorValidationCancelHearing', () => this.errorValidationCancelHearing(page, errorFlag as string)],
       ['errorValidationUploadGenAppsFile', () => this.errorValidationUploadGenAppsFile(errorFlag as string)],
       ['errorValidationAddJudicialNotes', () => this.errorValidationAddJudicialNotes(errorFlag as string)],
+      ['errorValidationRecordWarrantReturn', () => this.errorValidationRecordWarrantReturn(errorFlag as string)],
     ]);
     const actionToPerform = actionsMap.get(action);
     if (!actionToPerform) throw new Error(`No action found for '${action}'`);
@@ -350,6 +351,37 @@ export class ErrorValidationAction implements IAction {
         header: addJudicialNotes.eventCouldNotBeCreatedErrorMessageHeader,
         label: addJudicialNotes.notesAboutThisCaseTextLabel,
         button: addJudicialNotes.continueButton
+      });
+    }
+  }
+
+  private async errorValidationRecordWarrantReturn(validationReq: string) {
+    if (validationReq === 'YES') {
+      await performAction('inputErrorValidation', {
+        validationType: recordWarrantReturn.errorValidationType.four,
+        inputArray: recordWarrantReturn.errorValidationField.errorDropDown,
+        header: recordWarrantReturn.thereIsProbErrorMessageHeader,
+        dropQn: recordWarrantReturn.returnSelectLabel,
+        option: recordWarrantReturn.returnFinalOption,
+        button: recordWarrantReturn.continueButton
+      });
+
+      await performAction('inputErrorValidation', {
+        validationType: recordWarrantReturn.errorValidationType.four,
+        inputArray: recordWarrantReturn.errorValidationField.errorDropDown1,
+        header: recordWarrantReturn.thereIsProbErrorMessageHeader,
+        dropQn: recordWarrantReturn.outcomeSelectLabel,
+        option: recordWarrantReturn.outcomeEvictionSuccessfulOption,
+        button: recordWarrantReturn.continueButton
+      });
+
+       await performAction('inputErrorValidation', {
+        validationType: recordWarrantReturn.errorValidationType.four,
+        inputArray: recordWarrantReturn.errorValidationField.errorDropDown2,
+        header: recordWarrantReturn.thereIsProbErrorMessageHeader,
+        dropQn: recordWarrantReturn.returnNameSelectLabel,
+        option: recordWarrantReturn.outcomeEvictionSuccessfulOption,
+        button: recordWarrantReturn.continueButton
       });
     }
   }
