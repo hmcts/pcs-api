@@ -71,12 +71,9 @@ public class PlannedHearingEntity {
     @Builder.Default
     private List<PlannedHearingScheduleEntity> schedule = new ArrayList<>();
 
-    /** Sets the hearing days of this version, linking each back to it. */
-    public void replaceSchedule(List<PlannedHearingScheduleEntity> days) {
-        // Copied first, so passing this version's own schedule does not empty it.
-        List<PlannedHearingScheduleEntity> newDays = List.copyOf(days);
-        schedule.clear();
-        newDays.forEach(day -> {
+    /** Adds the hearing days of this version, linking each back to it. */
+    public void addDays(List<PlannedHearingScheduleEntity> days) {
+        days.forEach(day -> {
             day.setPlannedHearing(this);
             schedule.add(day);
         });
