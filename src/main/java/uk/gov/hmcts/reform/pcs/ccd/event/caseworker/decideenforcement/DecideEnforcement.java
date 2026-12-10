@@ -8,13 +8,13 @@ import uk.gov.hmcts.ccd.sdk.api.Event;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
-import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AcceptReject;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnforcementDecision;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationDecisionEntity;
@@ -35,7 +35,6 @@ import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORK
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.decideEnforcement;
 import static uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter.COMMA_DELIMITER;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.BAILIFF_MANAGEMENT;
 
 @Component
 @RequiredArgsConstructor
@@ -52,10 +51,9 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
         Event.EventBuilder<PCSCase, UserRole, State> eventBuilder = configBuilder
             .decentralisedEvent(decideEnforcement.name(), this::submit, this::start)
-            // TODO: Review states as part of HDPI-10102
             .forAllStates()
             .name("Decide enforcement")
-            .showCondition(ShowConditions.featureFlagsEnabled(BAILIFF_MANAGEMENT))
+            .showCondition("enfShowConditions.decideEnforcement=\"Yes\"")
             .grant(Permission.CRU, CASEWORKER_ROLES)
             .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
             .endButtonLabel("Submit")
@@ -94,24 +92,29 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
         EnforcementDecision enforcementDecision = caseData.getEnforcementDecision();
 
         EnforcementApplicationDecisionEntity decisionEntity = createEnforcementDecisionEntity(enforcementDecision);
-
         if (enforcementDecision.getWarrantId() != null) {
             Integer warrantId = enforcementDecision.getWarrantId();
             WarrantEntity warrantEntity = warrantRepository.findById(warrantId)
                 .orElseThrow(() -> new WarrantNotFoundException("Unable to find warrant " + warrantId));
 
             warrantEntity.setEnforcementApplicationDecision(decisionEntity);
+            EnforcementOrderEntity application = warrantEntity.getEnfApplication();
+            applyEnforcementState(
+                application,
+                enforcementDecision.getAcceptReject(),
+                EnforcementState.AWAITING_BAILIFF_ALLOCATION
+            );
         } else if (enforcementDecision.getWritId() != null) {
             Integer writId = enforcementDecision.getWritId();
             WritEntity writEntity = writRepository.findById(writId)
                 .orElseThrow(() -> new WritNotFoundException("Unable to find writ " + writId));
 
             writEntity.setEnforcementApplicationDecision(decisionEntity);
+            EnforcementOrderEntity application = writEntity.getEnfApplication();
+            applyEnforcementState(application, enforcementDecision.getAcceptReject(), EnforcementState.WRIT_ISSUED);
         } else {
             throw new IllegalStateException("No warrant or writ ID provided");
         }
-
-        // TODO: Update enforcement state (HDPI-10102)
 
         return SubmitResponse.<State>builder()
             .confirmationBody(buildConfirmationMarkdown(
@@ -169,6 +172,14 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
             <h3 class="govuk-heading-s">What happens next</h3>
             %s
             """.formatted(title, caseReference, address, caseName, whatNextDescription);
+    }
+
+    private void applyEnforcementState(
+        EnforcementOrderEntity enforcementOrder,
+        AcceptReject acceptReject,
+        EnforcementState acceptedState
+    ) {
+        enforcementOrder.setState(acceptReject.equals(AcceptReject.ACCEPT) ? acceptedState : EnforcementState.CLOSED);
     }
 
     private static String getConfirmationTitle(AcceptReject decision) {

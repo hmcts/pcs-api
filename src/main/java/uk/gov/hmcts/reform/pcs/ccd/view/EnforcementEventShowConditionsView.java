@@ -9,6 +9,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.EnumSet;
 import java.util.Optional;
@@ -19,6 +21,7 @@ import java.util.Set;
 public class EnforcementEventShowConditionsView {
 
     private final EnforcementOrderMediator enforcementOrderMediator;
+    private final FeatureToggleService featureToggleService;
 
     private static final Set<EnforcementState> RECORD_WARRANT_RETURN_STATES = EnumSet.of(
         EnforcementState.CASE_PROGRESSION,
@@ -32,6 +35,10 @@ public class EnforcementEventShowConditionsView {
         EnforcementState.PREPARE_FOR_HEARING_CONDUCT_HEARING,
         EnforcementState.CLOSED,
         EnforcementState.CASE_STAYED
+    );
+
+    private static final Set<EnforcementState> DECIDE_ENFORCEMENT_STATES = EnumSet.of(
+        EnforcementState.CASE_PROGRESSION
     );
 
     public void setCaseFields(PcsCaseEntity pcsCaseEntity, PCSCase pcsCase) {
@@ -48,14 +55,20 @@ public class EnforcementEventShowConditionsView {
         if (enforcementStateOptional.isEmpty()) {
             EnforcementEventShowConditions enforcementEventShowConditions = EnforcementEventShowConditions.builder()
                 .recordWarrantReturn(YesOrNo.NO)
+                .decideEnforcement(YesOrNo.NO)
                 .build();
             pcsCase.setEnfShowConditions(enforcementEventShowConditions);
             return;
         }
 
+        boolean bailiffManagementEnabled = featureToggleService.isEnabled(FeatureFlag.BAILIFF_MANAGEMENT);
+
         EnforcementState activeState = enforcementStateOptional.get();
         EnforcementEventShowConditions enforcementEventShowConditions = EnforcementEventShowConditions.builder()
             .recordWarrantReturn(RECORD_WARRANT_RETURN_STATES.contains(activeState) ? YesOrNo.YES : YesOrNo.NO)
+            .decideEnforcement(
+                DECIDE_ENFORCEMENT_STATES.contains(activeState) && bailiffManagementEnabled ? YesOrNo.YES : YesOrNo.NO
+            )
             .build();
 
         pcsCase.setEnfShowConditions(enforcementEventShowConditions);
