@@ -859,10 +859,6 @@ class PartyServiceTest {
                 argumentSet("client, organisation name with surrounding spaces", ClaimMadeFor.A_CLIENT,
                             paddedOrganisation, "Acme Lettings Ltd", null, null),
                 argumentSet("client, organisation", ClaimMadeFor.A_CLIENT, organisation,
-                            "Acme Lettings Ltd", null, null),
-                argumentSet("litigation friend, individual", ClaimMadeFor.LITIGATION_FRIEND, individual,
-                            null, "Jo", "Smith"),
-                argumentSet("litigation friend, organisation", ClaimMadeFor.LITIGATION_FRIEND, organisation,
                             "Acme Lettings Ltd", null, null)
             );
         }

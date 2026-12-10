@@ -20,6 +20,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PartySupport;
+import uk.gov.hmcts.reform.pcs.ccd.domain.UnderlesseeMortgageeDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkEntity;
@@ -261,6 +263,44 @@ class PcsCaseServiceTest {
         InOrder inOrder = inOrder(privateLandlordTenancyAnswersCleaner, claimService);
         inOrder.verify(privateLandlordTenancyAnswersCleaner).clearStaleAnswers(caseData, rentSectionRoutingService);
         inOrder.verify(claimService).createMainClaimEntity(caseData);
+    }
+
+    @Test
+    void shouldRecordNoUnderlesseeOrMortgageeForALegalRepPrivateLandlordClaim() {
+        stubFindCase();
+        stubClaimCreation();
+        PCSCase caseData = PCSCase.builder()
+            .claimantTypePrivateLandlord(YesOrNo.YES)
+            .hasUnderlesseeOrMortgagee(VerticalYesNo.YES)
+            .underlesseeOrMortgagee1(UnderlesseeMortgageeDetails.builder().name("Bank").build())
+            .addAdditionalUnderlesseeOrMortgagee(VerticalYesNo.YES)
+            .additionalUnderlesseeOrMortgagee(List.of())
+            .build();
+
+        underTest.createMainClaimOnCase(CASE_REFERENCE, caseData);
+
+        ArgumentCaptor<PCSCase> claimData = ArgumentCaptor.forClass(PCSCase.class);
+        verify(claimService).createMainClaimEntity(claimData.capture());
+        assertThat(claimData.getValue().getHasUnderlesseeOrMortgagee()).isEqualTo(VerticalYesNo.NO);
+        assertThat(claimData.getValue().getUnderlesseeOrMortgagee1()).isNull();
+        assertThat(claimData.getValue().getAddAdditionalUnderlesseeOrMortgagee()).isNull();
+        assertThat(claimData.getValue().getAdditionalUnderlesseeOrMortgagee()).isNull();
+    }
+
+    @Test
+    void shouldKeepTheUnderlesseeOrMortgageeAnswersOfAClaimThatIsNotALegalRepPrivateLandlordClaim() {
+        stubFindCase();
+        stubClaimCreation();
+        UnderlesseeMortgageeDetails bank = UnderlesseeMortgageeDetails.builder().name("Bank").build();
+        PCSCase caseData = PCSCase.builder()
+            .hasUnderlesseeOrMortgagee(VerticalYesNo.YES)
+            .underlesseeOrMortgagee1(bank)
+            .build();
+
+        underTest.createMainClaimOnCase(CASE_REFERENCE, caseData);
+
+        assertThat(caseData.getHasUnderlesseeOrMortgagee()).isEqualTo(VerticalYesNo.YES);
+        assertThat(caseData.getUnderlesseeOrMortgagee1()).isSameAs(bank);
     }
 
     @Test

@@ -11,6 +11,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.api.DisplayContext;
 import uk.gov.hmcts.ccd.sdk.api.Field;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AlternativesToPossession;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
@@ -21,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuyDemotionOfTenancy;
+import uk.gov.hmcts.reform.pcs.ccd.domain.UnderlesseeMortgageeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.ASBQuestionsDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PeriodicContractTermsWales;
@@ -170,6 +172,10 @@ class SelectClaimantTypeTest extends BasePageTest {
         assertThat(caseData.getDemotionOfTenancy()).isNotNull();
         assertThat(caseData.getProhibitedConductWalesClaim()).isEqualTo(VerticalYesNo.YES);
         assertThat(caseData.getPeriodicContractTermsWales()).isNotNull();
+        assertThat(caseData.getHasUnderlesseeOrMortgagee()).isEqualTo(VerticalYesNo.YES);
+        assertThat(caseData.getUnderlesseeOrMortgagee1()).isNotNull();
+        assertThat(caseData.getAddAdditionalUnderlesseeOrMortgagee()).isEqualTo(VerticalYesNo.YES);
+        assertThat(caseData.getAdditionalUnderlesseeOrMortgagee()).hasSize(1);
     }
 
     @Test
@@ -264,6 +270,11 @@ class SelectClaimantTypeTest extends BasePageTest {
             .prohibitedConductWalesClaimDetails("details")
             .periodicContractTermsWales(PeriodicContractTermsWales.builder().detailsOfTerms("terms").build())
             .asbQuestionsWales(ASBQuestionsDetailsWales.builder().antisocialBehaviour(VerticalYesNo.YES).build())
+            .hasUnderlesseeOrMortgagee(VerticalYesNo.YES)
+            .underlesseeOrMortgagee1(UnderlesseeMortgageeDetails.builder().name("Bank").build())
+            .addAdditionalUnderlesseeOrMortgagee(VerticalYesNo.YES)
+            .additionalUnderlesseeOrMortgagee(List.of(ListValue.<UnderlesseeMortgageeDetails>builder()
+                .value(UnderlesseeMortgageeDetails.builder().name("Lender").build()).build()))
             .noticeNotServedReason("reason")
             .noticeServedDetails(NoticeServedDetails.builder()
                 .serviceMethod(NoticeServiceMethod.EMAIL)

@@ -101,6 +101,7 @@ public class SelectClaimantType implements CcdPageConfiguration {
         caseData.setPeriodicContractTermsWales(null);
     }
 
+
     // A private landlord records notice by the multi-select method; everyone else by the single-select.
     private void clearSocialLandlordNoticeAnswers(PCSCase caseData) {
         NoticeServedDetails details = caseData.getNoticeServedDetails();

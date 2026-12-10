@@ -30,6 +30,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.GroundsForPossessi
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.IntroductoryDemotedOrOtherGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.IntroductoryDemotedOtherGroundsReasons;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.LanguageUsed;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.LitigationFriendNotEligible;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.MediationAndSettlement;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.MoneyJudgment;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.NoRentArrearsGroundsForPossessionReason;
@@ -136,6 +137,7 @@ public class ResumePossessionClaimConfigurer implements PageConfigurer {
         pageBuilder
             .add(resumeClaim)
             .add(claimMadeForPage)
+            .add(new LitigationFriendNotEligible())
             .add(claimantInformationPage)
             .add(selectClaimantType)
             .add(new ClaimantTypeNotEligibleEngland())

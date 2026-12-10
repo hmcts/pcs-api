@@ -45,7 +45,9 @@ class ClientClaimantDetailsTest {
             .clientClaimantType(ClientClaimantType.INDIVIDUAL).firstName("Jo").lastName("Smith").build();
 
         assertThat(ClientClaimantDetails.forClient(PCSCase.builder()
-            .claimMadeFor(ClaimMadeFor.LITIGATION_FRIEND).clientClaimantDetails(details).build())).contains(details);
+            .claimMadeFor(ClaimMadeFor.A_CLIENT).clientClaimantDetails(details).build())).contains(details);
+        assertThat(ClientClaimantDetails.forClient(PCSCase.builder()
+            .claimMadeFor(ClaimMadeFor.LITIGATION_FRIEND).clientClaimantDetails(details).build())).isEmpty();
         assertThat(ClientClaimantDetails.forClient(PCSCase.builder()
             .claimMadeFor(ClaimMadeFor.MY_ORGANISATION).clientClaimantDetails(details).build())).isEmpty();
     }

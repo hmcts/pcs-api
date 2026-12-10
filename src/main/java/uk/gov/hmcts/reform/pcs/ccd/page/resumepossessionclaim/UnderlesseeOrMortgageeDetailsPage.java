@@ -18,6 +18,9 @@ import uk.gov.hmcts.reform.pcs.ccd.util.StringUtils;
 import java.util.ArrayList;
 import java.util.List;
 
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
+
 @Component
 @AllArgsConstructor
 public class UnderlesseeOrMortgageeDetailsPage implements CcdPageConfiguration {
@@ -29,7 +32,7 @@ public class UnderlesseeOrMortgageeDetailsPage implements CcdPageConfiguration {
         pageBuilder
             .page("underlesseeMortgageeDetails", this::midEvent)
             .pageLabel("Underlessee or mortgagee details")
-            .showCondition("hasUnderlesseeOrMortgagee=\"YES\"")
+            .showCondition(and("hasUnderlesseeOrMortgagee=\"YES\"", NOT_PRIVATE_LANDLORD))
             .complex(PCSCase::getUnderlesseeOrMortgagee1)
                 .readonlyNoSummary(UnderlesseeMortgageeDetails::getNameSectionLabel)
                 .mandatory(UnderlesseeMortgageeDetails::getNameKnown)

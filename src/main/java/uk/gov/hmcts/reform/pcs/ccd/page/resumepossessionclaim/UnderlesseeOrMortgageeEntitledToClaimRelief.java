@@ -5,6 +5,8 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
+
 public class UnderlesseeOrMortgageeEntitledToClaimRelief implements CcdPageConfiguration {
 
     @Override
@@ -12,6 +14,7 @@ public class UnderlesseeOrMortgageeEntitledToClaimRelief implements CcdPageConfi
         pageBuilder
                 .page("underlesseeMortgageeEntitledToClaimRelief")
                 .pageLabel("Underlessee or mortgagee entitled to claim relief against forfeiture")
+                .showCondition(NOT_PRIVATE_LANDLORD)
                 .label("underlesseeMortgageeEntitledToClaimRelief-info", """
                    ---
                    <p class="govuk-body-m">

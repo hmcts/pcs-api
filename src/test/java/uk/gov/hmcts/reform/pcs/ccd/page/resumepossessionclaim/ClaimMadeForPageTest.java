@@ -2,8 +2,6 @@ package uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
@@ -51,13 +49,12 @@ class ClaimMadeForPageTest extends BasePageTest {
         assertThat(result.getClientClaimantDetails()).isNull();
     }
 
-    @ParameterizedTest
-    @EnumSource(value = ClaimMadeFor.class, names = {"A_CLIENT", "LITIGATION_FRIEND"})
-    void shouldKeepTheClientDetailsWhenTheClaimIsForAClient(ClaimMadeFor claimMadeFor) {
+    @Test
+    void shouldKeepTheClientDetailsWhenTheClaimIsForAClient() {
         // Given
         ClientClaimantDetails client = client();
         PCSCase caseData = PCSCase.builder()
-            .claimMadeFor(claimMadeFor)
+            .claimMadeFor(ClaimMadeFor.A_CLIENT)
             .clientClaimantDetails(client)
             .build();
 
@@ -66,7 +63,7 @@ class ClaimMadeForPageTest extends BasePageTest {
 
         // Then
         assertThat(result.getClientClaimantDetails()).isSameAs(client);
-        assertThat(claimMadeFor.isForClient()).isTrue();
+        assertThat(ClaimMadeFor.A_CLIENT.isForClient()).isTrue();
     }
 
     private static ClientClaimantDetails client() {
@@ -83,6 +80,6 @@ class ClaimMadeForPageTest extends BasePageTest {
         assertThat(ClaimMadeFor.isForClient(null)).isFalse();
         assertThat(ClaimMadeFor.isForClient(ClaimMadeFor.MY_ORGANISATION)).isFalse();
         assertThat(ClaimMadeFor.isForClient(ClaimMadeFor.A_CLIENT)).isTrue();
-        assertThat(ClaimMadeFor.isForClient(ClaimMadeFor.LITIGATION_FRIEND)).isTrue();
+        assertThat(ClaimMadeFor.isForClient(ClaimMadeFor.LITIGATION_FRIEND)).isFalse();
     }
 }

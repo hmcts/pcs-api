@@ -2,8 +2,6 @@ package uk.gov.hmcts.reform.pcs.ccd.view.builder;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
@@ -28,12 +26,11 @@ public class ClaimantInformationTabDetailsBuilderTest {
         claimantInformationTabDetailsBuilder = new ClaimantInformationTabDetailsBuilder();
     }
 
-    @ParameterizedTest
-    @EnumSource(value = ClaimMadeFor.class, names = {"A_CLIENT", "LITIGATION_FRIEND"})
-    void shouldSetSummaryClaimantNameFromTheClient(ClaimMadeFor claimMadeFor) {
+    @Test
+    void shouldSetSummaryClaimantNameFromTheClient() {
         // Given
         PCSCase pcsCase = PCSCase.builder()
-            .claimMadeFor(claimMadeFor)
+            .claimMadeFor(ClaimMadeFor.A_CLIENT)
             .clientClaimantDetails(ClientClaimantDetails.builder()
                                        .clientClaimantType(ClientClaimantType.INDIVIDUAL)
                                        .firstName("Jo")

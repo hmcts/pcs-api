@@ -33,7 +33,7 @@ public class ClaimMadeForPage implements CcdPageConfiguration {
                                                                   CaseDetails<PCSCase, State> detailsBefore) {
         PCSCase caseData = details.getData();
 
-        if (caseData.getClaimMadeFor() == ClaimMadeFor.MY_ORGANISATION) {
+        if (!ClaimMadeFor.isForClient(caseData.getClaimMadeFor())) {
             caseData.setClientClaimantDetails(null);
         }
 
