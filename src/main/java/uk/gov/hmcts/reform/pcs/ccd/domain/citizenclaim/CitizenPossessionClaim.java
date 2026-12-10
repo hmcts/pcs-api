@@ -37,6 +37,12 @@ public class CitizenPossessionClaim implements HasDraftVersion {
     // Draft only: the frontend's record of the claimant confirming there are no more defendants
     private VerticalYesNo defendantsConfirmed;
 
+    private CitizenClaimTenancy tenancy;
+
+    private CitizenClaimGrounds grounds;
+
+    private CitizenClaimRentArrears rentArrears;
+
     // Draft only: the sections whose check your answers page the claimant has continued from
     private Set<CitizenClaimSection> confirmedSections;
 
