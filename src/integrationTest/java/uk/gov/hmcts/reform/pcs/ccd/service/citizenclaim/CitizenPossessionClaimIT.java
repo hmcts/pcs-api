@@ -446,7 +446,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         tenancy.setWrittenTermsAvailable(VerticalYesNo.NO);
         tenancy.setNoWrittenTermsReason("Lost");
         tenancy.setRentSmartWalesLicensed(VerticalYesNo.YES);
-        tenancy.setLandlordRegistrationNumber("RSW-0001");
+        tenancy.setLandlordRegistrationNumber("RN0001");
         tenancy.setDepositReceived(VerticalYesNo.NO);
         tenancy.setHouseInMultipleOccupation(VerticalYesNo.NO);
         answers.getNotice().setNoticeType(null);

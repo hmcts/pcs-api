@@ -56,7 +56,8 @@ public class RentArrearsSection {
 
     @CCD(
         label = RECOVERY_ATTEMPT_DETAILS_LABEL,
-        hint = "Include any case numbers if there were previous court proceedings. You can enter up to 500 characters.",
+        hint = "Enter details of any action you’ve taken to get payment or come to an agreement to clear the "
+            + "arrears. If there have been previous court proceedings, include the case numbers.",
         typeOverride = TextArea
     )
     private String recoveryAttemptDetails;

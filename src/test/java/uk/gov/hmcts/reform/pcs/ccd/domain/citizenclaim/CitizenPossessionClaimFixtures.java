@@ -72,7 +72,7 @@ public final class CitizenPossessionClaimFixtures {
         tenancy.setWrittenTermsAvailable(VerticalYesNo.YES);
         tenancy.setWrittenTermsDocuments(List.of(document("written-terms.pdf")));
         tenancy.setRentSmartWalesLicensed(VerticalYesNo.YES);
-        tenancy.setLandlordRegistrationNumber("RSW-0001");
+        tenancy.setLandlordRegistrationNumber("RN0001");
         tenancy.setDepositReceived(VerticalYesNo.YES);
         tenancy.setDepositProtected(VerticalYesNo.YES);
         tenancy.setDepositSchemeNumber("DPS-0001");

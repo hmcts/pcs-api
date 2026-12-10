@@ -130,7 +130,7 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
             .writtenTermsAvailable(VerticalYesNo.NO)
             .noWrittenTermsReason("Lost it")
             .rentSmartWalesLicensed(VerticalYesNo.YES)
-            .landlordRegistrationNumber("RSW123456")
+            .landlordRegistrationNumber("RN123456")
             .depositReceived(VerticalYesNo.NO)
             .houseInMultipleOccupation(VerticalYesNo.NO)
             .build();

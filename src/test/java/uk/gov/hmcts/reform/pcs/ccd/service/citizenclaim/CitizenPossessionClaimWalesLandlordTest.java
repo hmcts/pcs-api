@@ -59,7 +59,7 @@ class CitizenPossessionClaimWalesLandlordTest {
         tenancy.setRentSmartWalesLicensed(VerticalYesNo.NO);
         tenancy.setLicensedAgentAppointed(VerticalYesNo.YES);
         tenancy.setLicensedAgentName("Agent Ltd");
-        tenancy.setLicensedAgentRegistrationNumber("AG-1");
+        tenancy.setLicensedAgentRegistrationNumber("LR-1");
 
         assertThat(validate(claim)).isEmpty();
 
@@ -82,17 +82,69 @@ class CitizenPossessionClaimWalesLandlordTest {
     @Test
     void shouldLimitTheRentSmartWalesNumbersToFortyCharacters() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        claim.getTenancy().setLandlordRegistrationNumber("R".repeat(40));
+        claim.getTenancy().setLandlordRegistrationNumber("RN" + "R".repeat(38));
         assertThat(validate(claim)).isEmpty();
 
-        claim.getTenancy().setLandlordRegistrationNumber("R".repeat(41));
+        claim.getTenancy().setLandlordRegistrationNumber("RN" + "R".repeat(39));
         assertThat(validate(claim)).containsExactly("TOO_LONG:tenancy.landlordRegistrationNumber");
 
         claim.getTenancy().setRentSmartWalesLicensed(VerticalYesNo.NO);
         claim.getTenancy().setLicensedAgentAppointed(VerticalYesNo.YES);
         claim.getTenancy().setLicensedAgentName("Agent Ltd");
-        claim.getTenancy().setLicensedAgentRegistrationNumber("L".repeat(41));
+        claim.getTenancy().setLicensedAgentRegistrationNumber("LR" + "L".repeat(39));
         assertThat(validate(claim)).containsExactly("TOO_LONG:tenancy.licensedAgentRegistrationNumber");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"RN1", "rn1", "  Rn1  "})
+    void shouldAcceptALandlordRegistrationNumberStartingWithRnInAnyCase(String number) {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
+        claim.getTenancy().setLandlordRegistrationNumber(number);
+
+        assertThat(validate(claim)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LR1", "RSW-1", "1RN", "R N1"})
+    void shouldRefuseALandlordRegistrationNumberNotStartingWithRn(String number) {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
+        claim.getTenancy().setLandlordRegistrationNumber(number);
+
+        assertThat(validate(claim)).containsExactly("INVALID_FORMAT:tenancy.landlordRegistrationNumber");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LR1", "lr1", "  Lr1  "})
+    void shouldAcceptAnAgentLicenceNumberStartingWithLrInAnyCase(String number) {
+        CitizenPossessionClaim claim = licensedAgentClaim(number);
+
+        assertThat(validate(claim)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"RN1", "AG-1", "1LR", "L R1"})
+    void shouldRefuseAnAgentLicenceNumberNotStartingWithLr(String number) {
+        CitizenPossessionClaim claim = licensedAgentClaim(number);
+
+        assertThat(validate(claim)).containsExactly("INVALID_FORMAT:tenancy.licensedAgentRegistrationNumber");
+    }
+
+    @Test
+    void shouldNotCheckThePrefixOfALandlordRegistrationNumberWhenTheAgentIsUsed() {
+        CitizenPossessionClaim claim = licensedAgentClaim("LR1");
+        claim.getTenancy().setLandlordRegistrationNumber("AG-1");
+
+        assertThat(validate(claim)).isEmpty();
+    }
+
+    private static CitizenPossessionClaim licensedAgentClaim(String agentNumber) {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
+        CitizenClaimTenancy tenancy = claim.getTenancy();
+        tenancy.setRentSmartWalesLicensed(VerticalYesNo.NO);
+        tenancy.setLicensedAgentAppointed(VerticalYesNo.YES);
+        tenancy.setLicensedAgentName("Agent Ltd");
+        tenancy.setLicensedAgentRegistrationNumber(agentNumber);
+        return claim;
     }
 
     @ParameterizedTest

@@ -56,6 +56,8 @@ public class CitizenPossessionClaimValidator {
 
     private static final int NAME_MAX = 60;
     private static final int RENT_SMART_WALES_NUMBER_MAX = 40;
+    private static final String LANDLORD_REGISTRATION_PREFIX = "RN";
+    private static final String AGENT_LICENCE_PREFIX = "LR";
     private static final int SHORT_TEXT_MAX = 250;
     private static final int EMAIL_MAX = 254;
     private static final int REASON_MAX = 500;
@@ -302,12 +304,16 @@ public class CitizenPossessionClaimValidator {
         } else if (tenancy.getRentSmartWalesLicensed() == VerticalYesNo.YES) {
             requireText(errors, "tenancy.landlordRegistrationNumber", tenancy.getLandlordRegistrationNumber(),
                         RENT_SMART_WALES_NUMBER_MAX);
+            requirePrefix(errors, "tenancy.landlordRegistrationNumber", tenancy.getLandlordRegistrationNumber(),
+                          LANDLORD_REGISTRATION_PREFIX);
         } else if (tenancy.getLicensedAgentAppointed() == null) {
             errors.add(required("tenancy.licensedAgentAppointed"));
         } else if (tenancy.getLicensedAgentAppointed() == VerticalYesNo.YES) {
             requireText(errors, "tenancy.licensedAgentName", tenancy.getLicensedAgentName(), NAME_MAX);
             requireText(errors, "tenancy.licensedAgentRegistrationNumber",
                         tenancy.getLicensedAgentRegistrationNumber(), RENT_SMART_WALES_NUMBER_MAX);
+            requirePrefix(errors, "tenancy.licensedAgentRegistrationNumber",
+                          tenancy.getLicensedAgentRegistrationNumber(), AGENT_LICENCE_PREFIX);
         }
     }
 
@@ -710,6 +716,12 @@ public class CitizenPossessionClaimValidator {
             errors.add(required(path));
         } else {
             maxLength(errors, path, value, max);
+        }
+    }
+
+    private static void requirePrefix(List<String> errors, String path, String value, String prefix) {
+        if (StringUtils.isNotBlank(value) && !StringUtils.startsWithIgnoreCase(value.trim(), prefix)) {
+            errors.add("INVALID_FORMAT:" + path);
         }
     }
 

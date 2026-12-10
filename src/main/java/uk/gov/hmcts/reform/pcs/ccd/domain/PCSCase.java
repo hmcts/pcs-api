@@ -635,8 +635,8 @@ public class PCSCase {
     private DynamicList uncategorisedDocuments;
 
     @CCD(
-        label = "Are you planning to make an application at the same time as your claim?",
-        hint = "After you’ve submitted your claim, there will be instructions on how to make an application"
+        label = "Do you need to make a general application?",
+        hint = "There will be instructions on how to make a general application after you’ve submitted this claim"
     )
     private VerticalYesNo applicationWithClaim;
 
