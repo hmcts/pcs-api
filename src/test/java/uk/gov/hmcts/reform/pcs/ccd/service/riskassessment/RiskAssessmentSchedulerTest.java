@@ -41,7 +41,7 @@ class RiskAssessmentSchedulerTest {
 
     @BeforeEach
     void setUp() {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.BAILIFF_MANAGEMENT_ENABLED)).thenReturn(true);
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.BAILIFF_MANAGEMENT)).thenReturn(true);
     }
 
     @Test
@@ -84,7 +84,7 @@ class RiskAssessmentSchedulerTest {
 
     @Test
     void shouldNotScheduleWhenBailiffManagementIsDisabled() {
-        when(featureToggleService.isEnabled(FeatureFlag.BAILIFF_MANAGEMENT_ENABLED)).thenReturn(false);
+        when(featureToggleService.isEnabled(FeatureFlag.BAILIFF_MANAGEMENT)).thenReturn(false);
 
         scheduler.scheduleRiskAssessmentGeneration(CASE_REFERENCE, ENFORCEMENT_ORDER_ID);
 
