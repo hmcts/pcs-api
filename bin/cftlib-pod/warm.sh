@@ -11,11 +11,28 @@
 # Gradle and node caches do not depend on the auth mode, and the compiled classes are the same. The hearings
 # feature is left out of the boot, as it needs a running Service Bus emulator, which an image build has no docker for;
 # its service jars are resolved by the same manifests as the others, and its emulator config is written separately.
+#
+# "base" (Dockerfile.cftlib-base) does all of that and then empties /app, keeping the caches in $HOME, so the image only
+# changes when the build files or the features do. "app" (Dockerfile.cftlib, on top of the base) compiles the commit
+# offline from those caches and writes what depends on its code.
 set -euo pipefail
 
+mode=${1:-base}
 cd /app
 # Set by Jenkinsfile_CNP through the Dockerfile; the default is a fallback that must match it.
 features=${CFTLIB_FEATURES:-wa,hmc,localServices,camunda}
+hearing_manifests=()
+if [[ ,$features, == *,hmc,* ]]; then
+  hearing_manifests=(writeManifesthmc-cft-hearing-service writeManifesthmc-hmi-inbound-adapter writeManifesthmc-hmi-outbound-adapter)
+fi
+
+if [[ $mode == app ]]; then
+  RSE_LIB_FEATURES="$features" ./gradlew --offline --no-daemon --console=plain \
+    -Dorg.gradle.jvmargs="-Xmx1536m -XX:MaxMetaspaceSize=768m" \
+    classes cftlibClasses cftlibTestClasses writeManifestRuntime "${hearing_manifests[@]}" writeServiceBusConfig
+  mkdir -p /app/build/cftlib/postgres
+  exit 0
+fi
 export RSE_LIB_DEPENDENCY_MODE=process
 export PCS_CFTLIB_NO_COMPOSE=true
 export RSE_LIB_AUTH_MODE=local
@@ -159,12 +176,9 @@ warm_boot "$warm_features" xui
 rm -rf "$HOME"/.cftlib/xui/*.pid "$HOME"/.cftlib/xui/*.lock
 rm -rf /app/build/cftlib /tmp/warm-boot.log
 
-# The pod's full features. The hearings services' jars are resolved by manifest tasks that only a boot with the hearings
-# feature runs, so they are run here, for the pod's --offline boot to find them in the Gradle cache. The emulator's
-# entities follow the features and the hearings services the boot configurers declare.
-hearing_manifests=()
-if [[ ,$features, == *,hmc,* ]]; then
-  hearing_manifests=(writeManifesthmc-cft-hearing-service writeManifesthmc-hmi-inbound-adapter writeManifesthmc-hmi-outbound-adapter)
-fi
+# The hearings services' jars are resolved by manifest tasks that only a boot with the hearings feature runs, and the
+# emulator config resolves the test runtime classpath, so both run here for the app image's --offline build.
 RSE_LIB_FEATURES="$features" "${boot_gradle[@]}" "${hearing_manifests[@]}" writeServiceBusConfig
-mkdir -p /app/build/cftlib/postgres
+
+# Only the caches in $HOME are kept; the app image copies its own commit in.
+find /app -mindepth 1 -delete

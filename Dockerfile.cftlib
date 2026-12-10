@@ -1,29 +1,14 @@
 # Preview image: pcs-api under cftlib, with CCD, AM, XUI, Work Allocation and hearings in one JVM, run by the cftlib
-# chart (charts/cftlib) against AAT's IDAM and S2S. The Service Bus emulator and its SQL Server run as sibling containers
-# of the pod. AAT and production use the plain Dockerfile.
-FROM hmctsprod.azurecr.io/imported/eclipse-temurin:21
+# chart against AAT's IDAM and S2S. The Service Bus emulator and its SQL Server run as sibling containers of the pod.
+# AAT and production use the plain Dockerfile. It builds on Dockerfile.cftlib-base, which holds the caches, and only
+# compiles this commit, offline.
+ARG CFTLIB_BASE
+FROM ${CFTLIB_BASE}
 
-USER root
-RUN apt-get update \
- && apt-get install -y --no-install-recommends git unzip xz-utils ca-certificates procps \
- && rm -rf /var/lib/apt/lists/*
-
-# XUI is built on the host's node by cftlib; its engines range needs a recent 24.
-COPY --from=hmctsprod.azurecr.io/base/node:24-debian /usr/local/bin/node /usr/local/bin/node
-
-RUN mkdir -p /app && chown -R 1000:1000 /app /home/ubuntu
-
-# The features the pod runs with. Jenkinsfile_CNP defines them (CFTLIB_FEATURES) and passes them here and to the chart
-# values; this default and the one in warm.sh are fallbacks that must match it. They shape the Service Bus emulator's
-# config written below.
+# Must match the base's, as the emulator's config written here follows them.
 ARG CFTLIB_FEATURES=wa,hmc,localServices,camunda
 
-ENV HOME=/home/ubuntu \
-    GRADLE_OPTS="-Xmx384m"
-
-USER 1000
-WORKDIR /app
 COPY --chown=1000:1000 . /app
-RUN CFTLIB_FEATURES="${CFTLIB_FEATURES}" /app/bin/cftlib-pod/warm.sh
+RUN CFTLIB_FEATURES="${CFTLIB_FEATURES}" /app/bin/cftlib-pod/warm.sh app
 
 EXPOSE 3206 3000 4096 4451 4452 4455 8077 8087

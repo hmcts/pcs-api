@@ -229,12 +229,18 @@ withPipeline(type, product, component) {
         env.CFTLIB_IMAGE_TAG = "pr-${CHANGE_ID}-cftlib-${env.GIT_COMMIT.substring(0, 7)}"
         def registry = env.TEAM_CONTAINER_REGISTRY ?: env.REGISTRY_NAME
         env.CFTLIB_IMAGE = "${registry}.azurecr.io/pcs/api:${env.CFTLIB_IMAGE_TAG}"
-        // az sends the context filtered by .dockerignore, which the production image keeps as an allowlist.
-        sh "cp .dockerignore .dockerignore.production && cp Dockerfile.cftlib.dockerignore .dockerignore"
-        try {
-          sh "env AZURE_CONFIG_DIR=/opt/jenkins/.azure-${env.SUBSCRIPTION_NAME} az acr build --no-format -r ${registry} -g ${env.REGISTRY_RESOURCE_GROUP} --subscription ${env.REGISTRY_SUBSCRIPTION} -t pcs/api:${env.CFTLIB_IMAGE_TAG} --build-arg CFTLIB_FEATURES=${env.CFTLIB_FEATURES} -f Dockerfile.cftlib ."
-        } finally {
-          sh "mv .dockerignore.production .dockerignore"
+        // Runs alongside the production image build; after('dockerbuild') waits for it. JENKINS_NODE_COOKIE keeps
+        // Jenkins from killing it when this step ends.
+        sh "rm -f cftlib-image.log cftlib-image.rc && JENKINS_NODE_COOKIE=dontKillMe AZURE_CONFIG_DIR=/opt/jenkins/.azure-${env.SUBSCRIPTION_NAME} nohup bash -c 'bash bin/cftlib-pod/build-image.sh ${registry} ${env.REGISTRY_RESOURCE_GROUP} ${env.REGISTRY_SUBSCRIPTION} ${env.CFTLIB_IMAGE_TAG} ${env.CFTLIB_FEATURES}; echo \$? > cftlib-image.rc' > cftlib-image.log 2>&1 &"
+      }
+    }
+  }
+
+  after('dockerbuild') {
+    onPR {
+      if (env.CFTLIB_ENABLED == "true" && env.CFTLIB_IMAGE_TAG) {
+        timeout(time: 75, unit: 'MINUTES') {
+          sh "while [ ! -f cftlib-image.rc ]; do sleep 15; done; cat cftlib-image.log; exit \$(cat cftlib-image.rc)"
         }
       }
     }
