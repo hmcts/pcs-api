@@ -9,8 +9,8 @@ import java.util.UUID;
 
 public interface HearingRequirementsRepository extends JpaRepository<HearingRequirementsEntity, UUID> {
 
-    Optional<HearingRequirementsEntity> findFirstByHearingOrderByVersionNumberDesc(HearingEntity hearing);
+    Optional<HearingRequirementsEntity> findFirstByHearingOrderByHmcHearingRequestVersionDesc(HearingEntity hearing);
 
-    boolean existsByHearingAndVersionNumber(HearingEntity hearing, Integer versionNumber);
+    boolean existsByHearingAndHmcHearingRequestVersion(HearingEntity hearing, Integer hmcHearingRequestVersion);
 
 }

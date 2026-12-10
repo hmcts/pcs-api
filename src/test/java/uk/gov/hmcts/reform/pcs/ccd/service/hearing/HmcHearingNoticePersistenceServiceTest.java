@@ -150,7 +150,7 @@ class HmcHearingNoticePersistenceServiceTest {
             .documents(new ArrayList<>()).build();
         hearing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HMC_HEARING_ID).hmcHearingStatus("LISTED")
             .build();
-        requirements = HearingRequirementsEntity.builder().hearing(hearing).versionNumber(REQUEST_VERSION)
+        requirements = HearingRequirementsEntity.builder().hearing(hearing).hmcHearingRequestVersion(REQUEST_VERSION)
             .hearingTypeKey(HEARING_TYPE_KEY).hearingPriorityKey("Standard")
             .hearingChannelKeys(List.of("INTER")).build();
         plannedHearing = PlannedHearingEntity.builder().hearing(hearing).listingStatusKey("FIXED").build();
@@ -160,9 +160,10 @@ class HmcHearingNoticePersistenceServiceTest {
             day(LocalDateTime.of(2026, 7, 2, 13, 30), 120, NEWPORT_EPIMS)));
 
         lenient().when(hearingRepository.findByHmcHearingId(HMC_HEARING_ID)).thenReturn(Optional.of(hearing));
-        lenient().when(hearingRequirementsRepository.findFirstByHearingOrderByVersionNumberDesc(hearing))
+        lenient().when(hearingRequirementsRepository.findFirstByHearingOrderByHmcHearingRequestVersionDesc(hearing))
             .thenReturn(Optional.of(requirements));
-        lenient().when(plannedHearingRepository.findByHearing(hearing)).thenReturn(Optional.of(plannedHearing));
+        lenient().when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(hearing))
+            .thenReturn(Optional.of(plannedHearing));
         lenient().when(hearingRepository.findHearingTypeLabel(HEARING_TYPE_KEY))
             .thenReturn(Optional.of("First Possession Hearing"));
         lenient().when(hearingRepository.findHearingChannelLabel("INTER")).thenReturn(Optional.of("In Person"));
@@ -466,7 +467,7 @@ class HmcHearingNoticePersistenceServiceTest {
 
     @Test
     void shouldBuildNoNoticeWhenHmcHasAmendedTheRequestSince() {
-        requirements.setVersionNumber(REQUEST_VERSION + 1);
+        requirements.setHmcHearingRequestVersion(REQUEST_VERSION + 1);
 
         assertThat(underTest.buildNoticeContexts(TASK)).isEmpty();
         verifyNoInteractions(locationReferenceService);
@@ -601,7 +602,7 @@ class HmcHearingNoticePersistenceServiceTest {
 
     @Test
     void shouldReportTheRequestAsMissingWhenItsVersionWasNotSaved() {
-        requirements.setVersionNumber(REQUEST_VERSION - 1);
+        requirements.setHmcHearingRequestVersion(REQUEST_VERSION - 1);
 
         assertThatThrownBy(() -> underTest.buildNoticeContexts(TASK))
             .isInstanceOf(MissingHearingDataException.class)
@@ -611,7 +612,7 @@ class HmcHearingNoticePersistenceServiceTest {
 
     @Test
     void shouldReportTheRequestAsMissingWhenNoneWasSaved() {
-        when(hearingRequirementsRepository.findFirstByHearingOrderByVersionNumberDesc(hearing))
+        when(hearingRequirementsRepository.findFirstByHearingOrderByHmcHearingRequestVersionDesc(hearing))
             .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> underTest.buildNoticeContexts(TASK))
@@ -624,7 +625,8 @@ class HmcHearingNoticePersistenceServiceTest {
     void shouldReportEveryMissingItemTogether() {
         requirements.setHearingPriorityKey(null);
         requirements.setHearingChannelKeys(List.of());
-        when(plannedHearingRepository.findByHearing(hearing)).thenReturn(Optional.empty());
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(hearing))
+            .thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> underTest.buildNoticeContexts(TASK))
             .isInstanceOf(MissingHearingDataException.class)
@@ -636,10 +638,46 @@ class HmcHearingNoticePersistenceServiceTest {
     }
 
     @Test
+    void shouldReportTheVenueAsMissingWhenADayHasNoVenue() {
+        plannedHearing.replaceSchedule(List.of(
+            day(LocalDateTime.of(2026, 7, 1, 9, 0), 75, CARDIFF_EPIMS),
+            day(LocalDateTime.of(2026, 7, 2, 13, 30), 120, null)));
+
+        assertThatThrownBy(() -> underTest.buildNoticeContexts(TASK))
+            .isInstanceOf(MissingHearingDataException.class)
+            .extracting(e -> ((MissingHearingDataException) e).getMissing())
+            .isEqualTo(List.of("hearing venue"));
+        verifyNoInteractions(locationReferenceService);
+    }
+
+    @Test
+    void shouldReportTheDurationAsMissingWhenADayHasNoEndTime() {
+        plannedHearing.replaceSchedule(List.of(PlannedHearingScheduleEntity.builder()
+            .plannedStartDatetime(LocalDateTime.of(2026, 7, 1, 9, 0)).plannedHearingVenueKey(CARDIFF_EPIMS).build()));
+
+        assertThatThrownBy(() -> underTest.buildNoticeContexts(TASK))
+            .isInstanceOf(MissingHearingDataException.class)
+            .extracting(e -> ((MissingHearingDataException) e).getMissing())
+            .isEqualTo(List.of("hearing duration"));
+    }
+
+    @Test
+    void shouldReportTheDateTimeAndDurationAsMissingWhenADayHasNoStartTime() {
+        plannedHearing.replaceSchedule(List.of(PlannedHearingScheduleEntity.builder()
+            .plannedEndDatetime(LocalDateTime.of(2026, 7, 1, 10, 15)).plannedHearingVenueKey(CARDIFF_EPIMS).build()));
+
+        assertThatThrownBy(() -> underTest.buildNoticeContexts(TASK))
+            .isInstanceOf(MissingHearingDataException.class)
+            .extracting(e -> ((MissingHearingDataException) e).getMissing())
+            .isEqualTo(List.of("hearing date", "hearing time", "hearing duration"));
+    }
+
+    @Test
     void shouldBuildNoNoticeWhenTheNoticeForThisRequestVersionWasAlreadyIssued() {
         when(claimActivityLogRepository.existsHearingNoticeIssued(CASE_ID, HMC_HEARING_ID, REQUEST_VERSION))
             .thenReturn(true);
-        when(plannedHearingRepository.findByHearing(hearing)).thenReturn(Optional.empty());
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(hearing))
+            .thenReturn(Optional.empty());
 
         assertThat(underTest.buildNoticeContexts(TASK)).isEmpty();
         verifyNoInteractions(locationReferenceService);
@@ -648,7 +686,8 @@ class HmcHearingNoticePersistenceServiceTest {
     @Test
     void shouldBuildNoNoticeForAHearingNoLongerListedEvenWhenItsDataIsMissing() {
         hearing.setHmcHearingStatus("AWAITING_LISTING");
-        when(plannedHearingRepository.findByHearing(hearing)).thenReturn(Optional.empty());
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(hearing))
+            .thenReturn(Optional.empty());
 
         assertThat(underTest.buildNoticeContexts(TASK)).isEmpty();
     }

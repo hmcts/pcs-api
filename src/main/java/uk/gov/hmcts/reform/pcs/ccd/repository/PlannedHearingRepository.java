@@ -9,6 +9,6 @@ import java.util.UUID;
 
 public interface PlannedHearingRepository extends JpaRepository<PlannedHearingEntity, UUID> {
 
-    Optional<PlannedHearingEntity> findByHearing(HearingEntity hearing);
+    Optional<PlannedHearingEntity> findFirstByHearingOrderByPcsPlannedHearingVersionDesc(HearingEntity hearing);
 
 }

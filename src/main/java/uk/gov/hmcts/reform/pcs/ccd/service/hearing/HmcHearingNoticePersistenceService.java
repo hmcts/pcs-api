@@ -165,8 +165,9 @@ public class HmcHearingNoticePersistenceService {
     public List<HmcHearingNoticeRenderContext> buildNoticeContexts(HmcHearingNoticeTaskData task) {
         HearingEntity hearing = loadHearing(task);
         HearingRequirementsEntity requirements = hearingRequirementsRepository
-            .findFirstByHearingOrderByVersionNumberDesc(hearing).orElse(null);
-        PlannedHearingEntity plannedHearing = plannedHearingRepository.findByHearing(hearing).orElse(null);
+            .findFirstByHearingOrderByHmcHearingRequestVersionDesc(hearing).orElse(null);
+        PlannedHearingEntity plannedHearing = plannedHearingRepository
+            .findFirstByHearingOrderByPcsPlannedHearingVersionDesc(hearing).orElse(null);
         if (!describesHearing(task, hearing, requirements, plannedHearing) || alreadyIssued(task, hearing)) {
             return List.of();
         }
@@ -265,8 +266,9 @@ public class HmcHearingNoticePersistenceService {
                                    Map<UUID, String> documentUrlsByPartyId) {
         HearingEntity hearing = loadHearing(task);
         HearingRequirementsEntity requirements = hearingRequirementsRepository
-            .findFirstByHearingOrderByVersionNumberDesc(hearing).orElse(null);
-        PlannedHearingEntity plannedHearing = plannedHearingRepository.findByHearing(hearing).orElse(null);
+            .findFirstByHearingOrderByHmcHearingRequestVersionDesc(hearing).orElse(null);
+        PlannedHearingEntity plannedHearing = plannedHearingRepository
+            .findFirstByHearingOrderByPcsPlannedHearingVersionDesc(hearing).orElse(null);
         if (!describesHearing(task, hearing, requirements, plannedHearing)) {
             return Set.of();
         }
@@ -337,10 +339,10 @@ public class HmcHearingNoticePersistenceService {
                                             HearingRequirementsEntity requirements,
                                             PlannedHearingEntity plannedHearing) {
         if (requirements != null && task.getRequestVersion() != null
-            && requirements.getVersionNumber() > task.getRequestVersion()) {
+            && requirements.getHmcHearingRequestVersion() > task.getRequestVersion()) {
             log.info("No hearing notice for hearing {} version {} on case {}: the latest request version is {}",
                 task.getHmcHearingId(), task.getRequestVersion(), task.getCaseReference(),
-                requirements.getVersionNumber());
+                requirements.getHmcHearingRequestVersion());
             return false;
         }
         String listingStatus = plannedHearing == null ? null : plannedHearing.getListingStatusKey();
@@ -358,7 +360,8 @@ public class HmcHearingNoticePersistenceService {
     private static List<String> missingData(HmcHearingNoticeTaskData task, HearingRequirementsEntity requirements,
                                             PlannedHearingEntity plannedHearing) {
         List<String> missing = new ArrayList<>();
-        if (requirements == null || !Objects.equals(requirements.getVersionNumber(), task.getRequestVersion())) {
+        if (requirements == null
+            || !Objects.equals(requirements.getHmcHearingRequestVersion(), task.getRequestVersion())) {
             missing.addAll(List.of(HEARING_TYPE, HEARING_METHOD, HEARING_PRIORITY));
         } else {
             if (StringUtils.isBlank(requirements.getHearingTypeKey())) {
@@ -373,6 +376,24 @@ public class HmcHearingNoticePersistenceService {
         }
         if (plannedHearing == null || plannedHearing.getSchedule().isEmpty()) {
             missing.addAll(List.of(HEARING_DATE, HEARING_TIME, HEARING_DURATION, HEARING_VENUE));
+        } else {
+            missing.addAll(missingDayData(plannedHearing.getSchedule()));
+        }
+        return missing;
+    }
+
+    // HMC lets a day have no start, end or venue, and the save keeps the day as HMC sent it.
+    private static List<String> missingDayData(List<PlannedHearingScheduleEntity> days) {
+        List<String> missing = new ArrayList<>();
+        if (days.stream().anyMatch(day -> day.getPlannedStartDatetime() == null)) {
+            missing.addAll(List.of(HEARING_DATE, HEARING_TIME));
+        }
+        if (days.stream().anyMatch(day -> day.getPlannedStartDatetime() == null
+            || day.getPlannedEndDatetime() == null)) {
+            missing.add(HEARING_DURATION);
+        }
+        if (days.stream().anyMatch(day -> StringUtils.isBlank(day.getPlannedHearingVenueKey()))) {
+            missing.add(HEARING_VENUE);
         }
         return missing;
     }

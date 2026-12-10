@@ -16,6 +16,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -44,13 +46,41 @@ public class HearingRequirementsEntity {
     private HearingEntity hearing;
 
     @Column(nullable = false)
-    private Integer versionNumber;
+    private Integer hmcHearingRequestVersion;
+
+    private Boolean isAutoListFlag;
+
+    private String hearingSource;
 
     @Column(nullable = false)
     private String hearingTypeKey;
 
     @Column(nullable = false)
     private String hearingPriorityKey;
+
+    private Boolean isHearingInWelshFlag;
+
+    /** HMC's hearing window: a date range, or the date and time the hearing must start. */
+    private LocalDate hearingWindowStartDate;
+
+    private LocalDate hearingWindowEndDate;
+
+    private LocalDateTime hearingWindowFirstDatetime;
+
+    /** The length requested, not the length scheduled (that is on each planned hearing day). */
+    private Integer durationMinutes;
+
+    private String listingComments;
+
+    private Integer numberOfPhysicalAttendees;
+
+    private Boolean isPrivateHearingRequiredFlag;
+
+    private Boolean additionalSecurityReqFlag;
+
+    private Boolean interpreterBookingRequiredFlag;
+
+    private Boolean isLinkedHearing;
 
     /** The hearing-level channels requested (in person, video, ...), by hearing_channel key. */
     @ElementCollection
