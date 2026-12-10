@@ -62,7 +62,7 @@ test.afterEach(async () => {
 test.describe('Bailiff management - Bailiff records warrant outcome @nightly', async () => {
   test('Bailiff management - Bailiff records Final - successful eviction warrant outcome',
     {
-      tag: ['@CM', '@regression'],
+      tag: ['@BM', '@regression'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7347 , https://hmcts.atlassian.net/browse/HDPI-9766` },
       ],
@@ -106,7 +106,7 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
 
   test('Bailiff management - Bailiff records Final - unsuccessful eviction warrant outcome',
     {
-      tag: ['@CM', '@regression'],
+      tag: ['@BM', '@regression'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7347 , https://hmcts.atlassian.net/browse/HDPI-9766` },
       ],
@@ -145,7 +145,7 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
 
   test('Bailiff management - Bailiff records Final - cancelled eviction warrant outcome',
     {
-      tag: ['@CM', '@regression'],
+      tag: ['@BM', '@regression'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7347 , https://hmcts.atlassian.net/browse/HDPI-9766` },
       ],
@@ -184,7 +184,7 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
 
   test('Bailiff management - Bailiff records interim warrant return',
     {
-      tag: ['@CM', '@regression'],
+      tag: ['@BM', '@regression'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7347 , https://hmcts.atlassian.net/browse/HDPI-9766` },
       ],
