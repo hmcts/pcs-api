@@ -46,6 +46,9 @@ security:
 spring:
   config:
     import: "optional:configtree:/mnt/secrets/pcs/"
+  http:
+    converters:
+      preferred-json-mapper: jackson2
   application:
     name: pcs api
   cloud:
@@ -113,6 +116,8 @@ flyway:
   noop:
     strategy: ${FLYWAY_NOOP_STRATEGY:false}
 idam:
+  client:
+    secret: ${IDAM_CLIENT_SECRET:}
   api:
     url: ${IDAM_API_URL:http://localhost:5062}
   s2s-auth:
@@ -153,6 +158,9 @@ location-reference:
 notify:
   api-url: ${NOTIFY_URL:http://localhost:8083}
   api-key: ${PCS_NOTIFY_API_KEY:AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA}
+  links:
+    frontend-url: https://pcs.platform.hmcts.net
+    manage-case-url: https://manage-case.platform.hmcts.net
   send-email:
     max-retries: ${NOTIFY_SEND_EMAIL_MAX_RETRIES:5}
     backoff-delay-seconds: ${NOTIFY_SEND_EMAIL_BACKOFF_DELAY_SECONDS:300s}
@@ -179,6 +187,8 @@ notify:
     notice-of-change-no-longer-representing: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_NO_LONGER_REPRESENTING:b5223559-6419-4849-a609-aac606b17a86}
     notice-of-change-other-party-represented: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_OTHER_PARTY_REPRESENTED:f7963e8e-c868-42fe-9367-0038552ca851}
     notice-of-hearing: ${NOTIFY_TEMPLATE_NOTICE_OF_HEARING:f2025c6f-0287-4d9d-a447-d7815d33f608}
+    hearing-change-notice: ${NOTIFY_TEMPLATE_HEARING_CHANGE_NOTICE:f6d18c5a-4a6c-4ecf-aef7-3a298773db0c}
+    order-issued: ${NOTIFY_TEMPLATE_ORDER_ISSUED:3b781b38-23ad-44b9-9c24-d865ac199fa2}
   legacy-templates:
     response-no-counterclaim: 8ecf44d2-860f-44e3-a891-c82745f79645
     response-no-counterclaim-legal-rep: 0abc7358-20a7-4d96-b0ab-95c2e40879de
@@ -197,6 +207,7 @@ notify:
     notice-of-change-complete-legal-rep: bd3d224e-dfed-4df8-bf00-c192cf294235
     notice-of-change-no-longer-representing: dd033fbc-e0a2-4d13-b591-33d71c66c868
     notice-of-change-other-party-represented: 726a86a9-8f1d-4ca0-aaf9-846fd4d10342
+    order-issued: 3b781b38-23ad-44b9-9c24-d865ac199fa2
 
 testing-support:
   enabled: ${ENABLE_TESTING_SUPPORT:false}
@@ -341,6 +352,18 @@ bulk-print:
     # Letters sent before PCS recorded recipients get them from Send Letter, which deletes PCS letters at 6 months.
     recipient-max-age-days: ${LETTER_STATUS_SYNC_RECIPIENT_MAX_AGE_DAYS:180}
 
+# Candidate selection for PcsRetainAndDisposePolicy (SDK retain-and-dispose marks these cases).
+expired-case-deletion:
+  discard-after-days: ${EXPIRED_CASE_DELETION_DISCARD_AFTER_DAYS:30}
+  sql-limit: ${EXPIRED_CASE_DELETION_SQL_LIMIT:200}
+
+case-bundle-cleanup:
+  # Off switch. Any instance can run the clean-up, so turn it off on both pcs-api and pcs-bundle-worker.
+  enabled: ${CASE_BUNDLE_CLEANUP_ENABLED:true}
+  schedule: ${CASE_BUNDLE_CLEANUP_SCHEDULE:FIXED_DELAY|3600s}
+  # The most bundles one run deletes; the rest wait for the next.
+  batch-size: ${CASE_BUNDLE_CLEANUP_BATCH_SIZE:5000}
+
 respond-to-claim-draft-deletion:
   schedule: ${RESPOND_TO_CLAIM_DRAFT_DELETION_SCHEDULE:DAILY|01:00}
   discard-after-days: ${RESPOND_TO_CLAIM_DRAFT_DELETION_DISCARD_AFTER_DAYS:30}
@@ -453,6 +476,18 @@ shutter:
 
 ccd:
   decentralised-runtime:
+    retain-and-dispose:
+      # off | dry-run | live. Prefer dry-run in preview before enabling live.
+      mode: ${CCD_RETAIN_AND_DISPOSE_MODE:off}
+      cron: ${CCD_RETAIN_AND_DISPOSE_CRON:0 0 2 * * *}
+      zone: ${CCD_RETAIN_AND_DISPOSE_ZONE:UTC}
+      maximum-candidate-percentage: ${CCD_RETAIN_AND_DISPOSE_MAXIMUM_CANDIDATE_PERCENTAGE:5}
+      maximum-candidate-percentage-by-state:
+        AWAITING_SUBMISSION_TO_HMCTS: ${CCD_RETAIN_AND_DISPOSE_MAX_PCT_AWAITING_SUBMISSION:5}
+        PENDING_CASE_ISSUED: ${CCD_RETAIN_AND_DISPOSE_MAX_PCT_PENDING_CASE_ISSUED:5}
+      system-user:
+        username: ${PCS_IDAM_SYSTEM_USERNAME:pcs-system-user@localhost}
+        password: ${PCS_IDAM_SYSTEM_PASSWORD:password}
     noc:
       enabled: true
     system-user:
@@ -501,10 +536,14 @@ service-hearing-values:
   hearing-is-linked-flag: false
   location-type: court
   role-types:
-      - "24"
-      - "45"
+    - "24"
+    - "45"
   preferred-hearing-channel: INTER
   number-of-days-offset: 57
+  number-of-days-start-offset: 27
+  hearing-type: AAA3-FPH
+  hearing-channels:
+    - INTER
+  hearing-priority: Standard
   case-type-category: caseType
   case-sub-type-category: caseSubType
-

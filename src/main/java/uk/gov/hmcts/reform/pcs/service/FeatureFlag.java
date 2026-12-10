@@ -5,7 +5,8 @@ import org.apache.commons.lang3.BooleanUtils;
 import java.util.Optional;
 
 // LaunchDarkly flags; the boolean is the fail-safe default served when LD cannot be evaluated
-// and there is no system property override
+// and there is no system property override. A flag created with perUser true is evaluated for the signed-in user,
+// so LaunchDarkly can turn it on for chosen users; background work still evaluates it as pcs-api.
 public enum FeatureFlag {
 
     CASE_BUNDLE_VIEW("case-bundle-view-enabled", false),
@@ -21,18 +22,31 @@ public enum FeatureFlag {
     RELEASE_1_DOT_4("release-1.4-enabled", false),
     WALES_MAKE_A_CLAIM("wales-make-a-claim-enabled", false),
     CASEWORKER_WA("caseworker-wa-enabled", true),
-    MAKE_ORDER("make-order-enabled", false),
+    MAKE_ORDER("make-order-enabled", false, true),
     ENFORCEMENT("enforcement-enabled", false),
+    DELETE_UNISSUED_CLAIM("delete-unissued-claim-enabled", false),
     HMC_INTEGRATION("hmc-integration-enabled", false),
     CASE_MANAGEMENT_R2("case-management-r-2-enabled", false),
-    BAILIFF_MANAGEMENT_ENABLED("bailiff-management-enabled", false),
+    BAILIFF_MANAGEMENT("bailiff-management-enabled", false),
+    // Shows chosen users the Case hearings and Notifications tabs before case management release 2, which shows them
+    // to all court staff.
+    HEARING_AND_NOTIFICATION_TABS("hearing-and-notification-tabs-enabled", false, true),
+    // Gives chosen users the updated Manage hearing before case management release 2, which gives it to all court
+    // staff.
+    MANAGE_HEARING_R2("manage-hearing-r-2-enabled", false, true),
     PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false);
 
     private final String key;
     private final boolean defaultValue;
+    private final boolean perUser;
 
     FeatureFlag(String key, boolean fallbackValue) {
+        this(key, fallbackValue, false);
+    }
+
+    FeatureFlag(String key, boolean fallbackValue, boolean perUser) {
         this.key = key;
+        this.perUser = perUser;
 
         this.defaultValue = Optional.ofNullable(System.getProperty("feature." + key))
             .map(BooleanUtils::toBoolean)
@@ -45,5 +59,9 @@ public enum FeatureFlag {
 
     public boolean defaultValue() {
         return defaultValue;
+    }
+
+    public boolean perUser() {
+        return perUser;
     }
 }
