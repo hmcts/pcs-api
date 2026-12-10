@@ -425,4 +425,47 @@ export class ErrorValidationAction implements IAction {
       });
     }
   }
+
+  private async errorValidationDecideEnforcementPage(validationReq: string) {
+
+    if (validationReq === 'YES') {
+      await performAction('inputErrorValidation', {
+        validationType: decideEnforcement.errorValidationType.two,
+        inputArray: decideEnforcement.errorValidationField.errorRadioOption,
+        question: decideEnforcement.acceptOrRejectQuestion,
+        option: decideEnforcement.rejectRadioOption,
+        button: decideEnforcement.continueButton
+      });
+
+      await performAction('inputErrorValidation', {
+        validationType: decideEnforcement.errorValidationType.two,
+        inputArray: decideEnforcement.errorValidationField.errorRadioOption1,
+        question: decideEnforcement.selectReasonHiddenLabel,
+        option: decideEnforcement.rejectHiddenOptions[8],
+        button: decideEnforcement.continueButton
+      });
+
+      await performAction('inputErrorValidation', {
+        validationType: decideEnforcement.errorValidationType.one,
+        inputArray: decideEnforcement.errorValidationField.errorTextField,
+        header: decideEnforcement.eventCouldNotBeCreatedErrorMessageHeader,
+        label: decideEnforcement.explainOtherHiddenTextLabel,
+        button: decideEnforcement.continueButton
+      });
+
+      await performAction('clickRadioButton', {
+        question: decideEnforcement.selectReasonHiddenLabel,
+        option: decideEnforcement.rejectHiddenOptions[0],
+      });
+
+      await performAction('inputErrorValidation', {
+        validationType: decideEnforcement.errorValidationType.one,
+        inputArray: decideEnforcement.errorValidationField.errorTextField1,
+        header: decideEnforcement.eventCouldNotBeCreatedErrorMessageHeader,
+        label: decideEnforcement.explainChangeHiddenTextLabel,
+        button: decideEnforcement.continueButton
+      });
+
+    }
+  }
 }
