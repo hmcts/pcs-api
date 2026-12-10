@@ -99,16 +99,8 @@ public class SelectClaimantType implements CcdPageConfiguration {
         caseData.setProhibitedConductWalesClaim(null);
         caseData.setProhibitedConductWalesClaimDetails(null);
         caseData.setPeriodicContractTermsWales(null);
-        clearUnderlesseeOrMortgageeAnswers(caseData);
     }
 
-    // A private landlord is never asked about an underlessee or mortgagee; the answer is recorded as No on submit.
-    private void clearUnderlesseeOrMortgageeAnswers(PCSCase caseData) {
-        caseData.setHasUnderlesseeOrMortgagee(null);
-        caseData.setUnderlesseeOrMortgagee1(null);
-        caseData.setAddAdditionalUnderlesseeOrMortgagee(null);
-        caseData.setAdditionalUnderlesseeOrMortgagee(null);
-    }
 
     // A private landlord records notice by the multi-select method; everyone else by the single-select.
     private void clearSocialLandlordNoticeAnswers(PCSCase caseData) {

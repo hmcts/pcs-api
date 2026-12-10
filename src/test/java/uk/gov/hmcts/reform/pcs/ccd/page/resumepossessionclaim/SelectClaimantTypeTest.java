@@ -117,19 +117,6 @@ class SelectClaimantTypeTest extends BasePageTest {
     }
 
     @Test
-    void shouldClearTheUnderlesseeOrMortgageeAnswersForAPrivateLandlord() {
-        givenPrivateLandlordFlag(true);
-        PCSCase caseData = caseDataWithAnswers(PRIVATE_LANDLORD);
-
-        callMidEventHandler(caseData);
-
-        assertThat(caseData.getHasUnderlesseeOrMortgagee()).isNull();
-        assertThat(caseData.getUnderlesseeOrMortgagee1()).isNull();
-        assertThat(caseData.getAddAdditionalUnderlesseeOrMortgagee()).isNull();
-        assertThat(caseData.getAdditionalUnderlesseeOrMortgagee()).isNull();
-    }
-
-    @Test
     void shouldClearTheSingleSelectNoticeAnswersForAPrivateLandlord() {
         givenPrivateLandlordFlag(true);
         PCSCase caseData = caseDataWithAnswers(PRIVATE_LANDLORD);
