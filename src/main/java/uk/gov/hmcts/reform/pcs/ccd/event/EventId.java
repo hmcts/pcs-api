@@ -48,5 +48,7 @@ public enum EventId {
     citizenMakePossessionClaim,
     enforcementPayment,
     MarkForDisposal,
-    ConfirmDisposal
+    ConfirmDisposal,
+    // Welsh fee confirmation proof of concept: not for merge.
+    welshPocFeeConfirmation
 }

@@ -21,9 +21,13 @@ public abstract class DraftCaseDataMixIn {
     @JsonIgnore
     private String caseTitleMarkdown;
     @JsonIgnore
+    private String welshPocCaseTitleAddress;
+    @JsonIgnore
     private DashboardData dashboardData;
     @JsonIgnore
     private String nextStepsMarkdown;
+    @JsonIgnore
+    private YesOrNo welshPocShowContinueLabel;
 
     @JsonIgnore
     private String claimantName;

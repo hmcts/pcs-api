@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentIdExtractor;
@@ -15,7 +16,9 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter.COMMA_DELIMITER;
 
 @ExtendWith(MockitoExtension.class)
 class CaseTitleServiceTest {
@@ -110,6 +113,21 @@ class CaseTitleServiceTest {
     @SuppressWarnings("SameParameterValue")
     private void stubFeatureFlag(FeatureFlag featureFlag, boolean isEnabled) {
         when(featureToggleService.isEnabled(featureFlag)).thenReturn(isEnabled);
+    }
+
+    @Test
+    void shouldReturnOnlyTheFormattedPropertyAddressForTheWelshPocTitle() {
+        // Given
+        AddressUK propertyAddress = mock(AddressUK.class);
+        when(pcsCase.getPropertyAddress()).thenReturn(propertyAddress);
+        when(addressFormatter.formatShortAddress(propertyAddress, COMMA_DELIMITER))
+            .thenReturn("1 Test Street, AB1 2CD");
+
+        // When
+        String actualAddress = underTest.buildWelshPocCaseTitleAddress(pcsCase);
+
+        // Then
+        assertThat(actualAddress).isEqualTo("1 Test Street, AB1 2CD");
     }
 
 }

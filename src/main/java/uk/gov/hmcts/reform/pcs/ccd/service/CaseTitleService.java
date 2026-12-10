@@ -87,6 +87,14 @@ public class CaseTitleService {
         return currentUserCaseRoles.roles().stream().anyMatch(INTERNAL_ROLES::contains);
     }
 
+    /**
+     * Welsh case title proof of concept: not for merge. Returns only the short property address, which the
+     * AWAITING_SUBMISSION_TO_HMCTS title template fills in through {@code ${welshPocCaseTitleAddress}}.
+     */
+    public String buildWelshPocCaseTitleAddress(PCSCase pcsCase) {
+        return addressFormatter.formatShortAddress(pcsCase.getPropertyAddress(), COMMA_DELIMITER);
+    }
+
     private String caseBundleLink(PCSCase pcsCase) {
         // CaseBundlesView supplies the bundles only to permitted users targeted by case-bundle-view-enabled.
         var bundles = pcsCase.getCaseBundles();

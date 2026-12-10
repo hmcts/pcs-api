@@ -153,6 +153,11 @@ public class PCSCase {
     @CCD(label = "Do you want to resume your claim using your saved answers?")
     private YesOrNo resumeClaimKeepAnswers;
 
+    // Welsh Yes/No, dynamic list and fee confirmation proofs of concept: not for merge. Grouped and unwrapped so
+    // the field IDs are unchanged while PCSCase stays under the JVM's 255 constructor parameter limit.
+    @JsonUnwrapped
+    private WelshPocFields welshPocFields;
+
     @JsonUnwrapped
     private ClaimantInformation claimantInformation;
 
@@ -317,6 +322,10 @@ public class PCSCase {
 
     private String caseTitleMarkdown;
 
+    // Welsh case title proof of concept: not for merge. Holds only the short property address, so the words of the
+    // AWAITING_SUBMISSION_TO_HMCTS title can sit in the state's title template, where ExUI can translate them.
+    private String welshPocCaseTitleAddress;
+
     @CCD(access = {DefendantAccess.class})
     private DashboardData dashboardData;
 
@@ -410,6 +419,11 @@ public class PCSCase {
 
     @CCD(searchable = false)
     private String nextStepsMarkdown;
+
+    // Welsh Continue button proof of concept: not for merge. Yes when the Next steps tab shows the definition Label
+    // version of "Provide more details about your claim" instead of nextStepsMarkdown.
+    @CCD(searchable = false)
+    private YesOrNo welshPocShowContinueLabel;
 
     @CCD(searchable = false, access = {DefendantSolicitorAccess.class, PartyVisibleTabAccess.class})
     private String summaryLegalRepresentativeMarkdown;

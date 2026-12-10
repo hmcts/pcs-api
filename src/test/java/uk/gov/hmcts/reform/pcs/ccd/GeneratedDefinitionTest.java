@@ -156,6 +156,9 @@ class GeneratedDefinitionTest {
         assertThat(everyoneReadable).containsExactlyInAnyOrder(
             "nextSteps/nextStepsMarkdown", "nextSteps/nextStepsMarkdownLabel",
             "hidden/caseTitleMarkdown", "hidden/featureFlags",
+            // Welsh case title and Continue button proofs of concept: not for merge.
+            "hidden/welshPocCaseTitleAddress",
+            "nextSteps/welshPocContinueLabel", "nextSteps/welshPocShowContinueLabel",
             "hidden/formattedDefendantNames", "hidden/formattedPropertyAddress"
         );
     }

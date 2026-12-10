@@ -170,9 +170,14 @@ class CaseTypeTest {
 
         // Then
         assertThat(nextStepsTab.getFields()).extracting(TabField::getId).contains("nextStepsMarkdown");
+        // Welsh Continue button proof of concept: not for merge.
+        assertThat(showCondition(nextStepsTab, "nextStepsMarkdownLabel"))
+            .isEqualTo("welshPocShowContinueLabel!=\"Yes\"");
+        assertThat(showCondition(nextStepsTab, "welshPocContinueLabel"))
+            .isEqualTo("welshPocShowContinueLabel=\"Yes\"");
         assertThat(summaryTab.getFields()).extracting(TabField::getId).contains("confirmEvictionSummaryMarkup");
         assertThat(caseHistoryTab.getFields()).extracting(TabField::getId).contains("caseHistory");
-        assertThat(hiddenTab.getFields()).hasSize(6);
+        assertThat(hiddenTab.getFields()).hasSize(7);
         assertThat(serviceRequestTab.getFields()).extracting(TabField::getId).contains("waysToPay");
         assertThat(paymentHistoryTab.getFields()).extracting(TabField::getId)
             .containsExactly("casePaymentHistoryViewer");
