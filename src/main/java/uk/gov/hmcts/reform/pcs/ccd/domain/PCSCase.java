@@ -759,7 +759,7 @@ public class PCSCase {
      * set {@link #claimantTypePrivateLandlord}.
      */
     @JsonIgnore
-    public boolean isPrivateLandlordClaim() {
+    public boolean isPrivateLandlordCase() {
         return claimantTypePrivateLandlord == YesOrNo.YES;
     }
 

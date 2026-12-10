@@ -84,7 +84,7 @@ public class WalesCheckingNotice implements CcdPageConfiguration {
         PCSCase caseData = details.getData();
         caseData.setShowRentSectionPage(walesRentSectionRoutingService.shouldShowRentSection(caseData));
 
-        if (caseData.isPrivateLandlordClaim()) {
+        if (caseData.isPrivateLandlordCase()) {
             clearPrivateLandlordAnswersNoLongerNeeded(caseData);
         }
 

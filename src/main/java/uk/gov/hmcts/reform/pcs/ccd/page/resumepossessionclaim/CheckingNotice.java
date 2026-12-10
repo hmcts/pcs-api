@@ -67,7 +67,7 @@ public class CheckingNotice implements CcdPageConfiguration {
         PCSCase caseData = details.getData();
         caseData.setShowRentSectionPage(rentSectionRoutingService.shouldShowRentSection(caseData));
 
-        if (caseData.isPrivateLandlordClaim()) {
+        if (caseData.isPrivateLandlordCase()) {
             if (caseData.getNoticeServed() == YesOrNo.YES) {
                 caseData.setNoticeNotServedReason(null);
             } else if (caseData.getNoticeServed() == YesOrNo.NO) {

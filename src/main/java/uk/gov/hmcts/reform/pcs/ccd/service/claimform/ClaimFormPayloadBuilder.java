@@ -4,7 +4,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsOrBreachOfTenancy;
@@ -142,7 +141,7 @@ public class ClaimFormPayloadBuilder {
         // "Others" ground of a private landlord's Wales claim, which social landlord Wales claims have no
         // equivalent of.
         payloadBuilder.showDescriptionOfGrounds(
-            (isEngland || claim.isCitizenClaim() || claim.isLegalRepPrivateLandlordClaim()) && hasOtherGround);
+            (isEngland || claim.isPrivateLandlordClaim()) && hasOtherGround);
         payloadBuilder.showAsbSection(isWales && hasWalesAsbGround
             && (!claim.isCitizenClaim() || claim.getAsbProhibitedConductEntity() != null));
         // ExUI England claims never record a notice type, so only citizen claims show it in England.
@@ -165,7 +164,7 @@ public class ClaimFormPayloadBuilder {
 
     private static void mapPrivateLandlordGroundFlags(ClaimEntity claim, List<ClaimGroundEntity> grounds,
                                                       ClaimFormPayload.ClaimFormPayloadBuilder payloadBuilder) {
-        payloadBuilder.isPrivateLandlordClaim(ClaimantType.isPrivateLandlord(claim.getClaimantType()));
+        payloadBuilder.isPrivateLandlordClaim(claim.isPrivateLandlordClaim());
         payloadBuilder.showPrivateLandlordAssuredGrounds(grounds.stream().anyMatch(
             g -> g.getCategory() == ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_MANDATORY
                 || g.getCategory() == ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_DISCRETIONARY));

@@ -2,9 +2,9 @@ package uk.gov.hmcts.reform.pcs.ccd.view.builder;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
@@ -18,79 +18,65 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.NoticeTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
-import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
-import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.view.NoticeOfPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.UploadTimestampProvider;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.tuple;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.NO_ANSWER;
 
-@ExtendWith(MockitoExtension.class)
 class NoticeDetailsBuilderCitizenClaimTest {
 
     private static final LocalDate FIRST_AUGUST = LocalDate.of(2026, 8, 1);
     private static final LocalDate THIRD_AUGUST = LocalDate.of(2026, 8, 3);
 
-    @Mock
-    private FeatureToggleService featureToggleService;
-
-    private NoticeDetailsBuilder underTest;
+    private final NoticeDetailsBuilder underTest = new NoticeDetailsBuilder(mock(UploadTimestampProvider.class));
     private PcsCaseEntity pcsCaseEntity;
     private ClaimEntity claim;
 
     @BeforeEach
     void setUp() {
-        underTest = new NoticeDetailsBuilder(mock(UploadTimestampProvider.class), featureToggleService);
         pcsCaseEntity = new PcsCaseEntity();
         pcsCaseEntity.setParties(new HashSet<>());
-        pcsCaseEntity.addParty(PartyEntity.builder().idamId("citizen-idam-id").claimCreator(true).build());
         claim = ClaimEntity.builder().claimantType(ClaimantType.PRIVATE_LANDLORD).pcsCase(pcsCaseEntity).build();
         pcsCaseEntity.setClaims(new ArrayList<>(List.of(claim)));
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(true);
+        creator(true);
     }
 
-    private PCSCase privateLandlordCase(LegislativeCountry country) {
-        return PCSCase.builder()
-            .legislativeCountry(country)
-            .claimantType(DynamicStringList.builder()
-                              .value(DynamicStringListElement.builder()
-                                         .code(ClaimantType.PRIVATE_LANDLORD.name())
-                                         .label(ClaimantType.PRIVATE_LANDLORD.getLabel()).build())
-                              .build())
-            .claimantTypePrivateLandlord(YesOrNo.YES)
-            .build();
+    private void creator(boolean citizen) {
+        pcsCaseEntity.getParties().clear();
+        pcsCaseEntity.addParty(citizen
+            ? PartyEntity.builder().idamId("citizen-idam-id").claimCreator(true).build()
+            : PartyEntity.builder().organisationId("ORG1").claimCreator(true).build());
     }
 
-    private NoticeOfPossessionEntity servedByPostAndEmail() {
+    private static NoticeOfPossessionEntity served(NoticeServiceMethod method, LocalDate date, String details) {
         NoticeOfPossessionEntity notice = NoticeOfPossessionEntity.builder()
             .noticeServed(YesOrNo.YES)
-            .servingMethod(NoticeServiceMethod.FIRST_CLASS_POST)
-            .noticeDate(FIRST_AUGUST)
+            .servingMethod(method)
+            .noticeDate(date)
+            .noticeDetails(details)
             .isAbleToUploadDocument(YesOrNo.NO)
             .unableToUploadReason("Lost it")
             .build();
-        notice.addServiceMethod(uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity.builder()
-            .method(NoticeServiceMethod.FIRST_CLASS_POST).servedDate(FIRST_AUGUST).displayOrder(1).build());
-        notice.addServiceMethod(uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity.builder()
-            .method(NoticeServiceMethod.EMAIL).servedDate(THIRD_AUGUST).details("tom@example.com")
-            .displayOrder(2).build());
-        claim.setNoticeOfPossession(notice);
         return notice;
+    }
+
+    private static void addRow(NoticeOfPossessionEntity notice, NoticeServiceMethod method, LocalDate date,
+                               String details, int order) {
+        notice.addServiceMethod(NoticeServiceMethodEntity.builder()
+                                    .method(method).servedDate(date).details(details).displayOrder(order).build());
     }
 
     private PCSCase loaded(LegislativeCountry country) {
@@ -102,38 +88,108 @@ class NoticeDetailsBuilderCitizenClaimTest {
         return pcsCase;
     }
 
-    @Test
-    void shouldShowACitizenClaimsNoticeLikeALegalRepPrivateLandlordClaimInEngland() {
-        NoticeOfPossessionEntity notice = servedByPostAndEmail();
-        notice.setNoticeType("Notice seeking possession");
+    /**
+     * The date pcs-frontend resolves: the first populated of these fields, in this order.
+     */
+    private static LocalDate frontendDate(NoticeServedDetails details) {
+        if (details.getPostedDate() != null) {
+            return details.getPostedDate();
+        }
+        if (details.getDeliveredDate() != null) {
+            return details.getDeliveredDate();
+        }
+        return java.util.stream.Stream.of(details.getHandedOverDateTime(), details.getEmailSentDateTime(),
+                                          details.getOtherElectronicDateTime(), details.getOtherDateTime())
+            .filter(java.util.Objects::nonNull)
+            .map(java.time.LocalDateTime::toLocalDate)
+            .findFirst().orElse(null);
+    }
 
-        NoticeTabDetails tab = underTest.buildNoticeTabDetails(loaded(LegislativeCountry.ENGLAND), pcsCaseEntity);
+    private static Stream<Arguments> creatorsCountriesAndPrimaryMethods() {
+        List<Arguments> arguments = new ArrayList<>();
+        for (boolean citizen : new boolean[] {true, false}) {
+            for (LegislativeCountry country : List.of(LegislativeCountry.ENGLAND, LegislativeCountry.WALES)) {
+                for (NoticeServiceMethod primary : NoticeServiceMethod.values()) {
+                    arguments.add(Arguments.of(citizen, country, primary));
+                }
+            }
+        }
+        return arguments.stream();
+    }
 
-        assertThat(tab.getNoticeServed()).isEqualTo("Yes");
-        assertThat(tab.getTypeOfNoticeServed()).isEqualTo("Notice seeking possession");
+    @ParameterizedTest
+    @MethodSource("creatorsCountriesAndPrimaryMethods")
+    void shouldGiveTheDefendantPagesAndTheTabsThePrimaryMethodWhenSeveralWereUsed(
+        boolean citizen, LegislativeCountry country, NoticeServiceMethod primary) {
+        creator(citizen);
+        NoticeServiceMethod other = primary == NoticeServiceMethod.FIRST_CLASS_POST
+            ? NoticeServiceMethod.EMAIL : NoticeServiceMethod.FIRST_CLASS_POST;
+        NoticeOfPossessionEntity notice = served(primary, FIRST_AUGUST, detailsOf(primary));
+        addRow(notice, primary.ordinal() < other.ordinal() ? primary : other,
+               primary.ordinal() < other.ordinal() ? FIRST_AUGUST : THIRD_AUGUST,
+               primary.ordinal() < other.ordinal() ? detailsOf(primary) : detailsOf(other), 1);
+        addRow(notice, primary.ordinal() < other.ordinal() ? other : primary,
+               primary.ordinal() < other.ordinal() ? THIRD_AUGUST : FIRST_AUGUST,
+               primary.ordinal() < other.ordinal() ? detailsOf(other) : detailsOf(primary), 2);
+        claim.setNoticeOfPossession(notice);
+
+        PCSCase pcsCase = loaded(country);
+        NoticeServedDetails details = pcsCase.getNoticeServedDetails();
+
+        assertThat(details.getServiceMethod()).isEqualTo(primary);
+        assertThat(frontendDate(details)).isEqualTo(FIRST_AUGUST);
+        assertThat(details.getServiceMethods()).containsExactlyInAnyOrder(primary, other);
+        assertThat(detailFor(details, primary)).isEqualTo(detailsOf(primary));
+        assertThat(detailFor(details, other)).isNull();
+
+        NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
+
+        assertThat(tab.getNoticeMethod()).isEqualTo(primary.getLabel());
         assertThat(tab.getNoticeDate()).isEqualTo("1 August 2026");
-        assertThat(tab.getNoticeMethod()).isNull();
-        assertThat(tab.getNoticeServiceMethods())
+        assertThat(tab.getNoticeServiceMethods()).hasSize(2)
             .extracting(ListValue::getValue)
-            .extracting(NoticeServiceMethodTabDetails::getMethod, NoticeServiceMethodTabDetails::getDateServed,
-                        NoticeServiceMethodTabDetails::getDetails)
-            .containsExactly(
-                tuple(NoticeServiceMethod.FIRST_CLASS_POST.getLabel(), "1 August 2026", null),
-                tuple(NoticeServiceMethod.EMAIL.getLabel(), "3 August 2026", "tom@example.com"));
+            .extracting(NoticeServiceMethodTabDetails::getMethod)
+            .containsExactlyInAnyOrder(primary.getLabel(), other.getLabel());
+        assertThat(tab.getNoticePersonName())
+            .isEqualTo(primary == NoticeServiceMethod.PERSONALLY_HANDED ? detailsOf(primary) : null);
+        assertThat(tab.getNoticeEmailAddress())
+            .isEqualTo(primary == NoticeServiceMethod.EMAIL ? detailsOf(primary) : null);
+    }
+
+    @ParameterizedTest
+    @MethodSource("creatorsCountriesAndPrimaryMethods")
+    void shouldGiveTheDefendantPagesAndTheTabsTheOnlyMethod(
+        boolean citizen, LegislativeCountry country, NoticeServiceMethod method) {
+        creator(citizen);
+        NoticeOfPossessionEntity notice = served(method, THIRD_AUGUST, detailsOf(method));
+        addRow(notice, method, THIRD_AUGUST, detailsOf(method), 1);
+        claim.setNoticeOfPossession(notice);
+
+        PCSCase pcsCase = loaded(country);
+        NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
+
+        assertThat(pcsCase.getNoticeServedDetails().getServiceMethod()).isEqualTo(method);
+        assertThat(frontendDate(pcsCase.getNoticeServedDetails())).isEqualTo(THIRD_AUGUST);
+        assertThat(tab.getNoticeMethod()).isEqualTo(method.getLabel());
+        assertThat(tab.getNoticeDate()).isEqualTo("3 August 2026");
+        assertThat(tab.getNoticeServiceMethods()).singleElement()
+            .extracting(ListValue::getValue)
+            .extracting(NoticeServiceMethodTabDetails::getMethod, NoticeServiceMethodTabDetails::getDateServed)
+            .containsExactly(method.getLabel(), "3 August 2026");
         assertThat(tab.getNoticeUploaded()).isEqualTo("No");
-        assertThat(tab.getReasonsForNoNoticeDocument()).isEqualTo("Lost it");
     }
 
     @Test
-    void shouldShowACitizenClaimsNoticeLikeALegalRepPrivateLandlordClaimInWales() {
-        NoticeOfPossessionEntity notice = servedByPostAndEmail();
-        notice.setNoticeType("RHW20");
+    void shouldShowTheNoticeTypeInEnglandAndWalesForACitizenClaim() {
+        NoticeOfPossessionEntity notice = served(NoticeServiceMethod.FIRST_CLASS_POST, FIRST_AUGUST, null);
+        notice.setNoticeType("Notice seeking possession");
+        claim.setNoticeOfPossession(notice);
 
-        NoticeTabDetails tab = underTest.buildNoticeTabDetails(loaded(LegislativeCountry.WALES), pcsCaseEntity);
+        NoticeTabDetails england = underTest.buildNoticeTabDetails(loaded(LegislativeCountry.ENGLAND), pcsCaseEntity);
+        NoticeTabDetails wales = underTest.buildNoticeTabDetails(loaded(LegislativeCountry.WALES), pcsCaseEntity);
 
-        assertThat(tab.getTypeOfNoticeServed()).isEqualTo("RHW20");
-        assertThat(tab.getNoticeDate()).isEqualTo("1 August 2026");
-        assertThat(tab.getNoticeServiceMethods()).hasSize(2);
+        assertThat(england.getTypeOfNoticeServed()).isEqualTo("Notice seeking possession");
+        assertThat(wales.getTypeOfNoticeServed()).isEqualTo("Notice seeking possession");
     }
 
     @Test
@@ -148,6 +204,7 @@ class NoticeDetailsBuilderCitizenClaimTest {
         assertThat(england.getStatement()).isEqualTo("No notice is needed");
         assertThat(wales.getStatement()).isEqualTo("No notice is needed");
         assertThat(england.getNoticeServiceMethods()).isNull();
+        assertThat(england.getNoticeMethod()).isNull();
     }
 
     @Test
@@ -159,53 +216,62 @@ class NoticeDetailsBuilderCitizenClaimTest {
     }
 
     @Test
-    void shouldCopeWithNoticeServedAndNothingElseRecorded() {
+    void shouldCopeWithNoticeServedAndNoMethodRecorded() {
         claim.setNoticeOfPossession(NoticeOfPossessionEntity.builder().noticeServed(YesOrNo.YES).build());
 
-        NoticeTabDetails england = underTest.buildNoticeTabDetails(loaded(LegislativeCountry.ENGLAND), pcsCaseEntity);
-        NoticeTabDetails wales = underTest.buildNoticeTabDetails(loaded(LegislativeCountry.WALES), pcsCaseEntity);
+        PCSCase england = loaded(LegislativeCountry.ENGLAND);
+        NoticeTabDetails englandTab = underTest.buildNoticeTabDetails(england, pcsCaseEntity);
+        NoticeTabDetails walesTab = underTest.buildNoticeTabDetails(loaded(LegislativeCountry.WALES), pcsCaseEntity);
 
-        assertThat(england.getNoticeServiceMethods()).isNull();
-        assertThat(england.getNoticeDate()).isEqualTo(NO_ANSWER);
-        assertThat(wales.getNoticeServiceMethods()).isNull();
+        assertThat(england.getNoticeServedDetails().getServiceMethod()).isNull();
+        assertThat(frontendDate(england.getNoticeServedDetails())).isNull();
+        assertThat(englandTab.getNoticeServiceMethods()).isNull();
+        assertThat(englandTab.getNoticeMethod()).isNull();
+        assertThat(englandTab.getNoticeDate()).isEqualTo(NO_ANSWER);
+        assertThat(walesTab.getNoticeServiceMethods()).isNull();
+    }
+
+    @Test
+    void shouldCopeWithAMethodWithoutADate() {
+        NoticeOfPossessionEntity notice = served(NoticeServiceMethod.OTHER, null, null);
+        addRow(notice, NoticeServiceMethod.OTHER, null, null, 1);
+        claim.setNoticeOfPossession(notice);
+
+        PCSCase pcsCase = loaded(LegislativeCountry.ENGLAND);
+        NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
+
+        assertThat(frontendDate(pcsCase.getNoticeServedDetails())).isNull();
+        assertThat(tab.getNoticeMethod()).isEqualTo(NoticeServiceMethod.OTHER.getLabel());
+        assertThat(tab.getNoticeDate()).isEqualTo(NO_ANSWER);
     }
 
     @Test
     void shouldCopeWithAnUnansweredNoticeOnAPrivateLandlordCase() {
-        PCSCase england = privateLandlordCase(LegislativeCountry.ENGLAND);
-        PCSCase wales = privateLandlordCase(LegislativeCountry.WALES);
-        wales.setWalesNoticeDetails(WalesNoticeDetails.builder().build());
-        england.setNoticeServed(YesOrNo.YES);
-        england.setNoticeServedDetails(NoticeServedDetails.builder()
-            .serviceMethods(EnumSet.noneOf(NoticeServiceMethod.class))
-            .privateLandlordAbleToUploadDocument(VerticalYesNo.YES).build());
+        PCSCase england = PCSCase.builder().legislativeCountry(LegislativeCountry.ENGLAND)
+            .claimantTypePrivateLandlord(YesOrNo.YES).build();
+        PCSCase wales = PCSCase.builder().legislativeCountry(LegislativeCountry.WALES)
+            .claimantTypePrivateLandlord(YesOrNo.YES).walesNoticeDetails(WalesNoticeDetails.builder().build())
+            .build();
+        PCSCase served = PCSCase.builder().legislativeCountry(LegislativeCountry.ENGLAND)
+            .claimantTypePrivateLandlord(YesOrNo.YES).noticeServed(YesOrNo.YES)
+            .noticeServedDetails(NoticeServedDetails.builder()
+                .serviceMethods(EnumSet.noneOf(NoticeServiceMethod.class))
+                .privateLandlordAbleToUploadDocument(VerticalYesNo.YES).build())
+            .build();
 
         assertThatCode(() -> {
             underTest.buildNoticeTabDetails(england, pcsCaseEntity);
             underTest.buildNoticeTabDetails(wales, pcsCaseEntity);
-            underTest.buildNoticeTabDetails(england, null);
+            underTest.buildNoticeTabDetails(served, pcsCaseEntity);
+            underTest.buildNoticeTabDetails(served, null);
         }).doesNotThrowAnyException();
     }
 
     @Test
-    void shouldNotAddTheNoticeTypeWithTheFlagOff() {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(false);
-        servedByPostAndEmail().setNoticeType("Notice seeking possession");
-
-        NoticeTabDetails tab = underTest.buildNoticeTabDetails(loaded(LegislativeCountry.ENGLAND), pcsCaseEntity);
-
-        assertThat(tab.getTypeOfNoticeServed()).isNull();
-    }
-
-    @Test
-    void shouldLeaveALegalRepSocialLandlordClaimOnTheSingleMethodTab() {
+    void shouldLeaveASocialLandlordClaimOnTheSingleMethodTab() {
+        creator(false);
         claim.setClaimantType(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING);
-        pcsCaseEntity.getParties().clear();
-        pcsCaseEntity.addParty(PartyEntity.builder().organisationId("ORG1").claimCreator(true).build());
-        claim.setNoticeOfPossession(NoticeOfPossessionEntity.builder()
-                                        .noticeServed(YesOrNo.YES)
-                                        .servingMethod(NoticeServiceMethod.FIRST_CLASS_POST)
-                                        .noticeDate(FIRST_AUGUST).build());
+        claim.setNoticeOfPossession(served(NoticeServiceMethod.FIRST_CLASS_POST, FIRST_AUGUST, null));
 
         NoticeTabDetails tab = underTest.buildNoticeTabDetails(loaded(LegislativeCountry.ENGLAND), pcsCaseEntity);
 
@@ -213,5 +279,25 @@ class NoticeDetailsBuilderCitizenClaimTest {
         assertThat(tab.getNoticeDate()).isEqualTo("1 August 2026");
         assertThat(tab.getNoticeServiceMethods()).isNull();
         assertThat(tab.getTypeOfNoticeServed()).isNull();
+    }
+
+    private static String detailsOf(NoticeServiceMethod method) {
+        return switch (method) {
+            case FIRST_CLASS_POST, DELIVERED_PERMITTED_PLACE -> null;
+            case PERSONALLY_HANDED -> "J Smith";
+            case EMAIL -> "tom@example.com";
+            case OTHER_ELECTRONIC -> "Text message";
+            case OTHER -> "Left with a neighbour";
+        };
+    }
+
+    private static String detailFor(NoticeServedDetails details, NoticeServiceMethod method) {
+        return switch (method) {
+            case FIRST_CLASS_POST, DELIVERED_PERMITTED_PLACE -> null;
+            case PERSONALLY_HANDED -> details.getPersonName();
+            case EMAIL -> details.getEmailAddress();
+            case OTHER_ELECTRONIC -> details.getOtherElectronicExplanation();
+            case OTHER -> details.getOtherExplanation();
+        };
     }
 }

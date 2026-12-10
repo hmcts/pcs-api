@@ -28,7 +28,7 @@ class NoticeOfPossessionViewPrivateLandlordTest {
     private final NoticeOfPossessionView underTest = new NoticeOfPossessionView();
 
     @Test
-    void shouldReadBackEveryMethodWithItsDateAndDetails() {
+    void shouldReadBackEveryMethodAndThePrimaryMethodsDateAndDetails() {
         NoticeOfPossessionEntity notice = NoticeOfPossessionEntity.builder()
             .noticeServed(YesOrNo.YES)
             .servingMethod(NoticeServiceMethod.FIRST_CLASS_POST)
@@ -50,12 +50,12 @@ class NoticeOfPossessionViewPrivateLandlordTest {
         assertThat(pcsCase.getNoticeServed()).isEqualTo(YesOrNo.YES);
         assertThat(details.getServiceMethods())
             .containsExactlyInAnyOrder(NoticeServiceMethod.FIRST_CLASS_POST, NoticeServiceMethod.PERSONALLY_HANDED);
+        assertThat(details.getServiceMethod()).isEqualTo(NoticeServiceMethod.FIRST_CLASS_POST);
         assertThat(details.getPostedDate()).isEqualTo(FIRST_MARCH);
-        assertThat(details.getHandedOverDate()).isEqualTo(THIRD_MARCH);
-        assertThat(details.getPersonName()).isEqualTo("J Smith");
+        assertThat(details.getHandedOverDate()).isNull();
+        assertThat(details.getPersonName()).isNull();
         assertThat(details.getPrivateLandlordAbleToUploadDocument()).isEqualTo(VerticalYesNo.NO);
         assertThat(details.getUnableToUploadReason()).isEqualTo("Lost it");
-        assertThat(details.getServiceMethod()).isNull();
         assertThat(details.getAbleToUploadDocument()).isNull();
         assertThat(details.getHandedOverDateTime()).isNull();
         assertThat(details.getEmailSentDateTime()).isNull();
@@ -109,7 +109,7 @@ class NoticeOfPossessionViewPrivateLandlordTest {
         underTest.setCaseFields(pcsCase, pcsCaseEntity);
 
         NoticeServedDetails details = pcsCase.getNoticeServedDetails();
-        assertThat(details.getServiceMethod()).isNull();
+        assertThat(details.getServiceMethod()).isEqualTo(NoticeServiceMethod.FIRST_CLASS_POST);
         assertThat(details.getServiceMethods()).containsExactly(NoticeServiceMethod.FIRST_CLASS_POST);
         assertThat(details.getPostedDate()).isEqualTo(FIRST_MARCH);
         assertThat(details.getPrivateLandlordAbleToUploadDocument()).isEqualTo(VerticalYesNo.NO);

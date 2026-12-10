@@ -49,7 +49,7 @@ public class GroundsForPossession implements CcdPageConfiguration {
         PCSCase caseData = details.getData();
 
         //resetting options
-        if (caseData.isPrivateLandlordClaim()) {
+        if (caseData.isPrivateLandlordCase()) {
             privateLandlordTenancyAnswersCleaner.clearAssuredRouteNotTaken(caseData);
         } else if (caseData.getClaimDueToRentArrears() == YesOrNo.YES) {
             caseData.getNoRentArrearsGroundsOptions().setMandatoryGrounds(Set.of());

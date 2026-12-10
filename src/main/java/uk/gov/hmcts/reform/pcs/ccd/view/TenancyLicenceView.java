@@ -48,7 +48,7 @@ public class TenancyLicenceView {
             && pcsCaseEntity.getClaims().getFirst().isPrivateLandlordClaim();
         CombinedLicenceType combinedLicenceType = tenancyLicence.getType();
         TenancyLicenceDetails tenancyLicenceDetails = TenancyLicenceDetails.builder()
-            .typeOfTenancyLicence(privateLandlord ? null : englandTenancyType(combinedLicenceType))
+            .typeOfTenancyLicence(englandTenancyType(combinedLicenceType))
             .privateLandlordTypeOfTenancyLicence(privateLandlord
                 ? PrivateLandlordTenancyLicenceType.from(combinedLicenceType)
                 : privateLandlordOnlyTenancyType(combinedLicenceType))

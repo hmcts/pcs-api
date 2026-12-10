@@ -96,7 +96,7 @@ public class GroundsForPossessionWalesPage implements CcdPageConfiguration {
             data.setGroundsForPossessionWales(grounds);
         }
 
-        boolean privateLandlord = data.isPrivateLandlordClaim();
+        boolean privateLandlord = data.isPrivateLandlordCase();
         if (privateLandlord) {
             grounds.setDiscretionaryGrounds(grounds.getPrivateLandlordDiscretionaryGrounds() == null
                                                 ? null : grounds.chosenDiscretionaryGrounds());

@@ -15,7 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.TenancyTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
+import uk.gov.hmcts.reform.pcs.ccd.view.PrivateLandlordNoticeRecords.MethodRecord;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.AdditionalDefendantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.ClaimantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.DefendantInformationTabDetailsBuilder;
@@ -27,8 +27,8 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import java.util.Locale;
-import java.util.stream.Collectors;
 import java.util.stream.Collectors;
 
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.SUMMARY_DATE_FORMATTER;
@@ -75,7 +75,7 @@ public class CaseSummaryTabView {
             .occupationContractOrLicenceDetails(
                 walesClaim ? buildOccupationContractOrLicenceTabDetails(tenancyDetails) : null
             )
-            .noticeDetails(buildNoticeTabDetails(pcsCase))
+            .noticeDetails(buildNoticeTabDetails(pcsCase, pcsCaseEntity))
             .build();
     }
 
@@ -168,42 +168,46 @@ public class CaseSummaryTabView {
         return occupationLicenceDetailsWales.getLicenceStartDate().format(SUMMARY_DATE_FORMATTER);
     }
 
-    private NoticeTabDetails buildNoticeTabDetails(PCSCase pcsCase) {
+    private NoticeTabDetails buildNoticeTabDetails(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         NoticeServedDetails noticeServedDetails = pcsCase.getNoticeServedDetails();
-        String noticeServedDate = getNoticeServedDate(noticeServedDetails, pcsCase);
-        String noticeMethods = pcsCase.isPrivateLandlordClaim() ? getNoticeMethods(noticeServedDetails) : null;
+        if (noticeServedDetails == null) {
+            return null;
+        }
+        if (pcsCase.isPrivateLandlordCase()) {
+            return buildPrivateLandlordNoticeTabDetails(noticeServedDetails, pcsCaseEntity);
+        }
 
-        if (noticeServedDate == null && noticeMethods == null) {
+        String noticeServedDate = getNoticeServedDate(noticeServedDetails);
+        if (noticeServedDate == null) {
             return null;
         }
 
         return NoticeTabDetails.builder()
             .noticeServedDate(noticeServedDate)
-            .noticeMethod(noticeMethods)
             .build();
     }
 
-    private String getNoticeMethods(NoticeServedDetails noticeServedDetails) {
-        if (noticeServedDetails == null) {
+    private NoticeTabDetails buildPrivateLandlordNoticeTabDetails(NoticeServedDetails noticeServedDetails,
+                                                                  PcsCaseEntity pcsCaseEntity) {
+        List<MethodRecord> methods = PrivateLandlordNoticeRecords.methods(noticeServedDetails, pcsCaseEntity);
+        String noticeServedDate = PrivateLandlordNoticeRecords.primary(methods)
+            .map(primary -> formatSummaryDate(primary.date()))
+            .orElse(null);
+        String noticeMethods = methods.stream()
+            .map(method -> method.method().getLabel())
+            .collect(Collectors.joining(", "));
+
+        if (noticeServedDate == null && noticeMethods.isEmpty()) {
             return null;
         }
-        String methods = PrivateLandlordNoticeMethods.tickedMethods(noticeServedDetails).stream()
-            .map(NoticeServiceMethod::getLabel)
-            .collect(Collectors.joining(", "));
-        return methods.isEmpty() ? null : methods;
+
+        return NoticeTabDetails.builder()
+            .noticeServedDate(noticeServedDate)
+            .noticeMethod(noticeMethods.isEmpty() ? null : noticeMethods)
+            .build();
     }
 
-    private String getNoticeServedDate(NoticeServedDetails noticeServedDetails, PCSCase pcsCase) {
-        if (noticeServedDetails == null) {
-            return null;
-        }
-
-        if (pcsCase.isPrivateLandlordClaim()) {
-            return PrivateLandlordNoticeMethods.earliestMethod(noticeServedDetails)
-                .map(method -> formatSummaryDate(PrivateLandlordNoticeMethods.dateFor(noticeServedDetails, method)))
-                .orElse(null);
-        }
-
+    private String getNoticeServedDate(NoticeServedDetails noticeServedDetails) {
         NoticeServiceMethod noticeServiceMethod = noticeServedDetails.getServiceMethod();
         if (noticeServiceMethod == null) {
             return null;

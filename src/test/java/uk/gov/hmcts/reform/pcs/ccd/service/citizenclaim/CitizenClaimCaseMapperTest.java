@@ -213,7 +213,7 @@ class CitizenClaimCaseMapperTest {
         PCSCase claimCase = underTest.toClaimCase(CitizenPossessionClaimFixtures.completeClaim(), false);
 
         assertThat(claimCase.getClaimantTypePrivateLandlord()).isEqualTo(YesOrNo.YES);
-        assertThat(claimCase.isPrivateLandlordClaim()).isTrue();
+        assertThat(claimCase.isPrivateLandlordCase()).isTrue();
     }
 
     @Test

@@ -1,6 +1,5 @@
 package uk.gov.hmcts.reform.pcs.ccd.view.builder;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.Document;
@@ -18,8 +17,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
@@ -31,12 +28,9 @@ import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.SUMMARY_DATE_F
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 
 @Component
-@RequiredArgsConstructor
 public class RentArrearsTabDetailsBuilder {
 
     private static final String NO_ANSWER = " ";
-
-    private final FeatureToggleService featureToggleService;
 
     public RentArrearsTabDetails buildRentArrearsTabDetails(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         if (hasCurrentGroundSummariesWithoutRentArrears(pcsCase)) {
@@ -181,7 +175,7 @@ public class RentArrearsTabDetailsBuilder {
                                     DateTimeFormatter dateFormatter, boolean withProofType) {
         Optional<ClaimEntity> claim = mainClaim(pcsCaseEntity);
         Optional<RentArrearsEntity> rentArrears = claim.map(ClaimEntity::getRentArrears);
-        if (rentArrears.isEmpty() || !featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)) {
+        if (rentArrears.isEmpty()) {
             return;
         }
         RentArrearsEntity rentArrearsEntity = rentArrears.get();

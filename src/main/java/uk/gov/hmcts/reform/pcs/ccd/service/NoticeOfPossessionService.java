@@ -19,7 +19,7 @@ public class NoticeOfPossessionService {
 
     public NoticeOfPossessionEntity createNoticeOfPossessionEntity(PCSCase pcsCase) {
 
-        if (pcsCase.isPrivateLandlordClaim()) {
+        if (pcsCase.isPrivateLandlordCase()) {
             return createPrivateLandlordNoticeOfPossessionEntity(pcsCase);
         }
 

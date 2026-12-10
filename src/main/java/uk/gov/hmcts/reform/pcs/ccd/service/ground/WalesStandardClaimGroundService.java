@@ -59,7 +59,7 @@ public class WalesStandardClaimGroundService {
     }
 
     private static boolean isPrivateLandlordOtherContract(PCSCase pcsCase) {
-        return pcsCase.isPrivateLandlordClaim()
+        return pcsCase.isPrivateLandlordCase()
             && pcsCase.getOccupationLicenceDetailsWales() != null
             && pcsCase.getOccupationLicenceDetailsWales().getOccupationLicenceTypeWales()
                 == OccupationLicenceTypeWales.OTHER;

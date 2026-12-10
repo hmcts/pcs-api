@@ -90,7 +90,7 @@ public class PcsCaseService {
 
     @Transactional
     public void createMainClaimOnCase(long caseReference, PCSCase pcsCase) {
-        if (pcsCase.isPrivateLandlordClaim()) {
+        if (pcsCase.isPrivateLandlordCase()) {
             privateLandlordTenancyAnswersCleaner.clearStaleAnswers(pcsCase, rentSectionRoutingService);
             recordNoUnderlesseeOrMortgagee(pcsCase);
         }

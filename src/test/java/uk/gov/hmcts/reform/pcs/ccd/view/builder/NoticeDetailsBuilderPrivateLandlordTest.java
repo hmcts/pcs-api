@@ -16,7 +16,6 @@ import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.view.UploadTimestampProvider;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.LocalDate;
 import java.util.EnumSet;
@@ -30,7 +29,7 @@ class NoticeDetailsBuilderPrivateLandlordTest {
     private static final String NO_ANSWER = " ";
 
     private final NoticeDetailsBuilder underTest =
-        new NoticeDetailsBuilder(mock(UploadTimestampProvider.class), mock(FeatureToggleService.class));
+        new NoticeDetailsBuilder(mock(UploadTimestampProvider.class));
 
     @Test
     void shouldShowEveryMethodAndTheEarliestDateAsTheDateOfService() {
@@ -49,7 +48,7 @@ class NoticeDetailsBuilderPrivateLandlordTest {
 
         assertThat(tab.getNoticeServed()).isEqualTo("Yes");
         assertThat(tab.getNoticeDate()).isEqualTo("1 March 2026");
-        assertThat(tab.getNoticeMethod()).isNull();
+        assertThat(tab.getNoticeMethod()).isEqualTo(NoticeServiceMethod.FIRST_CLASS_POST.getLabel());
         assertThat(tab.getNoticeServiceMethods())
             .extracting(ListValue::getValue)
             .extracting(NoticeServiceMethodTabDetails::getMethod, NoticeServiceMethodTabDetails::getDateServed,

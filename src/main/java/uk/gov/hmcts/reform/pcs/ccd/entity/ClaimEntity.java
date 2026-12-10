@@ -228,12 +228,6 @@ public class ClaimEntity {
         return ClaimantType.isPrivateLandlord(claimantType);
     }
 
-    // The claimant type alone also matches a citizen's claim.
-    @JsonIgnore
-    public boolean isLegalRepPrivateLandlordClaim() {
-        return ClaimantType.isPrivateLandlord(claimantType) && !isCitizenClaim();
-    }
-
     public void addFeePayment(FeePaymentEntity feePayment) {
         feePayments.add(feePayment);
         feePayment.setClaim(this);

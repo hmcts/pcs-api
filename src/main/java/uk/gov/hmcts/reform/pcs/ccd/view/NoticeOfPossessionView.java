@@ -13,11 +13,12 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
-import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
+import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -42,7 +43,7 @@ public class NoticeOfPossessionView {
                                            boolean privateLandlord) {
         NoticeServedDetails noticeServedDetails = new NoticeServedDetails();
 
-        NoticeServiceMethod servingMethod = privateLandlord ? null : noticeOfPossessionEntity.getServingMethod();
+        NoticeServiceMethod servingMethod = noticeOfPossessionEntity.getServingMethod();
         noticeServedDetails.setServiceMethod(servingMethod);
         if (!privateLandlord) {
             setAbletoUploadDocument(noticeServedDetails, noticeOfPossessionEntity);
@@ -61,7 +62,9 @@ public class NoticeOfPossessionView {
             pcsCase.setNoticeServed(noticeOfPossessionEntity.getNoticeServed());
         }
 
-        if (servingMethod != null) {
+        if (servingMethod != null && privateLandlord) {
+            setPrimaryMethodFields(noticeServedDetails, noticeOfPossessionEntity, servingMethod);
+        } else if (servingMethod != null) {
             switch (servingMethod) {
                 case FIRST_CLASS_POST -> {
                     noticeServedDetails.setPostedDate(noticeOfPossessionEntity.getNoticeDate());
@@ -107,14 +110,34 @@ public class NoticeOfPossessionView {
             return;
         }
         Set<NoticeServiceMethod> methods = EnumSet.noneOf(NoticeServiceMethod.class);
-        for (NoticeServiceMethodEntity serviceMethod : serviceMethods) {
-            if (serviceMethod.getMethod() != null) {
-                methods.add(serviceMethod.getMethod());
-                PrivateLandlordNoticeMethods.setFor(noticeServedDetails, serviceMethod.getMethod(),
-                                                    serviceMethod.getServedDate(), serviceMethod.getDetails());
-            }
-        }
+        serviceMethods.stream()
+            .map(NoticeServiceMethodEntity::getMethod)
+            .filter(Objects::nonNull)
+            .forEach(methods::add);
         noticeServedDetails.setServiceMethods(methods);
+    }
+
+    /**
+     * The defendant pages read one method, its date and its details. A private landlord records a date only, so it
+     * goes in a date field the pages read first for every method; the other methods stay on the notice rows.
+     */
+    private static void setPrimaryMethodFields(NoticeServedDetails noticeServedDetails,
+                                               NoticeOfPossessionEntity noticeOfPossessionEntity,
+                                               NoticeServiceMethod servingMethod) {
+        LocalDate date = noticeOfPossessionEntity.getNoticeDate();
+        String details = noticeOfPossessionEntity.getNoticeDetails();
+        if (servingMethod == NoticeServiceMethod.DELIVERED_PERMITTED_PLACE) {
+            noticeServedDetails.setDeliveredDate(date);
+        } else {
+            noticeServedDetails.setPostedDate(date);
+        }
+        switch (servingMethod) {
+            case PERSONALLY_HANDED -> noticeServedDetails.setPersonName(details);
+            case EMAIL -> noticeServedDetails.setEmailAddress(details);
+            case OTHER_ELECTRONIC -> noticeServedDetails.setOtherElectronicExplanation(details);
+            case OTHER -> noticeServedDetails.setOtherExplanation(details);
+            default -> { }
+        }
     }
 
     private static Optional<ClaimEntity> getMainClaim(PcsCaseEntity pcsCaseEntity) {

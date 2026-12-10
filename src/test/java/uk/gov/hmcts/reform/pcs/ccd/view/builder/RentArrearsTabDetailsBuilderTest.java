@@ -19,8 +19,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -28,22 +26,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 class RentArrearsTabDetailsBuilderTest {
 
-    private final FeatureToggleService featureToggleService = mock(FeatureToggleService.class);
     private RentArrearsTabDetailsBuilder rentArrearsTabDetailsBuilder;
     private PcsCaseEntity pcsCaseEntity;
     private ClaimEntity claim;
 
     @BeforeEach
     void setUp() {
-        rentArrearsTabDetailsBuilder = new RentArrearsTabDetailsBuilder(featureToggleService);
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM))
-            .thenReturn(true);
+        rentArrearsTabDetailsBuilder = new RentArrearsTabDetailsBuilder();
         pcsCaseEntity = new PcsCaseEntity();
         claim = ClaimEntity.builder().claimantType(ClaimantType.PRIVATE_LANDLORD).pcsCase(pcsCaseEntity).build();
         pcsCaseEntity.setClaims(new ArrayList<>(List.of(claim)));
@@ -591,19 +583,6 @@ class RentArrearsTabDetailsBuilderTest {
 
         assertThat(tab.getArrearsAtNoticeDate()).isNull();
         assertThat(tab.getArrearsAtNoticeServedDate()).isNull();
-        assertThat(tab.getArrearsTotalDate()).isNull();
-        assertThat(tab.getProofType()).isNull();
-    }
-
-    @Test
-    void shouldAddNothingWithTheFlagOff() {
-        when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(false);
-        recordArrears();
-
-        RentArrearsTabDetails tab = rentArrearsTabDetailsBuilder
-            .buildDetailedRentArrearsTabDetails(rentCase(LegislativeCountry.ENGLAND), pcsCaseEntity, false);
-
-        assertThat(tab.getArrearsAtNoticeDate()).isNull();
         assertThat(tab.getArrearsTotalDate()).isNull();
         assertThat(tab.getProofType()).isNull();
     }

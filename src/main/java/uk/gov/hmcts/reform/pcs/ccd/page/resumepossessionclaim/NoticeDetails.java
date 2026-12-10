@@ -153,7 +153,7 @@ public class NoticeDetails implements CcdPageConfiguration {
                                                                   CaseDetails<PCSCase, State> detailsBefore) {
         PCSCase caseData = details.getData();
 
-        if (caseData.isPrivateLandlordClaim()) {
+        if (caseData.isPrivateLandlordCase()) {
             return privateLandlordMidEvent(caseData);
         }
 

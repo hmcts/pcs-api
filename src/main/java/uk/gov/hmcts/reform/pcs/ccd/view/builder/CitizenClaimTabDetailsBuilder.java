@@ -35,9 +35,6 @@ public class CitizenClaimTabDetailsBuilder {
 
     private final FeatureToggleService featureToggleService;
 
-    /**
-     * Adds the other claimants to the Summary tab.
-     */
     public void addSummaryOtherClaimantNames(SummaryTab summaryTab, PcsCaseEntity pcsCaseEntity) {
         if (summaryTab == null || summaryTab.getClaimantDetails() == null || !isCitizenClaim(pcsCaseEntity)) {
             return;
