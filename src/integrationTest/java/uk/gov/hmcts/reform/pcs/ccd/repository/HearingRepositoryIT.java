@@ -6,10 +6,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingNoticeWording;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
+
+import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -76,7 +81,14 @@ class HearingRepositoryIT extends AbstractPostgresContainerIT {
         return HearingEntity.builder()
             .pcsCase(pcsCase)
             .hmcHearingId(hmcHearingId)
+            // A hearing added in PCS, with no HMC id, must have the fields managing hearings asks for
+            .type(HearingType.POSSESSION)
+            .noticeWording(HearingNoticeWording.TPL)
+            .hearingDate(LocalDateTime.of(2026, 3, 2, 10, 0))
             .durationDays(0)
+            .durationHours(1)
+            .durationMinutes(0)
+            .issueNotice(VerticalYesNo.YES)
             .noticeNumber(noticeNumber)
             .build();
     }
