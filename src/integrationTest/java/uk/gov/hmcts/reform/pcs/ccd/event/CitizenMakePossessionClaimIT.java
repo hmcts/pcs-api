@@ -36,6 +36,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherTenancyGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRegulatedGroundReason;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
@@ -481,6 +484,38 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
         assertThat(rentArrears.getMoneyJudgmentWanted()).isEqualTo(VerticalYesNo.NO);
         assertThat(rentArrears.getRecoverySteps()).isEqualTo("Sent two letters");
         assertThat(reread.getConfirmedSections()).containsExactly(CitizenClaimSection.ARREARS);
+    }
+
+    @Test
+    @DisplayName("saves the notice served, how it was served and its uploaded copy, and reads them back")
+    void savesTheNotice() {
+        CitizenPossessionClaim withNotice = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        withNotice.setNotice(CitizenClaimNotice.builder()
+            .noticeServed(VerticalYesNo.YES)
+            .noticeType(CitizenClaimNoticeType.NOTICE_SEEKING_POSSESSION)
+            .noticeMethods(Set.of(CitizenClaimNoticeMethod.FIRST_CLASS_POST, CitizenClaimNoticeMethod.EMAIL))
+            .postedDate(LocalDate.of(2026, 10, 1))
+            .emailedTo("tenant@example.com")
+            .emailedDate(LocalDate.of(2026, 10, 2))
+            .noticeAvailable(VerticalYesNo.YES)
+            .noticeDocuments(List.of(ListValue.<Document>builder().id("doc-1").value(
+                Document.builder().url("http://dm-store/documents/2")
+                    .binaryUrl("http://dm-store/documents/2/binary").filename("notice.pdf").build()).build()))
+            .build());
+        withNotice.setConfirmedSections(Set.of(CitizenClaimSection.NOTICE));
+
+        assertThat(saveDraft(withNotice).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim reread = startedClaim();
+        CitizenClaimNotice notice = reread.getNotice();
+        assertThat(notice.getNoticeServed()).isEqualTo(VerticalYesNo.YES);
+        assertThat(notice.getNoticeType()).isEqualTo(CitizenClaimNoticeType.NOTICE_SEEKING_POSSESSION);
+        assertThat(notice.getNoticeMethods())
+            .containsExactlyInAnyOrder(CitizenClaimNoticeMethod.FIRST_CLASS_POST, CitizenClaimNoticeMethod.EMAIL);
+        assertThat(notice.getPostedDate()).isEqualTo(LocalDate.of(2026, 10, 1));
+        assertThat(notice.getEmailedTo()).isEqualTo("tenant@example.com");
+        assertThat(notice.getNoticeDocuments().getFirst().getValue().getFilename()).isEqualTo("notice.pdf");
+        assertThat(reread.getConfirmedSections()).containsExactly(CitizenClaimSection.NOTICE);
     }
 
     @Test
