@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.UploadedDocumentChecklistType;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 
 import java.time.LocalDate;
@@ -25,6 +26,7 @@ class CitizenPossessionClaimWalesJsonTest {
         CitizenPossessionClaim claim = read("""
             {"citizenPossessionClaim": {
               "confirmedSections": ["wales-documents-cya"],
+              "otherInformation": {"uploadedDocumentChecklist": ["ENERGY_PERFORMANCE_CERTIFICATE"]},
               "tenancy": {
                 "occupationContractType": "STANDARD_CONTRACT",
                 "tenancyStartDate": "2024-03-01",
@@ -47,6 +49,8 @@ class CitizenPossessionClaimWalesJsonTest {
 
         CitizenClaimTenancy tenancy = claim.getTenancy();
         assertThat(claim.getConfirmedSections()).containsExactly(CitizenClaimSection.WALES_DOCUMENTS);
+        assertThat(claim.getOtherInformation().getUploadedDocumentChecklist())
+            .containsExactly(UploadedDocumentChecklistType.ENERGY_PERFORMANCE_CERTIFICATE);
         assertThat(tenancy.getOccupationContractType()).isEqualTo(OccupationLicenceTypeWales.STANDARD_CONTRACT);
         assertThat(tenancy.getWrittenTermsServed()).isEqualTo(VerticalYesNo.YES);
         assertThat(tenancy.getWrittenTermsService().getMethods()).containsExactly(CitizenClaimNoticeMethod.EMAIL);

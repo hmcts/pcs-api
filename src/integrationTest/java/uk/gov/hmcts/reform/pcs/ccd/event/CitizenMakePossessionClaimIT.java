@@ -37,6 +37,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherTenancyGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRegulatedGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
@@ -56,6 +57,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.UploadedDocumentChecklistType;
 import uk.gov.hmcts.reform.pcs.ccd.page.citizenmakepossessionclaim.CitizenMakePossessionClaimDraftSavePage;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
@@ -548,6 +550,9 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
             .walesGroundReasons(List.of(ListValue.<CitizenClaimWalesGroundReason>builder().id("r1").value(
                 CitizenClaimWalesGroundReason.builder().ground("BUILDING_WORKS").reason("Roof").build()).build()))
             .build());
+        withWales.setOtherInformation(CitizenClaimOtherInformation.builder()
+            .uploadedDocumentChecklist(Set.of(UploadedDocumentChecklistType.CURRENT_GAS_SAFETY_REPORT))
+            .build());
         withWales.setConfirmedSections(Set.of(CitizenClaimSection.WALES_DOCUMENTS));
 
         assertThat(saveDraft(withWales).getErrors()).isNullOrEmpty();
@@ -561,6 +566,8 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
         assertThat(reread.getGrounds().getWalesMandatoryGrounds())
             .containsExactly(MandatoryGroundWales.LANDLORD_NOTICE_PERIODIC_S178);
         assertThat(reread.getGrounds().getWalesGroundReasons().getFirst().getValue().getReason()).isEqualTo("Roof");
+        assertThat(reread.getOtherInformation().getUploadedDocumentChecklist())
+            .containsExactly(UploadedDocumentChecklistType.CURRENT_GAS_SAFETY_REPORT);
         assertThat(reread.getConfirmedSections()).containsExactly(CitizenClaimSection.WALES_DOCUMENTS);
     }
 
