@@ -14,7 +14,7 @@ import java.util.Optional;
  * backfill crosswalk: claimant type plus country, with trespass claims excluded. Returns empty where no
  * key can be determined so the caller leaves the column null.
  *
- * <p>TODO(HDPI-8826): confirm with DA the keys for the cases not yet in the crosswalk: trespass
+ * <p>TODO(HDPI-8826): confirm the keys for the cases not yet in the crosswalk: trespass
  * (AAA3-TCM / AAA3-TCI), forfeiture (AAA3-FLC), and an OTHER claimant type.
  */
 public final class ClaimTypeKeyMapper {
@@ -32,8 +32,11 @@ public final class ClaimTypeKeyMapper {
         boolean wales = country == LegislativeCountry.WALES;
         return Optional.ofNullable(switch (claimantType) {
             case PRIVATE_LANDLORD -> wales ? "AAA3-WPL" : "AAA3-PLD";
-            case PROVIDER_OF_SOCIAL_HOUSING -> "AAA3-SLD"; // England-only claimant type
-            case COMMUNITY_LANDLORD -> "AAA3-WSL";         // Wales-only claimant type
+            // Only the two country combos confirmed by the HDPI-8828 production crosswalk are mapped.
+            // The cross-country combos (social housing in Wales, community landlord in England) are
+            // left null until the DA confirms whether these are country-specific. See HDPI-8826 nulled-keys note.
+            case PROVIDER_OF_SOCIAL_HOUSING -> wales ? null : "AAA3-SLD";
+            case COMMUNITY_LANDLORD -> wales ? "AAA3-WSL" : null;
             case MORTGAGE_LENDER -> "AAA3-MOR";
             case OTHER -> null;                            // no catalogue claim type for an OTHER claimant yet
         });

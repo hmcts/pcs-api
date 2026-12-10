@@ -39,4 +39,13 @@ class ClaimTypeKeyMapperTest {
         assertThat(ClaimTypeKeyMapper.keyFor(null, LegislativeCountry.ENGLAND, null)).isEmpty();
         assertThat(ClaimTypeKeyMapper.keyFor(ClaimantType.PRIVATE_LANDLORD, null, null)).isEmpty();
     }
+
+    @Test
+    void shouldReturnEmptyForUnconfirmedCrossCountryCombos() {
+        // Only the production-confirmed country combos are mapped; see NULLED_KEYS_HDPI-8826 note.
+        assertThat(ClaimTypeKeyMapper.keyFor(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING,
+            LegislativeCountry.WALES, null)).isEmpty();
+        assertThat(ClaimTypeKeyMapper.keyFor(ClaimantType.COMMUNITY_LANDLORD,
+            LegislativeCountry.ENGLAND, null)).isEmpty();
+    }
 }

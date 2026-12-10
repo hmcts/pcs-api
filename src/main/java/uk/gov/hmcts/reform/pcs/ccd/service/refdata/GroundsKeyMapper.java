@@ -20,7 +20,7 @@ import static java.util.Map.entry;
  *
  * <p>The mappings mirror the HDPI-8828 backfill crosswalk, which is narrowed to the grounds present in
  * production. Grounds not listed here get no key (null) until the full DA crosswalk is available.
- * TODO(HDPI-8826): extend with the complete code-to-key mapping from the DA.
+ * TODO(HDPI-8826): extend with the complete code-to-key mapping.
  */
 public final class GroundsKeyMapper {
 
