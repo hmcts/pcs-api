@@ -60,6 +60,31 @@ class EnforcementNotificationServiceTest {
     }
 
     @Test
+    @DisplayName("A writ sends the writ submitted email in English when there is no Welsh flag")
+    void givenWritAndNoWelshFlag_whenSendApplicationSubmittedEmail_thenSendEnglishWritEmail() {
+        EnforcementOrderEntity order = order(SelectEnforcementType.WRIT);
+        PartyEntity claimant = claimantFor(order);
+
+        underTest.sendApplicationSubmittedEmail(order);
+
+        verify(notificationService).sendEnforcementEmail(
+            claimant, EmailTemplate.WRIT_OF_POSSESSION_SUBMITTED, LanguageUsed.ENGLISH);
+    }
+
+    @Test
+    @DisplayName("A writ for a claimant or case with a Welsh communications flag sends the Welsh writ email")
+    void givenWritAndWelshCommunicationsFlag_whenSendApplicationSubmittedEmail_thenSendWelshWritEmail() {
+        EnforcementOrderEntity order = order(SelectEnforcementType.WRIT);
+        PartyEntity claimant = claimantFor(order);
+        when(caseFlagService.shouldReceiveWelshCommunications(claimant, order.getPcsCase())).thenReturn(true);
+
+        underTest.sendApplicationSubmittedEmail(order);
+
+        verify(notificationService).sendEnforcementEmail(
+            claimant, EmailTemplate.WRIT_OF_POSSESSION_SUBMITTED, LanguageUsed.WELSH);
+    }
+
+    @Test
     @DisplayName("No email is sent for an enforcement type that has no submitted email template")
     void givenTypeWithoutTemplate_whenSendApplicationSubmittedEmail_thenDoNotSendEmail() {
         underTest.sendApplicationSubmittedEmail(order(SelectEnforcementType.WRIT_OF_RESTITUTION));

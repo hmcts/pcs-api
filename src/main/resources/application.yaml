@@ -191,6 +191,8 @@ notify:
     order-issued: ${NOTIFY_TEMPLATE_ORDER_ISSUED:3b781b38-23ad-44b9-9c24-d865ac199fa2}
     notice-of-warrant-possession-submitted-paid: ${NOTIFY_TEMPLATE_WARRANT_OF_POSSESSION_SUBMITTED:c6954539-ba33-4c3c-8630-efdf18c56faf}
     notice-of-warrant-possession-submitted-paid-cy: ${NOTIFY_TEMPLATE_WARRANT_OF_POSSESSION_SUBMITTED_CY:f788ef98-3808-43da-b5fb-087a4e9634e0}
+    notice-of-writ-possession-submitted-paid: ${NOTIFY_TEMPLATE_WRIT_OF_POSSESSION_SUBMITTED:f6b94f34-6fd0-4988-b530-9feb5e7e40c2}
+    notice-of-writ-possession-submitted-paid-cy: ${NOTIFY_TEMPLATE_WRIT_OF_POSSESSION_SUBMITTED_CY:c64df850-715f-46bb-8205-b96d97f2dcea}
   legacy-templates:
     response-no-counterclaim: 8ecf44d2-860f-44e3-a891-c82745f79645
     response-no-counterclaim-legal-rep: 0abc7358-20a7-4d96-b0ab-95c2e40879de
@@ -212,6 +214,8 @@ notify:
     order-issued: 3b781b38-23ad-44b9-9c24-d865ac199fa2
     notice-of-warrant-possession-submitted-paid: c6954539-ba33-4c3c-8630-efdf18c56faf
     notice-of-warrant-possession-submitted-paid-cy: f788ef98-3808-43da-b5fb-087a4e9634e0
+    notice-of-writ-possession-submitted-paid: f6b94f34-6fd0-4988-b530-9feb5e7e40c2
+    notice-of-writ-possession-submitted-paid-cy: c64df850-715f-46bb-8205-b96d97f2dcea
 
 testing-support:
   enabled: ${ENABLE_TESTING_SUPPORT:false}
