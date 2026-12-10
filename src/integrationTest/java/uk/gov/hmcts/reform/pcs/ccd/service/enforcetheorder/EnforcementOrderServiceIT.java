@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.YesNoNotSure;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.PropertyAccessDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.VulnerableAdultsChildren;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.VulnerableCategory;
@@ -36,6 +37,7 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -131,6 +133,8 @@ class EnforcementOrderServiceIT extends AbstractPostgresContainerIT {
 
         WarrantOfRestitutionDetails details = restitution.getWarrantOfRestitutionDetails();
         assertThat(details.getAnyRiskToBailiff()).isEqualTo(YesNoNotSure.YES);
+        assertThat(details.getRiskCategories())
+            .containsExactlyInAnyOrder(RiskCategory.VIOLENT_OR_AGGRESSIVE, RiskCategory.AGGRESSIVE_ANIMALS);
         assertThat(details.getRiskDetails().getViolentDetails()).isEqualTo("Shouted at a bailiff");
         assertThat(details.getRiskDetails().getAnimalsDetails()).isEqualTo("Two dogs");
         assertThat(details.getPropertyAccessDetails().getIsDifficultToAccessProperty()).isEqualTo(VerticalYesNo.YES);
@@ -156,6 +160,7 @@ class EnforcementOrderServiceIT extends AbstractPostgresContainerIT {
 
         assertThat(restitution.getWarrantOfRestitutionDetails().getAdditionalInformation()
             .getAdditionalInformationDetails()).isEqualTo("newer warrant");
+        assertThat(restitution.getWarrantOfRestitutionDetails().getRiskCategories()).hasSize(2);
     }
 
     @Test
@@ -169,14 +174,18 @@ class EnforcementOrderServiceIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    @DisplayName("counts and pre-fills from a warrant submitted before its type was recorded")
+    @DisplayName("counts and pre-fills, all but its risk categories, from a warrant submitted before this change")
     void findsAWarrantSubmittedBeforeTypesWereRecorded() {
         EnforcementOrderEntity submitted = submit(warrant("legacy warrant", List.of()));
         jdbc.update("UPDATE enf_application SET type = NULL WHERE id = ?", submitted.getId());
+        jdbc.update("DELETE FROM enf_risk_category WHERE risk_profile_id IN "
+            + "(SELECT id FROM enf_risk_profile WHERE enf_application_id = ?)", submitted.getId());
 
         assertThat(enforcementOrders.hasWarrant(caseReference)).isTrue();
-        assertThat(preFilledRestitution().getWarrantOfRestitutionDetails().getAdditionalInformation()
-            .getAdditionalInformationDetails()).isEqualTo("legacy warrant");
+        WarrantOfRestitutionDetails details = preFilledRestitution().getWarrantOfRestitutionDetails();
+        assertThat(details.getAdditionalInformation().getAdditionalInformationDetails()).isEqualTo("legacy warrant");
+        assertThat(details.getRiskDetails().getViolentDetails()).isEqualTo("Shouted at a bailiff");
+        assertThat(details.getRiskCategories()).isNull();
     }
 
     private EnforcementOrderEntity submit(EnforcementOrder order) {
@@ -214,6 +223,7 @@ class EnforcementOrderServiceIT extends AbstractPostgresContainerIT {
             .chooseEnforcementType(type(WARRANT))
             .warrantDetails(WarrantDetails.builder()
                 .anyRiskToBailiff(YesNoNotSure.YES)
+                .riskCategories(Set.of(RiskCategory.VIOLENT_OR_AGGRESSIVE, RiskCategory.AGGRESSIVE_ANIMALS))
                 .riskDetails(RiskDetails.builder()
                     .violentDetails("Shouted at a bailiff")
                     .animalsDetails("Two dogs")

@@ -8,17 +8,21 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.R
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.WarrantOfRestitutionDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.PropertyAccessDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskCategory;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantOfRestitutionEntity;
 
+import java.util.HashSet;
+import java.util.Set;
+
 @Component
 public class WarrantOfRestitutionMapper {
 
     /**
-     * Pre-fills a Warrant of Restitution from a submitted warrant: the risk to the bailiff, the risk details,
-     * vulnerable people, property access and additional information.
+     * Pre-fills a Warrant of Restitution from a submitted warrant: the risk to the bailiff, the risk categories and
+     * details, vulnerable people, property access and additional information.
      */
     public void prePopulateFieldsFromWarrant(EnforcementOrderEntity warrantOrder, EnforcementOrder currentEnfOrder) {
         WarrantEntity warrant = warrantOrder.getWarrantDetails();
@@ -29,6 +33,7 @@ public class WarrantOfRestitutionMapper {
 
         if (riskProfile != null) {
             warrantRestDetails.setAnyRiskToBailiff(riskProfile.getAnyRiskToBailiff());
+            warrantRestDetails.setRiskCategories(toRiskCategories(riskProfile));
             warrantRestDetails.setRiskDetails(toRiskDetails(riskProfile));
             rawWarrantRestDetails.setVulnerablePeoplePresentWarrantRest(riskProfile.getVulnerablePeoplePresent());
             rawWarrantRestDetails.setVulnerableAdultsChildrenWarrantRest(toVulnerableAdultsChildren(riskProfile));
@@ -41,6 +46,11 @@ public class WarrantOfRestitutionMapper {
 
         currentEnfOrder.setWarrantOfRestitutionDetails(warrantRestDetails);
         currentEnfOrder.setRawWarrantRestDetails(rawWarrantRestDetails);
+    }
+
+    private static Set<RiskCategory> toRiskCategories(RiskProfileEntity riskProfile) {
+        Set<RiskCategory> riskCategories = riskProfile.getRiskCategories();
+        return riskCategories == null || riskCategories.isEmpty() ? null : new HashSet<>(riskCategories);
     }
 
     private static RiskDetails toRiskDetails(RiskProfileEntity riskProfile) {

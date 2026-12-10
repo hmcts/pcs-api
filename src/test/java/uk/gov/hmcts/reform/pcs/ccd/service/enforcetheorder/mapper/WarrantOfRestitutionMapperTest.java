@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.LegalCosts;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.PropertyAccessDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.VulnerableAdultsChildren;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.VulnerableCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.AdditionalInformation;
@@ -23,6 +24,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantOfRestitutionEntity;
 
 import java.math.BigDecimal;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -42,6 +44,8 @@ class WarrantOfRestitutionMapperTest {
         // Given
         RiskProfileEntity riskProfile = new RiskProfileEntity();
         riskProfile.setAnyRiskToBailiff(YesNoNotSure.YES);
+        riskProfile.getRiskCategories()
+                .addAll(Set.of(RiskCategory.VIOLENT_OR_AGGRESSIVE, RiskCategory.AGGRESSIVE_ANIMALS));
         riskProfile.setViolentDetails("violent");
         riskProfile.setFirearmsDetails("firearms");
         riskProfile.setCriminalDetails("criminal");
@@ -70,6 +74,9 @@ class WarrantOfRestitutionMapperTest {
         // Then
         WarrantOfRestitutionDetails details = target.getWarrantOfRestitutionDetails();
         assertThat(details.getAnyRiskToBailiff()).isEqualTo(YesNoNotSure.YES);
+        assertThat(details.getRiskCategories())
+                .containsExactlyInAnyOrder(RiskCategory.VIOLENT_OR_AGGRESSIVE, RiskCategory.AGGRESSIVE_ANIMALS)
+                .isNotSameAs(riskProfile.getRiskCategories());
         assertThat(details.getRiskDetails()).isEqualTo(RiskDetails.builder()
                 .violentDetails("violent")
                 .firearmsDetails("firearms")

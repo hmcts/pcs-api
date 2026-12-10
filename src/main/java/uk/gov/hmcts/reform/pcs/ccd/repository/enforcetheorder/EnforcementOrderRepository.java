@@ -27,13 +27,15 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrd
                                  @Param("states") Collection<EnforcementState> states);
 
     /**
-     * The case's warrant applications in the given states, newest first, with their warrant and risk profile loaded.
+     * The case's warrant applications in the given states, newest first, with their warrant, risk profile and risk
+     * categories loaded.
      */
     @Query("""
         select e
         from EnforcementOrderEntity e
           join fetch e.warrantDetails
-          left join fetch e.riskProfileDetails
+          left join fetch e.riskProfileDetails r
+          left join fetch r.riskCategories
         where e.pcsCase.id = :pcsCaseId
           and e.state in :states
         order by e.createdAt desc
