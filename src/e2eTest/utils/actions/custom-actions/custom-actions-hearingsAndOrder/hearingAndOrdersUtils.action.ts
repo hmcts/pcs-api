@@ -2,6 +2,7 @@
 import { normText } from '@utils/common/string.utils';
 import {
   AdjournmentDetails,
+  ClaimAdjournmentSelection,
   ExpectedLine,
   LIBERTY_TO_RESTORE,
   ListedForHearingDetails,
@@ -101,4 +102,142 @@ export const compareOrderLines = (section: string, expected: ExpectedLine[], act
     }
   }
   return errors;
+};
+
+// ---------------------------------------------------------------------------------------------
+// Claim Adjournment tab (HDPI-6375): field ids and the order wording the page builds from them.
+// ---------------------------------------------------------------------------------------------
+
+/** "Adjournment for further hearing conditions" label -> the value its row posts. */
+export const ADJ_WHEN_VALUES: Record<string, 'next-list' | 'next-date' | 'specific'> = {
+  'Adjourned to next available possession list after': 'next-list',
+  'Adjourned to next available date (non-possession list) after': 'next-date',
+  'Adjourned to specific date': 'specific',
+};
+
+/** Direction checkbox label -> its key, in the order the page adds them to the order. */
+export const ADJ_DIRECTIONS: Record<string, 'defence' | 'counterclaim' | 'claimant-reply'> = {
+  'The Defendant must submit a defence': 'defence',
+  'The Defendant must submit a defence and any counterclaim': 'counterclaim',
+  'The Claimant must submit a defence to the counterclaim and any reply to the defence': 'claimant-reply',
+};
+
+/** Id prefix of each date field on the Adjournment tab; the Day/Month/Year inputs are `${prefix}-day` etc. */
+export const ADJ_DATE_IDS = {
+  hearing: (when: string) => `adj-hearing-date-${ADJ_WHEN_VALUES[when]}`,
+  direction: (option: string) => `adj-${ADJ_DIRECTIONS[option]}-date`,
+  oneOff: 'adj-gen-oneoff-date',
+  regular: 'adj-gen-instalment-date',
+  restore: 'adj-gen-restore-date',
+};
+
+const HEARING_FORMAT_WORDING: Record<string, string | undefined> = {
+  'In person': 'in person',
+  'Video hearing': 'by video',
+  'Telephone': 'by telephone',
+  'Not specified': undefined,
+};
+
+const DIRECTION_WORDING: Record<string, { party: 'claimant' | 'defendant'; text: string; fees?: boolean }> = {
+  defence: { party: 'defendant', text: 'a defence' },
+  counterclaim: { party: 'defendant', text: 'a defence and any counterclaim', fees: true },
+  'claimant-reply': { party: 'claimant', text: 'a defence to the counterclaim and any reply to the defence' },
+};
+
+const PERIODS: Record<string, string> = { Weekly: 'week', Fortnightly: 'fortnight', Monthly: 'month' };
+
+/** "1250" -> "1,250.00", as the order shows amounts. */
+export const formatOrderMoney = (amount: string): string =>
+  Number(amount.replace(/,/g, '')).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Today plus a number of calendar days (bank holidays and weekends included), as { day, month, year }. */
+export const calendarDaysFromToday = (days: number, today = new Date()): { day: string; month: string; year: string } => {
+  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days);
+  return { day: String(d.getDate()), month: String(d.getMonth() + 1), year: String(d.getFullYear()) };
+};
+
+/**
+ * The numbered-list lines the order preview shows for the claim's Adjournment tab, worded as pcs-frontend
+ * words them (assets/js/make-order/wording/adjournment.ts and listing.ts). Only the claim is adjourned.
+ */
+export const claimAdjournmentItems = (s: ClaimAdjournmentSelection): ExpectedLine[] => {
+  const claimant = 'the Claimant';
+  const defendant = s.defendants > 1 ? 'the Defendants' : 'the Defendant';
+  const makes = s.defendants > 1 ? 'make' : 'makes';
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const input = s.input;
+  const lines: ExpectedLine[] = [];
+
+  if (input.type === 'Adjourned for further hearing') {
+    const when = ADJ_WHEN_VALUES[input.when ?? ''];
+    const date = s.dates[ADJ_DATE_IDS.hearing(input.when ?? '')];
+    const whenText = when === 'next-list' ? `the next available possession list after ${date}`
+      : when === 'next-date' ? `the next available date (non-possession list) after ${date}`
+        : date;
+    let text = `The hearing is adjourned to ${whenText}`;
+    if (when === 'specific' && input.time) {
+      text += ` at ${formatHearingTime(input.time)}`;
+    }
+    text += ` with a time estimate of ${input.timeEstimate ? formatTimeEstimate(input.timeEstimate) : '[time not provided]'}.`;
+    const held = HEARING_FORMAT_WORDING[input.hearingFormat ?? 'In person'];
+    if (held) {
+      text += ` The hearing will be ${held}.`;
+    }
+    if (when !== 'specific') {
+      text += ' Further details of the hearing will be provided by the Court.';
+    }
+    lines.push({ text });
+
+    // Directions come out in the page's order, whatever order the test ticked them in
+    const chosen = new Map((input.directions ?? []).map(d => [ADJ_DIRECTIONS[d.option], d.option]));
+    for (const [key, wording] of Object.entries(DIRECTION_WORDING)) {
+      const option = chosen.get(key as 'defence');
+      if (!option) continue;
+      const must = `${cap(wording.party === 'claimant' ? claimant : defendant)} must`;
+      lines.push({
+        text: `${must}, by 4pm on ${s.dates[ADJ_DATE_IDS.direction(option)]}, submit to the Court ${wording.text}.` +
+          (wording.fees ? ` ${must} pay any Court fees due.` : ''),
+      });
+    }
+    return lines;
+  }
+
+  // Adjourned generally
+  const rent = input.currentRent ?? true;
+  const restoreDate = input.restore ? s.dates[ADJ_DATE_IDS.restore] : undefined;
+  if (!rent && !input.oneOff && !input.regular) {
+    let text = `The claim is adjourned generally ${LIBERTY_TO_RESTORE}.`;
+    if (restoreDate) {
+      text += ` If no application is made by 4pm on ${restoreDate} the claim shall automatically be struck out without the need for any further application or order.`;
+    }
+    return [{ text }];
+  }
+
+  const conditional = `The claim is adjourned generally on condition that ${defendant} ${makes} `;
+  const rentDue = 'payment of current rent as it falls due';
+  if (!input.oneOff && !input.regular) {
+    lines.push({ text: `${conditional}${rentDue}.` });
+  } else {
+    // The payment terms are a nested list inside this item, so they are part of its text
+    const terms: string[] = [];
+    if (input.oneOff) {
+      terms.push(`a payment to ${claimant} of £${formatOrderMoney(input.oneOff.amount ?? '')} by ${s.dates[ADJ_DATE_IDS.oneOff]};`);
+    }
+    if (input.regular) {
+      terms.push(`${input.oneOff ? 'and the balance by ' : ''}payments to ${claimant} of £${formatOrderMoney(input.regular.amount ?? '')}` +
+        ` every ${PERIODS[input.regular.frequency ?? 'Monthly']}, the first payment to be made on or before ${s.dates[ADJ_DATE_IDS.regular]};`);
+    }
+    lines.push({
+      text: `${conditional}${rent ? `${rentDue} together with ` : ''}the following payments towards any arrears: ${terms.join(' ')}`,
+    });
+  }
+  lines.push({
+    text: `${cap(claimant)} may apply to restore the claim if there is a breach of such condition or conditions. This application shall be made on notice to all parties. ${cap(claimant)} shall set out in such application details of the alleged breach or breaches and attach any evidence relied upon in support.`,
+  });
+  if (restoreDate) {
+    lines.push({
+      text: `If no application to restore the claim is made by ${restoreDate} the claim shall stand as struck out without further application or order of the Court.`,
+    });
+  }
+  return lines;
 };

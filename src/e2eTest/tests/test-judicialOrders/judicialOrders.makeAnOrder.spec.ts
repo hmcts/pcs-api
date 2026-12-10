@@ -16,6 +16,14 @@ import { getCaseTypeId } from '@utils/common/caseType.utils';
 
 
 test.use({ storageState: undefined })
+// Makes the order on the claim from its Adjournment tab (HDPI-6375)
+const claimAdjournmentTab = {
+  question: makeAnOrder.makeAnOrderOnTheClaimQuestion,
+  option: makeAnOrder.claimOrderRadioOption,
+  decision: makeAnOrder.adjournmentTab,
+  adjournQuestion: makeAnOrder.whatIsAdjourned,
+  adjournOption: makeAnOrder.adjournedOption,
+};
 let submitPayload: Record<string, any>;
 let genAppPayload: (id: string, name: string) => any;
 
@@ -161,6 +169,7 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
         { type: 'ac', description: 'AC1 and AC2' },
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-6375` },
       ],
     },
     async () => {
@@ -192,13 +201,16 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
         }
       });
 
-      await test.step(`And the user makes an order on the claim`, async () => {
+      await test.step(`And the user adjourns the claim to the next available possession list after 14 days`, async () => {
         await performAction('makeAnOrderClaimSection', {
-          question: makeAnOrder.makeAnOrderOnTheClaimQuestion,
-          option: makeAnOrder.claimOrderRadioOption,
-          decision: 'Adjournment',
-          adjournQuestion: makeAnOrder.whatIsAdjourned,
-          adjournOption: makeAnOrder.adjournedOption
+          ...claimAdjournmentTab,
+          submitPayload: submitPayload,
+          adjournment: {
+            type: 'Adjourned for further hearing',
+            when: makeAnOrder.furtherHearingConditionOptions[0],
+            date: { pillDays: 14 },
+            timeEstimate: { days: '0', hours: '2', minutes: '30' },
+          }
         });
       });
 
@@ -231,6 +243,7 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
         { type: 'ac', description: 'AC1 and AC2' },
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-6375` },
       ],
     },
     async () => {
@@ -261,13 +274,36 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
         }
       });
 
-      await test.step(`And the user makes an order on the claim`, async () => {
+      await test.step(`And the user adjourns the claim to a specific date and time, by video, with directions`, async () => {
         await performAction('makeAnOrderClaimSection', {
-          question: makeAnOrder.makeAnOrderOnTheClaimQuestion,
-          option: makeAnOrder.claimOrderRadioOption,
-          decision: 'Adjournment',
-          adjournQuestion: makeAnOrder.whatIsAdjourned,
-          adjournOption: makeAnOrder.adjournedOption
+          ...claimAdjournmentTab,
+          submitPayload: submitPayload,
+          adjournment: {
+            type: 'Adjourned for further hearing',
+            when: makeAnOrder.specificDateOption,
+            date: { pillDays: 28 },
+            time: '10:30',
+            timeEstimate: { days: '1', hours: '0', minutes: '45' },
+            hearingFormat: makeAnOrder.hearingFormatOptions[1],
+            directions: [
+              { option: makeAnOrder.defenceDirection, date: { pillDays: 42 } },
+              // A historic date is allowed
+              { option: makeAnOrder.claimantReplyDirection, date: { day: '15', month: '6', year: '2026' } },
+            ],
+          }
+        });
+      });
+
+      await test.step(`And the answers on the Adjournment tab are kept after unticking a direction and changing tab`, async () => {
+        await performAction('verifyAdjournmentAnswersRetained', {
+          checkBox: makeAnOrder.claimantReplyDirection,
+          otherTab: makeAnOrder.suspendedPossessionTab,
+        });
+      });
+
+      await test.step(`And the user leaves a message for court staff, which is not part of the order`, async () => {
+        await performAction('makeAnOrderStaffMessage', {
+          message: `Please list urgently (in person if possible) & confirm fees of £50 – thanks.\n• Check the defence\n• Notify the parties`,
         });
       });
 
@@ -300,6 +336,7 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
         { type: 'ac', description: 'AC1 and AC2' },
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-6375` },
       ],
     },
     async ({ page, context }) => {
@@ -330,13 +367,24 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
         }
       });
 
-      await test.step(`And the user makes an order on the claim`, async () => {
+      await test.step(`And the user adjourns the claim generally on payment conditions with automatic strike out`, async () => {
         await performAction('makeAnOrderClaimSection', {
-          question: makeAnOrder.makeAnOrderOnTheClaimQuestion,
-          option: makeAnOrder.claimOrderRadioOption,
-          decision: 'Adjournment',
-          adjournQuestion: makeAnOrder.whatIsAdjourned,
-          adjournOption: makeAnOrder.adjournedOption
+          ...claimAdjournmentTab,
+          submitPayload: submitPayload,
+          adjournment: {
+            type: 'Adjourned generally',
+            currentRent: true,
+            oneOff: { amount: '250.50', date: { pillDays: 14 } },
+            regular: { amount: '1250', frequency: makeAnOrder.paymentFrequencyOptions[1], date: { pillDays: 28 } },
+            restore: { date: { pillDays: 42 } },
+          }
+        });
+      });
+
+      await test.step(`And the answers on the Adjournment tab are kept after unticking a condition and changing tab`, async () => {
+        await performAction('verifyAdjournmentAnswersRetained', {
+          checkBox: makeAnOrder.oneOffPaymentCheckBox,
+          otherTab: makeAnOrder.suspendedPossessionTab,
         });
       });
 
@@ -394,6 +442,147 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
 
       await test.step(`Then the user sees the order issued confirmation and returns to the case summary`, async () => {
         await performAction('confirmOrderIssued', { submitPayload: submitPayload });
+      });
+    });
+
+  test('Judicial Orders - Judge sees errors for missing or invalid answers on the Adjournment tab',
+    {
+      tag: ['@HO, @regression'],
+      annotation: [
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-6375` },
+        { type: 'ac', description: 'Adjournment type, further hearing conditions, time estimate, invalid date and time, currency, costs and staff message validations' },
+      ],
+    },
+    async () => {
+      const errors = makeAnOrder.errors;
+      await performAction('fetchCurrentUserAPI', { email: user.judicialJudgeUser.email });
+      await test.step(`Given the user selects the "Make an Order" event from the event dropdown`, async () => {
+        await performAction('selectAnEvent', { eventType: caseSummary.makeAnOrder });
+        await performValidation('mainHeader', makeAnOrder.mainHeader);
+      });
+
+      await test.step(`And the user provides a decision for each application`, async () => {
+        for (const [index] of defendantUserDetails.entries()) {
+          await performAction('makeAnOrderApplicationsSection', {
+            question: `${makeAnOrder.appDecisionHiddenQuestion} GA${index + 1}?`,
+            option: makeAnOrder.decisionHiddenOptions[2],
+            appType: `GA${index + 1}: Adjourn the hearing`,
+            index: index
+          });
+        }
+      });
+
+      await test.step(`When the user opens the Adjournment tab, ticks Costs and Staff message, and sends the order without answering them`, async () => {
+        await performAction('check', { question: claimAdjournmentTab.question, option: claimAdjournmentTab.option });
+        await performAction('clickTab', makeAnOrder.adjournmentTab);
+        await performAction('check', makeAnOrder.costCheckBox);
+        await performAction('makeAnOrderStaffMessage', { message: '' });
+        await performAction('validateMakeAnOrderErrors', {
+          expected: [errors.adjournmentType, errors.costsOrder, errors.staffMessageEmpty],
+        });
+      });
+
+      await test.step(`And the user selects "Adjourned for further hearing" with no condition or time estimate, and a staff message over 30,000 characters`, async () => {
+        await performAction('makeAnOrderCostsSection', {
+          question: makeAnOrder.neitherPartyQuestion,
+          option: makeAnOrder.neitherPartyCostsRadioOption[1],
+        });
+        await performAction('makeAnOrderStaffMessage', { message: 'a'.repeat(makeAnOrder.staffMessageMaxLength + 1) });
+        await performAction('makeAnOrderClaimSection', {
+          ...claimAdjournmentTab,
+          submitPayload: submitPayload,
+          adjournment: { type: makeAnOrder.adjournedForFurtherHearingOption },
+        });
+        await performAction('validateMakeAnOrderErrors', {
+          expected: [errors.furtherHearingCondition, errors.timeEstimate, errors.staffMessageTooLong],
+          absent: [errors.adjournmentType, errors.costsOrder, errors.staffMessageEmpty],
+        });
+      });
+
+      await test.step(`And the user enters an invalid specific date, time of hearing and time estimate`, async () => {
+        await performAction('makeAnOrderStaffMessage', { message: 'a'.repeat(makeAnOrder.staffMessageMaxLength) });
+        await performAction('makeAnOrderClaimSection', {
+          ...claimAdjournmentTab,
+          submitPayload: submitPayload,
+          adjournment: {
+            type: makeAnOrder.adjournedForFurtherHearingOption,
+            when: makeAnOrder.specificDateOption,
+            date: { day: '31', month: '2', year: '2027' },
+            time: '25:99',
+            timeEstimate: { days: '0', hours: '1', minutes: '75' },
+          },
+        });
+        await performAction('validateMakeAnOrderErrors', {
+          expected: [errors.adjournmentDate, errors.timeOfHearing, errors.timeEstimate],
+          absent: [errors.furtherHearingCondition, errors.staffMessageTooLong],
+        });
+      });
+
+      await test.step(`And the user enters a historic date and valid time, and ticks a direction without its date`, async () => {
+        await performAction('makeAnOrderClaimSection', {
+          ...claimAdjournmentTab,
+          submitPayload: submitPayload,
+          adjournment: {
+            type: makeAnOrder.adjournedForFurtherHearingOption,
+            when: makeAnOrder.specificDateOption,
+            date: { day: '1', month: '1', year: '2020' },
+            time: '10:30',
+            timeEstimate: { days: '0', hours: '1', minutes: '0' },
+            directions: [{ option: makeAnOrder.defenceDirection }],
+          },
+        });
+        await performAction('validateMakeAnOrderErrors', {
+          expected: [errors.defenceDate],
+          absent: [errors.adjournmentDate, errors.timeOfHearing, errors.timeEstimate],
+        });
+      });
+
+      await test.step(`And the user switches to "Adjourned generally" with invalid amounts and no dates`, async () => {
+        await performAction('makeAnOrderClaimSection', {
+          ...claimAdjournmentTab,
+          submitPayload: submitPayload,
+          adjournment: {
+            type: makeAnOrder.adjournedGenerallyOption,
+            oneOff: { amount: '-5' },
+            regular: { amount: '10.123' },
+            restore: {},
+          },
+        });
+        await performAction('validateMakeAnOrderErrors', {
+          expected: [errors.oneOffAmount, errors.oneOffDate, errors.regularAmount, errors.firstPaymentDate, errors.restoreDate],
+          absent: [errors.defenceDate],
+        });
+      });
+
+      await test.step(`And the user enters an amount over £1 billion`, async () => {
+        await performAction('makeAnOrderClaimSection', {
+          ...claimAdjournmentTab,
+          submitPayload: submitPayload,
+          adjournment: {
+            type: makeAnOrder.adjournedGenerallyOption,
+            oneOff: { amount: '1000000000.01', date: { day: '1', month: '3', year: '2027' } },
+            regular: { amount: '10.12', frequency: makeAnOrder.paymentFrequencyOptions[0], date: { day: '1', month: '4', year: '2027' } },
+            restore: { date: { day: '1', month: '6', year: '2027' } },
+          },
+        });
+        await performAction('validateMakeAnOrderErrors', {
+          expected: [errors.oneOffAmountOverLimit],
+          absent: [errors.oneOffAmount, errors.oneOffDate, errors.regularAmount, errors.firstPaymentDate, errors.restoreDate],
+        });
+      });
+
+      await test.step(`Then the user corrects the amount to £1 billion and sends the order for caseworker review`, async () => {
+        await performAction('makeAnOrderClaimSection', {
+          ...claimAdjournmentTab,
+          submitPayload: submitPayload,
+          adjournment: { type: makeAnOrder.adjournedGenerallyOption, oneOff: { amount: '1000000000' } },
+        });
+        await performAction('makeAnOrderNoticeSection', {
+          question: makeAnOrder.noticeQuestion,
+          option: makeAnOrder.noticeRadioOptions[2],
+        });
+        await performAction('clickButton', makeAnOrder.sendOrderToCaseworkerForReviewButton);
+        await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
       });
     });
 

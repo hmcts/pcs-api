@@ -8,10 +8,10 @@ import { performActions } from "@utils/controller";
 import { caseInfo, defendantUserDetails } from '../createCaseAPI.action';
 import { confirmOrderReview, makeAnOrder } from "@data/page-data-figma/page-data-judicialOrders-figma";
 import { CaseManagementCommonUtils } from '../custom-actions-caseManagement/caseManagementUtils.action';
-import { adjournmentItem, compareOrderLines, formatOrderDate, listedForHearingItem } from './hearingAndOrdersUtils.action';
-import { AdjournmentDetails, ApplicationSelection, CommonOrderSelections, ExpectedLine, ListedForHearingDetails, ORDINALS, POSSESSION_LIST_OPTION, TimeEstimate } from './hearingsAndOrder.constants';
+import { ADJ_DATE_IDS, adjournmentItem, calendarDaysFromToday, claimAdjournmentItems, compareOrderLines, formatOrderDate, listedForHearingItem } from './hearingAndOrdersUtils.action';
+import { AdjournmentDetails, ApplicationSelection, ClaimAdjournmentInput, CommonOrderSelections, DateEntry, ExpectedLine, ListedForHearingDetails, ORDINALS, POSSESSION_LIST_OPTION, TimeEstimate } from './hearingsAndOrder.constants';
 import { performAction, performValidation } from '@utils/controller-hearingsAndOrders';
-import { resolveLdFlagged, whenLdFlag, BAILIFF_MANAGEMENT_ENABLED } from '../launchDarkly.action';
+import { resolveLdFlagged, whenLdFlag, LD_FLAGS } from '../launchDarkly.action';
 export let addressInfo: { buildingStreet: string; addressLine2: string; townCity: string; country: string; engOrWalPostcode: string; };
 
 export let allPartyDetails: string[] = [];
@@ -39,6 +39,9 @@ export class HearingsAndOrdersAction implements IAction {
       ['makeAnOrderClaimSection', () => this.makeAnOrderClaimSection(page, fieldName as any)],
       ['makeAnOrderCostsSection', () => this.makeAnOrderCostsSection(page, fieldName as any)],
       ['makeAnOrderNoticeSection', () => this.makeAnOrderNoticeSection(page, fieldName as any)],
+      ['makeAnOrderStaffMessage', () => this.makeAnOrderStaffMessage(page, fieldName as actionRecord)],
+      ['validateMakeAnOrderErrors', () => this.validateMakeAnOrderErrors(page, fieldName as actionRecord)],
+      ['verifyAdjournmentAnswersRetained', () => this.verifyAdjournmentAnswersRetained(page, fieldName as actionRecord)],
       ['validateOrderPreview', () => this.validateOrderPreview(page, fieldName as any)],
       ['verifySavedDraftOrderDetails', () => this.verifySavedDraftOrderDetails(page, fieldName as actionRecord)],
       ['makeAnOrderDetailsProvided', () => this.makeAnOrderDetailsProvided(fieldName as actionRecord)],
@@ -72,6 +75,11 @@ export class HearingsAndOrdersAction implements IAction {
   }
 
   private async selectAnEvent(event: actionRecord) {
+    if (event.eventType === caseSummary.makeAnOrder) {
+      // A new order: forget the selections of any order made earlier in this worker
+      applicationSelections = [];
+      commonOrderSelections = {};
+    }
     await performAction('select', caseSummary.nextStepEventList, event.eventType);
     await performAction('clickButton', caseSummary.go);
   }
@@ -505,14 +513,183 @@ export class HearingsAndOrdersAction implements IAction {
     }
   }
 
+  /**
+   * Makes an order on the claim from the given order-type tab. For the Adjournment tab, `adjournment`
+   * (a ClaimAdjournmentInput) says what to enter; omitted, the claim is adjourned generally with no conditions.
+   * `submitPayload` gives the number of defendants, which changes the order wording.
+   */
   private async makeAnOrderClaimSection(page: Page, claimData: actionRecord): Promise<void> {
     await performAction('check', { question: claimData.question, option: claimData.option });
     await page.getByRole('tab', { name: claimData.decision as string }).click();
-    await performAction('check', { question: claimData.adjournQuestion, option: claimData.adjournOption });
-    await performAction('clickRadioButton', { question: makeAnOrder.adjournmentTypeHiddenQuestion, option: makeAnOrder.adjournTypeHiddenOptions[1], nth: 'last' });
+    // "What is adjourned" is only asked on a case with an open counterclaim
+    const whatIsAdjourned = page.locator('#tab-adjournment').getByRole('group', { name: claimData.adjournQuestion as string });
+    if (claimData.adjournQuestion && await whatIsAdjourned.isVisible()) {
+      await whatIsAdjourned.getByRole('checkbox', { name: claimData.adjournOption as string, exact: true }).check();
+    }
+    const input = (claimData.adjournment as unknown as ClaimAdjournmentInput | undefined)
+      ?? { type: 'Adjourned generally', currentRent: false };
+    const dates = await this.fillClaimAdjournment(page, input);
+
+    const payLoad = (claimData.submitPayload ?? {}) as Record<string, any>;
+    const defendants = 1 + (payLoad.addAnotherDefendant === 'YES' ? (payLoad.additionalDefendants?.length ?? 0) : 0);
     commonOrderSelections.claimDecision = claimData.decision as string;
-    const claimAdjournment = claimData.decision as string === 'Adjourned Generally' ? 'The claim is adjourned generally with liberty to restore by application by any party on notice to all other parties.' : `The hearing is adjourned to the next available possession list after 18 December 2026 with a time estimate of 1 day, 1 hour and 12 minutes. The hearing will be in person. Further details of the hearing will be provided by the Court.`
-    commonOrderSelections.claimAdjournOption = claimAdjournment;
+    commonOrderSelections.claimAdjournment = { input, dates, defendants };
+  }
+
+  /** Fills the claim's Adjournment tab and returns each date entered, keyed by its field id, as the order words it. */
+  private async fillClaimAdjournment(page: Page, input: ClaimAdjournmentInput): Promise<Record<string, string>> {
+    const tab = page.locator('#tab-adjournment');
+    const dates: Record<string, string> = {};
+    const fillDate = async (id: string, entry: DateEntry) => { dates[id] = await this.fillAdjournmentDate(tab, id, entry); };
+
+    // Adjournment type: both options offered
+    for (const option of makeAnOrder.adjournTypeHiddenOptions) {
+      await expect(tab.getByRole('radio', { name: option, exact: true })).toBeVisible();
+    }
+    await tab.getByRole('radio', { name: input.type, exact: true }).check();
+
+    if (input.type === 'Adjourned for further hearing') {
+      const conditions = tab.getByRole('group', { name: makeAnOrder.furtherHearingConditionsQuestion });
+      for (const option of makeAnOrder.furtherHearingConditionOptions) {
+        await expect(conditions.getByRole('radio', { name: option, exact: true })).toBeVisible();
+      }
+      // Hearing format: In person is chosen by default, and can be changed
+      const format = tab.getByRole('group', { name: makeAnOrder.hearingFormatQuestion, exact: true });
+      await expect(format.getByRole('radio', { name: makeAnOrder.defaultHearingFormat, exact: true })).toBeChecked();
+
+      if (input.when) {
+        await conditions.getByRole('radio', { name: input.when, exact: true }).check();
+        if (input.date) await fillDate(ADJ_DATE_IDS.hearing(input.when), input.date);
+      }
+      if (input.time) {
+        await tab.locator('#adj-specific-time').fill(input.time);
+      }
+      if (input.timeEstimate) {
+        await tab.locator('#adj-time-estimate-days').fill(input.timeEstimate.days);
+        await tab.locator('#adj-time-estimate-hours').fill(input.timeEstimate.hours);
+        await tab.locator('#adj-time-estimate-minutes').fill(input.timeEstimate.minutes);
+      }
+      if (input.hearingFormat) {
+        await format.getByRole('radio', { name: input.hearingFormat, exact: true }).check();
+      }
+      for (const direction of input.directions ?? []) {
+        await tab.getByRole('checkbox', { name: direction.option, exact: true }).check();
+        if (direction.date) await fillDate(ADJ_DATE_IDS.direction(direction.option), direction.date);
+      }
+      return dates;
+    }
+
+    // Adjourned generally: every condition is optional
+    await tab.getByRole('checkbox', { name: makeAnOrder.currentRentCheckBox, exact: true }).setChecked(input.currentRent ?? true);
+    if (input.oneOff) {
+      await tab.getByRole('checkbox', { name: makeAnOrder.oneOffPaymentCheckBox, exact: true }).check();
+      if (input.oneOff.amount !== undefined) await tab.locator('#adj-gen-oneoff-amount').fill(input.oneOff.amount);
+      if (input.oneOff.date) await fillDate(ADJ_DATE_IDS.oneOff, input.oneOff.date);
+    }
+    if (input.regular) {
+      await tab.getByRole('checkbox', { name: makeAnOrder.regularPaymentsCheckBox, exact: true }).check();
+      if (input.regular.amount !== undefined) await tab.locator('#adj-gen-instalment-amount').fill(input.regular.amount);
+      const frequency = tab.locator('#adj-gen-instalment-frequency');
+      for (const option of makeAnOrder.paymentFrequencyOptions) {
+        await expect(frequency.locator('option', { hasText: option })).toHaveCount(1);
+      }
+      if (input.regular.frequency) await frequency.selectOption({ label: input.regular.frequency });
+      if (input.regular.date) await fillDate(ADJ_DATE_IDS.regular, input.regular.date);
+    }
+    if (input.restore) {
+      await tab.getByRole('checkbox', { name: makeAnOrder.struckOutCheckBox, exact: true }).check();
+      if (input.restore.date) await fillDate(ADJ_DATE_IDS.restore, input.restore.date);
+    }
+    return dates;
+  }
+
+  /**
+   * Fills one Day/Month/Year date on the Adjournment tab, from a 14/28/42 day pill or typed in, and returns it as the
+   * order words it ("1 October 2026"). The field starts empty; a pill fills today plus that many calendar days.
+   */
+  private async fillAdjournmentDate(container: Locator, id: string, entry: DateEntry): Promise<string> {
+    const day = container.locator(`#${id}-day`);
+    const month = container.locator(`#${id}-month`);
+    const year = container.locator(`#${id}-year`);
+    let expected: { day: string; month: string; year: string };
+    if ('pillDays' in entry) {
+      await expect(day, `${id} should start empty`).toHaveValue('');
+      const pills = container.locator(`#${id}-pills`);
+      for (const days of makeAnOrder.datePillDays) {
+        await expect(pills.getByRole('button', { name: `${days} days` })).toBeVisible();
+      }
+      await pills.getByRole('button', { name: `${entry.pillDays} days` }).click();
+      expected = calendarDaysFromToday(entry.pillDays);
+      // Calendar days: weekends and bank holidays are not skipped
+      await expect(day).toHaveValue(new RegExp(`^0?${expected.day}$`));
+      await expect(month).toHaveValue(new RegExp(`^0?${expected.month}$`));
+      await expect(year).toHaveValue(expected.year);
+    } else {
+      expected = entry;
+      await day.fill(entry.day);
+      await month.fill(entry.month);
+      await year.fill(entry.year);
+    }
+    return formatOrderDate(expected.day, expected.month, expected.year);
+  }
+
+  /** Ticks "Staff message" and enters the message. It goes to court staff, not into the order. */
+  private async makeAnOrderStaffMessage(page: Page, data: actionRecord): Promise<void> {
+    await page.getByRole('checkbox', { name: makeAnOrder.staffMessageCheckBox, exact: true }).check();
+    const text = page.locator('#staff-message-text');
+    await expect(text).toBeVisible();
+    await text.fill(String(data.message ?? ''));
+  }
+
+  /**
+   * Clicks "Send order to caseworker for review" and checks the page comes back with the expected errors, each in the
+   * error summary and next to its field. `absent` lists messages that must not be shown.
+   */
+  private async validateMakeAnOrderErrors(page: Page, data: actionRecord): Promise<void> {
+    const expected = (data.expected as string[]) ?? [];
+    const absent = (data.absent as string[]) ?? [];
+    await page.locator('#submit-order-for-review').click();
+    const summary = page.locator('#make-order-error-summary');
+    await expect(summary).toBeVisible({ timeout: LONG_TIMEOUT });
+    await expect(summary).toContainText(makeAnOrder.errorSummaryHeader);
+    for (const message of expected) {
+      await expect(summary.getByRole('link', { name: message, exact: true }), `"${message}" in the error summary`).toBeVisible();
+      await expect(page.locator('.govuk-error-message').filter({ hasText: message }).first(), `"${message}" next to its field`).toBeAttached();
+    }
+    for (const message of absent) {
+      await expect(summary.getByRole('link', { name: message, exact: true }), `"${message}" should not be shown`).toHaveCount(0);
+    }
+    // The page reloads with the answers kept; reopen the Adjournment tab for the next step
+    if (data.reopenTab !== false) {
+      await page.getByRole('tab', { name: makeAnOrder.adjournmentTab }).click();
+    }
+  }
+
+  /**
+   * Checks the Adjournment tab keeps what the judge entered when a ticked condition is unticked and ticked again, and
+   * when they move to another order-type tab and back.
+   */
+  private async verifyAdjournmentAnswersRetained(page: Page, data: actionRecord): Promise<void> {
+    const tab = page.locator('#tab-adjournment');
+    const snapshot = () => tab.locator('input, select, textarea').evaluateAll(els =>
+      els.map(el => {
+        const f = el as HTMLInputElement;
+        return `${f.name || f.id}=${f.type === 'radio' || f.type === 'checkbox' ? `${f.value}:${f.checked}` : f.value}`;
+      }));
+    const before = await snapshot();
+
+    if (data.checkBox) {
+      const box = tab.getByRole('checkbox', { name: data.checkBox as string, exact: true });
+      await box.uncheck();
+      await box.check();
+      expect(await snapshot(), `Answers under "${data.checkBox}" should be kept after unticking and ticking it again`).toEqual(before);
+    }
+
+    await page.getByRole('tab', { name: (data.otherTab as string) ?? makeAnOrder.suspendedPossessionTab }).click();
+    await expect(tab).toBeHidden();
+    await page.getByRole('tab', { name: makeAnOrder.adjournmentTab }).click();
+    await expect(tab).toBeVisible();
+    expect(await snapshot(), 'Adjournment answers should be kept after moving to another tab and back').toEqual(before);
   }
 
   private async makeAnOrderCostsSection(page: Page, costsData: actionRecord): Promise<void> {
@@ -654,7 +831,7 @@ export class HearingsAndOrdersAction implements IAction {
     await timeEstimate.getByLabel('Days').fill(days);
     let hours = CaseManagementCommonUtils.getRandomNumberAsString(1, 10)
     await timeEstimate.getByLabel('Hours').fill(hours);
-    let minutes = CaseManagementCommonUtils.getRandomNumberAsString(1, 60)
+    let minutes = CaseManagementCommonUtils.getRandomNumberAsString(1, 59) // minutes must be under 60
     await timeEstimate.getByLabel('Minutes').fill(minutes);
     return { days, hours, minutes }
   }
@@ -685,20 +862,6 @@ export class HearingsAndOrdersAction implements IAction {
     }
 
     lines.push({ text: 'IT IS ORDERED THAT:' });
-
-    if (s.noticeType && s.noticeType !== 'Neither') {
-      if (s.noticeType.includes('without')) {
-        lines.push({
-          text: `If you were not notified of the application before this order was made, you may apply to set aside, vary, or stay the order. Any such application must be made by 4pm on ${s.noticeDays}.`,
-        });
-      } else {
-        lines.push({
-          text: "As this order was made on the Court's own initiative, any party affected by the order may apply to set aside",
-          match: 'startsWith',
-          pattern: new RegExp(escapeRe(String(s.noticeDays))),
-        });
-      }
-    }
     return lines;
   };
 
@@ -706,9 +869,8 @@ export class HearingsAndOrdersAction implements IAction {
     const s = commonOrderSelections;
     const items: ExpectedLine[] = [];
 
-    if (s.claimDecision) {
-      const claim = await this.readAdjournmentDetails(page.locator('[data-claim-order]'));
-      items.push({ text: adjournmentItem('claim', claim) });
+    if (s.claimAdjournment) {
+      items.push(...claimAdjournmentItems(s.claimAdjournment));
     }
 
     if (s.costsDecision) {
@@ -737,6 +899,14 @@ export class HearingsAndOrdersAction implements IAction {
         default:
           throw new Error(`Application decision "${app.decision}" is not supported by validateOrderPreview yet`);
       }
+    }
+
+    // The notice statement is the order's last numbered clause (its own <ol>, numbering running on)
+    if (s.noticeType && s.noticeType !== 'Neither') {
+      const statement = s.noticeType.includes('without')
+        ? 'If you were not notified of the application before this order was made, you may apply to set aside, vary, or stay the order.'
+        : "As this order was made on the Court's own initiative, any party affected by the order may apply to set aside, vary, or stay the order.";
+      items.push({ text: `${statement} Any such application must be made by 4pm on ${s.noticeDays}.` });
     }
     return items;
   };
@@ -819,8 +989,9 @@ export class HearingsAndOrdersAction implements IAction {
       .locator('input[type="radio"]:checked');
     if (await checkedFormat.count() === 0) return undefined;
     const id = await checkedFormat.first().getAttribute('id');
-    const label = await container.locator(`label[for="${id}"]`).innerText();
-    return normText(label).toLowerCase();   // "In person" -> "in person"
+    const label = normText(await container.locator(`label[for="${id}"]`).innerText());
+    // As the order words each format; "Not specified" leaves it out
+    return ({ 'In person': 'in person', 'Video hearing': 'by video', 'Telephone': 'by telephone' } as Record<string, string>)[label];
   }
 
   // On the case Tasks tab, clicks "Assign to me" on the first unassigned task with the given name
@@ -1160,12 +1331,12 @@ export class HearingsAndOrdersAction implements IAction {
     
       const payLoad = payLoadInput as Record<string, any>;
       const featureFlag = await resolveLdFlagged(
-        whenLdFlag(BAILIFF_MANAGEMENT_ENABLED, {
+        whenLdFlag(LD_FLAGS.BAILIFF_MANAGEMENT, {
           on: true,
           off: false,
         })
       );
-    await test.step(`Validate party details only when feature flag  ${BAILIFF_MANAGEMENT_ENABLED} is ON - It is ${featureFlag} for current run`, async () => {
+    await test.step(`Validate party details only when feature flag  ${LD_FLAGS.BAILIFF_MANAGEMENT} is ON - It is ${featureFlag} for current run`, async () => {
 
       // await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
       // await performValidation('text', {
