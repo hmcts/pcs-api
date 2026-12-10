@@ -350,8 +350,7 @@ export class CreateCaseAPIAction implements IAction {
 
   private async fetchCurrentUserAPI(getUser: actionRecord): Promise<void> {
     const fetchUserCaseApi = Axios.create(fetchCurrentUserTokenApiData.fetchCurrentUserTokenApiInstance());
-    console.log('type'+typeof getUser)
-
+    
     try {
 
       if(typeof getUser === 'object' && getUser.email){

@@ -597,6 +597,234 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
       });
     });
 
+  test('Judicial Orders - Judge creates a suspended possession order with payment conditions, a money judgment and costs on the same terms',
+    {
+      tag: ['@HO, @regression'],
+      annotation: [
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
+        { type: 'ac', description: `Suspended possession tab, possession by date and time, payment conditions, frequency, money judgment and adjournment, warrant on notice, transfer to High Court, costs, answers kept, staff message, send for caseworker review` },
+      ],
+    },
+    async ({ page, context }) => {
+      await performAction('fetchCurrentUserAPI', { email: user.judicialJudgeUser.email });
+      await test.step(`Given the user selects the "Make an Order" event from the event dropdown`, async () => {
+        await performAction('selectAnEvent', { eventType: caseSummary.makeAnOrder });
+        await performValidation('mainHeader', makeAnOrder.mainHeader);
+      });
+
+      await test.step(`And the user dismisses each application`, async () => {
+        for (const [index] of defendantUserDetails.entries()) {
+          await performAction('makeAnOrderApplicationsSection', {
+            question: `${makeAnOrder.appDecisionHiddenQuestion} GA${index + 1}?`,
+            option: makeAnOrder.decisionHiddenOptions[2],
+            appType: `GA${index + 1}: Adjourn the hearing`,
+            index: index
+          });
+        }
+      });
+
+      await test.step(`When the user opens the Suspended possession tab, the possession by date defaults to 14 days and can be changed to 28 or 42 days or typed in`, async () => {
+        await performAction('makeAnOrderSuspendedPossession', {
+          submitPayload: submitPayload,
+          suspended: {
+            checkPossessionByPills: true,
+            possessionBy: { pillDays: 28 },
+            time: '16:00',
+          },
+        });
+      });
+
+      await test.step(`And the user suspends possession on payment of the arrears by a one-off payment and fortnightly payments`, async () => {
+        await performAction('makeAnOrderSuspendedPossession', {
+          suspended: {
+            arrears: '1250.55',
+            oneOff: { amount: '300', date: { pillDays: 14 } },
+            instalments: { amount: '45.5', frequency: makeAnOrder.paymentFrequencyOptions[1], date: { pillDays: 28 } },
+          },
+        });
+      });
+
+      await test.step(`And the user enters a money judgment for the arrears, suspended on the same terms, which clears the money claim adjourned`, async () => {
+        await performAction('makeAnOrderSuspendedPossession', {
+          suspended: {
+            checkMoneyOptionsExclusive: true,
+            moneyJudgment: { sameTerms: true },
+            warrantOnNotice: true,
+            transferToHighCourt: { limitToBailiffsFees: false },
+          },
+        });
+      });
+
+      await test.step(`And the user orders the defendant to pay the claimant's fixed costs on the same terms as the suspension`, async () => {
+        await performAction('makeAnOrderCostsSection', {
+          question: makeAnOrder.claimantCostsQuestion,
+          option: makeAnOrder.claimantCostsRadioOption[0],
+          amount: '125.75',
+          sameTerms: true,
+        });
+      });
+
+      await test.step(`And the answers on the Suspended possession tab are kept after unticking a payment and changing tab`, async () => {
+        await performAction('verifyAdjournmentAnswersRetained', {
+          tab: makeAnOrder.suspendedPossessionTab,
+          checkBox: makeAnOrder.oneOffPaymentCheckBox,
+          otherTab: makeAnOrder.outrightPossessionTab,
+        });
+      });
+
+      await test.step(`And the user leaves a message for court staff, which is not part of the order`, async () => {
+        await performAction('makeAnOrderStaffMessage', { message: makeAnOrder.staffMessageSpecialCharacters });
+      });
+
+      await test.step(`And the user provides the notice details`, async () => {
+        await performAction('makeAnOrderNoticeSection', {
+          question: makeAnOrder.noticeQuestion,
+          option: makeAnOrder.noticeRadioOptions[Math.floor(Math.random() * makeAnOrder.noticeRadioOptions.length)],
+        });
+      });
+
+      await test.step(`Then the user validates the order preview and sends the order for caseworker review`, async () => {
+        await performAction('validateOrderPreview', { judicialUser: user.judicialJudgeUser });
+      });
+
+      await test.step(`And the user sees the "Order sent to caseworker for review" confirmation`, async () => {
+        await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
+      });
+
+      await test.step(`Given the hearing centre admin logs in to the Manage Cases application`, async () => {
+        await clearBrowserSession(page, context);
+        await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
+        await page.context().pages()[0].bringToFront();
+        await dismissCookieBanner(page, 'additional');
+        await performAction('login', user.hearingCenterAdmin);
+        await dismissCookieBanner(page, 'analytics');
+      });
+
+      await test.step(`And the user navigates to the case summary page`, async () => {
+        await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
+        await performValidation('mainHeader', home.caseSummary);
+      });
+
+      await test.step(`When the user assigns the "Confirm order review" task created for the order to themselves`, async () => {
+        await performAction('clickTab', home.tasks);
+        await performAction('assignTaskToMe', 'Confirm order review');
+      });
+
+      await test.step(`Then the user reviews the suspended possession order the judge sent`, async () => {
+        await performAction('reviewOrderAndValidate', 'Confirm order review');
+      });
+    });
+
+  test('Judicial Orders - Judge sees errors for missing or invalid answers on the Suspended possession tab',
+    {
+      tag: ['@HO, @regression'],
+      annotation: [
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
+        { type: 'ac', description: `Possession by date and time, money judgment arrears, payment amounts and dates, currency validations, costs and staff message validations; suspended on current rent alone` },
+      ],
+    },
+    async () => {
+      const errors = makeAnOrder.errors;
+      const tab = makeAnOrder.suspendedPossessionTab;
+      await performAction('fetchCurrentUserAPI', { email: user.judicialJudgeUser.email });
+      await test.step(`Given the user selects the "Make an Order" event from the event dropdown`, async () => {
+        await performAction('selectAnEvent', { eventType: caseSummary.makeAnOrder });
+        await performValidation('mainHeader', makeAnOrder.mainHeader);
+      });
+
+      await test.step(`And the user dismisses each application`, async () => {
+        for (const [index] of defendantUserDetails.entries()) {
+          await performAction('makeAnOrderApplicationsSection', {
+            question: `${makeAnOrder.appDecisionHiddenQuestion} GA${index + 1}?`,
+            option: makeAnOrder.decisionHiddenOptions[2],
+            appType: `GA${index + 1}: Adjourn the hearing`,
+            index: index
+          });
+        }
+      });
+
+      await test.step(`When the user enters an invalid time, ticks a money judgment and both payments without amounts or dates, ticks Costs and Staff message without answering them, and clears the possession by date`, async () => {
+        await performAction('makeAnOrderSuspendedPossession', {
+          submitPayload: submitPayload,
+          suspended: {
+            time: '25:00',
+            arrears: '',
+            oneOff: {},
+            instalments: {},
+            moneyJudgment: {},
+          },
+        });
+        await performAction('check', makeAnOrder.costCheckBox);
+        await performAction('makeAnOrderStaffMessage', { message: '' });
+        // Cleared last: ticking a box fills an empty possession by date with the 14 day default again
+        await performAction('makeAnOrderSuspendedPossession', { suspended: { possessionBy: 'clear' } });
+        await performAction('validateMakeAnOrderErrors', {
+          reopenTab: tab,
+          expected: [
+            errors.possessionDate, errors.possessionTime, errors.moneyJudgmentArrears,
+            errors.oneOffAmount, errors.oneOffDate, errors.regularAmount, errors.firstPaymentDate,
+            errors.costsOrder, errors.staffMessageEmpty,
+          ],
+        });
+      });
+
+      await test.step(`And the user enters a historic date, negative arrears, an amount with 3 decimal places, an amount over £1 billion, fixed costs without an amount and a staff message over 30,000 characters`, async () => {
+        await performAction('makeAnOrderSuspendedPossession', {
+          suspended: {
+            possessionBy: calendarDaysFromToday(-30),
+            time: '16:00',
+            arrears: '-5',
+            oneOff: { amount: '10.123', date: calendarDaysFromToday(0) },
+            instalments: { amount: '1000000000.01', date: calendarDaysFromToday(-7) },
+          },
+        });
+        await performAction('makeAnOrderCostsSection', {
+          question: makeAnOrder.claimantCostsQuestion,
+          option: makeAnOrder.claimantCostsRadioOption[0],
+          amount: '',
+        });
+        await performAction('makeAnOrderStaffMessage', { message: 'a'.repeat(makeAnOrder.staffMessageMaxLength + 1) });
+        await performAction('validateMakeAnOrderErrors', {
+          reopenTab: tab,
+          expected: [errors.moneyJudgmentArrears, errors.oneOffAmount, errors.regularAmountOverLimit, errors.fixedCostsAmount, errors.staffMessageTooLong],
+          absent: [errors.possessionDate, errors.possessionTime, errors.oneOffDate, errors.firstPaymentDate, errors.costsOrder, errors.staffMessageEmpty],
+        });
+      });
+
+      await test.step(`And the user enters arrears without a money judgment as an amount over £1 billion`, async () => {
+        await performAction('makeAnOrderSuspendedPossession', {
+          suspended: {
+            moneyJudgment: false,
+            arrears: '1000000000.01',
+            oneOff: { amount: '10.12' },
+            instalments: { amount: '1000000000' },
+          },
+        });
+        await performAction('makeAnOrderCostsSection', {
+          question: makeAnOrder.neitherPartyQuestion,
+          option: makeAnOrder.neitherPartyCostsRadioOption[1],
+        });
+        await performAction('makeAnOrderStaffMessage', { message: 'a'.repeat(makeAnOrder.staffMessageMaxLength) });
+        await performAction('validateMakeAnOrderErrors', {
+          reopenTab: tab,
+          expected: [errors.arrearsOverLimit],
+          absent: [errors.moneyJudgmentArrears, errors.oneOffAmount, errors.regularAmountOverLimit, errors.fixedCostsAmount, errors.staffMessageTooLong],
+        });
+      });
+
+      await test.step(`Then the user suspends possession on payment of the current rent alone, with no arrears or payments, and sends the order for caseworker review`, async () => {
+        await performAction('makeAnOrderSuspendedPossession', {
+          suspended: { arrears: '', oneOff: false, instalments: false, time: '' },
+        });
+        await performAction('makeAnOrderNoticeSection', {
+          question: makeAnOrder.noticeQuestion,
+          option: makeAnOrder.noticeRadioOptions[2],
+        });
+        await performAction('validateOrderPreview', { judicialUser: user.judicialJudgeUser });
+        await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
+      });
+    });
+
 });
 
 async function clearBrowserSession(page: Page, context: BrowserContext): Promise<void> {

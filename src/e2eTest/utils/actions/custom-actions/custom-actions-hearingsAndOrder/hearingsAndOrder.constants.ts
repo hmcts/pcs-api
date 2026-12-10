@@ -55,12 +55,54 @@ export interface ClaimAdjournmentSelection {
   defendants: number;
 }
 
+/**
+ * What the judge enters on the claim's Suspended possession tab. Labels are as the page shows them. A field left out
+ * is left as it is, so error validation can fill the tab a little at a time; `false` unticks an option.
+ */
+export interface SuspendedPossessionInput {
+  possessionBy?: DateEntry | 'clear';              // the tab opens with +14 days from the hearing (today without one)
+  checkPossessionByPills?: boolean;                // step through +14/+28/+42 and typed dates before entering possessionBy
+  time?: string;                                   // "Time (optional)", e.g. "16:00"; '' clears it
+  arrears?: string;                                // '' clears it (the page may fill it from the case)
+  oneOff?: false | { amount?: string; date?: DateEntry };
+  instalments?: false | { amount?: string; frequency?: string; date?: DateEntry };  // frequency defaults to Monthly
+  moneyJudgment?: false | { sameTerms?: boolean }; // sameTerms is ticked by default
+  checkMoneyOptionsExclusive?: boolean;            // money judgment and money claim adjourned clear each other
+  moneyClaimAdjourned?: boolean;
+  warrantOnNotice?: boolean;
+  transferToHighCourt?: false | { limitToBailiffsFees?: boolean };
+}
+
+/** The suspended possession order as entered, with dates resolved to "1 October 2026", for the order preview. */
+export interface SuspendedPossessionSelection {
+  possessionByDate: string;
+  time?: string;
+  arrears?: string;
+  oneOff?: { amount: string; date: string };
+  instalments?: { amount: string; frequency: string; date: string };
+  moneyJudgment?: { sameTerms: boolean };
+  moneyClaimAdjourned: boolean;
+  warrantOnNotice: boolean;
+  defendants: number;
+}
+
+/** The costs order chosen on the form. */
+export interface CostsSelection {
+  option: string;
+  amount?: string;
+  sameTerms?: boolean;      // only asked by a suspended order, for the defendant paying the claimant's costs
+  otherText?: string;
+}
+
 export interface CommonOrderSelections {
   claimRecital?: string;
   claimDecision?: string;
   claimAdjournOption?: string;
   claimAdjournment?: ClaimAdjournmentSelection;
   costsDecision?: string;
+  costs?: CostsSelection;
+  suspendedPossession?: SuspendedPossessionSelection;
+  transferToHighCourt?: { limitToBailiffsFees: boolean };
   costOrderText?: string;
   noticeType?: string;
   noticeDays?: string;

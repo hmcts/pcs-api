@@ -3,11 +3,14 @@ import { normText } from '@utils/common/string.utils';
 import {
   AdjournmentDetails,
   ClaimAdjournmentSelection,
+  CostsSelection,
   ExpectedLine,
   LIBERTY_TO_RESTORE,
   ListedForHearingDetails,
+  SuspendedPossessionSelection,
   TimeEstimate,
 } from './hearingsAndOrder.constants'
+import { escapeRe } from '@utils/common/string.utils';
 
 /** 18 / 12 / 2026 -> "18 December 2026" */
 export const formatOrderDate = (day: string, month: string, year: string): string =>
@@ -239,6 +242,137 @@ export const claimAdjournmentItems = (s: ClaimAdjournmentSelection): ExpectedLin
     lines.push({
       text: `If no application to restore the claim is made by ${restoreDate} the claim shall stand as struck out without further application or order of the Court.`,
     });
+  }
+  return lines;
+};
+
+// ---------------------------------------------------------------------------------------------
+// Suspended possession tab (HDPI-7447), costs and the transfer to the High Court: the order wording the page builds,
+// as pcs-frontend words it (assets/js/make-order/wording/suspended.ts, common.ts and enforcement-transfer.ts).
+// ---------------------------------------------------------------------------------------------
+
+/** "16:00" -> "4pm", "09:30" -> "9:30am", "12:00" -> "midday", "00:00" -> "midnight", as the possession deadline words it. */
+export const formatPossessionTime = (time: string): string => {
+  const m = /^(\d{1,2})[:.](\d{2})$/.exec(time.trim());
+  if (!m) return time;
+  const [hours, minutes] = [Number(m[1]), Number(m[2])];
+  if (minutes === 0 && (hours === 0 || hours === 12)) return hours === 0 ? 'midnight' : 'midday';
+  return formatHearingTime(time);
+};
+
+const parties = (defendants: number) => {
+  const many = defendants > 1;
+  return {
+    claimant: 'the Claimant',
+    defendant: many ? 'the Defendants' : 'the Defendant',
+    verb: (singular: string, plural: string) => (many ? plural : singular),
+  };
+};
+
+const sentenceCase = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/** Costs the defendant pays the claimant, the only ones a suspended order can suspend on the same terms. */
+const SUSPENDABLE_COSTS = [`Defendant pays claimant's fixed costs`, `Defendant pays claimant's summarily assessed costs`];
+
+/** Whether a suspended order suspends its costs with possession. */
+export const costsSuspended = (costs?: CostsSelection): boolean =>
+  Boolean(costs && SUSPENDABLE_COSTS.includes(costs.option) && costs.sameTerms !== false);
+
+/** The costs clause of an order on the claim, e.g. "The Defendant shall pay the Claimant's fixed costs of £50.00." */
+export const costsItem = (costs: CostsSelection, defendants: number, suspendedOrder: boolean): string => {
+  const { claimant, defendant } = parties(defendants);
+  const pays = (payer: string, payee: string) => `${sentenceCase(payer)} shall pay ${payee}'s`;
+  const amount = `£${formatOrderMoney(costs.amount ?? '')}`;
+  const wording: Record<string, string> = {
+    [`Defendant pays claimant's fixed costs`]: `${pays(defendant, claimant)} fixed costs of ${amount}.`,
+    [`Defendant pays claimant's summarily assessed costs`]: `${pays(defendant, claimant)} costs summarily assessed in the sum of ${amount}.`,
+    [`Claimant pays defendant's summarily assessed costs`]: `${pays(claimant, defendant)} costs summarily assessed in the sum of ${amount}.`,
+    [`Costs in the case`]: 'Costs in the case.',
+    [`Costs reserved`]: 'Costs reserved.',
+    [`No order as to costs`]: 'No order for costs.',
+    [`Public funding assessment of the defendant's costs`]: `There shall be a detailed assessment of ${defendant}${defendant.endsWith('s') ? "'" : "'s"} publicly funded costs.`,
+    [`Other`]: costs.otherText ?? '',
+  };
+  const text = wording[costs.option];
+  if (text === undefined) throw new Error(`Costs option "${costs.option}" is not supported yet`);
+  return suspendedOrder && costsSuspended(costs)
+    ? `${text} Enforcement of this costs order is suspended on the same terms as enforcement of the possession order.`
+    : text;
+};
+
+/** The clauses transferring enforcement to the High Court, which follow the claim's own clauses and costs. */
+export const transferToHighCourtItems = (t: { limitToBailiffsFees: boolean }): ExpectedLine[] => {
+  const lines: ExpectedLine[] = [{
+    text: 'Enforcement of the Order of Possession is transferred to the High Court pursuant to section 42 of the County Courts Act 1984.',
+  }];
+  if (t.limitToBailiffsFees) {
+    lines.push({
+      text: 'But the Claimant shall not be entitled to recover from the Defendant any costs of enforcement by a High Court Enforcement Officer insofar as they exceed the costs of enforcement by a County Court bailiff.',
+    });
+  }
+  return lines;
+};
+
+/**
+ * The numbered-list lines the order preview shows for the Suspended possession tab: possession, the condition it is
+ * suspended on (with the payments as sub-items, one-off first), any money clause, any costs, when enforcement ends,
+ * then any warrant on notice.
+ */
+export const suspendedPossessionItems = (s: SuspendedPossessionSelection, costs?: CostsSelection): ExpectedLine[] => {
+  const { claimant, defendant, verb } = parties(s.defendants);
+  const lines: ExpectedLine[] = [];
+  const judgment = Boolean(s.moneyJudgment) && !s.moneyClaimAdjourned;
+  const costsSusp = costsSuspended(costs);
+
+  // The address is the case's, as the page formats it, so only the words around it are checked
+  const deadline = `${s.time ? `${formatPossessionTime(s.time)} on ` : ''}${s.possessionByDate}`;
+  lines.push({
+    text: `${sentenceCase(defendant)} must leave and give up possession of `,
+    match: 'startsWith',
+    pattern: new RegExp(` to ${escapeRe(claimant)} on or before ${escapeRe(deadline)}\\.$`),
+  });
+
+  const condition = `${sentenceCase(claimant)} may not enforce the possession order for as long as ${defendant} ${verb('pays', 'pay')} the current rent when it is due`;
+  const terms: string[] = [];
+  if (s.oneOff) {
+    terms.push(`payment of £${formatOrderMoney(s.oneOff.amount)} to ${claimant} by ${s.oneOff.date};`);
+  }
+  if (s.instalments) {
+    terms.push(`${s.oneOff ? 'and the balance by ' : ''}payments of £${formatOrderMoney(s.instalments.amount)} to ${claimant}` +
+      ` every ${PERIODS[s.instalments.frequency]}, the first payment to be made on or before ${s.instalments.date};`);
+  }
+  if (terms.length) {
+    // Arrears given without a judgment for them are named in the condition, as nothing else orders them
+    const arrears = !judgment && s.arrears ? ` of £${formatOrderMoney(s.arrears)}` : '';
+    // The payment terms are a nested list inside this item, so they are part of its text
+    lines.push({
+      text: `${condition} and ${verb('makes', 'make')} the following payments${costsSusp ? ', first' : ''} towards the arrears${arrears}` +
+        `${costsSusp ? ' and then towards the costs order:' : ':'} ${terms.join(' ')}`,
+    });
+  } else {
+    const debts = [
+      ...(judgment && s.moneyJudgment && s.moneyJudgment.sameTerms ? ['the money judgment'] : []),
+      ...(costsSusp ? ['the costs order'] : []),
+    ];
+    const owed = debts.length === 2 ? `${debts[0]} and ${debts[1]}` : debts[0];
+    lines.push({ text: `${condition}${owed ? ` and ${verb('pays', 'pay')} ${owed}` : ''}.` });
+  }
+
+  if (s.moneyClaimAdjourned) {
+    lines.push({ text: 'The money claim is adjourned generally.' });
+  } else if (judgment) {
+    lines.push({
+      text: `Judgment is entered for ${claimant} against ${defendant} in the sum of £${formatOrderMoney(s.arrears ?? '')}.` +
+        (s.moneyJudgment && s.moneyJudgment.sameTerms ? ' Enforcement of the money judgment is suspended on the same terms as the possession order.' : ''),
+    });
+  }
+
+  if (costs) {
+    lines.push({ text: costsItem(costs, s.defendants, true) });
+  }
+  lines.push({ text: `Once ${defendant} ${verb('has', 'have')} paid all the sums ordered, ${claimant} may no longer enforce this order.` });
+  if (s.warrantOnNotice) {
+    lines.push({ text: 'Any application for a warrant of possession must be heard on notice to all parties unless the Court orders otherwise.' });
   }
   return lines;
 };

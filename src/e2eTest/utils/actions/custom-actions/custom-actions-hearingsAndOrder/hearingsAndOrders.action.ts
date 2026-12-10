@@ -8,13 +8,19 @@ import { performActions } from "@utils/controller";
 import { caseInfo, defendantUserDetails } from '../createCaseAPI.action';
 import { confirmOrderReview, makeAnOrder } from "@data/page-data-figma/page-data-judicialOrders-figma";
 import { CaseManagementCommonUtils } from '../custom-actions-caseManagement/caseManagementUtils.action';
-import { ADJ_DATE_IDS, adjournmentItem, calendarDaysFromToday, claimAdjournmentItems, compareOrderLines, formatOrderDate, HEARING_FORMAT_WORDING, listedForHearingItem } from './hearingAndOrdersUtils.action';
-import { AdjournmentDetails, ApplicationSelection, ClaimAdjournmentInput, CommonOrderSelections, DateEntry, ExpectedLine, ListedForHearingDetails, ORDINALS, POSSESSION_LIST_OPTION, TimeEstimate } from './hearingsAndOrder.constants';
+import { ADJ_DATE_IDS, adjournmentItem, calendarDaysFromToday, claimAdjournmentItems, compareOrderLines, costsItem, formatOrderDate, HEARING_FORMAT_WORDING, listedForHearingItem, suspendedPossessionItems, transferToHighCourtItems } from './hearingAndOrdersUtils.action';
+import { AdjournmentDetails, ApplicationSelection, ClaimAdjournmentInput, CommonOrderSelections, CostsSelection, DateEntry, ExpectedLine, ListedForHearingDetails, ORDINALS, POSSESSION_LIST_OPTION, SuspendedPossessionInput, SuspendedPossessionSelection, TimeEstimate } from './hearingsAndOrder.constants';
 import { performAction, performValidation } from '@utils/controller-hearingsAndOrders';
 import { resolveLdFlagged, whenLdFlag, LD_FLAGS } from '../launchDarkly.action';
 export let addressInfo: { buildingStreet: string; addressLine2: string; townCity: string; country: string; engOrWalPostcode: string; };
 
 export let allPartyDetails: string[] = [];
+/** Each order-type tab's label -> the id of its panel on the Make an order page. */
+const ORDER_TYPE_PANEL_IDS: Record<string, string> = {
+  [makeAnOrder.outrightPossessionTab]: 'tab-outright',
+  [makeAnOrder.suspendedPossessionTab]: 'tab-suspended',
+  [makeAnOrder.adjournmentTab]: 'tab-adjournment',
+};
 let applicationSelections: ApplicationSelection[] = [];
 let commonOrderSelections: CommonOrderSelections = {};
 // Snapshot of the order text the judge sent, used to check the caseworker's review page
@@ -37,6 +43,7 @@ export class HearingsAndOrdersAction implements IAction {
       ['makeAnOrderRecitalSection', () => this.makeAnOrderRecitalSection(fieldName as any)],
       ['makeAnOrderApplicationsSection', () => this.makeAnOrderApplicationsSection(page, fieldName as any)],
       ['makeAnOrderClaimSection', () => this.makeAnOrderClaimSection(page, fieldName as any)],
+      ['makeAnOrderSuspendedPossession', () => this.makeAnOrderSuspendedPossession(page, fieldName as any)],
       ['makeAnOrderCostsSection', () => this.makeAnOrderCostsSection(page, fieldName as any)],
       ['makeAnOrderNoticeSection', () => this.makeAnOrderNoticeSection(page, fieldName as any)],
       ['makeAnOrderStaffMessage', () => this.makeAnOrderStaffMessage(page, fieldName as actionRecord)],
@@ -662,9 +669,10 @@ export class HearingsAndOrdersAction implements IAction {
     for (const message of absent) {
       await expect(summary.getByRole('link', { name: message, exact: true }), `"${message}" should not be shown`).toHaveCount(0);
     }
-    // The page reloads with the answers kept; reopen the Adjournment tab for the next step
+    // The page reloads with the answers kept; reopen the order-type tab (Adjournment unless named) for the next step
     if (data.reopenTab !== false) {
-      await page.getByRole('tab', { name: makeAnOrder.adjournmentTab }).click();
+      const tabName = typeof data.reopenTab === 'string' ? data.reopenTab : makeAnOrder.adjournmentTab;
+      await page.getByRole('tab', { name: tabName, exact: true }).click();
     }
   }
 
@@ -673,7 +681,8 @@ export class HearingsAndOrdersAction implements IAction {
    * when they move to another order-type tab and back.
    */
   private async verifyAdjournmentAnswersRetained(page: Page, data: actionRecord): Promise<void> {
-    const tab = page.locator('#tab-adjournment');
+    const tabName = (data.tab as string) ?? makeAnOrder.adjournmentTab;
+    const tab = page.locator(`#${ORDER_TYPE_PANEL_IDS[tabName]}`);
     const snapshot = () => tab.locator('input, select, textarea').evaluateAll(els =>
       els.map(el => {
         const f = el as HTMLInputElement;
@@ -688,22 +697,240 @@ export class HearingsAndOrdersAction implements IAction {
       expect(await snapshot(), `Answers under "${data.checkBox}" should be kept after unticking and ticking it again`).toEqual(before);
     }
 
-    await page.getByRole('tab', { name: (data.otherTab as string) ?? makeAnOrder.suspendedPossessionTab }).click();
+    await page.getByRole('tab', { name: (data.otherTab as string) ?? makeAnOrder.suspendedPossessionTab, exact: true }).click();
     await expect(tab).toBeHidden();
-    await page.getByRole('tab', { name: makeAnOrder.adjournmentTab }).click();
+    await page.getByRole('tab', { name: tabName, exact: true }).click();
     await expect(tab).toBeVisible();
-    expect(await snapshot(), 'Adjournment answers should be kept after moving to another tab and back').toEqual(before);
+    expect(await snapshot(), `${tabName} answers should be kept after moving to another tab and back`).toEqual(before);
   }
 
+  /**
+   * Ticks Costs and chooses a costs order. `amount` fills the amount a fixed or summarily assessed costs order asks for;
+   * `sameTerms` answers "Suspended on the same terms as the possession order", which only a suspended order asks
+   * when the defendant pays the claimant's costs, ticked by default.
+   */
   private async makeAnOrderCostsSection(page: Page, costsData: actionRecord): Promise<void> {
+    const option = costsData.option as string;
     await performAction('check', makeAnOrder.costCheckBox);
-    await performAction('clickRadioButton', { question: costsData.question, option: costsData.option });
+    await performAction('clickRadioButton', { question: costsData.question, option });
+    const costs: CostsSelection = { option };
     const otherData = CaseManagementCommonUtils.generateRandomString(makeAnOrder.costOrderHiddenTextInput);
-    if (costsData.option as string === 'Other') {
+    if (option === 'Other') {
       await performAction('inputText', makeAnOrder.costOrderHiddenTextLabel, otherData);
       commonOrderSelections.costOrderText = otherData;
+      costs.otherText = otherData;
     };
-    commonOrderSelections.costsDecision = costsData.option as string === 'No order as to costs' ? `No order for costs.`:costsData.option as string;
+    if (costsData.amount !== undefined) {
+      const amount = page.getByRole('textbox', { name: makeAnOrder.costsAmountLabels[option], exact: true }).filter({ visible: true });
+      await amount.fill(String(costsData.amount));
+      costs.amount = String(costsData.amount);
+    }
+    const sameTerms = page.getByRole('checkbox', { name: makeAnOrder.costsSameTermsCheckBox, exact: true });
+    if (costsData.sameTerms !== undefined) {
+      await expect(sameTerms, `"${makeAnOrder.costsSameTermsCheckBox}" should be asked`).toBeVisible();
+      await expect(sameTerms, `"${makeAnOrder.costsSameTermsCheckBox}" should be ticked by default`).toBeChecked();
+      await sameTerms.setChecked(Boolean(costsData.sameTerms));
+      costs.sameTerms = Boolean(costsData.sameTerms);
+    }
+    commonOrderSelections.costs = costs;
+    commonOrderSelections.costsDecision = option === 'No order as to costs' ? `No order for costs.` : option;
+  }
+
+  /**
+   * Makes a suspended possession order on the claim from its Suspended possession tab (HDPI-7447). Checks the tab's
+   * defaults as it goes: "Possession by" is filled with the +14 day quick date, the time is optional, payment dates
+   * start empty with 14/28/42 day quick dates, and the frequency offers weekly, fortnightly or monthly.
+   */
+  private async makeAnOrderSuspendedPossession(page: Page, data: actionRecord): Promise<void> {
+    const input = (data.suspended ?? {}) as unknown as SuspendedPossessionInput;
+    const tab = page.locator(`#${ORDER_TYPE_PANEL_IDS[makeAnOrder.suspendedPossessionTab]}`);
+    const firstVisit = !commonOrderSelections.suspendedPossession;
+
+    if (firstVisit) {
+      await performAction('check', { question: makeAnOrder.makeAnOrderOnTheClaimQuestion, option: makeAnOrder.claimOrderRadioOption });
+    }
+    await page.getByRole('tab', { name: makeAnOrder.suspendedPossessionTab, exact: true }).click();
+    await expect(tab).toBeVisible();
+    await expect(tab.getByRole('heading', { name: makeAnOrder.suspendedPossessionHeader, exact: true })).toBeVisible();
+
+    const payLoad = (data.submitPayload ?? {}) as Record<string, any>;
+    const state: SuspendedPossessionSelection = commonOrderSelections.suspendedPossession ?? {
+      possessionByDate: '',
+      moneyClaimAdjourned: false,
+      warrantOnNotice: false,
+      defendants: 1 + (payLoad.addAnotherDefendant === 'YES' ? (payLoad.additionalDefendants?.length ?? 0) : 0),
+    };
+
+    // Possession by: the +14 day quick date is filled in when the tab opens (from the hearing, or today without one)
+    const byId = 'suspended-by-date';
+    const by = {
+      day: tab.locator(`#${byId}-day`),
+      month: tab.locator(`#${byId}-month`),
+      year: tab.locator(`#${byId}-year`),
+      pills: tab.locator(`#${byId}-pills`),
+    };
+    const expectDate = async (expected: { day: string; month: string; year: string }) => {
+      await expect(by.day).toHaveValue(new RegExp(`^0?${expected.day}$`));
+      await expect(by.month).toHaveValue(new RegExp(`^0?${expected.month}$`));
+      await expect(by.year).toHaveValue(expected.year);
+    };
+    const typeDate = async (d: { day: string; month: string; year: string }) => {
+      await by.day.fill(d.day);
+      await by.month.fill(d.month);
+      await by.year.fill(d.year);
+      // A typed date is the judge's own: no quick date stays selected
+      await expect(by.pills).not.toHaveAttribute('data-quick-days');
+      await expectDate(d);
+    };
+    const clickPill = async (days: number) => {
+      await by.pills.getByRole('button', { name: new RegExp(`^${days} days`) }).click();
+      await expect(by.pills).toHaveAttribute('data-quick-days', String(days));
+      await expectDate(calendarDaysFromToday(days));
+    };
+    if (firstVisit) {
+      await expect(by.pills).toHaveAttribute('data-quick-days', String(makeAnOrder.possessionByDatePillDays));
+      await expectDate(calendarDaysFromToday(makeAnOrder.possessionByDatePillDays));
+      state.possessionByDate = await this.readDate(tab, byId);
+    }
+    if (input.checkPossessionByPills) {
+      for (const days of makeAnOrder.datePillDays) {
+        await clickPill(days);
+      }
+      // A historic date, today's date and a future date can all be typed in
+      for (const offset of [-30, 0, 60]) {
+        await typeDate(calendarDaysFromToday(offset));
+      }
+    }
+    if (input.possessionBy === 'clear') {
+      await by.day.fill('');
+      await by.month.fill('');
+      await by.year.fill('');
+    } else if (input.possessionBy) {
+      if ('pillDays' in input.possessionBy) await clickPill(input.possessionBy.pillDays);
+      else await typeDate(input.possessionBy);
+      state.possessionByDate = await this.readDate(tab, byId);
+    }
+
+    // Time (optional), with 16:00 as the example
+    const time = tab.getByRole('textbox', { name: makeAnOrder.possessionByTimeLabel, exact: true });
+    if (firstVisit) {
+      await expect(time).toBeVisible();
+      await expect(tab.getByText(makeAnOrder.possessionByTimeHint, { exact: true })).toBeVisible();
+    }
+    if (input.time !== undefined) {
+      await time.fill(input.time);
+      state.time = input.time || undefined;
+    }
+
+    // Suspended on condition of: current rent plus any arrears, paid by a one-off payment, regular payments or both
+    const conditions = tab.getByRole('group', { name: makeAnOrder.suspendedOnConditionOfLegend });
+    if (input.arrears !== undefined) {
+      await conditions.getByRole('textbox', { name: makeAnOrder.arrearsLabel, exact: true }).fill(input.arrears);
+      state.arrears = input.arrears || undefined;
+    }
+    const paymentDates: Record<string, string> = {};
+    const fillDate = async (id: string, entry: DateEntry) => { paymentDates[id] = await this.fillAdjournmentDate(tab, id, entry); };
+    if (input.oneOff !== undefined) {
+      const box = conditions.getByRole('checkbox', { name: makeAnOrder.oneOffPaymentCheckBox, exact: true });
+      if (input.oneOff === false) {
+        await box.uncheck();
+        state.oneOff = undefined;
+      } else {
+        await box.check();
+        if (input.oneOff.amount !== undefined) await tab.locator('#suspended-oneoff-amount').fill(input.oneOff.amount);
+        if (input.oneOff.date) await fillDate('suspended-oneoff-date', input.oneOff.date);
+        state.oneOff = {
+          amount: input.oneOff.amount ?? state.oneOff?.amount ?? '',
+          date: paymentDates['suspended-oneoff-date'] ?? state.oneOff?.date ?? '',
+        };
+      }
+    }
+    if (input.instalments !== undefined) {
+      const box = conditions.getByRole('checkbox', { name: makeAnOrder.regularPaymentsCheckBox, exact: true });
+      if (input.instalments === false) {
+        await box.uncheck();
+        state.instalments = undefined;
+      } else {
+        await box.check();
+        if (input.instalments.amount !== undefined) await tab.locator('#suspended-instalment-amount').fill(input.instalments.amount);
+        const frequency = tab.getByRole('combobox', { name: makeAnOrder.paymentFrequencyLabel, exact: true });
+        await expect(frequency.locator('option')).toHaveText(makeAnOrder.paymentFrequencyOptions);
+        if (!state.instalments) {
+          await expect(frequency.locator('option:checked')).toHaveText(makeAnOrder.defaultPaymentFrequency);
+        }
+        if (input.instalments.frequency) await frequency.selectOption({ label: input.instalments.frequency });
+        if (input.instalments.date) await fillDate('suspended-instalment-date', input.instalments.date);
+        state.instalments = {
+          amount: input.instalments.amount ?? state.instalments?.amount ?? '',
+          frequency: input.instalments.frequency ?? state.instalments?.frequency ?? makeAnOrder.defaultPaymentFrequency,
+          date: paymentDates['suspended-instalment-date'] ?? state.instalments?.date ?? '',
+        };
+      }
+    }
+
+    // Additional orders: a money judgment for the arrears and the money claim adjourned are alternatives
+    const additional = tab.getByRole('group', { name: makeAnOrder.suspendedAdditionalOrdersLegend, exact: true });
+    const judgment = additional.getByRole('checkbox', { name: makeAnOrder.moneyJudgmentForArrearsCheckBox, exact: true });
+    const adjourned = additional.getByRole('checkbox', { name: makeAnOrder.moneyClaimAdjournedCheckBox, exact: true });
+    const sameTerms = additional.getByRole('checkbox', { name: makeAnOrder.moneyJudgmentSameTermsCheckBox, exact: true });
+    if (input.checkMoneyOptionsExclusive) {
+      await judgment.check();
+      await adjourned.check();
+      await expect(judgment, 'Choosing the money claim adjourned should clear the money judgment').not.toBeChecked();
+      await judgment.check();
+      await expect(adjourned, 'Choosing the money judgment should clear the money claim adjourned').not.toBeChecked();
+      await judgment.uncheck();
+    }
+    if (input.moneyClaimAdjourned !== undefined) {
+      await adjourned.setChecked(input.moneyClaimAdjourned);
+      state.moneyClaimAdjourned = input.moneyClaimAdjourned;
+      if (input.moneyClaimAdjourned) state.moneyJudgment = undefined;
+    }
+    if (input.moneyJudgment !== undefined) {
+      if (input.moneyJudgment === false) {
+        await judgment.uncheck();
+        state.moneyJudgment = undefined;
+      } else {
+        await judgment.check();
+        await expect(sameTerms).toBeEnabled();
+        if (!state.moneyJudgment) {
+          await expect(sameTerms, `"${makeAnOrder.moneyJudgmentSameTermsCheckBox}" should be ticked by default`).toBeChecked();
+        }
+        if (input.moneyJudgment.sameTerms !== undefined) await sameTerms.setChecked(input.moneyJudgment.sameTerms);
+        state.moneyJudgment = { sameTerms: input.moneyJudgment.sameTerms ?? state.moneyJudgment?.sameTerms ?? true };
+        state.moneyClaimAdjourned = false;
+      }
+    }
+    if (input.warrantOnNotice !== undefined) {
+      await additional.getByRole('checkbox', { name: makeAnOrder.warrantOnNoticeCheckBox, exact: true }).setChecked(input.warrantOnNotice);
+      state.warrantOnNotice = input.warrantOnNotice;
+    }
+
+    // Transfer to the High Court is asked under Enforcement, below the tabs
+    if (input.transferToHighCourt !== undefined) {
+      const transfer = page.getByRole('checkbox', { name: makeAnOrder.transferToTheHighCourtCheckBox, exact: true });
+      if (input.transferToHighCourt === false) {
+        await transfer.uncheck();
+        commonOrderSelections.transferToHighCourt = undefined;
+      } else {
+        await transfer.check();
+        const limit = Boolean(input.transferToHighCourt.limitToBailiffsFees);
+        await page.getByRole('checkbox', { name: makeAnOrder.limitCostsToBailiffsFeesCheckBox, exact: true }).setChecked(limit);
+        commonOrderSelections.transferToHighCourt = { limitToBailiffsFees: limit };
+      }
+    }
+
+    commonOrderSelections.claimDecision = makeAnOrder.suspendedPossessionTab;
+    commonOrderSelections.suspendedPossession = state;
+  }
+
+  /** A Day/Month/Year date field's value as the order words it, e.g. "7 January 2027". */
+  private async readDate(container: Locator, id: string): Promise<string> {
+    return formatOrderDate(
+      await container.locator(`#${id}-day`).inputValue(),
+      await container.locator(`#${id}-month`).inputValue(),
+      await container.locator(`#${id}-year`).inputValue(),
+    );
   }
 
   private async makeAnOrderNoticeSection(page: Page, noticeData: actionRecord): Promise<void> {
@@ -875,7 +1102,7 @@ export class HearingsAndOrdersAction implements IAction {
   private buildExpectedPreviewParagraphs(user: actionRecord): ExpectedLine[] {
     const s = commonOrderSelections;
     const lines: ExpectedLine[] = [
-      { text: `This order is made by ${user.org} Judge ${user.name} on ${getCurrentDate()} at the ${user.court}.` },
+      { text: `This order is made by ${user.org} Judge ${user.name} sitting at the ${user.court} on ${getCurrentDate()}.` },
       { text: 'UPON the Court considering the papers without a hearing' },
     ];
 
@@ -896,12 +1123,23 @@ export class HearingsAndOrdersAction implements IAction {
     const s = commonOrderSelections;
     const items: ExpectedLine[] = [];
 
-    if (s.claimAdjournment) {
-      items.push(...claimAdjournmentItems(s.claimAdjournment));
+    if (s.suspendedPossession) {
+      // A suspended possession order places its own costs among its clauses
+      items.push(...suspendedPossessionItems(s.suspendedPossession, s.costs));
+    } else {
+      if (s.claimAdjournment) {
+        items.push(...claimAdjournmentItems(s.claimAdjournment));
+      }
+      if (s.costs?.amount !== undefined) {
+        items.push({ text: costsItem(s.costs, 1, false) });
+      } else if (s.costsDecision) {
+        items.push({ text: s.costsDecision === 'Other' ? (s.costOrderText ?? '') : s.costsDecision, match: 'startsWith' });
+      }
     }
 
-    if (s.costsDecision) {
-      items.push({ text: s.costsDecision === 'Other' ? (s.costOrderText ?? '') : s.costsDecision, match: 'startsWith' });
+    // The transfer to the High Court follows the claim's clauses and costs
+    if (s.transferToHighCourt) {
+      items.push(...transferToHighCourtItems(s.transferToHighCourt));
     }
 
     for (const [index, app] of applicationSelections.entries()) {
@@ -937,7 +1175,7 @@ export class HearingsAndOrdersAction implements IAction {
     // The notice statement is the order's last numbered clause (its own <ol>, numbering running on)
     if (s.noticeType && s.noticeType !== 'Neither') {
       const statement = s.noticeType.includes('without')
-        ? 'If you were not notified of the application before this order was made, you may apply to set aside, vary, or stay the order.'
+        ? 'If you were not notified of the application or the order was made without a hearing, you may apply to set aside, vary, or stay the order.'
         : "As this order was made on the Court's own initiative, any party affected by the order may apply to set aside, vary, or stay the order.";
       items.push({ text: `${statement} Any such application must be made by 4pm on ${s.noticeDays}.` });
     }

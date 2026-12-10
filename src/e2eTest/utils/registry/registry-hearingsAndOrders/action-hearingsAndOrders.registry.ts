@@ -51,6 +51,7 @@ export class ActionHORegistry {
     ['recordAndIssueOrder', new HearingsAndOrdersAction()],
     ['checkYourAnswersAndIssueOrder', new HearingsAndOrdersAction()],
     ['confirmOrderIssued', new HearingsAndOrdersAction()],
+    ['makeAnOrderSuspendedPossession', new HearingsAndOrdersAction()],
     ['selectDocumentToAmend', new HearingsAndOrdersAction()],
     ['changeCaseState', new HearingsAndOrdersAction()],
     ['confirmCaseStateChange', new HearingsAndOrdersAction()],
