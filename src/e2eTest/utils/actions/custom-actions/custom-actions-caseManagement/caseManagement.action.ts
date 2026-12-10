@@ -978,7 +978,6 @@ private async validateReferenceNumberLengthError() {
   private async recordWarrantReturn(page: Page, warrantReturn: actionRecord): Promise<void> {
     // await this.validateCaseDetails(warrantReturn.submitPayload);
     await performAction('select', warrantReturn.question, warrantReturn.option);
-    await performAction('select', warrantReturn.question, warrantReturn.option);
     if (warrantReturn.outcome) {
       await performAction('select', recordWarrantReturn.outcomeSelectHiddenLabel, warrantReturn.outcome);
     }
