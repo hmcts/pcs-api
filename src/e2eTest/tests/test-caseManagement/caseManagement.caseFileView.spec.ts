@@ -46,11 +46,11 @@ test.describe('Case management - e2e Journey @nightly', async () => {
   test('Case management - CaseFile View test @CM @regression', async () => {
     await performValidation('mainHeader', home.caseSummary)
     await performAction('clickTab', home.caseFileView);
-    await performAction('validateCaseFileViewFolders', home.caseFileFolders);
-    await performAction('validateCaseFileViewIndividualFolder', {
-      folder: 'Applications',
-      gaPayload: makeAnApplicationApiData.makeAnApplicationAdjournPayload(defendantUserDetails[0].id,defendantUserDetails[0].name),
-      genApp: [...CaseManagementCommonUtils.getAllGenApplicationFiles(defendantUserDetails.length, `General Application`,`Defendant`)]
-    });
+      await performAction('validateCaseFileViewFolders', home.caseFileFolders);
+      await performAction('validateCaseFileViewIndividualFolder', {
+        folder: 'Applications',
+        gaPayload: makeAnApplicationApiData.makeAnApplicationAdjournPayload(defendantUserDetails[0].id,defendantUserDetails[0].name),
+        genApp: [...CaseManagementCommonUtils.getAllGenApplicationFiles(defendantUserDetails.length, `General Application`,`Defendant`)]
+      });
   });
 });

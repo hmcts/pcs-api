@@ -27,6 +27,11 @@ export const confirmOrderReview = {
   aboutThisOrderHint: `From the order's answers. The wording may have been edited, so check the order to issue.`,
   orderMadeRow: `Order made`,
   statementSelectedRow: `Statement selected`,
+  // "Statement selected" value on Check your answers, keyed by the judge's notice radio option (the casing differs from the radio label)
+  statementSelectedValues: {
+    [`Order on Court's own initiative`]: `Order on court's own initiative`,
+    [`Order without notice`]: `Order without notice`,
+  } as Record<string, string>,
   applyByDateRow: `Apply-by date entered`,
   applicationsDecidedRow: `Applications this order decides`,
   nextStepsCompletedRow: `Next steps for court staff completed`,

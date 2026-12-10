@@ -19,6 +19,7 @@ export interface ApplicationSelection {
   timeEstimate?: TimeEstimate;
   listedForHearing?: string;    // which "When the hearing is" option was chosen
   hearingTime?: string;         // "Time of hearing" – only set for "Specific date"
+  hearingFormat?: string;       // "Hearing format" label chosen – only set for an adjournment to a further hearing
 }
 
 /** A date field filled from a quick-date pill (14/28/42 days) or typed in. */

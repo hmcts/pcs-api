@@ -13,6 +13,7 @@ import { initializeHOExecutor, performAction } from '@utils/controller-hearingsA
 import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
+import { calendarDaysFromToday } from '@utils/actions/custom-actions/custom-actions-hearingsAndOrder/hearingAndOrdersUtils.action';
 
 
 test.use({ storageState: undefined })
@@ -288,7 +289,7 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
             directions: [
               { option: makeAnOrder.defenceDirection, date: { pillDays: 42 } },
               // A historic date is allowed
-              { option: makeAnOrder.claimantReplyDirection, date: { day: '15', month: '6', year: '2026' } },
+              { option: makeAnOrder.claimantReplyDirection, date: calendarDaysFromToday(-30) },
             ],
           }
         });
@@ -443,6 +444,15 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
       await test.step(`Then the user sees the order issued confirmation and returns to the case summary`, async () => {
         await performAction('confirmOrderIssued', { submitPayload: submitPayload });
       });
+
+      await test.step(`Then the user see the order document in the Case File view`, async () => {
+        await performAction('clickTab', home.caseFileView);
+        await performAction('validateCaseFileViewIndividualFolder', {
+          folder: 'Orders and Notice of Hearings',
+          caseWorkerUpload: [makeAnOrder.finalOrderHiddenDoc]
+        });
+      });
+
     });
 
   test('Judicial Orders - Judge sees errors for missing or invalid answers on the Adjournment tab',
@@ -507,7 +517,8 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
           adjournment: {
             type: makeAnOrder.adjournedForFurtherHearingOption,
             when: makeAnOrder.specificDateOption,
-            date: { day: '31', month: '2', year: '2027' },
+            // 31 February never exists, so any year makes it invalid
+            date: { day: '31', month: '2', year: String(new Date().getFullYear() + 1) },
             time: '25:99',
             timeEstimate: { days: '0', hours: '1', minutes: '75' },
           },
@@ -525,7 +536,7 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
           adjournment: {
             type: makeAnOrder.adjournedForFurtherHearingOption,
             when: makeAnOrder.specificDateOption,
-            date: { day: '1', month: '1', year: '2020' },
+            date: calendarDaysFromToday(-365),
             time: '10:30',
             timeEstimate: { days: '0', hours: '1', minutes: '0' },
             directions: [{ option: makeAnOrder.defenceDirection }],
@@ -560,9 +571,9 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
           submitPayload: submitPayload,
           adjournment: {
             type: makeAnOrder.adjournedGenerallyOption,
-            oneOff: { amount: '1000000000.01', date: { day: '1', month: '3', year: '2027' } },
-            regular: { amount: '10.12', frequency: makeAnOrder.paymentFrequencyOptions[0], date: { day: '1', month: '4', year: '2027' } },
-            restore: { date: { day: '1', month: '6', year: '2027' } },
+            oneOff: { amount: '1000000000.01', date: calendarDaysFromToday(80) },
+            regular: { amount: '10.12', frequency: makeAnOrder.paymentFrequencyOptions[0], date: calendarDaysFromToday(110) },
+            restore: { date: calendarDaysFromToday(170) },
           },
         });
         await performAction('validateMakeAnOrderErrors', {

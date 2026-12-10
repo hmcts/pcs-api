@@ -70,6 +70,7 @@ export const makeAnOrder = {
   returnOrIssueOrderText: `then either return it to the judge with a query or issue it. The task will close when the order is returned or issued.`,
   reviewOrderHeader: `Review the order`,
   orderToIssueHeader: `Order to issue`,
+  finalOrderHiddenDoc: `Order adjournment.pdf`,
 
   // Adjournment order tab on the claim (HDPI-6375)
   adjournmentTab: `Adjournment`,

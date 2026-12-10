@@ -131,7 +131,8 @@ export const ADJ_DATE_IDS = {
   restore: 'adj-gen-restore-date',
 };
 
-const HEARING_FORMAT_WORDING: Record<string, string | undefined> = {
+/** How the order words each "Hearing format" option: "The hearing will be <wording>." ("Not specified" leaves it out) */
+export const HEARING_FORMAT_WORDING: Record<string, string | undefined> = {
   'In person': 'in person',
   'Video hearing': 'by video',
   'Telephone': 'by telephone',

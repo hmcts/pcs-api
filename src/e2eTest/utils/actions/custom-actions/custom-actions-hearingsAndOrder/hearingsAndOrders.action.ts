@@ -8,7 +8,7 @@ import { performActions } from "@utils/controller";
 import { caseInfo, defendantUserDetails } from '../createCaseAPI.action';
 import { confirmOrderReview, makeAnOrder } from "@data/page-data-figma/page-data-judicialOrders-figma";
 import { CaseManagementCommonUtils } from '../custom-actions-caseManagement/caseManagementUtils.action';
-import { ADJ_DATE_IDS, adjournmentItem, calendarDaysFromToday, claimAdjournmentItems, compareOrderLines, formatOrderDate, listedForHearingItem } from './hearingAndOrdersUtils.action';
+import { ADJ_DATE_IDS, adjournmentItem, calendarDaysFromToday, claimAdjournmentItems, compareOrderLines, formatOrderDate, HEARING_FORMAT_WORDING, listedForHearingItem } from './hearingAndOrdersUtils.action';
 import { AdjournmentDetails, ApplicationSelection, ClaimAdjournmentInput, CommonOrderSelections, DateEntry, ExpectedLine, ListedForHearingDetails, ORDINALS, POSSESSION_LIST_OPTION, TimeEstimate } from './hearingsAndOrder.constants';
 import { performAction, performValidation } from '@utils/controller-hearingsAndOrders';
 import { resolveLdFlagged, whenLdFlag, LD_FLAGS } from '../launchDarkly.action';
@@ -462,6 +462,7 @@ export class HearingsAndOrdersAction implements IAction {
     let hearingDays;
     let timeEstimate;
     let hearingTime: string | undefined;
+    let hearingFormat: string | undefined;
 
     await performAction('clickRadioButton', { question: orderData.question, option: orderData.option });
 
@@ -477,12 +478,14 @@ export class HearingsAndOrdersAction implements IAction {
         if (adjournType !== 'Adjourned generally') {
           hearingDays = await this.selectHearingORAdjournDates(page, 'Next available possession list after', orderData.appType as string, 14);
           timeEstimate = await this.selectTimeEstimate(page, orderData.appType as string);
+          hearingFormat = await this.selectHearingFormat(page, orderData.appType as string);
         }
         applicationSelections.push({
           appType: orderData.appType as string,
           decision: appDecision,
           hearingDays,
           timeEstimate,
+          hearingFormat,
         });
         break;
       case 'Listed for a hearing':
@@ -836,6 +839,30 @@ export class HearingsAndOrdersAction implements IAction {
     return { days, hours, minutes }
   }
 
+  /**
+   * Picks a random "Hearing format" in one application's block. The order wording follows the option chosen
+   * ("Not specified" leaves the sentence out), so the choice is made explicitly rather than relying on the
+   * pre-checked "In person" default.
+   */
+  async selectHearingFormat(page: Page, appType: string): Promise<string> {
+    const format = page
+      .locator('.pcs-application')
+      .filter({ has: page.locator(`h3:text-is("${appType}")`) })
+      .getByRole('group', { name: makeAnOrder.hearingFormatQuestion, exact: true })
+      .filter({ visible: true });
+    const options = makeAnOrder.hearingFormatOptions;
+    const option = options[Math.floor(Math.random() * options.length)];
+    const radio = format.getByRole('radio', { name: option, exact: true });
+    if (await radio.isChecked()) {
+      // Already checked by default: move off and back so the choice is registered as made by the judge
+      const other = options.find(o => o !== option)!;
+      await format.getByRole('radio', { name: other, exact: true }).check();
+    }
+    await radio.check();
+    await expect(radio).toBeChecked();
+    return option;
+  }
+
   async appToBeMadeDate(page: Page, id: string, days: number): Promise<number> {
     await page
       .locator(`#${id}`)
@@ -884,9 +911,15 @@ export class HearingsAndOrdersAction implements IAction {
         case 'Listed for a hearing':
           items.push({ text: listedForHearingItem(application, await this.readListedForHearingDetails(container)) });
           break;
-        case 'Adjourned':
-          items.push({ text: adjournmentItem('hearing', await this.readAdjournmentDetails(container)) });
+        case 'Adjourned': {
+          const details = await this.readAdjournmentDetails(container);
+          // The format sentence follows the option the judge chose: "in person", "by video", "by telephone" or none
+          if (!details.generally && app.hearingFormat) {
+            details.hearingFormat = HEARING_FORMAT_WORDING[app.hearingFormat];
+          }
+          items.push({ text: adjournmentItem('hearing', details) });
           break;
+        }
         case 'Dismissed':
           items.push({ text: `The ${application} is dismissed.` });
           break;
@@ -986,12 +1019,12 @@ export class HearingsAndOrdersAction implements IAction {
   private async readHearingFormat(container: Locator): Promise<string | undefined> {
     const checkedFormat = container
       .getByRole('group', { name: /Hearing format/ })
+      .filter({ visible: true })
       .locator('input[type="radio"]:checked');
     if (await checkedFormat.count() === 0) return undefined;
     const id = await checkedFormat.first().getAttribute('id');
     const label = normText(await container.locator(`label[for="${id}"]`).innerText());
-    // As the order words each format; "Not specified" leaves it out
-    return ({ 'In person': 'in person', 'Video hearing': 'by video', 'Telephone': 'by telephone' } as Record<string, string>)[label];
+    return HEARING_FORMAT_WORDING[label];
   }
 
   // On the case Tasks tab, clicks "Assign to me" on the first unassigned task with the given name
@@ -1114,7 +1147,7 @@ export class HearingsAndOrdersAction implements IAction {
       errors = [];
       await expect(container).toBeVisible();
       const actualParagraphs = await container.locator('xpath=.//p[not(ancestor::li)]').allInnerTexts();
-      const actualOrders = await container.locator('xpath=.//ol/li').allInnerTexts();
+      const actualOrders = await container.locator('xpath=.//ol[not(ancestor::ol)]/li').allInnerTexts();
       errors = [
         ...compareOrderLines('Paragraph', toExact(expected.paragraphs), actualParagraphs.filter(t => normText(t))),
         ...compareOrderLines('Order', toExact(expected.orders), actualOrders),
@@ -1263,7 +1296,7 @@ export class HearingsAndOrdersAction implements IAction {
 
     await checkRow(confirmOrderReview.orderMadeRow, /\S/);
     if (common.noticeType && common.noticeType !== 'Neither') {
-      await checkRow(confirmOrderReview.statementSelectedRow, common.noticeType);
+      await checkRow(confirmOrderReview.statementSelectedRow, confirmOrderReview.statementSelectedValues[common.noticeType] ?? common.noticeType);
       await checkRow(confirmOrderReview.applyByDateRow, String(common.noticeDays));
     }
     for (const app of applications) {
@@ -1302,16 +1335,19 @@ export class HearingsAndOrdersAction implements IAction {
     const p = orderReviewPage ?? page;
     const payLoad = confirmOrder.submitPayload as Record<string, any>;
 
-    await expect(p.getByRole('heading', { level: 1, name: confirmOrderReview.orderIssuedHeader, exact: true })).toBeVisible({ timeout: VERY_LONG_TIMEOUT });
-    await expect(p.getByText(`${confirmOrderReview.caseNumberPrefix} ${caseInfo.fid}`, { exact: true })).toBeVisible();
+    await expect(p.getByRole('heading', { level: 1, name: confirmOrderReview.orderIssuedHeader, exact: true })).toBeVisible({ timeout: LONG_TIMEOUT });
+    // Case number, address and parties are rendered inside a single text block (no separate elements),
+    // so an exact getByText per line never matches — assert each part is contained in the main region instead.
+    const main = p.getByRole('main');
+    await expect(main).toContainText(`${confirmOrderReview.caseNumberPrefix} ${caseInfo.fid}`);
 
     const address = [addressInfo.buildingStreet, addressInfo.addressLine2, addressInfo.townCity, addressInfo.engOrWalPostcode, addressInfo.country]
       .filter(part => part && String(part).trim())
       .join(', ');
-    await expect(p.getByText(address, { exact: true })).toBeVisible();
+    await expect(main).toContainText(address);
 
     if (payLoad) {
-      await expect(p.getByText(`${payLoad.claimantName} vs ${await this.getDefendantClaimDetails(payLoad)}`, { exact: true })).toBeVisible();
+      await expect(main).toContainText(`${payLoad.claimantName} vs ${await this.getDefendantClaimDetails(payLoad)}`);
     }
 
     await p.getByRole('button', { name: confirmOrderReview.closeAndReturnToCaseSummaryButton, exact: true }).click();
