@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentIdExtractor;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import uk.gov.hmcts.reform.sendletter.api.SendLetterApi;
@@ -53,6 +54,7 @@ public class BulkPrintService {
     private final CaseReferenceFormatter caseReferenceFormatter;
     private final FeatureToggleService featureToggleService;
     private final BlankClaimPackFormsProvider blankClaimPackFormsProvider;
+    private final DocumentIdExtractor documentIdExtractor;
 
     public BulkPrintService(CoversheetProvider coversheetProvider,
                             CoveringLetterProvider coveringLetterProvider,
@@ -63,7 +65,8 @@ public class BulkPrintService {
                             AuthTokenGenerator authTokenGenerator,
                             CaseReferenceFormatter caseReferenceFormatter,
                             FeatureToggleService featureToggleService,
-                            BlankClaimPackFormsProvider blankClaimPackFormsProvider) {
+                            BlankClaimPackFormsProvider blankClaimPackFormsProvider,
+                            DocumentIdExtractor documentIdExtractor) {
         this.coversheetProvider = coversheetProvider;
         this.coveringLetterProvider = coveringLetterProvider;
         this.letterDocumentFetcher = letterDocumentFetcher;
@@ -74,6 +77,7 @@ public class BulkPrintService {
         this.caseReferenceFormatter = caseReferenceFormatter;
         this.featureToggleService = featureToggleService;
         this.blankClaimPackFormsProvider = blankClaimPackFormsProvider;
+        this.documentIdExtractor = documentIdExtractor;
     }
 
     public SentLetter sendPack(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
@@ -90,7 +94,7 @@ public class BulkPrintService {
         }
         documents.forEach(document -> letterDocuments.add(new BulkPrintLetterAssembler.LetterDocument(
             document.getFileName(), document.getContentType(),
-            letterDocumentFetcher.fetchBytes(document.getDocumentId()))));
+            letterDocumentFetcher.fetchBytes(storeDocumentId(document)))));
         addBlankForms(letterDocuments, letterType);
         byte[] letterPdf = featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)
             ? letterAssembler.assemble(letterType.getCode() + " " + caseReference, coversheet, letterDocuments)
@@ -102,6 +106,18 @@ public class BulkPrintService {
             additionalData(caseReference, recipientName, addressLines));
         UUID letterId = sendLetterApi.sendLetter(authTokenGenerator.generate(), letter).letterId;
         return new SentLetter(letterId, recipientName, addressLines);
+    }
+
+    // Defence, counterclaim and later-linked uploads are saved without the store ID, only the URL, whose last
+    // segment is the ID. They only go in a pack with bulk print 2 on; with it off, documents are fetched as before.
+    private UUID storeDocumentId(DocumentEntity document) {
+        if (document.getDocumentId() != null || !featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)) {
+            return document.getDocumentId();
+        }
+        if (StringUtils.isBlank(document.getUrl())) {
+            throw new IllegalStateException("Document " + document.getId() + " has neither a store ID nor a URL");
+        }
+        return documentIdExtractor.extractDocumentId(document.getUrl());
     }
 
     /**
