@@ -69,9 +69,16 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
+import uk.gov.hmcts.reform.pcs.ccd.service.ClaimGroundService;
+import uk.gov.hmcts.reform.pcs.ccd.service.NoticeOfPossessionService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.RentArrearsService;
+import uk.gov.hmcts.reform.pcs.ccd.service.StatementOfTruthService;
+import uk.gov.hmcts.reform.pcs.ccd.service.TenancyLicenceService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
+import uk.gov.hmcts.reform.pcs.ccd.service.ground.PrivateLandlordClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesSecureClaimGroundService;
+import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesStandardClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.feesandpay.exception.FeeNotFoundException;
@@ -196,12 +203,19 @@ class CitizenPossessionClaimSubmitServiceTest {
         Clock clock = Clock.fixed(Instant.parse("2026-11-06T10:00:00Z"), ZoneOffset.UTC);
         underTest = new CitizenPossessionClaimSubmitService(
             pcsCaseService, pcsCaseRepository, claimRepository, partyRepository, partyService, caseFlagService,
-            documentService, addressMapper, submissionRepository, feeService,
+            documentService, new CitizenClaimCaseMapper(), claimGroundService(),
+            new TenancyLicenceService(), new RentArrearsService(), new NoticeOfPossessionService(),
+            new StatementOfTruthService(null, null), addressMapper, submissionRepository, feeService,
             paymentService, objectMapper, clock);
     }
 
     private CitizenPossessionClaimSubmitService.SubmittedClaim submit(CitizenPossessionClaim claim) {
         return underTest.submit(pcsCaseEntity, claim, applicableAnswers.of(claim));
+    }
+
+    private static ClaimGroundService claimGroundService() {
+        return new ClaimGroundService(new WalesSecureClaimGroundService(), new WalesStandardClaimGroundService(),
+                                      new PrivateLandlordClaimGroundService());
     }
 
     @Test
