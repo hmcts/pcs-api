@@ -43,7 +43,7 @@ class CaseTitleServiceTest {
     void shouldGenerateCaseTitleWithCaseNameForInternalUsers() {
         // Given
         stubUserRole(UserRole.JUDGE);
-        stubFeatureFlag(FeatureFlag.BAILIFF_MANAGEMENT_ENABLED, true);
+        stubFeatureFlag(FeatureFlag.BAILIFF_MANAGEMENT, true);
 
         // When
         String actualCaseTitle = underTest.buildCaseTitle(pcsCase, CASE_REFERENCE);
@@ -66,7 +66,7 @@ class CaseTitleServiceTest {
     void shouldGenerateCaseTitleWithoutCaseNameForInternalUsersWhenNotEnabled() {
         // Given
         stubUserRole(UserRole.JUDGE);
-        stubFeatureFlag(FeatureFlag.BAILIFF_MANAGEMENT_ENABLED, false);
+        stubFeatureFlag(FeatureFlag.BAILIFF_MANAGEMENT, false);
 
         // When
         String actualCaseTitle = underTest.buildCaseTitle(pcsCase, CASE_REFERENCE);
