@@ -15,7 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.TenancyTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.view.PrivateLandlordNoticeRecords.MethodRecord;
+import uk.gov.hmcts.reform.pcs.ccd.view.PrivateLandlordNoticeRecords.Methods;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.AdditionalDefendantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.ClaimantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.DefendantInformationTabDetailsBuilder;
@@ -27,7 +27,6 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
@@ -189,11 +188,11 @@ public class CaseSummaryTabView {
 
     private NoticeTabDetails buildPrivateLandlordNoticeTabDetails(NoticeServedDetails noticeServedDetails,
                                                                   PcsCaseEntity pcsCaseEntity) {
-        List<MethodRecord> methods = PrivateLandlordNoticeRecords.methods(noticeServedDetails, pcsCaseEntity);
-        String noticeServedDate = PrivateLandlordNoticeRecords.primary(methods)
+        Methods methods = PrivateLandlordNoticeRecords.of(noticeServedDetails, pcsCaseEntity);
+        String noticeServedDate = methods.primary()
             .map(primary -> formatSummaryDate(primary.date()))
             .orElse(null);
-        String noticeMethods = methods.stream()
+        String noticeMethods = methods.all().stream()
             .map(method -> method.method().getLabel())
             .collect(Collectors.joining(", "));
 

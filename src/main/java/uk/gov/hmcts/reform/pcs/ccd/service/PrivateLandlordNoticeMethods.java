@@ -66,22 +66,22 @@ public final class PrivateLandlordNoticeMethods {
         switch (method) {
             case FIRST_CLASS_POST -> details.setPostedDate(date);
             case DELIVERED_PERMITTED_PLACE -> details.setDeliveredDate(date);
-            case PERSONALLY_HANDED -> {
-                details.setHandedOverDate(date);
-                details.setPersonName(methodDetails);
-            }
-            case EMAIL -> {
-                details.setEmailSentDate(date);
-                details.setEmailAddress(methodDetails);
-            }
-            case OTHER_ELECTRONIC -> {
-                details.setOtherElectronicDate(date);
-                details.setOtherElectronicExplanation(methodDetails);
-            }
-            case OTHER -> {
-                details.setOtherDate(date);
-                details.setOtherExplanation(methodDetails);
-            }
+            case PERSONALLY_HANDED -> details.setHandedOverDate(date);
+            case EMAIL -> details.setEmailSentDate(date);
+            case OTHER_ELECTRONIC -> details.setOtherElectronicDate(date);
+            case OTHER -> details.setOtherDate(date);
+        }
+        setDetailsFor(details, method, methodDetails);
+    }
+
+    public static void setDetailsFor(NoticeServedDetails details, NoticeServiceMethod method,
+                                     String methodDetails) {
+        switch (method) {
+            case FIRST_CLASS_POST, DELIVERED_PERMITTED_PLACE -> { }
+            case PERSONALLY_HANDED -> details.setPersonName(methodDetails);
+            case EMAIL -> details.setEmailAddress(methodDetails);
+            case OTHER_ELECTRONIC -> details.setOtherElectronicExplanation(methodDetails);
+            case OTHER -> details.setOtherExplanation(methodDetails);
         }
     }
 

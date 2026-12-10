@@ -9,25 +9,26 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
-import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
+
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 
 @Component
 @RequiredArgsConstructor
 public class NoticeOfPossessionView {
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
-        getMainClaim(pcsCaseEntity).ifPresent(claim -> {
+        mainClaim(pcsCaseEntity).ifPresent(claim -> {
             NoticeOfPossessionEntity noticeOfPossession = claim.getNoticeOfPossession();
             if (noticeOfPossession != null) {
                 boolean privateLandlord = claim.isPrivateLandlordClaim();
@@ -126,23 +127,14 @@ public class NoticeOfPossessionView {
                                                NoticeServiceMethod servingMethod) {
         LocalDate date = noticeOfPossessionEntity.getNoticeDate();
         String details = noticeOfPossessionEntity.getNoticeDetails();
+        PrivateLandlordNoticeMethods.setDetailsFor(noticeServedDetails, servingMethod, details);
+        // pcs-frontend's notice date reads PostedDate then DeliveredDate first and does not read the date-only
+        // per-method fields, so the primary's date goes in one of those whatever the method.
         if (servingMethod == NoticeServiceMethod.DELIVERED_PERMITTED_PLACE) {
             noticeServedDetails.setDeliveredDate(date);
         } else {
             noticeServedDetails.setPostedDate(date);
         }
-        switch (servingMethod) {
-            case PERSONALLY_HANDED -> noticeServedDetails.setPersonName(details);
-            case EMAIL -> noticeServedDetails.setEmailAddress(details);
-            case OTHER_ELECTRONIC -> noticeServedDetails.setOtherElectronicExplanation(details);
-            case OTHER -> noticeServedDetails.setOtherExplanation(details);
-            default -> { }
-        }
-    }
-
-    private static Optional<ClaimEntity> getMainClaim(PcsCaseEntity pcsCaseEntity) {
-        return pcsCaseEntity.getClaims().stream()
-            .findFirst();
     }
 
     private static void setAbletoUploadDocument(NoticeServedDetails noticeServedDetails,

@@ -19,9 +19,11 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import uk.gov.hmcts.reform.pcs.ccd.view.DocumentsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.PrivateLandlordNoticeRecords;
 import uk.gov.hmcts.reform.pcs.ccd.view.PrivateLandlordNoticeRecords.MethodRecord;
+import uk.gov.hmcts.reform.pcs.ccd.view.PrivateLandlordNoticeRecords.Methods;
 import uk.gov.hmcts.reform.pcs.ccd.view.UploadTimestampProvider;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
@@ -49,7 +51,9 @@ public class NoticeDetailsBuilder {
         } else {
             noticeTabDetails = buildNoticeTabDetailsEngland(pcsCase, pcsCaseEntity);
         }
-        addEnglandNoticeType(noticeTabDetails, pcsCaseEntity);
+        if (pcsCase.getLegislativeCountry() != LegislativeCountry.WALES) {
+            addEnglandNoticeType(noticeTabDetails, pcsCaseEntity);
+        }
         return noticeTabDetails;
     }
 
@@ -147,15 +151,15 @@ public class NoticeDetailsBuilder {
             return noticeTabDetails;
         }
 
-        List<MethodRecord> recorded = PrivateLandlordNoticeRecords.methods(noticeServedDetails, pcsCaseEntity);
-        PrivateLandlordNoticeRecords.primary(recorded).ifPresent(primary -> {
+        Methods recorded = PrivateLandlordNoticeRecords.of(noticeServedDetails, pcsCaseEntity);
+        recorded.primary().ifPresent(primary -> {
             if (primary.date() != null) {
                 noticeTabDetails.setNoticeDate(primary.date().format(DATE_FORMATTER));
             }
             setPrimaryMethod(noticeTabDetails, primary);
         });
 
-        List<ListValue<NoticeServiceMethodTabDetails>> methods = recorded.stream()
+        List<ListValue<NoticeServiceMethodTabDetails>> methods = recorded.all().stream()
             .map(method -> ListValue.<NoticeServiceMethodTabDetails>builder()
                 .id(method.method().name())
                 .value(NoticeServiceMethodTabDetails.builder()
@@ -178,14 +182,12 @@ public class NoticeDetailsBuilder {
 
     private static void setPrimaryMethod(NoticeTabDetails noticeTabDetails, MethodRecord primary) {
         noticeTabDetails.setNoticeMethod(primary.method().getLabel());
-        String details = primary.details();
-        switch (primary.method()) {
-            case PERSONALLY_HANDED -> noticeTabDetails.setNoticePersonName(details);
-            case EMAIL -> noticeTabDetails.setNoticeEmailAddress(details);
-            case OTHER_ELECTRONIC -> noticeTabDetails.setNoticeOtherElectronicDetails(details);
-            case OTHER -> noticeTabDetails.setNoticeOtherExplanation(details);
-            default -> { }
-        }
+        NoticeServedDetails primaryDetails = new NoticeServedDetails();
+        PrivateLandlordNoticeMethods.setDetailsFor(primaryDetails, primary.method(), primary.details());
+        noticeTabDetails.setNoticePersonName(primaryDetails.getPersonName());
+        noticeTabDetails.setNoticeEmailAddress(primaryDetails.getEmailAddress());
+        noticeTabDetails.setNoticeOtherElectronicDetails(primaryDetails.getOtherElectronicExplanation());
+        noticeTabDetails.setNoticeOtherExplanation(primaryDetails.getOtherExplanation());
     }
 
     private static String formatDate(LocalDate date) {
