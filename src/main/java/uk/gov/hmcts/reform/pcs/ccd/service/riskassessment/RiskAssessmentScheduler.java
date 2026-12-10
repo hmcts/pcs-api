@@ -27,7 +27,7 @@ public class RiskAssessmentScheduler {
      * case still gets its own document.
      */
     public void scheduleRiskAssessmentGeneration(long caseReference, UUID enforcementOrderId) {
-        if (!featureToggleService.isEnabled(FeatureFlag.BAILIFF_MANAGEMENT_ENABLED)) {
+        if (!featureToggleService.isEnabled(FeatureFlag.BAILIFF_MANAGEMENT)) {
             return;
         }
         EnforcementDocumentTaskData taskData = EnforcementDocumentTaskData.builder()
