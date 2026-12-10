@@ -26,14 +26,14 @@ public enum FeatureFlag {
     HMC_INTEGRATION("hmc-integration-enabled", false),
     CASE_MANAGEMENT_R2("case-management-r-2-enabled", false),
     BAILIFF_MANAGEMENT("bailiff-management-enabled", false),
+    RECORD_WARRANT_RETURN("record-warrant-return-enabled", false),
     // Shows chosen users the Case hearings and Notifications tabs before case management release 2, which shows them
     // to all court staff.
     HEARING_AND_NOTIFICATION_TABS("hearing-and-notification-tabs-enabled", false, true),
     // Gives chosen users the updated Manage hearing before case management release 2, which gives it to all court
     // staff.
     MANAGE_HEARING_R2("manage-hearing-r-2-enabled", false, true),
-    PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false),
-    RECORD_WARRANT_RETURN("record-warrant-return-enabled", false);
+    PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false);
 
     private final String key;
     private final boolean defaultValue;

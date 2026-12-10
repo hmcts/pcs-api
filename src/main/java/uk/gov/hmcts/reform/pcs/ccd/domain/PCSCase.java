@@ -21,7 +21,6 @@ import uk.gov.hmcts.ccd.sdk.type.FlagLauncher;
 import uk.gov.hmcts.ccd.sdk.type.Flags;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.SearchCriteria;
-import uk.gov.hmcts.ccd.sdk.type.TTL;
 import uk.gov.hmcts.ccd.sdk.type.WaysToPay;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AcaSystemUserAccess;
@@ -1311,17 +1310,6 @@ public class PCSCase {
         + "to view the details in the future.", searchable = false)
     private YesOrNo deleteDraftResponse;
 
-    @CCD(searchable = false, access = {DefendantSolicitorAccess.class})
-    private YesOrNo hasDraftResponse;
-    @CCD(
-        typeOverride = CasePaymentHistoryViewer,
-        access = {PaymentHistoryTabAccess.class}
-    )
-    private String casePaymentHistoryViewer;
-
-    @CCD(searchable = false)
-    private YesOrNo hasUnsubmittedEnforcementData;
-
     @CCD(
         access = {BailiffAccess.class},
         searchable = false
@@ -1334,11 +1322,16 @@ public class PCSCase {
     )
     private EnforcementEventShowConditions enfShowConditions;
 
-    @JsonProperty("TTL")
+    @CCD(searchable = false, access = {DefendantSolicitorAccess.class})
+    private YesOrNo hasDraftResponse;
     @CCD(
-        typeOverride = FieldType.TTL
+        typeOverride = CasePaymentHistoryViewer,
+        access = {PaymentHistoryTabAccess.class}
     )
-    private TTL ttl;
+    private String casePaymentHistoryViewer;
+
+    @CCD(searchable = false)
+    private YesOrNo hasUnsubmittedEnforcementData;
 
     public boolean caseManagementR2Enabled() {
         return featureFlags != null && featureFlags.getCaseManagementR2Enabled() == VerticalYesNo.YES;

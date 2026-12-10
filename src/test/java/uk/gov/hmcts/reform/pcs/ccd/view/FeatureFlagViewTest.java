@@ -52,9 +52,9 @@ class FeatureFlagViewTest {
         Map.entry(CUI_RESPOND_TO_CLAIM_LR, FeatureFlags::getCuiRespondToClaimLrEnabled),
         Map.entry(MAKE_ORDER, FeatureFlags::getMakeOrderEnabled),
         Map.entry(ENFORCEMENT, FeatureFlags::getEnforcementEnabled),
+        Map.entry(RECORD_WARRANT_RETURN, FeatureFlags::getRecordWarrantReturnEnabled),
         Map.entry(CASE_MANAGEMENT_R2, FeatureFlags::getCaseManagementR2Enabled),
         Map.entry(HEARING_AND_NOTIFICATION_TABS, FeatureFlags::getHearingAndNotificationTabsEnabled),
-        Map.entry(RECORD_WARRANT_RETURN, FeatureFlags::getRecordWarrantReturnEnabled),
         Map.entry(MANAGE_HEARING_R2, FeatureFlags::getManageHearingR2Enabled)
     );
 
