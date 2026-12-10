@@ -14,6 +14,9 @@ public class RentArrearsService {
     public RentArrearsEntity createRentArrearsEntity(PCSCase pcsCase) {
 
         RentArrearsSection rentArrears = pcsCase.getRentArrears();
+        if (rentArrears == null) {
+            return null;
+        }
         BigDecimal rentArrearsTotal = rentArrears.getTotal();
 
         if (rentArrearsTotal == null) {

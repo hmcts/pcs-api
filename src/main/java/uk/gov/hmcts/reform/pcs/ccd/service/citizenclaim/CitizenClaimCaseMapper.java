@@ -1,10 +1,14 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.beans.BeanWrapper;
-import org.springframework.beans.PropertyAccessorFactory;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.ccd.sdk.type.Document;
+import uk.gov.hmcts.ccd.sdk.type.DynamicList;
+import uk.gov.hmcts.ccd.sdk.type.DynamicListElement;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocument;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -20,6 +24,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
@@ -37,30 +42,31 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredAddition
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredDiscretionaryGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGroundReasons;
-import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGroundReasonsFields;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredMandatoryGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedDiscretionaryGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGroundReasons;
-import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGroundReasonsFields;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedMandatoryGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthAgreementClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WalesDocuments;
 import uk.gov.hmcts.reform.pcs.ccd.service.DailyRentCalculator;
 import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -80,6 +86,7 @@ public class CitizenClaimCaseMapper {
     public PCSCase toClaimCase(CitizenPossessionClaim claim, boolean wales) {
         PCSCase.PCSCaseBuilder builder = PCSCase.builder()
             .legislativeCountry(wales ? LegislativeCountry.WALES : LegislativeCountry.ENGLAND)
+            // The legal-rep services take their private landlord paths from this answer
             .claimantTypePrivateLandlord(YesOrNo.YES);
 
         mapTenancy(builder, claim.getTenancy(), wales);
@@ -88,6 +95,7 @@ public class CitizenClaimCaseMapper {
         mapNotice(builder, claim.getNotice(), wales);
         mapGrounds(builder, claim, wales);
         mapStatementOfTruth(builder, claim.getSubmission());
+        mapDocuments(builder, claim, wales);
         return builder.build();
     }
 
@@ -108,12 +116,59 @@ public class CitizenClaimCaseMapper {
         return noticeType.getLabel();
     }
 
+    private static void mapDocuments(PCSCase.PCSCaseBuilder builder, CitizenPossessionClaim claim, boolean wales) {
+        CitizenClaimTenancy tenancy = claim.getTenancy();
+        CitizenClaimOtherInformation otherInformation = claim.getOtherInformation();
+
+        // The written terms and the HMO licence have no document type of their own yet, so go in as other documents
+        List<ListValue<Document>> otherDocuments = new ArrayList<>();
+        if (tenancy != null && wales) {
+            builder.requiredDocumentsWales(WalesDocuments.builder()
+                                               .energyPerformance(tenancy.getEnergyPerformanceDocuments())
+                                               .gasSafetyReport(tenancy.getGasSafetyReportDocuments())
+                                               .electricalInstallation(tenancy.getElectricalInstallationDocuments())
+                                               .build());
+            addAll(otherDocuments, tenancy.getWrittenTermsDocuments());
+            addAll(otherDocuments, tenancy.getHmoLicenceDocuments());
+        }
+        if (otherInformation != null) {
+            addAll(otherDocuments, otherInformation.getOtherDocuments());
+        }
+        if (!otherDocuments.isEmpty()) {
+            builder.additionalDocuments(otherDocuments.stream()
+                                            .filter(item -> item != null && item.getValue() != null)
+                                            .map(item -> toAdditionalDocument(item.getValue()))
+                                            .toList());
+        }
+    }
+
+    private static void addAll(List<ListValue<Document>> into, List<ListValue<Document>> documents) {
+        if (documents != null) {
+            into.addAll(documents);
+        }
+    }
+
+    private static ListValue<AdditionalDocument> toAdditionalDocument(Document document) {
+        DynamicListElement otherType = DynamicListElement.builder()
+            .code(UUID.randomUUID())
+            .label(AdditionalDocumentType.OTHER.getLabel())
+            .build();
+        return ListValue.<AdditionalDocument>builder()
+            .id(UUID.randomUUID().toString())
+            .value(AdditionalDocument.builder()
+                       .documentType(DynamicList.builder().value(otherType).listItems(List.of(otherType)).build())
+                       .document(document)
+                       .build())
+            .build();
+    }
+
     private static void mapTenancy(PCSCase.PCSCaseBuilder builder, CitizenClaimTenancy tenancy, boolean wales) {
         if (wales) {
             builder.occupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
                 .occupationLicenceTypeWales(tenancy.getOccupationContractType())
                 .otherLicenceTypeDetails(tenancy.getOtherOccupationContractDetails())
                 .licenceStartDate(tenancy.getTenancyStartDate())
+                .licenceDocuments(tenancy.getTenancyAgreementDocuments())
                 .build());
             return;
         }
@@ -124,6 +179,7 @@ public class CitizenClaimCaseMapper {
             .tenancyLicenceDate(tenancy.getTenancyStartDate())
             .hasCopyOfTenancyLicence(tenancy.getTenancyAgreementAvailable())
             .reasonsForNoTenancyLicenceDocuments(tenancy.getNoTenancyAgreementReason())
+            .tenancyLicenceDocuments(tenancy.getTenancyAgreementDocuments())
             .build());
     }
 
@@ -165,7 +221,6 @@ public class CitizenClaimCaseMapper {
 
     private static void mapRentArrears(PCSCase.PCSCaseBuilder builder, CitizenClaimRentArrears rentArrears) {
         if (rentArrears == null) {
-            builder.rentArrears(new RentArrearsSection());
             return;
         }
         boolean recoveryAttempted = StringUtils.isNotBlank(rentArrears.getRecoverySteps());
@@ -174,6 +229,7 @@ public class CitizenClaimCaseMapper {
                 .total(rentArrears.getCurrentArrears())
                 .recoveryAttempted(VerticalYesNo.from(recoveryAttempted))
                 .recoveryAttemptDetails(rentArrears.getRecoverySteps())
+                .statementDocuments(rentArrears.getRentStatementDocuments())
                 .build())
             .arrearsJudgmentWanted(rentArrears.getMoneyJudgmentWanted());
     }
@@ -207,6 +263,7 @@ public class CitizenClaimCaseMapper {
         NoticeServedDetails details = NoticeServedDetails.builder()
             .privateLandlordAbleToUploadDocument(notice.getNoticeAvailable())
             .unableToUploadReason(notice.getNoticeUnavailableReason())
+            .documents(notice.getNoticeDocuments())
             .serviceMethods(methods.stream()
                                 .filter(Objects::nonNull)
                                 .map(CitizenClaimNoticeMethod::getNoticeServiceMethod)
@@ -239,16 +296,25 @@ public class CitizenClaimCaseMapper {
         });
     }
 
+    /**
+     * Whether the legal-rep claim ground services build the grounds of the claim: those of an assured, regulated or
+     * "Other" tenancy or contract. The grounds of an excluded tenancy and of a Wales secure or standard contract
+     * are not mapped.
+     */
+    public static boolean mapsGrounds(CitizenPossessionClaim claim, boolean wales) {
+        return claim.isOtherTenancy() || (!wales && !claim.isExcludedTenancy());
+    }
+
     private static void mapGrounds(PCSCase.PCSCaseBuilder builder, CitizenPossessionClaim claim, boolean wales) {
         CitizenClaimGrounds grounds = claim.getGrounds();
-        if (grounds == null) {
+        if (grounds == null || !mapsGrounds(claim, wales)) {
             return;
         }
         if (claim.isOtherTenancy()) {
             mapOtherTenancyGrounds(builder, grounds, wales);
-        } else if (!wales && claim.isRegulatedTenancy()) {
+        } else if (claim.isRegulatedTenancy()) {
             mapRegulatedGrounds(builder, grounds);
-        } else if (!wales && !claim.isExcludedTenancy()) {
+        } else {
             mapAssuredGrounds(builder, grounds);
         }
     }
@@ -296,12 +362,7 @@ public class CitizenClaimCaseMapper {
         }
 
         PrivateLandlordRegulatedGroundReasons reasons = new PrivateLandlordRegulatedGroundReasons();
-        BeanWrapper reasonFields = PropertyAccessorFactory.forBeanPropertyAccess(reasons);
-        grounds.regulatedReasonsByGround().forEach((ground, reason) -> {
-            if (PrivateLandlordRegulatedGroundReasonsFields.REASON_FIELDS.containsKey(ground)) {
-                reasonFields.setPropertyValue(reasonProperty(ground.name(), "REGULATED_GROUND_"), reason);
-            }
-        });
+        grounds.regulatedReasonsByGround().forEach(reasons::setReasonFor);
 
         builder.privateLandlordClaim(PrivateLandlordClaim.builder()
             .groundsForPossession(PrivateLandlordGroundsForPossession.builder()
@@ -360,12 +421,7 @@ public class CitizenClaimCaseMapper {
         }
 
         PrivateLandlordAssuredGroundReasons reasons = new PrivateLandlordAssuredGroundReasons();
-        BeanWrapper reasonFields = PropertyAccessorFactory.forBeanPropertyAccess(reasons);
-        grounds.reasonsByGround().forEach((ground, reason) -> {
-            if (PrivateLandlordAssuredGroundReasonsFields.REASON_FIELDS.containsKey(ground)) {
-                reasonFields.setPropertyValue(assuredReasonProperty(ground), reason);
-            }
-        });
+        grounds.reasonsByGround().forEach(reasons::setReasonFor);
 
         builder.privateLandlordClaim(PrivateLandlordClaim.builder()
             .groundsForPossession(possessionGrounds.build())
@@ -391,18 +447,6 @@ public class CitizenClaimCaseMapper {
         };
     }
 
-    private static String assuredReasonProperty(PrivateLandlordAssuredGround ground) {
-        return ground == PrivateLandlordAssuredGround.OTHER
-            ? "otherGrounds" : reasonProperty(ground.name(), "GROUND_");
-    }
-
-    /**
-     * The reason field of a ground, named like the ground without its underscore: GROUND_2ZA is ground2ZA.
-     */
-    private static String reasonProperty(String groundName, String prefix) {
-        return "ground" + groundName.substring(prefix.length());
-    }
-
     private static <E extends Enum<E>, G> Set<E> optionsOf(Class<E> options, Set<G> chosen,
                                                            Function<E, G> groundOf) {
         return Arrays.stream(options.getEnumConstants())
@@ -410,9 +454,8 @@ public class CitizenClaimCaseMapper {
             .collect(Collectors.toCollection(() -> EnumSet.noneOf(options)));
     }
 
-    private static String blankToNull(String text) {
+    public static String blankToNull(String text) {
         return StringUtils.isBlank(text) ? null : text;
     }
-
 
 }

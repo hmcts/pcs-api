@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -19,13 +20,21 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPa
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFixtures;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredAdditionalDiscretionaryGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredAdditionalMandatoryGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
-import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGroundReasonsFields;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGroundReasonsFields;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.ClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.PrivateLandlordClaimGroundService;
+import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesSecureClaimGroundService;
+import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesStandardClaimGroundService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.math.BigDecimal;
@@ -40,6 +49,8 @@ class CitizenClaimCaseMapperTest {
 
     private final CitizenClaimCaseMapper underTest = new CitizenClaimCaseMapper();
     private final PrivateLandlordClaimGroundService groundService = new PrivateLandlordClaimGroundService();
+    private final ClaimGroundService claimGroundService = new ClaimGroundService(
+        new WalesSecureClaimGroundService(), new WalesStandardClaimGroundService(), groundService);
 
     @ParameterizedTest
     @EnumSource(PrivateLandlordAssuredGround.class)
@@ -62,9 +73,7 @@ class CitizenClaimCaseMapperTest {
             assertThat(entity.getCode()).isEqualTo(ground.name());
             assertThat(entity.getCategory()).isEqualTo(ground.getCategory());
             assertThat(entity.getIsRentArrears()).isEqualTo(ground.isRentArrears());
-            boolean hasReasonField = PrivateLandlordAssuredGroundReasonsFields.REASON_FIELDS.containsKey(ground);
-            assertThat(entity.getReason()).isEqualTo(hasReasonField && !ground.isRentArrears()
-                                                         ? "Reason for " + ground : null);
+            assertThat(entity.getReason()).isEqualTo(ground.isRentArrears() ? null : "Reason for " + ground);
             assertThat(entity.getDescription())
                 .isEqualTo(ground == PrivateLandlordAssuredGround.OTHER ? "Other details" : null);
         });
@@ -107,6 +116,13 @@ class CitizenClaimCaseMapperTest {
 
         assertThat(claimCase.getClaimDueToRentArrears()).isEqualTo(YesOrNo.YES);
         assertThat(claimCase.getHasOtherAdditionalGrounds()).isEqualTo(YesOrNo.YES);
+        PrivateLandlordGroundsForPossession possessionGrounds =
+            claimCase.getPrivateLandlordClaim().getGroundsForPossession();
+        assertThat(possessionGrounds.getAdditionalMandatoryGrounds())
+            .containsExactly(PrivateLandlordAssuredAdditionalMandatoryGround.GROUND_1);
+        assertThat(possessionGrounds.getAdditionalDiscretionaryGrounds())
+            .containsExactly(PrivateLandlordAssuredAdditionalDiscretionaryGround.GROUND_14);
+        assertThat(possessionGrounds.getAdditionalOtherGround()).containsExactly(AssuredAdditionalOtherGround.OTHER);
         assertThat(groundService.assuredGrounds(claimCase))
             .extracting(ClaimGroundEntity::getCode, ClaimGroundEntity::getDescription)
             .containsExactlyInAnyOrder(
@@ -190,6 +206,77 @@ class CitizenClaimCaseMapperTest {
             .isEqualTo(claim.getSubmission().getStatementOfTruthFullName());
         assertThat(claimCase.getStatementOfTruth().getPositionParty()).isNull();
         assertThat(claimCase.getLegislativeCountry()).isEqualTo(LegislativeCountry.ENGLAND);
+    }
+
+    @Test
+    void shouldSetTheClaimantTypeThatMakesTheLegalRepServicesTakeTheirPrivateLandlordPaths() {
+        PCSCase claimCase = underTest.toClaimCase(CitizenPossessionClaimFixtures.completeClaim(), false);
+
+        assertThat(claimCase.getClaimantTypePrivateLandlord()).isEqualTo(YesOrNo.YES);
+        assertThat(claimCase.isLegalRepPrivateLandlordClaim()).isTrue();
+    }
+
+    @Test
+    void shouldMapTheGroundsOfAnOtherTenancyWithTheirReasonsForEngland() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeOtherTenancyClaim();
+
+        List<ClaimGroundEntity> entities =
+            claimGroundService.createClaimGroundEntities(underTest.toClaimCase(claim, false));
+
+        assertThat(entities).extracting(ClaimGroundEntity::getCode, ClaimGroundEntity::getReason,
+                                        ClaimGroundEntity::getIsRentArrears)
+            .containsExactlyInAnyOrderElementsOf(otherTenancyRows(claim));
+    }
+
+    @Test
+    void shouldMapTheGroundsOfAnOtherContractWithTheirReasonsForWales() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesOtherContractClaim();
+
+        List<ClaimGroundEntity> entities =
+            claimGroundService.createClaimGroundEntities(underTest.toClaimCase(claim, true));
+
+        assertThat(entities).extracting(ClaimGroundEntity::getCode, ClaimGroundEntity::getReason,
+                                        ClaimGroundEntity::getIsRentArrears)
+            .containsExactlyInAnyOrderElementsOf(otherTenancyRows(claim));
+    }
+
+    private static List<Tuple> otherTenancyRows(CitizenPossessionClaim claim) {
+        return claim.getGrounds().chosenOtherTenancyGrounds().stream()
+            .map(ground -> tuple(ground.name(), claim.getGrounds().otherTenancyReasonsByGround().get(ground),
+                                 ground == IntroductoryDemotedOrOtherGrounds.RENT_ARREARS))
+            .toList();
+    }
+
+    @Test
+    void shouldMapTheWalesTenancy() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesOtherContractClaim();
+
+        PCSCase claimCase = underTest.toClaimCase(claim, true);
+
+        assertThat(claimCase.getLegislativeCountry()).isEqualTo(LegislativeCountry.WALES);
+        assertThat(claimCase.getOccupationLicenceDetailsWales().getOccupationLicenceTypeWales())
+            .isEqualTo(OccupationLicenceTypeWales.OTHER);
+        assertThat(claimCase.getOccupationLicenceDetailsWales().getOtherLicenceTypeDetails())
+            .isEqualTo("Licence to occupy");
+        assertThat(claimCase.getOccupationLicenceDetailsWales().getLicenceStartDate())
+            .isEqualTo(claim.getTenancy().getTenancyStartDate());
+        assertThat(claimCase.getTenancyLicenceDetails()).isNull();
+    }
+
+    @Test
+    void shouldMapAnEnglandNoticeThatWasNotServedToItsReason() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.setNotice(CitizenClaimNotice.builder()
+            .noticeServed(VerticalYesNo.NO)
+            .noNoticeReason("Not required")
+            .build());
+
+        PCSCase claimCase = underTest.toClaimCase(claim, false);
+
+        assertThat(claimCase.getNoticeServed()).isEqualTo(YesOrNo.NO);
+        assertThat(claimCase.getNoticeNotServedReason()).isEqualTo("Not required");
+        assertThat(claimCase.getNoticeServedDetails()).isNull();
+        assertThat(claimCase.getWalesNoticeDetails()).isNull();
     }
 
 }

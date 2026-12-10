@@ -7,20 +7,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
-import uk.gov.hmcts.ccd.sdk.type.Document;
-import uk.gov.hmcts.ccd.sdk.type.DynamicList;
-import uk.gov.hmcts.ccd.sdk.type.DynamicListElement;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.payments.response.PaymentServiceResponse;
-import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocument;
-import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
-import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherNoGrounds;
@@ -38,8 +30,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
-import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
-import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WalesDocuments;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
@@ -85,10 +75,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenClaimCaseMapper.blankToNull;
 import static uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType.CLAIM;
 
 /**
@@ -187,12 +177,12 @@ public class CitizenPossessionClaimSubmitService {
         ClaimEntity newClaim = buildClaimEntity(applicable, wales);
         newClaim.addClaimGrounds(buildClaimGrounds(claimCase, applicable, wales));
         newClaim.setRentArrears(buildRentArrears(claimCase, applicable.getRentArrears()));
-        newClaim.setNoticeOfPossession(buildNotice(claimCase, applicable.getNotice()));
+        newClaim.setNoticeOfPossession(buildNotice(claimCase, applicable.getNotice(), wales));
         newClaim.setStatementOfTruth(buildStatementOfTruth(claimCase));
         pcsCaseEntity.addClaim(newClaim);
         ClaimEntity claimEntity = claimRepository.save(newClaim);
 
-        List<DocumentEntity> documents = documentService.createAllDocuments(toDocumentCase(applicable, wales));
+        List<DocumentEntity> documents = documentService.createAllDocuments(claimCase);
         documents.forEach(document -> document.setClaim(claimEntity));
         pcsCaseEntity.addDocuments(documents);
         claimEntity.addClaimDocuments(documents);
@@ -300,15 +290,12 @@ public class CitizenPossessionClaimSubmitService {
      */
     private List<ClaimGroundEntity> buildClaimGrounds(PCSCase claimCase, CitizenPossessionClaim claim,
                                                      boolean wales) {
-        if (!claim.isOtherTenancy()) {
-            if (wales) {
-                return buildWalesClaimGrounds(claim.getGrounds(), claim.isSecureContract());
-            }
-            if (claim.isExcludedTenancy()) {
-                return buildExcludedClaimGrounds(claim.getGrounds());
-            }
+        if (CitizenClaimCaseMapper.mapsGrounds(claim, wales)) {
+            return claimGroundService.createClaimGroundEntities(claimCase);
         }
-        return claimGroundService.createClaimGroundEntities(claimCase);
+        return wales
+            ? buildWalesClaimGrounds(claim.getGrounds(), claim.isSecureContract())
+            : buildExcludedClaimGrounds(claim.getGrounds());
     }
 
     /**
@@ -416,77 +403,6 @@ public class CitizenPossessionClaimSubmitService {
             .filter(chosen::contains)
             .findFirst()
             .orElse(null);
-    }
-
-    private static PCSCase toDocumentCase(CitizenPossessionClaim claim, boolean wales) {
-        CitizenClaimTenancy tenancy = claim.getTenancy();
-        CitizenClaimNotice notice = claim.getNotice();
-        final CitizenClaimRentArrears rentArrears = claim.getRentArrears();
-        final CitizenClaimOtherInformation otherInformation = claim.getOtherInformation();
-
-        PCSCase.PCSCaseBuilder builder = PCSCase.builder();
-        if (tenancy != null && hasItems(tenancy.getTenancyAgreementDocuments()) && wales) {
-            builder.occupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
-                                                      .licenceDocuments(tenancy.getTenancyAgreementDocuments())
-                                                      .build());
-        } else if (tenancy != null && hasItems(tenancy.getTenancyAgreementDocuments())) {
-            builder.tenancyLicenceDetails(TenancyLicenceDetails.builder()
-                                              .tenancyLicenceDocuments(tenancy.getTenancyAgreementDocuments())
-                                              .build());
-        }
-        if (tenancy != null && wales) {
-            builder.requiredDocumentsWales(WalesDocuments.builder()
-                                               .energyPerformance(tenancy.getEnergyPerformanceDocuments())
-                                               .gasSafetyReport(tenancy.getGasSafetyReportDocuments())
-                                               .electricalInstallation(tenancy.getElectricalInstallationDocuments())
-                                               .build());
-        }
-        if (notice != null && hasItems(notice.getNoticeDocuments())) {
-            builder.noticeServedDetails(NoticeServedDetails.builder()
-                                            .documents(notice.getNoticeDocuments())
-                                            .build());
-        }
-        if (rentArrears != null && hasItems(rentArrears.getRentStatementDocuments())) {
-            builder.rentArrears(RentArrearsSection.builder()
-                                    .statementDocuments(rentArrears.getRentStatementDocuments())
-                                    .build());
-        }
-        // The written terms and the HMO licence have no document type of their own yet, so go in as other documents
-        List<ListValue<Document>> otherDocuments = new ArrayList<>();
-        if (tenancy != null && wales) {
-            addAll(otherDocuments, tenancy.getWrittenTermsDocuments());
-            addAll(otherDocuments, tenancy.getHmoLicenceDocuments());
-        }
-        if (otherInformation != null) {
-            addAll(otherDocuments, otherInformation.getOtherDocuments());
-        }
-        if (!otherDocuments.isEmpty()) {
-            builder.additionalDocuments(otherDocuments.stream()
-                                            .filter(item -> item != null && item.getValue() != null)
-                                            .map(item -> toAdditionalDocument(item.getValue()))
-                                            .toList());
-        }
-        return builder.build();
-    }
-
-    private static void addAll(List<ListValue<Document>> into, List<ListValue<Document>> documents) {
-        if (documents != null) {
-            into.addAll(documents);
-        }
-    }
-
-    private static ListValue<AdditionalDocument> toAdditionalDocument(Document document) {
-        DynamicListElement otherType = DynamicListElement.builder()
-            .code(UUID.randomUUID())
-            .label(AdditionalDocumentType.OTHER.getLabel())
-            .build();
-        return ListValue.<AdditionalDocument>builder()
-            .id(UUID.randomUUID().toString())
-            .value(AdditionalDocument.builder()
-                       .documentType(DynamicList.builder().value(otherType).listItems(List.of(otherType)).build())
-                       .document(document)
-                       .build())
-            .build();
     }
 
     private PartyEntity populateClaimant(PcsCaseEntity pcsCaseEntity, CitizenPossessionClaim claim) {
@@ -601,12 +517,12 @@ public class CitizenPossessionClaimSubmitService {
         return entity;
     }
 
-    private NoticeOfPossessionEntity buildNotice(PCSCase claimCase, CitizenClaimNotice notice) {
+    private NoticeOfPossessionEntity buildNotice(PCSCase claimCase, CitizenClaimNotice notice, boolean wales) {
         if (notice == null || notice.getNoticeServed() == null) {
             return null;
         }
         NoticeOfPossessionEntity entity = noticeOfPossessionService.createNoticeOfPossessionEntity(claimCase);
-        if (notice.getNoticeServed() == VerticalYesNo.YES) {
+        if (!wales && notice.getNoticeServed() == VerticalYesNo.YES) {
             entity.setNoticeType(CitizenClaimCaseMapper.noticeTypeDescription(notice));
         }
         return entity;
@@ -665,10 +581,6 @@ public class CitizenPossessionClaimSubmitService {
 
     private static VerticalYesNo providedIfText(String text) {
         return VerticalYesNo.from(StringUtils.isNotBlank(text));
-    }
-
-    private static String blankToNull(String text) {
-        return StringUtils.isBlank(text) ? null : text;
     }
 
 }

@@ -9,6 +9,8 @@ import lombok.NoArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.api.TypedPropertyGetter;
 
+import java.util.function.BiConsumer;
+
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.TextArea;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.constants.ReasonForPossessionHintText.REASON_FOR_POSSESSION_HINT_TEXT;
 
@@ -174,6 +176,14 @@ public class PrivateLandlordRegulatedGroundReasons {
         typeOverride = TextArea
     )
     private String ground10A;
+
+    public void setReasonFor(PrivateLandlordRegulatedGround ground, String reason) {
+        BiConsumer<PrivateLandlordRegulatedGroundReasons, String> setter =
+            PrivateLandlordRegulatedGroundReasonsFields.REASON_SETTERS.get(ground);
+        if (setter != null) {
+            setter.accept(this, reason);
+        }
+    }
 
     public String reasonFor(PrivateLandlordRegulatedGround ground) {
         ReasonField getter = PrivateLandlordRegulatedGroundReasonsFields.REASON_FIELDS.get(ground);
