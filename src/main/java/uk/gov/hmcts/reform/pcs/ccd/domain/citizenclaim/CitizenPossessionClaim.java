@@ -41,6 +41,8 @@ public class CitizenPossessionClaim implements HasDraftVersion {
 
     private CitizenClaimGrounds grounds;
 
+    private CitizenClaimRentArrears rentArrears;
+
     // Draft only: the sections whose check your answers page the claimant has continued from
     private Set<CitizenClaimSection> confirmedSections;
 

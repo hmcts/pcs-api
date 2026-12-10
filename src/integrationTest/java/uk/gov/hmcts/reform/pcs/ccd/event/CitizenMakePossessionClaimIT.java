@@ -18,8 +18,10 @@ import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
@@ -30,9 +32,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherTenancyGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRegulatedGroundReason;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWeekday;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
@@ -48,6 +53,7 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -421,6 +427,50 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
         assertThat(reread.getRegulatedGroundReasons().getFirst().getValue().getGround())
             .isEqualTo(PrivateLandlordRegulatedGround.REGULATED_GROUND_11);
         assertThat(reread.getRegulatedGroundReasons().getFirst().getValue().getReason()).isEqualTo("Owner returning");
+    }
+
+    @Test
+    @DisplayName("saves the rent arrears, the rent statement and its uploaded documents, and reads them back")
+    void savesTheRentArrears() {
+        CitizenPossessionClaim withRentArrears = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        withRentArrears.setRentArrears(CitizenClaimRentArrears.builder()
+            .rentAmount(new BigDecimal("1000.00"))
+            .rentFrequency(RentPaymentFrequency.WEEKLY)
+            .rentDueWeekday(CitizenClaimWeekday.MONDAY)
+            .currentArrears(new BigDecimal("2500.50"))
+            .currentArrearsDate(LocalDate.of(2026, 12, 9))
+            .proofType(CitizenClaimRentProofType.TABLE)
+            .rentHistoryTable(List.of(ListValue.<CitizenClaimRentPeriodEntry>builder().id("row-1").value(
+                CitizenClaimRentPeriodEntry.builder()
+                    .periodStart(LocalDate.of(2026, 11, 2)).dateDue(LocalDate.of(2026, 11, 2))
+                    .amountDue(new BigDecimal("1000.00"))
+                    .datePaid(LocalDate.of(2026, 11, 4)).amountPaid(new BigDecimal("400.00"))
+                    .build()).build()))
+            .rentStatementDocuments(List.of(ListValue.<Document>builder().id("doc-1").value(
+                Document.builder().url("http://dm-store/documents/1")
+                    .binaryUrl("http://dm-store/documents/1/binary").filename("statement.pdf").build()).build()))
+            .moneyJudgmentWanted(VerticalYesNo.NO)
+            .recoverySteps("Sent two letters")
+            .build());
+        withRentArrears.setConfirmedSections(Set.of(CitizenClaimSection.ARREARS));
+
+        assertThat(saveDraft(withRentArrears).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim reread = startedClaim();
+        CitizenClaimRentArrears rentArrears = reread.getRentArrears();
+        assertThat(rentArrears.getRentAmount()).isEqualByComparingTo("1000.00");
+        assertThat(rentArrears.getRentFrequency()).isEqualTo(RentPaymentFrequency.WEEKLY);
+        assertThat(rentArrears.getRentDueWeekday()).isEqualTo(CitizenClaimWeekday.MONDAY);
+        assertThat(rentArrears.getCurrentArrears()).isEqualByComparingTo("2500.50");
+        assertThat(rentArrears.getProofType()).isEqualTo(CitizenClaimRentProofType.TABLE);
+        assertThat(rentArrears.getRentHistoryTable()).hasSize(1);
+        assertThat(rentArrears.getRentHistoryTable().getFirst().getValue().getAmountPaid())
+            .isEqualByComparingTo("400.00");
+        assertThat(rentArrears.getRentStatementDocuments().getFirst().getValue().getFilename())
+            .isEqualTo("statement.pdf");
+        assertThat(rentArrears.getMoneyJudgmentWanted()).isEqualTo(VerticalYesNo.NO);
+        assertThat(rentArrears.getRecoverySteps()).isEqualTo("Sent two letters");
+        assertThat(reread.getConfirmedSections()).containsExactly(CitizenClaimSection.ARREARS);
     }
 
     @Test
