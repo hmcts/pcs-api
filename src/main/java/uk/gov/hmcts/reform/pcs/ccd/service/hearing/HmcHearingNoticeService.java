@@ -9,6 +9,10 @@ import uk.gov.hmcts.ccd.sdk.SystemEventResult;
 import uk.gov.hmcts.reform.pcs.ccd.model.HmcHearingNoticeTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
+import uk.gov.hmcts.reform.pcs.hearings.notice.NewHearingNoticeEmailScheduler;
+import uk.gov.hmcts.reform.pcs.hearings.notice.NewHearingNoticeEmailTaskData;
+import uk.gov.hmcts.reform.pcs.hearings.notice.NewHearingNoticeEmailTaskData.NoticeEmail;
+import uk.gov.hmcts.reform.pcs.hearings.notice.NewHearingNoticePersonalisation;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingPersistenceService;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingService;
 
@@ -25,6 +29,10 @@ import java.util.UUID;
  * "Hearing Notice 1 - Defendant 1", then adds them to the case file. The notices are generated outside any
  * transaction so no database connection is held while Docmosis runs. They are attached under an idempotency key
  * for the hearing's request version, so a rerun of a task that already attached its notices adds no more.
+ *
+ * <p>Once the notices are built, each recipient's notice is also scheduled to be emailed (HDPI-10316), with the
+ * same content. The emails are sent by a task of their own, so a failure generating or attaching the documents
+ * never holds them back or sends them twice.
  *
  * <p>When the hearing saved from HMC is missing mandatory data (AC07), it is retrieved from HMC again and saved
  * before the notices are built once more; if the data is still missing the task fails and retries with a backoff.
@@ -43,12 +51,14 @@ public class HmcHearingNoticeService {
     private final SystemEventExecutor systemEventExecutor;
     private final HmcHearingService hmcHearingService;
     private final HmcHearingPersistenceService hmcHearingPersistenceService;
+    private final NewHearingNoticeEmailScheduler newHearingNoticeEmailScheduler;
 
     public void generateAndAttach(HmcHearingNoticeTaskData task) {
         List<HmcHearingNoticeRenderContext> contexts = buildNoticeContexts(task);
         if (contexts.isEmpty()) {
             return;
         }
+        scheduleEmails(task, contexts);
 
         Map<UUID, String> documentUrlsByPartyId = new LinkedHashMap<>();
         try {
@@ -88,6 +98,19 @@ public class HmcHearingNoticeService {
         hmcHearingPersistenceService.refresh(task.getCaseReference(), task.getHmcHearingId(), hearing,
                                              UUID.randomUUID());
         return persistenceService.buildNoticeContexts(task);
+    }
+
+    private void scheduleEmails(HmcHearingNoticeTaskData task, List<HmcHearingNoticeRenderContext> contexts) {
+        newHearingNoticeEmailScheduler.schedule(NewHearingNoticeEmailTaskData.builder()
+            .caseReference(task.getCaseReference())
+            .hmcHearingId(task.getHmcHearingId())
+            .requestVersion(task.getRequestVersion())
+            .notices(contexts.stream()
+                .map(context -> new NoticeEmail(context.partyId(),
+                    HearingNoticeDocumentGenerator.HMC_WELSH_TEMPLATE_ID.equals(context.templateId()),
+                    NewHearingNoticePersonalisation.fieldsOf(context.payload())))
+                .toList())
+            .build());
     }
 
     static UUID idempotencyKey(HmcHearingNoticeTaskData task) {
