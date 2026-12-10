@@ -355,11 +355,11 @@ class CaseFlagServiceTest {
     @Test
     void shouldKeepAnExternalReasonableAdjustmentTheDraftDoesNotInclude() {
         // Given an external "Other" adjustment the draft does not send back, and a non-adjustment flag
-        List<CasePartyFlagEntity> existingFlags = new ArrayList<>();
         CasePartyFlagEntity previousOtherFlag = createPartyFlagEntity(OTHER_FLAG_CODE, "previous other comment");
         previousOtherFlag.setVisibility(FlagVisibility.EXTERNAL.getValue());
         previousOtherFlag.setPaths(storedPaths(PARTY_PATH, REASONABLE_ADJUSTMENT_PATH, ALTERNATIVE_FORMAT_CATEGORY));
         previousOtherFlag.setOtherDescription(ALTERNATIVE_FORMAT_CATEGORY);
+        List<CasePartyFlagEntity> existingFlags = new ArrayList<>();
         existingFlags.add(previousOtherFlag);
         existingFlags.add(createPartyFlagEntity("PF0015", "Language Interpreter"));
 
@@ -401,11 +401,11 @@ class CaseFlagServiceTest {
     @Test
     void shouldRetainEveryOtherFlagSuppliedInAResubmission() {
         // Given a previously supplied "Other" adjustment under one category
-        List<CasePartyFlagEntity> existingFlags = new ArrayList<>();
         CasePartyFlagEntity previousOtherFlag = createPartyFlagEntity(OTHER_FLAG_CODE, "comment X");
         previousOtherFlag.setVisibility(FlagVisibility.EXTERNAL.getValue());
         previousOtherFlag.setPaths(storedPaths(PARTY_PATH, REASONABLE_ADJUSTMENT_PATH, ALTERNATIVE_FORMAT_CATEGORY));
         previousOtherFlag.setOtherDescription(ALTERNATIVE_FORMAT_CATEGORY);
+        List<CasePartyFlagEntity> existingFlags = new ArrayList<>();
         existingFlags.add(previousOtherFlag);
 
         PartyEntity partyEntity = PartyEntity.builder()
