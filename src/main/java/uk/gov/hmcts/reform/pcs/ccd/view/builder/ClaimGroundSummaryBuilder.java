@@ -258,7 +258,7 @@ public class ClaimGroundSummaryBuilder {
     private void addTenancyLicenceGrounds(List<ListValue<ClaimGroundSummary>> summaries,
                                           PCSCase draftCaseData) {
         CombinedLicenceType tenancyType = getTenancyType(draftCaseData);
-        if (draftCaseData.isLegalRepPrivateLandlordClaim()
+        if (draftCaseData.isPrivateLandlordClaim()
             && (tenancyType == CombinedLicenceType.ASSURED_TENANCY
             || tenancyType == CombinedLicenceType.REGULATED_TENANCY)) {
             addPrivateLandlordGrounds(summaries, draftCaseData, tenancyType);

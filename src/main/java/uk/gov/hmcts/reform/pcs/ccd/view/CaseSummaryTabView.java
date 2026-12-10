@@ -171,7 +171,7 @@ public class CaseSummaryTabView {
     private NoticeTabDetails buildNoticeTabDetails(PCSCase pcsCase) {
         NoticeServedDetails noticeServedDetails = pcsCase.getNoticeServedDetails();
         String noticeServedDate = getNoticeServedDate(noticeServedDetails, pcsCase);
-        String noticeMethods = pcsCase.isLegalRepPrivateLandlordClaim() ? getNoticeMethods(noticeServedDetails) : null;
+        String noticeMethods = pcsCase.isPrivateLandlordClaim() ? getNoticeMethods(noticeServedDetails) : null;
 
         if (noticeServedDate == null && noticeMethods == null) {
             return null;
@@ -198,7 +198,7 @@ public class CaseSummaryTabView {
             return null;
         }
 
-        if (pcsCase.isLegalRepPrivateLandlordClaim()) {
+        if (pcsCase.isPrivateLandlordClaim()) {
             return PrivateLandlordNoticeMethods.earliestMethod(noticeServedDetails)
                 .map(method -> formatSummaryDate(PrivateLandlordNoticeMethods.dateFor(noticeServedDetails, method)))
                 .orElse(null);

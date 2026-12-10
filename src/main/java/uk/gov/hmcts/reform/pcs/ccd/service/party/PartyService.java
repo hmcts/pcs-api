@@ -317,7 +317,7 @@ public class PartyService {
      */
     private List<PartyEntity> createAdditionalClaimants(PCSCase pcsCase, PartyEntity claimant) {
         PrivateLandlordClaim privateLandlordClaim = pcsCase.getPrivateLandlordClaim();
-        if (!pcsCase.isLegalRepPrivateLandlordClaim()
+        if (!pcsCase.isPrivateLandlordClaim()
             || !ClaimMadeFor.isForClient(pcsCase.getClaimMadeFor())
             || privateLandlordClaim == null
             || privateLandlordClaim.getHasAdditionalClaimants() != VerticalYesNo.YES

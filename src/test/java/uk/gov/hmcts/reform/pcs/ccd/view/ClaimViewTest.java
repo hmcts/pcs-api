@@ -315,7 +315,7 @@ class ClaimViewTest {
         underTest.setCaseFields(pcsCase, pcsCaseEntity);
 
         assertThat(pcsCase.getClaimantTypePrivateLandlord()).isEqualTo(YesOrNo.YES);
-        assertThat(pcsCase.isLegalRepPrivateLandlordClaim()).isTrue();
+        assertThat(pcsCase.isPrivateLandlordClaim()).isTrue();
     }
 
     @Test
@@ -327,7 +327,7 @@ class ClaimViewTest {
         underTest.setCaseFields(pcsCase, pcsCaseEntity);
 
         assertThat(pcsCase.getClaimantTypePrivateLandlord()).isNull();
-        assertThat(pcsCase.isLegalRepPrivateLandlordClaim()).isFalse();
+        assertThat(pcsCase.isPrivateLandlordClaim()).isFalse();
     }
 
     @Test

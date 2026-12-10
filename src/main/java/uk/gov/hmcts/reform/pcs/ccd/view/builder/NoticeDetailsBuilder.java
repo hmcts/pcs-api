@@ -44,7 +44,7 @@ public class NoticeDetailsBuilder {
 
     public NoticeTabDetails buildNoticeTabDetails(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         NoticeTabDetails noticeTabDetails;
-        if (pcsCase.isLegalRepPrivateLandlordClaim()) {
+        if (pcsCase.isPrivateLandlordClaim()) {
             noticeTabDetails = buildPrivateLandlordNoticeTabDetails(pcsCase, pcsCaseEntity);
         } else if (pcsCase.getLegislativeCountry() == LegislativeCountry.WALES) {
             noticeTabDetails = buildNoticeTabDetailsWales(pcsCase, pcsCaseEntity);

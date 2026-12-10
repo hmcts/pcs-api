@@ -20,7 +20,7 @@ public class StandardOrOtherWalesRentSectionRoutingPolicy implements WalesRentSe
 
     @Override
     public YesOrNo shouldShowRentSection(PCSCase caseData) {
-        if (caseData.isLegalRepPrivateLandlordClaim()
+        if (caseData.isPrivateLandlordClaim()
             && caseData.privateLandlordClaim().getShowPrivateLandlordOtherContractGroundsWales() == YesOrNo.YES) {
             Set<IntroductoryDemotedOrOtherGrounds> otherContractGrounds =
                 caseData.privateLandlordClaim().getPrivateLandlordOtherContractGroundsWales();
