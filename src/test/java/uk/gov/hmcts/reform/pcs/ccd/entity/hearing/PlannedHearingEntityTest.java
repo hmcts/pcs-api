@@ -31,6 +31,17 @@ class PlannedHearingEntityTest {
         assertThat(plannedHearing.getSchedule()).isEmpty();
     }
 
+    @Test
+    void shouldKeepTheDaysWhenGivenItsOwnSchedule() {
+        PlannedHearingEntity plannedHearing = new PlannedHearingEntity();
+        PlannedHearingScheduleEntity day = day(LocalDateTime.of(2026, 12, 1, 10, 0));
+        plannedHearing.replaceSchedule(List.of(day));
+
+        plannedHearing.replaceSchedule(plannedHearing.getSchedule());
+
+        assertThat(plannedHearing.getSchedule()).containsExactly(day);
+    }
+
     private static PlannedHearingScheduleEntity day(LocalDateTime start) {
         return PlannedHearingScheduleEntity.builder()
             .plannedStartDatetime(start)
