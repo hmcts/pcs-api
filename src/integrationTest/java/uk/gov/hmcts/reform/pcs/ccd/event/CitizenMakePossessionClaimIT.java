@@ -23,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
@@ -421,6 +422,25 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
         assertThat(reread.getRegulatedGroundReasons().getFirst().getValue().getGround())
             .isEqualTo(PrivateLandlordRegulatedGround.REGULATED_GROUND_11);
         assertThat(reread.getRegulatedGroundReasons().getFirst().getValue().getReason()).isEqualTo("Owner returning");
+    }
+
+    @Test
+    @DisplayName("saves the circumstances, keeping an empty answer as answered")
+    void savesTheCircumstances() {
+        CitizenPossessionClaim withCircumstances = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        withCircumstances.setCircumstances(CitizenClaimCircumstances.builder()
+            .defendantCircumstances("The tenant has lost their job")
+            .claimantCircumstances("")
+            .build());
+        withCircumstances.setConfirmedSections(Set.of(CitizenClaimSection.SITUATION));
+
+        assertThat(saveDraft(withCircumstances).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim reread = startedClaim();
+        assertThat(reread.getCircumstances().getDefendantCircumstances()).isEqualTo("The tenant has lost their job");
+        assertThat(reread.getCircumstances().getClaimantCircumstances()).isEmpty();
+        assertThat(reread.getConfirmedSections()).containsExactly(CitizenClaimSection.SITUATION);
+        assertThat(storedDraftJson()).contains("\"claimantCircumstances\":\"\"");
     }
 
     @Test
