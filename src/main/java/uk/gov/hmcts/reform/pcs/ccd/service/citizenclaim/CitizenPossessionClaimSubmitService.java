@@ -20,7 +20,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
-import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
@@ -30,25 +29,16 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
-import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
-import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
-import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WalesDocuments;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
@@ -58,7 +48,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.citizenclaim.CitizenClaimSubmissionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
@@ -69,8 +58,12 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
-import uk.gov.hmcts.reform.pcs.ccd.service.DailyRentCalculator;
+import uk.gov.hmcts.reform.pcs.ccd.service.ClaimGroundService;
+import uk.gov.hmcts.reform.pcs.ccd.service.NoticeOfPossessionService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.RentArrearsService;
+import uk.gov.hmcts.reform.pcs.ccd.service.StatementOfTruthService;
+import uk.gov.hmcts.reform.pcs.ccd.service.TenancyLicenceService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
@@ -82,9 +75,7 @@ import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeService;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
-import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -115,6 +106,12 @@ public class CitizenPossessionClaimSubmitService {
     private final PartyService partyService;
     private final CaseFlagService caseFlagService;
     private final DocumentService documentService;
+    private final CitizenClaimCaseMapper caseMapper;
+    private final ClaimGroundService claimGroundService;
+    private final TenancyLicenceService tenancyLicenceService;
+    private final RentArrearsService rentArrearsService;
+    private final NoticeOfPossessionService noticeOfPossessionService;
+    private final StatementOfTruthService statementOfTruthService;
     private final AddressMapper addressMapper;
     private final CitizenClaimSubmissionRepository submissionRepository;
     private final FeeService feeService;
@@ -129,6 +126,12 @@ public class CitizenPossessionClaimSubmitService {
                                                PartyService partyService,
                                                CaseFlagService caseFlagService,
                                                DocumentService documentService,
+                                               CitizenClaimCaseMapper caseMapper,
+                                               ClaimGroundService claimGroundService,
+                                               TenancyLicenceService tenancyLicenceService,
+                                               RentArrearsService rentArrearsService,
+                                               NoticeOfPossessionService noticeOfPossessionService,
+                                               StatementOfTruthService statementOfTruthService,
                                                AddressMapper addressMapper,
                                                CitizenClaimSubmissionRepository submissionRepository,
                                                FeeService feeService,
@@ -142,6 +145,12 @@ public class CitizenPossessionClaimSubmitService {
         this.partyService = partyService;
         this.caseFlagService = caseFlagService;
         this.documentService = documentService;
+        this.caseMapper = caseMapper;
+        this.claimGroundService = claimGroundService;
+        this.tenancyLicenceService = tenancyLicenceService;
+        this.rentArrearsService = rentArrearsService;
+        this.noticeOfPossessionService = noticeOfPossessionService;
+        this.statementOfTruthService = statementOfTruthService;
         this.addressMapper = addressMapper;
         this.submissionRepository = submissionRepository;
         this.feeService = feeService;
@@ -174,11 +183,12 @@ public class CitizenPossessionClaimSubmitService {
         final String submittedAnswers = writeSubmittedAnswers(claim);
         final boolean wales = pcsCaseEntity.getLegislativeCountry() == LegislativeCountry.WALES;
 
+        PCSCase claimCase = caseMapper.toClaimCase(applicable, wales);
         ClaimEntity newClaim = buildClaimEntity(applicable, wales);
-        newClaim.addClaimGrounds(buildClaimGrounds(applicable, wales));
-        newClaim.setRentArrears(buildRentArrears(applicable));
-        newClaim.setNoticeOfPossession(buildNotice(applicable.getNotice()));
-        newClaim.setStatementOfTruth(buildStatementOfTruth(applicable));
+        newClaim.addClaimGrounds(buildClaimGrounds(claimCase, applicable, wales));
+        newClaim.setRentArrears(buildRentArrears(claimCase, applicable.getRentArrears()));
+        newClaim.setNoticeOfPossession(buildNotice(claimCase, applicable.getNotice()));
+        newClaim.setStatementOfTruth(buildStatementOfTruth(claimCase));
         pcsCaseEntity.addClaim(newClaim);
         ClaimEntity claimEntity = claimRepository.save(newClaim);
 
@@ -198,7 +208,7 @@ public class CitizenPossessionClaimSubmitService {
             claimEntity.addParty(defendant, PartyRole.DEFENDANT);
         }
 
-        pcsCaseEntity.setTenancyLicence(buildTenancyLicence(applicable, wales));
+        pcsCaseEntity.setTenancyLicence(buildTenancyLicence(claimCase, applicable.getTenancy(), wales));
         allocateLocation(pcsCaseEntity);
         pcsCaseRepository.save(pcsCaseEntity);
 
@@ -283,58 +293,22 @@ public class CitizenPossessionClaimSubmitService {
         return builder.build();
     }
 
-    private static List<ClaimGroundEntity> buildClaimGrounds(CitizenPossessionClaim claim, boolean wales) {
-        CitizenClaimGrounds grounds = claim.getGrounds();
-        if (claim.isOtherTenancy()) {
-            return buildOtherTenancyClaimGrounds(grounds);
-        }
-        if (wales) {
-            return buildWalesClaimGrounds(grounds, claim.isSecureContract());
-        }
-        if (claim.isRegulatedTenancy()) {
-            return buildRegulatedClaimGrounds(grounds);
-        }
-        if (claim.isExcludedTenancy()) {
-            return buildExcludedClaimGrounds(grounds);
-        }
-        return buildAssuredClaimGrounds(grounds);
-    }
-
     /**
-     * The grounds for a regulated tenancy. Ground 1 is for rent arrears only when the claimant said they are owed rent,
-     * as the claim form shows its rent arrears details only then.
+     * The grounds of an assured, regulated or "Other" tenancy or contract are built by the legal-rep claim ground
+     * services from the claim case; those of an excluded tenancy and of a Wales claim on a secure or standard
+     * contract are built here.
      */
-    private static List<ClaimGroundEntity> buildRegulatedClaimGrounds(CitizenClaimGrounds grounds) {
-        Map<PrivateLandlordRegulatedGround, String> reasons = grounds.regulatedReasonsByGround();
-        boolean owedRent = grounds.hasRegulatedRentArrearsGround();
-        List<ClaimGroundEntity> entities = new ArrayList<>();
-        grounds.chosenRegulatedGrounds().forEach(ground -> entities.add(
-            ClaimGroundEntity.builder()
-                .category(ground.getCategory())
-                .code(ground.name())
-                .reason(reasons.get(ground))
-                .isRentArrears(owedRent && ground == PrivateLandlordRegulatedGround.REGULATED_GROUND_1)
-                .build()));
-        if (grounds.hasOtherGround()) {
-            entities.add(otherClaimGround(grounds));
+    private List<ClaimGroundEntity> buildClaimGrounds(PCSCase claimCase, CitizenPossessionClaim claim,
+                                                     boolean wales) {
+        if (!claim.isOtherTenancy()) {
+            if (wales) {
+                return buildWalesClaimGrounds(claim.getGrounds(), claim.isSecureContract());
+            }
+            if (claim.isExcludedTenancy()) {
+                return buildExcludedClaimGrounds(claim.getGrounds());
+            }
         }
-        return entities;
-    }
-
-    /**
-     * The grounds for an "Other" tenancy or occupation contract, held as legal-rep claims for introductory, demoted
-     * and other tenancies hold them: each with its own reason, and rent arrears without one.
-     */
-    private static List<ClaimGroundEntity> buildOtherTenancyClaimGrounds(CitizenClaimGrounds grounds) {
-        Map<IntroductoryDemotedOrOtherGrounds, String> reasons = grounds.otherTenancyReasonsByGround();
-        return grounds.chosenOtherTenancyGrounds().stream()
-            .map(ground -> ClaimGroundEntity.builder()
-                .category(ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER)
-                .code(ground.name())
-                .reason(reasons.get(ground))
-                .isRentArrears(ground == IntroductoryDemotedOrOtherGrounds.RENT_ARREARS)
-                .build())
-            .toList();
+        return claimGroundService.createClaimGroundEntities(claimCase);
     }
 
     /**
@@ -402,22 +376,6 @@ public class CitizenPossessionClaimSubmitService {
             .build();
     }
 
-    private static List<ClaimGroundEntity> buildAssuredClaimGrounds(CitizenClaimGrounds grounds) {
-        Map<PrivateLandlordAssuredGround, String> reasons = grounds.reasonsByGround();
-        String otherGroundsDetails = blankToNull(grounds.getOtherGroundsDetails());
-
-        return grounds.allGrounds().stream()
-            .sorted(Comparator.comparingInt(PrivateLandlordAssuredGround::getRank))
-            .map(ground -> ClaimGroundEntity.builder()
-                .category(ground.getCategory())
-                .code(ground.name())
-                .reason(reasons.get(ground))
-                .description(ground == PrivateLandlordAssuredGround.OTHER ? otherGroundsDetails : null)
-                .isRentArrears(ground.isRentArrears())
-                .build())
-            .toList();
-    }
-
     /**
      * The grounds for an excluded tenancy, as legal-rep claims for introductory, demoted and other tenancies hold
      * them. The claimant gives one reason, so it is kept once, on the ground the claim form reads it from: the
@@ -458,129 +416,6 @@ public class CitizenPossessionClaimSubmitService {
             .filter(chosen::contains)
             .findFirst()
             .orElse(null);
-    }
-
-    private static RentArrearsEntity buildRentArrears(CitizenPossessionClaim claim) {
-        CitizenClaimRentArrears rentArrears = claim.getRentArrears();
-        if (rentArrears == null || rentArrears.getCurrentArrears() == null) {
-            return null;
-        }
-        boolean recoveryAttempted = StringUtils.isNotBlank(rentArrears.getRecoverySteps());
-        return RentArrearsEntity.builder()
-            .totalRentArrears(rentArrears.getCurrentArrears())
-            .totalRentArrearsDate(rentArrears.getCurrentArrearsDate())
-            .arrearsAtNoticeDate(rentArrears.getArrearsAtNoticeDate())
-            .proofType(rentArrears.getProofType())
-            .arrearsJudgmentWanted(rentArrears.getMoneyJudgmentWanted())
-            .recoveryAttempted(VerticalYesNo.from(recoveryAttempted))
-            .recoveryAttemptDetails(recoveryAttempted ? rentArrears.getRecoverySteps() : null)
-            .build();
-    }
-
-    private static NoticeOfPossessionEntity buildNotice(CitizenClaimNotice notice) {
-        if (notice == null || notice.getNoticeServed() == null) {
-            return null;
-        }
-        NoticeOfPossessionEntity entity = new NoticeOfPossessionEntity();
-        boolean served = notice.getNoticeServed() == VerticalYesNo.YES;
-        entity.setNoticeServed(YesOrNo.from(served));
-        if (!served) {
-            entity.setNoticeStatement(blankToNull(notice.getNoNoticeReason()));
-            return entity;
-        }
-
-        entity.setNoticeType(noticeTypeDescription(notice));
-        entity.setIsAbleToUploadDocument(
-            notice.getNoticeAvailable() != null ? YesOrNo.from(notice.getNoticeAvailable().toBoolean()) : null);
-        entity.setUnableToUploadReason(notice.getNoticeUnavailableReason());
-
-        List<CitizenClaimNoticeMethod> methods = noticeMethodsInOrder(notice);
-        if (methods.isEmpty()) {
-            return entity;
-        }
-
-        CitizenClaimNoticeMethod primary = earliestServedMethod(notice, methods);
-        entity.setServingMethod(primary.getNoticeServiceMethod());
-        // The notice period runs from the first service, so the served date is the earliest given;
-        // each method keeps its own below
-        entity.setNoticeDate(noticeMethodDate(notice, primary));
-        entity.setNoticeDetails(noticeMethodDetails(notice, primary));
-
-        for (int i = 0; i < methods.size(); i++) {
-            CitizenClaimNoticeMethod method = methods.get(i);
-            entity.addServiceMethod(NoticeServiceMethodEntity.builder()
-                                        .method(method.getNoticeServiceMethod())
-                                        .servedDate(noticeMethodDate(notice, method))
-                                        .details(blankToNull(noticeMethodDetails(notice, method)))
-                                        .displayOrder(i + 1)
-                                        .build());
-        }
-
-        return entity;
-    }
-
-    private static CitizenClaimNoticeMethod earliestServedMethod(CitizenClaimNotice notice,
-                                                                 List<CitizenClaimNoticeMethod> methods) {
-        return methods.stream()
-            .filter(method -> noticeMethodDate(notice, method) != null)
-            .min(Comparator.comparing(method -> noticeMethodDate(notice, method)))
-            .orElse(methods.getFirst());
-    }
-
-    private static LocalDate noticeMethodDate(CitizenClaimNotice notice, CitizenClaimNoticeMethod method) {
-        return switch (method) {
-            case FIRST_CLASS_POST -> notice.getPostedDate();
-            case PERMITTED_PLACE -> notice.getDeliveredDate();
-            case PERSONALLY_HANDED -> notice.getHandedDate();
-            case EMAIL -> notice.getEmailedDate();
-            case OTHER_ELECTRONIC -> notice.getOtherElectronicDate();
-            case OTHER -> notice.getOtherMethodDate();
-        };
-    }
-
-    private static String noticeMethodDetails(CitizenClaimNotice notice, CitizenClaimNoticeMethod method) {
-        return switch (method) {
-            case FIRST_CLASS_POST, PERMITTED_PLACE -> null;
-            case PERSONALLY_HANDED -> notice.getHandedToName();
-            case EMAIL -> notice.getEmailedTo();
-            case OTHER_ELECTRONIC -> notice.getOtherElectronicDetails();
-            case OTHER -> notice.getOtherMethodDetails();
-        };
-    }
-
-    private static String noticeTypeDescription(CitizenClaimNotice notice) {
-        // A Wales claim types the notice served in, for example Form RHW20
-        if (StringUtils.isNotBlank(notice.getWalesNoticeType())) {
-            return notice.getWalesNoticeType();
-        }
-        CitizenClaimNoticeType noticeType = notice.getNoticeType();
-        if (noticeType == null) {
-            return null;
-        }
-        if (noticeType == CitizenClaimNoticeType.OTHER && StringUtils.isNotBlank(notice.getNoticeTypeOther())) {
-            return notice.getNoticeTypeOther();
-        }
-        return noticeType.getLabel();
-    }
-
-    // In the order the frontend offers them; the first is the primary method.
-    private static List<CitizenClaimNoticeMethod> noticeMethodsInOrder(CitizenClaimNotice notice) {
-        Set<CitizenClaimNoticeMethod> methods = notice.getNoticeMethods();
-        if (methods == null) {
-            return List.of();
-        }
-        return methods.stream().filter(Objects::nonNull).sorted().toList();
-    }
-
-    private StatementOfTruthEntity buildStatementOfTruth(CitizenPossessionClaim claim) {
-        CitizenClaimSubmission submission = claim.getSubmission();
-        return StatementOfTruthEntity.builder()
-            .completedBy(StatementOfTruthCompletedBy.CLAIMANT)
-            .accepted(YesOrNo.YES)
-            .fullName(submission.getStatementOfTruthFullName())
-            .positionHeld(blankToNull(submission.getStatementOfTruthPosition()))
-            .completedDate(LocalDateTime.now(utcClock))
-            .build();
     }
 
     private static PCSCase toDocumentCase(CitizenPossessionClaim claim, boolean wales) {
@@ -756,60 +591,41 @@ public class CitizenPossessionClaimSubmitService {
             .build();
     }
 
-    private static TenancyLicenceEntity buildTenancyLicence(CitizenPossessionClaim claim, boolean wales) {
-        CitizenClaimTenancy tenancy = claim.getTenancy();
-
-        TenancyLicenceEntity entity = new TenancyLicenceEntity();
-        if (wales) {
-            OccupationLicenceTypeWales type = tenancy.getOccupationContractType();
-            entity.setType(type.getCombinedLicenceType());
-            entity.setOtherTypeDetails(tenancy.getOtherOccupationContractDetails());
-        } else {
-            CitizenClaimTenancyType type = tenancy.getTenancyType();
-            entity.setType(type.getCombinedLicenceType());
-            if (type == CitizenClaimTenancyType.OTHER || type == CitizenClaimTenancyType.ASSURED) {
-                entity.setOtherTypeDetails(tenancy.getOtherTenancyTypeDetails());
-            }
-        }
-        entity.setStartDate(tenancy.getTenancyStartDate());
-        entity.setHasCopyOfTenancyLicence(tenancy.getTenancyAgreementAvailable());
-        entity.setReasonsForNoTenancyLicence(tenancy.getNoTenancyAgreementReason());
-
-        CitizenClaimRentArrears rentArrears = claim.getRentArrears();
-        if (rentArrears != null) {
-            applyRent(entity, rentArrears);
+    private RentArrearsEntity buildRentArrears(PCSCase claimCase, CitizenClaimRentArrears rentArrears) {
+        RentArrearsEntity entity = rentArrearsService.createRentArrearsEntity(claimCase);
+        if (entity != null) {
+            entity.setTotalRentArrearsDate(rentArrears.getCurrentArrearsDate());
+            entity.setArrearsAtNoticeDate(rentArrears.getArrearsAtNoticeDate());
+            entity.setProofType(rentArrears.getProofType());
         }
         return entity;
     }
 
-    private static void applyRent(TenancyLicenceEntity entity, CitizenClaimRentArrears rentArrears) {
-        BigDecimal rentAmount = rentArrears.getRentAmount();
-        RentPaymentFrequency frequency = rentArrears.getRentFrequency();
-        entity.setRentAmount(rentAmount);
-        entity.setRentFrequency(frequency);
-        if (frequency == RentPaymentFrequency.OTHER) {
-            applyOtherFrequencyRent(entity, rentArrears);
-        } else if (frequency != null && rentAmount != null) {
-            entity.setRentPerDay(DailyRentCalculator.calculate(rentAmount, frequency));
+    private NoticeOfPossessionEntity buildNotice(PCSCase claimCase, CitizenClaimNotice notice) {
+        if (notice == null || notice.getNoticeServed() == null) {
+            return null;
         }
+        NoticeOfPossessionEntity entity = noticeOfPossessionService.createNoticeOfPossessionEntity(claimCase);
+        if (notice.getNoticeServed() == VerticalYesNo.YES) {
+            entity.setNoticeType(CitizenClaimCaseMapper.noticeTypeDescription(notice));
+        }
+        return entity;
     }
 
-    private static void applyOtherFrequencyRent(TenancyLicenceEntity entity, CitizenClaimRentArrears rentArrears) {
-        CitizenClaimRentPaymentPattern pattern = rentArrears.getRentPaymentPattern();
-        if (pattern == null) {
-            return;
+    private StatementOfTruthEntity buildStatementOfTruth(PCSCase claimCase) {
+        StatementOfTruthEntity entity = statementOfTruthService.createStatementOfTruthEntity(claimCase);
+        entity.setCompletedDate(LocalDateTime.now(utcClock));
+        return entity;
+    }
+
+    private TenancyLicenceEntity buildTenancyLicence(PCSCase claimCase, CitizenClaimTenancy tenancy,
+                                                     boolean wales) {
+        TenancyLicenceEntity entity = tenancyLicenceService.createTenancyLicenceEntity(claimCase);
+        if (wales) {
+            entity.setHasCopyOfTenancyLicence(tenancy.getTenancyAgreementAvailable());
+            entity.setReasonsForNoTenancyLicence(tenancy.getNoTenancyAgreementReason());
         }
-        Integer count = rentArrears.getRentIntervalCount();
-        CitizenClaimRentIntervalUnit unit = rentArrears.getRentIntervalUnit();
-        if (pattern != CitizenClaimRentPaymentPattern.FIXED_INTERVALS || count == null || unit == null) {
-            entity.setOtherRentFrequency(pattern.getTenancyLabel());
-            return;
-        }
-        entity.setOtherRentFrequency(count == 1 ? "Every " + unit.getSingular()
-                                         : "Every " + count + " " + unit.plural());
-        if (rentArrears.getRentAmount() != null) {
-            entity.setRentPerDay(DailyRentCalculator.calculate(rentArrears.getRentAmount(), count, unit));
-        }
+        return entity;
     }
 
     private void allocateLocation(PcsCaseEntity pcsCaseEntity) {
