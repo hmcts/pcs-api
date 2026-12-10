@@ -20,6 +20,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.view.UploadTimestampProvider;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -28,7 +29,6 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -43,7 +43,7 @@ class NoticeDetailsBuilderTest {
     private PcsCaseEntity pcsCaseEntity;
 
     @Mock
-    private CitizenClaimTabDetailsBuilder citizenClaimTabDetailsBuilder;
+    private FeatureToggleService featureToggleService;
 
     @InjectMocks
     private NoticeDetailsBuilder noticeDetailsBuilder;
@@ -408,24 +408,6 @@ class NoticeDetailsBuilderTest {
                 Arguments.of(NoticeServiceMethod.OTHER_ELECTRONIC, NoticeServiceMethod.OTHER_ELECTRONIC.getLabel()),
                 Arguments.of(NoticeServiceMethod.OTHER, NoticeServiceMethod.OTHER.getLabel())
         );
-    }
-
-    @Test
-    void shouldAddTheCitizenClaimAnswersToAnEnglandNotice() {
-        PCSCase pcsCase = PCSCase.builder().noticeServed(YesOrNo.NO).build();
-
-        NoticeTabDetails noticeTabDetails = noticeDetailsBuilder.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
-
-        verify(citizenClaimTabDetailsBuilder).addNoticeDetails(noticeTabDetails, pcsCaseEntity);
-    }
-
-    @Test
-    void shouldAddTheCitizenClaimAnswersToAWalesNotice() {
-        PCSCase pcsCase = PCSCase.builder().legislativeCountry(LegislativeCountry.WALES).build();
-
-        NoticeTabDetails noticeTabDetails = noticeDetailsBuilder.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
-
-        verify(citizenClaimTabDetailsBuilder).addNoticeDetails(noticeTabDetails, pcsCaseEntity);
     }
 
 }

@@ -1,10 +1,12 @@
 package uk.gov.hmcts.reform.pcs.ccd.view.builder;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
@@ -12,17 +14,33 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.ClaimGroundSummary;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.RentArrearsTabDetails;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Optional;
+
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER;
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 
 @Component
+@RequiredArgsConstructor
 public class RentArrearsTabDetailsBuilder {
 
     private static final String NO_ANSWER = " ";
+    private static final DateTimeFormatter SUMMARY_DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
-    public RentArrearsTabDetails buildRentArrearsTabDetails(PCSCase pcsCase) {
+    private final FeatureToggleService featureToggleService;
+
+    public RentArrearsTabDetails buildRentArrearsTabDetails(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         if (hasCurrentGroundSummariesWithoutRentArrears(pcsCase)) {
             return null;
         }
@@ -45,13 +63,15 @@ public class RentArrearsTabDetailsBuilder {
             return null;
         }
 
-        return RentArrearsTabDetails.builder()
+        RentArrearsTabDetails summary = RentArrearsTabDetails.builder()
             .rentAmount(rentAmount)
             .calculationFrequency(calculationFrequency)
             .dailyRate(dailyRate)
             .arrearsTotal(arrearsTotal)
             .judgmentRequested(judgmentRequested)
             .build();
+        addRecordedArrearsFigures(summary, pcsCaseEntity, SUMMARY_DATE_FORMATTER);
+        return summary;
     }
 
     private boolean hasCurrentGroundSummariesWithoutRentArrears(PCSCase pcsCase) {
@@ -75,7 +95,11 @@ public class RentArrearsTabDetailsBuilder {
         return hasRentArrearsFlag;
     }
 
-    public RentArrearsTabDetails buildDetailedRentArrearsTabDetails(PCSCase pcsCase, boolean isSubmitted) {
+    public RentArrearsTabDetails buildDetailedRentArrearsTabDetails(
+        PCSCase pcsCase,
+        PcsCaseEntity pcsCaseEntity,
+        boolean isSubmitted
+    ) {
         if (pcsCase.getShowRentSectionPage() != YesOrNo.YES) {
             return null;
         }
@@ -147,7 +171,50 @@ public class RentArrearsTabDetailsBuilder {
             rentArrearsTabDetails.setArrearsTotal(NO_ANSWER);
         }
 
+        addRecordedArrearsFigures(rentArrearsTabDetails, pcsCaseEntity, DATE_FORMATTER);
+        if (isEnabled()) {
+            mainClaim(pcsCaseEntity)
+                .map(ClaimEntity::getRentArrears)
+                .map(RentArrearsEntity::getProofType)
+                .map(CitizenClaimRentProofType::getLabel)
+                .ifPresent(rentArrearsTabDetails::setProofType);
+        }
         return rentArrearsTabDetails;
+    }
+
+    private boolean isEnabled() {
+        return featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM);
+    }
+
+    /**
+     * Adds the arrears recorded against the claim for the date of the arrears total and the date notice was served.
+     */
+    private void addRecordedArrearsFigures(RentArrearsTabDetails rentArrearsTabDetails, PcsCaseEntity pcsCaseEntity,
+                                           DateTimeFormatter dateFormatter) {
+        if (!isEnabled()) {
+            return;
+        }
+        Optional<ClaimEntity> claim = mainClaim(pcsCaseEntity);
+        Optional<RentArrearsEntity> rentArrears = claim.map(ClaimEntity::getRentArrears);
+        if (rentArrears.isEmpty()) {
+            return;
+        }
+        RentArrearsEntity rentArrearsEntity = rentArrears.get();
+
+        if (rentArrearsEntity.getTotalRentArrearsDate() != null) {
+            rentArrearsTabDetails.setArrearsTotalDate(format(rentArrearsEntity.getTotalRentArrearsDate(),
+                                                             dateFormatter));
+        }
+        if (rentArrearsEntity.getArrearsAtNoticeDate() != null) {
+            rentArrearsTabDetails.setArrearsAtNoticeDate(formatMoney(rentArrearsEntity.getArrearsAtNoticeDate()));
+            claim.map(ClaimEntity::getNoticeOfPossession)
+                .map(NoticeOfPossessionEntity::getNoticeDate)
+                .ifPresent(date -> rentArrearsTabDetails.setArrearsAtNoticeServedDate(format(date, dateFormatter)));
+        }
+    }
+
+    private static String format(LocalDate date, DateTimeFormatter formatter) {
+        return date != null ? date.format(formatter) : null;
     }
 
     private String getDailyRate(RentDetails rentDetails) {

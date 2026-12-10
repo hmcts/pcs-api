@@ -105,8 +105,7 @@ public class CaseDetailsTabView {
         NoticeTabDetails noticeTabDetails = noticeDetailsBuilder.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
         ActionsTakenTabDetails actionsTakenTabDetails = buildActionsTakenTabDetails(pcsCase);
         RentArrearsTabDetails rentArrearsTabDetails =
-            rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, isSubmitted);
-        citizenClaimTabDetailsBuilder.addRentArrearsDetails(rentArrearsTabDetails, pcsCaseEntity);
+            rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, pcsCaseEntity, isSubmitted);
         ReasonsForPossessionTabDetails reasonsForPossessionTabDetails =
             reasonsForPossessionTabDetailsBuilder.buildDetailsReasonsForPossession(pcsCase);
         ApplicationsTabDetails applicationsTabDetails = buildApplicationsTabDetails(pcsCase);

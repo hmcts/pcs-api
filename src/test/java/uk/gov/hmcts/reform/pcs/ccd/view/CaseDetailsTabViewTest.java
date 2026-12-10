@@ -253,7 +253,7 @@ class CaseDetailsTabViewTest {
                 + "Antisocial behaviour: Condition 1 of Section 84A of the Housing Act 1985"
         );
 
-        when(rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, false)).thenReturn(
+        when(rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, null, false)).thenReturn(
             RentArrearsTabDetails.builder()
                 .rentAmount("£100")
                 .calculationFrequency("Every 4 weeks")
@@ -972,7 +972,7 @@ class CaseDetailsTabViewTest {
                 + "Antisocial behaviour: Condition 1 of Section 84A of the Housing Act 1985"
         );
 
-        when(rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, false)).thenReturn(
+        when(rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, null, false)).thenReturn(
             RentArrearsTabDetails.builder()
                 .rentAmount("£100")
                 .calculationFrequency("Every 4 weeks")

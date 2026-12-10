@@ -605,7 +605,7 @@ class CaseTabViewTest {
         // Given
         PCSCase draftCaseData = PCSCase.builder().build();
 
-        when(caseSummaryTabView.buildSummaryTab(draftCaseData)).thenReturn(
+        when(caseSummaryTabView.buildSummaryTab(draftCaseData, pcsCaseEntity)).thenReturn(
             SummaryTab.builder().build()
         );
         when(caseDetailsTabView.buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false)).thenReturn(
@@ -623,9 +623,9 @@ class CaseTabViewTest {
         CaseDetailsTab caseDetailsTab = pcsCase.getCaseDetailsTab();
         assertThat(summaryTab).isNotNull();
         assertThat(caseDetailsTab).isNotNull();
-        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData);
+        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData, pcsCaseEntity);
         verify(caseDetailsTabView, times(1)).buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false);
-        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase);
+        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase, pcsCaseEntity);
         verify(caseDetailsTabView, times(0)).buildCaseDetailsTab(pcsCase, pcsCaseEntity, true);
     }
 
@@ -661,7 +661,7 @@ class CaseTabViewTest {
             listValue(ClaimGroundSummary.builder().label("Draft ground").build())
         );
 
-        when(caseSummaryTabView.buildSummaryTab(draftCaseData)).thenReturn(
+        when(caseSummaryTabView.buildSummaryTab(draftCaseData, pcsCaseEntity)).thenReturn(
             SummaryTab.builder().build()
         );
         when(caseDetailsTabView.buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false)).thenReturn(
@@ -685,9 +685,9 @@ class CaseTabViewTest {
         CaseDetailsTab caseDetailsTab = pcsCase.getCaseDetailsTab();
         assertThat(summaryTab).isNotNull();
         assertThat(caseDetailsTab).isNotNull();
-        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData);
+        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData, pcsCaseEntity);
         verify(caseDetailsTabView, times(1)).buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false);
-        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase);
+        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase, pcsCaseEntity);
         verify(caseDetailsTabView, times(0)).buildCaseDetailsTab(pcsCase, pcsCaseEntity, true);
 
         assertThat(draftCaseData.getAllDefendants()).hasSize(2);
@@ -725,7 +725,7 @@ class CaseTabViewTest {
             .addAnotherDefendant(VerticalYesNo.NO)
             .build();
 
-        when(caseSummaryTabView.buildSummaryTab(draftCaseData)).thenReturn(
+        when(caseSummaryTabView.buildSummaryTab(draftCaseData, pcsCaseEntity)).thenReturn(
             SummaryTab.builder().build()
         );
         when(caseDetailsTabView.buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false)).thenReturn(
@@ -745,9 +745,9 @@ class CaseTabViewTest {
         CaseDetailsTab caseDetailsTab = pcsCase.getCaseDetailsTab();
         assertThat(summaryTab).isNotNull();
         assertThat(caseDetailsTab).isNotNull();
-        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData);
+        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData, pcsCaseEntity);
         verify(caseDetailsTabView, times(1)).buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false);
-        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase);
+        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase, pcsCaseEntity);
         verify(caseDetailsTabView, times(0)).buildCaseDetailsTab(pcsCase, pcsCaseEntity, true);
 
         assertThat(draftCaseData.getAllDefendants()).hasSize(1);
@@ -775,7 +775,7 @@ class CaseTabViewTest {
             .additionalDefendants(List.of())
             .build();
 
-        when(caseSummaryTabView.buildSummaryTab(draftCaseData)).thenReturn(
+        when(caseSummaryTabView.buildSummaryTab(draftCaseData, pcsCaseEntity)).thenReturn(
             SummaryTab.builder().build()
         );
         when(caseDetailsTabView.buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false)).thenReturn(
@@ -795,9 +795,9 @@ class CaseTabViewTest {
         CaseDetailsTab caseDetailsTab = pcsCase.getCaseDetailsTab();
         assertThat(summaryTab).isNotNull();
         assertThat(caseDetailsTab).isNotNull();
-        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData);
+        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData, pcsCaseEntity);
         verify(caseDetailsTabView, times(1)).buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false);
-        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase);
+        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase, pcsCaseEntity);
         verify(caseDetailsTabView, times(0)).buildCaseDetailsTab(pcsCase, pcsCaseEntity, true);
         assertThat(draftCaseData.getAllDefendants()).hasSize(1);
         Party defendant = draftCaseData.getAllDefendants().getFirst().getValue();
@@ -822,7 +822,7 @@ class CaseTabViewTest {
             .allDefendants(existingDefendants)
             .build();
 
-        when(caseSummaryTabView.buildSummaryTab(draftCaseData)).thenReturn(
+        when(caseSummaryTabView.buildSummaryTab(draftCaseData, pcsCaseEntity)).thenReturn(
             SummaryTab.builder().build()
         );
         when(caseDetailsTabView.buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false)).thenReturn(
@@ -842,9 +842,9 @@ class CaseTabViewTest {
         CaseDetailsTab caseDetailsTab = pcsCase.getCaseDetailsTab();
         assertThat(summaryTab).isNotNull();
         assertThat(caseDetailsTab).isNotNull();
-        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData);
+        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData, pcsCaseEntity);
         verify(caseDetailsTabView, times(1)).buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false);
-        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase);
+        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase, pcsCaseEntity);
         verify(caseDetailsTabView, times(0)).buildCaseDetailsTab(pcsCase, pcsCaseEntity, true);
 
         assertThat(draftCaseData.getAllDefendants()).isSameAs(existingDefendants);
@@ -872,7 +872,7 @@ class CaseTabViewTest {
             .additionalUnderlesseeOrMortgagee(List.of(listValue(underlesseeMortgageeDetails2)))
             .build();
 
-        when(caseSummaryTabView.buildSummaryTab(draftCaseData)).thenReturn(
+        when(caseSummaryTabView.buildSummaryTab(draftCaseData, pcsCaseEntity)).thenReturn(
             SummaryTab.builder().build()
         );
         when(caseDetailsTabView.buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false)).thenReturn(
@@ -890,9 +890,9 @@ class CaseTabViewTest {
         CaseDetailsTab caseDetailsTab = pcsCase.getCaseDetailsTab();
         assertThat(summaryTab).isNotNull();
         assertThat(caseDetailsTab).isNotNull();
-        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData);
+        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData, pcsCaseEntity);
         verify(caseDetailsTabView, times(1)).buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false);
-        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase);
+        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase, pcsCaseEntity);
         verify(caseDetailsTabView, times(0)).buildCaseDetailsTab(pcsCase, pcsCaseEntity, true);
 
         List<ListValue<Party>> allUnderlesseeOrMortgagees = draftCaseData.getAllUnderlesseeOrMortgagees();
@@ -926,7 +926,7 @@ class CaseTabViewTest {
             .underlesseeOrMortgagee1(underlesseeMortgageeDetails1)
             .build();
 
-        when(caseSummaryTabView.buildSummaryTab(draftCaseData)).thenReturn(
+        when(caseSummaryTabView.buildSummaryTab(draftCaseData, pcsCaseEntity)).thenReturn(
             SummaryTab.builder().build()
         );
         when(caseDetailsTabView.buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false)).thenReturn(
@@ -944,9 +944,9 @@ class CaseTabViewTest {
         CaseDetailsTab caseDetailsTab = pcsCase.getCaseDetailsTab();
         assertThat(summaryTab).isNotNull();
         assertThat(caseDetailsTab).isNotNull();
-        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData);
+        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData, pcsCaseEntity);
         verify(caseDetailsTabView, times(1)).buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false);
-        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase);
+        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase, pcsCaseEntity);
         verify(caseDetailsTabView, times(0)).buildCaseDetailsTab(pcsCase, pcsCaseEntity, true);
 
         List<ListValue<Party>> allUnderlesseeOrMortgagees = draftCaseData.getAllUnderlesseeOrMortgagees();
@@ -963,7 +963,7 @@ class CaseTabViewTest {
         // Given
         PCSCase draftCaseData = PCSCase.builder().build();
 
-        when(caseSummaryTabView.buildSummaryTab(draftCaseData)).thenReturn(
+        when(caseSummaryTabView.buildSummaryTab(draftCaseData, pcsCaseEntity)).thenReturn(
             SummaryTab.builder().build()
         );
         when(caseDetailsTabView.buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false)).thenReturn(
@@ -981,9 +981,9 @@ class CaseTabViewTest {
         CaseDetailsTab caseDetailsTab = pcsCase.getCaseDetailsTab();
         assertThat(summaryTab).isNotNull();
         assertThat(caseDetailsTab).isNotNull();
-        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData);
+        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData, pcsCaseEntity);
         verify(caseDetailsTabView, times(1)).buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false);
-        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase);
+        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase, pcsCaseEntity);
         verify(caseDetailsTabView, times(0)).buildCaseDetailsTab(pcsCase, pcsCaseEntity, true);
 
         List<ListValue<Party>> allUnderlesseeOrMortgagees = draftCaseData.getAllUnderlesseeOrMortgagees();
@@ -1002,7 +1002,7 @@ class CaseTabViewTest {
             .additionalUnderlesseeOrMortgagee(List.of(listValue(additionalUnderlesseeMortgageeDetails)))
             .build();
 
-        when(caseSummaryTabView.buildSummaryTab(draftCaseData)).thenReturn(
+        when(caseSummaryTabView.buildSummaryTab(draftCaseData, pcsCaseEntity)).thenReturn(
             SummaryTab.builder().build()
         );
         when(caseDetailsTabView.buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false)).thenReturn(
@@ -1020,9 +1020,9 @@ class CaseTabViewTest {
         CaseDetailsTab caseDetailsTab = pcsCase.getCaseDetailsTab();
         assertThat(summaryTab).isNotNull();
         assertThat(caseDetailsTab).isNotNull();
-        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData);
+        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData, pcsCaseEntity);
         verify(caseDetailsTabView, times(1)).buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false);
-        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase);
+        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase, pcsCaseEntity);
         verify(caseDetailsTabView, times(0)).buildCaseDetailsTab(pcsCase, pcsCaseEntity, true);
 
         List<ListValue<Party>> allUnderlesseeOrMortgagees = draftCaseData.getAllUnderlesseeOrMortgagees();
@@ -1047,7 +1047,7 @@ class CaseTabViewTest {
             .alternativesToPossession(Set.of(SUSPENSION_OF_RIGHT_TO_BUY, DEMOTION_OF_TENANCY))
             .build();
 
-        when(caseSummaryTabView.buildSummaryTab(draftCaseData)).thenReturn(
+        when(caseSummaryTabView.buildSummaryTab(draftCaseData, pcsCaseEntity)).thenReturn(
             SummaryTab.builder().build()
         );
         when(caseDetailsTabView.buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false)).thenReturn(
@@ -1065,9 +1065,9 @@ class CaseTabViewTest {
         CaseDetailsTab caseDetailsTab = pcsCase.getCaseDetailsTab();
         assertThat(summaryTab).isNotNull();
         assertThat(caseDetailsTab).isNotNull();
-        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData);
+        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData, pcsCaseEntity);
         verify(caseDetailsTabView, times(1)).buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false);
-        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase);
+        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase, pcsCaseEntity);
         verify(caseDetailsTabView, times(0)).buildCaseDetailsTab(pcsCase, pcsCaseEntity, true);
 
         SuspensionOfRightToBuy suspensionOfRightToBuy = draftCaseData.getSuspensionOfRightToBuy();
@@ -1097,7 +1097,7 @@ class CaseTabViewTest {
             .alternativesToPossession(Set.of(DEMOTION_OF_TENANCY))
             .build();
 
-        when(caseSummaryTabView.buildSummaryTab(draftCaseData)).thenReturn(
+        when(caseSummaryTabView.buildSummaryTab(draftCaseData, pcsCaseEntity)).thenReturn(
             SummaryTab.builder().build()
         );
         when(caseDetailsTabView.buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false)).thenReturn(
@@ -1115,9 +1115,9 @@ class CaseTabViewTest {
         CaseDetailsTab caseDetailsTab = pcsCase.getCaseDetailsTab();
         assertThat(summaryTab).isNotNull();
         assertThat(caseDetailsTab).isNotNull();
-        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData);
+        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData, pcsCaseEntity);
         verify(caseDetailsTabView, times(1)).buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false);
-        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase);
+        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase, pcsCaseEntity);
         verify(caseDetailsTabView, times(0)).buildCaseDetailsTab(pcsCase, pcsCaseEntity, true);
 
         SuspensionOfRightToBuy suspensionOfRightToBuy = draftCaseData.getSuspensionOfRightToBuy();
@@ -1145,7 +1145,7 @@ class CaseTabViewTest {
             .alternativesToPossession(Set.of(SUSPENSION_OF_RIGHT_TO_BUY))
             .build();
 
-        when(caseSummaryTabView.buildSummaryTab(draftCaseData)).thenReturn(
+        when(caseSummaryTabView.buildSummaryTab(draftCaseData, pcsCaseEntity)).thenReturn(
             SummaryTab.builder().build()
         );
         when(caseDetailsTabView.buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false)).thenReturn(
@@ -1163,9 +1163,9 @@ class CaseTabViewTest {
         CaseDetailsTab caseDetailsTab = pcsCase.getCaseDetailsTab();
         assertThat(summaryTab).isNotNull();
         assertThat(caseDetailsTab).isNotNull();
-        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData);
+        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData, pcsCaseEntity);
         verify(caseDetailsTabView, times(1)).buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false);
-        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase);
+        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase, pcsCaseEntity);
         verify(caseDetailsTabView, times(0)).buildCaseDetailsTab(pcsCase, pcsCaseEntity, true);
 
         SuspensionOfRightToBuy suspensionOfRightToBuy = draftCaseData.getSuspensionOfRightToBuy();
@@ -1182,7 +1182,7 @@ class CaseTabViewTest {
             .alternativesToPossession(Set.of(SUSPENSION_OF_RIGHT_TO_BUY, DEMOTION_OF_TENANCY))
             .build();
 
-        when(caseSummaryTabView.buildSummaryTab(draftCaseData)).thenReturn(
+        when(caseSummaryTabView.buildSummaryTab(draftCaseData, pcsCaseEntity)).thenReturn(
             SummaryTab.builder().build()
         );
         when(caseDetailsTabView.buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false)).thenReturn(
@@ -1200,9 +1200,9 @@ class CaseTabViewTest {
         CaseDetailsTab caseDetailsTab = pcsCase.getCaseDetailsTab();
         assertThat(summaryTab).isNotNull();
         assertThat(caseDetailsTab).isNotNull();
-        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData);
+        verify(caseSummaryTabView, times(1)).buildSummaryTab(draftCaseData, pcsCaseEntity);
         verify(caseDetailsTabView, times(1)).buildCaseDetailsTab(draftCaseData, pcsCaseEntity, false);
-        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase);
+        verify(caseSummaryTabView, times(0)).buildSummaryTab(pcsCase, pcsCaseEntity);
         verify(caseDetailsTabView, times(0)).buildCaseDetailsTab(pcsCase, pcsCaseEntity, true);
 
         SuspensionOfRightToBuy suspensionOfRightToBuy = draftCaseData.getSuspensionOfRightToBuy();
@@ -1237,11 +1237,11 @@ class CaseTabViewTest {
     void shouldAddTheCitizenClaimAnswersToTheSummaryTab() {
         PCSCase pcsCase = PCSCase.builder().build();
         SummaryTab summaryTab = SummaryTab.builder().build();
-        when(caseSummaryTabView.buildSummaryTab(pcsCase)).thenReturn(summaryTab);
+        when(caseSummaryTabView.buildSummaryTab(pcsCase, pcsCaseEntity)).thenReturn(summaryTab);
 
         underTest.setCaseTabFields(pcsCase, pcsCaseEntity);
 
-        verify(citizenClaimTabDetailsBuilder).addSummaryDetails(summaryTab, pcsCaseEntity);
+        verify(citizenClaimTabDetailsBuilder).addSummaryOtherClaimantNames(summaryTab, pcsCaseEntity);
     }
 
 }

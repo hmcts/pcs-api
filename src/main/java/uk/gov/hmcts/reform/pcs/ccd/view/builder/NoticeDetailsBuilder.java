@@ -1,9 +1,9 @@
 package uk.gov.hmcts.reform.pcs.ccd.view.builder;
 
+import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
-
-import lombok.RequiredArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -15,38 +15,100 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.NoticeServiceMethodTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.NoticeTabDetails;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import uk.gov.hmcts.reform.pcs.ccd.view.DocumentsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.UploadTimestampProvider;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.NO_ANSWER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.formatDateTime;
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.serviceMethods;
 
 @Component
 @RequiredArgsConstructor
 public class NoticeDetailsBuilder {
 
     private final UploadTimestampProvider uploadTimestampProvider;
-    private final CitizenClaimTabDetailsBuilder citizenClaimTabDetailsBuilder;
+    private final FeatureToggleService featureToggleService;
 
     public NoticeTabDetails buildNoticeTabDetails(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
+        NoticeTabDetails noticeTabDetails;
         if (pcsCase.isLegalRepPrivateLandlordClaim()) {
-            return buildPrivateLandlordNoticeTabDetails(pcsCase, pcsCaseEntity);
+            noticeTabDetails = buildPrivateLandlordNoticeTabDetails(pcsCase, pcsCaseEntity);
+        } else if (pcsCase.getLegislativeCountry() == LegislativeCountry.WALES) {
+            noticeTabDetails = buildNoticeTabDetailsWales(pcsCase, pcsCaseEntity);
+        } else {
+            noticeTabDetails = buildNoticeTabDetailsEngland(pcsCase, pcsCaseEntity);
+        }
+        addRecordedNoticeDetails(noticeTabDetails, pcsCaseEntity);
+        return noticeTabDetails;
+    }
+
+    /**
+     * Adds what the notice rows record and the tab does not already show: the reason notice was not served, the
+     * notice type, a served date when no date and time was recorded, and every method the notice was served by.
+     * A value the tab already shows is left as it is.
+     */
+    private void addRecordedNoticeDetails(NoticeTabDetails noticeTabDetails, PcsCaseEntity pcsCaseEntity) {
+        if (!featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)) {
+            return;
+        }
+        Optional<NoticeOfPossessionEntity> notice = mainClaim(pcsCaseEntity)
+            .map(ClaimEntity::getNoticeOfPossession);
+        if (notice.isEmpty()) {
+            return;
+        }
+        NoticeOfPossessionEntity noticeEntity = notice.get();
+
+        if (noticeEntity.getNoticeServed() == YesOrNo.NO) {
+            if (StringUtils.isBlank(noticeTabDetails.getStatement())
+                && StringUtils.isNotBlank(noticeEntity.getNoticeStatement())) {
+                noticeTabDetails.setStatement(noticeEntity.getNoticeStatement());
+            }
+            return;
+        }
+        if (noticeEntity.getNoticeServed() != YesOrNo.YES) {
+            return;
         }
 
-        NoticeTabDetails noticeTabDetails = pcsCase.getLegislativeCountry() == LegislativeCountry.WALES
-            ? buildNoticeTabDetailsWales(pcsCase, pcsCaseEntity)
-            : buildNoticeTabDetailsEngland(pcsCase, pcsCaseEntity);
-        citizenClaimTabDetailsBuilder.addNoticeDetails(noticeTabDetails, pcsCaseEntity);
-        return noticeTabDetails;
+        if (StringUtils.isBlank(noticeTabDetails.getTypeOfNoticeServed())
+            && StringUtils.isNotBlank(noticeEntity.getNoticeType())) {
+            noticeTabDetails.setTypeOfNoticeServed(noticeEntity.getNoticeType());
+        }
+        if (StringUtils.isBlank(noticeTabDetails.getNoticeDate())
+            && noticeEntity.getNoticeDateTime() == null && noticeEntity.getNoticeDate() != null) {
+            noticeTabDetails.setNoticeDate(noticeEntity.getNoticeDate().format(DATE_FORMATTER));
+        }
+
+        if (CollectionUtils.isEmpty(noticeTabDetails.getNoticeServiceMethods())) {
+            List<ListValue<NoticeServiceMethodTabDetails>> methods = serviceMethods(noticeEntity).stream()
+                .map(method -> ListValue.<NoticeServiceMethodTabDetails>builder()
+                    .id(method.getId() != null ? method.getId().toString() : null)
+                    .value(NoticeServiceMethodTabDetails.builder()
+                               .method(method.getMethod().getLabel())
+                               .dateServed(method.getServedDate() != null
+                                               ? method.getServedDate().format(DATE_FORMATTER) : null)
+                               .details(method.getDetails())
+                               .build())
+                    .build())
+                .toList();
+            if (!methods.isEmpty()) {
+                noticeTabDetails.setNoticeServiceMethods(methods);
+            }
+        }
     }
 
     private NoticeTabDetails buildNoticeTabDetailsEngland(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
