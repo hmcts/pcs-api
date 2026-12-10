@@ -223,7 +223,12 @@ public class ClaimEntity {
         return pcsCase != null && pcsCase.isCitizenClaim();
     }
 
-    // A legal representative can claim for a private landlord too, so the claimant type alone also matches citizens.
+    @JsonIgnore
+    public boolean isPrivateLandlordClaim() {
+        return ClaimantType.isPrivateLandlord(claimantType);
+    }
+
+    // The claimant type alone also matches a citizen's claim.
     @JsonIgnore
     public boolean isLegalRepPrivateLandlordClaim() {
         return ClaimantType.isPrivateLandlord(claimantType) && !isCitizenClaim();

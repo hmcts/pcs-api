@@ -2,16 +2,13 @@ package uk.gov.hmcts.reform.pcs.ccd.view;
 
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
-
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -23,6 +20,7 @@ public class CaseDetailsTabUtil {
     public static final String NO_ANSWER = " ";
     public static final DateTimeFormatter DATE_FORMATTER =
             DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK);
+    public static final DateTimeFormatter SUMMARY_DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     public static final DateTimeFormatter DATE_TIME_FORMATTER =
             DateTimeFormatter.ofPattern("d MMMM yyyy, h:mm:ssa", Locale.UK);
 
@@ -33,13 +31,8 @@ public class CaseDetailsTabUtil {
         return pcsCaseEntity.getClaims().stream().findFirst();
     }
 
-    public static List<NoticeServiceMethodEntity> serviceMethods(NoticeOfPossessionEntity notice) {
-        if (notice.getServiceMethods() == null) {
-            return List.of();
-        }
-        return notice.getServiceMethods().stream()
-            .filter(method -> method.getMethod() != null)
-            .toList();
+    public static String formatSummaryDate(LocalDate date) {
+        return date == null ? null : date.format(SUMMARY_DATE_FORMATTER);
     }
 
     public static String formatSubmittedDate(LocalDateTime dateSubmitted) {

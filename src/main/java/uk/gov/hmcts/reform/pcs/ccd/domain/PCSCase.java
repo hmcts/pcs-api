@@ -754,9 +754,9 @@ public class PCSCase {
     }
 
     /**
-     * Whether a legal representative is claiming for a private landlord. A citizen's private landlord claim is not
-     * one: only the legal representative's claimant type page, and the case view from a claim that is not a
-     * citizen's, set {@link #claimantTypePrivateLandlord}.
+     * Whether this is a private landlord claim, made by a legal representative or a citizen. The legal
+     * representative's claimant type page, the citizen claim mapper and the case view of any private landlord claim
+     * set {@link #claimantTypePrivateLandlord}.
      */
     @JsonIgnore
     public boolean isLegalRepPrivateLandlordClaim() {

@@ -1,9 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.view;
 
 import lombok.AllArgsConstructor;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
-import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -16,9 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.SummaryTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.TenancyTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
-import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.AdditionalDefendantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.ClaimantInformationTabDetailsBuilder;
@@ -27,26 +23,22 @@ import uk.gov.hmcts.reform.pcs.ccd.view.builder.GroundsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.ReasonsForPossessionTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.RentArrearsTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
-import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.stream.Collectors;
 
-import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
-import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.serviceMethods;
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.SUMMARY_DATE_FORMATTER;
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.formatSummaryDate;
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
 @AllArgsConstructor
 @Component
 public class CaseSummaryTabView {
 
-    private static final DateTimeFormatter SUMMARY_DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter SUMMARY_DATE_TIME_FORMATTER =
         DateTimeFormatter.ofPattern("dd/MM/yyyy, h:mm:ssa", Locale.UK);
     private static final DateTimeFormatter SUBMITTED_DATE_FORMATTER =
@@ -58,7 +50,6 @@ public class CaseSummaryTabView {
     private final ClaimantInformationTabDetailsBuilder claimantInformationTabDetailsBuilder;
     private final DefendantInformationTabDetailsBuilder defendantInformationTabDetailsBuilder;
     private final AdditionalDefendantInformationTabDetailsBuilder additionalDefendantInformationTabDetailsBuilder;
-    private final FeatureToggleService featureToggleService;
 
     public SummaryTab buildSummaryTab(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         ReasonsForPossessionTabDetails reasonsForPossession =
@@ -67,7 +58,7 @@ public class CaseSummaryTabView {
         TenancyTabDetails tenancyDetails = buildTenancyTabDetails(pcsCase);
         boolean walesClaim = isWalesClaim(pcsCase);
 
-        SummaryTab summaryTab = SummaryTab.builder()
+        return SummaryTab.builder()
             .repossessedPropertyAddress(pcsCase.getPropertyAddress())
             .groundsForPossession(GroundsForPossessionTabDetails.builder()
                                       .grounds(groundsBuilder.getGrounds(pcsCase))
@@ -86,42 +77,6 @@ public class CaseSummaryTabView {
             )
             .noticeDetails(buildNoticeTabDetails(pcsCase))
             .build();
-        addRecordedNoticeDetails(summaryTab, pcsCaseEntity);
-        return summaryTab;
-    }
-
-    /**
-     * Adds the methods a notice was served by, and the served date when the tab has none, from the notice rows.
-     */
-    private void addRecordedNoticeDetails(SummaryTab summaryTab, PcsCaseEntity pcsCaseEntity) {
-        if (!featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)) {
-            return;
-        }
-        Optional<NoticeOfPossessionEntity> notice = mainClaim(pcsCaseEntity)
-            .map(ClaimEntity::getNoticeOfPossession)
-            .filter(noticeEntity -> noticeEntity.getNoticeServed() == YesOrNo.YES);
-        if (notice.isEmpty()) {
-            return;
-        }
-        NoticeOfPossessionEntity noticeEntity = notice.get();
-        String methods = serviceMethods(noticeEntity).stream()
-            .map(method -> method.getMethod().getLabel())
-            .collect(Collectors.joining(", "));
-        String servedDate = noticeEntity.getNoticeDateTime() == null
-            ? formatSummaryDate(noticeEntity.getNoticeDate()) : null;
-        if (methods.isEmpty() && servedDate == null) {
-            return;
-        }
-
-        NoticeTabDetails summaryNotice = Optional.ofNullable(summaryTab.getNoticeDetails())
-            .orElseGet(NoticeTabDetails::new);
-        if (!methods.isEmpty() && StringUtils.isBlank(summaryNotice.getNoticeMethod())) {
-            summaryNotice.setNoticeMethod(methods);
-        }
-        if (summaryNotice.getNoticeServedDate() == null && servedDate != null) {
-            summaryNotice.setNoticeServedDate(servedDate);
-        }
-        summaryTab.setNoticeDetails(summaryNotice);
     }
 
     private boolean isWalesClaim(PCSCase pcsCase) {
@@ -216,14 +171,26 @@ public class CaseSummaryTabView {
     private NoticeTabDetails buildNoticeTabDetails(PCSCase pcsCase) {
         NoticeServedDetails noticeServedDetails = pcsCase.getNoticeServedDetails();
         String noticeServedDate = getNoticeServedDate(noticeServedDetails, pcsCase);
+        String noticeMethods = pcsCase.isLegalRepPrivateLandlordClaim() ? getNoticeMethods(noticeServedDetails) : null;
 
-        if (noticeServedDate == null) {
+        if (noticeServedDate == null && noticeMethods == null) {
             return null;
         }
 
         return NoticeTabDetails.builder()
             .noticeServedDate(noticeServedDate)
+            .noticeMethod(noticeMethods)
             .build();
+    }
+
+    private String getNoticeMethods(NoticeServedDetails noticeServedDetails) {
+        if (noticeServedDetails == null) {
+            return null;
+        }
+        String methods = PrivateLandlordNoticeMethods.tickedMethods(noticeServedDetails).stream()
+            .map(NoticeServiceMethod::getLabel)
+            .collect(Collectors.joining(", "));
+        return methods.isEmpty() ? null : methods;
     }
 
     private String getNoticeServedDate(NoticeServedDetails noticeServedDetails, PCSCase pcsCase) {
@@ -250,10 +217,6 @@ public class CaseSummaryTabView {
             case OTHER_ELECTRONIC -> formatSummaryDateTime(noticeServedDetails.getOtherElectronicDateTime());
             case OTHER -> formatSummaryDateTime(noticeServedDetails.getOtherDateTime());
         };
-    }
-
-    private String formatSummaryDate(LocalDate date) {
-        return date == null ? null : date.format(SUMMARY_DATE_FORMATTER);
     }
 
     private String formatSummaryDateTime(LocalDateTime dateTime) {

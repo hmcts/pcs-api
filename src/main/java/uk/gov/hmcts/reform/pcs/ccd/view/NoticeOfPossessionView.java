@@ -29,7 +29,7 @@ public class NoticeOfPossessionView {
         getMainClaim(pcsCaseEntity).ifPresent(claim -> {
             NoticeOfPossessionEntity noticeOfPossession = claim.getNoticeOfPossession();
             if (noticeOfPossession != null) {
-                boolean privateLandlord = claim.isLegalRepPrivateLandlordClaim();
+                boolean privateLandlord = claim.isPrivateLandlordClaim();
                 setNoticeOfPossessionFields(pcsCase, noticeOfPossession, privateLandlord);
                 if (privateLandlord) {
                     setPrivateLandlordFields(pcsCase, noticeOfPossession);

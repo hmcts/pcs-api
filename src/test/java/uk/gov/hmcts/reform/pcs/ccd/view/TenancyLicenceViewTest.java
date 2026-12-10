@@ -113,6 +113,25 @@ class TenancyLicenceViewTest {
     }
 
     @Test
+    void shouldShowACitizenPrivateLandlordClaimsAssuredTenancyAsThePrivateLandlordType() {
+        PcsCaseEntity entity = new PcsCaseEntity();
+        entity.setParties(new java.util.HashSet<>());
+        entity.addParty(uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity.builder()
+                            .idamId("citizen-idam-id").claimCreator(true).build());
+        entity.setClaims(List.of(ClaimEntity.builder()
+            .claimantType(uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PRIVATE_LANDLORD).pcsCase(entity).build()));
+        entity.setTenancyLicence(TenancyLicenceEntity.builder().type(CombinedLicenceType.ASSURED_TENANCY).build());
+
+        underTest.setCaseFields(pcsCase, entity);
+
+        ArgumentCaptor<TenancyLicenceDetails> captor = ArgumentCaptor.forClass(TenancyLicenceDetails.class);
+        verify(pcsCase).setTenancyLicenceDetails(captor.capture());
+        assertThat(captor.getValue().getTypeOfTenancyLicence()).isNull();
+        assertThat(captor.getValue().getPrivateLandlordTypeOfTenancyLicence())
+            .isEqualTo(PrivateLandlordTenancyLicenceType.ASSURED_TENANCY);
+    }
+
+    @Test
     void shouldShowAnAssuredTenancyAsTheEnglandType() {
         when(pcsCaseEntity.getTenancyLicence())
             .thenReturn(TenancyLicenceEntity.builder().type(CombinedLicenceType.ASSURED_TENANCY).build());
@@ -127,9 +146,9 @@ class TenancyLicenceViewTest {
 
     @ParameterizedTest
     @EnumSource(value = CombinedLicenceType.class, names = {"ASSURED_TENANCY", "OTHER", "REGULATED_TENANCY"})
-    void shouldShowALegalRepPrivateLandlordClaimsTypeAsThePrivateLandlordType(CombinedLicenceType type) {
+    void shouldShowAPrivateLandlordClaimsTypeAsThePrivateLandlordType(CombinedLicenceType type) {
         ClaimEntity claim = mock(ClaimEntity.class);
-        when(claim.isLegalRepPrivateLandlordClaim()).thenReturn(true);
+        when(claim.isPrivateLandlordClaim()).thenReturn(true);
         when(pcsCaseEntity.getClaims()).thenReturn(List.of(claim));
         when(pcsCaseEntity.getTenancyLicence()).thenReturn(TenancyLicenceEntity.builder().type(type).build());
 
@@ -146,7 +165,7 @@ class TenancyLicenceViewTest {
     @EnumSource(value = CombinedLicenceType.class, names = {"ASSURED_TENANCY", "OTHER"})
     void shouldKeepTheEnglandTypeForAClaimThatIsNotALegalRepPrivateLandlordClaim(CombinedLicenceType type) {
         ClaimEntity claim = mock(ClaimEntity.class);
-        when(claim.isLegalRepPrivateLandlordClaim()).thenReturn(false);
+        when(claim.isPrivateLandlordClaim()).thenReturn(false);
         when(pcsCaseEntity.getClaims()).thenReturn(List.of(claim));
         when(pcsCaseEntity.getTenancyLicence()).thenReturn(TenancyLicenceEntity.builder().type(type).build());
 
