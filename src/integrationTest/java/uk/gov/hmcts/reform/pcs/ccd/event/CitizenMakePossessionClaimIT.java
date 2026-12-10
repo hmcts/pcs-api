@@ -1,5 +1,9 @@
 package uk.gov.hmcts.reform.pcs.ccd.event;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.kagkarlsson.scheduler.ScheduledExecution;
+import com.github.kagkarlsson.scheduler.SchedulerClient;
+import com.github.kagkarlsson.scheduler.serializer.JacksonSerializer;
 import com.google.common.collect.ImmutableSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -48,6 +52,8 @@ import uk.gov.hmcts.reform.pcs.ccd.page.citizenmakepossessionclaim.CitizenMakePo
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
+import uk.gov.hmcts.reform.pcs.notify.model.SendEmailTaskData;
+import uk.gov.hmcts.reform.pcs.notify.service.NotificationPersonalisationFactory;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
@@ -89,6 +95,10 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
     private CitizenMakePossessionClaim citizenMakePossessionClaimEvent;
     @Autowired
     private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private SchedulerClient schedulerClient;
+    @Autowired
+    private ObjectMapper objectMapper;
 
     private Actor landlord;
     private long caseReference;
@@ -527,6 +537,70 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
 
         assertThat(refused.getErrors()).containsExactly(CASE_ACCESS_DENIED);
         assertThat(startedClaim().getClaimant()).isNull();
+    }
+
+    @Test
+    @DisplayName("emails the claimant on Save for later, and neither stores nor returns the flag")
+    void emailsTheClaimantOnSaveForLater() {
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.RELEASE_1_DOT_4);
+        CitizenPossessionClaim savedForLater = claimWithEmail(startedClaim().getDraftVersion());
+        savedForLater.setSaveForLater(VerticalYesNo.YES);
+
+        AboutToStartOrSubmitResponse<PCSCase, State> saved = saveDraft(savedForLater);
+
+        assertThat(saved.getErrors()).isNullOrEmpty();
+        assertThat(saved.getData().getCitizenPossessionClaim().getSaveForLater()).isNull();
+        assertThat(storedDraftJson()).doesNotContain("saveForLater");
+        assertThat(emailsTo(claimantEmail())).singleElement().satisfies(sent -> {
+            assertThat(sent.getTemplateId()).isEqualTo("477919e2-30c3-41fb-9b05-e6f11a43e407");
+            assertThat(sent.getPersonalisation()).containsOnly(
+                Map.entry("toLineClaimantName", "Billy Wright"),
+                Map.entry("caseNumber", NotificationPersonalisationFactory.formatCaseReference(
+                    Long.toString(caseReference))),
+                Map.entry("caseName", "Billy Wright vs Persons unknown"));
+        });
+    }
+
+    @Test
+    @DisplayName("sends no email on Save and continue")
+    void sendsNoEmailOnSaveAndContinue() {
+        assertThat(saveDraft(claimWithEmail(startedClaim().getDraftVersion())).getErrors()).isNullOrEmpty();
+
+        assertThat(emailsTo(claimantEmail())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("sends no email when a Save for later is refused as stale")
+    void sendsNoEmailWhenASaveForLaterIsRefusedAsStale() {
+        Long shownVersion = startedClaim().getDraftVersion();
+        assertThat(saveDraft(claimWithEmail(shownVersion)).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim stale = claimWithEmail(shownVersion);
+        stale.setSaveForLater(VerticalYesNo.YES);
+        AboutToStartOrSubmitResponse<PCSCase, State> refused = saveDraft(stale);
+
+        assertThat(refused.getErrors()).containsExactly(DRAFT_CHANGED);
+        assertThat(emailsTo(claimantEmail())).isEmpty();
+    }
+
+    private String claimantEmail() {
+        return "claimant-" + caseReference + "@example.com";
+    }
+
+    private CitizenPossessionClaim claimWithEmail(Long draftVersion) {
+        CitizenPossessionClaim claim = claimFrom(draftVersion, "Billy");
+        claim.getClaimant().setLastName("Wright");
+        claim.getClaimant().setContactByEmail(VerticalYesNo.NO);
+        claim.getClaimant().setEmailAddress(claimantEmail());
+        return claim;
+    }
+
+    private List<SendEmailTaskData> emailsTo(String email) {
+        return schedulerClient.getScheduledExecutionsForTask("send-email-task").stream()
+            .map(ScheduledExecution::getRawData)
+            .map(data -> new JacksonSerializer(objectMapper).deserialize(SendEmailTaskData.class, data))
+            .filter(sent -> email.equals(sent.getEmailAddress()))
+            .toList();
     }
 
     private CitizenPossessionClaim startedClaim() {

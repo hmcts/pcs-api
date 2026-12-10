@@ -20,6 +20,9 @@ public enum EmailTemplate {
     MAKE_A_CLAIM_DEFENDANT_RESPONSE_RECEIVED("make-a-claim-defendant-response-received"),
     MAKE_A_CLAIM_CLAIM_ISSUED("make-a-claim-claim-issued"),
 
+    // Citizen Make a Claim Email Templates
+    CITIZEN_CLAIM_SAVED_FOR_LATER("citizen-claim-saved-for-later"),
+
     // Gen App Email Templates
     GENERAL_APPLICATION_RECEIVED("general-application-received"),
 
