@@ -18,8 +18,9 @@ import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 
 /**
  * The methods a private landlord's notice was served by, each with its date and details, and the primary method.
- * A submitted claim holds them as notice rows with the primary stored on the notice, because the case data carries
- * only the primary method for the defendant pages; a draft holds them in the case data.
+ * A submitted claim stores the primary on the notice, with a row for each method, because the case data carries only
+ * the primary method for the defendant pages; an early citizen claim has the primary and no rows. A draft holds the
+ * methods in the case data.
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class PrivateLandlordNoticeRecords {
@@ -40,8 +41,12 @@ public final class PrivateLandlordNoticeRecords {
                 .map(PrivateLandlordNoticeRecords::toRecord)
                 .toList())
             .orElse(List.of());
+        Optional<MethodRecord> stored = notice.flatMap(PrivateLandlordNoticeRecords::storedPrimary);
         if (!rows.isEmpty()) {
-            return new Methods(rows, notice.map(PrivateLandlordNoticeRecords::storedPrimary));
+            return new Methods(rows, stored);
+        }
+        if (stored.isPresent()) {
+            return new Methods(List.of(stored.get()), stored);
         }
 
         List<MethodRecord> ticked = PrivateLandlordNoticeMethods.tickedMethods(details).stream()
@@ -51,9 +56,9 @@ public final class PrivateLandlordNoticeRecords {
             .map(method -> toRecord(details, method)));
     }
 
-    private static MethodRecord storedPrimary(NoticeOfPossessionEntity notice) {
-        return notice.getServingMethod() == null ? null
-            : new MethodRecord(notice.getServingMethod(), notice.getNoticeDate(), notice.getNoticeDetails());
+    private static Optional<MethodRecord> storedPrimary(NoticeOfPossessionEntity notice) {
+        return Optional.ofNullable(notice.getServingMethod())
+            .map(method -> new MethodRecord(method, notice.getNoticeDate(), notice.getNoticeDetails()));
     }
 
     private static MethodRecord toRecord(NoticeServedDetails details, NoticeServiceMethod method) {

@@ -13,6 +13,7 @@ import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
@@ -35,6 +36,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.ReasonsForPossessionTabDet
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.SummaryTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.AdditionalDefendantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.ClaimantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.DefendantInformationTabDetailsBuilder;
@@ -46,6 +51,7 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -721,6 +727,54 @@ class CaseSummaryTabViewTest {
             .build();
 
         assertThat(underTest.buildSummaryTab(pcsCase, null).getNoticeDetails()).isNull();
+    }
+
+    private PcsCaseEntity entityWithNotice(NoticeOfPossessionEntity notice) {
+        PcsCaseEntity pcsCaseEntity = new PcsCaseEntity();
+        ClaimEntity claim = ClaimEntity.builder().claimantType(ClaimantType.PRIVATE_LANDLORD).build();
+        claim.setNoticeOfPossession(notice);
+        pcsCaseEntity.setClaims(new ArrayList<>(List.of(claim)));
+        return pcsCaseEntity;
+    }
+
+    private static PCSCase privateLandlordCaseWithNotice() {
+        return PCSCase.builder()
+            .claimantTypePrivateLandlord(YesOrNo.YES)
+            .noticeServedDetails(NoticeServedDetails.builder().build())
+            .build();
+    }
+
+    @Test
+    void shouldShowTheStoredPrimaryOfAClaimWithNoMethodRowsOnTheSummary() {
+        NoticeOfPossessionEntity notice = NoticeOfPossessionEntity.builder()
+            .noticeServed(YesOrNo.YES)
+            .servingMethod(NoticeServiceMethod.EMAIL)
+            .noticeDate(LocalDate.of(2026, 8, 3))
+            .build();
+
+        SummaryTab summaryTab = underTest.buildSummaryTab(privateLandlordCaseWithNotice(), entityWithNotice(notice));
+
+        assertThat(summaryTab.getNoticeDetails().getNoticeMethod()).isEqualTo(NoticeServiceMethod.EMAIL.getLabel());
+        assertThat(summaryTab.getNoticeDetails().getNoticeServedDate()).isEqualTo("03/08/2026");
+    }
+
+    @Test
+    void shouldShowTheStoredPrimaryDateEvenWhenARowIsEarlierOnTheSummary() {
+        NoticeOfPossessionEntity notice = NoticeOfPossessionEntity.builder()
+            .noticeServed(YesOrNo.YES)
+            .servingMethod(NoticeServiceMethod.EMAIL)
+            .noticeDate(LocalDate.of(2026, 8, 3))
+            .build();
+        notice.addServiceMethod(NoticeServiceMethodEntity.builder()
+            .method(NoticeServiceMethod.FIRST_CLASS_POST).servedDate(LocalDate.of(2026, 8, 1)).displayOrder(1).build());
+        notice.addServiceMethod(NoticeServiceMethodEntity.builder()
+            .method(NoticeServiceMethod.EMAIL).servedDate(LocalDate.of(2026, 8, 3)).displayOrder(2).build());
+
+        SummaryTab summaryTab = underTest.buildSummaryTab(privateLandlordCaseWithNotice(), entityWithNotice(notice));
+
+        assertThat(summaryTab.getNoticeDetails().getNoticeServedDate()).isEqualTo("03/08/2026");
+        assertThat(summaryTab.getNoticeDetails().getNoticeMethod()).isEqualTo(
+            NoticeServiceMethod.FIRST_CLASS_POST.getLabel() + ", " + NoticeServiceMethod.EMAIL.getLabel());
     }
 
     private static <T> ListValue<T> listValue(T value) {

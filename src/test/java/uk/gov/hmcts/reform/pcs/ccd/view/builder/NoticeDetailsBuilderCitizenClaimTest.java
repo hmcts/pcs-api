@@ -208,6 +208,41 @@ class NoticeDetailsBuilderCitizenClaimTest {
     }
 
     @Test
+    void shouldShowTheStoredPrimaryWhenTheClaimHasNoMethodRows() {
+        claim.setNoticeOfPossession(served(NoticeServiceMethod.EMAIL, THIRD_AUGUST, "tom@example.com"));
+
+        PCSCase pcsCase = loaded(LegislativeCountry.ENGLAND);
+        NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
+
+        assertThat(pcsCase.getNoticeServedDetails().getServiceMethod()).isEqualTo(NoticeServiceMethod.EMAIL);
+        assertThat(pcsCase.getNoticeServedDetails().getPostedDate()).isEqualTo(THIRD_AUGUST);
+        assertThat(pcsCase.getNoticeServedDetails().getEmailAddress()).isEqualTo("tom@example.com");
+        assertThat(tab.getNoticeMethod()).isEqualTo(NoticeServiceMethod.EMAIL.getLabel());
+        assertThat(tab.getNoticeDate()).isEqualTo("3 August 2026");
+        assertThat(tab.getNoticeEmailAddress()).isEqualTo("tom@example.com");
+        assertThat(tab.getNoticeServiceMethods()).singleElement()
+            .extracting(ListValue::getValue)
+            .extracting(NoticeServiceMethodTabDetails::getMethod, NoticeServiceMethodTabDetails::getDateServed,
+                        NoticeServiceMethodTabDetails::getDetails)
+            .containsExactly(NoticeServiceMethod.EMAIL.getLabel(), "3 August 2026", "tom@example.com");
+    }
+
+    @Test
+    void shouldShowTheStoredPrimaryEvenWhenARowIsEarlier() {
+        NoticeOfPossessionEntity notice = served(NoticeServiceMethod.EMAIL, THIRD_AUGUST, "tom@example.com");
+        addRow(notice, NoticeServiceMethod.FIRST_CLASS_POST, FIRST_AUGUST, null, 1);
+        addRow(notice, NoticeServiceMethod.EMAIL, THIRD_AUGUST, "tom@example.com", 2);
+        claim.setNoticeOfPossession(notice);
+
+        NoticeTabDetails tab = underTest.buildNoticeTabDetails(loaded(LegislativeCountry.ENGLAND), pcsCaseEntity);
+
+        assertThat(tab.getNoticeMethod()).isEqualTo(NoticeServiceMethod.EMAIL.getLabel());
+        assertThat(tab.getNoticeDate()).isEqualTo("3 August 2026");
+        assertThat(tab.getNoticeEmailAddress()).isEqualTo("tom@example.com");
+        assertThat(tab.getNoticeServiceMethods()).hasSize(2);
+    }
+
+    @Test
     void shouldCopeWithNoNoticeAtAll() {
         assertThatCode(() -> {
             underTest.buildNoticeTabDetails(loaded(LegislativeCountry.ENGLAND), pcsCaseEntity);

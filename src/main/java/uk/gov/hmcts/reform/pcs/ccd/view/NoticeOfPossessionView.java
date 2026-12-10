@@ -118,10 +118,6 @@ public class NoticeOfPossessionView {
         noticeServedDetails.setServiceMethods(methods);
     }
 
-    /**
-     * The defendant pages read one method, its date and its details. A private landlord records a date only, so it
-     * goes in a date field the pages read first for every method; the other methods stay on the notice rows.
-     */
     private static void setPrimaryMethodFields(NoticeServedDetails noticeServedDetails,
                                                NoticeOfPossessionEntity noticeOfPossessionEntity,
                                                NoticeServiceMethod servingMethod) {
