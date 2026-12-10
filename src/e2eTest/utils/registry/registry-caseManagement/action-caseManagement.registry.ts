@@ -14,6 +14,7 @@ import { ClickLinkAction } from "@utils/actions/element-actions/clickLink.action
 import { ClickSummaryAction } from "@utils/actions/element-actions/clickSummary.action";
 import { RetryOnCallBackError } from "@utils/actions/element-actions/reTryOnCallBackError.action";
 import { IAction } from "@utils/interfaces";
+import { LaunchDarklyAction } from "@utils/actions/custom-actions/launchDarkly.action";
 
 
 export class ActionCMRegistry {
@@ -133,6 +134,7 @@ export class ActionCMRegistry {
     ['selectReplyToMessage', new CaseManagementAction()],
     ['replyToMessageWithDetails', new CaseManagementAction()],
     ['confirmReplyMessage', new CaseManagementAction()],
+    ['skipTestIfFlagOff', new LaunchDarklyAction()],
 
   ]);
 

@@ -11,6 +11,7 @@ import {
 import {getBSTMinutesBetween} from "@utils/common/string.utils";
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
+import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
 
 
 test.use({ storageState: undefined })
@@ -52,6 +53,7 @@ test.use({ storageState: undefined })
           ],
         },
         async () => {
+          let msg = CaseManagementCommonUtils.generateRandomString(sendNewMessage.messageTextInput as number)
           let sentTimes: string[] = [];
           let repliedTimes: string[] = [];
         await test.step(`Given the user selects the "Send and Reply Messages" event from the event dropdown`, async () => {
@@ -82,7 +84,7 @@ test.use({ storageState: undefined })
               question2: sendNewMessage.messageUrgentQuestion,
               option2: sendNewMessage.noRadioOptions,
               label2: sendNewMessage.messageTextLabel,
-              input2: sendNewMessage.messageTextInput,
+              input2: msg,
               nextPage:checkYourAnswersSendNewMessage.mainHeader
             });
           });
@@ -139,7 +141,9 @@ test.use({ storageState: undefined })
           await test.step('And the Judge selects the message they want to reply to from the dropdown', async () => {
             await performAction('selectReplyToMessage', {
               dropQn: replyToMessage.whichMessageYouReplyQuestion,
-              dropDownOptions: 1,
+              messageSubject: sendNewMessage.subjectTextInput,
+              from: user.hearingCenterAdmin.userName,
+              sentDateTime: sentTimes,
               nextPage:replyToMessageDetails.mainHeader
           });
           });

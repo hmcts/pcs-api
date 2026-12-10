@@ -128,7 +128,7 @@ export class CaseManagementAction implements IAction {
       ['sendNewMessage', ()=> this.sendNewMessage(fieldName as actionRecord)],
       ['confirmSentMessage',()=> this.confirmSentMessage()],
       ['verifyOpenMessageDetails', ()=> this.verifyOpenMessageDetails(page, fieldName as actionRecord)],
-      ['selectReplyToMessage', () => this.selectReplyToMessage(fieldName as actionRecord)],
+      ['selectReplyToMessage', () => this.selectReplyToMessage(page, fieldName as actionRecord)],
       ['replyToMessageWithDetails', ()=> this.replyToMessageWithDetails(fieldName as actionRecord)],
       ['confirmReplyMessage', () => this.confirmReplyMessage()],
     ]);
@@ -1201,7 +1201,7 @@ private formatDisplayDate(entered: string): string {
       question: sendMessageData.question2,
       option: sendMessageData.option2,
     });
-    await performAction('inputText', sendMessageData.label2, CaseManagementCommonUtils.generateRandomString(sendMessageData.input2 as number));
+    await performAction('inputText', sendMessageData.label2, sendMessageData.input2);
     await performAction('reTryOnCallBackError', sendNewMessage.continueButton, sendMessageData.nextPage as string);
   }
 
@@ -1241,13 +1241,29 @@ private formatDisplayDate(entered: string): string {
     await performAction('signOutAction');
   }
 
-  private async selectReplyToMessage(optionData: actionRecord): Promise<void> {
+  private async selectReplyToMessage(page: Page, optionData: actionRecord): Promise<void> {
     await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid});
     await performValidation('text', {
       elementType: 'paragraph',
       text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
     });
-    await performAction('select', optionData.dropQn, optionData.dropDownOptions);
+    if (optionData.messageSubject) {
+      // Option label e.g. "TestSubject, from pcs hearing centre administrator first, 10 Dec 2026, 5:05pm".
+      // sentDateTime holds every minute in the window the message was sent ("10 Dec 2026, 5:05 PM"), so
+      // build a candidate label for each and select whichever one the dropdown actually contains.
+      const candidates = ([] as string[]).concat(optionData.sentDateTime as string | string[])
+        .map(t => `${optionData.messageSubject}, from ${optionData.from}, ${t.replace(/\s*(AM|PM)$/i, m => m.trim().toLowerCase())}`);
+      const options = page.locator('option');
+      await expect(options.filter({hasText: String(optionData.messageSubject)}).first()).toBeAttached();
+      const optionTexts = (await options.allTextContents()).map(t => t.trim());
+      const match = candidates.find(c => optionTexts.includes(c));
+      if (!match) {
+        throw new Error(`No reply-to option matched any of [${candidates.join(' | ')}]. Options found: [${optionTexts.join(' | ')}]`);
+      }
+      await performAction('select', optionData.dropQn, match);
+    } else {
+      await performAction('select', optionData.dropQn, optionData.dropDownOptions);
+    }
     await performAction('reTryOnCallBackError', replyToMessage.continueButton, optionData.nextPage as string);
   }
 
