@@ -12,31 +12,38 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkReasonEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CasePartyFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.EntityRoleCodeEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyOrganisationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
+import uk.gov.hmcts.reform.pcs.ccd.repository.EntityRoleCodeRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.hearings.config.ServiceHearingValuesConfiguration;
+import uk.gov.hmcts.reform.pcs.hearings.model.CaseFlags;
 import uk.gov.hmcts.reform.pcs.hearings.model.CaseCategory;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingWindow;
 import uk.gov.hmcts.reform.pcs.hearings.model.IndividualDetails;
 import uk.gov.hmcts.reform.pcs.hearings.model.OrganisationDetails;
 import uk.gov.hmcts.reform.pcs.hearings.model.PartyDetails;
+import uk.gov.hmcts.reform.pcs.hearings.model.FlagDetails;
 import uk.gov.hmcts.reform.pcs.hearings.model.ServiceHearingValues;
 import uk.gov.hmcts.reform.pcs.hearings.model.ServiceLinkedCases;
 
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
@@ -52,6 +59,7 @@ public class ServiceHearingValuesMapper {
     static final int DUTY_SOLICITOR_ATTENDEES = 1;
     static final String CASE_FLAGS_PREFIX = "Case Flags: ";
     static final String ACTIVE_FLAG_STATUS = "Active";
+    static final Set<String> HEARING_FLAG_STATUSES = Set.of(ACTIVE_FLAG_STATUS, "Requested");
     static final String URGENT_CASE_FLAG_CODE = "CF0007";
     static final String PARTY_TYPE_INDIVIDUAL = "IND";
     static final String PARTY_TYPE_ORGANISATION = "ORG";
@@ -63,34 +71,44 @@ public class ServiceHearingValuesMapper {
     private static final String COMMENT_OPEN = " (Comments: ";
     private static final String COMMENT_CLOSE = ")";
     private static final String CASE_FILE_VIEW_PATH = "/cases/case-details/%d#Case%%20File%%20View";
+    private static final String CASE_FLAGS_PATH = "/cases/case-details/%d#Case%%20flags";
+    private static final String PARTY_ROLE_SEPARATOR = " - ";
     private static final String HEARING_PRIORITY_URGENT = "Urgent";
-    private static final String PERSONS_UNKNOWN = "Persons unknown";
+    private static final String PERSONS_UNKNOWN_FIRST_NAME = "Persons";
+    private static final String PERSONS_UNKNOWN_LAST_NAME = "unknown";
 
     private final ServiceHearingValuesConfiguration defaults;
     private final PcsCaseService pcsCaseService;
     private final PcsCaseRepository pcsCaseRepository;
     private final CaseNameFormatter caseNameFormatter;
     private final IndividualDetailsFlagMapper individualDetailsFlagMapper;
+    private final EntityRoleCodeRepository entityRoleCodeRepository;
+
     private final String manageCaseUrl;
+    private final String hmctsServiceId;
 
     public ServiceHearingValuesMapper(ServiceHearingValuesConfiguration defaults,
                                       PcsCaseService pcsCaseService,
                                       PcsCaseRepository pcsCaseRepository,
                                       CaseNameFormatter caseNameFormatter,
                                       IndividualDetailsFlagMapper individualDetailsFlagMapper,
-                                      @Value("${manage_case.url}") String manageCaseUrl) {
+                                      EntityRoleCodeRepository entityRoleCodeRepository,
+                                      @Value("${manage_case.url}") String manageCaseUrl,
+                                      @Value("${hmcts.serviceId}") String hmctsServiceId) {
         this.defaults = defaults;
         this.pcsCaseService = pcsCaseService;
         this.pcsCaseRepository = pcsCaseRepository;
         this.caseNameFormatter = caseNameFormatter;
         this.individualDetailsFlagMapper = individualDetailsFlagMapper;
+        this.entityRoleCodeRepository = entityRoleCodeRepository;
         this.manageCaseUrl = manageCaseUrl;
+        this.hmctsServiceId = hmctsServiceId;
     }
 
     @Transactional(readOnly = true)
     public ServiceHearingValues getServiceHearingValues(long caseReference) {
         PcsCaseEntity pcsCase = pcsCaseService.loadCase(caseReference);
-        ServiceHearingValues values = defaults.getDefaultValues();
+        ServiceHearingValues values = defaults.getDefaultValues(hmctsServiceId);
 
         String caseName = caseNameFormatter.formatCaseName(pcsCase);
         values.setCaseId(String.valueOf(pcsCase.getCaseReference()));
@@ -113,6 +131,7 @@ public class ServiceHearingValuesMapper {
         }
         values.setCaseInterpreterRequiredFlag(caseInterpreterRequired(pcsCase));
         values.setCaseCategories(caseCategories(pcsCase));
+        values.setCaseFlags(caseFlags(pcsCase, parties));
 
         log.info("Built service hearing values for case {}", caseReference);
         return values;
@@ -197,6 +216,12 @@ public class ServiceHearingValuesMapper {
             .toList();
     }
 
+    private static Stream<PartyEntity> activeParties(PcsCaseEntity pcsCase) {
+        return pcsCase.getParties().stream()
+            .filter(Objects::nonNull)
+            .filter(party -> !party.isRemoved());
+    }
+
     // defendantFlags is the historical name on PartyEntity for a person's flags, including claimants
     private PartyDetails partyDetails(PartyEntity party) {
         String partyType = partyType(party);
@@ -219,8 +244,8 @@ public class ServiceHearingValuesMapper {
             details.setFirstName(party.getOrgName());
             details.setLastName(UNDERLESSEE_OR_MORTGAGEE_LAST_NAME);
         } else if (party.getNameKnown() == VerticalYesNo.NO) {
-            details.setFirstName(PERSONS_UNKNOWN);
-            details.setLastName(PERSONS_UNKNOWN);
+            details.setFirstName(PERSONS_UNKNOWN_FIRST_NAME);
+            details.setLastName(PERSONS_UNKNOWN_LAST_NAME);
         } else {
             details.setFirstName(party.getFirstName());
             details.setLastName(party.getLastName());
@@ -297,6 +322,91 @@ public class ServiceHearingValuesMapper {
             .filter(party -> !party.isRemoved())
             .count();
         return Math.toIntExact(activeParties) + DUTY_SOLICITOR_ATTENDEES;
+    }
+
+    // Case-level flags have no party, so partyID and partyName are left empty
+    private CaseFlags caseFlags(PcsCaseEntity pcsCase, List<PartyDetails> parties) {
+        List<FlagDetails> flags = new ArrayList<>();
+        hearingFlags(pcsCase.getCaseFlags())
+            .map(flag -> flagDetails(flag, null, null))
+            .forEach(flags::add);
+
+        List<PartyEntity> flaggedParties = activeParties(pcsCase)
+            .filter(party -> hearingFlags(party.getDefendantFlags()).findAny().isPresent())
+            .toList();
+        if (!flaggedParties.isEmpty()) {
+            Map<String, PartyDetails> partiesById = new HashMap<>();
+            parties.forEach(party -> partiesById.put(party.getPartyID(), party));
+            Map<String, String> roleNames = roleNames();
+
+            flaggedParties.forEach(party -> {
+                String partyId = party.getId().toString();
+                String partyName = partyName(partiesById.get(partyId), roleNames.get(party.getEntityRoleCodeKey()));
+                hearingFlags(party.getDefendantFlags())
+                    .map(flag -> flagDetails(flag, partyId, partyName))
+                    .forEach(flags::add);
+            });
+        }
+
+        if (flags.isEmpty()) {
+            return null;
+        }
+
+        return CaseFlags.builder()
+            .flags(flags)
+            .flagAmendUrl(String.format(CASE_FLAGS_PATH, pcsCase.getCaseReference()))
+            .build();
+    }
+
+    private static Stream<? extends BaseCaseFlag> hearingFlags(List<? extends BaseCaseFlag> flags) {
+        return flags.stream()
+            .filter(Objects::nonNull)
+            .filter(flag -> flag.getDefaultStatus() != null && HEARING_FLAG_STATUSES.contains(flag.getDefaultStatus()))
+            .filter(flag -> flag.getFlagRefData() != null);
+    }
+
+    private static FlagDetails flagDetails(BaseCaseFlag flag, String partyId, String partyName) {
+        return FlagDetails.builder()
+            .partyID(partyId)
+            .partyName(partyName)
+            .flagId(flag.getFlagRefData().getFlagCode())
+            .flagDescription(flagDescription(flag))
+            .flagStatus(flag.getDefaultStatus())
+            .flagComment(flag.getFlagComment())
+            .dateTimeCreated(flag.getDateTimeCreated())
+            .dateTimeModified(flag.getDateTimeModified())
+            .build();
+    }
+
+    // ExUI shows the description under an interpreter flag's name, so it carries the language
+    private static String flagDescription(BaseCaseFlag flag) {
+        String flagCode = flag.getFlagRefData().getFlagCode();
+        boolean interpreter = IndividualDetailsFlagMapper.SPOKEN_LANGUAGE_INTERPRETER.equals(flagCode)
+            || IndividualDetailsFlagMapper.SIGN_LANGUAGE_INTERPRETER.equals(flagCode);
+        if (interpreter && flag.getSubTypeValue() != null && !flag.getSubTypeValue().isBlank()) {
+            return flag.getSubTypeValue();
+        }
+        return FlagText.name(flag);
+    }
+
+    // English role names from entity_role_code, keyed by entity_role_code key
+    private Map<String, String> roleNames() {
+        return entityRoleCodeRepository.findAll()
+            .stream()
+            .filter(roleCode -> roleCode.getValueEn() != null && !roleCode.getValueEn().isBlank())
+            .collect(Collectors
+            .toMap(EntityRoleCodeEntity::getKey, roleCode -> roleCode.getValueEn().strip()));
+    }
+
+    // e.g. "Bob Bobbington - Claimant"; just the name until the party has a role with an English name
+    private static String partyName(PartyDetails party, String roleName) {
+        IndividualDetails individual = party.getIndividualDetails();
+        String name = individual == null
+            ? party.getOrganisationDetails().getName()
+            : Stream.of(individual.getFirstName(), individual.getLastName())
+                .filter(Objects::nonNull)
+                .collect(Collectors.joining(" "));
+        return roleName == null ? name : name + PARTY_ROLE_SEPARATOR + roleName;
     }
 
     private List<CaseCategory> caseCategories(PcsCaseEntity pcsCase) {
