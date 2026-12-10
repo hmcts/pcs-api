@@ -1,6 +1,6 @@
 import { testDocument, testDocumentListValue } from "@utils/common/uploadDocument.utils";
 import { generateRandomFirstAndLastNames } from "@utils/common/userData.utils";
-import { RELEASE_1_4_ENABLED, whenLdFlag } from "@utils/actions/custom-actions/launchDarkly.action";
+import { LD_FLAGS, whenLdFlag } from "@utils/actions/custom-actions/launchDarkly.action";
 
 const names = generateRandomFirstAndLastNames({
 countOfFirstNamesToGenerate: 3,
@@ -24,7 +24,7 @@ export const submitCaseApiDataWales = {
     },
     claimAgainstTrespassers: 'NO',
     // HDPI-7998: the Exempt landlord page is removed when release 1.4 is ON, so no value is sent then.
-    isExemptLandlord: whenLdFlag(RELEASE_1_4_ENABLED, { on: undefined, off: 'YES' }),
+    isExemptLandlord: whenLdFlag(LD_FLAGS.RELEASE_1_4, { on: undefined, off: 'YES' }),
     claimantContactEmail: 'pcs-solicitor-automation@test.com',
     isCorrectClaimantContactEmail: 'YES',
     orgAddressFound: 'Yes',
@@ -171,7 +171,7 @@ export const submitCaseApiDataWales = {
     },
     claimAgainstTrespassers: 'NO',
     // HDPI-7998: the Exempt landlord page is removed when release 1.4 is ON, so no value is sent then.
-    isExemptLandlord: whenLdFlag(RELEASE_1_4_ENABLED, { on: undefined, off: 'YES' }),
+    isExemptLandlord: whenLdFlag(LD_FLAGS.RELEASE_1_4, { on: undefined, off: 'YES' }),
     claimantContactEmail: 'pcs-solicitor-automation@test.com',
     isCorrectClaimantContactEmail: 'YES',
     orgAddressFound: 'Yes',

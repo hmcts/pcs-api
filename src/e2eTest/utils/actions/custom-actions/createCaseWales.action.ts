@@ -11,7 +11,7 @@ import {
   prohibitedConductWales,
 } from '@data/page-data-figma';
 import {asbQuestionsWales} from '@data/page-data/asbQuestionsWales.page.data';
-import {RELEASE_1_4_ENABLED, resolveLdFlagged, whenLdFlag} from '@utils/actions/custom-actions/launchDarkly.action';
+import {LD_FLAGS, resolveLdFlagged, whenLdFlag} from '@utils/actions/custom-actions/launchDarkly.action';
 
 export class CreateCaseWalesAction extends CreateCaseAction implements IAction {
   async execute(page: Page, action: string, fieldName: actionData | actionRecord, data?: actionData): Promise<void> {
@@ -31,8 +31,8 @@ export class CreateCaseWalesAction extends CreateCaseAction implements IAction {
 
   // HDPI-7998: the Exempt landlord page is removed from the Wales journey when release 1.4 is ON.
   private async selectClaimantDetails(claimant: actionRecord) {
-    const release1dot4Enabled = await resolveLdFlagged(whenLdFlag(RELEASE_1_4_ENABLED, {on: true, off: false}));
-    await test.step(`Exempt landlord page is shown only when feature flag ${RELEASE_1_4_ENABLED} is OFF - It is ${release1dot4Enabled} for current run`, async () => {
+    const release1dot4Enabled = await resolveLdFlagged(whenLdFlag(LD_FLAGS.RELEASE_1_4, {on: true, off: false}));
+    await test.step(`Exempt landlord page is shown only when feature flag ${LD_FLAGS.RELEASE_1_4} is OFF - It is ${release1dot4Enabled} for current run`, async () => {
       if (release1dot4Enabled) {
         await performValidation('mainHeader', contactPreferences.mainHeader);
         await performValidation('elementNotToBeVisible', exemptLandlord.wereYouRegisteredUnderPart1Question);
@@ -48,8 +48,8 @@ export class CreateCaseWalesAction extends CreateCaseAction implements IAction {
 
   // HDPI-7998: the Case Details tab drops the exempt landlord question when release 1.4 is ON.
   private async validateExemptLandlordCaseDetails(caseSummaryData: actionRecord) {
-    const release1dot4Enabled = await resolveLdFlagged(whenLdFlag(RELEASE_1_4_ENABLED, {on: true, off: false}));
-    await test.step(`Claimant registration and licensing is shown only when feature flag ${RELEASE_1_4_ENABLED} is OFF - It is ${release1dot4Enabled} for current run`, async () => {
+    const release1dot4Enabled = await resolveLdFlagged(whenLdFlag(LD_FLAGS.RELEASE_1_4, {on: true, off: false}));
+    await test.step(`Claimant registration and licensing is shown only when feature flag ${LD_FLAGS.RELEASE_1_4} is OFF - It is ${release1dot4Enabled} for current run`, async () => {
       if (release1dot4Enabled) {
         await performValidation('elementNotToBeVisible', exemptLandlord.wereYouRegisteredUnderPart1Question);
         return;
