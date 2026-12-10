@@ -1,9 +1,12 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,12 +32,17 @@ import uk.gov.hmcts.reform.sendletter.api.SendLetterApi;
 import uk.gov.hmcts.reform.sendletter.api.SendLetterResponse;
 import uk.gov.hmcts.reform.sendletter.api.model.v3.LetterV3;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
+import javax.imageio.ImageIO;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -151,6 +159,19 @@ class ClaimPackEvidenceLimitTest {
         assertThat(postedPages()).isEqualTo(PAGES_WITHOUT_EVIDENCE);
     }
 
+    @Test
+    @DisplayName("Prints the claimant's converted evidence in greyscale")
+    void shouldPrintConvertedEvidenceInGreyscale() throws IOException {
+        DocumentEntity photo = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .fileName("photo.png").contentType("image/png").build();
+        when(letterDocumentFetcher.fetchBytes(photo.getDocumentId())).thenReturn(png());
+
+        send(photo);
+
+        // Coversheet and claim form, each padded to a sheet, then the photo.
+        assertThat(postedImageColourSpaces(4)).containsExactly("DeviceGray");
+    }
+
     private SentLetter send(DocumentEntity evidence) {
         return underTest.sendPack(pcsCase, defendant, LetterType.DEFENDANT_CLAIM_PACK, "Jane Doe", address,
             List.of(claimForm, evidence), List.of(evidence));
@@ -162,6 +183,32 @@ class ClaimPackEvidenceLimitTest {
         try (PDDocument letter = Loader.loadPDF(pdf)) {
             return letter.getNumberOfPages();
         }
+    }
+
+    private List<String> postedImageColourSpaces(int pageIndex) throws IOException {
+        verify(sendLetterApi).sendLetter(eq("s2s"), letterCaptor.capture());
+        byte[] pdf = Base64.getDecoder().decode(letterCaptor.getValue().documents.getFirst().content);
+        try (PDDocument letter = Loader.loadPDF(pdf)) {
+            PDResources resources = letter.getPage(pageIndex).getResources();
+            List<String> colourSpaces = new ArrayList<>();
+            for (COSName name : resources.getXObjectNames()) {
+                if (resources.getXObject(name) instanceof PDImageXObject image) {
+                    colourSpaces.add(image.getColorSpace().getName());
+                }
+            }
+            return colourSpaces;
+        }
+    }
+
+    private static byte[] png() throws IOException {
+        BufferedImage image = new BufferedImage(200, 100, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        graphics.setColor(Color.RED);
+        graphics.fillRect(0, 0, 200, 100);
+        graphics.dispose();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", out);
+        return out.toByteArray();
     }
 
     private static DocumentEntity document(String fileName, Long size) {

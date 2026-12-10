@@ -9,6 +9,7 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.DocToolkitException;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PdfPart;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PdfRequest;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PdfResult;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintColour;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintOptions;
 
 import java.io.IOException;
@@ -35,6 +36,11 @@ public class BulkPrintLetterAssembler {
         .maxOutputBytes(MAX_LETTER_BYTES)
         .resolutionDpi(LETTER_DPI)
         .build();
+    // Converted pages of a letter carrying documents from outside PCS, such as a claimant's Word or photo evidence,
+    // are greyscale: about 40% smaller than CMYK. PDFs are never converted, since every page would become an image.
+    private final PrintOptions thirdPartyPrintOptions = printOptions.toBuilder()
+        .colour(PrintColour.GRAYSCALE)
+        .build();
 
     public BulkPrintLetterAssembler(DocToolkit docToolkit) {
         this.docToolkit = docToolkit;
@@ -50,7 +56,7 @@ public class BulkPrintLetterAssembler {
     public AssembledLetter assembleLetter(String title, byte[] coversheet, List<LetterDocument> documents) {
         PdfRequest.Builder request = PdfRequest.builder(title)
             .document(PdfPart.builder(DocSource.bytes(coversheet, "coversheet.pdf")).unchanged().build())
-            .print(printOptions);
+            .print(documents.stream().anyMatch(LetterDocument::thirdParty) ? thirdPartyPrintOptions : printOptions);
         for (int i = 0; i < documents.size(); i++) {
             LetterDocument document = documents.get(i);
             DocSource source = DocSource.bytes(document.content(), nameOf(document, i), document.contentType());
@@ -123,12 +129,20 @@ public class BulkPrintLetterAssembler {
      *
      * @param fileName the stored file name; may be missing for documents PCS generated
      * @param contentType the stored media type; null or wrong is tolerated, the content decides
+     * @param thirdParty whether it came from outside PCS, such as a claimant's evidence; the letter's converted pages
+     *     are then greyscale
      */
-    public record LetterDocument(String fileName, String contentType, byte[] content) {
+    public record LetterDocument(String fileName, String contentType, byte[] content, boolean thirdParty) {
+
+        public LetterDocument(String fileName, String contentType, byte[] content) {
+            this(fileName, contentType, content, false);
+        }
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof LetterDocument(String otherName, String otherType, byte[] otherContent)
+            return other instanceof LetterDocument(String otherName, String otherType, byte[] otherContent,
+                                                   boolean otherThirdParty)
+                && thirdParty == otherThirdParty
                 && Objects.equals(fileName, otherName)
                 && Objects.equals(contentType, otherType)
                 && Arrays.equals(content, otherContent);
@@ -136,13 +150,13 @@ public class BulkPrintLetterAssembler {
 
         @Override
         public int hashCode() {
-            return 31 * Objects.hash(fileName, contentType) + Arrays.hashCode(content);
+            return 31 * Objects.hash(fileName, contentType, thirdParty) + Arrays.hashCode(content);
         }
 
         @Override
         public String toString() {
             return "LetterDocument[fileName=" + fileName + ", contentType=" + contentType + ", "
-                + (content == null ? 0 : content.length) + " bytes]";
+                + (content == null ? 0 : content.length) + " bytes, thirdParty=" + thirdParty + "]";
         }
     }
 }

@@ -129,6 +129,41 @@ class BulkPrintLetterAssemblerTest {
     }
 
     @Test
+    @DisplayName("Converts a claimant's evidence in greyscale and keeps PDFs as they are")
+    void shouldConvertThirdPartyEvidenceInGreyscale() throws IOException {
+        BulkPrintLetterAssembler underTest = new BulkPrintLetterAssembler(toolkitWithDocmosis());
+        byte[] claimForm = pdfSaying("Claim form");
+        byte[] uploadedPdf = pdfSaying("Tenancy agreement");
+
+        byte[] letter = underTest.assemble("CPD-01-IN1 1234-5678-9012-3456", pdfSaying("Coversheet"), List.of(
+            new BulkPrintLetterAssembler.LetterDocument("claim-form.pdf", "application/pdf", claimForm),
+            new BulkPrintLetterAssembler.LetterDocument("photo.png", "image/png", png(), true),
+            new BulkPrintLetterAssembler.LetterDocument("tenancy.pdf", "application/pdf", uploadedPdf, true)));
+
+        try (PDDocument document = Loader.loadPDF(letter)) {
+            // Coversheet, claim form, photo and tenancy agreement, each one page and a blank.
+            assertThat(document.getNumberOfPages()).isEqualTo(8);
+            assertThat(textOf(document, 3)).contains("Claim form");
+            assertThat(imageColourSpaces(document, 4)).containsExactly("DeviceGray");
+            assertThat(textOf(document, 7)).contains("Tenancy agreement");
+            assertThat(imageColourSpaces(document, 6)).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("Keeps converted pages in colour when the letter has no third-party documents")
+    void shouldKeepColourWithoutThirdPartyDocuments() throws IOException {
+        BulkPrintLetterAssembler underTest = new BulkPrintLetterAssembler(toolkitWithDocmosis());
+
+        byte[] letter = underTest.assemble("DEF-01-IN0 1234-5678-9012-3456", pdfSaying("Coversheet"), List.of(
+            new BulkPrintLetterAssembler.LetterDocument("photo.png", "image/png", png())));
+
+        try (PDDocument document = Loader.loadPDF(letter)) {
+            assertThat(imageColourSpaces(document, 2)).containsExactly("DeviceCMYK");
+        }
+    }
+
+    @Test
     @DisplayName("Fails the pack with the conversion reason when a document cannot be converted")
     void shouldThrowMergeExceptionWhenADocumentCannotBeConverted() throws IOException {
         BulkPrintLetterAssembler underTest = new BulkPrintLetterAssembler(
@@ -175,10 +210,12 @@ class BulkPrintLetterAssemblerTest {
             .isNotEqualTo(new BulkPrintLetterAssembler.LetterDocument("other.pdf", "application/pdf",
                 "claim".getBytes()))
             .isNotEqualTo(new BulkPrintLetterAssembler.LetterDocument("claim.pdf", "image/png", "claim".getBytes()))
+            .isNotEqualTo(new BulkPrintLetterAssembler.LetterDocument("claim.pdf", "application/pdf",
+                "claim".getBytes(), true))
             .isNotEqualTo("claim.pdf")
-            .hasToString("LetterDocument[fileName=claim.pdf, contentType=application/pdf, 5 bytes]");
+            .hasToString("LetterDocument[fileName=claim.pdf, contentType=application/pdf, 5 bytes, thirdParty=false]");
         assertThat(new BulkPrintLetterAssembler.LetterDocument(null, null, null))
-            .hasToString("LetterDocument[fileName=null, contentType=null, 0 bytes]");
+            .hasToString("LetterDocument[fileName=null, contentType=null, 0 bytes, thirdParty=false]");
     }
 
     private DocToolkit toolkitWithDocmosis() {
@@ -201,7 +238,7 @@ class BulkPrintLetterAssemblerTest {
         return stripper.getText(document);
     }
 
-    private static void assertCmykImagesOnly(PDDocument document, int pageIndex) throws IOException {
+    private static List<String> imageColourSpaces(PDDocument document, int pageIndex) throws IOException {
         PDResources resources = document.getPage(pageIndex).getResources();
         List<String> colourSpaces = new ArrayList<>();
         for (COSName name : resources.getXObjectNames()) {
@@ -209,7 +246,12 @@ class BulkPrintLetterAssemblerTest {
                 colourSpaces.add(image.getColorSpace().getName());
             }
         }
-        assertThat(colourSpaces).as("image colour spaces on page %d", pageIndex + 1).containsExactly("DeviceCMYK");
+        return colourSpaces;
+    }
+
+    private static void assertCmykImagesOnly(PDDocument document, int pageIndex) throws IOException {
+        assertThat(imageColourSpaces(document, pageIndex)).as("image colour spaces on page %d", pageIndex + 1)
+            .containsExactly("DeviceCMYK");
     }
 
     private static void assertMarginBlank(PDDocument document, int pageIndex) throws IOException {

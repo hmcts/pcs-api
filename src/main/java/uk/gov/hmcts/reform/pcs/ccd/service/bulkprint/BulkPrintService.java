@@ -107,7 +107,7 @@ public class BulkPrintService {
                 try {
                     BulkPrintLetterAssembler.AssembledLetter letter = letterAssembler.assembleLetter(title,
                         coversheet, letterDocuments(pcsCase, recipient, letterType, recipientName, address,
-                            caseReference, documents));
+                            caseReference, documents, evidence));
                     if (letter.pageCount() <= claimPackMaxPages) {
                         return post(letterType, caseReference, recipientName, address, letter.pdf(), List.of());
                     }
@@ -123,11 +123,11 @@ public class BulkPrintService {
                 pcsCase.getCaseReference(), recipient.getId(), letterType.getCode(), reason);
             List<DocumentEntity> withoutEvidence = documents.stream().filter(d -> !evidence.contains(d)).toList();
             byte[] letterPdf = letterAssembler.assemble(title, coversheet, letterDocuments(pcsCase, recipient,
-                letterType, recipientName, address, caseReference, withoutEvidence));
+                letterType, recipientName, address, caseReference, withoutEvidence, List.of()));
             return post(letterType, caseReference, recipientName, address, letterPdf, evidence);
         }
         List<BulkPrintLetterAssembler.LetterDocument> letterDocuments = letterDocuments(pcsCase, recipient,
-            letterType, recipientName, address, caseReference, documents);
+            letterType, recipientName, address, caseReference, documents, List.of());
         byte[] letterPdf = printReady(letterType)
             ? letterAssembler.assemble(title, coversheet, letterDocuments)
             : mergeAsUploaded(coversheet, letterDocuments);
@@ -136,7 +136,7 @@ public class BulkPrintService {
 
     private List<BulkPrintLetterAssembler.LetterDocument> letterDocuments(
         PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType, String recipientName,
-        AddressUK address, String caseReference, List<DocumentEntity> documents) {
+        AddressUK address, String caseReference, List<DocumentEntity> documents, List<DocumentEntity> evidence) {
         List<BulkPrintLetterAssembler.LetterDocument> letterDocuments = new ArrayList<>();
         if (letterType.includesCoveringLetter()
             && featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)) {
@@ -146,7 +146,7 @@ public class BulkPrintService {
         }
         documents.forEach(document -> letterDocuments.add(new BulkPrintLetterAssembler.LetterDocument(
             document.getFileName(), document.getContentType(),
-            letterDocumentFetcher.fetchBytes(document.getDocumentId()))));
+            letterDocumentFetcher.fetchBytes(document.getDocumentId()), evidence.contains(document))));
         addBlankForms(letterDocuments, letterType);
         return letterDocuments;
     }
