@@ -55,6 +55,7 @@ public class CitizenPossessionClaimValidator {
     public static final String BLOCKED_PREFIX = "BLOCKED:";
 
     private static final int NAME_MAX = 60;
+    private static final int RENT_SMART_WALES_NUMBER_MAX = 40;
     private static final int SHORT_TEXT_MAX = 250;
     private static final int EMAIL_MAX = 254;
     private static final int REASON_MAX = 500;
@@ -300,13 +301,13 @@ public class CitizenPossessionClaimValidator {
             errors.add(required("tenancy.rentSmartWalesLicensed"));
         } else if (tenancy.getRentSmartWalesLicensed() == VerticalYesNo.YES) {
             requireText(errors, "tenancy.landlordRegistrationNumber", tenancy.getLandlordRegistrationNumber(),
-                        NAME_MAX);
+                        RENT_SMART_WALES_NUMBER_MAX);
         } else if (tenancy.getLicensedAgentAppointed() == null) {
             errors.add(required("tenancy.licensedAgentAppointed"));
         } else if (tenancy.getLicensedAgentAppointed() == VerticalYesNo.YES) {
             requireText(errors, "tenancy.licensedAgentName", tenancy.getLicensedAgentName(), NAME_MAX);
             requireText(errors, "tenancy.licensedAgentRegistrationNumber",
-                        tenancy.getLicensedAgentRegistrationNumber(), NAME_MAX);
+                        tenancy.getLicensedAgentRegistrationNumber(), RENT_SMART_WALES_NUMBER_MAX);
         }
     }
 

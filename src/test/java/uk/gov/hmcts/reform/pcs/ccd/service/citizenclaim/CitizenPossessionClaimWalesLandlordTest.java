@@ -79,6 +79,22 @@ class CitizenPossessionClaimWalesLandlordTest {
                                                     "REQUIRED:tenancy.licensedAgentRegistrationNumber");
     }
 
+    @Test
+    void shouldLimitTheRentSmartWalesNumbersToFortyCharacters() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
+        claim.getTenancy().setLandlordRegistrationNumber("R".repeat(40));
+        assertThat(validate(claim)).isEmpty();
+
+        claim.getTenancy().setLandlordRegistrationNumber("R".repeat(41));
+        assertThat(validate(claim)).containsExactly("TOO_LONG:tenancy.landlordRegistrationNumber");
+
+        claim.getTenancy().setRentSmartWalesLicensed(VerticalYesNo.NO);
+        claim.getTenancy().setLicensedAgentAppointed(VerticalYesNo.YES);
+        claim.getTenancy().setLicensedAgentName("Agent Ltd");
+        claim.getTenancy().setLicensedAgentRegistrationNumber("L".repeat(41));
+        assertThat(validate(claim)).containsExactly("TOO_LONG:tenancy.licensedAgentRegistrationNumber");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"epcUpload", "epcServed", "gasUpload", "gasServed", "eicrUpload", "eicrServed"})
     void shouldBlockAMissingMandatoryDocumentOnlyWithTheSection178Ground(String answer) {
