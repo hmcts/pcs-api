@@ -66,7 +66,7 @@ class WarrantStrategyTest {
         List<SelectedDefendantEntity> selectedDefendantEntities =
                 Collections.singletonList(mock(SelectedDefendantEntity.class));
 
-        when(selectedDefendantsMapper.mapToEntities(enforcementOrderEntity))
+        when(selectedDefendantsMapper.mapToEntities(enforcementOrderEntity, enforcementOrder))
                 .thenReturn(selectedDefendantEntities);
 
         // When
@@ -77,7 +77,7 @@ class WarrantStrategyTest {
         verify(riskProfileService).processRisk(enforcementOrder, enforcementOrderEntity);
         verify(statementOfTruthService).processStatementOfTruth(
                 enforcementOrder.getRawWarrantDetails().getWarrantStatementOfTruth(), enforcementOrderEntity);
-        verify(selectedDefendantsMapper).mapToEntities(enforcementOrderEntity);
+        verify(selectedDefendantsMapper).mapToEntities(enforcementOrderEntity, enforcementOrder);
         assertThat(enforcementOrderEntity.getSelectedDefendants()).containsExactlyElementsOf(selectedDefendantEntities);
     }
 
@@ -86,14 +86,14 @@ class WarrantStrategyTest {
         // Given
         List<SelectedDefendantEntity> selectedDefendantEntities = Collections.emptyList();
 
-        when(selectedDefendantsMapper.mapToEntities(enforcementOrderEntity))
+        when(selectedDefendantsMapper.mapToEntities(enforcementOrderEntity, enforcementOrder))
                 .thenReturn(selectedDefendantEntities);
 
         // When
         underTest.process(enforcementOrderEntity, enforcementOrder);
 
         // Then
-        verify(selectedDefendantsMapper).mapToEntities(enforcementOrderEntity);
+        verify(selectedDefendantsMapper).mapToEntities(enforcementOrderEntity, enforcementOrder);
         assertThat(enforcementOrderEntity.getSelectedDefendants()).isEmpty();
     }
 }

@@ -15,10 +15,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.VulnerableAdultsChildren;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.VulnerableCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.AdditionalInformation;
-import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.RawWarrantRestDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.WarrantOfRestitutionDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantOfRestitutionEntity;
 
 import java.math.BigDecimal;
@@ -38,90 +40,111 @@ class WarrantOfRestitutionMapperTest {
     }
 
     @Test
-    void shouldMapWarrantFieldsToWarrantOfRest() {
-        EnforcementOrder source = EnforcementOrder.builder().build();
-
-        WarrantDetails warrantDetails = WarrantDetails.builder()
-                .anyRiskToBailiff(YesNoNotSure.YES)
-                .propertyAccessDetails(PropertyAccessDetails.builder()
-                        .isDifficultToAccessProperty(VerticalYesNo.YES)
-                        .clarificationOnAccessDifficultyText("original")
-                        .build())
-                .additionalInformation(AdditionalInformation.builder()
-                        .additionalInformationDetails("additional details")
-                        .additionalInformationSelect(VerticalYesNo.YES)
-                        .build())
-                .riskCategories(Set.of(RiskCategory.VIOLENT_OR_AGGRESSIVE))
-                .riskDetails(RiskDetails.builder()
-                        .violentDetails("violent")
-                        .verbalThreatsDetails("verbal")
-                        .build())
+    void shouldPrePopulateFromWarrantEntities() {
+        // Given
+        RiskProfileEntity riskProfile = new RiskProfileEntity();
+        riskProfile.setAnyRiskToBailiff(YesNoNotSure.YES);
+        riskProfile.getRiskCategories()
+                .addAll(Set.of(RiskCategory.VIOLENT_OR_AGGRESSIVE, RiskCategory.AGGRESSIVE_ANIMALS));
+        riskProfile.setViolentDetails("violent");
+        riskProfile.setFirearmsDetails("firearms");
+        riskProfile.setCriminalDetails("criminal");
+        riskProfile.setVerbalThreatsDetails("verbal");
+        riskProfile.setProtestGroupDetails("protest");
+        riskProfile.setPoliceSocialServicesDetails("police");
+        riskProfile.setAnimalsDetails("animals");
+        riskProfile.setVulnerablePeoplePresent(YesNoNotSure.YES);
+        riskProfile.setVulnerableCategory(VulnerableCategory.VULNERABLE_ADULTS);
+        riskProfile.setVulnerableReasonText("reason");
+        WarrantEntity warrant = WarrantEntity.builder()
+                .isDifficultToAccessProperty(VerticalYesNo.YES)
+                .clarificationOnAccessDifficultyText("hard to access")
+                .additionalInformationSelect(VerticalYesNo.YES)
+                .additionalInformationDetails("additional details")
                 .build();
-
-        RawWarrantDetails rawWarrantDetails = RawWarrantDetails.builder()
-                .vulnerablePeoplePresent(YesNoNotSure.YES)
-                .vulnerableAdultsChildren(VulnerableAdultsChildren.builder()
-                        .vulnerableCategory(VulnerableCategory.VULNERABLE_ADULTS)
-                        .vulnerableReasonText("reason")
-                        .build())
+        EnforcementOrderEntity warrantOrder = EnforcementOrderEntity.builder()
+                .riskProfileDetails(riskProfile)
+                .warrantDetails(warrant)
                 .build();
-
-        source.setWarrantDetails(warrantDetails);
-        source.setRawWarrantDetails(rawWarrantDetails);
-
         EnforcementOrder target = EnforcementOrder.builder().build();
 
         // When
-        underTest.prePopulateFieldsFromWarrantDetails(source, target);
+        underTest.prePopulateFieldsFromWarrant(warrantOrder, target);
 
-        // Then - values copied
-        assertThat(target.getWarrantOfRestitutionDetails()).isNotNull();
-        assertThat(target.getWarrantOfRestitutionDetails().getAnyRiskToBailiff())
-                .isEqualTo(source.getWarrantDetails().getAnyRiskToBailiff());
+        // Then
+        WarrantOfRestitutionDetails details = target.getWarrantOfRestitutionDetails();
+        assertThat(details.getAnyRiskToBailiff()).isEqualTo(YesNoNotSure.YES);
+        assertThat(details.getRiskCategories())
+                .containsExactlyInAnyOrder(RiskCategory.VIOLENT_OR_AGGRESSIVE, RiskCategory.AGGRESSIVE_ANIMALS)
+                .isNotSameAs(riskProfile.getRiskCategories());
+        assertThat(details.getRiskDetails()).isEqualTo(RiskDetails.builder()
+                .violentDetails("violent")
+                .firearmsDetails("firearms")
+                .criminalDetails("criminal")
+                .verbalThreatsDetails("verbal")
+                .protestGroupDetails("protest")
+                .policeSocialServicesDetails("police")
+                .animalsDetails("animals")
+                .build());
+        assertThat(details.getPropertyAccessDetails()).isEqualTo(PropertyAccessDetails.builder()
+                .isDifficultToAccessProperty(VerticalYesNo.YES)
+                .clarificationOnAccessDifficultyText("hard to access")
+                .build());
+        assertThat(details.getAdditionalInformation()).isEqualTo(AdditionalInformation.builder()
+                .additionalInformationSelect(VerticalYesNo.YES)
+                .additionalInformationDetails("additional details")
+                .build());
 
-        // nested object copied and not same instance
-        assertThat(target.getWarrantOfRestitutionDetails().getPropertyAccessDetails())
-                .isEqualTo(source.getWarrantDetails().getPropertyAccessDetails());
-        assertThat(target.getWarrantOfRestitutionDetails().getPropertyAccessDetails())
-                .isNotSameAs(source.getWarrantDetails().getPropertyAccessDetails());
-
-        assertThat(target.getWarrantOfRestitutionDetails().getRiskCategories())
-                .isEqualTo(source.getWarrantDetails().getRiskCategories());
-        assertThat(target.getWarrantOfRestitutionDetails().getRiskCategories())
-                .isNotSameAs(source.getWarrantDetails().getRiskCategories());
-
-        assertThat(target.getRawWarrantRestDetails()).isNotNull();
-
-        target.getWarrantOfRestitutionDetails().getPropertyAccessDetails()
-                .setClarificationOnAccessDifficultyText("changed");
-        assertThat(source.getWarrantDetails().getPropertyAccessDetails().getClarificationOnAccessDifficultyText())
-                .isEqualTo("original");
+        RawWarrantRestDetails rawDetails = target.getRawWarrantRestDetails();
+        assertThat(rawDetails.getVulnerablePeoplePresentWarrantRest()).isEqualTo(YesNoNotSure.YES);
+        assertThat(rawDetails.getVulnerableAdultsChildrenWarrantRest()).isEqualTo(VulnerableAdultsChildren.builder()
+                .vulnerableCategory(VulnerableCategory.VULNERABLE_ADULTS)
+                .vulnerableReasonText("reason")
+                .build());
     }
 
     @Test
-    void shouldHandleNullFields() {
-        EnforcementOrder source = EnforcementOrder.builder().build();
-
-        WarrantDetails warrantDetails = WarrantDetails.builder()
-                .anyRiskToBailiff(YesNoNotSure.YES)
+    void shouldLeaveUnansweredSectionsEmptyWhenPrePopulating() {
+        // Given
+        RiskProfileEntity riskProfile = new RiskProfileEntity();
+        riskProfile.setAnyRiskToBailiff(YesNoNotSure.NO);
+        EnforcementOrderEntity warrantOrder = EnforcementOrderEntity.builder()
+                .riskProfileDetails(riskProfile)
+                .warrantDetails(WarrantEntity.builder().build())
                 .build();
-
-        RawWarrantDetails rawWarrantDetails = RawWarrantDetails.builder()
-                .build();
-
-        source.setWarrantDetails(warrantDetails);
-        source.setRawWarrantDetails(rawWarrantDetails);
-
         EnforcementOrder target = EnforcementOrder.builder().build();
 
         // When
-        underTest.prePopulateFieldsFromWarrantDetails(source, target);
+        underTest.prePopulateFieldsFromWarrant(warrantOrder, target);
 
         // Then
-        assertThat(target.getWarrantOfRestitutionDetails().getRiskCategories()).isNull();
-        assertThat(target.getWarrantOfRestitutionDetails().getRiskDetails()).isNull();
-        assertThat(target.getWarrantOfRestitutionDetails().getPropertyAccessDetails()).isNull();
+        WarrantOfRestitutionDetails details = target.getWarrantOfRestitutionDetails();
+        assertThat(details.getAnyRiskToBailiff()).isEqualTo(YesNoNotSure.NO);
+        assertThat(details.getRiskCategories()).isNull();
+        assertThat(details.getPropertyAccessDetails()).isNull();
+        assertThat(details.getAdditionalInformation()).isNull();
         assertThat(target.getRawWarrantRestDetails().getVulnerableAdultsChildrenWarrantRest()).isNull();
+    }
+
+    @Test
+    void shouldLeaveRiskFieldsEmptyWhenWarrantHasNoRiskProfile() {
+        // Given
+        EnforcementOrderEntity warrantOrder = EnforcementOrderEntity.builder()
+                .warrantDetails(WarrantEntity.builder()
+                        .additionalInformationSelect(VerticalYesNo.NO)
+                        .build())
+                .build();
+        EnforcementOrder target = EnforcementOrder.builder().build();
+
+        // When
+        underTest.prePopulateFieldsFromWarrant(warrantOrder, target);
+
+        // Then
+        WarrantOfRestitutionDetails details = target.getWarrantOfRestitutionDetails();
+        assertThat(details.getAnyRiskToBailiff()).isNull();
+        assertThat(details.getRiskDetails()).isNull();
+        assertThat(details.getAdditionalInformation().getAdditionalInformationSelect()).isEqualTo(VerticalYesNo.NO);
+        assertThat(target.getRawWarrantRestDetails()).isNotNull();
         assertThat(target.getRawWarrantRestDetails().getVulnerablePeoplePresentWarrantRest()).isNull();
     }
 
