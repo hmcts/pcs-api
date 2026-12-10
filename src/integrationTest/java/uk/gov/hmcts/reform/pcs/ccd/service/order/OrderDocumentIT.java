@@ -70,6 +70,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.Action.SAVE_DRAFT;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.Action.SUBMIT_FOR_REVIEW;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderSeal.COUNTY_COURT;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderSeal.HIGH_COURT;
 import static uk.gov.hmcts.reform.pcs.ccd.event.order.ConfirmOrderReview.CONFIRM_ORDER_REVIEW;
 import static uk.gov.hmcts.reform.pcs.ccd.event.order.MakeOrder.MAKE_ORDER;
 import static uk.gov.hmcts.reform.pcs.ccd.task.OrderDocumentGenerationComponent.ORDER_DOCUMENT_TASK_DESCRIPTOR;
@@ -179,6 +180,27 @@ class OrderDocumentIT extends OrderEventIT {
             job.getPayload().getOrderTitle());
         assertThat(job.getPayload().getCourtName()).isEqualTo(COURT_NAME);
         assertThat(job.getPayload().getCourtAddress()).isEqualTo(COURT_ADDRESS + ", " + COURT_POSTCODE);
+    }
+
+    @Test
+    @DisplayName("seals an order under the High Court seal as the High Court, still naming the court managing the case")
+    void sealsAHighCourtOrderAsTheHighCourt() {
+        long caseReference = cases.issue();
+        var review = submittedForReview(caseReference);
+        when(docAssemblyService.generateDocument(any(), anyString(), any(), anyString()))
+            .thenReturn(events.documents().store("Order.pdf").getUrl());
+        Order order = review.order();
+        review.asCaseworker().submitExpectingSuccess(new ConfirmOrderReviewRequest(ISSUE, order.id(),
+            order.version(), null, null, new Issue(
+                new IssuedOrder(order.orderType(), order.formData(), WORDING, "the order"), List.of(), HIGH_COURT,
+                true, List.of(), true, ClaimOutcome.of(ClaimOutcome.Kind.OTHER))));
+        OrderDocumentTaskData job = scheduledGeneration();
+        assertThat(job.getPayload().isHighCourtSeal()).isTrue();
+
+        orderDocumentService.generateAndAttach(job);
+
+        assertThat(job.getPayload().getSealName()).isEqualTo("High Court");
+        assertThat(job.getPayload().getCourtName()).isEqualTo(COURT_NAME);
     }
 
     @Test
