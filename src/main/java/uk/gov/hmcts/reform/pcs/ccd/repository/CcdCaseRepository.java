@@ -26,6 +26,15 @@ public class CcdCaseRepository {
                 FROM ccd.case_data cd
                 WHERE cd.last_state_modified_date < now()::date - :discardDaysAfter
                 AND cd.state in ('AWAITING_SUBMISSION_TO_HMCTS', 'PENDING_CASE_ISSUED')
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM public.pcs_case pc
+                    INNER JOIN public.claim c ON c.case_id = pc.id
+                    INNER JOIN public.fee_payment fp ON fp.possession_claim_id = c.id
+                    WHERE pc.case_reference = cd.reference
+                      AND fp.payment_callback_handler_type = 'CLAIM'
+                      AND fp.status = 'PAID'
+                )
                 ORDER BY cd.created_date ASC
                 LIMIT :limit
             """,

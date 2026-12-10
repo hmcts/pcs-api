@@ -2,6 +2,8 @@ package uk.gov.hmcts.reform.pcs.ccd.view;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import uk.gov.hmcts.ccd.sdk.CaseEventHistory;
+import uk.gov.hmcts.ccd.sdk.CaseHistoryEvent;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -15,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,7 +29,8 @@ public class HearingViewTest {
 
     @BeforeEach
     void setUp() {
-        hearingView = new HearingView(Clock.fixed(Instant.parse("2026-11-26T12:00:00Z"), UK_ZONE_ID));
+        hearingView = new HearingView(Clock.fixed(Instant.parse("2026-11-26T12:00:00Z"), UK_ZONE_ID),
+            new NoEventHistory());
     }
 
     @Test
@@ -74,9 +78,9 @@ public class HearingViewTest {
     }
 
     @Test
-    void shouldShowExistingHearingsInDateOrderWithTheirStatus() {
+    void shouldShowExistingHearingsMostRecentFirstWithTheirStatus() {
         PCSCase pcsCase = PCSCase.builder()
-            .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
+            .featureFlags(FeatureFlags.builder().hearingAndNotificationTabsEnabled(VerticalYesNo.YES).build())
             .build();
         HearingEntity past = HearingEntity.builder()
             .type(HearingType.OTHER)
@@ -99,23 +103,85 @@ public class HearingViewTest {
             .hearings(List.of(cancelled, past, scheduled)).build());
 
         assertThat(pcsCase.getHearingListMarkdown())
-            .containsSubsequence("25 November 2026", "Review &lt;with directions&gt;", ">Past<",
+            .containsSubsequence("1 December 2026", "Relisted case", ">Cancelled<",
                 "30 November 2026", "First listing", ">Scheduled<",
-                "1 December 2026", "Relisted case", ">Cancelled<");
+                "25 November 2026", "Review &lt;with directions&gt;", ">Past<");
+    }
+
+    @Test
+    void shouldShowHearingsAtTheSameTimeMostRecentlyRecordedFirst() {
+        PCSCase pcsCase = PCSCase.builder()
+            .featureFlags(FeatureFlags.builder().hearingAndNotificationTabsEnabled(VerticalYesNo.YES).build())
+            .build();
+        LocalDateTime sameTime = LocalDateTime.of(2026, 12, 10, 10, 0);
+        HearingEntity recordedFirst = hearing(1, "Recorded first", sameTime, LocalDateTime.of(2026, 11, 1, 9, 0));
+        HearingEntity recordedLast = hearing(2, "Recorded last", sameTime, LocalDateTime.of(2026, 11, 20, 9, 0));
+        HearingEntity addedFirst = hearing(3, "Added first", sameTime, LocalDateTime.of(2026, 11, 10, 9, 0));
+        HearingEntity addedLast = hearing(4, "Added last", sameTime, LocalDateTime.of(2026, 11, 10, 9, 0));
+
+        hearingView.setCaseFields(pcsCase, PcsCaseEntity.builder()
+            .hearings(List.of(addedFirst, recordedFirst, addedLast, recordedLast)).build());
+        String firstRender = pcsCase.getHearingListMarkdown();
+        hearingView.setCaseFields(pcsCase, PcsCaseEntity.builder()
+            .hearings(List.of(recordedLast, addedLast, recordedFirst, addedFirst)).build());
+
+        assertThat(firstRender)
+            .containsSubsequence("Recorded last", "Added last", "Added first", "Recorded first");
+        assertThat(pcsCase.getHearingListMarkdown()).isEqualTo(firstRender);
+    }
+
+    @Test
+    void shouldListHearingsWithoutADateAfterDatedHearings() {
+        PCSCase pcsCase = PCSCase.builder()
+            .featureFlags(FeatureFlags.builder().hearingAndNotificationTabsEnabled(VerticalYesNo.YES).build())
+            .build();
+        HearingEntity undated = hearing(1, "Undated", null, LocalDateTime.of(2026, 11, 20, 9, 0));
+        HearingEntity older = hearing(2, "Older", LocalDateTime.of(2026, 1, 5, 10, 0), null);
+        HearingEntity newer = hearing(3, "Newer", LocalDateTime.of(2026, 6, 5, 10, 0), null);
+
+        hearingView.setCaseFields(pcsCase, PcsCaseEntity.builder()
+            .hearings(List.of(undated, older, newer)).build());
+
+        assertThat(pcsCase.getHearingListMarkdown())
+            .containsSubsequence("Newer", "Older", "Undated", ">Date not recorded<");
+    }
+
+    private static HearingEntity hearing(int id, String type, LocalDateTime hearingDate, LocalDateTime recorded) {
+        return HearingEntity.builder()
+            .id(id)
+            .type(HearingType.OTHER)
+            .otherHearingType(type)
+            .hearingDate(hearingDate)
+            .createdDate(recorded)
+            .build();
     }
 
     @Test
     void shouldShowAnEmptyStateWithTheReleaseFlagOnAndClearItWhenOff() {
         PCSCase pcsCase = PCSCase.builder()
-            .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
+            .featureFlags(FeatureFlags.builder().hearingAndNotificationTabsEnabled(VerticalYesNo.YES).build())
             .build();
         PcsCaseEntity caseWithoutHearings = PcsCaseEntity.builder().build();
 
         hearingView.setCaseFields(pcsCase, caseWithoutHearings);
         assertThat(pcsCase.getHearingListMarkdown()).isEqualTo("There are no hearings recorded on this case.");
 
-        pcsCase.getFeatureFlags().setCaseManagementR2Enabled(VerticalYesNo.NO);
+        pcsCase.getFeatureFlags().setHearingAndNotificationTabsEnabled(VerticalYesNo.NO);
         hearingView.setCaseFields(pcsCase, caseWithoutHearings);
         assertThat(pcsCase.getHearingListMarkdown()).isNull();
+    }
+
+    /** A case with no recorded events. */
+    private static final class NoEventHistory implements CaseEventHistory {
+
+        @Override
+        public List<CaseHistoryEvent> eventMetadata(long caseReference) {
+            return List.of();
+        }
+
+        @Override
+        public List<CaseHistoryEvent> eventMetadata(long caseReference, Collection<String> eventIds) {
+            return List.of();
+        }
     }
 }

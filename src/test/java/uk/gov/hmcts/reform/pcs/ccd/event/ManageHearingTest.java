@@ -20,6 +20,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingChange;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.ManageHearingOption;
@@ -29,11 +30,16 @@ import uk.gov.hmcts.reform.pcs.ccd.event.hearing.ConfirmationBodyRenderer;
 import uk.gov.hmcts.reform.pcs.ccd.event.hearing.ManageHearing;
 import uk.gov.hmcts.reform.pcs.ccd.page.managehearing.ManageHearingConfigurer;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingChangeNotice;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeScheduler;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingReadiness;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingService;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingService.HearingUpdate;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
 import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -44,6 +50,7 @@ import static java.time.Month.JULY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mock.Strictness.LENIENT;
 import static org.mockito.Mockito.lenient;
@@ -72,7 +79,11 @@ public class ManageHearingTest extends BaseEventTest {
     @Mock
     private HearingNoticeScheduler hearingNoticeScheduler;
     @Mock
+    private FeatureToggleService featureToggleService;
+    @Mock
     private PcsCaseEntity pcsCaseEntity;
+    @Mock
+    private HearingReadiness hearingReadiness;
 
     @InjectMocks
     private ManageHearing underTest;
@@ -81,10 +92,11 @@ public class ManageHearingTest extends BaseEventTest {
     void setUp() {
         underTest = new ManageHearing(manageHearingConfigurer, hearingService, locationReferenceService,
                                       pcsCaseService, confirmationBodyRenderer,
-                                      hearingNoticeScheduler);
+                                      hearingNoticeScheduler, hearingReadiness, featureToggleService);
         setEventUnderTest(underTest);
         lenient().when(hearingService.addHearing(anyLong(), any())).thenReturn(HearingEntity.builder().build());
-        lenient().when(hearingService.updateHearing(anyLong(), any())).thenReturn(HearingEntity.builder().build());
+        lenient().when(hearingService.updateHearing(anyLong(), any(), anyBoolean()))
+            .thenReturn(new HearingUpdate(HearingEntity.builder().build(), null, List.of()));
     }
 
     @Test
@@ -140,7 +152,7 @@ public class ManageHearingTest extends BaseEventTest {
             // Given
             PCSCase pcsCase = PCSCase.builder()
                 .caseManagementLocation(caseLocation)
-                .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
+                .featureFlags(FeatureFlags.builder().manageHearingR2Enabled(VerticalYesNo.YES).build())
                 .hearing(new Hearing())
                 .build();
 
@@ -365,7 +377,7 @@ public class ManageHearingTest extends BaseEventTest {
             SubmitResponse<State> submitResponse = callSubmitHandler(pcsCase);
 
             // Then
-            verify(hearingService).updateHearing(TEST_CASE_REFERENCE, pcsCase);
+            verify(hearingService).updateHearing(TEST_CASE_REFERENCE, pcsCase, false);
             assertThat(submitResponse.getConfirmationBody()).isEqualTo(expectedConfirmationBody);
         }
 
@@ -406,7 +418,7 @@ public class ManageHearingTest extends BaseEventTest {
             callSubmitHandler(pcsCase);
 
             // Then
-            verify(hearingNoticeScheduler).scheduleHearingNoticeGeneration(TEST_CASE_REFERENCE, 1);
+            verify(hearingNoticeScheduler).scheduleHearingNoticeGeneration(TEST_CASE_REFERENCE, addedHearing, false);
         }
 
         @Test
@@ -417,13 +429,36 @@ public class ManageHearingTest extends BaseEventTest {
                 .showManageHearingPage(VerticalYesNo.YES)
                 .build();
             HearingEntity updatedHearing = HearingEntity.builder().id(2).build();
-            when(hearingService.updateHearing(TEST_CASE_REFERENCE, pcsCase)).thenReturn(updatedHearing);
+            when(hearingService.updateHearing(TEST_CASE_REFERENCE, pcsCase, false))
+                .thenReturn(new HearingUpdate(updatedHearing, null, List.of()));
 
             // When
             callSubmitHandler(pcsCase);
 
             // Then
-            verify(hearingNoticeScheduler).scheduleHearingNoticeGeneration(TEST_CASE_REFERENCE, 2);
+            verify(hearingNoticeScheduler).scheduleHearingNoticeGeneration(TEST_CASE_REFERENCE, updatedHearing, false);
+            verify(hearingNoticeScheduler, never()).scheduleHearingChangeNotice(anyLong(), any());
+        }
+
+        @Test
+        void shouldScheduleHearingChangeNoticeInsteadOfNoticeOfHearingForAdjournedHearing() {
+            // Given
+            when(featureToggleService.isEnabled(FeatureFlag.MANAGE_HEARING_R2)).thenReturn(true);
+            PCSCase pcsCase = PCSCase.builder()
+                .manageHearingOption(ManageHearingOption.EDIT)
+                .showManageHearingPage(VerticalYesNo.YES)
+                .build();
+            HearingChangeNotice adjournment = new HearingChangeNotice(2, HearingChange.ADJOURNED, 3,
+                LocalDateTime.of(2030, 1, 2, 10, 0), null);
+            when(hearingService.updateHearing(TEST_CASE_REFERENCE, pcsCase, true))
+                .thenReturn(new HearingUpdate(HearingEntity.builder().id(2).build(), adjournment, List.of()));
+
+            // When
+            callSubmitHandler(pcsCase);
+
+            // Then
+            verify(hearingNoticeScheduler).scheduleHearingChangeNotice(TEST_CASE_REFERENCE, adjournment);
+            verify(hearingNoticeScheduler, never()).scheduleHearingNoticeGeneration(anyLong(), any(), anyBoolean());
         }
     }
 
