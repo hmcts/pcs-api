@@ -11,9 +11,10 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
-import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.LegalRepPartySelectionService;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.RespondToClaimCallbackError;
+import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
+import uk.gov.hmcts.reform.pcs.ccd.service.PartyFlagDuplicateValidator;
 import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
@@ -35,6 +36,7 @@ public class RespondToPossessionDraftSavePage implements CcdPageConfiguration {
     private final SecurityContextService securityContextService;
     private final LegalRepPartySelectionService legalRepPartySelectionService;
     private final OrganisationService organisationService;
+    private final PartyFlagDuplicateValidator partyFlagDuplicateValidator;
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -60,7 +62,11 @@ public class RespondToPossessionDraftSavePage implements CcdPageConfiguration {
             .possessionClaimResponse(defendantAnswersOnly)
             .build();
 
-        // Only the statement-of-truth save posts a version; ordinary step saves are not checked.
+        List<String> flagErrors = partyFlagDuplicateValidator.validateSubmittedFlags(response.getDefendantFlags());
+        if (!flagErrors.isEmpty()) {
+            return error(flagErrors);
+        }
+
         Long expectedVersion = response.getDraftVersion();
 
         try {

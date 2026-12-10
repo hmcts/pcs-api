@@ -14,7 +14,10 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PartySupport;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.service.PartyFlagDuplicateValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+
+import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ExternalCaseFlagRoles.DEFENDANT_SUPPORT_MANAGE_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ExternalCaseFlagHistoryRoles.EXTERNAL_CASE_FLAG_HISTORY_ROLES;
@@ -26,6 +29,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.CaseFlagStates.CASE_FLAG_STATES;
 public class ManageSupport implements CCDConfig<PCSCase, State, UserRole> {
 
     private final PcsCaseService pcsCaseService;
+    private final PartyFlagDuplicateValidator partyFlagDuplicateValidator;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -61,6 +65,11 @@ public class ManageSupport implements CCDConfig<PCSCase, State, UserRole> {
         PCSCase pcsCase = eventPayload.caseData();
 
         log.debug("External user updated support for {}", caseReference);
+
+        List<String> errors = partyFlagDuplicateValidator.validatePartySupportFlags(pcsCase.getPartySupport());
+        if (!errors.isEmpty()) {
+            return SubmitResponse.<State>builder().errors(errors).build();
+        }
 
         pcsCaseService.patchSupportFlags(caseReference, pcsCase);
 

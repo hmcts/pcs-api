@@ -6,23 +6,32 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
+import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.FlagDetail;
 import uk.gov.hmcts.ccd.sdk.type.Flags;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.service.PartyFlagDuplicateValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ManageFlagsTest extends BaseEventTest {
     @Mock
     private PcsCaseService pcsCaseService;
+    @Mock
+    private PartyFlagDuplicateValidator partyFlagDuplicateValidator;
 
     @InjectMocks
     private ManageFlags underTest;
@@ -52,6 +61,72 @@ class ManageFlagsTest extends BaseEventTest {
 
         // Then
         verify(pcsCaseService).patchCaseFlags(TEST_CASE_REFERENCE, pcsCase);
+    }
+
+    @Test
+    void shouldReturnDuplicateFlagErrorsWithoutSavingFlags() {
+        // Given
+        PCSCase pcsCase = PCSCase.builder().build();
+        List<String> duplicateErrors = List.of("More than one of the same flag cannot be added");
+        when(partyFlagDuplicateValidator.validatePartyFlags(pcsCase.getParties()))
+            .thenReturn(duplicateErrors);
+
+        // When
+        SubmitResponse<State> response = callSubmitHandler(pcsCase);
+
+        // Then
+        assertThat(response.getErrors()).isEqualTo(duplicateErrors);
+        verify(pcsCaseService, never()).patchCaseFlags(TEST_CASE_REFERENCE, pcsCase);
+    }
+
+    @Test
+    void shouldSaveFlagsWhenThereAreNoDuplicateFlagErrors() {
+        // Given
+        PCSCase pcsCase = PCSCase.builder().build();
+        when(partyFlagDuplicateValidator.validatePartyFlags(pcsCase.getParties()))
+            .thenReturn(List.of());
+
+        // When
+        SubmitResponse<State> response = callSubmitHandler(pcsCase);
+
+        // Then
+        assertThat(response.getErrors()).isNullOrEmpty();
+        verify(pcsCaseService).patchCaseFlags(TEST_CASE_REFERENCE, pcsCase);
+    }
+
+    @Test
+    void shouldShowDuplicateFlagErrorsWhenContinuingFromTheFlagsPage() {
+        // Given
+        PCSCase pcsCase = PCSCase.builder().build();
+        AboutToStartOrSubmitResponse<PCSCase, State> validationResponse =
+            AboutToStartOrSubmitResponse.<PCSCase, State>builder().build();
+        when(partyFlagDuplicateValidator.validateFlagsPage(any(), isNull()))
+            .thenReturn(validationResponse);
+
+        // When
+        AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler("caseworkerCaseFlag", pcsCase);
+
+        // Then
+        assertThat(response).isSameAs(validationResponse);
+        verify(partyFlagDuplicateValidator).validateFlagsPage(any(), isNull());
+        verify(pcsCaseService, never()).patchCaseFlags(TEST_CASE_REFERENCE, pcsCase);
+    }
+
+    @Test
+    void shouldContinueFromTheFlagsPageWhenThereAreNoDuplicateFlagErrors() {
+        // Given
+        PCSCase pcsCase = PCSCase.builder().build();
+        AboutToStartOrSubmitResponse<PCSCase, State> validationResponse =
+            AboutToStartOrSubmitResponse.<PCSCase, State>builder().data(pcsCase).build();
+        when(partyFlagDuplicateValidator.validateFlagsPage(any(), isNull()))
+            .thenReturn(validationResponse);
+
+        // When
+        AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler("caseworkerCaseFlag", pcsCase);
+
+        // Then
+        assertThat(response).isSameAs(validationResponse);
+        verify(partyFlagDuplicateValidator).validateFlagsPage(any(), isNull());
     }
 
     @Test

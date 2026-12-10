@@ -14,7 +14,6 @@ import uk.gov.hmcts.ccd.sdk.type.Flags;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.LegalRepPartySelectionService;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.RespondToClaimCallbackError;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -33,6 +32,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.RecurrenceFrequ
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
 import uk.gov.hmcts.reform.pcs.ccd.page.respondpossessionclaim.page.RespondToPossessionDraftSavePage;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
+import uk.gov.hmcts.reform.pcs.ccd.service.PartyFlagDuplicateValidator;
+import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
@@ -50,10 +51,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.respondPossessionClaim;
-import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
+import static uk.gov.hmcts.reform.pcs.ccd.service.PartyFlagDuplicateValidator.DUPLICATE_FLAG_ERROR;
 
 @ExtendWith(MockitoExtension.class)
 class RespondToPossessionDraftSavePageTest extends BasePageTest {
@@ -68,6 +70,8 @@ class RespondToPossessionDraftSavePageTest extends BasePageTest {
     private LegalRepPartySelectionService legalRepPartySelectionService;
     @Mock
     private OrganisationService organisationService;
+    @Mock
+    private PartyFlagDuplicateValidator partyFlagDuplicateValidator;
     @Captor
     private ArgumentCaptor<PCSCase> pcsCaseCaptor;
 
@@ -75,12 +79,13 @@ class RespondToPossessionDraftSavePageTest extends BasePageTest {
     void setUp() {
         lenient().when(securityContextService.getCurrentUserDetails()).thenReturn(userInfo);
         lenient().when(userInfo.getRoles()).thenReturn(List.of(UserRole.CITIZEN.getRole()));
+        lenient().when(partyFlagDuplicateValidator.validateSubmittedFlags(any())).thenReturn(List.of());
         setPageUnderTest(new RespondToPossessionDraftSavePage(
             draftCaseDataService,
             securityContextService,
             legalRepPartySelectionService,
-            organisationService
-
+            organisationService,
+            partyFlagDuplicateValidator
         ));
     }
 
@@ -114,6 +119,29 @@ class RespondToPossessionDraftSavePageTest extends BasePageTest {
             .isEqualTo(contactDetails);
         assertThat(savedDraft.getPossessionClaimResponse().getDefendantResponses())
             .isEqualTo(responses);
+    }
+
+    @Test
+    void shouldReturnErrorsAndNotSaveWhenDefendantFlagsAreDuplicated() {
+        Flags defendantFlags = Flags.builder()
+            .details(List.of(
+                ListValue.<FlagDetail>builder()
+                    .value(FlagDetail.builder().flagCode("PF0015").status("Active").build())
+                    .build()
+            ))
+            .build();
+        PCSCase caseData = buildCaseData(PossessionClaimResponse.builder()
+                                             .defendantFlags(defendantFlags)
+                                             .build());
+        when(partyFlagDuplicateValidator.validateSubmittedFlags(defendantFlags))
+            .thenReturn(List.of(DUPLICATE_FLAG_ERROR));
+
+        AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
+
+        assertThat(response.getErrors()).containsExactly(DUPLICATE_FLAG_ERROR);
+        verify(draftCaseDataService, never()).saveUnsubmittedEventData(
+            anyLong(), any(), eq(respondPossessionClaim), isNull()
+        );
     }
 
     @Test
