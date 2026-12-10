@@ -11,6 +11,7 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.DocToolkitException;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.service.coverletter.CoveringLetterProvider;
 import uk.gov.hmcts.reform.pcs.ccd.service.coversheet.CoversheetProvider;
@@ -35,6 +36,7 @@ import static org.assertj.core.api.InstanceOfAssertFactories.list;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -443,6 +445,83 @@ class BulkPrintServiceTest {
         verify(pdfMerger).merge(pdfsCaptor.capture());
         assertThat(pdfsCaptor.getValue()).containsExactly(coversheetBytes, letterBytes, defenceBytes);
         verifyNoInteractions(letterAssembler);
+    }
+
+    @Test
+    @DisplayName("With only the claim pack evidence flag, makes a defendant claim pack print-ready")
+    void shouldMakeDefendantClaimPackPrintReadyWithTheClaimPackEvidenceFlag() {
+        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)).thenReturn(false);
+        when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
+        byte[] coversheetBytes = "coversheet".getBytes();
+        final byte[] printReadyBytes = "print-ready".getBytes();
+        stubSend(coversheetBytes);
+        when(letterDocumentFetcher.fetchBytes(any())).thenReturn("document".getBytes());
+        when(blankClaimPackFormsProvider.getBlankResponseForm()).thenReturn("blank-response".getBytes());
+        when(blankClaimPackFormsProvider.getBlankCounterclaimForm()).thenReturn("blank-counterclaim".getBytes());
+        when(letterAssembler.assemble(any(), eq(coversheetBytes), any())).thenReturn(printReadyBytes);
+        DocumentEntity claimForm = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .fileName("claim-form.pdf").build();
+        DocumentEntity evidence = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .fileName("statement.docx").build();
+        AddressUK address = AddressUK.builder()
+            .addressLine1("1 High Street").postTown("London").postCode("W1 1AA").build();
+
+        underTest.sendPack(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK, "Jane Doe", address,
+            List.of(claimForm, evidence));
+
+        verify(letterAssembler).assemble(any(), eq(coversheetBytes), documentsCaptor.capture());
+        assertThat(documentsCaptor.getValue()).extracting(BulkPrintLetterAssembler.LetterDocument::fileName)
+            .containsExactly("claim-form.pdf", "statement.docx", "ONC-002R-defence-form.pdf",
+                "ONC-003-counterclaim.pdf");
+        verifyNoInteractions(pdfMerger);
+        verify(sendLetterApi).sendLetter(eq("s2s"), letterCaptor.capture());
+        assertThat(letterCaptor.getValue().documents).singleElement()
+            .extracting(document -> document.content)
+            .isEqualTo(Base64.getEncoder().encodeToString(printReadyBytes));
+    }
+
+    @Test
+    @DisplayName("With only the claim pack evidence flag, merges every other letter as uploaded, as before")
+    void shouldMergeOtherLettersAsUploadedWithTheClaimPackEvidenceFlag() {
+        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)).thenReturn(false);
+        when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
+        stubSend("coversheet".getBytes());
+        when(letterDocumentFetcher.fetchBytes(any())).thenReturn("claim-form".getBytes());
+        when(pdfMerger.merge(any())).thenReturn("merged".getBytes());
+        DocumentEntity claimForm = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .build();
+        AddressUK address = AddressUK.builder()
+            .addressLine1("1 High Street").postTown("London").postCode("W1 1AA").build();
+
+        underTest.sendPack(pcsCase, recipient, LetterType.CLAIMANT_CLAIM_PACK, "Jane Doe", address,
+            List.of(claimForm));
+
+        verify(pdfMerger).merge(any());
+        verifyNoInteractions(letterAssembler);
+    }
+
+    @Test
+    @DisplayName("Fails a claim pack with evidence on a passing failure, to retry it with the evidence")
+    void shouldFailAClaimPackWithEvidenceOnATransientFailure() {
+        when(caseReferenceFormatter.formatCaseReferenceWithDashes(any())).thenReturn("1234-5678-9012-3456");
+        when(coversheetProvider.render(any(), any(), any())).thenReturn("coversheet".getBytes());
+        when(letterDocumentFetcher.fetchBytes(any())).thenReturn("document".getBytes());
+        when(blankClaimPackFormsProvider.getBlankResponseForm()).thenReturn("blank-response".getBytes());
+        when(blankClaimPackFormsProvider.getBlankCounterclaimForm()).thenReturn("blank-counterclaim".getBytes());
+        BulkPrintMergeException transientFailure = new BulkPrintMergeException("converter unavailable",
+            new DocToolkitException(DocToolkitException.Reason.DOCUMENTS_FAILED, "converter unavailable", true,
+                null));
+        when(letterAssembler.assembleLetter(any(), any(), any())).thenThrow(transientFailure);
+        DocumentEntity claimForm = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .build();
+        DocumentEntity evidence = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .build();
+        AddressUK address = AddressUK.builder()
+            .addressLine1("1 High Street").postTown("London").postCode("W1 1AA").build();
+
+        assertThatThrownBy(() -> underTest.sendPack(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK,
+            "Jane Doe", address, List.of(claimForm, evidence), List.of(evidence))).isSameAs(transientFailure);
+        verify(sendLetterApi, never()).sendLetter(any(), any(LetterV3.class));
     }
 
     private void stubSend(byte[] coversheetBytes) {
