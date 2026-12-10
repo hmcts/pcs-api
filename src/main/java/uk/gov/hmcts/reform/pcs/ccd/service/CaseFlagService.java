@@ -170,9 +170,13 @@ public class CaseFlagService {
             camundaService.createTask(caseReference, TaskType.REVIEW_CASE_FLAG, taskDescription);
         }
 
+        if (changedReasonableAdjustments.isEmpty()) {
+            return;
+        }
+
         Flags reasonableAdjustmentFlags = Flags.builder()
             .visibility(incomingFlags.getVisibility())
-            .details(reasonableAdjustmentDetails)
+            .details(changedReasonableAdjustments)
             .build();
 
         Map<String, FlagRefDataEntity> flagRefDataByCode = new HashMap<>();

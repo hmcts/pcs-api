@@ -500,6 +500,10 @@ class CaseFlagServiceTest {
     void shouldNotCreateAReviewTaskWhenAnActiveFlagIsEchoedUnchanged() {
         CasePartyFlagEntity existing = createPartyFlagEntity("RA0033", "Sign language interpreter");
         existing.setVisibility(FlagVisibility.EXTERNAL.getValue());
+        LocalDateTime modified = LocalDateTime.of(2026, 8, 2, 9, 0);
+        existing.setFlagCommentWelsh("sylw");
+        existing.setFlagUpdateComment("caseworker update");
+        existing.setDateTimeModified(modified);
 
         PartyEntity partyEntity = PartyEntity.builder()
             .id(UUID.randomUUID())
@@ -516,8 +520,12 @@ class CaseFlagServiceTest {
 
         assertThat(partyEntity.getDefendantFlags()).containsExactly(existing);
         assertThat(existing.getDefaultStatus()).isEqualTo("Active");
+        assertThat(existing.getFlagCommentWelsh()).isEqualTo("sylw");
+        assertThat(existing.getFlagUpdateComment()).isEqualTo("caseworker update");
+        assertThat(existing.getDateTimeModified()).isEqualTo(modified);
         verifyNoInteractions(camundaService);
         verifyNoInteractions(taskDescriptionService);
+        verifyNoInteractions(flagRefDataRepository);
     }
 
     @Test
