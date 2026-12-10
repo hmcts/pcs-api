@@ -126,7 +126,7 @@ public class NoticeDetails implements CcdPageConfiguration {
             .label("noticeDetails-document-separator", "---")
             .mandatory(NoticeServedDetails::getAbleToUploadDocument, NOT_PRIVATE_LANDLORD)
             .mandatory(NoticeServedDetails::getPrivateLandlordAbleToUploadDocument, PRIVATE_LANDLORD)
-            .optional(NoticeServedDetails::getDocuments,
+            .mandatory(NoticeServedDetails::getDocuments,
                     or("notice_AbleToUploadDocument=\"Yes\"",
                        fieldEquals(PRIVATE_LANDLORD_UPLOAD_FIELD, VerticalYesNo.YES)))
             .mandatory(NoticeServedDetails::getUnableToUploadReason,

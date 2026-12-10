@@ -67,7 +67,8 @@ class NoticeDetailsPrivateLandlordTest extends BasePageTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-        "notice_HandedOverDate", "notice_EmailSentDate", "notice_OtherElectronicDate", "notice_OtherDate"
+        "notice_HandedOverDate", "notice_EmailSentDate", "notice_OtherElectronicDate", "notice_OtherDate",
+        "notice_Documents"
     })
     void shouldRequireWhatIsAlwaysNeededOnceItIsShown(String fieldId) {
         assertThat(field(fieldId).getContext()).isEqualTo(DisplayContext.Mandatory);
@@ -78,7 +79,7 @@ class NoticeDetailsPrivateLandlordTest extends BasePageTest {
         "notice_PostedDate", "notice_DeliveredDate", "notice_PersonName", "notice_EmailAddress",
         "notice_OtherElectronicExplanation", "notice_OtherExplanation",
         "notice_HandedOverDateTime", "notice_EmailSentDateTime", "notice_OtherElectronicDateTime",
-        "notice_OtherDateTime", "notice_Documents"
+        "notice_OtherDateTime"
     })
     void shouldLeaveOptionalWhatASocialLandlordMayLeaveBlank(String fieldId) {
         assertThat(field(fieldId).getContext()).isEqualTo(DisplayContext.Optional);

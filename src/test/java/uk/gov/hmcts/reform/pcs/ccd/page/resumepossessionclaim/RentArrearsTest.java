@@ -50,14 +50,14 @@ public class RentArrearsTest extends BasePageTest {
     }
 
     @Test
-    void shouldLeaveTheRentStatementOptionalAsTheRelease1Dot2CheckRequiresIt() {
+    void shouldRequireTheRentStatement() {
         Field statement = event.getFields().getFields().stream()
             .map(Field.FieldBuilder::build)
             .filter(field -> "rentArrears_StatementDocuments".equals(field.getId()))
             .findFirst()
             .orElseThrow();
 
-        assertThat(statement.getContext()).isEqualTo(DisplayContext.Optional);
+        assertThat(statement.getContext()).isEqualTo(DisplayContext.Mandatory);
     }
 
     @Test
