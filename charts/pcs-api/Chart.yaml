@@ -44,7 +44,7 @@ dependencies:
     repository: "oci://hmctsprod.azurecr.io/helm"
     condition: aac-manage-case-assignment.enabled
   - name: am-org-role-mapping-service
-    version: 0.0.83
+    version: 0.0.84
     repository: "oci://hmctsprod.azurecr.io/helm"
     condition: am-org-role-mapping-service.enabled
   - name: pcs-frontend
