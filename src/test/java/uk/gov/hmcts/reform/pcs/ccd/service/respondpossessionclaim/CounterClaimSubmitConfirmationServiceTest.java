@@ -67,8 +67,8 @@ class CounterClaimSubmitConfirmationServiceTest {
         underTest = new CounterClaimSubmitConfirmationService(
             partyService,
             paymentService,
-            objectMapper,
-            organisationService
+            organisationService,
+            objectMapper
         );
     }
 
@@ -259,8 +259,8 @@ class CounterClaimSubmitConfirmationServiceTest {
         CounterClaimSubmitConfirmationService serviceUnderTest = new CounterClaimSubmitConfirmationService(
             partyService,
             paymentService,
-            failingObjectMapper,
-            organisationService
+            organisationService,
+            failingObjectMapper
         );
         CounterClaimEntity counterClaimEntity = CounterClaimEntity.builder()
             .id(COUNTER_CLAIM_ID)

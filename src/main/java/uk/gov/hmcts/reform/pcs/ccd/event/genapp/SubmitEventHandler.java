@@ -170,13 +170,13 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
                                                         long caseReference,
                                                         FeeDetails feeDetails) {
 
-        String responsibleParty = getResponsiblePartyName(genAppEntity);
+        String responsiblePartyName = getResponsiblePartyName(genAppEntity);
 
         return FeesAndPayTaskData.builder()
             .feeDetails(feeDetails)
             .ccdCaseNumber(String.valueOf(caseReference))
             .caseReference(caseReference)
-            .responsiblePartyName(responsibleParty)
+            .responsiblePartyName(responsiblePartyName)
             .paymentCallbackHandlerType(GEN_APP_ISSUE)
             .relatedEntityId(genAppEntity.getId())
             .build();

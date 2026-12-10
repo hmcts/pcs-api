@@ -2,7 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.nimbusds.oauth2.sdk.util.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
@@ -31,8 +31,8 @@ public class CounterClaimSubmitConfirmationService {
 
     private final PartyService partyService;
     private final PaymentService paymentService;
-    private final ObjectMapper objectMapper;
     private final OrganisationService organisationService;
+    private final ObjectMapper objectMapper;
 
     public SubmitResponse<State> buildSubmitResponse(
         long caseReference,
@@ -79,7 +79,7 @@ public class CounterClaimSubmitConfirmationService {
     }
 
     private String createPaymentServiceRequest(CounterClaimEntity counterClaimEntity,
-                                               PartyEntity responsibleParty,
+                                               PartyEntity applicantParty,
                                                FeeDetails feeDetails,
                                                long caseReference) {
 
@@ -87,8 +87,8 @@ public class CounterClaimSubmitConfirmationService {
             .feeDetails(feeDetails)
             .ccdCaseNumber(String.valueOf(caseReference))
             .caseReference(caseReference)
-            .responsiblePartyId(responsibleParty.getId())
-            .responsiblePartyName(getResponsiblePartyName(responsibleParty))
+            .responsiblePartyId(applicantParty.getId())
+            .responsiblePartyName(getResponsiblePartyName(applicantParty))
             .paymentCallbackHandlerType(COUNTER_CLAIM_ISSUE)
             .relatedEntityId(counterClaimEntity.getId())
             .build();
