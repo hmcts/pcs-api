@@ -36,6 +36,9 @@ export default {
   'managePartiesremovePartyDetails': 'checkFullPartyDetails',
   'enterBreathingSpacebreathingSpaceApplication': 'enterBreathingSpace',
   'record-warrant-return': 'recordWarrantReturn',
-  'check-your-answers': 'checkYourAnswersRecordWarrantOutcome'
-
+  'check-your-answers': 'checkYourAnswersRecordWarrantOutcome',
+  'decideEnforcementacceptOrReject' : 'decideEnforcement',
+  'decideEnforcement/submit/submit': 'checkYourAnswersDecideEnforcement',
+  'decideEnforcement/confirm': 'confirmEnforcementDecision'
+  
 };

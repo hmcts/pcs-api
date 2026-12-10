@@ -10,7 +10,7 @@ export class ClickButtonAction implements IAction {
                                   [value="${buttonText}"],
                                   :has-text("${buttonText}") + button,
                                   :has-text("${buttonText}") ~ button,
-                                   a >> text=${buttonText}`)
+                                  a >> text=${buttonText}`)
       // Only real, on-screen buttons: drops display:none/hidden copies, then screen-reader-only/aria-hidden decoys
       // (e.g. GOV.UK default-submit buttons). The CSS check stays because a visually-hidden 1x1px element still counts as visible.
       .filter({ visible: true })

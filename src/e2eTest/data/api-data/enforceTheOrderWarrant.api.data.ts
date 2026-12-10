@@ -14,7 +14,7 @@ export const enforceWarrantApiData = {
     warrantDefendantInBreathingSpace: "NO",
     warrantDefendantMissedPayments: "YES",
     warrantDefendantsDOBKnown: "YES",
-    warrantDefendantsDOBDetails: "test input",
+    warrantDefendantsDOBDetails: "test input", 
     warrantShowPeopleWhoWillBeEvictedPage: "Yes",
     warrantEvictEveryone: "YES",
     warrantAnyRiskToBailiff: "YES",
@@ -119,7 +119,7 @@ export const enforceWarrantApiData = {
 
   },
   enforceCaseDraftApiEndPoint: () =>
-    `/case-types/PCS/validate?pageId=enforceTheOrderenforcementApplication`,
+  `/case-types/PCS/validate?pageId=enforceTheOrderenforcementApplication`,
   enforceCaseSubmissionApiEndPoint: () =>
     `/cases/${process.env.CASE_NUMBER}/events`,
 }
