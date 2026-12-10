@@ -14,12 +14,8 @@ public enum ClaimMadeFor implements HasLabel {
 
     private final String label;
 
-    /**
-     * A litigation friend names the claimant on the client details page, as for a client, until Release 1B
-     * decides its own route.
-     */
     public boolean isForClient() {
-        return this != MY_ORGANISATION;
+        return this == A_CLIENT;
     }
 
     public static boolean isForClient(ClaimMadeFor claimMadeFor) {

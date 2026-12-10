@@ -23,7 +23,7 @@ import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagsEnabled;
-import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.fieldNotEquals;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.fieldEquals;
 import static uk.gov.hmcts.reform.pcs.ccd.util.StringUtils.joinIfNotEmpty;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM;
 
@@ -51,7 +51,7 @@ public class ClientClaimantDetailsPage implements CcdPageConfiguration {
             .pageLabel("Enter Claimants Details")
             .showCondition(and(
                 featureFlagsEnabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM),
-                fieldNotEquals("claimMadeFor", ClaimMadeFor.MY_ORGANISATION)
+                fieldEquals("claimMadeFor", ClaimMadeFor.A_CLIENT)
             ))
             .label("clientClaimantDetailsPage-info", """
                 ---

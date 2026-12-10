@@ -43,11 +43,11 @@ class ClientClaimantDetailsPageTest extends BasePageTest {
     }
 
     @Test
-    void shouldShowOnlyWithTheFlagOnForAClientOrLitigationFriend() {
+    void shouldShowOnlyWithTheFlagOnForAClient() {
         assertThat(event.getFields().getPageShowConditions())
             .containsEntry(ClientClaimantDetailsPage.PAGE_ID,
                            "featureFlags.lrPrivateLandlordMakeAClaimEnabled=\"YES\""
-                               + " AND claimMadeFor!=\"MY_ORGANISATION\"");
+                               + " AND claimMadeFor=\"A_CLIENT\"");
     }
 
     @Test

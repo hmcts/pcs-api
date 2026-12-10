@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import uk.gov.hmcts.ccd.sdk.api.DisplayContext;
 import uk.gov.hmcts.ccd.sdk.api.Field;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -61,6 +63,25 @@ class NoticeDetailsPrivateLandlordTest extends BasePageTest {
             .isEqualTo("notice_AbleToUploadDocument=\"Yes\" OR notice_PrivateLandlordAbleToUploadDocument=\"YES\"");
         assertThat(field("notice_UnableToUploadReason").getShowCondition())
             .isEqualTo("notice_AbleToUploadDocument=\"No\" OR notice_PrivateLandlordAbleToUploadDocument=\"NO\"");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "notice_HandedOverDate", "notice_EmailSentDate", "notice_OtherElectronicDate", "notice_OtherDate"
+    })
+    void shouldRequireWhatIsAlwaysNeededOnceItIsShown(String fieldId) {
+        assertThat(field(fieldId).getContext()).isEqualTo(DisplayContext.Mandatory);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "notice_PostedDate", "notice_DeliveredDate", "notice_PersonName", "notice_EmailAddress",
+        "notice_OtherElectronicExplanation", "notice_OtherExplanation",
+        "notice_HandedOverDateTime", "notice_EmailSentDateTime", "notice_OtherElectronicDateTime",
+        "notice_OtherDateTime", "notice_Documents"
+    })
+    void shouldLeaveOptionalWhatASocialLandlordMayLeaveBlank(String fieldId) {
+        assertThat(field(fieldId).getContext()).isEqualTo(DisplayContext.Optional);
     }
 
     @Test

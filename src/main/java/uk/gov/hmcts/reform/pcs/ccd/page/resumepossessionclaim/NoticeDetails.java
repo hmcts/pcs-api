@@ -78,7 +78,7 @@ public class NoticeDetails implements CcdPageConfiguration {
                 NoticeServedDetails::getHandedOverDateTime,
                 singleChosen(NoticeServiceMethod.PERSONALLY_HANDED)
             )
-            .optional(
+            .mandatory(
                 NoticeServedDetails::getHandedOverDate,
                 methodTicked(NoticeServiceMethod.PERSONALLY_HANDED)
             )
@@ -92,7 +92,7 @@ public class NoticeDetails implements CcdPageConfiguration {
                 NoticeServedDetails::getEmailSentDateTime,
                 singleChosen(NoticeServiceMethod.EMAIL)
             )
-            .optional(NoticeServedDetails::getEmailSentDate, methodTicked(NoticeServiceMethod.EMAIL))
+            .mandatory(NoticeServedDetails::getEmailSentDate, methodTicked(NoticeServiceMethod.EMAIL))
 
             // Other electronic method
             .label("noticeDetails-otherElectronic-section", """
@@ -106,7 +106,7 @@ public class NoticeDetails implements CcdPageConfiguration {
                 NoticeServedDetails::getOtherElectronicDateTime,
                 singleChosen(NoticeServiceMethod.OTHER_ELECTRONIC)
             )
-            .optional(
+            .mandatory(
                 NoticeServedDetails::getOtherElectronicDate,
                 methodTicked(NoticeServiceMethod.OTHER_ELECTRONIC)
             )
@@ -120,7 +120,7 @@ public class NoticeDetails implements CcdPageConfiguration {
                 NoticeServedDetails::getOtherDateTime,
                 singleChosen(NoticeServiceMethod.OTHER)
             )
-            .optional(NoticeServedDetails::getOtherDate, methodTicked(NoticeServiceMethod.OTHER))
+            .mandatory(NoticeServedDetails::getOtherDate, methodTicked(NoticeServiceMethod.OTHER))
 
             // Document upload section
             .label("noticeDetails-document-separator", "---")

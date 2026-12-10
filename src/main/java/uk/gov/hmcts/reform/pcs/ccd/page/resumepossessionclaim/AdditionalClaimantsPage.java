@@ -24,7 +24,7 @@ import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.PRIVATE_LANDLORD;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
-import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.fieldNotEquals;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.fieldEquals;
 import static uk.gov.hmcts.reform.pcs.ccd.util.StringUtils.joinIfNotEmpty;
 
 /**
@@ -54,7 +54,7 @@ public class AdditionalClaimantsPage implements CcdPageConfiguration {
         pageBuilder
             .page(PAGE_ID, this::midEvent)
             .pageLabel("Additional claimants")
-            .showCondition(and(PRIVATE_LANDLORD, fieldNotEquals("claimMadeFor", ClaimMadeFor.MY_ORGANISATION)))
+            .showCondition(and(PRIVATE_LANDLORD, fieldEquals("claimMadeFor", ClaimMadeFor.A_CLIENT)))
             .label(PAGE_ID + "-lineSeparator", "---")
             .complex(PCSCase::getPrivateLandlordClaim)
                 .optional(PrivateLandlordClaim::getHasAdditionalClaimants)

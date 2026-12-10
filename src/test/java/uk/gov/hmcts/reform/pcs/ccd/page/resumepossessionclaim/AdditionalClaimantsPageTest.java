@@ -40,7 +40,7 @@ class AdditionalClaimantsPageTest extends BasePageTest {
     void shouldAskOnlyAPrivateLandlordClaimingForAClient() {
         assertThat(event.getFields().getPageShowConditions())
             .containsEntry(AdditionalClaimantsPage.PAGE_ID,
-                           "claimantTypePrivateLandlord=\"Yes\" AND claimMadeFor!=\"MY_ORGANISATION\"");
+                           "claimantTypePrivateLandlord=\"Yes\" AND claimMadeFor=\"A_CLIENT\"");
     }
 
     @Test
