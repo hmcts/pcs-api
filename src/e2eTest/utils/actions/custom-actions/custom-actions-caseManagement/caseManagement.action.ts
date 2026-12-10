@@ -974,18 +974,12 @@ export class CaseManagementAction implements IAction {
   private async recordWarrantReturn(page: Page, warrantReturn: actionRecord): Promise<void> {
     // await this.validateCaseDetails(warrantReturn.submitPayload);
     await performAction('select', warrantReturn.question, warrantReturn.option);
-    // Select Outcome.
+    await performAction('select', warrantReturn.question, warrantReturn.option);
     if (warrantReturn.outcome) {
       await performAction('select', recordWarrantReturn.outcomeSelectHiddenLabel, warrantReturn.outcome);
     }
-    // Return Name is required for all three outcomes.
-    if (warrantReturn.returnName) {
-      await performAction('select', recordWarrantReturn.returnNameSelectHiddenLabel, warrantReturn.returnName);
-    }
-    // Return date and time is required for all three outcomes.
-    if (warrantReturn.evictionDateTime) {
-      await this.enterEvictionDateTime(page, warrantReturn.evictionDateTime as string, warrantReturn.dateAndTimeQuestion as string);
-    }
+    await performAction('select', recordWarrantReturn.returnNameSelectHiddenLabel, warrantReturn.returnName);
+    await this.enterEvictionDateTime(page, warrantReturn.evictionDateTime as string, warrantReturn.dateAndTimeQuestion as string);
     // Additional details (optional).
     if (warrantReturn.additionalDetails) {
       await performAction('inputText', warrantReturn.label, warrantReturn.additionalDetails);
@@ -1016,8 +1010,8 @@ export class CaseManagementAction implements IAction {
         .filter({ has: page.locator('.govuk-summary-list__key', { hasText: key }) })
         .locator('.govuk-summary-list__value');
 
-    await expect(summaryValue(recordWarrantReturn.claimantTypeTableText)).toHaveText(payLoad.claimantType.value.label);
-    await expect(summaryValue(recordWarrantReturn.claimantNameTableText)).toHaveText(payLoad.claimantName);
+    await expect(summaryValue('Claimant type')).toHaveText(payLoad.claimantType.value.label);
+    await expect(summaryValue('Claimant name')).toHaveText(payLoad.claimantName);
 
     const defendantNames: string[] = [];
     if (payLoad.defendant1.nameKnown === 'YES') {
@@ -1031,7 +1025,7 @@ export class CaseManagementAction implements IAction {
       }
     }
     for (const name of defendantNames) {
-      await expect(summaryValue(recordWarrantReturn.defendantsNamesTableText)).toContainText(name);
+      await expect(summaryValue('Defendant(s) name(s)')).toContainText(name);
     }
   }
 
@@ -1294,33 +1288,36 @@ export class CaseManagementAction implements IAction {
 
           case 'bailiffDateField':
             if (validationArr.option) {
-              await performAction('select', validationArr.drpDownQuestion, validationArr.option
-              );
+              await performAction('select', validationArr.drpDownQuestion, validationArr.option);
             }
 
             for (const item of validationArr.inputArray) {
+              const dateTimeGroup = page.getByRole('group', {name: String(validationArr.question)});
+
               if (item.type === 'empty') {
-                await performAction('clickButton', validationArr.button);
+                // Clear all date and time fields
+                const labels = [
+                  recordWarrantReturn.dayHiddenTextLabel,
+                  recordWarrantReturn.monthHiddenTextLabel,
+                  recordWarrantReturn.yearHiddenTextLabel,
+                  recordWarrantReturn.hourHiddenTextLabel,
+                  recordWarrantReturn.minuteHiddenTextLabel
+                ];
 
-                await performValidation('inputError', String(validationArr.question), item.errInlineMessage);
-
-                await performValidation('errorMessage', validationArr.header1 || validationArr.header, item.errMessage
-                );
+                for (const label of labels) {
+                  await dateTimeGroup
+                    .getByLabel(label, { exact: true })
+                    .clear();
+                }
+                await page.getByRole('button', {name: String(validationArr.button), exact: true}).click();
+                await expect(dateTimeGroup.locator('.govuk-error-message')).toContainText(item.errInlineMessage);
+                await performValidation('errorMessage', validationArr.header1 || validationArr.header, item.errMessage);
 
               } else if (item.type === 'invalid') {
-                await this.enterEvictionDateTime(
-                  page,
-                  String(item.dateTime),
-                  String(validationArr.question)
-                );
-
-                await performAction('clickButton', validationArr.button);
-
+                await this.enterEvictionDateTime(page, String(item.dateTime), String(validationArr.question));
+                await page.getByRole('button', {name: String(validationArr.button), exact: true}).click();
                 await expect(async () => {
-                  await performValidation('errorMessage', {
-                    header: validationArr.header1 || validationArr.header,
-                    message: String(item.errMessage).trim()
-                  });
+                  await performValidation('errorMessage', {header: validationArr.header1 || validationArr.header, message: String(item.errMessage).trim()});
                 }).toPass({
                   intervals: [1_000, 2_000, 3_000],
                   timeout: VERY_LONG_TIMEOUT

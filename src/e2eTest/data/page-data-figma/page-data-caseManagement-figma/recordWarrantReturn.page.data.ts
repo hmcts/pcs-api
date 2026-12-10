@@ -32,7 +32,7 @@ const returnNameInterimOptionArray = [
 
 
 const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
-const invalidEvictionDateTime =
+const invalidDateTime =
   `${String(yesterday.getDate()).padStart(2, '0')}/` +
   `${String(yesterday.getMonth() + 1).padStart(2, '0')}/` +
   `${yesterday.getFullYear()}/25/30`;
@@ -41,9 +41,6 @@ export const recordWarrantReturn = {
   mainHeader: `Record warrant return`,
   recordWarrantReturnCaption: `Record warrant return`,
   evictionDetailsHeader: `Eviction details`,
-  claimantTypeTableText: `Claimant type`,
-  claimantNameTableText: `Claimant name`,
-  defendantsNamesTableText: `Defendant(s) name(s)`,
   returnSelectLabel: `Return`,
   returnHiddenOption: returnHiddenOptionArray[Math.floor(Math.random() * returnHiddenOptionArray.length)],
   returnFinalHiddenOption: `Final`,
@@ -86,13 +83,25 @@ export const recordWarrantReturn = {
     errorDropDown2: [
       { type: 'none', input: '', errMessage: `Return name is required` },
     ],
+
     errorBailiffDateField1: [
       { type: `empty`, input: `empty`, errMessage: `Eviction date and time is required`, errInlineMessage: `Eviction date and time is required` },
-      { type: `invalid`, dateTime: invalidEvictionDateTime, errMessage: `Eviction time must be a real time, using the 24-hour clock`, errInlineMessage: `Eviction time must be a real time, using the 24-hour clock` },
+      { type: `invalid`, dateTime: invalidDateTime, errMessage: `The data entered is not valid for Eviction date and time`, errInlineMessage: `The data entered is not valid for Eviction date and time` },
     ],
+
     errorBailiffDateField2: [
       { type: `empty`, input: `empty`, errMessage: `Return date and time is required`, errInlineMessage: `Return date and time is required` },
-      { type: `invalid`, dateTime: invalidEvictionDateTime, errMessage: `Return time must be a real time, using the 24-hour clock`, errInlineMessage: `Return time must be a real time, using the 24-hour clock` },
+      { type: `invalid`, dateTime: invalidDateTime, errMessage: `Return time must be a real time, using the 24-hour clock`, errInlineMessage: `Return time must be a real time, using the 24-hour clock` },
+    ],
+
+    errorBailiffDateField3: [
+      { type: `empty`, input: `empty`, errMessage: `Return date and time is required`, errInlineMessage: `Return date and time is required` },
+      { type: `invalid`, dateTime: invalidDateTime, errMessage: `Return time must be a real time, using the 24-hour clock`, errInlineMessage: `Return time must be a real time, using the 24-hour clock` },
+    ],
+
+    errorBailiffDateField4: [
+      { type: `empty`, input: `empty`, errMessage: `Return date and time is required`, errInlineMessage: `Return date and time is required` },
+      { type: `invalid`, dateTime: invalidDateTime, errMessage: `Return time must be a real time, using the 24-hour clock`, errInlineMessage: `Return time must be a real time, using the 24-hour clock` },
     ],
   },
 };

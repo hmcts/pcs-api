@@ -397,8 +397,28 @@ export class ErrorValidationAction implements IAction {
         inputArray: recordWarrantReturn.errorValidationField.errorBailiffDateField2,
         header: recordWarrantReturn.thereIsProbErrorMessageHeader,
         question: recordWarrantReturn.returnDateTimeHiddenQuestion,
-        outcomeQuestion: recordWarrantReturn.outcomeSelectHiddenLabel,
+        drpDownQuestion: recordWarrantReturn.outcomeSelectHiddenLabel,
         option: recordWarrantReturn.outcomeEvictionUnsuccessfulHiddenOption,
+        button: recordWarrantReturn.continueButton
+      });
+
+      await performAction('inputErrorValidation', {
+        validationType: recordWarrantReturn.errorValidationType.six,
+        inputArray: recordWarrantReturn.errorValidationField.errorBailiffDateField3,
+        header: recordWarrantReturn.thereIsProbErrorMessageHeader,
+        question: recordWarrantReturn.returnDateTimeHiddenQuestion,
+        drpDownQuestion: recordWarrantReturn.outcomeSelectHiddenLabel,
+        option: recordWarrantReturn.outcomeEvictionCancelHiddenOption,
+        button: recordWarrantReturn.continueButton
+      });
+
+      await performAction('inputErrorValidation', {
+        validationType: recordWarrantReturn.errorValidationType.six,
+        inputArray: recordWarrantReturn.errorValidationField.errorBailiffDateField4,
+        header: recordWarrantReturn.thereIsProbErrorMessageHeader,
+        question: recordWarrantReturn.returnDateTimeHiddenQuestion,
+        drpDownQuestion: recordWarrantReturn.returnSelectLabel,
+        option: recordWarrantReturn.returnInterimHiddenOption,
         button: recordWarrantReturn.continueButton
       });
     }

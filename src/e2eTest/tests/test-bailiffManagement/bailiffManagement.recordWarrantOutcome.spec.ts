@@ -99,6 +99,7 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
           label: recordWarrantReturn.additionalDetailsTextLabel,
           additionalDetails: additionalDetailsText,
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
+          nextPage: checkYourAnswersRecordWarrantOutcome.mainHeader
         });
       });
     });
