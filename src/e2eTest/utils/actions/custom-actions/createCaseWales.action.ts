@@ -29,7 +29,6 @@ export class CreateCaseWalesAction extends CreateCaseAction implements IAction {
     await actionToPerform();
   }
 
-  // HDPI-7998: the Exempt landlord page is removed from the Wales journey when release 1.4 is ON.
   private async selectClaimantDetails(claimant: actionRecord) {
     const release1dot4Enabled = await resolveLdFlagged(whenLdFlag(LD_FLAGS.RELEASE_1_4, {on: true, off: false}));
     await test.step(`Exempt landlord page is shown only when feature flag ${LD_FLAGS.RELEASE_1_4} is OFF - It is ${release1dot4Enabled} for current run`, async () => {
@@ -46,7 +45,6 @@ export class CreateCaseWalesAction extends CreateCaseAction implements IAction {
     });
   }
 
-  // HDPI-7998: the Case Details tab drops the exempt landlord question when release 1.4 is ON.
   private async validateExemptLandlordCaseDetails(caseSummaryData: actionRecord) {
     const release1dot4Enabled = await resolveLdFlagged(whenLdFlag(LD_FLAGS.RELEASE_1_4, {on: true, off: false}));
     await test.step(`Claimant registration and licensing is shown only when feature flag ${LD_FLAGS.RELEASE_1_4} is OFF - It is ${release1dot4Enabled} for current run`, async () => {

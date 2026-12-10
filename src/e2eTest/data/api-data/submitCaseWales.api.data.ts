@@ -23,7 +23,6 @@ export const submitCaseApiDataWales = {
       valueCode: 'COMMUNITY_LANDLORD'
     },
     claimAgainstTrespassers: 'NO',
-    // HDPI-7998: the Exempt landlord page is removed when release 1.4 is ON, so no value is sent then.
     isExemptLandlord: whenLdFlag(LD_FLAGS.RELEASE_1_4, { on: undefined, off: 'YES' }),
     claimantContactEmail: 'pcs-solicitor-automation@test.com',
     isCorrectClaimantContactEmail: 'YES',
@@ -170,7 +169,6 @@ export const submitCaseApiDataWales = {
       valueCode: 'COMMUNITY_LANDLORD',
     },
     claimAgainstTrespassers: 'NO',
-    // HDPI-7998: the Exempt landlord page is removed when release 1.4 is ON, so no value is sent then.
     isExemptLandlord: whenLdFlag(LD_FLAGS.RELEASE_1_4, { on: undefined, off: 'YES' }),
     claimantContactEmail: 'pcs-solicitor-automation@test.com',
     isCorrectClaimantContactEmail: 'YES',
