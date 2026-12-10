@@ -1,12 +1,14 @@
 import * as LaunchDarkly from '@launchdarkly/node-server-sdk';
 import { Page, test } from '@playwright/test';
 
-import { IAction, actionData, actionRecord } from '../../interfaces';
+import { IAction, actionData } from '../../interfaces';
 
-export const BAILIFF_MANAGEMENT_ENABLED = 'bailiff-management-enabled';
-export const RECORD_WARRANT_RETURN_ENABLED = 'record-warrant-return-enabled';
-
-export const MAKE_AN_ORDER = 'make-order-enabled'
+export const LD_FLAGS = {
+  BAILIFF_MANAGEMENT: 'bailiff-management-enabled',
+  RECORD_WARRANT_RETURN: 'record-warrant-return-enabled',
+  CASE_BUNDLE_VIEW: 'case-bundle-view-enabled',
+  MAKE_AN_ORDER: 'make-order-enabled',
+} as const;
 
 let ldClient: LaunchDarkly.LDClient | null = null;
 
