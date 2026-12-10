@@ -24,10 +24,15 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID> {
 
     Optional<OrderEntity> findByIdAndPcsCaseCaseReferenceAndState(UUID id, long caseReference, OrderState state);
 
+    Optional<OrderEntity> findByDocument_Id(UUID documentId);
+
     boolean existsByIdAndDocumentIsNotNull(UUID id);
 
-    /** The case's orders in the state whose document has been added to the case. */
-    List<OrderEntity> findByPcsCaseIdAndStateAndDocumentIsNotNull(UUID caseId, OrderState state);
+    /** The case's orders in the state whose document is on the case and not waiting for a translation. */
+    @Query("select o from OrderEntity o where o.pcsCase.id = :caseId and o.state = :state and o.document is not null "
+        + "and not exists (select 1 from DocumentTranslationEntity t where t.document = o.document "
+        + "and t.translatedDocumentId is null)")
+    List<OrderEntity> findSendable(UUID caseId, OrderState state);
 
     /** Whether an issued order has disposed of the application. */
     @Query(value = "SELECT EXISTS (SELECT 1 FROM order_gen_app WHERE gen_app_id = :genAppId "

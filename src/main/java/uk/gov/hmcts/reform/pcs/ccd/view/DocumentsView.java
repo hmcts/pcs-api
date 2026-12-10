@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentTranslationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -87,8 +88,16 @@ public class DocumentsView {
                 .map(DocumentEntity::getId)
                 .toList());
 
+        // A translation is seen by whoever sees what it translates.
+        Map<UUID, DocumentEntity> originals = pcsCaseEntity.getDocuments().stream()
+            .flatMap(document -> document.getTranslations().stream())
+            .filter(translation -> !translation.isPending())
+            .collect(Collectors.toMap(DocumentTranslationEntity::getTranslatedDocumentId,
+                DocumentTranslationEntity::getDocument));
+
         return pcsCaseEntity.getDocuments().stream()
-            .filter(documentEntity -> this.isDocumentVisibleToUser(documentEntity, userRoles,
+            .filter(documentEntity -> this.isDocumentVisibleToUser(
+                originals.getOrDefault(documentEntity.getId(), documentEntity), userRoles,
                                                                    organisationId, recipients))
             .map(this::toListValue)
             .collect(Collectors.toList());
@@ -112,6 +121,10 @@ public class DocumentsView {
         // Access code letters are only for bulk print, which finds them in systemDocuments.
         if (documentEntity.getType() == DocumentType.DEFENDANT_ACCESS_CODE) {
             return false;
+        }
+
+        if (documentEntity.isAwaitingTranslation()) {
+            return GenAppVisibilityService.isInternalUser(userRoles.roles());
         }
 
         GenAppEntity genAppEntity = documentEntity.getGeneralApplication();

@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.order;
 
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.ActorAttribution;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
@@ -9,6 +10,7 @@ import uk.gov.hmcts.ccd.sdk.SystemEventResult;
 import uk.gov.hmcts.reform.docassembly.domain.OutputType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderSeal;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -23,6 +25,8 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PackSkipRules;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentTranslationService;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentTranslationService.DocumentTranslated;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
@@ -77,6 +81,7 @@ public class OrderDocumentService {
     private final ClaimActivityLogService claimActivityLogService;
     private final NotificationService notificationService;
     private final PackSkipRules packSkipRules;
+    private final DocumentTranslationService documentTranslationService;
 
     public void generateAndAttach(OrderDocumentTaskData generation) {
         UUID orderId = generation.getOrderId();
@@ -125,20 +130,29 @@ public class OrderDocumentService {
         // The order is issued, so its latest step is the issuing one.
         document.setIssueDate(orderSteps.latest(order).getCreatedAt().atZone(UK_ZONE_ID).toLocalDate());
         order.setDocument(document);
-        // Lets the bulk print sweep find the case and post the order to the parties who receive it by post.
-        claimActivityLogService.logGenerationSuccess(order.getPcsCase(), null);
-        emailRecipients(order);
+        if (packSkipRules.orderNeedsTranslation(order.getPcsCase())) {
+            documentTranslationService.request(document, LanguageUsed.ENGLISH, LanguageUsed.WELSH);
+        } else {
+            send(order);
+        }
         return SystemEventResult.withoutStateTransition("orderDocumentGenerated", "Order document generated");
     }
 
+    /** Sends an order with its translation, once the translation arrives. */
+    @EventListener
+    public void sendTranslated(DocumentTranslated translated) {
+        orderRepository.findByDocument_Id(translated.original().getId()).ifPresent(this::send);
+    }
+
     /**
-     * Emails each party the order is served on, or a defendant's legal representative, that it is on their digital
-     * case. Nothing goes out on a case needing Welsh documents, which go to the Welsh Language Unit first.
+     * Lets the bulk print sweep find the case and post the order to the parties who receive it by post, and emails
+     * each party it is served on, or a defendant's legal representative, that it is on their digital case.
      */
-    private void emailRecipients(OrderEntity order) {
+    private void send(OrderEntity order) {
+        claimActivityLogService.logGenerationSuccess(order.getPcsCase(), null);
         PcsCaseEntity pcsCase = order.getPcsCase();
         ClaimEntity claim = pcsCase.getMainClaim();
-        if (claim == null || packSkipRules.shouldSkipOrderPack(pcsCase, claim)) {
+        if (claim == null) {
             return;
         }
         Set<UUID> servedOn = order.getServedParties().stream().map(PartyEntity::getId).collect(Collectors.toSet());
