@@ -57,10 +57,4 @@ public class PlannedHearingScheduleEntity {
     @OneToMany(mappedBy = "plannedHearingDay", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<PlannedHearingPartyEntity> parties = new ArrayList<>();
-
-    /** Adds how a party attends this day. */
-    public void addParty(PlannedHearingPartyEntity party) {
-        party.setPlannedHearingDay(this);
-        parties.add(party);
-    }
 }
