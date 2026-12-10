@@ -235,10 +235,11 @@ class CaseFlagServiceTest {
     }
 
     @Test
-    void shouldReplaceOnlyReasonableAdjustmentFlagsOnParty() {
-        // Given
+    void shouldKeepAnInternalReasonableAdjustmentAndANonAdjustmentWhenTheDraftAddsAnother() {
         List<CasePartyFlagEntity> existingFlags = new ArrayList<>();
-        existingFlags.add(createPartyFlagEntity("RA0012", "Braille documents"));
+        CasePartyFlagEntity internalAdjustment = createPartyFlagEntity("RA0012", "Braille documents");
+        internalAdjustment.setVisibility(FlagVisibility.INTERNAL.getValue());
+        existingFlags.add(internalAdjustment);
         existingFlags.add(createPartyFlagEntity("PF0015", "Language Interpreter"));
 
         PartyEntity partyEntity = PartyEntity.builder()
@@ -258,10 +259,10 @@ class CaseFlagServiceTest {
         // When
         underTest.saveReasonableAdjustmentFlags(partyEntity, incomingFlags, CASE_REFERENCE);
 
-        // Then
         assertThat(partyEntity.getDefendantFlags())
             .extracting(flag -> flag.getFlagRefData().getFlagCode())
-            .containsExactlyInAnyOrder("PF0015", "RA0033");
+            .containsExactlyInAnyOrder("PF0015", "RA0012", "RA0033");
+        assertThat(internalAdjustment.getVisibility()).isEqualTo(FlagVisibility.INTERNAL.getValue());
 
         verify(camundaService).createTask(CASE_REFERENCE, TaskType.REVIEW_CASE_FLAG, "description");
     }
@@ -352,11 +353,13 @@ class CaseFlagServiceTest {
     }
 
     @Test
-    void shouldReplaceTheAdjustmentSetWhenAResubmissionOmitsAPreviousOtherFlag() {
-        // Given a previously supplied "Other" adjustment and a caseworker flag
+    void shouldKeepAnExternalReasonableAdjustmentTheDraftDoesNotInclude() {
+        // Given an external "Other" adjustment the draft does not send back, and a non-adjustment flag
         List<CasePartyFlagEntity> existingFlags = new ArrayList<>();
         CasePartyFlagEntity previousOtherFlag = createPartyFlagEntity(OTHER_FLAG_CODE, "previous other comment");
+        previousOtherFlag.setVisibility(FlagVisibility.EXTERNAL.getValue());
         previousOtherFlag.setPaths(storedPaths(PARTY_PATH, REASONABLE_ADJUSTMENT_PATH, ALTERNATIVE_FORMAT_CATEGORY));
+        previousOtherFlag.setOtherDescription(ALTERNATIVE_FORMAT_CATEGORY);
         existingFlags.add(previousOtherFlag);
         existingFlags.add(createPartyFlagEntity("PF0015", "Language Interpreter"));
 
@@ -375,20 +378,22 @@ class CaseFlagServiceTest {
         underTest.saveReasonableAdjustmentFlags(
             partyEntity, Flags.builder().details(List.of(incomingOtherFlag)).build(), CASE_REFERENCE);
 
-        // Then the omitted "Other" adjustment is dropped (the draft is the complete current selection),
-        // the newly supplied one is stored, and the caseworker flag is untouched
+        // Then the omitted adjustment stays, the new one is added, and the non-adjustment is untouched
         assertThat(partyEntity.getDefendantFlags())
             .extracting(flag -> flag.getFlagRefData().getFlagCode())
-            .containsExactlyInAnyOrder("PF0015", OTHER_FLAG_CODE);
+            .containsExactlyInAnyOrder("PF0015", OTHER_FLAG_CODE, OTHER_FLAG_CODE);
+        assertThat(partyEntity.getDefendantFlags()).contains(previousOtherFlag);
+        assertThat(previousOtherFlag.getFlagComment()).isEqualTo("previous other comment");
+        assertThat(previousOtherFlag.getOtherDescription()).isEqualTo(ALTERNATIVE_FORMAT_CATEGORY);
 
-        CasePartyFlagEntity savedOtherFlag = partyEntity.getDefendantFlags().stream()
+        CasePartyFlagEntity addedOtherFlag = partyEntity.getDefendantFlags().stream()
+            .filter(flag -> flag != previousOtherFlag)
             .filter(flag -> OTHER_FLAG_CODE.equals(flag.getFlagRefData().getFlagCode()))
             .findFirst()
             .orElseThrow();
-        assertThat(savedOtherFlag.getFlagComment()).isEqualTo("other comment 1");
-        assertThat(savedOtherFlag.getOtherDescription()).isEqualTo(HEARING_COMFORT_CATEGORY);
+        assertThat(addedOtherFlag.getFlagComment()).isEqualTo("other comment 1");
+        assertThat(addedOtherFlag.getOtherDescription()).isEqualTo(HEARING_COMFORT_CATEGORY);
 
-        // A requested flag raises a request review task, but not the active flag review task
         verify(camundaService).createTask(CASE_REFERENCE, TaskType.REVIEW_CASE_FLAG_REQUEST, "request description");
         verifyNoMoreInteractions(camundaService);
     }
@@ -398,6 +403,7 @@ class CaseFlagServiceTest {
         // Given a previously supplied "Other" adjustment under one category
         List<CasePartyFlagEntity> existingFlags = new ArrayList<>();
         CasePartyFlagEntity previousOtherFlag = createPartyFlagEntity(OTHER_FLAG_CODE, "comment X");
+        previousOtherFlag.setVisibility(FlagVisibility.EXTERNAL.getValue());
         previousOtherFlag.setPaths(storedPaths(PARTY_PATH, REASONABLE_ADJUSTMENT_PATH, ALTERNATIVE_FORMAT_CATEGORY));
         previousOtherFlag.setOtherDescription(ALTERNATIVE_FORMAT_CATEGORY);
         existingFlags.add(previousOtherFlag);
@@ -407,9 +413,14 @@ class CaseFlagServiceTest {
             .defendantFlags(existingFlags)
             .build();
 
-        // and a resubmission that keeps it and adds a second "Other" from a different category
+        // and a resubmission that keeps it, by id, and adds a second "Other" from a different category
+        ListValue<FlagDetail> keptOtherFlag = createOtherReasonableAdjustmentDetail(
+            ALTERNATIVE_FORMAT_CATEGORY, "comment X");
         List<ListValue<FlagDetail>> details = List.of(
-            createOtherReasonableAdjustmentDetail(ALTERNATIVE_FORMAT_CATEGORY, "comment X"),
+            ListValue.<FlagDetail>builder()
+                .id(previousOtherFlag.getId().toString())
+                .value(keptOtherFlag.getValue())
+                .build(),
             createOtherReasonableAdjustmentDetail(HEARING_COMFORT_CATEGORY, "comment Y"));
 
         // When
@@ -425,6 +436,96 @@ class CaseFlagServiceTest {
                 tuple("comment Y", HEARING_COMFORT_CATEGORY));
         assertThat(partyEntity.getDefendantFlags())
             .allSatisfy(flag -> assertThat(flag.getFlagRefData().getFlagCode()).isEqualTo(OTHER_FLAG_CODE));
+    }
+
+    @Test
+    void shouldUpdateAnExternalReasonableAdjustmentMatchedById() {
+        CasePartyFlagEntity existing = createPartyFlagEntity("RA0033", "original comment");
+        existing.setVisibility(FlagVisibility.EXTERNAL.getValue());
+        existing.setDefaultStatus("Requested");
+
+        PartyEntity partyEntity = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .defendantFlags(new ArrayList<>(List.of(existing)))
+            .build();
+
+        FlagDetail incomingDetail = createFlagDetailsWithoutIds("RA0033", "Sign language interpreter", "Active")
+            .getFirst()
+            .getValue();
+        incomingDetail.setFlagComment("updated comment");
+        ListValue<FlagDetail> incoming = ListValue.<FlagDetail>builder()
+            .id(existing.getId().toString())
+            .value(incomingDetail)
+            .build();
+
+        when(taskDescriptionService.createReviewCaseFlagDescription(
+            eq(CASE_REFERENCE), eq(List.of("Sign language interpreter"))))
+            .thenReturn("description");
+
+        underTest.saveReasonableAdjustmentFlags(
+            partyEntity, Flags.builder().details(List.of(incoming)).build(), CASE_REFERENCE);
+
+        assertThat(partyEntity.getDefendantFlags()).containsExactly(existing);
+        assertThat(existing.getDefaultStatus()).isEqualTo("Active");
+        assertThat(existing.getFlagComment()).isEqualTo("updated comment");
+        verify(camundaService).createTask(CASE_REFERENCE, TaskType.REVIEW_CASE_FLAG, "description");
+        verifyNoMoreInteractions(camundaService);
+    }
+
+    @Test
+    void shouldSetACancelledExternalFlagToInactiveWithoutAddingARow() {
+        CasePartyFlagEntity existing = createPartyFlagEntity("RA0033", "Sign language interpreter");
+        existing.setVisibility(FlagVisibility.EXTERNAL.getValue());
+
+        PartyEntity partyEntity = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .defendantFlags(new ArrayList<>(List.of(existing)))
+            .build();
+
+        ListValue<FlagDetail> incoming = ListValue.<FlagDetail>builder()
+            .id(existing.getId().toString())
+            .value(createFlagDetailsWithoutIds("RA0033", "Sign language interpreter", "Inactive").getFirst().getValue())
+            .build();
+
+        underTest.saveReasonableAdjustmentFlags(
+            partyEntity, Flags.builder().details(List.of(incoming)).build(), CASE_REFERENCE);
+
+        assertThat(partyEntity.getDefendantFlags()).containsExactly(existing);
+        assertThat(existing.getDefaultStatus()).isEqualTo("Inactive");
+        verifyNoInteractions(camundaService);
+        verifyNoInteractions(taskDescriptionService);
+    }
+
+    @Test
+    void shouldNotCreateAReviewTaskWhenAnActiveFlagIsEchoedUnchanged() {
+        CasePartyFlagEntity existing = createPartyFlagEntity("RA0033", "Sign language interpreter");
+        existing.setVisibility(FlagVisibility.EXTERNAL.getValue());
+        LocalDateTime modified = LocalDateTime.of(2026, 8, 2, 9, 0);
+        existing.setFlagCommentWelsh("sylw");
+        existing.setFlagUpdateComment("caseworker update");
+        existing.setDateTimeModified(modified);
+
+        PartyEntity partyEntity = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .defendantFlags(new ArrayList<>(List.of(existing)))
+            .build();
+
+        ListValue<FlagDetail> incoming = ListValue.<FlagDetail>builder()
+            .id(existing.getId().toString())
+            .value(createFlagDetailsWithoutIds("RA0033", "Sign language interpreter", "Active").getFirst().getValue())
+            .build();
+
+        underTest.saveReasonableAdjustmentFlags(
+            partyEntity, Flags.builder().details(List.of(incoming)).build(), CASE_REFERENCE);
+
+        assertThat(partyEntity.getDefendantFlags()).containsExactly(existing);
+        assertThat(existing.getDefaultStatus()).isEqualTo("Active");
+        assertThat(existing.getFlagCommentWelsh()).isEqualTo("sylw");
+        assertThat(existing.getFlagUpdateComment()).isEqualTo("caseworker update");
+        assertThat(existing.getDateTimeModified()).isEqualTo(modified);
+        verifyNoInteractions(camundaService);
+        verifyNoInteractions(taskDescriptionService);
+        verifyNoInteractions(flagRefDataRepository);
     }
 
     @Test
