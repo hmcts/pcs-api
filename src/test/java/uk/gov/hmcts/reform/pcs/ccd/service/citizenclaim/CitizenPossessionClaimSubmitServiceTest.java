@@ -29,6 +29,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
@@ -201,6 +202,27 @@ class CitizenPossessionClaimSubmitServiceTest {
 
     private CitizenPossessionClaimSubmitService.SubmittedClaim submit(CitizenPossessionClaim claim) {
         return underTest.submit(pcsCaseEntity, claim, applicableAnswers.of(claim));
+    }
+
+    @Test
+    void shouldTreatABlankAnsweredCircumstancesPageAsNoInformationProvided() {
+        CitizenPossessionClaim blank = CitizenPossessionClaimFixtures.completeClaim().toBuilder()
+            .circumstances(CitizenClaimCircumstances.builder()
+                               .defendantCircumstances("")
+                               .claimantCircumstances("")
+                               .defendantCircumstancesAnswered(VerticalYesNo.YES)
+                               .claimantCircumstancesAnswered(VerticalYesNo.YES)
+                               .build())
+            .build();
+
+        submit(blank);
+
+        verify(claimRepository).save(claimCaptor.capture());
+        ClaimEntity claim = claimCaptor.getValue();
+        assertThat(claim.getDefendantCircumstancesProvided()).isEqualTo(VerticalYesNo.NO);
+        assertThat(claim.getDefendantCircumstances()).isNull();
+        assertThat(claim.getClaimantCircumstancesProvided()).isEqualTo(VerticalYesNo.NO);
+        assertThat(claim.getClaimantCircumstances()).isNull();
     }
 
     @Test

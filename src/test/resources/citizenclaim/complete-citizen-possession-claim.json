@@ -162,7 +162,9 @@
     },
     "circumstances": {
       "defendantCircumstances": "The tenant has lost their job.",
-      "claimantCircumstances": "I rely on the rent to pay my mortgage."
+      "claimantCircumstances": "I rely on the rent to pay my mortgage.",
+      "defendantCircumstancesAnswered": "YES",
+      "claimantCircumstancesAnswered": "YES"
     },
     "otherInformation": {
       "otherDocuments": [
