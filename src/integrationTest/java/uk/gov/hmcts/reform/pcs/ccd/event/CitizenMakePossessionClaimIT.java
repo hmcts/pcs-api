@@ -431,6 +431,8 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
         withCircumstances.setCircumstances(CitizenClaimCircumstances.builder()
             .defendantCircumstances("The tenant has lost their job")
             .claimantCircumstances("")
+            .defendantCircumstancesAnswered(VerticalYesNo.YES)
+            .claimantCircumstancesAnswered(VerticalYesNo.YES)
             .build());
         withCircumstances.setConfirmedSections(Set.of(CitizenClaimSection.SITUATION));
 
@@ -440,7 +442,8 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
         assertThat(reread.getCircumstances().getDefendantCircumstances()).isEqualTo("The tenant has lost their job");
         assertThat(reread.getCircumstances().getClaimantCircumstances()).isEmpty();
         assertThat(reread.getConfirmedSections()).containsExactly(CitizenClaimSection.SITUATION);
-        assertThat(storedDraftJson()).contains("\"claimantCircumstances\":\"\"");
+        assertThat(reread.getCircumstances().getClaimantCircumstancesAnswered()).isEqualTo(VerticalYesNo.YES);
+        assertThat(rawStoredDraftJson()).contains("\"claimantCircumstances\": \"\"");
     }
 
     @Test
@@ -559,9 +562,14 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     private String storedDraftJson() {
+        return rawStoredDraftJson().replace(" ", "");
+    }
+
+    // Not stripped of spaces, so a value of "" can be told from one of " "
+    private String rawStoredDraftJson() {
         return jdbcTemplate.queryForObject(
             "select case_data::text from draft.draft_case_data where case_reference = ? and event_id = ?",
-            String.class, caseReference, citizenMakePossessionClaim.name()).replace(" ", "");
+            String.class, caseReference, citizenMakePossessionClaim.name());
     }
 
     private long createdClaim() {
