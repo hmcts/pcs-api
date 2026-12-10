@@ -87,6 +87,9 @@ public class EnforcementOrderEntity {
     @OneToOne(mappedBy = "enfApplication", cascade = ALL)
     private WarrantOfRestitutionEntity warrantOfRestitutionDetails;
 
+    @OneToOne(mappedBy = "enfApplication", cascade = ALL)
+    private WritOfRestitutionEntity writOfRestitutionDetails;
+
     @OneToOne(fetch = LAZY)
     @JoinColumn(name = "sot_id")
     @JsonBackReference
