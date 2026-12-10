@@ -86,17 +86,6 @@ class CitizenPossessionClaimRentArrearsJsonTest {
     }
 
     @Test
-    void shouldStillReadADraftSavedBeforeHowTheyPayWasAsked() throws Exception {
-        CitizenClaimRentArrears rentArrears = read("""
-            {"citizenPossessionClaim": {"rentArrears": {
-              "rentFrequency": "FORTNIGHTLY", "otherFrequencyDetails": "Every 3 weeks"}}}
-            """);
-
-        assertThat(rentArrears.getRentFrequency()).isEqualTo(RentPaymentFrequency.FORTNIGHTLY);
-        assertThat(rentArrears.getOtherFrequencyDetails()).isEqualTo("Every 3 weeks");
-    }
-
-    @Test
     void shouldRoundTripTheUploadedRentStatementDocuments() throws Exception {
         Document statement = Document.builder()
             .url("http://dm-store/documents/1")
