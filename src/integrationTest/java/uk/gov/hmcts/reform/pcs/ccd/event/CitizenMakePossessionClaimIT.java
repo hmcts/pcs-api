@@ -34,16 +34,18 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherTenancyGroundReason;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRegulatedGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherTenancyGroundReason;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRegulatedGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWalesGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWeekday;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
@@ -51,6 +53,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.citizenmakepossessionclaim.CitizenMakePossessionClaimDraftSavePage;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
@@ -516,6 +521,47 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
         assertThat(notice.getEmailedTo()).isEqualTo("tenant@example.com");
         assertThat(notice.getNoticeDocuments().getFirst().getValue().getFilename()).isEqualTo("notice.pdf");
         assertThat(reread.getConfirmedSections()).containsExactly(CitizenClaimSection.NOTICE);
+    }
+
+    @Test
+    @DisplayName("saves the Wales occupation contract, mandatory documents and grounds, and reads them back")
+    void savesTheWalesAnswers() {
+        CitizenPossessionClaim withWales = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        withWales.setTenancy(CitizenClaimTenancy.builder()
+            .occupationContractType(OccupationLicenceTypeWales.STANDARD_CONTRACT)
+            .writtenTermsServed(VerticalYesNo.YES)
+            .writtenTermsService(CitizenClaimServiceDetails.builder()
+                .methods(Set.of(CitizenClaimNoticeMethod.EMAIL))
+                .emailedTo("holder@example.com")
+                .emailedDate(LocalDate.of(2024, 3, 2))
+                .build())
+            .rentSmartWalesLicensed(VerticalYesNo.YES)
+            .landlordRegistrationNumber("LR12345")
+            .hasGasSafetyReport(VerticalYesNo.YES)
+            .gasSafetyReportDocuments(List.of(ListValue.<Document>builder().id("doc-1").value(
+                Document.builder().url("http://dm-store/documents/3")
+                    .binaryUrl("http://dm-store/documents/3/binary").filename("gas.pdf").build()).build()))
+            .build());
+        withWales.setGrounds(CitizenClaimGrounds.builder()
+            .walesMandatoryGrounds(Set.of(MandatoryGroundWales.LANDLORD_NOTICE_PERIODIC_S178))
+            .walesEstateManagementGrounds(Set.of(EstateManagementGroundsWales.BUILDING_WORKS))
+            .walesGroundReasons(List.of(ListValue.<CitizenClaimWalesGroundReason>builder().id("r1").value(
+                CitizenClaimWalesGroundReason.builder().ground("BUILDING_WORKS").reason("Roof").build()).build()))
+            .build());
+        withWales.setConfirmedSections(Set.of(CitizenClaimSection.WALES_DOCUMENTS));
+
+        assertThat(saveDraft(withWales).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim reread = startedClaim();
+        CitizenClaimTenancy tenancy = reread.getTenancy();
+        assertThat(tenancy.getOccupationContractType()).isEqualTo(OccupationLicenceTypeWales.STANDARD_CONTRACT);
+        assertThat(tenancy.getWrittenTermsService().getEmailedTo()).isEqualTo("holder@example.com");
+        assertThat(tenancy.getLandlordRegistrationNumber()).isEqualTo("LR12345");
+        assertThat(tenancy.getGasSafetyReportDocuments().getFirst().getValue().getFilename()).isEqualTo("gas.pdf");
+        assertThat(reread.getGrounds().getWalesMandatoryGrounds())
+            .containsExactly(MandatoryGroundWales.LANDLORD_NOTICE_PERIODIC_S178);
+        assertThat(reread.getGrounds().getWalesGroundReasons().getFirst().getValue().getReason()).isEqualTo("Roof");
+        assertThat(reread.getConfirmedSections()).containsExactly(CitizenClaimSection.WALES_DOCUMENTS);
     }
 
     @Test
