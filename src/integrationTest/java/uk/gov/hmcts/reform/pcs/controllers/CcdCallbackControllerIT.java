@@ -57,10 +57,10 @@ class CcdCallbackControllerIT extends AbstractPostgresContainerIT {
     private CaseCreationHelper caseCreationHelper;
 
     @Autowired
-    private IdamAuthenticator idamAuthenticator;
+    private RequestMappingHandlerAdapter handlerAdapter;
 
     @Autowired
-    private RequestMappingHandlerAdapter handlerAdapter;
+    private IdamAuthenticator idamAuthenticator;
 
     @Test
     @Transactional
