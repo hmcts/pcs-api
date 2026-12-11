@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.citizenclaim.CitizenClaimSubmissionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
@@ -40,6 +41,7 @@ public class ClaimFormPersistenceService {
     private final ClaimActivityLogService claimActivityLogService;
     private final CitizenClaimSubmissionRepository submissionRepository;
     private final RentStatementBuilder rentStatementBuilder;
+    private final DocumentRepository documentRepository;
     private final ObjectMapper objectMapper;
 
     public ClaimFormPersistenceService(PcsCaseService pcsCaseService,
@@ -48,6 +50,7 @@ public class ClaimFormPersistenceService {
                                        ClaimActivityLogService claimActivityLogService,
                                        CitizenClaimSubmissionRepository submissionRepository,
                                        RentStatementBuilder rentStatementBuilder,
+                                       DocumentRepository documentRepository,
                                        @Qualifier("draftCaseDataObjectMapper") ObjectMapper objectMapper) {
         this.pcsCaseService = pcsCaseService;
         this.payloadBuilder = payloadBuilder;
@@ -55,6 +58,7 @@ public class ClaimFormPersistenceService {
         this.claimActivityLogService = claimActivityLogService;
         this.submissionRepository = submissionRepository;
         this.rentStatementBuilder = rentStatementBuilder;
+        this.documentRepository = documentRepository;
         this.objectMapper = objectMapper;
     }
 
@@ -120,7 +124,8 @@ public class ClaimFormPersistenceService {
                 caseReference, rentStatementDmStoreUrl, CaseFileCategory.PROPERTY_DOCUMENTS);
             rentStatement.setType(DocumentType.RENT_STATEMENT);
             rentStatement.setClaim(claim);
-            claim.addClaimDocuments(List.of(rentStatement));
+            // Saved first, as the submit flow saves uploads, so the claim_document key has its document id
+            claim.addClaimDocuments(List.of(documentRepository.save(rentStatement)));
         }
         claimActivityLogService.logGenerationSuccess(caseReference);
     }

@@ -742,6 +742,18 @@ class ClaimPackSelectorTest {
     }
 
     @Test
+    @DisplayName("Puts a generated rent statement, which has no uploads beside it, straight after the claim form")
+    void shouldFollowTheClaimFormWithAGeneratedRentStatement() {
+        DocumentEntity rentStatement = document(DocumentType.RENT_STATEMENT, null);
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
+        PcsCaseEntity pcsCase = citizenClaimCase(List.of(rentStatement));
+        DocumentEntity pinA = pcsCase.getDocuments().getFirst();
+
+        assertThat(underTest.findClaimPackCandidates(pcsCase)).singleElement().satisfies(candidate ->
+            assertThat(candidate.documents()).containsExactly(claimForm, rentStatement, pinA));
+    }
+
+    @Test
     @DisplayName("Posts a citizen claim's uploads as pack documents, never as droppable evidence, with the flags on")
     void shouldNeverTreatCitizenClaimUploadsAsDroppableEvidence() {
         enableBulkPrint2();
