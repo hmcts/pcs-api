@@ -782,6 +782,7 @@ public class DraftCaseDataService {
         DraftCaseDataEntity draft = order.getDraftCaseData();
         if (draft == null) {
             draft = createDraft.get();
+            draft.setEnfApplication(order);
             order.setDraftCaseData(draft);
         } else {
             draft.setCaseData(mergeCaseDataJson(draft.getCaseData(), patchEventDataJson));

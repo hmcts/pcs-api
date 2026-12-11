@@ -301,6 +301,7 @@ class DraftCaseDataServiceTest {
         verify(draftCaseDataRepository).save(unsubmittedCaseDataEntityCaptor.capture());
         DraftCaseDataEntity savedEntity = unsubmittedCaseDataEntityCaptor.getValue();
         assertThat(savedEntity.getEnfApplication()).isSameAs(enforcementOrder);
+        assertThat(enforcementOrder.getDraftCaseData()).isSameAs(savedEntity);
     }
 
     @Test
