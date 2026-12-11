@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.location.model;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.apache.commons.lang3.StringUtils;
 
 public record CourtVenue(
     @JsonProperty("court_venue_id") String courtVenueId,
@@ -43,4 +44,14 @@ public record CourtVenue(
     @JsonProperty("welsh_external_short_name") String welshExternalShortName
 ) {
 
+    /**
+     * The court's name as a document gives it: its court name, cased as its site name where the two are the same name
+     * (reference data capitalises "And" in court names), else its venue name without a court name.
+     */
+    public String displayName() {
+        if (StringUtils.isBlank(courtName)) {
+            return venueName;
+        }
+        return courtName.equalsIgnoreCase(siteName) ? siteName : courtName;
+    }
 }

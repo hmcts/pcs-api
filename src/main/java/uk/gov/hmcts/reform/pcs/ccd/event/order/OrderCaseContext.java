@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.event.order;
 
 import lombok.AllArgsConstructor;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
@@ -27,7 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState.COUNTER_CLAIM_ISSUED;
@@ -83,7 +81,7 @@ class OrderCaseContext {
         );
     }
 
-    /** The court managing the case, as an order names where the judge sits: its name and its venue's short name. */
+    /** The court managing the case, as an order names where the judge sits. */
     private String court(PcsCaseEntity pcsCase) {
         Integer epimsId = pcsCase.getCaseManagementLocation();
         List<CourtVenue> venues = epimsId == null ? List.of()
@@ -92,10 +90,7 @@ class OrderCaseContext {
             throw new IllegalStateException(
                 "No court venue found for epimsId " + epimsId + " on case " + pcsCase.getCaseReference());
         }
-        CourtVenue venue = venues.getFirst();
-        return Stream.of(venue.courtName(), Optional.ofNullable(venue.externalShortName()).orElse(venue.venueName()))
-            .filter(StringUtils::isNotBlank)
-            .collect(Collectors.joining(" "));
+        return venues.getFirst().displayName();
     }
 
     /** The case's current bundle, for those given the case's bundles. */

@@ -95,12 +95,12 @@ public class HearingService {
     public HearingUpdate updateHearing(long caseReference, PCSCase pcsCase, boolean changeNoticesEnabled) {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         HearingEntity hearingEntity = requireAvailableHearing(pcsCaseEntity, pcsCase.getSelectedHearingId(),
-            pcsCase.caseManagementR2Enabled());
+            pcsCase.manageHearingR2Enabled());
         final LocalDateTime originalHearingDate = hearingEntity.getHearingDate();
         final List<UUID> originalRecipients = withoutNoticeRecipients(hearingEntity);
 
         // Resolve the reason before changing the hearing so its lookup cannot flush a partial amendment
-        var amendmentReason = pcsCase.caseManagementR2Enabled()
+        var amendmentReason = pcsCase.manageHearingR2Enabled()
             ? requireAmendmentReason(pcsCase.getHearing()) : null;
         Map<String, String> originalDetails = HearingChanges.details(hearingEntity, recipientNames(hearingEntity));
         populateHearingEntity(hearingEntity, pcsCase);
@@ -216,9 +216,9 @@ public class HearingService {
             // A cancellation opened with the previous definition carries only the hearing's ID.
             hearingId = pcsCase.getHearing().getHearingId().toString();
         }
-        HearingEntity hearingEntity = requireAvailableHearing(entity, hearingId, pcsCase.caseManagementR2Enabled());
+        HearingEntity hearingEntity = requireAvailableHearing(entity, hearingId, pcsCase.manageHearingR2Enabled());
         Hearing form = pcsCase.getHearing();
-        if (pcsCase.caseManagementR2Enabled()) {
+        if (pcsCase.manageHearingR2Enabled()) {
             hearingEntity.setCaseManagementCancellationReasonKey(requireCancellationReason(form).getCode());
         } else {
             hearingEntity.setCancellationReason(form.getCancellationReason());
@@ -290,7 +290,7 @@ public class HearingService {
 
     public HearingEntity resolveHearingSelection(long caseReference, PCSCase form) {
         PcsCaseEntity pcsCase = pcsCaseService.loadCase(caseReference);
-        if (!form.caseManagementR2Enabled()) {
+        if (!form.manageHearingR2Enabled()) {
             return findEditableHearing(pcsCase).orElseThrow(HearingService::unavailableHearing);
         }
         String selectedId = form.getHearingSelection() == null ? null : form.getHearingSelection().getValueCode();
