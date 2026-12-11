@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.entity.claim;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -80,6 +81,17 @@ public class NoticeOfPossessionEntity {
 
     @UpdateTimestamp
     private LocalDateTime lastModified;
+
+    /**
+     * The day the notice was served, whether a date or a moment was recorded.
+     */
+    @JsonIgnore
+    public LocalDate getServedDate() {
+        if (noticeDate != null || noticeDateTime == null) {
+            return noticeDate;
+        }
+        return noticeDateTime.toLocalDate();
+    }
 
     public void addServiceMethod(NoticeServiceMethodEntity serviceMethod) {
         serviceMethod.setNoticeOfPossession(this);

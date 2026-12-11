@@ -52,8 +52,8 @@ public class CaseTabView {
     public void setCaseTabFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         boolean isSubmitted = pcsCase.getDateSubmitted() != null;
         CasePartiesTab casePartiesTab = buildCasePartiesTab(pcsCase);
-        SummaryTab summaryTab = caseSummaryTabView.buildSummaryTab(pcsCase);
-        citizenClaimTabDetailsBuilder.addSummaryDetails(summaryTab, pcsCaseEntity);
+        SummaryTab summaryTab = caseSummaryTabView.buildSummaryTab(pcsCase, pcsCaseEntity);
+        citizenClaimTabDetailsBuilder.addSummaryOtherClaimantNames(summaryTab, pcsCaseEntity);
         CaseDetailsTab detailsTab = caseDetailsTabView.buildCaseDetailsTab(pcsCase, pcsCaseEntity, isSubmitted);
         pcsCase.setCasePartiesTab(casePartiesTab);
         pcsCase.setSummaryTab(summaryTab);

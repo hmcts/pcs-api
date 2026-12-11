@@ -131,7 +131,7 @@ public class TenancyLicenceDetailsPage implements CcdPageConfiguration {
             return textAreaValidationService.createValidationResponse(caseData, validationErrors);
         }
 
-        if (caseData.isLegalRepPrivateLandlordClaim() && tenancyLicenceDetails != null) {
+        if (caseData.isPrivateLandlordCase() && tenancyLicenceDetails != null) {
             privateLandlordTenancyAnswersCleaner.clearAnswersNotAskedFor(caseData);
         } else if (tenancyLicenceDetails != null) {
             tenancyLicenceDetails.setPrivateLandlordTypeOfTenancyLicence(null);

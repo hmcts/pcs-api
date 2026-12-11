@@ -49,6 +49,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PeriodicContractTermsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WalesDocuments;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.AdditionalDefendantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.CitizenClaimTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.ClaimantInformationTabDetailsBuilder;
@@ -64,6 +66,7 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.TimeZone;
@@ -253,7 +256,7 @@ class CaseDetailsTabViewTest {
                 + "Antisocial behaviour: Condition 1 of Section 84A of the Housing Act 1985"
         );
 
-        when(rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, false)).thenReturn(
+        when(rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, null, false)).thenReturn(
             RentArrearsTabDetails.builder()
                 .rentAmount("£100")
                 .calculationFrequency("Every 4 weeks")
@@ -407,6 +410,38 @@ class CaseDetailsTabViewTest {
         assertThat(caseDetailsTab.getClaimantRegistrationAndLicensingDetails()).isNull();
         assertThat(caseDetailsTab.getProhibitedConductStandardContractDetails()).isNull();
         assertThat(caseDetailsTab.getRequiredDocumentsDetails()).isNull();
+    }
+
+    @Test
+    void shouldHidePreActionProtocolRowForAPrivateLandlordClaimWhenThePayloadHasNoClaimantType() {
+        PcsCaseEntity entity = PcsCaseEntity.builder().build();
+        entity.setClaims(new ArrayList<>(List.of(
+            ClaimEntity.builder().claimantType(PRIVATE_LANDLORD).build())));
+        PCSCase pcsCase = PCSCase.builder()
+            .legislativeCountry(LegislativeCountry.ENGLAND)
+            .preActionProtocolCompleted(VerticalYesNo.YES)
+            .build();
+
+        CaseDetailsTab caseDetailsTab = caseDetailsTabView.buildCaseDetailsTab(pcsCase, entity, false);
+
+        assertThat(caseDetailsTab.getActionsTakenDetails().getPreactionProtocolFollowed()).isNull();
+    }
+
+    @Test
+    void shouldShowPreActionProtocolRowForASocialLandlordClaimWhateverThePayloadSays() {
+        PcsCaseEntity entity = PcsCaseEntity.builder().build();
+        entity.setClaims(new ArrayList<>(List.of(
+            ClaimEntity.builder().claimantType(PROVIDER_OF_SOCIAL_HOUSING).build())));
+        PCSCase pcsCase = PCSCase.builder()
+            .legislativeCountry(LegislativeCountry.ENGLAND)
+            .claimantType(DynamicStringList.builder().value(
+                DynamicStringListElement.builder().code(PRIVATE_LANDLORD.name()).build()).build())
+            .preActionProtocolCompleted(VerticalYesNo.YES)
+            .build();
+
+        CaseDetailsTab caseDetailsTab = caseDetailsTabView.buildCaseDetailsTab(pcsCase, entity, false);
+
+        assertThat(caseDetailsTab.getActionsTakenDetails().getPreactionProtocolFollowed()).isEqualTo("Yes");
     }
 
     @Test
@@ -972,7 +1007,7 @@ class CaseDetailsTabViewTest {
                 + "Antisocial behaviour: Condition 1 of Section 84A of the Housing Act 1985"
         );
 
-        when(rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, false)).thenReturn(
+        when(rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, null, false)).thenReturn(
             RentArrearsTabDetails.builder()
                 .rentAmount("£100")
                 .calculationFrequency("Every 4 weeks")

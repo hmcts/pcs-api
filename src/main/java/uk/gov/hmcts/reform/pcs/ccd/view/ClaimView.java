@@ -115,7 +115,7 @@ public class ClaimView {
                                                    .build())
                                         .build());
         }
-        if (claim.isLegalRepPrivateLandlordClaim()) {
+        if (claim.isPrivateLandlordClaim()) {
             pcsCase.setClaimantTypePrivateLandlord(YesOrNo.YES);
         }
 

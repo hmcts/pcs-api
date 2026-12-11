@@ -72,7 +72,7 @@ public class ClaimGroundService {
         CombinedLicenceType tenancyLicenceType = tenancyDetails.combinedLicenceType();
 
         return switch (tenancyLicenceType) {
-            case ASSURED_TENANCY -> pcsCase.isLegalRepPrivateLandlordClaim()
+            case ASSURED_TENANCY -> pcsCase.isPrivateLandlordCase()
                 ? privateLandlordClaimGroundService.assuredGrounds(pcsCase)
                 : getAssuredTenancyGroundsWithReason(pcsCase);
             case REGULATED_TENANCY -> privateLandlordClaimGroundService.regulatedGrounds(pcsCase);

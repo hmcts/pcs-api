@@ -54,6 +54,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.ASBQuestionsDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PeriodicContractTermsWales;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.AdditionalDefendantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.CitizenClaimTabDetailsBuilder;
@@ -82,6 +83,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType.REGULATED_T
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.NO_ANSWER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.formatSubmittedDate;
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 
 @AllArgsConstructor
 @Component
@@ -103,10 +105,9 @@ public class CaseDetailsTabView {
         GroundsForPossessionTabDetails groundsForPossessionTabDetails = buildGroundsForPossessionTabDetails(pcsCase);
         TenancyLicenceTabDetails tenancyLicenceTabDetails = buildTenancyLicenceTabDetails(pcsCase, isSubmitted);
         NoticeTabDetails noticeTabDetails = noticeDetailsBuilder.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
-        ActionsTakenTabDetails actionsTakenTabDetails = buildActionsTakenTabDetails(pcsCase);
+        ActionsTakenTabDetails actionsTakenTabDetails = buildActionsTakenTabDetails(pcsCase, pcsCaseEntity);
         RentArrearsTabDetails rentArrearsTabDetails =
-            rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, isSubmitted);
-        citizenClaimTabDetailsBuilder.addRentArrearsDetails(rentArrearsTabDetails, pcsCaseEntity);
+            rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, pcsCaseEntity, isSubmitted);
         ReasonsForPossessionTabDetails reasonsForPossessionTabDetails =
             reasonsForPossessionTabDetailsBuilder.buildDetailsReasonsForPossession(pcsCase);
         ApplicationsTabDetails applicationsTabDetails = buildApplicationsTabDetails(pcsCase);
@@ -272,7 +273,7 @@ public class CaseDetailsTabView {
             .build();
     }
 
-    private ActionsTakenTabDetails buildActionsTakenTabDetails(PCSCase pcsCase) {
+    private ActionsTakenTabDetails buildActionsTakenTabDetails(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         VerticalYesNo preactionProtocol = pcsCase.getPreActionProtocolCompleted();
         VerticalYesNo mediationAttempted = pcsCase.getMediationAttempted();
         VerticalYesNo settlementAttempted = pcsCase.getSettlementAttempted();
@@ -283,7 +284,9 @@ public class CaseDetailsTabView {
         }
 
         // A private landlord is never asked about the pre-action protocol; a null row is not shown on the tab.
-        boolean privateLandlord = ClaimantType.isPrivateLandlord(ClaimantType.fromSelection(pcsCase.getClaimantType()));
+        boolean privateLandlord = mainClaim(pcsCaseEntity)
+            .map(ClaimEntity::isPrivateLandlordClaim)
+            .orElseGet(() -> ClaimantType.isPrivateLandlord(ClaimantType.fromSelection(pcsCase.getClaimantType())));
         String preactionProtocolFollowed = privateLandlord ? null
             : preactionProtocol != null ? preactionProtocol.getLabel() : NO_ANSWER;
 

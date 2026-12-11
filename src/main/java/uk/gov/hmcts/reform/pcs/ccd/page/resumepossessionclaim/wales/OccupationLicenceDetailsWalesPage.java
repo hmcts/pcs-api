@@ -122,11 +122,11 @@ public class OccupationLicenceDetailsWalesPage implements CcdPageConfiguration {
         }
 
         if (validationErrors.isEmpty() && occupationLicenceDetailsWales != null) {
-            boolean privateLandlordOtherContract = caseData.isLegalRepPrivateLandlordClaim()
+            boolean privateLandlordOtherContract = caseData.isPrivateLandlordCase()
                 && occupationLicenceDetailsWales.getOccupationLicenceTypeWales() == OccupationLicenceTypeWales.OTHER;
             caseData.privateLandlordClaim()
                 .setShowPrivateLandlordOtherContractGroundsWales(YesOrNo.from(privateLandlordOtherContract));
-            if (caseData.isLegalRepPrivateLandlordClaim()) {
+            if (caseData.isPrivateLandlordCase()) {
                 clearGroundsNotAskedFor(caseData, occupationLicenceDetailsWales.getOccupationLicenceTypeWales());
             }
         }

@@ -308,26 +308,26 @@ class ClaimViewTest {
     }
 
     @Test
-    void shouldMarkALegalRepPrivateLandlordClaim() {
+    void shouldMarkAPrivateLandlordClaim() {
         when(pcsCaseEntity.getClaims()).thenReturn(List.of(claimEntity));
-        when(claimEntity.isLegalRepPrivateLandlordClaim()).thenReturn(true);
+        when(claimEntity.isPrivateLandlordClaim()).thenReturn(true);
 
         underTest.setCaseFields(pcsCase, pcsCaseEntity);
 
         assertThat(pcsCase.getClaimantTypePrivateLandlord()).isEqualTo(YesOrNo.YES);
-        assertThat(pcsCase.isLegalRepPrivateLandlordClaim()).isTrue();
+        assertThat(pcsCase.isPrivateLandlordCase()).isTrue();
     }
 
     @Test
-    void shouldNotMarkAClaimThatIsNotALegalRepPrivateLandlordClaim() {
+    void shouldNotMarkAClaimThatIsNotAPrivateLandlordClaim() {
         when(pcsCaseEntity.getClaims()).thenReturn(List.of(claimEntity));
         when(claimEntity.getClaimantType()).thenReturn(ClaimantType.PRIVATE_LANDLORD);
-        when(claimEntity.isLegalRepPrivateLandlordClaim()).thenReturn(false);
+        when(claimEntity.isPrivateLandlordClaim()).thenReturn(false);
 
         underTest.setCaseFields(pcsCase, pcsCaseEntity);
 
         assertThat(pcsCase.getClaimantTypePrivateLandlord()).isNull();
-        assertThat(pcsCase.isLegalRepPrivateLandlordClaim()).isFalse();
+        assertThat(pcsCase.isPrivateLandlordCase()).isFalse();
     }
 
     @Test

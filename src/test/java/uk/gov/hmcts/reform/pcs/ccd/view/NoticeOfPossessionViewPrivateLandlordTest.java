@@ -28,7 +28,7 @@ class NoticeOfPossessionViewPrivateLandlordTest {
     private final NoticeOfPossessionView underTest = new NoticeOfPossessionView();
 
     @Test
-    void shouldReadBackEveryMethodWithItsDateAndDetails() {
+    void shouldReadBackEveryMethodAndThePrimaryMethodsDateAndDetails() {
         NoticeOfPossessionEntity notice = NoticeOfPossessionEntity.builder()
             .noticeServed(YesOrNo.YES)
             .servingMethod(NoticeServiceMethod.FIRST_CLASS_POST)
@@ -50,12 +50,12 @@ class NoticeOfPossessionViewPrivateLandlordTest {
         assertThat(pcsCase.getNoticeServed()).isEqualTo(YesOrNo.YES);
         assertThat(details.getServiceMethods())
             .containsExactlyInAnyOrder(NoticeServiceMethod.FIRST_CLASS_POST, NoticeServiceMethod.PERSONALLY_HANDED);
+        assertThat(details.getServiceMethod()).isEqualTo(NoticeServiceMethod.FIRST_CLASS_POST);
         assertThat(details.getPostedDate()).isEqualTo(FIRST_MARCH);
-        assertThat(details.getHandedOverDate()).isEqualTo(THIRD_MARCH);
-        assertThat(details.getPersonName()).isEqualTo("J Smith");
+        assertThat(details.getHandedOverDate()).isNull();
+        assertThat(details.getPersonName()).isNull();
         assertThat(details.getPrivateLandlordAbleToUploadDocument()).isEqualTo(VerticalYesNo.NO);
         assertThat(details.getUnableToUploadReason()).isEqualTo("Lost it");
-        assertThat(details.getServiceMethod()).isNull();
         assertThat(details.getAbleToUploadDocument()).isNull();
         assertThat(details.getHandedOverDateTime()).isNull();
         assertThat(details.getEmailSentDateTime()).isNull();
@@ -92,7 +92,7 @@ class NoticeOfPossessionViewPrivateLandlordTest {
     }
 
     @Test
-    void shouldKeepTheSingleMethodViewForACitizenPrivateLandlordClaim() {
+    void shouldReadBackACitizenPrivateLandlordClaimLikeALegalRepOne() {
         NoticeOfPossessionEntity notice = NoticeOfPossessionEntity.builder()
             .noticeServed(YesOrNo.YES)
             .servingMethod(NoticeServiceMethod.FIRST_CLASS_POST)
@@ -110,13 +110,13 @@ class NoticeOfPossessionViewPrivateLandlordTest {
 
         NoticeServedDetails details = pcsCase.getNoticeServedDetails();
         assertThat(details.getServiceMethod()).isEqualTo(NoticeServiceMethod.FIRST_CLASS_POST);
+        assertThat(details.getServiceMethods()).containsExactly(NoticeServiceMethod.FIRST_CLASS_POST);
         assertThat(details.getPostedDate()).isEqualTo(FIRST_MARCH);
-        assertThat(details.getServiceMethods()).isNull();
-        assertThat(details.getPrivateLandlordAbleToUploadDocument()).isNull();
+        assertThat(details.getPrivateLandlordAbleToUploadDocument()).isEqualTo(VerticalYesNo.NO);
     }
 
     @Test
-    void shouldNotReadBackTheLegalRepReasonForNotServingNoticeForACitizenClaim() {
+    void shouldReadBackTheReasonForNotServingNoticeForACitizenClaim() {
         NoticeOfPossessionEntity notice = NoticeOfPossessionEntity.builder()
             .noticeServed(YesOrNo.NO)
             .noticeStatement("The tenant left")
@@ -127,7 +127,23 @@ class NoticeOfPossessionViewPrivateLandlordTest {
 
         underTest.setCaseFields(pcsCase, pcsCaseEntity);
 
-        assertThat(pcsCase.getNoticeNotServedReason()).isNull();
+        assertThat(pcsCase.getNoticeNotServedReason()).isEqualTo("The tenant left");
+    }
+
+    @Test
+    void shouldKeepTheSingleMethodViewForASocialLandlordClaim() {
+        NoticeOfPossessionEntity notice = NoticeOfPossessionEntity.builder()
+            .noticeServed(YesOrNo.YES)
+            .servingMethod(NoticeServiceMethod.FIRST_CLASS_POST)
+            .noticeDate(FIRST_MARCH)
+            .build();
+        PCSCase pcsCase = PCSCase.builder().legislativeCountry(LegislativeCountry.ENGLAND).build();
+
+        underTest.setCaseFields(pcsCase, caseWith(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING, notice));
+
+        NoticeServedDetails details = pcsCase.getNoticeServedDetails();
+        assertThat(details.getServiceMethod()).isEqualTo(NoticeServiceMethod.FIRST_CLASS_POST);
+        assertThat(details.getServiceMethods()).isNull();
     }
 
     private static PcsCaseEntity caseWith(ClaimantType claimantType, NoticeOfPossessionEntity notice) {

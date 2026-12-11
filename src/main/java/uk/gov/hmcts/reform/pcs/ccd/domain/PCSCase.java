@@ -754,13 +754,23 @@ public class PCSCase {
     }
 
     /**
-     * Whether a legal representative is claiming for a private landlord. A citizen's private landlord claim is not
-     * one: only the legal representative's claimant type page, and the case view from a claim that is not a
-     * citizen's, set {@link #claimantTypePrivateLandlord}.
+     * Whether this is a private landlord claim, made by a legal representative or a citizen. Defendant roles cannot
+     * read {@link #claimantTypePrivateLandlord}, so code building tabs for a submitted claim decides from the claim.
      */
     @JsonIgnore
-    public boolean isLegalRepPrivateLandlordClaim() {
+    public boolean isPrivateLandlordCase() {
         return claimantTypePrivateLandlord == YesOrNo.YES;
+    }
+
+    /**
+     * Whether notice was served, from the answer for the case's country.
+     */
+    @JsonIgnore
+    public YesOrNo noticeServedForCountry() {
+        if (legislativeCountry == LegislativeCountry.WALES) {
+            return walesNoticeDetails != null ? walesNoticeDetails.getNoticeServed() : null;
+        }
+        return noticeServed;
     }
 
     /**

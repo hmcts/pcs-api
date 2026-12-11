@@ -3,11 +3,11 @@ package uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.strategy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.DefendantResponseStatus;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
@@ -18,6 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.LegalRepPartySelectionService;
+import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.ClaimantProvidedCaseFieldsHydrator;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.PossessionClaimMerger;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DefendantResponseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
@@ -29,11 +30,13 @@ import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.PossessionClai
 import uk.gov.hmcts.reform.pcs.ccd.util.SelectedPartyRetriever;
 import uk.gov.hmcts.reform.pcs.ccd.view.NoticeOfPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.RentArrearsView;
+import uk.gov.hmcts.reform.pcs.ccd.view.RentDetailsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.NoticeDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -74,6 +77,9 @@ class LegalRepStartEventStrategyTest {
     private NoticeOfPossessionView noticeOfPossessionView;
 
     @Mock
+    private RentDetailsView rentDetailsView;
+
+    @Mock
     private RentArrearsView rentArrearsView;
 
     @Mock
@@ -82,11 +88,22 @@ class LegalRepStartEventStrategyTest {
     @Mock
     private NoticeDetailsBuilder noticeDetailsBuilder;
 
-    @InjectMocks
     private LegalRepStartEventStrategy underTest;
+
+    private ClaimantProvidedCaseFieldsHydrator hydrator() {
+        return new ClaimantProvidedCaseFieldsHydrator(
+            tenancyLicenceView, noticeOfPossessionView, rentDetailsView, rentArrearsView);
+    }
 
     @BeforeEach
     void setUp() {
+        underTest = new LegalRepStartEventStrategy(
+            pcsCaseService,
+            legalRepForDefendantAccessValidator,
+            legalRepPartySelectionService,
+            organisationService,
+            hydrator(),
+            noticeDetailsBuilder);
         lenient().when(noticeDetailsBuilder.buildNoticeTabDetails(
             any(PCSCase.class), any(PcsCaseEntity.class)
         )).thenReturn(null);
@@ -209,6 +226,40 @@ class LegalRepStartEventStrategyTest {
     }
 
     @Test
+    void shouldMarkTheResponseCaseAsPrivateLandlordFromTheMainClaim() {
+        PCSCase pcsCase = PCSCase.builder().build();
+        PCSCase result = loadDraftForClaim(pcsCase, ClaimantType.PRIVATE_LANDLORD);
+
+        assertThat(result.getClaimantTypePrivateLandlord()).isEqualTo(YesOrNo.YES);
+        assertThat(result.isPrivateLandlordCase()).isTrue();
+    }
+
+    @Test
+    void shouldNotMarkTheResponseCaseAsPrivateLandlordForASocialLandlordClaim() {
+        PCSCase result = loadDraftForClaim(PCSCase.builder().build(), ClaimantType.PROVIDER_OF_SOCIAL_HOUSING);
+
+        assertThat(result.getClaimantTypePrivateLandlord()).isNull();
+    }
+
+    private PCSCase loadDraftForClaim(PCSCase pcsCase, ClaimantType claimantType) {
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().build();
+        pcsCaseEntity.setClaims(new ArrayList<>(List.of(ClaimEntity.builder().claimantType(claimantType).build())));
+        String organisationId = "org";
+
+        when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(organisationId);
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+        List<PartyEntity> representedDefendants = List.of(PartyEntity.builder().id(UUID.randomUUID()).build());
+        when(legalRepForDefendantAccessValidator.validateAndGetDefendants(pcsCaseEntity, organisationId))
+            .thenReturn(representedDefendants);
+        when(legalRepPartySelectionService.filterDefendantsAwaitingResponse(CASE_REFERENCE, representedDefendants))
+            .thenReturn(List.of());
+        when(legalRepPartySelectionService.buildSubmittedResponseCase(pcsCase, representedDefendants))
+            .thenReturn(pcsCase);
+
+        return underTest.loadDraft(CASE_REFERENCE, pcsCase);
+    }
+
+    @Test
     void shouldBuildSubmittedResponseWithRepresentedDefendantsWhenAllHaveRespondedAndNoPartySelected() {
         // Given
         PartyEntity respondedDefendant = PartyEntity.builder().id(UUID.randomUUID()).build();
@@ -313,9 +364,7 @@ class LegalRepStartEventStrategyTest {
                 accessValidator,
                 pcsCaseService),
             organisationService,
-            tenancyLicenceView,
-            noticeOfPossessionView,
-            rentArrearsView,
+            hydrator(),
             noticeDetailsBuilder);
 
         when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(organisationId);
@@ -376,9 +425,7 @@ class LegalRepStartEventStrategyTest {
                 accessValidator,
                 pcsCaseService),
             organisationService,
-            tenancyLicenceView,
-            noticeOfPossessionView,
-            rentArrearsView,
+            hydrator(),
             noticeDetailsBuilder);
 
         when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(organisationId);
@@ -436,9 +483,7 @@ class LegalRepStartEventStrategyTest {
                 accessValidator,
                 pcsCaseService),
             organisationService,
-            tenancyLicenceView,
-            noticeOfPossessionView,
-            rentArrearsView,
+            hydrator(),
             noticeDetailsBuilder);
 
         when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(organisationId);

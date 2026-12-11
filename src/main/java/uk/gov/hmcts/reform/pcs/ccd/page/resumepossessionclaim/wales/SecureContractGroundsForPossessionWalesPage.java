@@ -85,7 +85,7 @@ public class SecureContractGroundsForPossessionWalesPage implements CcdPageConfi
         PCSCase caseData = details.getData();
         SecureContractGroundsForPossessionWales grounds = caseData.getSecureContractGroundsForPossessionWales();
 
-        if (caseData.isLegalRepPrivateLandlordClaim()) {
+        if (caseData.isPrivateLandlordCase()) {
             grounds.setDiscretionaryGrounds(grounds.getPrivateLandlordDiscretionaryGrounds() == null
                                                 ? Set.of() : grounds.chosenDiscretionaryGrounds());
             if (!grounds.hasPrivateLandlordOthers()) {

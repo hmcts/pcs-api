@@ -22,19 +22,14 @@ import java.util.EnumSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 
 class NoticeDetailsBuilderPrivateLandlordTest {
 
     private static final String NO_ANSWER = " ";
 
-    private final CitizenClaimTabDetailsBuilder citizenClaimTabDetailsBuilder =
-        mock(CitizenClaimTabDetailsBuilder.class);
     private final NoticeDetailsBuilder underTest =
-        new NoticeDetailsBuilder(mock(UploadTimestampProvider.class), citizenClaimTabDetailsBuilder);
+        new NoticeDetailsBuilder(mock(UploadTimestampProvider.class));
 
     @Test
     void shouldShowEveryMethodAndTheEarliestDateAsTheDateOfService() {
@@ -93,37 +88,6 @@ class NoticeDetailsBuilderPrivateLandlordTest {
         assertThat(servedTab.getTypeOfNoticeServed()).isEqualTo("RHW20");
         assertThat(servedTab.getNoticeDate()).isEqualTo(NO_ANSWER);
         assertThat(notServedTab.getStatement()).isEqualTo("Not needed");
-    }
-
-    @Test
-    void shouldNotAddTheCitizenNoticeDetailsToALegalRepPrivateLandlordClaim() {
-        PCSCase pcsCase = privateLandlordCase(LegislativeCountry.ENGLAND);
-        pcsCase.setNoticeServed(YesOrNo.NO);
-        PcsCaseEntity pcsCaseEntity = new PcsCaseEntity();
-
-        underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
-
-        verify(citizenClaimTabDetailsBuilder, never()).addNoticeDetails(any(), any());
-    }
-
-    @Test
-    void shouldKeepTheCitizenNoticeTabForACitizenPrivateLandlordClaim() {
-        PCSCase pcsCase = PCSCase.builder()
-            .legislativeCountry(LegislativeCountry.ENGLAND)
-            .claimantType(privateLandlordClaimantType())
-            .noticeServed(YesOrNo.YES)
-            .noticeServedDetails(NoticeServedDetails.builder()
-                                     .serviceMethod(NoticeServiceMethod.FIRST_CLASS_POST)
-                                     .postedDate(LocalDate.of(2026, 3, 1))
-                                     .build())
-            .build();
-        PcsCaseEntity pcsCaseEntity = new PcsCaseEntity();
-
-        NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
-
-        assertThat(tab.getNoticeMethod()).isEqualTo(NoticeServiceMethod.FIRST_CLASS_POST.getLabel());
-        assertThat(tab.getNoticeServiceMethods()).isNull();
-        verify(citizenClaimTabDetailsBuilder).addNoticeDetails(tab, pcsCaseEntity);
     }
 
     private static PCSCase privateLandlordCase(LegislativeCountry country) {

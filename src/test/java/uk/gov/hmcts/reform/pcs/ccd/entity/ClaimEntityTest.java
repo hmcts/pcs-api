@@ -129,33 +129,33 @@ class ClaimEntityTest {
     }
 
     @Test
-    void shouldBeACitizenClaimWhenTheCreatorHasAnIdamIdAndNoOrganisation() {
+    void shouldBeAPrivateLandlordCitizenClaimWhenTheCreatorHasAnIdamIdAndNoOrganisation() {
         PcsCaseEntity pcsCase = caseCreatedBy("citizen-idam-id", null);
         underTest.setClaimantType(ClaimantType.PRIVATE_LANDLORD);
         pcsCase.addClaim(underTest);
 
         assertThat(underTest.isCitizenClaim()).isTrue();
-        assertThat(underTest.isLegalRepPrivateLandlordClaim()).isFalse();
+        assertThat(underTest.isPrivateLandlordClaim()).isTrue();
     }
 
     @Test
-    void shouldBeALegalRepPrivateLandlordClaimWhenTheCreatorHasAnOrganisation() {
+    void shouldBeAPrivateLandlordClaimWhenTheCreatorHasAnOrganisation() {
         PcsCaseEntity pcsCase = caseCreatedBy(null, "ORG1");
         underTest.setClaimantType(ClaimantType.PRIVATE_LANDLORD);
         pcsCase.addClaim(underTest);
 
         assertThat(underTest.isCitizenClaim()).isFalse();
-        assertThat(underTest.isLegalRepPrivateLandlordClaim()).isTrue();
+        assertThat(underTest.isPrivateLandlordClaim()).isTrue();
     }
 
     @Test
-    void shouldBeNeitherForASocialLandlordLegalRepClaim() {
+    void shouldNotBeAPrivateLandlordClaimForASocialLandlordLegalRepClaim() {
         PcsCaseEntity pcsCase = caseCreatedBy(null, "ORG1");
         underTest.setClaimantType(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING);
         pcsCase.addClaim(underTest);
 
         assertThat(underTest.isCitizenClaim()).isFalse();
-        assertThat(underTest.isLegalRepPrivateLandlordClaim()).isFalse();
+        assertThat(underTest.isPrivateLandlordClaim()).isFalse();
     }
 
     @Test
