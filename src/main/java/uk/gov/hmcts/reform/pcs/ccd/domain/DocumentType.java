@@ -4,6 +4,9 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import uk.gov.hmcts.ccd.sdk.api.HasLabel;
 
+import java.util.EnumSet;
+import java.util.Set;
+
 @AllArgsConstructor
 @Getter
 public enum DocumentType implements HasLabel {
@@ -44,7 +47,25 @@ public enum DocumentType implements HasLabel {
     ORDER("Order"),
     NOTICE_OF_ALLOCATION_TO_TRACK("Notice of allocation to track"),
     GENERAL_APPLICATION("General application"),
+    CLAIM_TRANSLATED("Claim form translation"),
+    GENERAL_APPLICATION_TRANSLATED("General application form translation"),
+    DEFENDANT_RESPONSE_TRANSLATED("Response translation"),
+    COUNTERCLAIM_TRANSLATED("Counterclaim translation"),
+    SUPPORTING_DOCUMENT_TRANSLATED("Supporting document translation"),
     OTHER("Other document");
 
+    private static final Set<DocumentType> TRANSLATIONS = EnumSet.of(
+        CLAIM_TRANSLATED,
+        GENERAL_APPLICATION_TRANSLATED,
+        DEFENDANT_RESPONSE_TRANSLATED,
+        COUNTERCLAIM_TRANSLATED,
+        SUPPORTING_DOCUMENT_TRANSLATED
+    );
+
     private final String label;
+
+    /** Whether this is a translation a caseworker uploaded, which is never itself sent for translation. */
+    public boolean isTranslation() {
+        return TRANSLATIONS.contains(this);
+    }
 }

@@ -2,6 +2,9 @@ package uk.gov.hmcts.reform.pcs.ccd.service.translateddocument;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslationRelatesToKind;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -185,5 +188,19 @@ class TranslationRelatesToListServiceTest {
 
     private static List<String> labels(DynamicStringList list) {
         return list.getListItems().stream().map(DynamicStringListElement::getLabel).toList();
+    }
+
+    @ParameterizedTest
+    @CsvSource(nullValues = "null", value = {
+        "MAIN_CLAIM, MAIN_CLAIM",
+        "GEN_APP:7a1b, GEN_APP",
+        "COUNTERCLAIM:7a1b, COUNTERCLAIM",
+        "RESPONSE:7a1b, RESPONSE",
+        "OTHER, OTHER",
+        "SOMETHING_ELSE, null",
+        "null, null"
+    })
+    void shouldWorkOutTheKindFromTheCode(String code, TranslationRelatesToKind expected) {
+        assertThat(TranslationRelatesToListService.kindOf(code)).isEqualTo(expected);
     }
 }

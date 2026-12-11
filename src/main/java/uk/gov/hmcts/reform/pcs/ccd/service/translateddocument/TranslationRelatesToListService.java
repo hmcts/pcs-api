@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.translateddocument;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
+import uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslationRelatesToKind;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -44,6 +45,31 @@ public class TranslationRelatesToListService {
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMMM yyyy");
 
     private final PartyService partyService;
+
+    /**
+     * Which kind of option a code from {@link #buildRelatesToList} is, or null if it isn't one.
+     */
+    public static TranslationRelatesToKind kindOf(String code) {
+        if (code == null) {
+            return null;
+        }
+        if (MAIN_CLAIM_CODE.equals(code)) {
+            return TranslationRelatesToKind.MAIN_CLAIM;
+        }
+        if (OTHER_CODE.equals(code)) {
+            return TranslationRelatesToKind.OTHER;
+        }
+        if (code.startsWith(GEN_APP_PREFIX + ":")) {
+            return TranslationRelatesToKind.GEN_APP;
+        }
+        if (code.startsWith(COUNTERCLAIM_PREFIX + ":")) {
+            return TranslationRelatesToKind.COUNTERCLAIM;
+        }
+        if (code.startsWith(RESPONSE_PREFIX + ":")) {
+            return TranslationRelatesToKind.RESPONSE;
+        }
+        return null;
+    }
 
     public DynamicStringList buildRelatesToList(PcsCaseEntity pcsCaseEntity) {
         ClaimEntity mainClaim = pcsCaseEntity.getMainClaim();

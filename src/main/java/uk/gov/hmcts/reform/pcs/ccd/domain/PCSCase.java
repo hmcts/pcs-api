@@ -578,7 +578,7 @@ public class PCSCase {
     @JsonUnwrapped(prefix = "documentRemoval_")
     private DocumentRemovalDetails documentRemovalDetails;
 
-    @JsonUnwrapped(prefix = "translatedDoc_")
+    @JsonUnwrapped
     private TranslatedDocumentDetails translatedDocumentDetails;
 
     @CCD(searchable = false, typeOverride = DynamicRadioList)

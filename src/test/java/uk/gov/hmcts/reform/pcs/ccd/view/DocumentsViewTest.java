@@ -421,6 +421,41 @@ class DocumentsViewTest {
     }
 
     @Test
+    void shouldHideTranslationOfWithoutNoticeGenAppFromUserWhoCannotSeeTheGenApp() {
+        // Given
+        GenAppEntity withoutNoticeGenApp = mock(GenAppEntity.class);
+        when(genAppVisibilityService
+                 .isGenAppDocumentVisibleToUser(withoutNoticeGenApp, CURRENT_USER_ID, ORGANISATION_ID, List.of()))
+            .thenReturn(false);
+
+        DocumentEntity genAppTranslation = DocumentEntity.builder()
+            .id(UUID.randomUUID())
+            .fileName("application-cy.pdf")
+            .url("ga-translation-url")
+            .type(DocumentType.GENERAL_APPLICATION_TRANSLATED)
+            .categoryId("uncategorisedDocuments")
+            .generalApplication(withoutNoticeGenApp)
+            .build();
+        DocumentEntity claimTranslation = DocumentEntity.builder()
+            .id(UUID.randomUUID())
+            .fileName("claim-cy.pdf")
+            .url("claim-translation-url")
+            .type(DocumentType.CLAIM_TRANSLATED)
+            .categoryId("uncategorisedDocuments")
+            .build();
+
+        when(pcsCaseEntity.getDocuments()).thenReturn(List.of(genAppTranslation, claimTranslation));
+
+        // When
+        underTest.setCaseFields(pcsCase, pcsCaseEntity, ORGANISATION_ID);
+
+        // Then
+        assertThat(pcsCase.getAllDocuments())
+            .extracting(document -> document.getValue().getUrl())
+            .containsExactly("claim-translation-url");
+    }
+
+    @Test
     void shouldHideStandaloneWithoutNoticeOrderWhenPartyScopedRuleDoesNotAllowAccess() {
         // Given
         PartyEntity relatedParty = PartyEntity.builder().id(UUID.randomUUID()).build();
