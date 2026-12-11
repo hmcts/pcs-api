@@ -3,16 +3,19 @@ package uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.SelectedDefendantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.StatementOfTruthService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.RiskProfileService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.SuspendedOrderService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.WarrantDetailsMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.SelectedDefendantsMapper;
 
 import java.util.List;
+import java.util.UUID;
 
 @Component
 @AllArgsConstructor
@@ -22,6 +25,7 @@ public class WarrantStrategy implements EnforcementTypeStrategy {
     private final StatementOfTruthService statementOfTruthService;
     private final SelectedDefendantsMapper selectedDefendantsMapper;
     private final WarrantDetailsMapper warrantDetailsMapper;
+    private final SuspendedOrderService suspendedOrderService;
 
     @Override
     public void process(EnforcementOrderEntity enforcementOrderEntity, EnforcementOrder enforcementOrder) {
@@ -35,7 +39,17 @@ public class WarrantStrategy implements EnforcementTypeStrategy {
     private void processWarrant(EnforcementOrder enforcementOrder, EnforcementOrderEntity enforcementOrderEntity) {
         WarrantEntity warrantEntity = warrantDetailsMapper.toEntity(enforcementOrder,
                                                                     enforcementOrderEntity);
+        warrantEntity.setIsSuspendedOrder(isSuspendedOrder(enforcementOrderEntity));
         enforcementOrderEntity.setWarrantDetails(warrantEntity);
+    }
+
+    /**
+     * Records which journey, and so which statement of truth, the claimant was shown. Worked out again here rather
+     * than taken from the submitted case data, so it matches the order the journey was decided from.
+     */
+    private VerticalYesNo isSuspendedOrder(EnforcementOrderEntity enforcementOrderEntity) {
+        UUID caseId = enforcementOrderEntity.getPcsCase().getId();
+        return suspendedOrderService.isSuspendedOrder(caseId) ? VerticalYesNo.YES : VerticalYesNo.NO;
     }
 
     private void processSelectedDefendants(EnforcementOrderEntity enforcementOrderEntity) {

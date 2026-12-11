@@ -1315,12 +1315,16 @@ public class PCSCase {
     @CCD(searchable = false)
     private YesOrNo hasUnsubmittedEnforcementData;
 
+    /** Whether the case's most recently issued order is a suspended possession order, for enforcement's pages. */
+    @CCD(searchable = false)
+    private YesOrNo enforcementIsSuspendedOrder;
+
     @JsonProperty("TTL")
     @CCD(
         typeOverride = FieldType.TTL
     )
     private TTL ttl;
-    
+
     public boolean caseManagementR2Enabled() {
         return featureFlags != null && featureFlags.getCaseManagementR2Enabled() == VerticalYesNo.YES;
     }
