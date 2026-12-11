@@ -877,7 +877,7 @@ private async validateReferenceNumberLengthError() {
       elementType: 'paragraph',
       text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
     });
-    if (await dobField.isVisible()) {
+    if (updatePartyData.date && await dobField.isVisible()) {
       await performAction('inputDate', updatePartyData.DOBLabel as string, updatePartyData.date);
     }
     await performAction('inputText', updatePartyData.enterUKPostcodeTextLabel, updatePartyData.postcode);

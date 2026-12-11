@@ -294,6 +294,66 @@ test.describe('Case management - Case Party Management e2e Journey @nightly', as
     });
   });
 
+  test(`Case management - As a Case Worker Update 'Defendant' details without a Date of Birth @CM @regression`, async () => {
+    let party = allPartyDetails[1];
+    let name = party.split(' - ')[0];
+    let partyAddress = getDefendantAddressByName(submitPayload, createPayload, name);
+    let removeParty = `${checkFullPartyDetails.doYouWantToRemoveHiddenQuestion} ${party}?`;
+    await test.step(`Select event "Manage Parties" from event drop down`, async () => {
+      await performAction('selectAnEvent', { eventType: caseSummary.manageParties });
+      await performValidation('mainHeader', manageParty.mainHeader);
+    });
+    await test.step(`Select the party to be updated`, async () => {
+      await performAction('selectParty', {
+        question1: manageParty.whatChangeQuestion,
+        option1: manageParty.updatePartyRadioOption,
+        question2: manageParty.whichPartyContactInformationHiddenQuestion,
+        option2: party,
+        submitPayload: submitPayload,
+        nextPage: updatePartyDetails.mainHeader
+      });
+    });
+    await test.step(`Update the parties contact details leaving Date of Birth blank`, async () => {
+      await performAction('updatePartyDetails', {
+        enterUKPostcodeTextLabel: updatePartyDetails.enterUKPostcodeTextLabel,
+        postcode: updatePartyDetails.englandPostCodeTextInput,
+        button: updatePartyDetails.findAddressButton,
+        addressSelectLabel: updatePartyDetails.addressSelectHiddenLabel,
+        addressIndex: updatePartyDetails.defendantAddressIndex,
+        submitPayload: submitPayload,
+        nextPage: checkYourAnswersManageParties.mainHeader
+      });
+    });
+    await test.step(`Submit and confirm the update is successful`, async () => {
+      await performAction('clickButton', checkYourAnswersManageParties.submitButton);
+      await performAction('confirmPartyDetailsUpdated', {
+        userType: `Defendant's details`,
+        submitPayload: submitPayload
+      });
+      await performValidation('bannerAlert', 'Case #.* has been updated with event: Manage parties');
+    });
+    await test.step(`Verify the Date of Birth is still unknown`, async () => {
+      await performAction('selectAnEvent', { eventType: caseSummary.manageParties });
+      await performValidation('mainHeader', manageParty.mainHeader);
+      await performAction('selectParty', {
+        question1: manageParty.whatChangeQuestion,
+        option1: manageParty.removePartyRadioOption,
+        question2: manageParty.whichPartyYouRemovingHiddenQuestion,
+        option2: party,
+        submitPayload: submitPayload,
+        nextPage: checkFullPartyDetails.mainHeader
+      });
+      await performAction('validateFullPartyDetails', {
+        defName: party,
+        defDOB: 'Date of birth unknown',
+        defAddress: partyAddress,
+        question: removeParty,
+        option: checkFullPartyDetails.yesRadioOption,
+        dobVal: true
+      });
+    });
+  });
+
   test(`Case management - As a Case Worker Update Claimant details on the case  @CM @regression`, async () => {
 
     let party = `${submitPayload.claimantName} - Claimant 1`;
