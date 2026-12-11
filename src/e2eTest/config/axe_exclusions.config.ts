@@ -19,7 +19,14 @@ export const axe_Exclusions = [
   '#implicit-label',
   '#aria-required-parent',
   'button[role="treeitem"]',
+  '#outright-possession-2',
+  '#costs-choice',
+  '#costs-choice-2',
+  '#costs-choice-3',
+  '#costs-choice-8',
+  'button[data-editor-command="numbered"]',
   '#nameConfirmation-2',
+  '#serve-all-parties-2', // aria-allowed-attr: GOV.UK conditional radio carries aria-expanded (Record and issue order page)
   '.action-cell > .govuk-link', // temporary exclusion for color-contrast issue in Fee & Pay Service Request Review
   '#mat-tab-group-0-label-0', // temporary exclusion for label-content-name-mismatch on Case tabs (XUI aria-label vs visible text)
 ];

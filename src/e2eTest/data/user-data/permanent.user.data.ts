@@ -93,8 +93,12 @@ export const user = {
     email: 'pcs.other.charity.orguser4@test.com',
     password: process.env.IDAM_PCS_USER_PASSWORD
   },
-  judicialJudgeUser: {
+    judicialJudgeUser: {
     email: 'chieficcjudge.nichols@ejudiciary.net',
-    password: process.env.IDAM_PCS_USER_PASSWORD
+    password: process.env.IDAM_PCS_USER_PASSWORD,
+    org:  'Chief Insolvency and Companies Court',
+    name : 'Kenneth Nichols',
+    court: 'Central London County Court',
+    location: 'Central London'
   },
 };

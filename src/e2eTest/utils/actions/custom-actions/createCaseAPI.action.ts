@@ -49,7 +49,7 @@ export class CreateCaseAPIAction implements IAction {
       ['submitCaseAPI', () => this.submitCaseAPI(fieldName)],
       ['deleteCaseRole', () => this.deleteCaseRole(fieldName)],
       ['enforceCaseAPI', () => this.enforceCaseAPI(fieldName)],
-      ['fetchCurrentUserAPI', () => this.fetchCurrentUserAPI(fieldName)],
+      ['fetchCurrentUserAPI', () => this.fetchCurrentUserAPI(fieldName as any)],
       ['getCaseAPI', () => this.getCaseAPI(fieldName)],
       ['getCaseAPIForLR', () => this.getCaseAPIForLR(fieldName)],
       ['getCaseAPIDynamic', () => this.getCaseAPIDynamic(fieldName as actionRecord)],
@@ -348,10 +348,17 @@ export class CreateCaseAPIAction implements IAction {
     });
   }
 
-  private async fetchCurrentUserAPI(getUser: actionData): Promise<void> {
+  private async fetchCurrentUserAPI(getUser: actionRecord): Promise<void> {
     const fetchUserCaseApi = Axios.create(fetchCurrentUserTokenApiData.fetchCurrentUserTokenApiInstance());
-
+    
     try {
+
+      if(typeof getUser === 'object' && getUser.email){
+        const userResponse = await fetchUserCaseApi.get(fetchCurrentUserTokenApiData.fetchCurrentDynamicUserApiEndPoint(getUser.email as string));
+        process.env.Display_NAME = await userResponse.data.displayName;
+        console.log(`\n✅ FETCH CURRENT USER:`);
+        console.log(`\n SUCCESSFULLY FETCHED THE CURRENT USER: "${process.env.Display_NAME}"`);
+      }else{
       if (typeof getUser === 'string' && getUser === 'Claimant') {
         const userResponse = await this.apiRetry(() => fetchUserCaseApi.get(fetchCurrentUserTokenApiData.fetchCurrentUserApiEndPoint()));
         process.env.Display_NAME = await userResponse.data.displayName;
@@ -369,6 +376,7 @@ export class CreateCaseAPIAction implements IAction {
         console.log(`\n✅ FETCH CURRENT USER:`);
         console.log(`\n SUCCESSFULLY FETCHED THE CURRENT USER: "${process.env.Display_NAME}"`);
       }
+    }
     } catch (error: any) {
       const status = error?.response?.status;
       const responseBody = error?.response?.data;

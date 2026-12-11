@@ -8,22 +8,28 @@ export class ClickRadioButtonAction implements IAction {
     const idx = params.index !== undefined ? Number(params.index) : 0;
     const question = params.question as string;
     const option = params.option as string;
+    const last = params?.nth as string
+    const isAttendanceRow = Boolean(question) && await page.locator('[data-attendance-row]').count() > 0;
 
     // The overlay persists ~2.9s, longer than clickWithRetry's 2s per-click timeout.
     await waitForSpinner(page);
 
     const patterns = [
-      () => this.radioPattern1(page, question, option, idx),
-      () => this.radioPattern2(page, question, option, idx),
-      () => this.radioPattern4(page, question, option, idx),
-      () => this.radioPattern3(page, question, option, idx),
-      () => this.radioPattern5(page, question, option, idx),
+      ...(isAttendanceRow
+        ? [() => this.radioPattern6(page, question, option, idx)]
+        : []),
+      () => this.radioPattern1(page, question, option, idx,last),
+      () => this.radioPattern2(page, question, option, idx,last),
+      () => this.radioPattern4(page, question, option, idx,last),
+      () => this.radioPattern3(page, question, option, idx,last),
+      () => this.radioPattern5(page, question, option, idx,last),
     ];
 
     // count() does not poll. Only the question-scoped patterns are waited on; pattern 3 ignores it.
     if (question) {
       await waitForInteractive(
         anyOf(
+          this.radioPattern6(page, question, option, idx),
           this.radioPattern1(page, question, option, idx),
           this.radioPattern2(page, question, option, idx),
           this.radioPattern4(page, question, option, idx),
@@ -82,33 +88,44 @@ export class ClickRadioButtonAction implements IAction {
     return radioIsChecked;
   }
 
-  private radioPattern1(page: Page, question: string, option: string, idx: number) {
-    return page.locator(`legend:has-text("${question}")`)
-      .nth(idx)
+  private radioPattern1(page: Page, question: string, option: string, idx: number, nth?: string) {
+    const legend = page.locator(`legend:has-text("${question}")`);
+    return (nth === 'last' ? legend.last() : legend.nth(idx))
       .locator('..')
       .getByRole('radio', { name: option as string, exact: true });
   }
 
   // Indexed: unindexed, this matches every party's radio and the count guard discards it.
-  private radioPattern2(page: Page, question: string, option: string, idx: number) {
+  private radioPattern2(page: Page, question: string, option: string, idx: number, nth?: string) {
     return page.locator(`//span[text()="${question}"]/ancestor::fieldset[1]//child::label[text()="${option}"]/preceding-sibling::input[@type='radio']`)
       .nth(idx);
   }
 
   // Innermost matching fieldset only: `fieldset:has-text(q)` also matches every ANCESTOR.
-  private radioPattern4(page: Page, question: string, option: string, idx: number) {
-    return page.locator(`fieldset:has-text("${question}"):not(:has(fieldset:has-text("${question}")))`)
+  private radioPattern4(page: Page, question: string, option: string, idx: number, nth?: string) {
+    const fieldset =  page.locator(`fieldset:has-text("${question}"):not(:has(fieldset:has-text("${question}")))`)
       .nth(idx)
       .locator('label', { hasText: option })
-      .locator('input[type="radio"]');
+      .locator('input[type="radio"]');;
+      return (nth === 'last' ? fieldset.last() : fieldset.nth(idx))
   }
 
-  private radioPattern3(page: Page, question: string, option: string, idx: number) {
+  private radioPattern3(page: Page, question: string, option: string, idx: number,nth?: string) {
     return page.locator(`label >> text=${option}`);
   }
 
-  private radioPattern5(page: Page, question: string, option: string, idx: number) {
+  private radioPattern5(page: Page, question: string, option: string, idx: number,nth?: string) {
     return page.getByLabel(option, { exact: true });
+  }
+
+  private radioPattern6(page: Page, question: string, option: string, idx: number,nth?: string) {
+    const rows = page.locator('[data-attendance-row]')
+    .filter({ has: page.getByText(question, { exact: true }) });
+    return (nth === 'last' ? rows.last() : rows.nth(idx))
+    .locator('.govuk-radios__item')
+    .filter({ has: page.locator('label').getByText(option, { exact: true }) })
+    .locator('input[type="radio"]');
+
   }
 }
 
