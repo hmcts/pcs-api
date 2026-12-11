@@ -1,6 +1,5 @@
 package uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -52,7 +51,6 @@ public class CitizenClaimServiceDetails {
     /**
      * Clears the date and details of every way that is not ticked.
      */
-    @JsonIgnore
     public void clearUnchosenMethods() {
         Set<CitizenClaimNoticeMethod> chosen = methods == null ? Set.of() : methods;
         if (!chosen.contains(CitizenClaimNoticeMethod.FIRST_CLASS_POST)) {

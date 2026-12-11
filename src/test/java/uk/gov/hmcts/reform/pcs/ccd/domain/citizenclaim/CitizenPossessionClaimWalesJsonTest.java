@@ -124,6 +124,28 @@ class CitizenPossessionClaimWalesJsonTest {
         assertThat(service.getHandedToName()).isNull();
     }
 
+    @Test
+    void shouldClearTheUnchosenWaysOfServingEveryWalesDocumentThatHasThem() {
+        CitizenClaimTenancy tenancy = CitizenClaimTenancy.builder()
+            .writtenTermsService(CitizenClaimServiceDetails.builder()
+                .methods(Set.of(CitizenClaimNoticeMethod.EMAIL))
+                .postedDate(LocalDate.of(2024, 3, 1))
+                .build())
+            .gasSafetyReportService(CitizenClaimServiceDetails.builder()
+                .methods(Set.of(CitizenClaimNoticeMethod.FIRST_CLASS_POST))
+                .postedDate(LocalDate.of(2024, 3, 1))
+                .emailedTo("holder@example.com")
+                .build())
+            .build();
+
+        tenancy.clearUnchosenServiceMethods();
+
+        assertThat(tenancy.getWrittenTermsService().getPostedDate()).isNull();
+        assertThat(tenancy.getGasSafetyReportService().getPostedDate()).isEqualTo(LocalDate.of(2024, 3, 1));
+        assertThat(tenancy.getGasSafetyReportService().getEmailedTo()).isNull();
+        assertThat(tenancy.getEnergyPerformanceService()).isNull();
+    }
+
     private CitizenPossessionClaim read(String json) throws Exception {
         return objectMapper.readValue(json, PCSCase.class).getCitizenPossessionClaim();
     }

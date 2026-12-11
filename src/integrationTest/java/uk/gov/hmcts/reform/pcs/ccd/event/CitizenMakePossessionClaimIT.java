@@ -94,6 +94,8 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
 
     private static final AddressUK ENGLISH_PROPERTY = AddressUK.builder()
         .addressLine1("1 Test Street").postTown("Bradford").postCode("BD10 0JB").build();
+    private static final AddressUK WELSH_PROPERTY = AddressUK.builder()
+        .addressLine1("1 Test Street").postTown("Llanfairfechan").postCode("LL33 0HA").build();
 
     @Autowired
     private CcdEventTestSupport<PCSCase, State> events;
@@ -526,8 +528,10 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    @DisplayName("saves the Wales occupation contract, mandatory documents and grounds, and reads them back")
+    @DisplayName("saves the Wales occupation contract, mandatory documents and grounds on a Wales claim, without the "
+        + "details of a way of serving that is not ticked")
     void savesTheWalesAnswers() {
+        caseReference = createdClaim(WELSH_PROPERTY);
         CitizenPossessionClaim withWales = claimFrom(startedClaim().getDraftVersion(), "Billy");
         withWales.setTenancy(CitizenClaimTenancy.builder()
             .occupationContractType(OccupationLicenceTypeWales.STANDARD_CONTRACT)
@@ -536,6 +540,7 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
                 .methods(Set.of(CitizenClaimNoticeMethod.EMAIL))
                 .emailedTo("holder@example.com")
                 .emailedDate(LocalDate.of(2024, 3, 2))
+                .postedDate(LocalDate.of(2024, 3, 1))
                 .build())
             .rentSmartWalesLicensed(VerticalYesNo.YES)
             .landlordRegistrationNumber("LR12345")
@@ -560,7 +565,9 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
         CitizenPossessionClaim reread = startedClaim();
         CitizenClaimTenancy tenancy = reread.getTenancy();
         assertThat(tenancy.getOccupationContractType()).isEqualTo(OccupationLicenceTypeWales.STANDARD_CONTRACT);
+        assertThat(reread.getEligibility().getLegislativeCountry()).isEqualTo(LegislativeCountry.WALES);
         assertThat(tenancy.getWrittenTermsService().getEmailedTo()).isEqualTo("holder@example.com");
+        assertThat(tenancy.getWrittenTermsService().getPostedDate()).isNull();
         assertThat(tenancy.getLandlordRegistrationNumber()).isEqualTo("LR12345");
         assertThat(tenancy.getGasSafetyReportDocuments().getFirst().getValue().getFilename()).isEqualTo("gas.pdf");
         assertThat(reread.getGrounds().getWalesMandatoryGrounds())
@@ -757,9 +764,13 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     private long createdClaim() {
+        return createdClaim(ENGLISH_PROPERTY);
+    }
+
+    private long createdClaim(AddressUK property) {
         PCSCase data = PCSCase.builder()
             .citizenPossessionClaim(CitizenPossessionClaim.builder()
-                                        .propertyAddress(ENGLISH_PROPERTY)
+                                        .propertyAddress(property)
                                         .eligibility(CitizenClaimEligibility.builder()
                                                          .claimantType(ClaimantType.PRIVATE_LANDLORD)
                                                          .isTrespass(VerticalYesNo.NO)
