@@ -41,6 +41,13 @@ public class BulkPrintLetterAssembler {
     }
 
     public byte[] assemble(String title, byte[] coversheet, List<LetterDocument> documents) {
+        return assembleLetter(title, coversheet, documents).pdf();
+    }
+
+    /**
+     * As {@link #assemble}, with the letter's page count.
+     */
+    public AssembledLetter assembleLetter(String title, byte[] coversheet, List<LetterDocument> documents) {
         PdfRequest.Builder request = PdfRequest.builder(title)
             .document(PdfPart.builder(DocSource.bytes(coversheet, "coversheet.pdf")).unchanged().build())
             .print(printOptions);
@@ -54,7 +61,7 @@ public class BulkPrintLetterAssembler {
             request.document(part.build());
         }
         try (PdfResult letter = docToolkit.render(request.build())) {
-            return Files.readAllBytes(letter.file());
+            return new AssembledLetter(Files.readAllBytes(letter.file()), letter.pageCount());
         } catch (DocToolkitException e) {
             throw new BulkPrintMergeException(
                 "Failed to convert bulk-print letter " + title + ": " + e.getMessage(), e);
@@ -86,6 +93,29 @@ public class BulkPrintLetterAssembler {
     private static String nameOf(LetterDocument document, int index) {
         String fileName = document.fileName();
         return fileName == null || fileName.isBlank() ? "document-" + (index + 1) : fileName;
+    }
+
+    /**
+     * An assembled letter and how many pages it has.
+     */
+    public record AssembledLetter(byte[] pdf, int pageCount) {
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof AssembledLetter(byte[] otherPdf, int otherPageCount)
+                && pageCount == otherPageCount
+                && Arrays.equals(pdf, otherPdf);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Integer.hashCode(pageCount) + Arrays.hashCode(pdf);
+        }
+
+        @Override
+        public String toString() {
+            return "AssembledLetter[pageCount=" + pageCount + ", " + (pdf == null ? 0 : pdf.length) + " bytes]";
+        }
     }
 
     /**
