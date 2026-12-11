@@ -1224,7 +1224,7 @@ export class CreateCaseAction implements IAction {
         break;
 
       case 'Claimant registration and licensing':
-        caseSummary.set(`Are you an exempt landlord under Part 1 of the Housing (Wales) Act 2014?`, formatWord(submitPayLoad.isExemptLandlord));
+        caseSummary.set(`Are you an exempt landlord under Part 1 of the Housing (Wales) Act 2014?`, formatWord(await resolveLdFlagged(submitPayLoad.isExemptLandlord)));
         break;
 
       case 'Claimant circumstances':

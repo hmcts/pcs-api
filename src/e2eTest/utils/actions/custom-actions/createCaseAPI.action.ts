@@ -27,6 +27,7 @@ import { caseNumber } from './createCase.action';
 import { performAction } from '@utils/controller';
 import { fetchCurrentUserTokenApiData } from '@data/api-data/fetchCurrentUser.api.data';
 import { formatDateTimeBST } from '@utils/common/string.utils';
+import { resolveLdFlagged } from './launchDarkly.action';
 import { IdamUtils } from '@hmcts/playwright-common';
 import { actionRetries, LONG_TIMEOUT, SHORT_TIMEOUT, VERY_SHORT_TIMEOUT } from 'playwright.config';
 import { midEventLRRespondPossessionClaimApiData } from '@data/api-data/respondPossessionClaimMidEventLR.api.data';
@@ -115,7 +116,7 @@ export class CreateCaseAPIAction implements IAction {
     try {
       const tokenSubmitResponse = await this.apiRetry(() => submitCaseApi.get(submitCaseEventTokenApiData.submitCaseEventTokenApiEndPoint()));
       process.env.SUBMIT_EVENT_TOKEN = tokenSubmitResponse.data.token;
-      submitCasePayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
+      submitCasePayloadData = await resolveLdFlagged(typeof caseData === "object" && "data" in caseData ? caseData.data : caseData);
       const submitResponse = await this.apiRetry(() => submitCaseApi.post(submitCaseApiData.submitCaseApiEndPoint(), {
         data: submitCasePayloadData,
         event: { id: submitCaseApiData.submitCaseEventName },
@@ -432,7 +433,7 @@ export class CreateCaseAPIAction implements IAction {
     let submitCasePayloadData: unknown;
     try {
       process.env.SUBMIT_EVENT_TOKEN = (await this.apiRetry(() => submitCaseApi.get(submitCaseEventTokenDynamicApiData.submitCaseEventTokenApiEndPoint()))).data.token;
-      submitCasePayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
+      submitCasePayloadData = await resolveLdFlagged(typeof caseData === "object" && "data" in caseData ? caseData.data : caseData);
       const submitResponse = await this.apiRetry(() => submitCaseApi.post(submitCaseApiData.submitCaseApiEndPoint(), {
         data: submitCasePayloadData,
         event: { id: submitCaseApiData.submitCaseEventName },

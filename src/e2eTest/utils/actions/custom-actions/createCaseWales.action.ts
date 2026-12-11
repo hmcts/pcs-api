@@ -1,5 +1,5 @@
 import {actionData, actionRecord, IAction} from '@utils/interfaces';
-import {Page} from '@playwright/test';
+import test, {Page} from '@playwright/test';
 import {performAction, performActions, performValidation} from '@utils/controller';
 import {addressInfo, caseNumber, CreateCaseAction} from "@utils/actions/custom-actions/createCase.action";
 import {
@@ -11,11 +11,13 @@ import {
   prohibitedConductWales,
 } from '@data/page-data-figma';
 import {asbQuestionsWales} from '@data/page-data/asbQuestionsWales.page.data';
+import {LD_FLAGS, resolveLdFlagged, whenLdFlag} from '@utils/actions/custom-actions/launchDarkly.action';
 
 export class CreateCaseWalesAction extends CreateCaseAction implements IAction {
   async execute(page: Page, action: string, fieldName: actionData | actionRecord, data?: actionData): Promise<void> {
     const actionsMap = new Map<string, () => Promise<void>>([
       ['selectClaimantDetails', () => this.selectClaimantDetails(fieldName as actionRecord)],
+      ['validateExemptLandlordCaseDetails', () => this.validateExemptLandlordCaseDetails(fieldName as actionRecord)],
       ['selectProhibitedConductStandardContract', () => this.selectProhibitedConductStandardContract(fieldName as actionRecord)],
       ['selectOccupationContractOrLicenceDetails', () => this.selectOccupationContractOrLicenceDetails(fieldName as actionRecord)],
       ['selectAsb', () => this.selectAsb(fieldName as actionRecord)],
@@ -28,10 +30,34 @@ export class CreateCaseWalesAction extends CreateCaseAction implements IAction {
   }
 
   private async selectClaimantDetails(claimant: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
-    await performAction('clickRadioButton', {question: claimant.question1, option: claimant.option1});
-    await performAction('clickButtonAndVerifyPageNavigation', exemptLandlord.continueButton, contactPreferences.mainHeader);    
+    const release1dot4Enabled = await resolveLdFlagged(whenLdFlag(LD_FLAGS.RELEASE_1_4, {on: true, off: false}));
+    await test.step(`Exempt landlord page is shown only when feature flag ${LD_FLAGS.RELEASE_1_4} is OFF - It is ${release1dot4Enabled} for current run`, async () => {
+      if (release1dot4Enabled) {
+        await performValidation('mainHeader', contactPreferences.mainHeader);
+        await performValidation('elementNotToBeVisible', exemptLandlord.wereYouRegisteredUnderPart1Question);
+        return;
+      }
+      await performValidation('mainHeader', exemptLandlord.mainHeader);
+      await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseNumber});
+      await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+      await performAction('clickRadioButton', {question: claimant.question1, option: claimant.option1});
+      await performAction('clickButtonAndVerifyPageNavigation', exemptLandlord.continueButton, contactPreferences.mainHeader);
+    });
+  }
+
+  private async validateExemptLandlordCaseDetails(caseSummaryData: actionRecord) {
+    const release1dot4Enabled = await resolveLdFlagged(whenLdFlag(LD_FLAGS.RELEASE_1_4, {on: true, off: false}));
+    await test.step(`Claimant registration and licensing is shown only when feature flag ${LD_FLAGS.RELEASE_1_4} is OFF - It is ${release1dot4Enabled} for current run`, async () => {
+      if (release1dot4Enabled) {
+        await performValidation('elementNotToBeVisible', exemptLandlord.wereYouRegisteredUnderPart1Question);
+        return;
+      }
+      await performAction('validateCaseSummaryDetails', {
+        ...caseSummaryData,
+        section: 'Claimant registration and licensing',
+        table: 'Claimant registration and licensing'
+      });
+    });
   }
 
   private async selectOccupationContractOrLicenceDetails(occupationContractData: actionRecord) {

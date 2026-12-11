@@ -545,6 +545,11 @@ public class CaseDetailsTabView {
             return null;
         }
 
+        if (pcsCase.getFeatureFlags() == null
+            || pcsCase.getFeatureFlags().getRelease1dot4Enabled() != VerticalYesNo.NO) {
+            return null;
+        }
+
         VerticalYesNo isExemptLandlord = pcsCase.getIsExemptLandlord();
 
         return ClaimantRegistrationAndLicensingTabDetails.builder()
