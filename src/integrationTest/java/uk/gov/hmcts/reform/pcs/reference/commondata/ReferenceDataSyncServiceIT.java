@@ -80,6 +80,20 @@ class ReferenceDataSyncServiceIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    void shouldStoreFlagsOtherThanYAsInactive() {
+        // given: CRD sends 'D' as well as 'Y' / 'N'
+        stub(lov("AAA3-SLD", "Social landlord", null, 1L, "D"),
+             lov("AAA3-WSL", "Wales", null, 2L, "y"));
+
+        // when
+        underTest.synchronise();
+
+        // then
+        assertThat(row("AAA3-SLD")).containsEntry("active", "N");
+        assertThat(row("AAA3-WSL")).containsEntry("active", "Y");
+    }
+
+    @Test
     void shouldHaveMigratedSeededActiveValuesToCrdFlags() {
         // then: V038 seeded judge_type with 9 rows, all 'YES' while active was the yes_no enum
         assertThat(jdbcTemplate.queryForList("SELECT DISTINCT active FROM public.judge_type", String.class))
@@ -90,6 +104,10 @@ class ReferenceDataSyncServiceIT extends AbstractPostgresContainerIT {
             .containsEntry("data_type", "character varying")
             .containsEntry("character_maximum_length", 1)
             .containsEntry("is_nullable", "NO");
+        // V070 had already changed entity_role_code to 'Y' / 'N', so its 'Y' rows must stay 'Y'
+        assertThat(jdbcTemplate.queryForObject(
+            "SELECT active FROM public.entity_role_code WHERE key = 'CLAI'", String.class))
+            .isEqualTo("Y");
     }
 
     @Test

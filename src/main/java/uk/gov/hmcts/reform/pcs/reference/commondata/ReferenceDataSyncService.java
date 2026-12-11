@@ -159,7 +159,8 @@ public class ReferenceDataSyncService {
             ps.setObject(4, value.lovOrder() == null ? null : value.lovOrder().intValue(), Types.INTEGER);
             ps.setString(5, value.parentCategory());
             ps.setString(6, value.parentKey());
-            ps.setString(7, value.activeFlag());
+            // CRD also sends other flags, such as 'D'; anything but 'Y' is stored as inactive.
+            ps.setString(7, isActive(value) ? "Y" : "N");
         });
         int total = 0;
         for (int[] batch : counts) {
