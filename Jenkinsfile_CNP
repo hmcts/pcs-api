@@ -125,6 +125,12 @@ withPipeline(type, product, component) {
     else if (hasLabel(githubApi, "enable_e2e_NOC_test")) {
       env.E2E_SUITE = "noticeOfChange"
     }
+    else if (hasLabel(githubApi, "enable_e2e_HO_test")) {
+      env.E2E_SUITE = "hearingsAndOrders"
+    }
+    else if (hasLabel(githubApi, "enable_e2e_BM_test")) {
+      env.E2E_SUITE = "bailiffManagement"
+    }
   }
 
   onMaster() {

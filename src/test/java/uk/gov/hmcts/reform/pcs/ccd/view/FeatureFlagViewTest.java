@@ -35,6 +35,7 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.HEARING_AND_NOTIFICATION_TABS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MANAGE_HEARING_R2;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RECORD_WARRANT_RETURN;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_4;
@@ -54,6 +55,7 @@ class FeatureFlagViewTest {
         Map.entry(CUI_RESPOND_TO_CLAIM_LR, FeatureFlags::getCuiRespondToClaimLrEnabled),
         Map.entry(MAKE_ORDER, FeatureFlags::getMakeOrderEnabled),
         Map.entry(ENFORCEMENT, FeatureFlags::getEnforcementEnabled),
+        Map.entry(RECORD_WARRANT_RETURN, FeatureFlags::getRecordWarrantReturnEnabled),
         Map.entry(DELETE_UNISSUED_CLAIM, FeatureFlags::getDeleteUnissuedClaimEnabled),
         Map.entry(CASE_MANAGEMENT_R2, FeatureFlags::getCaseManagementR2Enabled),
         Map.entry(HEARING_AND_NOTIFICATION_TABS, FeatureFlags::getHearingAndNotificationTabsEnabled),

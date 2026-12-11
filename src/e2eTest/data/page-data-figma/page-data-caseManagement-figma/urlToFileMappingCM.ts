@@ -35,6 +35,7 @@ export default {
   'addJudicialNote/confirm': 'confirmJudicialNotes',
   'managePartiesremovePartyDetails': 'checkFullPartyDetails',
   'enterBreathingSpacebreathingSpaceApplication': 'enterBreathingSpace',
+  'record-warrant-return': 'recordWarrantReturn',
   'decideEnforcementacceptOrReject' : 'decideEnforcement',
   'decideEnforcement/submit/submit': 'checkYourAnswersDecideEnforcement',
   'decideEnforcement/confirm': 'confirmEnforcementDecision'
