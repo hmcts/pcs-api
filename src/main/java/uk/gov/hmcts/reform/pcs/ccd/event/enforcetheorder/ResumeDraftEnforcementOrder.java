@@ -21,7 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.writ.WritPageConfigurer;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagsEnabled;
-import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
+import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyEventHistoryRoles.PARTY_EVENT_HISTORY_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.enforceTheOrder;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumeEnforcementOrder;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
@@ -49,7 +49,7 @@ public class ResumeDraftEnforcementOrder implements CCDConfig<PCSCase, State, Us
                         .grant(Permission.CRUD, UserRole.GA_CLAIMANT_SOLICITOR)
                         .grant(Permission.CRUD, UserRole.CLAIMANT)
                         .showCondition(and(featureFlagsEnabled(ENFORCEMENT), "hasUnsubmittedEnforcementData=\"Yes\""))
-                        .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
+                        .grantHistoryOnly(PARTY_EVENT_HISTORY_ROLES)
                         .showSummary();
         SavingPageBuilder pageBuilder = savingPageBuilderFactory.create(eventBuilder, enforceTheOrder);
         enforcementPageConfigurer.configurePages(pageBuilder);

@@ -26,7 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
+import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyEventHistoryRoles.PARTY_EVENT_HISTORY_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.citizenCreatePossessionClaim;
 
 /**
@@ -53,7 +53,7 @@ public class CitizenCreatePossessionClaim implements CCDConfig<PCSCase, State, U
             .showCondition(ShowConditions.NEVER_SHOW)
             .aboutToStartCallback(this::aboutToStart)
             .grant(Permission.CRU, UserRole.CITIZEN)
-            .grantHistoryOnly(JUDICIAL_HISTORY_ROLES);
+            .grantHistoryOnly(PARTY_EVENT_HISTORY_ROLES);
     }
 
     private AboutToStartOrSubmitResponse<PCSCase, State> aboutToStart(CaseDetails<PCSCase, State> details) {

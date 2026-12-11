@@ -30,7 +30,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.makeanapplication.WhatOrderWanted;
 import uk.gov.hmcts.reform.pcs.ccd.page.makeanapplication.WhichLanguage;
 
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.makeAnApplication;
-import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
+import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyEventHistoryRoles.PARTY_EVENT_HISTORY_ROLES;
 
 @Slf4j
 @Component
@@ -54,7 +54,7 @@ public class MakeAnApplication implements CCDConfig<PCSCase, State, UserRole> {
             .grant(Permission.CRUD, UserRole.DEFENDANT)
             .grant(Permission.CRUD, UserRole.DEFENDANT_SOLICITOR)
             .grant(Permission.CRUD, UserRole.GA_DEFENDANT_SOLICITOR)
-            .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
+            .grantHistoryOnly(PARTY_EVENT_HISTORY_ROLES)
             .endButtonLabel("Submit")
             .showSummary();
 
