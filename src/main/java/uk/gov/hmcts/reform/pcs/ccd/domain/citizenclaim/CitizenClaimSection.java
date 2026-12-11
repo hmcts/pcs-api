@@ -18,7 +18,8 @@ public enum CitizenClaimSection implements HasLabel {
     TENANCY("tenancy-cya", "Tenancy and grounds"),
     NOTICE("notice-cya", "Notice"),
     ARREARS("arrears-cya", "Rent arrears"),
-    SITUATION("situation-cya", "Circumstances");
+    SITUATION("situation-cya", "Circumstances"),
+    WALES_DOCUMENTS("wales-documents-cya", "Deposit, licence and mandatory documents");
 
     @JsonValue
     private final String code;

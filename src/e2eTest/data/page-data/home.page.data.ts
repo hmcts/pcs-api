@@ -19,7 +19,6 @@ export const home =
     judicialNotes: 'Judicial Notes',
     caseFileFolders: ['Appeals','Applications','Orders and Notice of Hearings','Hearing documents','Property documents','Evidence','Statements of case','Correspondence','Uncategorised documents',
       whenLdFlag(LD_FLAGS.BAILIFF_MANAGEMENT, { on: ['Enforcement'], off: [] })],
-      //whenLdFlag(LD_FLAGS.CASE_BUNDLE_VIEW, { on: ['Bundles'], off: [] })],
     caseListTableHeader: ['Case number','Date issued','Claimant names','Defendant names','Postcode','State'],
     tasks: 'Tasks',
     signOutButton: 'Sign out',
