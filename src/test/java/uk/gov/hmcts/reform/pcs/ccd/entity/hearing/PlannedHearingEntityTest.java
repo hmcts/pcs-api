@@ -10,36 +10,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PlannedHearingEntityTest {
 
     @Test
-    void shouldReplaceTheDaysAndLinkEachToThePlannedHearing() {
+    void shouldAddTheDaysAndLinkEachToThePlannedHearing() {
         PlannedHearingEntity plannedHearing = new PlannedHearingEntity();
-        plannedHearing.replaceSchedule(List.of(day(LocalDateTime.of(2026, 12, 1, 10, 0))));
-        PlannedHearingScheduleEntity relistedDay = day(LocalDateTime.of(2026, 12, 8, 14, 0));
+        PlannedHearingScheduleEntity firstDay = day(LocalDateTime.of(2026, 12, 1, 10, 0));
+        PlannedHearingScheduleEntity secondDay = day(LocalDateTime.of(2026, 12, 2, 10, 0));
 
-        plannedHearing.replaceSchedule(List.of(relistedDay));
+        plannedHearing.addDays(List.of(firstDay, secondDay));
 
-        assertThat(plannedHearing.getSchedule()).containsExactly(relistedDay);
-        assertThat(relistedDay.getPlannedHearing()).isSameAs(plannedHearing);
-    }
-
-    @Test
-    void shouldClearTheDaysWhenGivenNone() {
-        PlannedHearingEntity plannedHearing = new PlannedHearingEntity();
-        plannedHearing.replaceSchedule(List.of(day(LocalDateTime.of(2026, 12, 1, 10, 0))));
-
-        plannedHearing.replaceSchedule(List.of());
-
-        assertThat(plannedHearing.getSchedule()).isEmpty();
-    }
-
-    @Test
-    void shouldKeepTheDaysWhenGivenItsOwnSchedule() {
-        PlannedHearingEntity plannedHearing = new PlannedHearingEntity();
-        PlannedHearingScheduleEntity day = day(LocalDateTime.of(2026, 12, 1, 10, 0));
-        plannedHearing.replaceSchedule(List.of(day));
-
-        plannedHearing.replaceSchedule(plannedHearing.getSchedule());
-
-        assertThat(plannedHearing.getSchedule()).containsExactly(day);
+        assertThat(plannedHearing.getSchedule()).containsExactly(firstDay, secondDay);
+        assertThat(plannedHearing.getSchedule())
+            .allSatisfy(day -> assertThat(day.getPlannedHearing()).isSameAs(plannedHearing));
     }
 
     private static PlannedHearingScheduleEntity day(LocalDateTime start) {

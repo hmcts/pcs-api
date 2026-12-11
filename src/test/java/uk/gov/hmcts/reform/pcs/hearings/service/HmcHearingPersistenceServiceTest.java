@@ -230,7 +230,8 @@ class HmcHearingPersistenceServiceTest {
         HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
         PlannedHearingEntity latest = plannedHearing(existing, 1, "FIXED",
                                                      LocalDateTime.of(2026, 12, 1, 10, 0), "231596");
-        latest.replaceSchedule(List.of(savedDay("827534"), savedDay("231596")));
+        latest.getSchedule().clear();
+        latest.addDays(List.of(savedDay("827534"), savedDay("231596")));
         when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
         when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
             .thenReturn(Optional.of(latest));
@@ -376,7 +377,7 @@ class HmcHearingPersistenceServiceTest {
             .listingStatusKey(listingStatus)
             .listingCaseStatusKey("LISTED")
             .build();
-        plannedHearing.replaceSchedule(List.of(PlannedHearingScheduleEntity.builder()
+        plannedHearing.addDays(List.of(PlannedHearingScheduleEntity.builder()
             .plannedStartDatetime(start)
             .plannedEndDatetime(start.plusMinutes(90))
             .plannedDurationMinutes(90)

@@ -24,8 +24,6 @@ import uk.gov.hmcts.reform.pcs.hearings.model.HmcHearingResponse;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -210,7 +208,7 @@ public class HmcHearingPersistenceService {
             .listingCaseStatusKey(listing.getLaCaseStatus())
             .plannedHearingCancellationReasonKey(listing.getHearingCancellationReason())
             .build();
-        plannedHearing.replaceSchedule(days);
+        plannedHearing.addDays(days);
         plannedHearingRepository.save(plannedHearing);
         return Optional.of(plannedHearing.getPcsPlannedHearingVersion());
     }
@@ -249,13 +247,6 @@ public class HmcHearingPersistenceService {
         if (day.getHearingStartDateTime() == null || day.getHearingEndDateTime() == null) {
             return null;
         }
-        return (int) Duration.between(inUtc(day.getHearingStartDateTime()), inUtc(day.getHearingEndDateTime()))
-            .toMinutes();
-    }
-
-    // HMC sends start and end times without a time zone. Reading both at the same fixed offset gives the
-    // plain difference between them, which is the hearing length.
-    private static ZonedDateTime inUtc(LocalDateTime dateTime) {
-        return dateTime.atZone(ZoneOffset.UTC);
+        return (int) Duration.between(day.getHearingStartDateTime(), day.getHearingEndDateTime()).toMinutes();
     }
 }
