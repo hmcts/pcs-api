@@ -1,16 +1,16 @@
-import { createCaseApiData, enforceWarrantApiData, makeAnApplicationApiData, submitCaseApiData } from '@data/api-data';
+import { createCaseApiData, enforceWarrantApiData, submitCaseApiData } from '@data/api-data';
 import { initializeExecutor, performValidation } from '@utils/controller';
 import test, { expect } from '@playwright/test';
-import { caseInfo, defendantUserDetails } from '@utils/actions/custom-actions';
+import { caseInfo } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import { caseSummary, user } from '@data/page-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { initializeCMExecutor, performAction } from '@utils/controller-caseManagement';
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
-//import { RECORD_WARRANT_RETURN_ENABLED } from '@utils/actions/custom-actions/launchDarkly.action';
+import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
-import {checkYourAnswersRecordWarrantOutcome, recordWarrantReturn} from "@data/page-data-figma/page-data-caseManagement-figma";
+import { checkYourAnswersRecordWarrantOutcome, recordWarrantReturn } from "@data/page-data-figma/page-data-caseManagement-figma";
 
 test.use({ storageState: undefined })
 
@@ -18,22 +18,12 @@ test.beforeEach(async ({ page, context }) => {
   await context.clearCookies();
   initializeExecutor(page);
   initializeCMExecutor(page);
-  //await performAction('skipTestIfFlagOff', RECORD_WARRANT_RETURN_ENABLED)
+  await performAction('skipTestIfFlagOff', LD_FLAGS.RECORD_WARRANT_RETURN)
   await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
   await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayloadCaseFileView() });
   await performAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
   await performAction('updatePaymentAPI');
   await performAction('getCaseAPI', 'Link Solicitor');
-
-  for (const defendant of defendantUserDetails) {
-    await performAction('makeAnApplicationAPI', {
-      data: makeAnApplicationApiData.makeAnApplicationAdjournPayload(
-        defendant.id,
-        defendant.name
-      ),
-    });
-  }
-
   await performAction('enforceCaseAPI', { data: enforceWarrantApiData.enforceCasePayloadYesJourney });
   await performAction('updatePaymentAPI');
   await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
@@ -76,17 +66,14 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
         await performAction('selectAnEvent', { eventType: caseSummary.recordWarrant });
         await performValidation('mainHeader', recordWarrantReturn.mainHeader);
       });
-
       await test.step('And the user validates the eviction details on the Record warrant return screen', async () => {
         await performAction('validateEvictionDetails', {
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
         });
       });
-
       await test.step('And the user validates the error messages on the Record warrant return screen', async () => {
         await performAction('errorValidationRecordWarrantReturn', recordWarrantReturn.errorValidation);
       });
-
       await test.step('When the user records a final return with outcome, return name, eviction date and time and additional details', async () => {
         await performAction('recordWarrantReturn', {
           question: recordWarrantReturn.returnSelectLabel,
@@ -113,19 +100,16 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
     async () => {
       const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
       const evictionDateTime = `${yesterday.getDate()}/${yesterday.getMonth() + 1}/${yesterday.getFullYear()}/10/30`;
-      const additionalDetailsText = CaseManagementCommonUtils.generateRandomString(recordWarrantReturn.additionalDetailsInputText);
-
+      const additionalDetailsText = CaseManagementCommonUtils.generateRandomString(recordWarrantReturn.additionalDetailsInputText)
       await test.step(`Given the user selects the "${caseSummary.recordWarrant}" event from the event dropdown`, async () => {
         await performAction('selectAnEvent', { eventType: caseSummary.recordWarrant });
         await performValidation('mainHeader', recordWarrantReturn.mainHeader);
       });
-
       await test.step('And the user validates the eviction details on the Record warrant return screen', async () => {
         await performAction('validateEvictionDetails', {
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
         });
       });
-
       await test.step(`When the user records a final return with outcome "${recordWarrantReturn.outcomeEvictionUnsuccessfulHiddenOption}", return name "${recordWarrantReturn.returnNameEvictionUnsuccessfulHiddenOption}" and additional details`, async () => {
         await performAction('recordWarrantReturn', {
           question: recordWarrantReturn.returnSelectLabel,
@@ -153,18 +137,15 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
       const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
       const evictionDateTime = `${yesterday.getDate()}/${yesterday.getMonth() + 1}/${yesterday.getFullYear()}/10/30`;
       const additionalDetailsText = CaseManagementCommonUtils.generateRandomString(recordWarrantReturn.additionalDetailsInputText);
-
       await test.step(`Given the user selects the "${caseSummary.recordWarrant}" event from the event dropdown`, async () => {
         await performAction('selectAnEvent', { eventType: caseSummary.recordWarrant });
         await performValidation('mainHeader', recordWarrantReturn.mainHeader);
       });
-
       await test.step('And the user validates the eviction details on the Record warrant return screen', async () => {
         await performAction('validateEvictionDetails', {
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
         });
       });
-
       await test.step(`When the user records a final return with outcome "${recordWarrantReturn.outcomeEvictionUnsuccessfulHiddenOption}", return name "${recordWarrantReturn.returnNameEvictionUnsuccessfulHiddenOption}" and additional details`, async () => {
         await performAction('recordWarrantReturn', {
           question: recordWarrantReturn.returnSelectLabel,
@@ -192,18 +173,15 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
       const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
       const evictionDateTime = `${yesterday.getDate()}/${yesterday.getMonth() + 1}/${yesterday.getFullYear()}/10/30`;
       const additionalDetailsText = CaseManagementCommonUtils.generateRandomString(recordWarrantReturn.additionalDetailsInputText);
-
       await test.step(`Given the user selects the "${caseSummary.recordWarrant}" event from the event dropdown`, async () => {
         await performAction('selectAnEvent', { eventType: caseSummary.recordWarrant });
         await performValidation('mainHeader', recordWarrantReturn.mainHeader);
       });
-
       await test.step('And the user validates the eviction details on the Record warrant return screen', async () => {
         await performAction('validateEvictionDetails', {
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
         });
       });
-
       await test.step(`When the user records an "${recordWarrantReturn.returnInterimHiddenOption}" return with return name "${recordWarrantReturn.returnNameInterimHiddenOption}" and additional details`, async () => {
         await performAction('recordWarrantReturn', {
           question: recordWarrantReturn.returnSelectLabel,
@@ -218,5 +196,4 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
         });
       });
     });
-
 });
