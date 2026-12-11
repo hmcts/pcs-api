@@ -78,19 +78,37 @@ test.beforeEach(async ({ page }, testInfo) => {
     });
   }
   await performAction('updatePaymentAPI');
-  await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
   // Login and cookie consent are handled globally via storageState in global-setup.config.ts
+  await performAction(
+    'navigateToUrl',
+    `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`
+  );
+
   await expect(async () => {
-    await page.waitForURL(`${process.env.MANAGE_CASE_BASE_URL}/**/**/**/**/**#Summary`);
+    await page.waitForURL(
+      `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`,
+      { waitUntil: 'domcontentloaded' }
+    );
   }).toPass({
     timeout: VERY_LONG_TIMEOUT,
   });
+
+  await page.waitForLoadState();
+
   payClaimFeeWarrant = payTheClaimFeeConfirm(test.info().title);
   sotWarrant = statementOfTruth(test.info().title);
 
   if (process.env.RUN_E2E_IN_WELSH === 'true') {
     await performAction('clickButton', home.cymraegLink);
   }
+
+  await performValidation('mainHeader', caseSummary.mainHeader);
+  await expect(page.getByRole('combobox', { name: caseSummary.nextStepEventList })).toBeVisible({
+    timeout: VERY_LONG_TIMEOUT,
+  });
+  const goButton = page.getByRole('button', { name: caseSummary.go, exact: true });
+  await expect(goButton).toBeVisible({ timeout: VERY_LONG_TIMEOUT });
+  await page.locator('.spinner-container').waitFor({ state: 'detached' });
 });
 
 test.afterEach(async () => {
@@ -739,9 +757,11 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       });
   });
 
-  test('Warrant of Possession - Missed payment: claimant selects No and is directed to the judge permission screen @enforcement @regression', async ({ page }) => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-    await performAction('clickButton', caseSummary.go);
+  test('Warrant of Possession - Missed payment: claimant selects No and is directed to the judge permission screen @enforcement @regression', async () => {
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.enforceTheOrderEvent,
+      nextPage: enforcementApplication.mainHeader
+    });
     await performValidation('mainHeader', enforcementApplication.mainHeader);
     await performAction('validateWritOrWarrantFeeAmount', {
       journey: enforcementApplication.warrantOfPossessionRadioOption,
@@ -790,6 +810,42 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
     await performAction('clickButton', nameAndAddressForEviction.cancelLink);
     await performValidation('mainHeader', caseSummary.mainHeader);
     await performAction('resumeDraftApplication');
+
+    // HDPI-6354: delete the draft, then a caseworker enters breathing space (AC01, AC04, AC05, AC06, AC07)
+    const caseSummaryUrl = `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`;
+    await test.step('HDPI-6354: draft application is still there when the case is reopened', async () => {
+      await performAction('clickButton', enforcementApplication.cancelLink);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await performAction('navigateToUrl', caseSummaryUrl);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.resumeDraftApplicationEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.deleteDraftApplicationEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enforceTheOrderEvent, shouldBeAvailable: false });
+    });
+
+    await test.step('HDPI-6354: claimant deletes the draft application', async () => {
+      await performAction('deleteDraftApplication');
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await performAction('navigateToUrl', caseSummaryUrl);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enforceTheOrderEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.resumeDraftApplicationEvent, shouldBeAvailable: false });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.deleteDraftApplicationEvent, shouldBeAvailable: false });
+    });
+
+    await test.step('HDPI-6354: caseworker enters breathing space (AC01, AC05, AC06, AC07)', async () => {
+      await performAction('enterBreathingSpaceAsCaseworkerInNewSession');
+    });
+
+    await test.step('HDPI-6354 AC04: Enforce the order is not available to the claimant after breathing space', async () => {
+      // Load the case list first so the case page is fetched again, not just re-shown from the same document.
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await performAction('navigateToUrl', caseSummaryUrl);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.confirmEvictionEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enforceTheOrderEvent, shouldBeAvailable: false });
+    });
   });
 
   test('As a Claimant user, the enforcement draft application can be deleted after selecting a writ of possession @enforcement @regression', async () => {
@@ -809,6 +865,42 @@ test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
     await performAction('clickButton', nameAndAddressForEviction.cancelLink);
     await performValidation('mainHeader', caseSummary.mainHeader);
     await performAction('resumeDraftApplication');
+
+    // HDPI-6354: delete the draft, then a caseworker enters breathing space (AC01, AC04, AC05, AC06, AC07)
+    const caseSummaryUrl = `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`;
+    await test.step('HDPI-6354: draft application is still there when the case is reopened', async () => {
+      await performAction('clickButton', enforcementApplication.cancelLink);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await performAction('navigateToUrl', caseSummaryUrl);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.resumeDraftApplicationEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.deleteDraftApplicationEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enforceTheOrderEvent, shouldBeAvailable: false });
+    });
+
+    await test.step('HDPI-6354: claimant deletes the draft application', async () => {
+      await performAction('deleteDraftApplication');
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await performAction('navigateToUrl', caseSummaryUrl);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enforceTheOrderEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.resumeDraftApplicationEvent, shouldBeAvailable: false });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.deleteDraftApplicationEvent, shouldBeAvailable: false });
+    });
+
+    await test.step('HDPI-6354: caseworker enters breathing space (AC01, AC05, AC06, AC07)', async () => {
+      await performAction('enterBreathingSpaceAsCaseworkerInNewSession');
+    });
+
+    await test.step('HDPI-6354 AC04: Enforce the order is not available to the claimant after breathing space', async () => {
+      // Load the case list first so the case page is fetched again, not just re-shown from the same document.
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await performAction('navigateToUrl', caseSummaryUrl);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.confirmEvictionEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enforceTheOrderEvent, shouldBeAvailable: false });
+    });
   });
 
   test ('As a claimant user, I can resume the draft application of enforcement @enforcement @regression', async () => {
