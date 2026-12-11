@@ -537,7 +537,7 @@ public class CitizenPossessionClaimSubmitService {
     private TenancyLicenceEntity buildTenancyLicence(PCSCase claimCase, CitizenClaimTenancy tenancy,
                                                      boolean wales) {
         TenancyLicenceEntity entity = tenancyLicenceService.createTenancyLicenceEntity(claimCase);
-        if (wales && tenancy != null) {
+        if (wales && entity != null && tenancy != null) {
             entity.setHasCopyOfTenancyLicence(tenancy.getTenancyAgreementAvailable());
             entity.setReasonsForNoTenancyLicence(tenancy.getNoTenancyAgreementReason());
         }
