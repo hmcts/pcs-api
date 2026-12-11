@@ -4,17 +4,30 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.citizenclaim.CitizenClaimSubmissionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -29,6 +42,8 @@ class ClaimFormPersistenceServiceTest {
 
     private static final long CASE_REFERENCE = 1234567812345678L;
     private static final String DM_STORE_URL = "https://dm-store/xyz";
+    private static final String RENT_URL = "https://dm-store/rent";
+    private static final UUID CLAIM_ID = UUID.randomUUID();
 
     @Mock
     private PcsCaseService pcsCaseService;
@@ -38,6 +53,13 @@ class ClaimFormPersistenceServiceTest {
     private DocumentImportService documentImportService;
     @Mock
     private ClaimActivityLogService claimActivityLogService;
+
+    @Mock
+    private CitizenClaimSubmissionRepository submissionRepository;
+    @Spy
+    private RentStatementBuilder rentStatementBuilder = new RentStatementBuilder();
+    @Spy
+    private ObjectMapper objectMapper = new JacksonConfiguration().draftCaseDataObjectMapper();
 
     @InjectMocks
     private ClaimFormPersistenceService underTest;
@@ -97,5 +119,131 @@ class ClaimFormPersistenceServiceTest {
 
         verify(claim, never()).setClaimFormDocument(any());
         verifyNoInteractions(documentImportService, claimActivityLogService);
+    }
+
+    @Test
+    void attachWithRentStatementAddsItAsARentStatementClaimDocumentInTheSameCall() {
+        ClaimEntity claim = mock(ClaimEntity.class);
+        PcsCaseEntity loaded = mock(PcsCaseEntity.class);
+        DocumentEntity claimForm = DocumentEntity.builder().build();
+        DocumentEntity rentStatement = DocumentEntity.builder().build();
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(loaded);
+        when(loaded.getClaims()).thenReturn(List.of(claim));
+        when(claim.getClaimFormDocument()).thenReturn(null);
+        when(documentImportService.addDocumentToCase(
+            CASE_REFERENCE, DM_STORE_URL, CaseFileCategory.STATEMENTS_OF_CASE)).thenReturn(claimForm);
+        when(documentImportService.addDocumentToCase(
+            CASE_REFERENCE, RENT_URL, CaseFileCategory.PROPERTY_DOCUMENTS)).thenReturn(rentStatement);
+
+        underTest.attach(CASE_REFERENCE, DM_STORE_URL, RENT_URL);
+
+        assertThat(claimForm.getType()).isEqualTo(DocumentType.CLAIM);
+        assertThat(rentStatement.getType()).isEqualTo(DocumentType.RENT_STATEMENT);
+        assertThat(rentStatement.getClaim()).isSameAs(claim);
+        verify(claim).setClaimFormDocument(claimForm);
+        verify(claim).addClaimDocuments(List.of(rentStatement));
+        verify(claimActivityLogService).logGenerationSuccess(CASE_REFERENCE);
+    }
+
+    @Test
+    void attachWithRentStatementSkipsBothWhenTheClaimFormIsAlreadyAttached() {
+        ClaimEntity claim = mock(ClaimEntity.class);
+        PcsCaseEntity loaded = mock(PcsCaseEntity.class);
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(loaded);
+        when(loaded.getClaims()).thenReturn(List.of(claim));
+        when(claim.getClaimFormDocument()).thenReturn(DocumentEntity.builder().build());
+
+        underTest.attach(CASE_REFERENCE, DM_STORE_URL, RENT_URL);
+
+        verifyNoInteractions(documentImportService, claimActivityLogService);
+    }
+
+    @Test
+    void buildsTheRentStatementOfACitizenClaimWithACreatedStatement() throws Exception {
+        ClaimEntity claim = citizenClaim();
+        CitizenClaimSubmissionEntity stored = submission(claim, rentArrears(
+            CitizenClaimRentProofType.TABLE, rows()));
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(stored));
+
+        var payload = underTest.buildRentStatementPayload(CASE_REFERENCE);
+
+        assertThat(payload).hasValueSatisfying(statement -> {
+            assertThat(statement.getTotalArrears()).isEqualTo("£950.00");
+            assertThat(statement.getRentStatementRows()).hasSize(1);
+        });
+    }
+
+    @Test
+    void buildsNoRentStatementWhenTheProofIsAnUpload() throws Exception {
+        ClaimEntity claim = citizenClaim();
+        // a citizen who switched from creating a statement to uploading one still has the rows stored
+        CitizenClaimSubmissionEntity stored = submission(claim, rentArrears(
+            CitizenClaimRentProofType.UPLOAD_STATEMENT, rows()));
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(stored));
+
+        assertThat(underTest.buildRentStatementPayload(CASE_REFERENCE)).isEmpty();
+    }
+
+    @Test
+    void buildsNoRentStatementWhenTheCreatedStatementHasNoRows() throws Exception {
+        ClaimEntity claim = citizenClaim();
+        CitizenClaimSubmissionEntity stored = submission(claim, rentArrears(
+            CitizenClaimRentProofType.TABLE, List.of()));
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(stored));
+
+        assertThat(underTest.buildRentStatementPayload(CASE_REFERENCE)).isEmpty();
+    }
+
+    @Test
+    void buildsNoRentStatementForAClaimThatIsNotACitizenClaim() {
+        ClaimEntity claim = mock(ClaimEntity.class);
+        PcsCaseEntity loaded = mock(PcsCaseEntity.class);
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(loaded);
+        when(loaded.getClaims()).thenReturn(List.of(claim));
+        when(claim.isCitizenClaim()).thenReturn(false);
+
+        assertThat(underTest.buildRentStatementPayload(CASE_REFERENCE)).isEmpty();
+        verifyNoInteractions(submissionRepository);
+    }
+
+    @Test
+    void buildsNoRentStatementWithoutAStoredSubmission() {
+        citizenClaim();
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of());
+
+        assertThat(underTest.buildRentStatementPayload(CASE_REFERENCE)).isEmpty();
+    }
+
+    private ClaimEntity citizenClaim() {
+        ClaimEntity claim = mock(ClaimEntity.class);
+        PcsCaseEntity loaded = mock(PcsCaseEntity.class);
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(loaded);
+        when(loaded.getClaims()).thenReturn(List.of(claim));
+        when(claim.isCitizenClaim()).thenReturn(true);
+        when(claim.getId()).thenReturn(CLAIM_ID);
+        return claim;
+    }
+
+    private CitizenClaimSubmissionEntity submission(ClaimEntity claim, CitizenClaimRentArrears rentArrears)
+        throws Exception {
+        String stored = objectMapper.writeValueAsString(
+            CitizenPossessionClaim.builder().rentArrears(rentArrears).build());
+        return CitizenClaimSubmissionEntity.builder().claim(claim).submittedClaim(stored).build();
+    }
+
+    private static CitizenClaimRentArrears rentArrears(CitizenClaimRentProofType proofType,
+                                                       List<ListValue<CitizenClaimRentPeriodEntry>> rows) {
+        return CitizenClaimRentArrears.builder().proofType(proofType).rentHistoryTable(rows).build();
+    }
+
+    private static List<ListValue<CitizenClaimRentPeriodEntry>> rows() {
+        return List.of(ListValue.<CitizenClaimRentPeriodEntry>builder().id("1").value(
+            CitizenClaimRentPeriodEntry.builder()
+                .periodStart(LocalDate.of(2026, 6, 1))
+                .dateDue(LocalDate.of(2026, 6, 1))
+                .amountDue(new BigDecimal("1000.00"))
+                .datePaid(LocalDate.of(2026, 6, 5))
+                .amountPaid(new BigDecimal("50.00"))
+                .build()).build());
     }
 }
