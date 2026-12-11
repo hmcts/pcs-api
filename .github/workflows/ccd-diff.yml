@@ -20,7 +20,7 @@ jobs:
       - name: Checkout ${{ matrix.target }}
         uses: actions/checkout@v7
         with:
-          ref: ${{ matrix.target == 'master' && 'master' || github.head_ref }}
+          ref: ${{ matrix.target == 'master' && 'master' || github.sha }}
           path: build/${{ matrix.target }}
 
       - name: Build CCD Config (${{ matrix.target }})
