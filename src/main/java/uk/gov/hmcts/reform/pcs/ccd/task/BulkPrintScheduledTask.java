@@ -28,7 +28,7 @@ import java.util.UUID;
 /**
  * Recurring db-scheduler task that posts ready claim packs. Reads {@code claim_activity_log} for cases with
  * generated documents and sends any pack not yet sent. Gated by the {@code BULK_PRINT} feature flag; cadence is
- * environment-configurable via {@code BULK_PRINT_SCHEDULE} (nightly by default, faster on PR/AAT).
+ * environment-configurable via {@code BULK_PRINT_SCHEDULE} (daily at 15:00 UK time by default, faster on PR/AAT).
  *
  * <p>Building packs fetches and converts every document in them, so the sweep runs only on instances with
  * {@code BULK_PRINT_WORKER_ENABLED} on (the default). Where a separate worker release runs, the API release turns it

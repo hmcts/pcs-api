@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.event.order;
 
 import lombok.AllArgsConstructor;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
@@ -82,7 +81,7 @@ class OrderCaseContext {
         );
     }
 
-    /** The court managing the case, as an order names where the judge sits: its name, or its venue's without one. */
+    /** The court managing the case, as an order names where the judge sits. */
     private String court(PcsCaseEntity pcsCase) {
         Integer epimsId = pcsCase.getCaseManagementLocation();
         List<CourtVenue> venues = epimsId == null ? List.of()
@@ -91,8 +90,7 @@ class OrderCaseContext {
             throw new IllegalStateException(
                 "No court venue found for epimsId " + epimsId + " on case " + pcsCase.getCaseReference());
         }
-        CourtVenue venue = venues.getFirst();
-        return StringUtils.firstNonBlank(venue.courtName(), venue.venueName());
+        return venues.getFirst().displayName();
     }
 
     /** The case's current bundle, for those given the case's bundles. */

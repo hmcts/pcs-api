@@ -13,12 +13,17 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataAccessException;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -38,6 +43,7 @@ import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.config.NotificationTemplateConfiguration;
 import uk.gov.hmcts.reform.pcs.exception.PartyNotFoundException;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.notify.entities.CaseNotification;
 import uk.gov.hmcts.reform.pcs.notify.exception.NotificationException;
 import uk.gov.hmcts.reform.pcs.notify.model.EmailNotificationRequest;
@@ -51,6 +57,8 @@ import uk.gov.hmcts.reform.pcs.notify.model.SendEmailTaskData;
 import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.BasePersonalisation;
+import uk.gov.hmcts.reform.pcs.notify.template.personalisation.CitizenClaimSavedForLaterPersonalisation;
+import uk.gov.hmcts.reform.pcs.notify.template.personalisation.ClaimBasePersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.ClaimantBasePersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.CounterclaimPaymentRequiredPersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.CounterclaimPaymentSuccessPersonalisation;
@@ -61,7 +69,6 @@ import uk.gov.hmcts.reform.pcs.notify.template.personalisation.NoticeOfChangeCom
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.NoticeOfChangeNoLongerRepresentingPersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.OrganisationBasePersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.TemplatePersonalisation;
-import uk.gov.hmcts.reform.pcs.notify.template.personalisation.ClaimBasePersonalisation;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import uk.gov.service.notify.SendEmailResponse;
 
@@ -994,6 +1001,84 @@ class NotificationServiceTest {
         }
 
         @Test
+        @DisplayName("Should send writ of possession email to the claimant with no personalisation")
+        void shouldSendWritOfPossessionEmail() {
+            // Given
+            String expectedTemplateId = "some template ID";
+            String expectedEmailAddress = "claimant@example.com";
+
+            when(templateConfiguration.getTemplateId(EmailTemplate.WRIT_OF_POSSESSION))
+                .thenReturn(expectedTemplateId);
+            when(templateConfiguration.isRelease14Enabled()).thenReturn(true);
+
+            CaseNotification savedNotification = mock(CaseNotification.class);
+            when(notificationRepository.save(any())).thenReturn(savedNotification);
+
+            PcsCaseEntity pcsCaseEntity = mock(PcsCaseEntity.class);
+            when(pcsCaseEntity.getClaims()).thenReturn(List.of(mock(ClaimEntity.class)));
+
+            PartyEntity claimantParty = mock(PartyEntity.class);
+            when(claimantParty.getPcsCase()).thenReturn(pcsCaseEntity);
+            when(claimantParty.getEmailAddress()).thenReturn(expectedEmailAddress);
+            when(partyService.getPartyRole(claimantParty)).thenReturn(PartyRole.CLAIMANT);
+            when(partyService.canSendEmailNotification(claimantParty, PartyRole.CLAIMANT)).thenReturn(true);
+
+            // When
+            notificationService.sendWritOfPossessionEmail(claimantParty);
+
+            // Then
+            ArgumentCaptor<CaseNotification> notificationCaptor = ArgumentCaptor.forClass(CaseNotification.class);
+            verify(notificationRepository, times(2)).save(notificationCaptor.capture());
+            assertThat(notificationCaptor.getAllValues().get(0).getClaimType())
+                .isEqualTo(NotificationClaimType.ENFORCEMENT);
+
+            verify(schedulerClient).scheduleIfNotExists(schedulableInstanceCaptor.capture());
+            SendEmailTaskData taskData = schedulableInstanceCaptor.getValue().getTaskInstance().getData();
+            assertThat(taskData.getEmailAddress()).isEqualTo(expectedEmailAddress);
+            assertThat(taskData.getTemplateId()).isEqualTo(expectedTemplateId);
+            assertThat(taskData.getPersonalisation()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("Should send warrant of possession email to the claimant with no personalisation")
+        void shouldSendWarrantOfPossessionEmail() {
+            // Given
+            String expectedTemplateId = "some template ID";
+            String expectedEmailAddress = "claimant@example.com";
+
+            when(templateConfiguration.getTemplateId(EmailTemplate.WARRANT_OF_POSSESSION))
+                .thenReturn(expectedTemplateId);
+            when(templateConfiguration.isRelease14Enabled()).thenReturn(true);
+
+            CaseNotification savedNotification = mock(CaseNotification.class);
+            when(notificationRepository.save(any())).thenReturn(savedNotification);
+
+            PcsCaseEntity pcsCaseEntity = mock(PcsCaseEntity.class);
+            when(pcsCaseEntity.getClaims()).thenReturn(List.of(mock(ClaimEntity.class)));
+
+            PartyEntity claimantParty = mock(PartyEntity.class);
+            when(claimantParty.getPcsCase()).thenReturn(pcsCaseEntity);
+            when(claimantParty.getEmailAddress()).thenReturn(expectedEmailAddress);
+            when(partyService.getPartyRole(claimantParty)).thenReturn(PartyRole.CLAIMANT);
+            when(partyService.canSendEmailNotification(claimantParty, PartyRole.CLAIMANT)).thenReturn(true);
+
+            // When
+            notificationService.sendWarrantOfPossessionEmail(claimantParty);
+
+            // Then
+            ArgumentCaptor<CaseNotification> notificationCaptor = ArgumentCaptor.forClass(CaseNotification.class);
+            verify(notificationRepository, times(2)).save(notificationCaptor.capture());
+            assertThat(notificationCaptor.getAllValues().get(0).getClaimType())
+                .isEqualTo(NotificationClaimType.ENFORCEMENT);
+
+            verify(schedulerClient).scheduleIfNotExists(schedulableInstanceCaptor.capture());
+            SendEmailTaskData taskData = schedulableInstanceCaptor.getValue().getTaskInstance().getData();
+            assertThat(taskData.getEmailAddress()).isEqualTo(expectedEmailAddress);
+            assertThat(taskData.getTemplateId()).isEqualTo(expectedTemplateId);
+            assertThat(taskData.getPersonalisation()).isEmpty();
+        }
+
+        @Test
         @DisplayName("Should send notification for organisation with no counter claim")
         void notificationSentForOrganisationNoCounterclaim() {
             PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().id(PROVIDER_NOTIFICATION_ID).build();
@@ -1497,6 +1582,204 @@ class NotificationServiceTest {
                 notificationService.sendClaimantDraftSavedForLaterEmailNotification(CASE_REFERENCE, pcsCase);
 
             assertThat(response).isNull();
+        }
+    }
+
+    @Nested
+    @DisplayName("Citizen Claim Saved For Later Tests")
+    class CitizenClaimSavedForLaterTests {
+
+        private static final UserInfo ACCOUNT = UserInfo.builder()
+            .sub("account@example.com").givenName("Lee").familyName("Landlord").build();
+
+        private final CitizenClaimSavedForLaterPersonalisation personalisation =
+            CitizenClaimSavedForLaterPersonalisation.builder()
+                .toLineClaimantName("Lee Landlord")
+                .caseNumber("1234-5678-90")
+                .caseName("Lee Landlord vs Persons unknown")
+                .build();
+
+        @BeforeEach
+        void setUp() {
+            lenient().when(templateConfiguration.isConfigured(EmailTemplate.CITIZEN_CLAIM_SAVED_FOR_LATER))
+                .thenReturn(true);
+            lenient().when(templateConfiguration.getTemplateId(EmailTemplate.CITIZEN_CLAIM_SAVED_FOR_LATER))
+                .thenReturn(TEMPLATE_ID);
+            lenient().when(notificationPersonalisationFactory.forCitizenClaimSavedForLater(anyLong(), any(), any()))
+                .thenReturn(personalisation);
+            lenient().when(notificationRepository.save(any())).thenReturn(createCaseNotification());
+            lenient().when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
+        }
+
+        @Test
+        @DisplayName("Should send to the account email before the claimant has answered the email question")
+        void shouldSendToTheAccountEmailBeforeTheEmailQuestion() {
+            CitizenPossessionClaim claim = CitizenPossessionClaim.builder().build();
+
+            EmailNotificationResponse response =
+                notificationService.sendCitizenClaimSavedForLaterEmailNotification(createCase(), claim, ACCOUNT);
+
+            assertThat(response.getStatus()).isEqualTo(NotificationStatus.SCHEDULED.toString());
+            assertThat(scheduledEmail().getEmailAddress()).isEqualTo("account@example.com");
+            assertThat(scheduledEmail().getTemplateId()).isEqualTo(TEMPLATE_ID);
+            assertThat(scheduledEmail().getPersonalisation()).isEqualTo(personalisation.toMap());
+            verify(notificationPersonalisationFactory).forCitizenClaimSavedForLater(CASE_REFERENCE, claim, ACCOUNT);
+        }
+
+        @Test
+        @DisplayName("Should send to the account email when the claimant chose it")
+        void shouldSendToTheAccountEmailWhenChosen() {
+            notificationService.sendCitizenClaimSavedForLaterEmailNotification(
+                createCase(), claimWithEmail(VerticalYesNo.YES, "copied@example.com"), ACCOUNT);
+
+            assertThat(scheduledEmail().getEmailAddress()).isEqualTo("account@example.com");
+        }
+
+        @Test
+        @DisplayName("Should send to the email address the claimant gave instead of the account's")
+        void shouldSendToTheEmailAddressTheClaimantGave() {
+            notificationService.sendCitizenClaimSavedForLaterEmailNotification(
+                createCase(), claimWithEmail(VerticalYesNo.NO, "lettings@example.com"), ACCOUNT);
+
+            assertThat(scheduledEmail().getEmailAddress()).isEqualTo("lettings@example.com");
+        }
+
+        @Test
+        @DisplayName("Should send to the account email when the claimant said no but gave no address")
+        void shouldSendToTheAccountEmailWhenNoAddressGiven() {
+            notificationService.sendCitizenClaimSavedForLaterEmailNotification(
+                createCase(), claimWithEmail(VerticalYesNo.NO, " "), ACCOUNT);
+
+            assertThat(scheduledEmail().getEmailAddress()).isEqualTo("account@example.com");
+        }
+
+        @Test
+        @DisplayName("Should skip when there is no email address")
+        void shouldSkipWithoutAnEmailAddress() {
+            EmailNotificationResponse response = notificationService.sendCitizenClaimSavedForLaterEmailNotification(
+                createCase(), CitizenPossessionClaim.builder().build(), UserInfo.builder().build());
+
+            assertThat(response).isNull();
+            verifyNoInteractions(notificationRepository, schedulerClient);
+        }
+
+        @Test
+        @DisplayName("Should skip while the template has no id for the current release")
+        void shouldSkipWhenTheTemplateIsNotConfigured() {
+            when(templateConfiguration.isConfigured(EmailTemplate.CITIZEN_CLAIM_SAVED_FOR_LATER)).thenReturn(false);
+
+            EmailNotificationResponse response = notificationService.sendCitizenClaimSavedForLaterEmailNotification(
+                createCase(), CitizenPossessionClaim.builder().build(), ACCOUNT);
+
+            assertThat(response).isNull();
+            verifyNoInteractions(notificationRepository, schedulerClient);
+        }
+
+        @Test
+        @DisplayName("Should not throw when the email cannot be scheduled")
+        void shouldNotThrowWhenTheEmailFails() {
+            when(notificationRepository.save(any())).thenThrow(new IllegalStateException("db down"));
+
+            assertThatCode(() -> assertThat(notificationService.sendCitizenClaimSavedForLaterEmailNotification(
+                createCase(), CitizenPossessionClaim.builder().build(), ACCOUNT)).isNull())
+                .doesNotThrowAnyException();
+        }
+
+        private CitizenPossessionClaim claimWithEmail(VerticalYesNo contactByEmail, String emailAddress) {
+            return CitizenPossessionClaim.builder()
+                .claimant(CitizenClaimClaimant.builder()
+                              .contactByEmail(contactByEmail)
+                              .emailAddress(emailAddress)
+                              .build())
+                .build();
+        }
+
+        private SendEmailTaskData scheduledEmail() {
+            verify(schedulerClient).scheduleIfNotExists(schedulableInstanceCaptor.capture());
+            return schedulableInstanceCaptor.getValue().getTaskInstance().getData();
+        }
+    }
+
+    @Nested
+    @DisplayName("Citizen Claim Saved For Later Personalisation Tests")
+    class CitizenClaimSavedForLaterPersonalisationTests {
+        private final NotificationPersonalisationFactory factory =
+            new NotificationPersonalisationFactory(
+                partyService, new AddressFormatter(), addressMapper,
+                new CaseNameFormatter(), mock(FeatureToggleService.class));
+
+        private final UserInfo account = UserInfo.builder()
+            .sub("account@example.com").givenName("Lee").familyName("Landlord").name("Lee L").build();
+
+        @Test
+        @DisplayName("Should address an individual claimant by name, with the hyphenated case number")
+        void shouldAddressAnIndividualClaimantByName() {
+            CitizenPossessionClaim claim = CitizenPossessionClaim.builder()
+                .claimant(CitizenClaimClaimant.builder()
+                              .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL)
+                              .firstName("Billy").lastName("Wright").build())
+                .build();
+
+            Map<String, Object> result =
+                factory.forCitizenClaimSavedForLater(1234567890123456L, claim, account).toMap();
+
+            assertThat(result).containsOnly(
+                Map.entry("toLineClaimantName", "Billy Wright"),
+                Map.entry("caseNumber", "1234-5678-9012-3456"),
+                Map.entry("caseName", "Billy Wright vs Persons unknown"));
+        }
+
+        @Test
+        @DisplayName("Should address a company claimant by its name and name the case after its defendants")
+        void shouldAddressACompanyClaimantAndNameTheDefendants() {
+            CitizenPossessionClaim claim = CitizenPossessionClaim.builder()
+                .claimant(CitizenClaimClaimant.builder()
+                              .individualOrOrganisation(CitizenClaimantKind.ORGANISATION)
+                              .organisationName("Landlord Lettings Ltd").build())
+                .defendants(List.of(
+                    defendant(VerticalYesNo.YES, "John", "Smith"),
+                    defendant(VerticalYesNo.NO, null, null)))
+                .build();
+
+            Map<String, Object> result =
+                factory.forCitizenClaimSavedForLater(CASE_REFERENCE, claim, account).toMap();
+
+            assertThat(result)
+                .containsEntry("toLineClaimantName", "Landlord Lettings Ltd")
+                .containsEntry("caseName", "Landlord Lettings Ltd vs John Smith and Persons unknown");
+        }
+
+        @Test
+        @DisplayName("Should address the claimant by their account's name until they give one")
+        void shouldUseTheAccountNameUntilTheClaimantGivesOne() {
+            CitizenPossessionClaim claim = CitizenPossessionClaim.builder()
+                .claimant(CitizenClaimClaimant.builder()
+                              .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL).build())
+                .build();
+
+            Map<String, Object> result =
+                factory.forCitizenClaimSavedForLater(CASE_REFERENCE, claim, account).toMap();
+
+            assertThat(result)
+                .containsEntry("toLineClaimantName", "Lee Landlord")
+                .containsEntry("caseName", "Lee Landlord vs Persons unknown");
+        }
+
+        @Test
+        @DisplayName("Should fall back to the account's full name when it has no given or family name")
+        void shouldFallBackToTheAccountsFullName() {
+            Map<String, Object> result = factory.forCitizenClaimSavedForLater(
+                CASE_REFERENCE, CitizenPossessionClaim.builder().build(),
+                UserInfo.builder().name("Lee L").build()).toMap();
+
+            assertThat(result).containsEntry("toLineClaimantName", "Lee L");
+        }
+
+        private ListValue<CitizenClaimDefendant> defendant(VerticalYesNo nameKnown, String firstName,
+                                                           String lastName) {
+            return ListValue.<CitizenClaimDefendant>builder().value(
+                CitizenClaimDefendant.builder()
+                    .nameKnown(nameKnown).firstName(firstName).lastName(lastName).build()).build();
         }
     }
 

@@ -105,11 +105,11 @@ public class OrderDocumentService {
                 "No court venue found for epimsId " + epimsId + " on case " + caseReference);
         }
         CourtVenue court = venues.getFirst();
-        payload.setCourtName(court.courtName());
+        payload.setCourtName(court.displayName());
         payload.setCourtAddress(Stream.of(court.courtAddress(), court.postcode())
             .filter(part -> part != null && !part.isBlank())
             .collect(Collectors.joining(", ")));
-        payload.setSealName(payload.isHighCourtSeal() ? "High Court" : court.courtName());
+        payload.setSealName(payload.isHighCourtSeal() ? "High Court" : court.displayName());
         return payload;
     }
 
