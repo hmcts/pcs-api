@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.citizenclaim.CitizenClaimSubmissionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
@@ -56,6 +57,8 @@ class ClaimFormPersistenceServiceTest {
 
     @Mock
     private CitizenClaimSubmissionRepository submissionRepository;
+    @Mock
+    private DocumentRepository documentRepository;
     @Spy
     private RentStatementBuilder rentStatementBuilder = new RentStatementBuilder();
     @Spy
@@ -134,6 +137,7 @@ class ClaimFormPersistenceServiceTest {
             CASE_REFERENCE, DM_STORE_URL, CaseFileCategory.STATEMENTS_OF_CASE)).thenReturn(claimForm);
         when(documentImportService.addDocumentToCase(
             CASE_REFERENCE, RENT_URL, CaseFileCategory.PROPERTY_DOCUMENTS)).thenReturn(rentStatement);
+        when(documentRepository.save(rentStatement)).thenReturn(rentStatement);
 
         underTest.attach(CASE_REFERENCE, DM_STORE_URL, RENT_URL);
 
