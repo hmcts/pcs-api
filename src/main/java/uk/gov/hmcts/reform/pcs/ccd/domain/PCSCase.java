@@ -603,6 +603,9 @@ public class PCSCase {
     private DynamicList correspondenceDocuments;
 
     @CCD(searchable = false, typeOverride = DynamicRadioList)
+    private DynamicList enforcementDocuments;
+
+    @CCD(searchable = false, typeOverride = DynamicRadioList)
     private DynamicList uncategorisedDocuments;
 
     @CCD(
@@ -1317,6 +1320,10 @@ public class PCSCase {
         typeOverride = FieldType.TTL
     )
     private TTL ttl;
+
+    @CCD(label = "Are you sure you want to permanently delete this case? You will no longer be able to view "
+            + "the details in the future.")
+    private YesOrNo deleteDraftClaim;
     
     public boolean caseManagementR2Enabled() {
         return featureFlags != null && featureFlags.getCaseManagementR2Enabled() == VerticalYesNo.YES;
