@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.util.ConfirmationPanelBuilder;
 
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.enterBreathingSpace;
+import static uk.gov.hmcts.reform.pcs.ccd.event.EventStates.breathingSpace;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
 
 @Component
@@ -34,11 +35,13 @@ public class EnterBreathingSpace implements CCDConfig<PCSCase, State, UserRole> 
         Event.EventBuilder<PCSCase, UserRole, State> eventBuilder =
             configBuilder
                 .decentralisedEvent(enterBreathingSpace.name(), this::submit)
-                .forState(State.CASE_ISSUED)
+                .forStates(breathingSpace())
                 .name("Enter breathing space")
                 .grant(Permission.CRUD, CASEWORKER_ROLES)
                 .showCondition(ShowConditions.and(
-                    ShowConditions.featureFlagsEnabled(ENFORCEMENT), "hasActiveBreathingSpace=\"No\""))
+                    ShowConditions.featureFlagsEnabled(ENFORCEMENT),
+                    "hasActiveBreathingSpace=\"No\""
+                ))
                 .showSummary()
                 .endButtonLabel("Submit");
         breathingSpacePageConfigurer.configurePages(new PageBuilder(eventBuilder));

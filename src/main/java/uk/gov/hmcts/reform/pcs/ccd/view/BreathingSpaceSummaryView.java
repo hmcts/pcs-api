@@ -2,15 +2,15 @@ package uk.gov.hmcts.reform.pcs.ccd.view;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.breathingspace.BreathingSpaceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.BreathingSpaceTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.service.breathingspace.BreathingSpaceService;
-import java.util.Optional;
-import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -24,16 +24,12 @@ public class BreathingSpaceSummaryView {
     private final BreathingSpaceService breathingSpaceService;
 
     public void setCaseFields(PCSCase pcsCase, long caseReference) {
-        Optional<BreathingSpaceDetails> latestBreathingSpace =
-            breathingSpaceService.getLatestBreathingSpace(caseReference);
+        Optional<BreathingSpaceDetails> activeBreathingSpace =
+            breathingSpaceService.getActiveBreathingSpace(caseReference);
 
-        pcsCase.setHasActiveBreathingSpace(YesOrNo.from(latestBreathingSpace.isPresent()));
-
-        pcsCase.setBreathingSpaceSummaryDetails(
-            latestBreathingSpace
-                .map(this::buildTabDetails)
-                .orElse(null)
-        );
+        pcsCase.setBreathingSpaceDetails(activeBreathingSpace.orElse(null));
+        pcsCase.setBreathingSpaceSummaryDetails(activeBreathingSpace.map(this::buildTabDetails).orElse(null));
+        pcsCase.setHasActiveBreathingSpace(YesOrNo.from(activeBreathingSpace.isPresent()));
     }
 
     private BreathingSpaceTabDetails buildTabDetails(BreathingSpaceDetails details) {
