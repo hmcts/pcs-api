@@ -1,6 +1,11 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.order;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.kagkarlsson.scheduler.ScheduledExecution;
+import com.github.kagkarlsson.scheduler.task.helper.CustomTask;
+import com.github.kagkarlsson.scheduler.testhelper.ManualScheduler;
+import com.github.kagkarlsson.scheduler.testhelper.SettableClock;
+import com.github.kagkarlsson.scheduler.testhelper.TestHelper;
 import feign.FeignException;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.DisplayName;
@@ -51,9 +56,11 @@ import uk.gov.hmcts.reform.pcs.document.model.order.OrderDocumentPayload.OrderPa
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import java.util.Map;
+import javax.sql.DataSource;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.serviceUnavailable;
@@ -89,6 +96,12 @@ class OrderDocumentIT extends OrderEventIT {
     private SchedulerClient schedulerClient;
     @Autowired
     private DocumentAmendService documentAmendService;
+    @Autowired
+    private CustomTask<OrderDocumentTaskData> orderDocumentGenerationTask;
+    @Autowired
+    private DataSource dataSource;
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Test
     @DisplayName("renders the issued order's wording with the case, its parties and the judge, and adds it to the case")
@@ -152,6 +165,47 @@ class OrderDocumentIT extends OrderEventIT {
         orderDocumentService.generateAndAttach(job);
         verify(docAssemblyService).generateDocument(any(), anyString(), any(), anyString());
         assertThat(documents(caseReference, caseworker)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("keeps retrying an issued order's document past its first attempts, then adds it once the renderer "
+        + "is back")
+    void keepsAnIssuedOrdersDocumentJobUntilItIsGenerated() {
+        long caseReference = cases.issue();
+        var review = submittedForReview(caseReference);
+        when(docAssemblyService.generateDocument(any(), anyString(), any(), anyString()))
+            .thenThrow(new IllegalStateException("Doc Assembly is down"));
+        review.asCaseworker().submitExpectingSuccess(issue(review.order(), true, List.of()));
+        ManualScheduler scheduler = (ManualScheduler) TestHelper
+            .createManualScheduler(dataSource, orderDocumentGenerationTask)
+            .clock(new SettableClock())
+            .serializer(new JacksonSerializer(objectMapper))
+            .build();
+        ScheduledExecution<Object> job = scheduledGenerationRow();
+        final byte[] payload = job.getRawData();
+        // Just after the job is due, in whole milliseconds, which the database stores exactly, so a retry due an
+        // hour on is due after an hour's tick.
+        scheduler.setTime(job.getExecutionTime().truncatedTo(ChronoUnit.MILLIS).plusMillis(1));
+
+        for (int attempt = 1; attempt <= 8; attempt++) {
+            runUntilTried(scheduler, attempt);
+            scheduler.tick(Duration.ofHours(1));
+        }
+        Actor caseworker = events.registerActor("Tom", "Baker", "caseworker-pcs");
+
+        // The job and the payload the order was issued with are kept.
+        assertThat(documentJobFailures()).isEqualTo(8);
+        assertThat(scheduledGenerationRow().getRawData()).isEqualTo(payload);
+        assertThat(documents(caseReference, caseworker)).isEmpty();
+
+        doReturn(events.documents().store("Order.pdf").getUrl())
+            .when(docAssemblyService).generateDocument(any(), anyString(), any(), anyString());
+        scheduler.runAnyDueExecutions();
+        scheduler.tick(Duration.ofHours(1));
+        scheduler.runAnyDueExecutions();
+
+        assertThat(documents(caseReference, caseworker)).hasSize(1);
+        assertThat(getScheduledExecutionsForOrderDocumentTask()).isEmpty();
     }
 
     @Test
@@ -415,15 +469,32 @@ class OrderDocumentIT extends OrderEventIT {
 
     /** The document generation the issuing event left for the scheduler. */
     private OrderDocumentTaskData scheduledGeneration() {
+        return new JacksonSerializer().deserialize(OrderDocumentTaskData.class, scheduledGenerationRow().getRawData());
+    }
+
+    /**
+     * Runs what is due until the document job has been tried {@code attempts} times. Jobs other tests left behind,
+     * which this scheduler cannot run, are due earlier and can fill a pass before it reaches the document job; it
+     * skips them once it has seen them. The clock does not move, so a pass never tries the job twice.
+     */
+    private void runUntilTried(ManualScheduler scheduler, int attempts) {
+        for (int pass = 0; pass < 10 && documentJobFailures() < attempts; pass++) {
+            scheduler.runAnyDueExecutions();
+        }
+    }
+
+    private int documentJobFailures() {
+        return jdbcTemplate.queryForObject("SELECT COALESCE(consecutive_failures, 0) FROM scheduled_tasks "
+            + "WHERE task_name = 'order-document-generation'", Integer.class);
+    }
+
+    private ScheduledExecution<Object> scheduledGenerationRow() {
         Awaitility.await()
             .atMost(Duration.ofSeconds(20))
             .pollInterval(Duration.ofMillis(500))
             .ignoreExceptions()
             .until(() -> !getScheduledExecutionsForOrderDocumentTask().isEmpty());
-
-        byte[] data = getScheduledExecutionsForOrderDocumentTask()
-            .getFirst().getRawData();
-        return new JacksonSerializer().deserialize(OrderDocumentTaskData.class, data);
+        return getScheduledExecutionsForOrderDocumentTask().getFirst();
     }
 
     private List<ScheduledExecution<Object>> getScheduledExecutionsForOrderDocumentTask() {
