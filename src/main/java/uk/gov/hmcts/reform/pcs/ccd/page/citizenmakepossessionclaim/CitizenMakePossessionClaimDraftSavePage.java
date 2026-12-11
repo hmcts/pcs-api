@@ -9,11 +9,14 @@ import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService.ClaimCreatorAccess;
 import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
+import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
+import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +32,8 @@ public class CitizenMakePossessionClaimDraftSavePage implements CcdPageConfigura
     public static final String SAVE_FAILED = "We couldn't save your claim. Please try again or contact support.";
 
     private final CitizenPossessionClaimCaseService citizenPossessionClaimCaseService;
+    private final NotificationService notificationService;
+    private final SecurityContextService securityContextService;
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -53,6 +58,9 @@ public class CitizenMakePossessionClaimDraftSavePage implements CcdPageConfigura
                 pcsCaseEntity);
 
             Long savedVersion = citizenPossessionClaimCaseService.saveDraft(caseReference, claim);
+            if (claim.getSaveForLater() == VerticalYesNo.YES) {
+                emailSavedForLater(pcsCaseEntity, claim);
+            }
 
             CitizenPossessionClaim saved = CitizenPossessionClaimCaseService.withoutServerOwnedFields(claim);
             saved.setPropertyAddress(citizenPossessionClaimCaseService.caseAddress(pcsCaseEntity));
@@ -67,6 +75,16 @@ public class CitizenMakePossessionClaimDraftSavePage implements CcdPageConfigura
         } catch (Exception e) {
             log.error("Failed to save citizen claim draft for case {}", caseReference, e);
             return error(SAVE_FAILED);
+        }
+    }
+
+    private void emailSavedForLater(PcsCaseEntity pcsCaseEntity, CitizenPossessionClaim claim) {
+        try {
+            notificationService.sendCitizenClaimSavedForLaterEmailNotification(
+                pcsCaseEntity, claim, securityContextService.getCurrentUserDetails());
+        } catch (Exception e) {
+            log.error("Failed to send the saved for later email for citizen claim case {}",
+                pcsCaseEntity.getCaseReference(), e);
         }
     }
 

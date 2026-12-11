@@ -28,7 +28,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.fieldEquals;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing.HOUR_LABEL;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing.MINUTE_LABEL;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.hearing.ManageHearingOption.EDIT;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MANAGE_HEARING_R2;
 
 @AllArgsConstructor
 @Component
@@ -87,7 +87,7 @@ public class HearingDetailsPage implements CcdPageConfiguration, CcdPage {
             .complex(PCSCase::getHearing)
             .optional(Hearing::getAdditionalInformation)
             .mandatory(Hearing::getAmendmentReasonSelection,
-                and(featureFlagsEnabled(CASE_MANAGEMENT_R2), fieldEquals("manageHearingOption", EDIT)))
+                and(featureFlagsEnabled(MANAGE_HEARING_R2), fieldEquals("manageHearingOption", EDIT)))
             .done();
     }
 
@@ -128,7 +128,7 @@ public class HearingDetailsPage implements CcdPageConfiguration, CcdPage {
                 .validateFloatIsInteger(hearing.getDurationMinutes(), MINUTE_LABEL, validationErrors);
         }
 
-        if (caseData.caseManagementR2Enabled() && caseData.getManageHearingOption() == EDIT) {
+        if (caseData.manageHearingR2Enabled() && caseData.getManageHearingOption() == EDIT) {
             try {
                 var reason = hearingService.requireAmendmentReason(hearing);
                 hearing.getAmendmentReasonSelection().setValue(

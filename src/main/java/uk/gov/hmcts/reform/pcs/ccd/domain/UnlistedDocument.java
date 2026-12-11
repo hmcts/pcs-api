@@ -8,15 +8,16 @@ import lombok.NoArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 
 /**
- * A file uploaded into a draft, returned in the case view so CDAM serves it to the draft's owner: the data store
- * looks for the document's {@code document_url} anywhere in the case data the user can read. Its fields are text,
- * not a Document, so case file view does not list it.
+ * A document CDAM serves to whoever can read the case field it is in, but case file view does not list. CDAM asks the
+ * data store, which looks for the document's {@code document_url} anywhere in the case data the user can read; case
+ * file view lists only fields of type Document, and this one is text. The URL must be set: the data store fails on a
+ * null or short one.
  */
 @Builder
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class DraftUpload {
+public class UnlistedDocument {
 
     @JsonProperty("document_url")
     @CCD(label = "Document URL")
