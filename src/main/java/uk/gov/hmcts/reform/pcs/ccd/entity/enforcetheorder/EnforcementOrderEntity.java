@@ -103,7 +103,8 @@ public class EnforcementOrderEntity {
     @JsonManagedReference
     private List<DocumentEntity> documents = new ArrayList<>();
 
-    @OneToOne(mappedBy = "enfApplication")
+    @OneToOne(fetch = LAZY)
+    @JoinColumn(name = "draft_case_data_id")
     @JsonBackReference
     private DraftCaseDataEntity draftCaseData;
 

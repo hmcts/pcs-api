@@ -17,7 +17,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
-import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
@@ -218,9 +217,14 @@ class EnforcementOrderServiceTest {
         when(strategyFactory.getStrategy(enforcementType)).thenReturn(strategy);
         when(enforcementOrderRepository.save(any(EnforcementOrderEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
+        when(enforcementOrderRepository.saveAndFlush(any(EnforcementOrderEntity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
         enforcementOrderService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
         enforcementOrderService.createEnforcementOrder(CASE_REFERENCE);
         EnforcementOrderEntity enforcementOrderEntity = pcsCaseEntity.getEnforcementOrders().iterator().next();
+        DraftCaseDataEntity draftCaseData = new DraftCaseDataEntity();
+        draftCaseData.setEnfApplication(enforcementOrderEntity);
+        enforcementOrderEntity.setDraftCaseData(draftCaseData);
 
         // When
         EnforcementOrderEntity result =
@@ -229,16 +233,18 @@ class EnforcementOrderServiceTest {
         // Then
         ArgumentCaptor<EnforcementOrderEntity> processedEntityCaptor =
                 ArgumentCaptor.forClass(EnforcementOrderEntity.class);
-        var saveOrder = inOrder(strategyFactory, strategy, draftCaseDataService, enforcementOrderRepository);
+        var saveOrder = inOrder(strategyFactory, strategy, enforcementOrderRepository, draftCaseDataService);
         saveOrder.verify(strategyFactory).getStrategy(enforcementType);
         saveOrder.verify(strategy).process(processedEntityCaptor.capture(), eq(enforcementOrder));
-        saveOrder.verify(draftCaseDataService).deleteUnsubmittedCaseData(CASE_REFERENCE, EventId.enforceTheOrder);
-        saveOrder.verify(enforcementOrderRepository).save(processedEntityCaptor.getValue());
+        saveOrder.verify(enforcementOrderRepository).saveAndFlush(processedEntityCaptor.getValue());
+        saveOrder.verify(draftCaseDataService).deleteEnforcementDraft(draftCaseData);
 
         EnforcementOrderEntity savedEntity = processedEntityCaptor.getValue();
         assertThat(savedEntity).isSameAs(enforcementOrderEntity);
         assertThat(savedEntity.getEnforcementOrder()).isEqualTo(enforcementOrder);
         assertThat(savedEntity.getState()).isEqualTo(EnforcementState.PENDING_CASE_ISSUED);
+        assertThat(savedEntity.getDraftCaseData()).isNull();
+        assertThat(draftCaseData.getEnfApplication()).isNull();
         assertThat(result).isSameAs(savedEntity);
     }
 

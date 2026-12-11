@@ -505,6 +505,11 @@ public class DraftCaseDataService {
         }
     }
 
+    @Transactional
+    public void deleteEnforcementDraft(DraftCaseDataEntity draftCaseData) {
+        draftCaseDataRepository.delete(draftCaseData);
+    }
+
     private <T> String writeCaseDataJson(T caseData) {
         try {
             return objectMapper.writeValueAsString(caseData);
@@ -533,12 +538,6 @@ public class DraftCaseDataService {
                                                Optional<String> organisationId) {
         DraftCaseDataEntity newDraft = createNewDraft(caseReference, eventId, userId, caseData);
         organisationId.ifPresent(newDraft::setOrganisationId);
-        if (eventId == EventId.enforceTheOrder) {
-            enforcementOrderRepository.findFirstByPcsCaseCaseReferenceAndState(
-                caseReference,
-                AWAITING_SUBMISSION_TO_HMCTS
-            ).ifPresent(newDraft::setEnfApplication);
-        }
         return newDraft;
     }
 
@@ -781,9 +780,11 @@ public class DraftCaseDataService {
         EnforcementOrderEntity order = enforcementOrderEntity.get();
         DraftCaseDataEntity draft = order.getDraftCaseData();
         if (draft == null) {
-            draft = createDraft.get();
-            draft.setEnfApplication(order);
+            draft = draftCaseDataRepository.save(createDraft.get());
             order.setDraftCaseData(draft);
+            draft.setEnfApplication(order);
+            enforcementOrderRepository.saveAndFlush(order);
+            return draft;
         } else {
             draft.setCaseData(mergeCaseDataJson(draft.getCaseData(), patchEventDataJson));
         }

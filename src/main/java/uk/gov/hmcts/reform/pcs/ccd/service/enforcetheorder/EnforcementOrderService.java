@@ -10,7 +10,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
-import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
@@ -100,9 +99,17 @@ public class EnforcementOrderService {
                         enforcementOrder.getChooseEnforcementType().getValueCode()))
                 .process(enfEntity, enforcementOrder);
 
-        draftCaseDataService.deleteUnsubmittedCaseData(caseReference, EventId.enforceTheOrder);
+        DraftCaseDataEntity draftCaseData = enfEntity.getDraftCaseData();
+        if (draftCaseData != null) {
+            enfEntity.setDraftCaseData(null);
+            draftCaseData.setEnfApplication(null);
+        }
+        EnforcementOrderEntity savedEnforcementOrder = enforcementOrderRepository.saveAndFlush(enfEntity);
+        if (draftCaseData != null) {
+            draftCaseDataService.deleteEnforcementDraft(draftCaseData);
+        }
 
-        return enforcementOrderRepository.save(enfEntity);
+        return savedEnforcementOrder;
     }
 
     @Transactional(readOnly = true)

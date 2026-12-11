@@ -295,13 +295,15 @@ class DraftCaseDataServiceTest {
         )).thenReturn(Optional.of(enforcementOrder));
         when(draftCaseDataRepository.save(any(DraftCaseDataEntity.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
+        when(enforcementOrderRepository.saveAndFlush(any(EnforcementOrderEntity.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
 
         underTest.patchUnsubmittedCaseData(CASE_REFERENCE, EventId.enforceTheOrder, "case data json");
 
         verify(draftCaseDataRepository).save(unsubmittedCaseDataEntityCaptor.capture());
         DraftCaseDataEntity savedEntity = unsubmittedCaseDataEntityCaptor.getValue();
-        assertThat(savedEntity.getEnfApplication()).isSameAs(enforcementOrder);
         assertThat(enforcementOrder.getDraftCaseData()).isSameAs(savedEntity);
+        verify(enforcementOrderRepository).saveAndFlush(enforcementOrder);
     }
 
     @Test
