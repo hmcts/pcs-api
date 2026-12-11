@@ -80,10 +80,10 @@ class OrderCaseContextTest {
     }
 
     @Test
-    void shouldNameTheCourtByItsCourtNameAlone() {
+    void shouldNameTheCourtAsDocumentsGiveIt() {
         // Given
         CourtVenue venue = mock(CourtVenue.class);
-        when(venue.courtName()).thenReturn("Bradford Combined Court Centre");
+        when(venue.displayName()).thenReturn("Huddersfield County Court and Family Court");
         when(locationReferenceService.getCourtVenues(List.of(COURT))).thenReturn(List.of(venue));
 
         PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder()
@@ -96,6 +96,6 @@ class OrderCaseContextTest {
         OrderStart.CaseContext orderStartCaseContext = underTest.of(pcsCaseEntity);
 
         // Then
-        assertThat(orderStartCaseContext.court()).isEqualTo("Bradford Combined Court Centre");
+        assertThat(orderStartCaseContext.court()).isEqualTo("Huddersfield County Court and Family Court");
     }
 }

@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -171,6 +172,7 @@ public class CitizenPossessionClaimCaseService {
      * @throws uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException if the draft version is stale
      */
     public Long saveDraft(long caseReference, CitizenPossessionClaim claim) {
+        Optional.ofNullable(claim.getTenancy()).ifPresent(CitizenClaimTenancy::clearUnchosenServiceMethods);
         Long expectedVersion = claim.getDraftVersion();
         PCSCase draft = PCSCase.builder().citizenPossessionClaim(withoutServerOwnedFields(claim)).build();
         if (draftCaseDataService.hasUnsubmittedCaseData(caseReference, citizenMakePossessionClaim)) {
@@ -186,10 +188,12 @@ public class CitizenPossessionClaimCaseService {
             ? addressMapper.toAddressUK(pcsCaseEntity.getPropertyAddress()) : null;
     }
 
+    /** The claim without what only pcs-api may set, and without what describes only the request that sent it. */
     public static CitizenPossessionClaim withoutServerOwnedFields(CitizenPossessionClaim claim) {
         return claim.toBuilder()
             .propertyAddress(null)
             .draftVersion(null)
+            .saveForLater(null)
             .build();
     }
 
