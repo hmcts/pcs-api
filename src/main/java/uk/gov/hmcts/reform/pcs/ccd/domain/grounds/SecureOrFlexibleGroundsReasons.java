@@ -207,4 +207,11 @@ public class SecureOrFlexibleGroundsReasons {
     )
     private String charitableLandlordGround;
 
+    @CCD(
+        label = "Give details about your reasons for claiming possession (Other grounds)",
+        hint = REASON_FOR_POSSESSION_HINT_TEXT,
+        typeOverride = TextArea
+    )
+    private String secureOrFlexibleOtherGroundReason;
+
 }

@@ -8,6 +8,7 @@ import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGroundsAlternativeAccomm;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleGroundsReasons;
@@ -55,6 +56,7 @@ public class SecureOrFlexibleGroundsForPossessionReasons implements CcdPageConfi
     private static final String ANTISOCIAL_GROUNDS = "secureAntisocialAdditionalGrounds";
     private static final String MANDATORY_GROUNDS_ALT = "secureOrFlexibleMandatoryGroundsAlt";
     private static final String DISCRETIONARY_GROUNDS_ALT = "secureOrFlexibleDiscretionaryGroundsAlt";
+    private static final String OTHER_GROUND = "secureOrFlexibleOtherGround";
 
     private final TextAreaValidationService textAreaValidationService;
 
@@ -364,6 +366,20 @@ public class SecureOrFlexibleGroundsForPossessionReasons implements CcdPageConfi
                    ShowConditions.fieldContains(DISCRETIONARY_GROUNDS_ALT, UNDER_OCCUPYING_AFTER_SUCCESSION))
             .mandatory(SecureOrFlexibleGroundsReasons::getUnderOccupancySuccessionGround,
                        ShowConditions.fieldContains(DISCRETIONARY_GROUNDS_ALT, UNDER_OCCUPYING_AFTER_SUCCESSION))
+
+            // Other grounds
+            .label("possessionReasons-otherGround-label",
+                   """
+                 <h2 class="govuk-heading-l" tabindex="0">
+                     Other grounds
+                 </h2>
+                 <h3 class="govuk-heading-m" tabindex="0">
+                     Why are you making a claim for possession under this ground?
+                 </h3>
+                 """,
+                   ShowConditions.fieldContains(OTHER_GROUND, AssuredAdditionalOtherGround.OTHER))
+            .mandatory(SecureOrFlexibleGroundsReasons::getSecureOrFlexibleOtherGroundReason,
+                       ShowConditions.fieldContains(OTHER_GROUND, AssuredAdditionalOtherGround.OTHER))
             .done()
                 .readonly(PCSCase::getShowBreachOfTenancyTextarea,NEVER_SHOW)
                 .readonly(PCSCase::getShowReasonsForGroundsPage,NEVER_SHOW)
@@ -391,6 +407,11 @@ public class SecureOrFlexibleGroundsForPossessionReasons implements CcdPageConfi
         allValidations.addAll(List.of(buildMandatoryGroundValidations(grounds)));
         allValidations.addAll(List.of(buildMandatoryGroundsAlternativeAccommValidations(grounds)));
         allValidations.addAll(List.of(buildDiscretionaryGroundsAlternativeAccommValidations(grounds)));
+        allValidations.add(TextAreaValidationService.FieldValidation.of(
+            grounds.getSecureOrFlexibleOtherGroundReason(),
+            AssuredAdditionalOtherGround.OTHER.getLabel(),
+            TextAreaValidationService.MEDIUM_TEXT_LIMIT
+        ));
 
         return textAreaValidationService.validateMultipleTextAreas(
             allValidations.toArray(new TextAreaValidationService.FieldValidation[0])

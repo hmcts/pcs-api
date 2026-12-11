@@ -5,10 +5,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleGroundsReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
@@ -22,6 +24,8 @@ import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyList;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("SecureOrFlexibleGroundsForPossessionReasons Integration Tests")
@@ -120,6 +124,34 @@ class SecureOrFlexibleGroundsForPossessionReasonsTest extends BasePageTest {
             // Then
             assertThat(response.getData()).isEqualTo(caseData);
             assertThat(response.getErrors()).isNullOrEmpty();
+        }
+
+        @Test
+        @DisplayName("Should validate the other ground reason against the text limit")
+        void shouldValidateOtherGroundReasonAgainstMediumTextLimit() {
+            // Given
+            PCSCase caseData = PCSCase.builder()
+                .secureOrFlexibleGroundsReasons(SecureOrFlexibleGroundsReasons.builder()
+                    .secureOrFlexibleOtherGroundReason("Other ground reason")
+                    .build())
+                .build();
+            doReturn(List.of("Other ground too long")).when(textAreaValidationService)
+                .validateMultipleTextAreas(any(TextAreaValidationService.FieldValidation[].class));
+
+            // When
+            AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
+
+            // Then
+            ArgumentCaptor<TextAreaValidationService.FieldValidation[]> validationsCaptor =
+                ArgumentCaptor.forClass(TextAreaValidationService.FieldValidation[].class);
+            verify(textAreaValidationService).validateMultipleTextAreas(validationsCaptor.capture());
+            assertThat(validationsCaptor.getValue())
+                .anySatisfy(validation -> {
+                    assertThat(validation.fieldValue).isEqualTo("Other ground reason");
+                    assertThat(validation.fieldLabel).isEqualTo(AssuredAdditionalOtherGround.OTHER.getLabel());
+                    assertThat(validation.maxCharacters).isEqualTo(TextAreaValidationService.MEDIUM_TEXT_LIMIT);
+                });
+            assertThat(response.getErrors()).containsExactly("Other ground too long");
         }
     }
 }

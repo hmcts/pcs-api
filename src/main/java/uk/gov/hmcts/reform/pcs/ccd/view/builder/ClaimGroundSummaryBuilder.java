@@ -28,6 +28,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryG
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGroundsAlternativeAccomm;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleGroundsReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleMandatoryGroundsAlternativeAccomm;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexiblePossessionGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsReasonsWales;
@@ -269,6 +270,7 @@ public class ClaimGroundSummaryBuilder {
                 addGrounds(summaries, selected.getSecureAntisocialAdditionalGrounds(), draftCaseData);
                 addGrounds(summaries, selected.getSecureOrFlexibleMandatoryGroundsAlt(), draftCaseData);
                 addGrounds(summaries, selected.getSecureOrFlexibleDiscretionaryGroundsAlt(), draftCaseData);
+                addGrounds(summaries, selected.getSecureOrFlexibleOtherGround(), draftCaseData);
             });
         } else if (isIntroductoryDemotedOrOtherTenancy(tenancyType)) {
             addIntroductoryDemotedOrOtherGrounds(summaries, draftCaseData);
@@ -422,19 +424,35 @@ public class ClaimGroundSummaryBuilder {
         }
 
         if (ground == AssuredAdditionalOtherGround.OTHER) {
-            if (draftCaseData.getClaimDueToRentArrears() == YesOrNo.YES) {
-                AssuredRentArrearsPossessionGrounds grounds = draftCaseData.getAssuredRentArrearsPossessionGrounds();
-                return grounds != null ? grounds.getAdditionalOtherGroundDescription() : null;
-            } else {
-                AssuredNoArrearsPossessionGrounds grounds = draftCaseData.getNoRentArrearsGroundsOptions();
-                return grounds != null ? grounds.getOtherGroundDescription() : null;
-            }
+            return getAdditionalOtherGroundDescription(draftCaseData);
         }
 
         return null;
     }
 
+    private String getAdditionalOtherGroundDescription(PCSCase draftCaseData) {
+        // Secure/flexible reuses the assured "Other" enum, so the tenancy type decides which fields to read
+        if (isSecureOrFlexibleTenancy(getTenancyType(draftCaseData))) {
+            SecureOrFlexiblePossessionGrounds grounds = draftCaseData.getSecureOrFlexiblePossessionGrounds();
+            return grounds != null ? grounds.getSecureOrFlexibleOtherGroundDescription() : null;
+        }
+
+        if (draftCaseData.getClaimDueToRentArrears() == YesOrNo.YES) {
+            AssuredRentArrearsPossessionGrounds grounds = draftCaseData.getAssuredRentArrearsPossessionGrounds();
+            return grounds != null ? grounds.getAdditionalOtherGroundDescription() : null;
+        }
+
+        AssuredNoArrearsPossessionGrounds grounds = draftCaseData.getNoRentArrearsGroundsOptions();
+        return grounds != null ? grounds.getOtherGroundDescription() : null;
+    }
+
     private String getDraftReason(PCSCase draftCaseData, PossessionGroundEnum ground) {
+        // Secure/flexible reuses the assured "Other" enum, so it must be resolved before the assured lookup
+        if (ground == AssuredAdditionalOtherGround.OTHER && isSecureOrFlexibleTenancy(getTenancyType(draftCaseData))) {
+            SecureOrFlexibleGroundsReasons reasons = getSecureOrFlexibleReason(draftCaseData);
+            return reasons == null ? null : reasons.getSecureOrFlexibleOtherGroundReason();
+        }
+
         String reason = getAssuredDraftReason(draftCaseData, ground);
         if (reason != null) {
             return reason;
