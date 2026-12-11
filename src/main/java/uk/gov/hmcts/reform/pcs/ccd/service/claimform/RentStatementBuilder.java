@@ -21,12 +21,15 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.format
  * Turns the rent statement a citizen created in the journey into the rows of the rent statement document.
  *
  * <p>Based on pcs-frontend {@code rentHistory.ts} ({@code rentTableWithArrears} and
- * {@code rentStatementPeriods}): rows are grouped by period and the periods put in order. Within a period every
- * entry with a rent due amount gets a row of its own, in the order given, and the payments follow in the order
- * they were made, one without a date last. Payments are paired onto the rows: the k-th payment sits on the
- * period's k-th due row, and payments beyond the last due row are rows with no due date or amount. A period with
- * no rent due at all is one row from its first entry. The cumulative arrears after each row are the rent due so
- * far less the payments so far.</p>
+ * {@code rentStatementPeriods}): rows are grouped by period and the periods put in order. Within a period the rent
+ * due amounts and the payments are merged into one chronological list. A rent due is dated by its due date, or the
+ * period start when it has none; the dues are sorted by that date, and the payments by the date paid, one without a
+ * date last. An entry holding both an amount due and an amount paid is one due and one payment. Walking the two in
+ * date order (a due before a payment on the same date, undated payments after everything), each due starts a row,
+ * and a payment sits on the row started by the due just before it if that row has no payment yet. Any other payment
+ * is a row of its own with no due date or amount, so a payment never appears against a rent due that fell after it.
+ * A period with no rent due at all is a row for each payment, or one row from its first entry. The cumulative
+ * arrears after each row are the rent due so far less the payments so far.</p>
  *
  * <p>All formatting is in {@link #row}, so a change to how money or dates read is made in one place.</p>
  */
@@ -51,41 +54,17 @@ public class RentStatementBuilder {
         entries.stream().filter(Objects::nonNull)
             .forEach(entry -> byPeriod.computeIfAbsent(entry.getPeriodStart(), key -> new ArrayList<>()).add(entry));
 
-        List<RentStatementRow> rows = new ArrayList<>();
-        BigDecimal arrears = BigDecimal.ZERO;
+        List<Line> lines = new ArrayList<>();
         for (var periodEntries : byPeriod.entrySet()) {
             List<CitizenClaimRentPeriodEntry> inPeriod = periodEntries.getValue();
-            List<CitizenClaimRentPeriodEntry> dues = inPeriod.stream()
-                .filter(entry -> entry.getAmountDue() != null).toList();
-            if (dues.isEmpty()) {
-                dues = List.of(inPeriod.getFirst());
-            }
-            List<CitizenClaimRentPeriodEntry> payments = inPeriod.stream()
-                .filter(entry -> entry.getAmountPaid() != null)
-                .sorted(Comparator.comparing(CitizenClaimRentPeriodEntry::getDatePaid,
-                    Comparator.nullsLast(Comparator.naturalOrder())))
-                .toList();
+            lines.addAll(periodLines(periodEntries.getKey(), inPeriod));
+        }
 
-            int rowCount = Math.max(dues.size(), payments.size());
-            for (int i = 0; i < rowCount; i++) {
-                CitizenClaimRentPeriodEntry due = i < dues.size() ? dues.get(i) : null;
-                CitizenClaimRentPeriodEntry payment = i < payments.size() ? payments.get(i) : null;
-                if (due != null) {
-                    arrears = arrears.add(zeroIfNull(due.getAmountDue()));
-                }
-                if (payment != null) {
-                    arrears = arrears.subtract(payment.getAmountPaid());
-                }
-                LocalDate dateDue = null;
-                if (due != null) {
-                    dateDue = due.getDateDue() != null ? due.getDateDue() : periodEntries.getKey();
-                }
-                rows.add(row(dateDue,
-                    due == null ? null : due.getAmountDue(),
-                    payment == null ? null : payment.getDatePaid(),
-                    payment == null ? null : payment.getAmountPaid(),
-                    arrears));
-            }
+        List<RentStatementRow> rows = new ArrayList<>();
+        BigDecimal arrears = BigDecimal.ZERO;
+        for (Line line : lines) {
+            arrears = arrears.add(zeroIfNull(line.amountDue)).subtract(zeroIfNull(line.amountPaid));
+            rows.add(row(line.dateDue, line.amountDue, line.datePaid, line.amountPaid, arrears));
         }
 
         return Optional.of(RentStatementPayload.builder()
@@ -94,13 +73,84 @@ public class RentStatementBuilder {
             .build());
     }
 
+    private static List<Line> periodLines(LocalDate periodStart, List<CitizenClaimRentPeriodEntry> inPeriod) {
+        List<CitizenClaimRentPeriodEntry> dues = inPeriod.stream()
+            .filter(entry -> entry.getAmountDue() != null)
+            .sorted(Comparator.comparing(entry -> dueDate(entry, periodStart),
+                Comparator.nullsLast(Comparator.naturalOrder())))
+            .toList();
+        List<CitizenClaimRentPeriodEntry> payments = inPeriod.stream()
+            .filter(entry -> entry.getAmountPaid() != null)
+            .sorted(Comparator.comparing(CitizenClaimRentPeriodEntry::getDatePaid,
+                Comparator.nullsLast(Comparator.naturalOrder())))
+            .toList();
+
+        List<Line> lines = new ArrayList<>();
+        if (dues.isEmpty()) {
+            CitizenClaimRentPeriodEntry first = inPeriod.getFirst();
+            LocalDate firstDateDue = dueDate(first, periodStart);
+            if (payments.isEmpty()) {
+                lines.add(new Line(firstDateDue, null, null, null));
+            }
+            for (int i = 0; i < payments.size(); i++) {
+                CitizenClaimRentPeriodEntry payment = payments.get(i);
+                lines.add(new Line(i == 0 ? firstDateDue : null, null,
+                    payment.getDatePaid(), payment.getAmountPaid()));
+            }
+            return lines;
+        }
+
+        int nextDue = 0;
+        int nextPayment = 0;
+        Line justStarted = null;
+        while (nextDue < dues.size() || nextPayment < payments.size()) {
+            boolean dueNext = nextDue < dues.size() && (nextPayment >= payments.size()
+                || payments.get(nextPayment).getDatePaid() == null
+                || !dueDate(dues.get(nextDue), periodStart).isAfter(payments.get(nextPayment).getDatePaid()));
+            if (dueNext) {
+                CitizenClaimRentPeriodEntry due = dues.get(nextDue++);
+                justStarted = new Line(dueDate(due, periodStart), due.getAmountDue(), null, null);
+                lines.add(justStarted);
+            } else {
+                CitizenClaimRentPeriodEntry payment = payments.get(nextPayment++);
+                if (justStarted != null && justStarted.amountPaid == null) {
+                    justStarted.datePaid = payment.getDatePaid();
+                    justStarted.amountPaid = payment.getAmountPaid();
+                } else {
+                    lines.add(new Line(null, null, payment.getDatePaid(), payment.getAmountPaid()));
+                }
+                justStarted = null;
+            }
+        }
+        return lines;
+    }
+
+    private static LocalDate dueDate(CitizenClaimRentPeriodEntry entry, LocalDate periodStart) {
+        return entry.getDateDue() != null ? entry.getDateDue() : periodStart;
+    }
+
+    /** One row being assembled, before its cumulative arrears are known. */
+    private static final class Line {
+        private final LocalDate dateDue;
+        private final BigDecimal amountDue;
+        private LocalDate datePaid;
+        private BigDecimal amountPaid;
+
+        private Line(LocalDate dateDue, BigDecimal amountDue, LocalDate datePaid, BigDecimal amountPaid) {
+            this.dateDue = dateDue;
+            this.amountDue = amountDue;
+            this.datePaid = datePaid;
+            this.amountPaid = amountPaid;
+        }
+    }
+
     private static RentStatementRow row(LocalDate dateDue, BigDecimal amountDue,
                                         LocalDate datePaid, BigDecimal amountPaid, BigDecimal arrears) {
         boolean paid = amountPaid != null;
         return RentStatementRow.builder()
             .dateDue(orEmpty(formatLongDate(dateDue)))
             .amountDue(orEmpty(formatGbp(amountDue)))
-            .datePaid(paid ? orEmpty(formatLongDate(datePaid)) : NO_PAYMENT_DATE)
+            .datePaid(paid && datePaid != null ? formatLongDate(datePaid) : NO_PAYMENT_DATE)
             .amountPaid(formatGbp(paid ? amountPaid : BigDecimal.ZERO))
             .cumulativeArrears(formatGbp(arrears))
             .build();

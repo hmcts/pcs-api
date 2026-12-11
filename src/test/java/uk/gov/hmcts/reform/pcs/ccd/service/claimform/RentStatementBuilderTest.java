@@ -83,8 +83,83 @@ class RentStatementBuilderTest {
             payment("2026-07-01", "2026-07-02", "20"));
 
         assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDatePaid)
-            .containsExactly("2 July 2026", "");
+            .containsExactly("2 July 2026", "N/A");
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getAmountPaid)
+            .containsExactly("£20.00", "£10.00");
         assertThat(cumulative(payload)).containsExactly("£980.00", "£970.00");
+    }
+
+    @Test
+    void showsAPaymentWithoutADateAsNotAvailable() {
+        RentStatementPayload payload = build(
+            due("2026-07-01", "2026-07-01", "1000"),
+            new CitizenClaimRentPeriodEntry(date("2026-07-01"), null, null, null, money("10")));
+
+        assertThat(payload.getRentStatementRows()).singleElement().satisfies(row -> {
+            assertThat(row.getDatePaid()).isEqualTo("N/A");
+            assertThat(row.getAmountPaid()).isEqualTo("£10.00");
+        });
+    }
+
+    @Test
+    void putsRentDueAmountsInDateOrderWhateverOrderTheyWereGiven() {
+        RentStatementPayload payload = build(
+            due("2026-06-01", "2026-06-15", "200"),
+            due("2026-06-01", "2026-06-01", "1000"));
+
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDateDue)
+            .containsExactly("1 June 2026", "15 June 2026");
+        assertThat(cumulative(payload)).containsExactly("£1,000.00", "£1,200.00");
+    }
+
+    @Test
+    void doesNotPutAPaymentOnARentDueThatFellAfterIt() {
+        RentStatementPayload payload = build(
+            due("2026-06-01", "2026-06-01", "1000"),
+            due("2026-06-01", "2026-06-15", "200"),
+            payment("2026-06-01", "2026-06-02", "100"),
+            payment("2026-06-01", "2026-06-03", "100"));
+
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDateDue)
+            .containsExactly("1 June 2026", "", "15 June 2026");
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDatePaid)
+            .containsExactly("2 June 2026", "3 June 2026", "N/A");
+        assertThat(cumulative(payload)).containsExactly("£900.00", "£800.00", "£1,000.00");
+    }
+
+    @Test
+    void treatsOneEntryWithBothAmountsAsADueAndAPayment() {
+        RentStatementPayload payload = build(
+            payment("2026-06-01", "2026-06-02", "50"),
+            period("2026-06-01", "2026-06-10", "1000", "2026-06-12", "300"));
+
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDateDue)
+            .containsExactly("", "10 June 2026");
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getAmountDue)
+            .containsExactly("", "£1,000.00");
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDatePaid)
+            .containsExactly("2 June 2026", "12 June 2026");
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getAmountPaid)
+            .containsExactly("£50.00", "£300.00");
+        assertThat(cumulative(payload)).containsExactly("-£50.00", "£650.00");
+    }
+
+    @Test
+    void mergesDuesAndPaymentsChronologically() {
+        RentStatementPayload payload = build(
+            due("2026-06-01", "2026-06-01", "1000"),
+            due("2026-06-01", "2026-06-15", "200"),
+            payment("2026-06-01", "2026-06-02", "100"),
+            payment("2026-06-01", "2026-06-03", "100"),
+            payment("2026-06-01", "2026-06-20", "500"));
+
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDateDue)
+            .containsExactly("1 June 2026", "", "15 June 2026");
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getAmountDue)
+            .containsExactly("£1,000.00", "", "£200.00");
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDatePaid)
+            .containsExactly("2 June 2026", "3 June 2026", "20 June 2026");
+        assertThat(cumulative(payload)).containsExactly("£900.00", "£800.00", "£500.00");
     }
 
     @Test
