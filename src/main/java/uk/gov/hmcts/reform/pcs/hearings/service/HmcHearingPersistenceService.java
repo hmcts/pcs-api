@@ -73,6 +73,10 @@ public class HmcHearingPersistenceService {
                                   UUID idempotencyKey) {
         long caseReference = Long.parseLong(notification.getCaseRef());
         String hmcHearingId = notification.getHearingID();
+        // HMC always sends both; checked here so a bad reply fails with a clear message before anything is saved.
+        if (hearing.getRequestDetails() == null || hearing.getHearingDetails() == null) {
+            throw new IllegalArgumentException("HMC hearing " + hmcHearingId + " has no request or hearing details");
+        }
         String hmcStatus = currentStatus(notification, hearing);
 
         // A repeat message is replayed without running the action, so it never reports a new version.
@@ -89,7 +93,7 @@ public class HmcHearingPersistenceService {
     // Messages can arrive out of order, so the status in HMC's reply, which is always current, wins over the one
     // in the message.
     private static String currentStatus(HmcHearingResponse notification, GetHearingResponse hearing) {
-        if (hearing.getRequestDetails() != null && hearing.getRequestDetails().getStatus() != null) {
+        if (hearing.getRequestDetails().getStatus() != null) {
             return hearing.getRequestDetails().getStatus();
         }
         return notification.getHearingUpdate() == null ? null : notification.getHearingUpdate().getHmcStatus();
