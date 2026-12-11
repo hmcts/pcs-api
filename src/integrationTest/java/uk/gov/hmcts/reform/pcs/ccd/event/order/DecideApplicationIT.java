@@ -205,6 +205,21 @@ class DecideApplicationIT extends OrderEventIT {
     }
 
     @Test
+    @DisplayName("refuses an order that decides one application twice, leaving it open")
+    void refusesDecidingAnApplicationTwice() {
+        Order order = judgeDecides(genAppId, "dismiss");
+
+        ConfirmOrderReviewRequest twice = new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(),
+            null, null, new Issue(new IssuedOrder(order.orderType(), order.formData(), WORDING, "the order",
+                List.of(new ApplicationDecision(genAppId, GenAppDecision.DISPOSED),
+                    new ApplicationDecision(genAppId, GenAppDecision.LISTED))),
+                List.of(), HIGH_COURT, true, List.of(), true, NO_ORDER));
+        assertThat(asCaseworkerReviewing(order.id()).submitExpectingRejection(twice).errors())
+            .containsExactly(OrderTasks.DECIDED_TWICE);
+        assertThat(genAppState()).isEqualTo("GEN_APP_ISSUED");
+    }
+
+    @Test
     @DisplayName("records what the judge decided about the application, which closes it for any other order")
     void recordsWhatTheJudgeDecided() {
         issue(judgeDecides(genAppId, "dismiss"));
