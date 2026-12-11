@@ -40,6 +40,7 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_4;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1B;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.WALES_MAKE_A_CLAIM;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.DEFENDANT_GENERAL_APPLICATIONS_R_2;
 
 @ExtendWith(MockitoExtension.class)
 class FeatureFlagViewTest {
@@ -58,7 +59,8 @@ class FeatureFlagViewTest {
         Map.entry(CASE_MANAGEMENT_R2, FeatureFlags::getCaseManagementR2Enabled),
         Map.entry(HEARING_AND_NOTIFICATION_TABS, FeatureFlags::getHearingAndNotificationTabsEnabled),
         Map.entry(BAILIFF_MANAGEMENT, FeatureFlags::getBailiffManagementEnabled),
-        Map.entry(MANAGE_HEARING_R2, FeatureFlags::getManageHearingR2Enabled)
+        Map.entry(MANAGE_HEARING_R2, FeatureFlags::getManageHearingR2Enabled),
+        Map.entry(DEFENDANT_GENERAL_APPLICATIONS_R_2, FeatureFlags::getDefendantGeneralApplicationsR2Enabled)
     );
 
     @Mock
