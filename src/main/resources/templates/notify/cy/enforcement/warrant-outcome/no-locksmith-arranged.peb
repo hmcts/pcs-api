@@ -1,0 +1,35 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+The bailiff could not complete the eviction because you did not arrange for a locksmith to attend the eviction.
+
+The warrant has been closed as it could not be executed.
+
+## What you can do next
+
+Apply for a new warrant.
+
+To make a new application, sign in to your online account at: {{ caseOverviewUrl}}
+
+HM Courts and Tribunals Service
+
+---
+
+Annwyl {{ salutationName }}
+
+{% include "notify/cy/includes/case-number-and-name" %}
+
+Nid oedd y beili yn gallu cwblhau'r troi allan gan na wnaethoch drefnu i saer cloeau fynychu'r troi allan.
+
+Mae'r warant wedi'i chau gan nad oedd modd ei gweithredu.
+
+## Beth allwch chi ei wneud nesaf
+
+Gwneud cais am warant newydd.
+
+I wneud cais newydd, mewngofnodwch i'ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
+
+Gwasanaeth Llysoedd a Thribiwnlysoedd EF
+
+{% include "notify/cy/includes/footer" %}

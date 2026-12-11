@@ -1,0 +1,27 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+The bailiff has made a ‘return on the warrant’. This means that they have updated the warrant with information.
+
+You must review the bailiff’s comments on the warrant. You can view the warrant by signing in to your online account at: {{ caseOverviewUrl}}
+
+If you need further information, you can contact the court using the details below.
+
+HM Courts and Tribunals Service
+
+---
+
+Annwyl {{ salutationName }}
+
+{% include "notify/cy/includes/case-number-and-name" %}
+
+Mae'r beili wedi gwneud 'dychwelyd y warant'. Mae hyn yn golygu eu bod wedi diweddaru'r warant gyda gwybodaeth.
+
+Dylech adolygu sylwadau'r beili ar y warant. Gallwch weld y warant drwy fewngofnodi i'ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
+
+Os oes arnoch angen gwybodaeth bellach, gallwch gysylltu ‚ír llys gan ddefnyddioír manylion isod.
+
+Gwasanaeth Llysoedd a Thribiwnlysoedd EF
+
+{% include "notify/cy/includes/footer" %}

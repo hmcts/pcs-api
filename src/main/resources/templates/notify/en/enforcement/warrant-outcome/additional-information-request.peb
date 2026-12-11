@@ -1,0 +1,15 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+The bailiff has not been able to identify or locate the address you provided. They cannot take any further action unless you provide a precise location or an updated address.
+
+## What you can do next
+
+Contact the court within 14 days using the contact details below.
+
+If you do not contact the court within 14 days, the warrant will be closed and you will have to pay a fee to reissue it.
+
+HM Courts and Tribunals Service
+
+{% include "notify/en/includes/footer" %}

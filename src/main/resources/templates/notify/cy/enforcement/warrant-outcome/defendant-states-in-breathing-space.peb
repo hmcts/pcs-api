@@ -1,0 +1,41 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+The bailiff will not carry out the eviction because the defendants have informed the court that they are in a Breathing Space Moratorium or Mental Health Crisis Moratorium.
+
+If you do not believe this is correct, contact the court within 7 days. You can either:
+
+* send an email or letter using the contact details below
+* upload additional information in your online account and categorise it as ‘enforcement correspondence’
+
+Sign in to your online account at: {{ caseOverviewUrl}}
+
+An eviction will not be scheduled while the moratorium is ongoing and any action will be paused.
+
+Find out more about the Breathing Space scheme at: [Debt Respite Scheme (Breathing Space) guidance for creditors](https://www.gov.uk/government/publications/debt-respite-scheme-breathing-space-guidance/debt-respite-scheme-breathing-space-guidance-for-creditors).
+
+HM Courts and Tribunals Service
+
+---
+
+Annwyl {{ salutationName }}
+
+{% include "notify/cy/includes/case-number-and-name" %}
+
+Ni fydd y beili yn troi allan oherwydd bod y diffynyddion wedi hysbysu'r llys eu bod mewn Moratoriwm Lle i Anadlu neu Foratoriwm Argyfwng Iechyd Meddwl.
+
+Os nad ydych yn credu bod hyn yn gywir, cysylltwch ‚'r llys o fewn 7 diwrnod. Gallwch naill ai:
+
+* anfon e-bost neu lythyr gan ddefnyddio'r manylion cyswllt isod
+* uwchlwytho gwybodaeth ychwanegol yn eich cyfrif ar-lein a'i chategoreiddio fel 'gohebiaeth orfodi'
+
+Mewngofnodwch iích cyfrif ar-lein yn: {{ caseOverviewUrl}}
+
+Ni fydd troi allan yn cael ei drefnu tra bo'r moratoriwm yn mynd rhagddo a bydd unrhyw gamau yn cael eu hatal.
+
+Darganfyddwch fwy am y cynllun Lle i Anadlu yn: [Debt Respite Scheme (Breathing Space) guidance for creditors](https://www.gov.uk/government/publications/debt-respite-scheme-breathing-space-guidance/debt-respite-scheme-breathing-space-guidance-for-creditors).
+
+Gwasanaeth Llysoedd a Thribiwnlysoedd EF
+
+{% include "notify/cy/includes/footer" %}

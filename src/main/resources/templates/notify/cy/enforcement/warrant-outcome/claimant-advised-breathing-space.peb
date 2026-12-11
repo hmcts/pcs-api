@@ -1,0 +1,23 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+The bailiff will not carry out the eviction because the defendants are in a Breathing Space Moratorium or Mental Health Crisis Moratorium.
+
+Contact the court using the contact details below once the moratorium has ended or been cancelled and ask for the eviction to be rescheduled.
+
+HM Courts and Tribunals Service
+
+---
+
+Annwyl {{ salutationName }}
+
+{% include "notify/cy/includes/case-number-and-name" %}
+
+Ni fydd y beili yn troi allan oherwydd bod y diffynyddion mewn Moratoriwm Lle i Anadlu neu Foratoriwm Argyfwng Iechyd Meddwl.
+
+Cysylltwch gyda'r llys yn defnyddio'r manylion cyswllt isod unwaith y daw'r moratoriwm i ben neu os caiff ei ganslo a gofynnwch i'r troi allan gael ei aildrefnu.
+
+Gwasanaeth Llysoedd a Thribiwnlysoedd EF
+
+{% include "notify/cy/includes/footer" %}

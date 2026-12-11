@@ -402,6 +402,35 @@ class NotificationServiceTest {
     }
 
     @Test
+    @DisplayName("Should build claimantRecipient")
+    void shouldBuildClaimantRecipientFromParty() {
+        // Given
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().build();
+
+        ClaimEntity claimEntity = ClaimEntity.builder()
+            .pcsCase(pcsCaseEntity)
+            .build();
+
+        String claimantEmailAddress = "claimant@test.com";
+        PartyEntity claimantPartyEntity = PartyEntity.builder()
+            .emailAddress(claimantEmailAddress)
+            .build();
+
+        // When
+        NotificationRecipient recipient = notificationService.claimantRecipient(claimEntity, claimantPartyEntity);
+
+        // Then
+        assertThat(recipient.email()).isEqualTo(claimantEmailAddress);
+        assertThat(recipient.pcsCase()).isEqualTo(pcsCaseEntity);
+        assertThat(recipient.claim()).isEqualTo(claimEntity);
+        assertThat(recipient.party()).isEqualTo(claimantPartyEntity);
+        assertThat(recipient.recipientRole()).isEqualTo(PartyRole.CLAIMANT);
+
+    }
+
+
+
+    @Test
     @DisplayName("Should set submittedAt when status is SUBMITTED")
     void shouldSetSubmittedAtWhenStatusIsSubmitted() {
         CaseNotification notification = createCaseNotification();

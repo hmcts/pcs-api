@@ -1,0 +1,25 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+Your warrant of possession has been withdrawn as you requested for no further action to be taken to enforce it.
+
+To get a new warrant, you must apply again. To apply, sign in to your account at: {{ caseOverviewUrl}}
+
+HM Courts and Tribunals Service
+
+---
+
+Annwyl {{ salutationName }}
+
+{% include "notify/cy/includes/case-number-and-name" %}
+
+Mae eich warant meddiannu wedi'i dynnu'n Ùl gan eich bod wedi gofyn am ddim camau pellach i'w orfodi.
+
+I gael warant newydd, mae'n rhaid i chi wneud cais eto.  I wneud cais eto, mewngofnodwch i'ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
+
+Gwasanaeth Llysoedd a Thribiwnlysoedd EF
+
+{% include "notify/cy/includes/footer" %}
+
+

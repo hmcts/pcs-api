@@ -1,0 +1,27 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+Your warrant of possession has been reopened.
+
+## What happens next
+
+The bailiff will propose a date for the eviction and we’ll contact you to confirm if you’re available.
+
+HM Courts and Tribunals Service
+
+---
+
+Annwyl {{ salutationName }}
+
+{% include "notify/cy/includes/case-number-and-name" %}
+
+Mae eich warant meddiannu wedi'i hailagor.
+
+## What happens next
+
+Bydd y beili yn cynnig dyddiad ar gyfer y troi allan a byddwn yn cysylltu ‚ chi i gadarnhau os ydych ar gael.
+
+Gwasanaeth Llysoedd a Thribiwnlysoedd EF
+
+{% include "notify/cy/includes/footer" %}

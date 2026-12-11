@@ -1,0 +1,37 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+The warrant has expired as it was issued over 12 months ago and the bailiff has not been able to execute it in this time.
+
+The bailiff will not be able to schedule an eviction on this warrant.
+
+## What you can do next
+
+Apply for a new warrant.
+
+To make a new application, sign in to your online account at: {{ caseOverviewUrl}}
+
+HM Courts and Tribunals Service
+
+---
+
+Annwyl {{ salutationName }}
+
+{% include "notify/cy/includes/case-number-and-name" %}
+
+Mae'r warant wedi dod i ben gan y cafodd ei chyflywno dros 12 mis yn Ùl ac nid yw'r beili wedi gallu ei weithredu yn yr amser hwn.
+
+Ni fydd y beili yn gallu trefnu troi allan ar y warant hon.
+
+## Beth allwch chi ei wneud nesaf
+
+Gwneud cais am warant newydd.
+
+I wneud cais newydd, mewngofnodwch i'ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
+
+Gwasanaeth Llysoedd a Thribiwnlysoedd EF
+
+{% include "notify/cy/includes/footer" %}
+
+

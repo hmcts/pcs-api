@@ -1,0 +1,37 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+You did not reply to our request for additional information about the location of the property.
+
+An eviction will not be scheduled and the warrant has been closed.
+
+## What you can do next
+
+Apply for a new warrant.
+
+To make a new application, sign in to your online account at: {{ caseOverviewUrl}}
+
+HM Courts and Tribunals Service
+
+---
+
+Annwyl {{ salutationName }}
+
+{% include "notify/cy/includes/case-number-and-name" %}
+
+Ni wnaethoch ymateb i'n cais am wybodaeth ychwanegol am leoliad yr eiddo.
+
+Ni fydd dyddiad yn cael ei bennu ar gyfer troi allan ac mae'r warant wedi'i chau.
+
+## Beth allwch chi ei wneud nesaf
+
+Gwneud cais am warant newydd.
+
+I wneud cais newydd, mewngofnodwch i'ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
+
+Gwasanaeth Llysoedd a Thribiwnlysoedd EF
+
+{% include "notify/cy/includes/footer" %}
+
+
