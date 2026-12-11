@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimUploadedDocumentChecklistEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.refdata.ClaimTypeKeyMapper;
 import uk.gov.hmcts.reform.pcs.exception.ClaimNotFoundException;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
@@ -111,9 +112,14 @@ public class ClaimService {
         ClaimantCircumstances claimantCircumstances = pcsCase.getClaimantCircumstances();
         DefendantCircumstances defendantCircumstances = pcsCase.getDefendantCircumstances();
 
+        ClaimantType claimantType = pcsCase.getClaimantType() != null
+            ? ClaimantType.fromName(pcsCase.getClaimantType().getValueCode()) : null;
+
         return ClaimEntity.builder()
-            .claimantType(pcsCase.getClaimantType() != null
-                              ? ClaimantType.fromName(pcsCase.getClaimantType().getValueCode()) : null)
+            .claimantType(claimantType)
+            // Derived MRD claim type key (no PCS claim type field exists). Null where not yet mappable.
+            .claimTypeKey(ClaimTypeKeyMapper.keyFor(claimantType, pcsCase.getLegislativeCountry(),
+                pcsCase.getClaimAgainstTrespassers()).orElse(null))
             .againstTrespassers(pcsCase.getClaimAgainstTrespassers())
             .dueToRentArrears(pcsCase.getClaimDueToRentArrears())
             .preActionProtocolFollowed(pcsCase.getPreActionProtocolCompleted())

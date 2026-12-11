@@ -286,11 +286,17 @@ public class ClaimEntity {
 
     public void addParty(PartyEntity party, PartyRole partyRole, PartyEntity actingForParty) {
         int rank = countNumberOfExistingPartiesWithRole(partyRole) + 1;
+        // Dual-write the MRD entity_role_code key alongside the legacy role enum (transition fallback).
+        // Per migration V066 the key now lives on party, not claim_party.
+        party.setEntityRoleCodeKey(partyRole != null ? partyRole.getMrdKey() : null);
+
         ClaimPartyEntity claimPartyEntity = ClaimPartyEntity.builder()
             .rank(rank)
             .claim(this)
             .party(party)
             .role(partyRole)
+            // The claimant type belongs to the claimant party; mirror the claim's claimant type as its MRD key.
+            .claimantTypeKey(partyRole == PartyRole.CLAIMANT && claimantType != null ? claimantType.getMrdKey() : null)
             .actingForParty(actingForParty)
             .build();
         claimParties.add(claimPartyEntity);

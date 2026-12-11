@@ -280,15 +280,16 @@ class ServiceHearingControllerIT extends AbstractPostgresContainerIT {
         }
 
         @Test
-        @DisplayName("leaves out party contact details and role when they are not held")
+        @DisplayName("leaves out party contact details when they are not held")
         void shouldOmitPartyDetailsThatAreNotHeld() throws Exception {
             persist(newCase(CASE_REFERENCE, null));
 
             String individual = "$.parties[?(@.partyType == 'IND')]";
 
+            // partyRole is now always set from the party's entity role code (see
+            // shouldSetPartyRoleFromEntityRoleCode); this test covers the fields that can genuinely be absent.
             postFor(HEARING_VALUES_PATH, CASE_REFERENCE)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.parties[*].partyRole", empty()))
                 .andExpect(jsonPath(individual + ".individualDetails.hearingChannelEmail", empty()))
                 .andExpect(jsonPath(individual + ".individualDetails.hearingChannelPhone", empty()))
                 .andExpect(jsonPath(individual + ".individualDetails.custodyStatus", empty()));

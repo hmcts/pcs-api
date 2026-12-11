@@ -63,7 +63,7 @@ public class TenancyLicenceService {
         OccupationLicenceTypeWales occupationLicenceType = occupationLicenceDetails.getOccupationLicenceTypeWales();
 
         CombinedLicenceType combinedLicenceType = getCombinedLicenceType(occupationLicenceType);
-        tenancyLicenceEntity.setType(combinedLicenceType);
+        setTenancyType(tenancyLicenceEntity, combinedLicenceType);
         if (combinedLicenceType == CombinedLicenceType.OTHER) {
             tenancyLicenceEntity.setOtherTypeDetails(occupationLicenceDetails.getOtherLicenceTypeDetails());
         }
@@ -77,7 +77,7 @@ public class TenancyLicenceService {
         TenancyLicenceType tenancyLicenceType = tenancyLicenceDetails.getTypeOfTenancyLicence();
 
         CombinedLicenceType combinedLicenceType = getCombinedLicenceType(tenancyLicenceType);
-        tenancyLicenceEntity.setType(combinedLicenceType);
+        setTenancyType(tenancyLicenceEntity, combinedLicenceType);
         if (combinedLicenceType == CombinedLicenceType.OTHER) {
             tenancyLicenceEntity.setOtherTypeDetails(tenancyLicenceDetails.getDetailsOfOtherTypeOfTenancyLicence());
         }
@@ -108,6 +108,15 @@ public class TenancyLicenceService {
             }
 
         }
+    }
+
+    /**
+     * Dual-writes the tenancy type: the legacy {@code type} enum column (kept as the transition
+     * fallback) and the new {@code tenancy_type_key} MRD key column. Removed in a later cleanup ticket.
+     */
+    private void setTenancyType(TenancyLicenceEntity tenancyLicenceEntity, CombinedLicenceType combinedLicenceType) {
+        tenancyLicenceEntity.setType(combinedLicenceType);
+        tenancyLicenceEntity.setTenancyTypeKey(combinedLicenceType != null ? combinedLicenceType.getMrdKey() : null);
     }
 
     private CombinedLicenceType getCombinedLicenceType(TenancyLicenceType tenancyLicenceType) {

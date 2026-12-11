@@ -7,6 +7,7 @@ import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantCircumstances;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -15,12 +16,15 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimUploadedDocumentChecklistEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -106,14 +110,31 @@ public class ClaimView {
                 .build()
         );
 
-        if (claim.getClaimantType() != null) {
+        ClaimantType claimantType = resolveClaimantType(claim);
+        if (claimantType != null) {
             pcsCase.setClaimantType(DynamicStringList.builder()
-                                        .value(DynamicStringListElement.builder().code(claim.getClaimantType().name())
-                                                   .label(claim.getClaimantType().getLabel())
+                                        .value(DynamicStringListElement.builder().code(claimantType.name())
+                                                   .label(claimantType.getLabel())
                                                    .build())
                                         .build());
         }
 
+    }
+
+    /**
+     * Resolves the claimant type from the MRD key stored on the claimant party
+     * ({@code claim_party.claimant_type_key}), falling back to the legacy {@code claim.claimant_type}
+     * column when the key is null/unresolved (e.g. old un-backfilled cases).
+     */
+    private ClaimantType resolveClaimantType(ClaimEntity claim) {
+        String claimantTypeKey = claim.getClaimParties().stream()
+            .filter(claimParty -> claimParty.getRole() == PartyRole.CLAIMANT)
+            .map(ClaimPartyEntity::getClaimantTypeKey)
+            .filter(Objects::nonNull)
+            .findFirst()
+            .orElse(null);
+
+        return ClaimantType.fromMrdKey(claimantTypeKey).orElseGet(claim::getClaimantType);
     }
 
     private List<ListValue<Document>> getEnergyPerformanceCertificate(PcsCaseEntity pcsCaseEntity) {
