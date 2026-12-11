@@ -168,8 +168,11 @@ class DecideApplicationIT extends OrderEventIT {
             .extracting(Application::id).containsExactly(genAppId);
 
         issue(listed);
+        // Listing it for a hearing leaves it open; disposing of it closes it.
+        assertThat(genAppState()).isEqualTo("GEN_APP_ISSUED");
         Order freeform = judgeDecides(genAppId, "freeform");
         issue(freeform);
+        assertThat(genAppState()).isEqualTo("GEN_APP_CLOSED");
 
         Order dismissed = asCaseworkerReviewing(dismissedId).start().order();
         assertThat(asCaseworkerReviewing(dismissedId).submitExpectingRejection(issueRequest(dismissed)).errors())
@@ -199,6 +202,50 @@ class DecideApplicationIT extends OrderEventIT {
                 List.of(), HIGH_COURT, true, List.of(), true, NO_ORDER));
         assertThat(asCaseworkerReviewing(undecided.id()).submitExpectingRejection(changed).errors())
             .containsExactly(DECIDED_ELSEWHERE + ConfirmOrderReview.RETURN_TO_JUDGE_TO_DECIDE);
+    }
+
+    @Test
+    @DisplayName("refuses an order that decides one application twice, leaving it open")
+    void refusesDecidingAnApplicationTwice() {
+        Order order = judgeDecides(genAppId, "dismiss");
+
+        ConfirmOrderReviewRequest twice = new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(),
+            null, null, new Issue(new IssuedOrder(order.orderType(), order.formData(), WORDING, "the order",
+                List.of(new ApplicationDecision(genAppId, GenAppDecision.DISPOSED),
+                    new ApplicationDecision(genAppId, GenAppDecision.LISTED))),
+                List.of(), HIGH_COURT, true, List.of(), true, NO_ORDER));
+        assertThat(asCaseworkerReviewing(order.id()).submitExpectingRejection(twice).errors())
+            .containsExactly(OrderTasks.DECIDED_TWICE);
+        assertThat(genAppState()).isEqualTo("GEN_APP_ISSUED");
+    }
+
+    @Test
+    @DisplayName("records what the judge decided about the application, which closes it for any other order")
+    void recordsWhatTheJudgeDecided() {
+        issue(judgeDecides(genAppId, "dismiss"));
+
+        assertThat(jdbcTemplate.queryForList("SELECT decision FROM order_gen_app WHERE gen_app_id = ?",
+            String.class, genAppId)).containsExactly("DISMISSED");
+        assertThat(genAppState()).isEqualTo("GEN_APP_CLOSED");
+        assertThat(events.external(caseReference, MAKE_ORDER).as(judge)
+            .withClientContext(Map.of("genAppId", genAppId.toString())).startExpectingRejection())
+            .containsExactly(MakeOrder.ALREADY_DECIDED);
+    }
+
+    @Test
+    @DisplayName("closes an application court staff say the order's wording disposes of, though the judge's answers "
+        + "did not decide it")
+    void closesAnApplicationCourtStaffRecordAsDisposedOf() {
+        Order order = judgeDecides(genAppId, "none");
+
+        asCaseworkerReviewing(order.id()).submitExpectingSuccess(new ConfirmOrderReviewRequest(ISSUE, order.id(),
+            order.version(), null, null, new Issue(new IssuedOrder(order.orderType(), order.formData(), WORDING,
+                "the order", List.of(new ApplicationDecision(genAppId, GenAppDecision.DISPOSED))),
+                List.of(), HIGH_COURT, true, List.of(), true, NO_ORDER)));
+
+        assertThat(genAppState()).isEqualTo("GEN_APP_CLOSED");
+        assertThat(events.external(caseReference, MAKE_ORDER).as(judge).start().caseContext().applications())
+            .isEmpty();
     }
 
     @Test
@@ -326,6 +373,11 @@ class DecideApplicationIT extends OrderEventIT {
             .containsExactly(MakeOrder.NOT_OPEN);
     }
 
+    private String genAppState() {
+        return jdbcTemplate.queryForObject("SELECT state FROM general_application WHERE id = ?", String.class,
+            genAppId);
+    }
+
     private void issue(Order order) {
         asCaseworkerReviewing(order.id()).submitExpectingSuccess(issueRequest(order));
     }
@@ -342,6 +394,10 @@ class DecideApplicationIT extends OrderEventIT {
         GenAppDecision decision = switch (answer) {
             case "none" -> null;
             case "list" -> GenAppDecision.LISTED;
+            case "dismiss" -> GenAppDecision.DISMISSED;
+            case "strike-out" -> GenAppDecision.STRUCK_OUT;
+            case "adjourn" -> GenAppDecision.HEARING_ADJOURNED;
+            case "suspend" -> GenAppDecision.ENFORCEMENT_SUSPENDED;
             default -> GenAppDecision.DISPOSED;
         };
         return decision == null ? List.of() : List.of(new ApplicationDecision(genAppId, decision));

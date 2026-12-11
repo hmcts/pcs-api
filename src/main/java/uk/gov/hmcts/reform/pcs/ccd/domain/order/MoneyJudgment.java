@@ -12,12 +12,12 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 /**
- * A sum an order says the debtors pay the creditors, each one of the case's parties, and how: a one-off payment, the
- * whole or the balance by a date, instalments, or any of these. More than one debtor are jointly and severally liable.
+ * A money judgment an order makes, not its costs: a sum the debtors pay the creditors, each one of the case's parties,
+ * and how: a one-off payment, the whole or the balance by a date, instalments, or any of these. More than one debtor
+ * are jointly and severally liable.
  */
 public record MoneyJudgment(BigDecimal arrears,
                             BigDecimal otherAmount,
-                            BigDecimal costs,
                             BigDecimal oneOffAmount,
                             @JsonFormat(shape = JsonFormat.Shape.STRING) LocalDate oneOffDate,
                             @JsonFormat(shape = JsonFormat.Shape.STRING) LocalDate payBy,
@@ -39,10 +39,10 @@ public record MoneyJudgment(BigDecimal arrears,
      */
     public boolean complete() {
         Set<UUID> parties = new HashSet<>(debtors);
-        return Stream.of(arrears, otherAmount, costs, oneOffAmount, instalmentAmount)
+        return Stream.of(arrears, otherAmount, oneOffAmount, instalmentAmount)
                 .filter(Objects::nonNull).allMatch(MoneyJudgment::inPence)
-            && Stream.of(arrears, otherAmount, costs).anyMatch(Objects::nonNull)
-            && Stream.of(arrears, otherAmount, costs).filter(Objects::nonNull).allMatch(sum -> sum.signum() >= 0)
+            && Stream.of(arrears, otherAmount).anyMatch(Objects::nonNull)
+            && Stream.of(arrears, otherAmount).filter(Objects::nonNull).allMatch(sum -> sum.signum() >= 0)
             && !debtors.isEmpty() && !creditors.isEmpty()
             && creditors.stream().noneMatch(parties::contains)
             && (oneOffAmount == null) == (oneOffDate == null)

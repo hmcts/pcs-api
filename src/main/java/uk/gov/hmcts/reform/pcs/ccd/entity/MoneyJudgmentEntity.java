@@ -49,7 +49,6 @@ public class MoneyJudgmentEntity {
 
     private BigDecimal arrears;
     private BigDecimal otherAmount;
-    private BigDecimal costs;
     private BigDecimal oneOffAmount;
     private LocalDate oneOffDate;
     private LocalDate payBy;
@@ -82,7 +81,6 @@ public class MoneyJudgmentEntity {
             .order(order)
             .arrears(judgment.arrears())
             .otherAmount(judgment.otherAmount())
-            .costs(judgment.costs())
             .oneOffAmount(judgment.oneOffAmount())
             .oneOffDate(judgment.oneOffDate())
             .payBy(judgment.payBy())
