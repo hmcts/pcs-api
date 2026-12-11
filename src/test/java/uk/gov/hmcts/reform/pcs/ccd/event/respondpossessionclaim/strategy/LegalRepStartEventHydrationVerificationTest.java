@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.LegalRepPartySelectionService;
+import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.ClaimantProvidedCaseFieldsHydrator;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.LegalRepForDefendantAccessValidator;
 import uk.gov.hmcts.reform.pcs.ccd.view.NoticeOfPossessionView;
@@ -69,9 +70,10 @@ class LegalRepStartEventHydrationVerificationTest {
             legalRepForDefendantAccessValidator,
             legalRepPartySelectionService,
             organisationService,
-            new TenancyLicenceView(uploadTimestampProvider),
-            new NoticeOfPossessionView(),
-            new RentArrearsView(uploadTimestampProvider),
+            new ClaimantProvidedCaseFieldsHydrator(
+                new TenancyLicenceView(uploadTimestampProvider),
+                new NoticeOfPossessionView(),
+                new RentArrearsView(uploadTimestampProvider)),
             noticeDetailsBuilder
         );
         lenient().when(noticeDetailsBuilder.buildNoticeTabDetails(

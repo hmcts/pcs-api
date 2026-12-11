@@ -46,6 +46,7 @@ import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.strategy.Citizen
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.strategy.LegalRepStartEventStrategy;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.strategy.LegalRepSubmissionEventStrategy;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.strategy.SubmitResponseFactory;
+import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.ClaimantProvidedCaseFieldsHydrator;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.DefendantOnlyDraftBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.PossessionClaimDraftBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.PossessionClaimMerger;
@@ -196,6 +197,8 @@ class RespondPossessionClaimTest extends BaseEventTest {
         )).thenReturn(new CaseDetailsTab());
 
         // Create handlers with real dependencies
+        ClaimantProvidedCaseFieldsHydrator hydrator =
+            new ClaimantProvidedCaseFieldsHydrator(tenancyLicenceView, noticeOfPossessionView, rentArrearsView);
 
         startEventHandler = new StartEventHandler(
             securityContextService,
@@ -209,8 +212,7 @@ class RespondPossessionClaimTest extends BaseEventTest {
                                                   defendantOnlyDraftBuilder,
                                                   defendantResponseRepository,
                                                   caseDetailsTabView,
-                                                  tenancyLicenceView,
-                                                  rentArrearsView),
+                                                  hydrator),
                     new LegalRepStartEventStrategy(pcsCaseService,
                                                             legalRepForDefendantAccessValidator,
                                                    new LegalRepPartySelectionService(
@@ -222,9 +224,7 @@ class RespondPossessionClaimTest extends BaseEventTest {
                                                        legalRepForDefendantAccessValidator,
                                                        pcsCaseService),
                                                    organisationService,
-                                                   tenancyLicenceView,
-                                                   noticeOfPossessionView,
-                                                   rentArrearsView,
+                                                   hydrator,
                                                    noticeDetailsBuilder)
             )
         );

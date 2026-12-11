@@ -324,6 +324,31 @@ class NoticeDetailsBuilderCitizenClaimTest {
     }
 
     @Test
+    void shouldShowTheWalesNoticeTypeAndUploadAnswerFromTheClaimOnAFilteredPayload() {
+        NoticeOfPossessionEntity notice = served(NoticeServiceMethod.FIRST_CLASS_POST, FIRST_AUGUST, null);
+        notice.setNoticeType("RHW20");
+        addRow(notice, NoticeServiceMethod.FIRST_CLASS_POST, FIRST_AUGUST, null, 1);
+        claim.setNoticeOfPossession(notice);
+
+        NoticeTabDetails tab = underTest.buildNoticeTabDetails(loaded(LegislativeCountry.WALES), pcsCaseEntity);
+
+        assertThat(tab.getTypeOfNoticeServed()).isEqualTo("RHW20");
+        assertThat(tab.getNoticeUploaded()).isEqualTo("No");
+        assertThat(tab.getReasonsForNoNoticeDocument()).isEqualTo("Lost it");
+    }
+
+    @Test
+    void shouldShowTheWalesNotServedStatementFromTheClaimOnAFilteredPayload() {
+        claim.setNoticeOfPossession(NoticeOfPossessionEntity.builder()
+                                        .noticeServed(YesOrNo.NO).noticeStatement("No notice is needed").build());
+
+        NoticeTabDetails tab = underTest.buildNoticeTabDetails(loaded(LegislativeCountry.WALES), pcsCaseEntity);
+
+        assertThat(tab.getNoticeServed()).isEqualTo("No");
+        assertThat(tab.getStatement()).isEqualTo("No notice is needed");
+    }
+
+    @Test
     void shouldCopeWithNoNoticeAtAll() {
         assertThatCode(() -> {
             underTest.buildNoticeTabDetails(loaded(LegislativeCountry.ENGLAND), pcsCaseEntity);

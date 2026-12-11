@@ -7,6 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.Document;
@@ -27,6 +28,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.RentArrearsTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.ClaimantProvidedCaseFieldsHydrator;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.DefendantOnlyDraftBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.PossessionClaimDraftBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.PossessionClaimMerger;
@@ -36,6 +38,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.DefendantAccessValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.PossessionClaimResponseMapper;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabView;
+import uk.gov.hmcts.reform.pcs.ccd.view.NoticeOfPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.RentArrearsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
 import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
@@ -52,6 +55,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -86,6 +90,8 @@ class CitizenStartEventStrategyTest {
     @Mock
     private TenancyLicenceView tenancyLicenceView;
     @Mock
+    private NoticeOfPossessionView noticeOfPossessionView;
+    @Mock
     private RentArrearsView rentArrearsView;
 
     private CitizenStartEventStrategy underTest;
@@ -103,8 +109,7 @@ class CitizenStartEventStrategyTest {
             defendantOnlyDraftBuilder,
             defendantResponseRepository,
             caseDetailsTabView,
-            tenancyLicenceView,
-            rentArrearsView
+            new ClaimantProvidedCaseFieldsHydrator(tenancyLicenceView, noticeOfPossessionView, rentArrearsView)
         );
 
         lenient().when(caseDetailsTabView.buildCaseDetailsTab(any(PCSCase.class), any(PcsCaseEntity.class), 
@@ -569,6 +574,17 @@ class CitizenStartEventStrategyTest {
     @Test
     void shouldMarkTheResponseCaseAsPrivateLandlordFromTheClaimBeforeBuildingTheTabs() {
         assertThat(caseBuiltForTabs(ClaimantType.PRIVATE_LANDLORD).isPrivateLandlordCase()).isTrue();
+    }
+
+    @Test
+    void shouldLoadTheClaimantsAnswersFromTheClaimBeforeBuildingTheTabs() {
+        PCSCase built = caseBuiltForTabs(ClaimantType.PRIVATE_LANDLORD);
+
+        InOrder inOrder = inOrder(noticeOfPossessionView, tenancyLicenceView, rentArrearsView, caseDetailsTabView);
+        inOrder.verify(tenancyLicenceView).setCaseFields(eq(built), any(PcsCaseEntity.class));
+        inOrder.verify(noticeOfPossessionView).setCaseFields(eq(built), any(PcsCaseEntity.class));
+        inOrder.verify(rentArrearsView).setCaseFields(eq(built), any(PcsCaseEntity.class));
+        inOrder.verify(caseDetailsTabView).buildCaseDetailsTab(eq(built), any(PcsCaseEntity.class), eq(false));
     }
 
     @Test
