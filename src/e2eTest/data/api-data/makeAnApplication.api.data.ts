@@ -28,7 +28,7 @@ export const makeAnApplicationApiData = {
       xui_genapp_HwfReference: 'EmHCkHbPkf',
       xui_genapp_OtherPartiesAgreed: 'YES',
       xui_genapp_WhatOrderWanted: 'test user input',
-      xui_genapp_DraftOrderWording: `<p>${GEN_APP_DRAFT_ORDER_WORDING}</p>`,
+      //xui_genapp_DraftOrderWording: `<p>${GEN_APP_DRAFT_ORDER_WORDING}</p>`,
       xui_genapp_HasSupportingDocuments: 'YES',
       xui_genapp_UploadedDocuments: [
         {

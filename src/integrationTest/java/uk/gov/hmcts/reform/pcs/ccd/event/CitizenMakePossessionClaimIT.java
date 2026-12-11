@@ -1,5 +1,9 @@
 package uk.gov.hmcts.reform.pcs.ccd.event;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.kagkarlsson.scheduler.ScheduledExecution;
+import com.github.kagkarlsson.scheduler.SchedulerClient;
+import com.github.kagkarlsson.scheduler.serializer.JacksonSerializer;
 import com.google.common.collect.ImmutableSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -18,8 +22,10 @@ import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
@@ -28,26 +34,42 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherTenancyGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRegulatedGroundReason;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWalesGroundReason;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWeekday;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.UploadedDocumentChecklistType;
 import uk.gov.hmcts.reform.pcs.ccd.page.citizenmakepossessionclaim.CitizenMakePossessionClaimDraftSavePage;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
+import uk.gov.hmcts.reform.pcs.notify.model.SendEmailTaskData;
+import uk.gov.hmcts.reform.pcs.notify.service.NotificationPersonalisationFactory;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -72,6 +94,8 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
 
     private static final AddressUK ENGLISH_PROPERTY = AddressUK.builder()
         .addressLine1("1 Test Street").postTown("Bradford").postCode("BD10 0JB").build();
+    private static final AddressUK WELSH_PROPERTY = AddressUK.builder()
+        .addressLine1("1 Test Street").postTown("Llanfairfechan").postCode("LL33 0HA").build();
 
     @Autowired
     private CcdEventTestSupport<PCSCase, State> events;
@@ -83,6 +107,10 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
     private CitizenMakePossessionClaim citizenMakePossessionClaimEvent;
     @Autowired
     private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private SchedulerClient schedulerClient;
+    @Autowired
+    private ObjectMapper objectMapper;
 
     private Actor landlord;
     private long caseReference;
@@ -424,6 +452,133 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("saves the rent arrears, the rent statement and its uploaded documents, and reads them back")
+    void savesTheRentArrears() {
+        CitizenPossessionClaim withRentArrears = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        withRentArrears.setRentArrears(CitizenClaimRentArrears.builder()
+            .rentAmount(new BigDecimal("1000.00"))
+            .rentFrequency(RentPaymentFrequency.WEEKLY)
+            .rentDueWeekday(CitizenClaimWeekday.MONDAY)
+            .currentArrears(new BigDecimal("2500.50"))
+            .currentArrearsDate(LocalDate.of(2026, 12, 9))
+            .proofType(CitizenClaimRentProofType.TABLE)
+            .rentHistoryTable(List.of(ListValue.<CitizenClaimRentPeriodEntry>builder().id("row-1").value(
+                CitizenClaimRentPeriodEntry.builder()
+                    .periodStart(LocalDate.of(2026, 11, 2)).dateDue(LocalDate.of(2026, 11, 2))
+                    .amountDue(new BigDecimal("1000.00"))
+                    .datePaid(LocalDate.of(2026, 11, 4)).amountPaid(new BigDecimal("400.00"))
+                    .build()).build()))
+            .rentStatementDocuments(List.of(ListValue.<Document>builder().id("doc-1").value(
+                Document.builder().url("http://dm-store/documents/1")
+                    .binaryUrl("http://dm-store/documents/1/binary").filename("statement.pdf").build()).build()))
+            .moneyJudgmentWanted(VerticalYesNo.NO)
+            .recoverySteps("Sent two letters")
+            .build());
+        withRentArrears.setConfirmedSections(Set.of(CitizenClaimSection.ARREARS));
+
+        assertThat(saveDraft(withRentArrears).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim reread = startedClaim();
+        CitizenClaimRentArrears rentArrears = reread.getRentArrears();
+        assertThat(rentArrears.getRentAmount()).isEqualByComparingTo("1000.00");
+        assertThat(rentArrears.getRentFrequency()).isEqualTo(RentPaymentFrequency.WEEKLY);
+        assertThat(rentArrears.getRentDueWeekday()).isEqualTo(CitizenClaimWeekday.MONDAY);
+        assertThat(rentArrears.getCurrentArrears()).isEqualByComparingTo("2500.50");
+        assertThat(rentArrears.getProofType()).isEqualTo(CitizenClaimRentProofType.TABLE);
+        assertThat(rentArrears.getRentHistoryTable()).hasSize(1);
+        assertThat(rentArrears.getRentHistoryTable().getFirst().getValue().getAmountPaid())
+            .isEqualByComparingTo("400.00");
+        assertThat(rentArrears.getRentStatementDocuments().getFirst().getValue().getFilename())
+            .isEqualTo("statement.pdf");
+        assertThat(rentArrears.getMoneyJudgmentWanted()).isEqualTo(VerticalYesNo.NO);
+        assertThat(rentArrears.getRecoverySteps()).isEqualTo("Sent two letters");
+        assertThat(reread.getConfirmedSections()).containsExactly(CitizenClaimSection.ARREARS);
+    }
+
+    @Test
+    @DisplayName("saves the notice served, how it was served and its uploaded copy, and reads them back")
+    void savesTheNotice() {
+        CitizenPossessionClaim withNotice = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        withNotice.setNotice(CitizenClaimNotice.builder()
+            .noticeServed(VerticalYesNo.YES)
+            .noticeType(CitizenClaimNoticeType.NOTICE_SEEKING_POSSESSION)
+            .noticeMethods(Set.of(CitizenClaimNoticeMethod.FIRST_CLASS_POST, CitizenClaimNoticeMethod.EMAIL))
+            .postedDate(LocalDate.of(2026, 10, 1))
+            .emailedTo("tenant@example.com")
+            .emailedDate(LocalDate.of(2026, 10, 2))
+            .noticeAvailable(VerticalYesNo.YES)
+            .noticeDocuments(List.of(ListValue.<Document>builder().id("doc-1").value(
+                Document.builder().url("http://dm-store/documents/2")
+                    .binaryUrl("http://dm-store/documents/2/binary").filename("notice.pdf").build()).build()))
+            .build());
+        withNotice.setConfirmedSections(Set.of(CitizenClaimSection.NOTICE));
+
+        assertThat(saveDraft(withNotice).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim reread = startedClaim();
+        CitizenClaimNotice notice = reread.getNotice();
+        assertThat(notice.getNoticeServed()).isEqualTo(VerticalYesNo.YES);
+        assertThat(notice.getNoticeType()).isEqualTo(CitizenClaimNoticeType.NOTICE_SEEKING_POSSESSION);
+        assertThat(notice.getNoticeMethods())
+            .containsExactlyInAnyOrder(CitizenClaimNoticeMethod.FIRST_CLASS_POST, CitizenClaimNoticeMethod.EMAIL);
+        assertThat(notice.getPostedDate()).isEqualTo(LocalDate.of(2026, 10, 1));
+        assertThat(notice.getEmailedTo()).isEqualTo("tenant@example.com");
+        assertThat(notice.getNoticeDocuments().getFirst().getValue().getFilename()).isEqualTo("notice.pdf");
+        assertThat(reread.getConfirmedSections()).containsExactly(CitizenClaimSection.NOTICE);
+    }
+
+    @Test
+    @DisplayName("saves the Wales occupation contract, mandatory documents and grounds on a Wales claim, without the "
+        + "details of a way of serving that is not ticked")
+    void savesTheWalesAnswers() {
+        caseReference = createdClaim(WELSH_PROPERTY);
+        CitizenPossessionClaim withWales = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        withWales.setTenancy(CitizenClaimTenancy.builder()
+            .occupationContractType(OccupationLicenceTypeWales.STANDARD_CONTRACT)
+            .writtenTermsServed(VerticalYesNo.YES)
+            .writtenTermsService(CitizenClaimServiceDetails.builder()
+                .methods(Set.of(CitizenClaimNoticeMethod.EMAIL))
+                .emailedTo("holder@example.com")
+                .emailedDate(LocalDate.of(2024, 3, 2))
+                .postedDate(LocalDate.of(2024, 3, 1))
+                .build())
+            .rentSmartWalesLicensed(VerticalYesNo.YES)
+            .landlordRegistrationNumber("LR12345")
+            .hasGasSafetyReport(VerticalYesNo.YES)
+            .gasSafetyReportDocuments(List.of(ListValue.<Document>builder().id("doc-1").value(
+                Document.builder().url("http://dm-store/documents/3")
+                    .binaryUrl("http://dm-store/documents/3/binary").filename("gas.pdf").build()).build()))
+            .build());
+        withWales.setGrounds(CitizenClaimGrounds.builder()
+            .walesMandatoryGrounds(Set.of(MandatoryGroundWales.LANDLORD_NOTICE_PERIODIC_S178))
+            .walesEstateManagementGrounds(Set.of(EstateManagementGroundsWales.BUILDING_WORKS))
+            .walesGroundReasons(List.of(ListValue.<CitizenClaimWalesGroundReason>builder().id("r1").value(
+                CitizenClaimWalesGroundReason.builder().ground("BUILDING_WORKS").reason("Roof").build()).build()))
+            .build());
+        withWales.setOtherInformation(CitizenClaimOtherInformation.builder()
+            .uploadedDocumentChecklist(Set.of(UploadedDocumentChecklistType.CURRENT_GAS_SAFETY_REPORT))
+            .build());
+        withWales.setConfirmedSections(Set.of(CitizenClaimSection.WALES_DOCUMENTS));
+
+        assertThat(saveDraft(withWales).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim reread = startedClaim();
+        CitizenClaimTenancy tenancy = reread.getTenancy();
+        assertThat(tenancy.getOccupationContractType()).isEqualTo(OccupationLicenceTypeWales.STANDARD_CONTRACT);
+        assertThat(reread.getEligibility().getLegislativeCountry()).isEqualTo(LegislativeCountry.WALES);
+        assertThat(tenancy.getWrittenTermsService().getEmailedTo()).isEqualTo("holder@example.com");
+        assertThat(tenancy.getWrittenTermsService().getPostedDate()).isNull();
+        assertThat(tenancy.getLandlordRegistrationNumber()).isEqualTo("LR12345");
+        assertThat(tenancy.getGasSafetyReportDocuments().getFirst().getValue().getFilename()).isEqualTo("gas.pdf");
+        assertThat(reread.getGrounds().getWalesMandatoryGrounds())
+            .containsExactly(MandatoryGroundWales.LANDLORD_NOTICE_PERIODIC_S178);
+        assertThat(reread.getGrounds().getWalesGroundReasons().getFirst().getValue().getReason()).isEqualTo("Roof");
+        assertThat(reread.getOtherInformation().getUploadedDocumentChecklist())
+            .containsExactly(UploadedDocumentChecklistType.CURRENT_GAS_SAFETY_REPORT);
+        assertThat(reread.getConfirmedSections()).containsExactly(CitizenClaimSection.WALES_DOCUMENTS);
+    }
+
+    @Test
     @DisplayName("refuses a save from a page shown before another save, and keeps the answers of the first")
     void refusesASaveFromAStaleVersion() {
         Long shownVersion = startedClaim().getDraftVersion();
@@ -477,6 +632,70 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
 
         assertThat(refused.getErrors()).containsExactly(CASE_ACCESS_DENIED);
         assertThat(startedClaim().getClaimant()).isNull();
+    }
+
+    @Test
+    @DisplayName("emails the claimant on Save for later, and neither stores nor returns the flag")
+    void emailsTheClaimantOnSaveForLater() {
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.RELEASE_1_DOT_4);
+        CitizenPossessionClaim savedForLater = claimWithEmail(startedClaim().getDraftVersion());
+        savedForLater.setSaveForLater(VerticalYesNo.YES);
+
+        AboutToStartOrSubmitResponse<PCSCase, State> saved = saveDraft(savedForLater);
+
+        assertThat(saved.getErrors()).isNullOrEmpty();
+        assertThat(saved.getData().getCitizenPossessionClaim().getSaveForLater()).isNull();
+        assertThat(storedDraftJson()).doesNotContain("saveForLater");
+        assertThat(emailsTo(claimantEmail())).singleElement().satisfies(sent -> {
+            assertThat(sent.getTemplateId()).isEqualTo("477919e2-30c3-41fb-9b05-e6f11a43e407");
+            assertThat(sent.getPersonalisation()).containsOnly(
+                Map.entry("toLineClaimantName", "Billy Wright"),
+                Map.entry("caseNumber", NotificationPersonalisationFactory.formatCaseReference(
+                    Long.toString(caseReference))),
+                Map.entry("caseName", "Billy Wright vs Persons unknown"));
+        });
+    }
+
+    @Test
+    @DisplayName("sends no email on Save and continue")
+    void sendsNoEmailOnSaveAndContinue() {
+        assertThat(saveDraft(claimWithEmail(startedClaim().getDraftVersion())).getErrors()).isNullOrEmpty();
+
+        assertThat(emailsTo(claimantEmail())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("sends no email when a Save for later is refused as stale")
+    void sendsNoEmailWhenASaveForLaterIsRefusedAsStale() {
+        Long shownVersion = startedClaim().getDraftVersion();
+        assertThat(saveDraft(claimWithEmail(shownVersion)).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim stale = claimWithEmail(shownVersion);
+        stale.setSaveForLater(VerticalYesNo.YES);
+        AboutToStartOrSubmitResponse<PCSCase, State> refused = saveDraft(stale);
+
+        assertThat(refused.getErrors()).containsExactly(DRAFT_CHANGED);
+        assertThat(emailsTo(claimantEmail())).isEmpty();
+    }
+
+    private String claimantEmail() {
+        return "claimant-" + caseReference + "@example.com";
+    }
+
+    private CitizenPossessionClaim claimWithEmail(Long draftVersion) {
+        CitizenPossessionClaim claim = claimFrom(draftVersion, "Billy");
+        claim.getClaimant().setLastName("Wright");
+        claim.getClaimant().setContactByEmail(VerticalYesNo.NO);
+        claim.getClaimant().setEmailAddress(claimantEmail());
+        return claim;
+    }
+
+    private List<SendEmailTaskData> emailsTo(String email) {
+        return schedulerClient.getScheduledExecutionsForTask("send-email-task").stream()
+            .map(ScheduledExecution::getRawData)
+            .map(data -> new JacksonSerializer(objectMapper).deserialize(SendEmailTaskData.class, data))
+            .filter(sent -> email.equals(sent.getEmailAddress()))
+            .toList();
     }
 
     private CitizenPossessionClaim startedClaim() {
@@ -545,9 +764,13 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     private long createdClaim() {
+        return createdClaim(ENGLISH_PROPERTY);
+    }
+
+    private long createdClaim(AddressUK property) {
         PCSCase data = PCSCase.builder()
             .citizenPossessionClaim(CitizenPossessionClaim.builder()
-                                        .propertyAddress(ENGLISH_PROPERTY)
+                                        .propertyAddress(property)
                                         .eligibility(CitizenClaimEligibility.builder()
                                                          .claimantType(ClaimantType.PRIVATE_LANDLORD)
                                                          .isTrespass(VerticalYesNo.NO)
