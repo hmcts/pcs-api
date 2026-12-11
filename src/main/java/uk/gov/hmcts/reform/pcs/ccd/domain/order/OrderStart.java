@@ -33,10 +33,11 @@ import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 public record OrderStart(Order order, CaseContext caseContext, Hearing hearing, List<Hearing> otherHearings,
                          UUID taskGenAppId, String judge, List<LocalDate> bankHolidays) {
 
-    /** The judge as an order names them: their title and name, or a placeholder for them to fill in. */
+    public static final String JUDGE_PLACEHOLDER = "[judge’s name and title]";
+
+    /** The display name used when reviewing an existing order. */
     public static String judge(String name) {
-        // TODO: the judge's title from Judicial Reference Data. Until then every judge is a District Judge.
-        return name == null || name.isBlank() ? "[judge’s name and title]" : "District Judge " + name;
+        return name == null || name.isBlank() ? JUDGE_PLACEHOLDER : "District Judge " + name;
     }
 
     /** England and Wales's bank holidays, as the frontend moves a date off them. */

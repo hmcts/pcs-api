@@ -6,6 +6,7 @@ import {SelectAction} from '@utils/actions/element-actions/select.action';
 import {LoginAction} from '@utils/actions/custom-actions/login.action';
 import {NavigateToUrlAction} from '@utils/actions/custom-actions/navigateToUrl.action';
 import {CreateCaseAction} from '@utils/actions/custom-actions/createCase.action';
+import {SelectEventAndGoAction} from '@utils/actions/custom-actions/selectEventAndGo.action';
 import {ClickButtonAction} from '@utils/actions/element-actions/clickButton.action';
 import {ClickRadioButtonAction} from '@utils/actions/element-actions/clickRadioButton.action';
 import {UploadFileAction} from '@utils/actions/element-actions/uploadFile.action';
@@ -28,6 +29,7 @@ import {RetryOnCallBackError} from '@utils/actions/element-actions/reTryOnCallBa
 import {YourSupportAction} from '@utils/actions/custom-actions/commonComponent/yourSupport.action';
 import {RemoveFileAction} from '@utils/actions/element-actions/removeFile.action';
 import {FetchPINsAndValidateAccessCodeAPIAction} from '@utils/actions/custom-actions/fetchPINsAndValidateAccessCodeAPI.action';
+import { LaunchDarklyAction } from '@utils/actions/custom-actions/launchDarkly.action';
 
 
 
@@ -42,6 +44,7 @@ export class ActionRegistry {
     ['inputDate', new InputDateAction()],
     ['check', new CheckAction()],
     ['selectAnEvent', new CreateCaseAction()],
+    ['selectEventAndGo', new SelectEventAndGoAction()],
     ['uncheck', new CheckAction()],
     ['select', new SelectAction()],
     ['expandSummary', new ExpandSummaryAction()],
@@ -77,6 +80,7 @@ export class ActionRegistry {
     ['submitPossessionClaimResponseLRAPI', new CreateCaseAPIAction()],
     ['updatePaymentAPI', new CreateCaseAPIAction()],
     ['manageHearingAPI', new CreateCaseAPIAction()],
+    ['updateCaseStateAPI', new CreateCaseAPIAction()],
     ['midEventRespondPossessionClaimCitizenAPI', new CreateCaseAPIAction()],
     ['fetchPINsAPI', new FetchPINsAndValidateAccessCodeAPIAction()],
     ['validateAccessCodeAPI', new FetchPINsAndValidateAccessCodeAPIAction()],
@@ -180,8 +184,8 @@ export class ActionRegistry {
     ['canCreatePartyLevelFlag', new CaseFlagAction()],
     ['canManageCaseLevelFlag', new CaseFlagAction()],
     ['canManagePartyLevelFlag', new CaseFlagAction()],
-    ['canViewCaseAndPartyFlag', new CaseFlagAction()], 
-    ['handleChallengedAccess', new CaseFlagAction()], 
+    ['canViewCaseAndPartyFlag', new CaseFlagAction()],
+    ['handleChallengedAccess', new CaseFlagAction()],
     ['selectCasesToLink', new CaseLinking()],
     ['selectCasesToUnLink', new CaseLinking()],
     ['verifyLinkedCases', new CaseLinking()],
@@ -233,6 +237,8 @@ export class ActionRegistry {
     ['midEventRespondPossessionClaimLRAPI', new CreateCaseAPIAction()],
     ['removeFile', new RemoveFileAction()],
     ['getAllPartyDetails', new CreateCaseAction()],
+    ['skipTestIfFlagOff', new LaunchDarklyAction()],
+    ['enforceCaseAPI', new CreateCaseAPIAction()],
   ]);
 
   static getAction(actionName: string): IAction {

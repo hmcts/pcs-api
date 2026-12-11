@@ -7,7 +7,6 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
-import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.DefendantResponseStatus;
 import uk.gov.hmcts.reform.pcs.ccd.entity.BaseCaseFlag;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
@@ -31,14 +30,13 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.isPopulated;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
 
 /**
- * Selector-time skip rules for bulk-print packs. When {@link FeatureFlag#RELEASE_1_DOT_3} is on, packs that
- * need translation, a follow-on gen app (until its hold period after claim issue ends), or an issued counterclaim
- * HWF reference are held back silently —
- * no {@code PACK_SENT} or {@code PACK_FAILED} row is written. Flag off keeps current send behaviour.
+ * Selector-time skip rules for bulk-print packs. When {@link FeatureFlag#RELEASE_1_DOT_3} is on, the claim pack is
+ * held back silently when it needs translation or has a follow-on gen app (until its hold period after claim issue
+ * ends), and the defence pack is held back only when it needs translation — no {@code PACK_SENT} or
+ * {@code PACK_FAILED} row is written. Flag off keeps current send behaviour.
  * When {@link FeatureFlag#RELEASE_1_DOT_4} is on, claimants are excluded from every pack type.
  */
 @Service
@@ -81,6 +79,22 @@ public class PackSkipRules {
             return false;
         }
         return skipIfPresent(pcsCase, "gen-app", genAppPackSkipReason(pcsCase, genApp));
+    }
+
+    public boolean shouldSkipHearingNoticePack(PcsCaseEntity pcsCase, ClaimEntity claim) {
+        return skipWhenTranslationRequired(pcsCase, claim, "hearing notice");
+    }
+
+    /** An order on a case needing Welsh goes to the Welsh Language Unit, not out to the parties. */
+    public boolean shouldSkipOrderPack(PcsCaseEntity pcsCase, ClaimEntity claim) {
+        return skipWhenTranslationRequired(pcsCase, claim, "order");
+    }
+
+    private boolean skipWhenTranslationRequired(PcsCaseEntity pcsCase, ClaimEntity claim, String packType) {
+        if (requiresTranslation(claim.getLanguageUsed()) || hasActiveTranslationFlag(pcsCase)) {
+            return skipIfPresent(pcsCase, packType, Optional.of(TRANSLATION_REQUIRED));
+        }
+        return false;
     }
 
     public boolean shouldExcludeClaimant() {
@@ -127,16 +141,9 @@ public class PackSkipRules {
     private Optional<String> defencePackSkipReason(PcsCaseEntity pcsCase) {
         boolean translation = hasActiveTranslationFlag(pcsCase)
             || hasSubmittedDefenceNeedingTranslation(pcsCase)
-            || hasIssuedCounterClaimNeedingTranslation(pcsCase);
-        boolean hwf = hasIssuedCounterClaimWithHwf(pcsCase);
-        if (translation && hwf) {
-            return Optional.of(TRANSLATION_REQUIRED + " and issued counterclaim has help with fees");
-        }
+            || hasCounterClaimNeedingTranslation(pcsCase);
         if (translation) {
             return Optional.of(TRANSLATION_REQUIRED);
-        }
-        if (hwf) {
-            return Optional.of("issued counterclaim has help with fees");
         }
         return Optional.empty();
     }
@@ -170,25 +177,14 @@ public class PackSkipRules {
             .anyMatch(response -> requiresTranslation(response.getLanguageUsed()));
     }
 
-    private boolean hasIssuedCounterClaimNeedingTranslation(PcsCaseEntity pcsCase) {
-        return issuedCounterClaims(pcsCase)
+    private boolean hasCounterClaimNeedingTranslation(PcsCaseEntity pcsCase) {
+        return includedCounterClaims(pcsCase)
             .anyMatch(counterClaim -> requiresTranslation(counterClaim.getLanguageUsed()));
     }
 
-    private boolean hasIssuedCounterClaimWithHwf(PcsCaseEntity pcsCase) {
-        return hwfBlockingCounterClaims(pcsCase)
-            .anyMatch(counterClaim -> isPopulated(counterClaim.getHwfReferenceNumber()));
-    }
-
-    private Stream<CounterClaimEntity> issuedCounterClaims(PcsCaseEntity pcsCase) {
-        return streamOf(pcsCase.getCounterClaims())
-            .filter(counterClaim -> counterClaim.getStatus() == CounterClaimState.COUNTER_CLAIM_ISSUED);
-    }
-
-    private Stream<CounterClaimEntity> hwfBlockingCounterClaims(PcsCaseEntity pcsCase) {
-        return streamOf(pcsCase.getCounterClaims())
-            .filter(counterClaim -> counterClaim.getStatus() == CounterClaimState.COUNTER_CLAIM_ISSUED
-                || counterClaim.getStatus() == CounterClaimState.PENDING_REVIEW);
+    // Counterclaims in any state hold the defence pack if they need translation.
+    private Stream<CounterClaimEntity> includedCounterClaims(PcsCaseEntity pcsCase) {
+        return streamOf(pcsCase.getCounterClaims());
     }
 
     private boolean hasActiveTranslationFlag(PcsCaseEntity pcsCase) {

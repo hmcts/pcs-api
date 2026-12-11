@@ -13,6 +13,8 @@ const ELEMENT_TYPES = [
 
 type ValidationResult = { element: string; expected: string; status: 'pass' | 'fail' };
 
+const PAGE_RENDER_TIMEOUT = 5000;
+
 export class PageContentValidation implements IValidation {
   private static validationResults = new Map<string, ValidationResult[]>();
   private static validationExecuted = false;
@@ -81,7 +83,8 @@ export class PageContentValidation implements IValidation {
     TextLabel: (page: Page, value: string) => page.locator(`
                     label:text-is("${value}"),
                     .label:text-is("${value}"),
-                    span:text-is("${value}")`),
+                    span:text-is("${value}"),
+                    div:text-is("${value}")`),
     Paragraph: (page: Page, value: string) => page.getByText(value, {exact: true})
       .or(page.getByText(exactTextWithOptionalWhitespaceRegex(value)))
       .or(page.locator(`p:text-is("${value}"),
@@ -123,15 +126,21 @@ export class PageContentValidation implements IValidation {
 
     if (!pageData) return;
 
-    const pageResults: ValidationResult[] = [];
-    for (const [key, value] of Object.entries(pageData)) {
-      if (key.includes('Input') || key.includes('Hidden') || key.includes('Dynamic') || key.includes('errorValidation')|| key.includes('ErrorMessageHeader') || key.includes('NewTab')) continue;
-      if (typeof value === 'string' && value.trim() !== '') {
-        const elementType = this.getElementType(key);
-        const isVisible = await this.isElementVisible(page, value as string, elementType);
-        pageResults.push({element: key, expected: value as string, status: isVisible ? 'pass' : 'fail'});
-      }
-    }
+    await this.waitForPageToRender(page, pageData);
+
+    const pageResults: ValidationResult[] = await Promise.all(
+      Object.entries(pageData)
+        .filter(([key, value]) =>
+          !/Input|Hidden|Dynamic|errorValidation|ErrorMessageHeader|NewTab/.test(key) &&
+          typeof value === 'string' && value.trim() !== '')
+        .map(async ([key, value]) => ({
+          element: key,
+          expected: value as string,
+          status: (await this.isElementVisible(page, value as string, this.getElementType(key)))
+            ? 'pass' as const
+            : 'fail' as const,
+        }))
+    );
 
     PageContentValidation.validationResults.set(pageUrl, pageResults);
   }
@@ -194,11 +203,11 @@ export class PageContentValidation implements IValidation {
       else if(page.url().includes("claimantMakeAnApplication")){
         mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-genApps-claimant-figma/urlToFileMappingGenAppsClaimant.ts');
       }
-      else if (page.url().includes("legalRepDocumentUpload")  || page.url().includes("deleteDraftResponse")) {
+      else if(page.url().includes("legalRepDocumentUpload")){
         mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-legalRepresentative/urlToFileMappingLegalRep.ts');
       }
       else if(
-      ["amendDocuments", "changeCaseState", "addCaseReviewDate", "enterGenApp", "caseworkerUploadDocuments", "manageHearing", "manageParties", "addJudicialNote", "enterBreathingSpace"].some(str =>
+      ["amendDocuments", "changeCaseState", "addCaseReviewDate", "enterGenApp", "caseworkerUploadDocuments", "manageHearing", "manageParties", "addJudicialNote", "enterBreathingSpace", "decideEnforcement"].some(str =>
         page.url().includes(str)
       )) {
         mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-caseManagement-figma/urlToFileMappingCM.ts');
@@ -233,19 +242,27 @@ export class PageContentValidation implements IValidation {
 
   private async getHeaderText(page: Page): Promise<string | null> {
     try {
-      const h1Element = page.locator('h1').first();
-      if (await h1Element.isVisible({timeout: 5000})) {
-        const h1Text = await h1Element.textContent();
-        if (h1Text && h1Text.trim() !== '') {
-          return h1Text.trim();
-        }
-      }
+      // This resolves which page-data file to validate against; losing the race validates nothing.
+      await page
+        .locator('h1, h2')
+        .first()
+        .waitFor({ state: 'visible', timeout: PAGE_RENDER_TIMEOUT })
+        .catch(() => undefined);
 
-      const h2Element = page.locator('h2').first();
-      if (await h2Element.isVisible({timeout: 5000})) {
-        const h2Text = await h2Element.textContent();
-        if (h2Text && h2Text.trim() !== '') {
-          return h2Text.trim();
+      // textContent() with no timeout inherits the 40s actionTimeout and waits for an element that
+      // may not exist, so a page with no h1 pays it in full. The wait above has already given the
+      // page PAGE_RENDER_TIMEOUT to render a heading, so a count of 0 now means absent rather than
+      // late, and reading is bounded to the same budget.
+      for (const selector of ['h1', 'h2']) {
+        const locator = page.locator(selector).first();
+        if ((await locator.count()) === 0) {
+          continue;
+        }
+        const text = await locator
+          .textContent({ timeout: PAGE_RENDER_TIMEOUT })
+          .catch(() => null);
+        if (text && text.trim() !== '') {
+          return text.trim();
         }
       }
 
@@ -271,6 +288,9 @@ export class PageContentValidation implements IValidation {
     } else if (page.url().includes("makeAnApplication")) {
       filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-genApps-figma', `${fileName}.${suffix}`);
     }else if (page.url().includes("claimantMakeAnApplication")) {
+      filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-genApps-claimant-figma', `${fileName}.page.data.ts`);
+    } else if (page.url().includes("legalRepDocumentUpload")) {
+      filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-legalRepresentative', `${fileName}.page.data.ts`);
       filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-genApps-claimant-figma', `${fileName}.${suffix}`);
     } else if (page.url().includes("legalRepDocumentUpload")  || page.url().includes("deleteDraftResponse")) {
       filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-legalRepresentative', `${fileName}.${suffix}`);
@@ -279,7 +299,7 @@ export class PageContentValidation implements IValidation {
       filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-common-component', `${fileName}.${suffix}`);
     }
     else if (
-      ["amendDocuments", "changeCaseState", "addCaseReviewDate", "enterGenApp", "caseworkerUploadDocuments", "manageHearing", "manageParties", "addJudicialNote"].some(str =>
+      ["amendDocuments", "changeCaseState", "addCaseReviewDate", "enterGenApp", "caseworkerUploadDocuments", "manageHearing", "manageParties", "addJudicialNote", "enterBreathingSpace", "decideEnforcement"].some(str =>
         page.url().includes(str)
       )) {
       filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-caseManagement-figma', `${fileName}.${suffix}`);
@@ -298,13 +318,29 @@ export class PageContentValidation implements IValidation {
     }
   }
 
+  /**
+   * Waits for the page's own heading before probing its elements: `isVisible` does not poll, so
+   * the probes would race the render. One wait covers every element on the page.
+   */
+  private async waitForPageToRender(page: Page, pageData: Record<string, unknown>): Promise<void> {
+    const heading = pageData.mainHeader;
+    if (typeof heading !== 'string' || heading.trim() === '') {
+      return;
+    }
+    await page
+      .getByRole('heading', { name: exactTextWithOptionalWhitespaceRegex(heading) })
+      .first()
+      .waitFor({ state: 'visible', timeout: PAGE_RENDER_TIMEOUT })
+      .catch(() => undefined);
+  }
+
   private async isElementVisible(page: Page, expectedValue: string, elementType: string): Promise<boolean> {
     const pattern = this.locatorPatterns[elementType as keyof typeof this.locatorPatterns];
     if (!pattern) return false;
     try {
       const locator = pattern(page, expectedValue);
       const firstVisible = locator.filter({ visible: true }).first();
-      return await firstVisible.isVisible({ timeout: 5000 });
+      return await firstVisible.isVisible();
     } catch {
       return false;
     }
@@ -321,6 +357,13 @@ export class PageContentValidation implements IValidation {
     PageContentValidation.testCounter++;
 
     if (this.validationExecuted && this.validationResults.size === 0 && this.missingDataFiles.size === 0) {
+      // CYAStore is a process-wide singleton with a sticky failure flag, so clear it even when
+      // there is no page-content state to report.
+      const cyaFailed = cyaValidation.hasValidationFailed();
+      CYAStore.getInstance().clearAll();
+      if (cyaFailed) {
+        throw new Error('CYA page validation failed');
+      }
       return;
     }
 
@@ -424,12 +467,12 @@ export class PageContentValidation implements IValidation {
       } else if(url.includes("claimantMakeAnApplication")) {
         mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-genApps-claimant-figma/urlToFileMappingGenAppsClaimant.ts');
       } else if (
-        ["amendDocuments", "changeCaseState", "addCaseReviewDate", "enterGenApp", "caseworkerUploadDocuments", "manageHearing", "manageParties", "addJudicialNote"].some(str =>
+        ["amendDocuments", "changeCaseState", "addCaseReviewDate", "enterGenApp", "caseworkerUploadDocuments", "manageHearing", "manageParties", "addJudicialNote", "enterBreathingSpace", "decideEnforcement"].some(str =>
           url.includes(str)
         )) {
         mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-caseManagement-figma/urlToFileMappingCM.ts');
       }
-      else if (url.includes('legalRepDocumentUpload') || url.includes('deleteDraftResponse')) {
+      else if (url.includes("legalRepDocumentUpload")) {
         mappingPath = path.join(__dirname, '../../../data/page-data-figma/page-data-legalRepresentative/urlToFileMappingLegalRep.ts');
       }
       else {

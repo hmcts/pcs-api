@@ -16,6 +16,8 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimActivityLogEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.LetterRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.SentLetter;
 
 /**
  * Records rows to {@code claim_activity_log}: generation outcomes ({@code DOCUMENTS_CREATED}, with
@@ -29,6 +31,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 public class AccessCodeActivityLogService {
 
     private final ClaimActivityLogRepository claimActivityLogRepository;
+    private final LetterRepository letterRepository;
     private final ObjectMapper objectMapper;
 
     public void logSuccess(PcsCaseEntity pcsCase, PartyEntity party, ClaimActivityType activityType) {
@@ -56,11 +59,16 @@ public class AccessCodeActivityLogService {
     /**
      * One pack dispatch to a recipient succeeded; {@link PackDetails} records the pack type and contents
      * and is the bulk-print dedup source, so it commits in its own transaction: the post is irreversible,
-     * and the send runs outside any caller transaction.
+     * and the send runs outside any caller transaction. The letter Send Letter accepted is recorded in the
+     * same transaction, so the status sync can follow it.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void recordPackSent(PcsCaseEntity pcsCase, PartyEntity recipient, PackDetails details) {
-        save(pcsCase, recipient, ClaimActivityType.PACK_SENT, ClaimActivityStatus.SUCCESS, details);
+    public void recordPackSent(PcsCaseEntity pcsCase, PartyEntity recipient, PackDetails details,
+                               SentLetter sent) {
+        ClaimActivityLogEntity activity =
+            save(pcsCase, recipient, ClaimActivityType.PACK_SENT, ClaimActivityStatus.SUCCESS, details);
+        letterRepository.createIfAbsent(sent.letterId(), activity.getId(), sent.recipientName(),
+            sent.recipientAddress().toArray(String[]::new));
     }
 
     /**
@@ -72,13 +80,13 @@ public class AccessCodeActivityLogService {
         save(pcsCase, recipient, ClaimActivityType.PACK_FAILED, ClaimActivityStatus.FAILURE, details);
     }
 
-    private void save(PcsCaseEntity pcsCase,
-                      PartyEntity party,
-                      ClaimActivityType activityType,
-                      ClaimActivityStatus status,
-                      ActivityDetails details) {
+    private ClaimActivityLogEntity save(PcsCaseEntity pcsCase,
+                                        PartyEntity party,
+                                        ClaimActivityType activityType,
+                                        ClaimActivityStatus status,
+                                        ActivityDetails details) {
 
-        claimActivityLogRepository.save(
+        ClaimActivityLogEntity saved = claimActivityLogRepository.save(
             ClaimActivityLogEntity.builder()
                 .pcsCase(pcsCase)
                 .party(party)
@@ -93,6 +101,7 @@ public class AccessCodeActivityLogService {
                   status,
                   pcsCase.getId(),
                   party != null ? " and party " + party.getId() : "");
+        return saved;
     }
 
     private String toJson(ActivityDetails details) {

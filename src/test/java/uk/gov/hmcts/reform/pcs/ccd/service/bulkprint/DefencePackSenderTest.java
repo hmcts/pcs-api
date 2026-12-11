@@ -64,13 +64,15 @@ class DefencePackSenderTest {
         when(packRecipientResolver.resolveDefenceRecipients(CASE_ID)).thenReturn(List.of(
             new ResolvedRecipient(pcsCase, defendant, LetterType.DEFENCE_PACK,
                 List.of(defenceForm, counterClaim), "Bob Tenant", address)));
-        when(bulkPrintService.sendPack(any(), any(), any(), any(), any(), any())).thenReturn(UUID.randomUUID());
+        when(bulkPrintService.sendPack(any(), any(), any(), any(), any(), any()))
+            .thenReturn(new SentLetter(UUID.randomUUID(), "Recipient", List.of()));
 
         underTest.sendDefencePacks(CASE_ID);
 
         verify(bulkPrintService).sendPack(pcsCase, defendant, LetterType.DEFENCE_PACK, "Bob Tenant", address,
             List.of(defenceForm, counterClaim));
-        verify(accessCodeActivityLogService).recordPackSent(eq(pcsCase), eq(defendant), any(PackDetails.class));
+        verify(accessCodeActivityLogService).recordPackSent(eq(pcsCase), eq(defendant), any(PackDetails.class),
+            any(SentLetter.class));
     }
 
     @Test

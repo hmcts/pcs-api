@@ -6,7 +6,7 @@ export const cannotApplyForWritInfo = {
   howToTransferParagraph: `Sut i drosglwyddo eich hawliad i'r Uchel Lys`,
   youMustMakeParagraph: `Rhaid i chi wneud cais os ydych eisiau trosglwyddo eich hawliad i'r Uchel Lys.`,
   transferYourClaimParagraph: `Trosglwyddo eich hawliad o'r Llys Sirol i'r Uchel Lys (gwneud cais)`,
-  errorMessageHeader: `Errors`,
+  errorMessageHeader: `The event could not be created`,
   errMessage: `You cannot continue with this application until you ask the judge for permission to transfer to the High Court`,
   previousButton: `Yn ôl`,
   continueButton: `Parhau`,

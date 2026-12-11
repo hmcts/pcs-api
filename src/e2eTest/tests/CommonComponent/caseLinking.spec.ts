@@ -14,6 +14,7 @@ import { checkYourAnswersCaseLinking } from '@data/page-data/checkYourAnswersCas
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { staff } from '@data/user-data/staff.user.data';
 import { judicial } from '@data/user-data/judicial.user.data';
+import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 
 let caseNumbers: string[] = [];
 
@@ -34,6 +35,7 @@ test.afterEach(async () => {
   if (caseNumber) {
     await performAction('deleteCaseRole', '[CLAIMANTSOLICITOR]');
   }
+  PageContentValidation.finaliseTest();
 });
 
 //Case Linking is not working in preview env as explained in https://tools.hmcts.net/jira/browse/HDPI-6095
@@ -43,8 +45,10 @@ test.describe('[Common Component Case Linking] @nightly @caseLinking @CC', async
     await performAction('login', {email: staff.pcs_hearing_centre_team_leader_email, password: process.env.IDAM_PCS_USER_PASSWORD});
     await dismissCookieBanner(page, 'analytics');
     await performAction('navigateToCaseSummary', 'yes');
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.linkCaseEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.linkCaseEvent,
+      nextPage: beforeYouStart.mainHeader
+    });
     await performValidation('mainHeader', beforeYouStart.mainHeader);
     await performAction('clickButton', beforeYouStart.saveAndContinueButton);
     await performValidation('mainHeader', selectCasesToLink.mainHeader);
@@ -63,8 +67,10 @@ test.describe('[Common Component Case Linking] @nightly @caseLinking @CC', async
     await performValidation('mainHeader', checkYourAnswersCaseLinking.mainHeader);
     await performAction('clickButton', checkYourAnswersCaseLinking.saveAndContinueButton);
     await performValidation('bannerAlert', 'Case #.* has been updated with event: Link cases');
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.manageCaseEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.manageCaseEvent,
+      nextPage: beforeYouStart.mainHeader
+    });
     await performValidation('mainHeader', beforeYouStart.mainHeader);
     await performAction('clickButton', beforeYouStart.saveAndContinueButton);
     await performValidation('mainHeader', selectCasesToUnLink.mainHeader);
@@ -79,8 +85,10 @@ test.describe('[Common Component Case Linking] @nightly @caseLinking @CC', async
     await performAction('login', {email: staff.pcs_hearing_centre_administrator_email, password: process.env.IDAM_PCS_USER_PASSWORD});
     await dismissCookieBanner(page, 'analytics');
     await performAction('navigateToCaseSummary', 'yes');
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.linkCaseEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.linkCaseEvent,
+      nextPage: beforeYouStart.mainHeader
+    });
     await performValidation('mainHeader', beforeYouStart.mainHeader);
     await performAction('clickButton', beforeYouStart.saveAndContinueButton);
     await performValidation('mainHeader', selectCasesToLink.mainHeader);
@@ -99,8 +107,10 @@ test.describe('[Common Component Case Linking] @nightly @caseLinking @CC', async
     await performValidation('mainHeader', checkYourAnswersCaseLinking.mainHeader);
     await performAction('clickButton', checkYourAnswersCaseLinking.saveAndContinueButton);
     await performValidation('bannerAlert', 'Case #.* has been updated with event: Link cases');
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.manageCaseEvent);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.manageCaseEvent,
+      nextPage: beforeYouStart.mainHeader
+    });
     await performValidation('mainHeader', beforeYouStart.mainHeader);
     await performAction('clickButton', beforeYouStart.saveAndContinueButton);
     await performValidation('mainHeader', selectCasesToUnLink.mainHeader);

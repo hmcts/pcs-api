@@ -8,7 +8,6 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AccessProfile;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.service.bundling.CaseBundleDefinition;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
 import java.util.Arrays;
@@ -49,7 +48,7 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
 
     static final AccessProfile[] NON_INTERNAL_HISTORY_ROLES = nonInternalHistoryRoles();
 
-    @Value("${hmcts.hmctsOrgId}")
+    @Value("${hmcts.serviceId}")
     private String hmctsServiceId;
 
     @Value("${caseApi.url}")
@@ -142,7 +141,9 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field(PCSCase::getCaseTitleMarkdown)
             .field(PCSCase::getDashboardData)
             .field(PCSCase::getCaseNameHmctsInternal)
-            .field(PCSCase::getFeatureFlags);
+            .field(PCSCase::getFeatureFlags)
+            .field(PCSCase::getFormattedDefendantNames)
+            .field(PCSCase::getFormattedPropertyAddress);
 
         builder.tab("serviceRequest", "Service Request")
             .showCondition(ShowConditions.stateNotEquals(AWAITING_SUBMISSION_TO_HMCTS))
@@ -167,10 +168,22 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field("messagesMarkdownLabel")
             .field("messagesMarkdown", NEVER_SHOW);
 
+        builder.tab("notifications", "Notifications")
+            .showCondition(ShowConditions.and(ShowConditions.stateNotEquals(AWAITING_SUBMISSION_TO_HMCTS),
+                ShowConditions.featureFlagsEnabled(FeatureFlag.HEARING_AND_NOTIFICATION_TABS)))
+            .field("notificationsMarkdownLabel")
+            .field("notificationsMarkdown", NEVER_SHOW);
+
         builder.tab("orders", "Orders")
             .showCondition(ShowConditions.featureFlagsEnabled(FeatureFlag.MAKE_ORDER))
             .field("orderListMarkdownLabel")
             .field("orderListMarkdown", NEVER_SHOW);
+
+        builder.tab("caseHearings", "Case hearings")
+            .showCondition(ShowConditions.and(ShowConditions.stateNotEquals(AWAITING_SUBMISSION_TO_HMCTS),
+                ShowConditions.featureFlagsEnabled(FeatureFlag.HEARING_AND_NOTIFICATION_TABS)))
+            .field("hearingListMarkdownLabel")
+            .field("hearingListMarkdown", NEVER_SHOW);
 
         buildJudicialNotesTab(builder);
 
@@ -193,11 +206,6 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
                 .displayOrder(category.getDisplayOrder())
                 .build();
         }
-        builder.categories(AccessProfile.GA_CLAIMANT_SOLICITOR)
-            .categoryID(CaseBundleDefinition.FOLDER_ID)
-            .categoryLabel(CaseBundleDefinition.FOLDER_LABEL)
-            .displayOrder(CaseFileCategory.values().length + 1)
-            .build();
     }
 
     private void buildSupportTab(ConfigBuilder<PCSCase, State, AccessProfile> builder) {

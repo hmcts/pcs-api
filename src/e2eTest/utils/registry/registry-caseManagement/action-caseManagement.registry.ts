@@ -1,8 +1,10 @@
 import { LoginAction, NavigateToUrlAction, CreateCaseAPIAction, CreateCaseAction } from "@utils/actions/custom-actions";
 import { CaseManagementAction } from "@utils/actions/custom-actions/custom-actions-caseManagement";
 import { ErrorValidationAction } from "@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementErrorValidation.action";
+import { LaunchDarklyAction } from "@utils/actions/custom-actions/launchDarkly.action";
 import { LinkSolicitorAPIAction } from "@utils/actions/custom-actions/linkSolicitorAPI.action";
 import { CheckAction, ClickButtonAction, ClickRadioButtonAction, ClickTabAction, InputDateAction, InputTextAction, SelectAction, UploadFileAction } from "@utils/actions/element-actions";
+import { SelectEventAndGoAction } from '@utils/actions/custom-actions/selectEventAndGo.action';
 import { ClickLinkAction } from "@utils/actions/element-actions/clickLink.action";
 import { ClickSummaryAction } from "@utils/actions/element-actions/clickSummary.action";
 import { RetryOnCallBackError } from "@utils/actions/element-actions/reTryOnCallBackError.action";
@@ -23,6 +25,7 @@ export class ActionCMRegistry {
     ['inputText', new InputTextAction()],
     ['inputDate', new InputDateAction()],
     ['select', new SelectAction()],
+    ['selectEventAndGo', new SelectEventAndGoAction()],
     ['uploadFile', new UploadFileAction()],
     ['login', new LoginAction()],
     ['createUser', new LoginAction()],
@@ -35,6 +38,8 @@ export class ActionCMRegistry {
     ['linkSolicitorAPI', new LinkSolicitorAPIAction()],
     ['makeAnApplicationAPI', new CreateCaseAPIAction()],
     ['manageHearingAPI', new CreateCaseAPIAction()],
+    ['updateCaseStateAPI', new CreateCaseAPIAction()],
+    ['enforceCaseAPI', new CreateCaseAPIAction()],
     ['fetchCurrentUserAPI', new CreateCaseAPIAction()],
     ['submitPossessionClaimResponseLRAPI', new CreateCaseAPIAction()],
     ['midEventRespondPossessionClaimLRAPI', new CreateCaseAPIAction()],
@@ -116,6 +121,10 @@ export class ActionCMRegistry {
     ['submitCheckYourAnswers', new CaseManagementAction()],
     ['clickPreviousAndValidateAnswersRetained', new CaseManagementAction()],
     ['cancelCheckYourAnswersAndValidate', new CaseManagementAction()],
+    ['decideEnforcementDecision', new CaseManagementAction()],
+    ['confirmEnforcementDecision', new CaseManagementAction()],
+    ['errorValidationDecideEnforcementPage', new ErrorValidationAction()],
+    ['skipTestIfFlagOff', new LaunchDarklyAction()],
       ]);
 
   static getAction(actionName: string): IAction {

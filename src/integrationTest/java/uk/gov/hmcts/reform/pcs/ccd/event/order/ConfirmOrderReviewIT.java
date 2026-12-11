@@ -41,9 +41,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ReviewReason.GENERAL_ORDER;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.Action.ISSUE;
@@ -412,39 +414,81 @@ class ConfirmOrderReviewIT extends OrderEventIT {
     }
 
     @Test
-    @DisplayName("keeps each query on the Messages tab as a closed message that came with the order, and the judge's "
-        + "message for court staff with the order, to send again")
-    void keepsEachQueryAsAClosedMessage() {
+    @DisplayName("keeps each query, and each message the judge sends court staff with the order, on the Messages tab "
+        + "as closed messages that came with the order, and keeps the judge's message on the order to send again")
+    void keepsEachQueryAndJudgesMessageAsClosedMessages() {
         asJudge.submitExpectingSuccess(startDraft("the judge's order"));
         Order draft = asJudge.start().order();
-        asJudge.submitExpectingSuccess(withStaffMessage(draft, "Serve this by post."));
-        // The order carries the judge's message to court staff, so it stays off the Messages tab.
+        asJudge.submitExpectingSuccess(withStaffMessage(draft, "  Serve this by post.\n"));
+        // Court staff read it from the order's review task, so it is closed and asks nothing of them.
         assertThat(events.view(caseReference, caseworker).getMessagesMarkdown())
-            .contains("There are no open messages").doesNotContain("Serve this by post.");
+            .contains("There are no open messages", "Message with the order written ", "Serve this by post.");
         assertThat(events.start(caseReference, sendReplyMessage.name()).as(caseworker).startExpectingSuccess()
             .caseData().getMessageReplyList().getListItems()).isEmpty();
+        verify(camundaService, never()).createTask(eq(caseReference), eq(TaskType.REVIEW_MESSAGE_STAFF), any(),
+            anyBoolean(), any());
         choose(draft.id());
         Order order = asCaseworker.start().order();
         asCaseworker.submitExpectingSuccess(returnToJudge(order));
         var asAuthor = asJudge.withClientContext(Map.of("orderId", order.id().toString()));
         Order returned = asAuthor.start().order();
-        assertThat(returned.formData()).containsEntry("staff-message-text", "Serve this by post.");
+        assertThat(returned.formData()).containsEntry("staff-message-text", "  Serve this by post.\n");
         asAuthor.submitExpectingSuccess(withStaffMessage(returned, "Paragraph 2 means the first defendant."));
         Order resubmitted = asCaseworker.start().order();
         asCaseworker.submitExpectingSuccess(new ConfirmOrderReviewRequest(RETURN_TO_JUDGE, resubmitted.id(),
             resubmitted.version(), null, "Which defendant?", null));
 
+        // The judge's own message is not a query they are asked to answer.
         assertThat(asAuthor.start().order().queryFromCaseworker()).isEqualTo("Which defendant?");
-        assertThat(jdbcTemplate.queryForList("SELECT message.subject, message.closure_note, entry.body "
+        assertThat(closedMessages())
+            .extracting(row -> row.get("sender_side"), row -> row.get("body"), row -> row.get("closure_note"))
+            .containsExactly(
+                tuple("JUDGE", "Serve this by post.", "Sent with the order, which went to court staff to review"),
+                tuple("COURT_STAFF", QUERY, "Sent with the order, which went back to its judge"),
+                tuple("JUDGE", "Paragraph 2 means the first defendant.",
+                    "Sent with the order, which went to court staff to review"),
+                tuple("COURT_STAFF", "Which defendant?", "Sent with the order, which went back to its judge"));
+        assertThat(events.view(caseReference, caseworker).getMessagesMarkdown())
+            .contains("There are no open messages", "Query on the order written ", QUERY,
+                "Message with the order written ", "Paragraph 2 means the first defendant.");
+    }
+
+    @Test
+    @DisplayName("keeps the judge's message once when they resubmit the order with it unchanged, and none for a draft "
+        + "or an order sent without one")
+    void keepsAnUnchangedMessageOnce() {
+        asJudge.submitExpectingSuccess(startDraft("the judge's order"));
+        Order draft = asJudge.start().order();
+        // A draft is not sent to anyone, and an unticked message is not sent.
+        asJudge.submitExpectingSuccess(new MakeOrderRequest(SAVE_DRAFT, new OrderChange(draft.id(), draft.version(),
+            draft.orderType(), Map.of("staff-message", List.of("yes"), "staff-message-text", "Serve this by post."),
+            draft.docweaveSnapshot()), null));
+        draft = asJudge.start().order();
+        asJudge.submitExpectingSuccess(new MakeOrderRequest(SUBMIT_FOR_REVIEW, new OrderChange(draft.id(),
+            draft.version(), draft.orderType(), Map.of("staff-message-text", "Serve this by post."),
+            draft.docweaveSnapshot()), null));
+        assertThat(closedMessages()).isEmpty();
+        choose(draft.id());
+        asCaseworker.submitExpectingSuccess(returnToJudge(asCaseworker.start().order()));
+        var asAuthor = asJudge.withClientContext(Map.of("orderId", draft.id().toString()));
+        asAuthor.submitExpectingSuccess(withStaffMessage(asAuthor.start().order(), "Serve this by post."));
+        asCaseworker.submitExpectingSuccess(returnToJudge(asCaseworker.start().order()));
+
+        asAuthor.submitExpectingSuccess(withStaffMessage(asAuthor.start().order(), "Serve this by post."));
+
+        assertThat(closedMessages()).extracting(row -> row.get("body"))
+            .containsExactly(QUERY, "Serve this by post.", QUERY);
+        assertThat(jdbcTemplate.queryForList("SELECT DISTINCT message_entry_id FROM order_steps "
+            + "WHERE order_id = ? AND state = 'SUBMITTED_FOR_REVIEW' AND message_entry_id IS NOT NULL",
+            draft.id())).hasSize(1);
+    }
+
+    /** The case's closed messages, each with its one entry, oldest first. */
+    private List<Map<String, Object>> closedMessages() {
+        return jdbcTemplate.queryForList("SELECT entry.sender_side, entry.body, message.closure_note "
             + "FROM case_message message JOIN case_message_entry entry ON entry.message_id = message.id "
             + "JOIN pcs_case pc ON pc.id = message.case_id "
-            + "WHERE pc.case_reference = ? AND message.closed_at IS NOT NULL ORDER BY entry.created_at", caseReference))
-            .extracting(row -> row.get("body"), row -> row.get("closure_note"))
-            .containsExactly(tuple(QUERY, "Sent with the order, which went back to its judge"),
-                tuple("Which defendant?", "Sent with the order, which went back to its judge"));
-        String tab = events.view(caseReference, caseworker).getMessagesMarkdown();
-        assertThat(tab).contains("There are no open messages", "Query on the order written ", QUERY)
-            .doesNotContain("Serve this by post.");
+            + "WHERE pc.case_reference = ? AND message.closed_at IS NOT NULL ORDER BY entry.created_at", caseReference);
     }
 
     @Test

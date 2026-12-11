@@ -4,7 +4,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.apache.commons.lang3.StringUtils;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -21,9 +27,13 @@ import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.CounterclaimPaymentSuccessPersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.CounterclaimPaymentSuccessPersonalisationLegalRep;
+import uk.gov.hmcts.reform.pcs.notify.template.personalisation.OrderIssuedPersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.OrganisationBasePersonalisation;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
+import uk.gov.hmcts.reform.pcs.ccd.util.PersonNames;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
+import uk.gov.hmcts.reform.pcs.notify.template.personalisation.CitizenClaimSavedForLaterPersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.BasePersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.ClaimantBasePersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.CounterclaimPaymentRequiredPersonalisation;
@@ -39,6 +49,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.ArrayList;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -51,10 +62,10 @@ public class NotificationPersonalisationFactory {
     private final CaseNameFormatter caseNameFormatter;
     private final FeatureToggleService featureToggleService;
 
-    @Value("${frontend.url}")
+    @Value("${notify.links.frontend-url}")
     private String frontendUrl;
 
-    @Value("${manage_case.url}")
+    @Value("${notify.links.manage-case-url}")
     private String manageCaseUrl;
 
     public ClaimBasePersonalisation forDefendant(DefendantResponseEntity defendantResponse) {
@@ -102,6 +113,61 @@ public class NotificationPersonalisationFactory {
             .nextStepUrl(release14Enabled() ? nextStepUrl : "")
             .build();
     }
+
+    /**
+     * The personalisation for the email telling a citizen claimant their draft claim is saved. They are addressed by
+     * the claimant name they gave, or by their account's name until they give one. The case is named after them and
+     * the defendants they have added, as a legal representative's draft is, so with none yet it is against persons
+     * unknown.
+     */
+    public CitizenClaimSavedForLaterPersonalisation forCitizenClaimSavedForLater(long caseReference,
+                                                                               CitizenPossessionClaim claim,
+                                                                               UserInfo user) {
+        String claimantName = Optional.ofNullable(citizenClaimantName(claim.getClaimant()))
+            .orElseGet(() -> accountName(user));
+        List<Party> defendants = Optional.ofNullable(claim.getDefendants()).orElse(List.of()).stream()
+            .map(ListValue::getValue)
+            .filter(Objects::nonNull)
+            .map(NotificationPersonalisationFactory::toCitizenDraftParty)
+            .toList();
+
+        return CitizenClaimSavedForLaterPersonalisation.builder()
+            .toLineClaimantName(claimantName)
+            .caseNumber(formatCaseReference(Long.toString(caseReference)))
+            .caseName(caseNameFormatter.formatCaseName(
+                List.of(Party.builder().orgName(claimantName).build()), defendants))
+            .build();
+    }
+
+    private static String citizenClaimantName(CitizenClaimClaimant claimant) {
+        if (claimant == null) {
+            return null;
+        }
+        String name = claimant.getIndividualOrOrganisation() == CitizenClaimantKind.ORGANISATION
+            ? StringUtils.trimToEmpty(claimant.getOrganisationName())
+            : PersonNames.joinName(claimant.getFirstName(), claimant.getLastName());
+        return name.isEmpty() ? null : name;
+    }
+
+    private static String accountName(UserInfo user) {
+        if (user == null) {
+            return "";
+        }
+        String name = PersonNames.joinName(user.getGivenName(), user.getFamilyName());
+        return name.isEmpty() ? StringUtils.trimToEmpty(user.getName()) : name;
+    }
+
+    private static Party toCitizenDraftParty(CitizenClaimDefendant defendant) {
+        boolean named = defendant.getNameKnown() == VerticalYesNo.YES
+            && StringUtils.isNotBlank(defendant.getFirstName())
+            && StringUtils.isNotBlank(defendant.getLastName());
+        return Party.builder()
+            .firstName(defendant.getFirstName())
+            .lastName(defendant.getLastName())
+            .nameKnown(named ? VerticalYesNo.YES : VerticalYesNo.NO)
+            .build();
+    }
+
 
     public BasePersonalisation forParty(PartyEntity partyEntity, PcsCaseEntity pcsCaseEntity) {
         return buildPersonalisation(partyEntity, pcsCaseEntity);
@@ -217,8 +283,39 @@ public class NotificationPersonalisationFactory {
             .build();
     }
 
-    public HearingNoticePersonalisation hearingNotice() {
+    /**
+     * The personalisation for a hearing notice email. A party emailed directly is addressed by name, or by
+     * organisation name; one emailed through their legal representative is addressed by the firm's name.
+     */
+    public HearingNoticePersonalisation hearingNotice(PcsCaseEntity pcsCaseEntity, PartyEntity recipient,
+                                                      OrganisationEntity legalRepresentative) {
+        BasePersonalisation base = legalRepresentative != null
+            ? buildPersonalisation(Objects.toString(legalRepresentative.getOrganisationName(), ""), "", pcsCaseEntity)
+            : buildPersonalisation(
+                Objects.toString(recipient.getFirstName() != null ? recipient.getFirstName() : recipient.getOrgName(),
+                    ""),
+                Objects.toString(recipient.getLastName(), ""),
+                pcsCaseEntity);
         return HearingNoticePersonalisation.builder()
+            .base(base)
+            .loginUrl(frontendUrl)
+            .build();
+    }
+
+    /** An issued order's email to a party: the standard greeting and case details, and a link to the case. */
+    public OrderIssuedPersonalisation orderIssued(PartyEntity recipient, PcsCaseEntity pcsCaseEntity) {
+        return OrderIssuedPersonalisation.builder()
+            .base(buildPersonalisation(recipient, pcsCaseEntity))
+            .loginUrl(frontendUrl)
+            .build();
+    }
+
+    /** An issued order's email to a party's legal representative, addressed to the firm. */
+    public OrderIssuedPersonalisation orderIssued(OrganisationEntity legalRepresentativeOrganisation,
+                                                  PcsCaseEntity pcsCaseEntity) {
+        return OrderIssuedPersonalisation.builder()
+            .base(buildPersonalisation(
+                Objects.toString(legalRepresentativeOrganisation.getOrganisationName(), ""), "", pcsCaseEntity))
             .loginUrl(frontendUrl)
             .build();
     }

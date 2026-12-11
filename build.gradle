@@ -43,8 +43,8 @@ plugins {
   id 'org.flywaydb.flyway' version "$flywayVersion"
   id 'org.sonarqube' version '7.5.0.8588'
   id 'net.serenity-bdd.serenity-gradle-plugin' version "$serenityPluginVersion"
-  id 'hmcts.ccd.sdk' version '8.15.0'
-  id 'com.github.hmcts.rse-cft-lib' version '0.19.2474'
+  id 'hmcts.ccd.sdk' version '8.17.0'
+  id 'com.github.hmcts.rse-cft-lib' version '0.19.2596'
   id 'io.freefair.lombok' version '9.5.0'
   id 'au.com.dius.pact' version '4.7.6'
   id "com.avast.gradle.docker-compose" version "0.17.21"
@@ -197,7 +197,7 @@ tasks.register('definitionTest', Test) {
   group = "verification"
   dependsOn 'generateCCDConfig'
   inputs.dir(layout.buildDirectory.dir('definitions'))
-  inputs.property('caseTypeSuffix', providers.environmentVariable('CASE_TYPE_SUFFIX').orElse(''))
+  inputs.property('caseTypeSuffix', provider { environment['CASE_TYPE_SUFFIX'] ?: '' })
   testClassesDirs = sourceSets.test.output.classesDirs
   classpath = sourceSets.test.runtimeClasspath
 
@@ -249,6 +249,8 @@ tasks.register('integration', Test) {
   systemProperty 'feature.make-order-enabled', 'true'
   // This suite uses PostgreSQL containers; background integrations run in cftlibTest.
   systemProperty 'ccd.sdk.decentralised.es-indexer.enabled', 'false'
+  // Spring 7 stops idle cached contexts and restarts them later, but the SDK's doc job worker can't be restarted.
+  systemProperty 'spring.test.context.cache.pause', 'never'
   environment 'LAUNCHDARKLY_OFFLINE', 'true'
   testClassesDirs = sourceSets.integrationTest.output.classesDirs
   classpath = sourceSets.integrationTest.runtimeClasspath
@@ -354,10 +356,6 @@ def getCheckedOutGitCommitHash() {
   }.standardOutput.asText.map { it.trim() }.get()
 }
 
-// integration and cftlibTest run in GitHub Actions on CI (see .github/workflows/integration-tests.yml).
-// Unset means they stay wired into check, so a local ./gradlew check still runs everything.
-def integrationTestsEnabled = System.getenv('INTEGRATION_TESTS_ENABLED') != 'false'
-
 jacoco {
   toolVersion = '0.8.16'
 }
@@ -374,14 +372,11 @@ jacocoTestReport {
 }
 
 tasks.named('sonarqube') {
-  // PR checks skip integration, but Sonar needs its coverage before generating the report.
   dependsOn integration, jacocoTestReport
 }
 
-if (integrationTestsEnabled) {
-  tasks.named('check') {
-    dependsOn integration
-  }
+tasks.named('check') {
+  dependsOn integration
 }
 
 sonarqube {
@@ -405,6 +400,7 @@ sonarqube {
       // Covered by MakeOrderIT, which runs in the integration suite rather than before this scan.
       "**/uk/gov/hmcts/reform/pcs/ccd/event/order/**/*.java"
     property "sonar.cpd.exclusions", "**/uk/gov/hmcts/reform/pcs/ccd/entity/enforcetheorder/WarrantEntity.java," +
+      "**/uk/gov/hmcts/reform/pcs/ccd/domain/enforcetheorder/warrant/WarrantDetails," +
       "**/uk/gov/hmcts/reform/pcs/ccd/domain/enforcetheorder/warrant/StatementOfTruthDetails.java," +
       "**/uk/gov/hmcts/reform/pcs/ccd/domain/genapp/*.java," +
       "**/uk/gov/hmcts/reform/pcs/ccd/domain/documentamend/DocumentAmendDetails.java," +
@@ -547,7 +543,7 @@ dependencies {
   implementation group: 'org.apache.logging.log4j', name: 'log4j-to-slf4j', version: log4JVersion
   implementation group: 'ch.qos.logback', name: 'logback-classic', version: logbackVersion
   implementation group: 'ch.qos.logback', name: 'logback-core', version: logbackVersion
-  implementation group: 'org.postgresql', name: 'postgresql', version: '42.7.14'
+  implementation group: 'org.postgresql', name: 'postgresql', version: '42.7.15'
   implementation group: 'com.github.hmcts', name: 'service-auth-provider-java-client', version: '6.0.1'
   implementation group: 'io.pebbletemplates', name: 'pebble', version: '4.1.3'
   implementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
@@ -575,7 +571,7 @@ dependencies {
   testImplementation group: 'com.auth0', name: 'java-jwt', version: '4.6.2'
   testImplementation group: 'org.wiremock', name: 'wiremock-standalone', version: '3.13.2'
 
-  implementation(group: 'com.github.hmcts', name: 'befta-fw', version: '9.2.12_CCD-8388') {
+  implementation(group: 'com.github.hmcts', name: 'befta-fw', version: '9.2.13_CCD-7762') {
     exclude group: 'org.apache.commons', module: 'commons-compress'
     exclude group: 'com.google.guava', module: 'guava'
     exclude group: 'org.apache.poi', module: 'poi-ooxml'
@@ -659,7 +655,7 @@ tasks.register('migratePostgresDatabase', FlywayMigrateTask) {
 
 project.tasks.named("generateCCDConfig") {
   // the suffix changes the output directory, so a change must rerun the generator
-  inputs.property('caseTypeSuffix', providers.environmentVariable('CASE_TYPE_SUFFIX').orElse(''))
+  inputs.property('caseTypeSuffix', provider { environment['CASE_TYPE_SUFFIX'] ?: '' })
   // random port, so generating never clashes with a running pcs-api or bootWithCCD
   environment 'SERVER_PORT', '0'
   environment 'SPRING_PROFILES_ACTIVE', 'config-gen'
@@ -784,6 +780,9 @@ cftlibTest {
   // Use wiremock spun up by tests (9400) for email and bulk print, so it is isolated and can be queried easily
   environment 'NOTIFY_URL', 'http://localhost:9400'
   environment 'SEND_LETTER_URL', 'http://localhost:9400'
+  // ...and for Docmosis, which converts office documents for bulk print
+  environment 'DOCMOSIS_CONVERT_ENDPOINT', 'http://localhost:9400/rs/convert'
+  environment 'DOCMOSIS_ACCESS_KEY', 'cftlib-docmosis-key'
 
   // Also use wiremock spun up by tests (9400) for doc generation so we can more easily stub dynamic PDF placeholders
   environment 'DOCMOSIS_RENDER_ENDPOINT', 'http://localhost:9400/api/render'
@@ -791,9 +790,12 @@ cftlibTest {
   // The judges' case bundle is rendered in the background through CDAM (CaseBundleTest)
   environment 'CASE_BUNDLE_ENABLED', 'true'
   environment 'CASE_BUNDLE_WORKER_ENABLED', 'true'
+  systemProperty 'feature.case-bundle-view-enabled', 'true'
 
   // Override feature flags for tests
   systemProperty 'feature.bulk-print-enabled', 'true'
+  // ...and on the print-ready letter, which bulk print 2 switches on
+  systemProperty 'feature.bulk-print-2-enabled', 'true'
   // Covering letters in defence/gen-app packs are gated on release 1.4
   systemProperty 'feature.release-1.4-enabled', 'true'
 
@@ -813,9 +815,17 @@ tasks.register('e2eTest') {
 }
 
 
-// Ensure a local check covers Cftlib dev & test. See integrationTestsEnabled above.
-if (integrationTestsEnabled) {
-  check.dependsOn cftlibTest
+check.dependsOn cftlibTest
+
+// Jenkins runs these tests while its deploy track sets these variables for the whole build, so the tests ignore them.
+// Generating definitions on their own, as Jenkins does before importing them, still uses them.
+gradle.taskGraph.whenReady { graph ->
+  def localTests = [test, integration, definitionTest, cftlibTest]
+  if (localTests.any { graph.hasTask(it) }) {
+    (localTests + generateCCDConfig).each { task ->
+      ['CASE_API_URL', 'CASE_TYPE_SUFFIX', 'SHUTTER_SERVICE'].each { task.environment.remove(it) }
+    }
+  }
 }
 
 // Add wiremock docker compose dependency

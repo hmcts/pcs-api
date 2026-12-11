@@ -63,7 +63,7 @@ public class PartyAccessCodeLinkService {
 
         PartyAccessCodeEntity pac = validator.validateAccessCode(caseEntity.getId(), accessCode);
 
-        UUID partyId = pac.getPartyId();
+        UUID partyId = pac.getParty().getId();
 
         List<PartyEntity> defendantPartyEntities = caseEntity.getClaims().getFirst()
             .getClaimParties().stream()

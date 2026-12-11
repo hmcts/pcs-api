@@ -139,7 +139,7 @@ On the **nightly** job, parameters `PLAYWRIGHT_GREP_TAG` and `PLAYWRIGHT_SPEC` b
 
 ### Parallel workers
 
-Defaults to 2 workers on preview, 4 elsewhere. Set `E2E_WORKERS` to override:
+Defaults to 4 workers. Set `E2E_WORKERS` to override:
 
 ```bash
 E2E_WORKERS=1 yarn test:pr

@@ -6,6 +6,7 @@ import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.DecentralisedConfigBuilder;
 import uk.gov.hmcts.ccd.sdk.api.Event;
+import uk.gov.hmcts.ccd.sdk.api.EventMetadata;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
@@ -16,7 +17,6 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.ManageHearingOption;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventStates;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -24,18 +24,23 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.page.managehearing.ManageHearingConfigurer;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeScheduler;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingReadiness;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingService;
-import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingSummaryRenderer;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingService.HearingUpdate;
+import uk.gov.hmcts.reform.pcs.exception.CaseDataValidationException;
+import uk.gov.hmcts.reform.pcs.exception.HearingNotFoundException;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
 import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.List;
-import java.util.Optional;
 
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.manageHearing;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MANAGE_HEARING_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
 
 @Component
@@ -48,25 +53,28 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
     private final HearingService hearingService;
     private final LocationReferenceService locationReferenceService;
     private final PcsCaseService pcsCaseService;
-    private final HearingSummaryRenderer hearingSummaryRenderer;
     private final ConfirmationBodyRenderer confirmationBodyRenderer;
     private final HearingNoticeScheduler hearingNoticeScheduler;
+    private final HearingReadiness hearingReadiness;
+    private final FeatureToggleService featureToggleService;
 
     public ManageHearing(ManageHearingConfigurer manageHearingConfigurer,
                          HearingService hearingService,
                          LocationReferenceService locationReferenceService,
                          PcsCaseService pcsCaseService,
-                         HearingSummaryRenderer hearingSummaryRenderer,
                          ConfirmationBodyRenderer confirmationBodyRenderer,
-                         HearingNoticeScheduler hearingNoticeScheduler) {
+                         HearingNoticeScheduler hearingNoticeScheduler,
+                         HearingReadiness hearingReadiness,
+                         FeatureToggleService featureToggleService) {
 
         this.manageHearingConfigurer = manageHearingConfigurer;
         this.hearingService = hearingService;
         this.locationReferenceService = locationReferenceService;
         this.pcsCaseService = pcsCaseService;
-        this.hearingSummaryRenderer = hearingSummaryRenderer;
         this.confirmationBodyRenderer = confirmationBodyRenderer;
         this.hearingNoticeScheduler = hearingNoticeScheduler;
+        this.hearingReadiness = hearingReadiness;
+        this.featureToggleService = featureToggleService;
     }
 
     @Override
@@ -93,22 +101,22 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
         pcsCase.setPartyMultiSelectionList(hearingService.buildPartyList(pcsCaseEntity));
         setHearingLocation(eventPayload, pcsCase);
 
-        Optional<HearingEntity> editableHearing = hearingService.findEditableHearing(pcsCaseEntity);
-
-        if (editableHearing.isEmpty()) {
+        pcsCase.setSelectedHearingId(null);
+        boolean hasHearing;
+        if (pcsCase.manageHearingR2Enabled()) {
+            var selection = hearingService.buildHearingSelection(pcsCaseEntity);
+            pcsCase.setHearingSelection(selection);
+            hasHearing = !selection.getListItems().isEmpty();
+        } else {
+            pcsCase.setHearingSelection(null);
+            hasHearing = hearingService.findEditableHearing(pcsCaseEntity).isPresent();
+        }
+        if (!hasHearing) {
             hearingService.clearHearingForm(pcsCase);
             pcsCase.setShowManageHearingPage(VerticalYesNo.NO);
             pcsCase.setManageHearingOption(ManageHearingOption.ADD);
-            pcsCase.setSelectedHearingId(null);
         } else {
-            HearingEntity nextHearingEntity = editableHearing.get();
-            String hearingLocation = pcsCase.getHearingLocation();
-            Hearing hearing = pcsCase.getHearing() == null ? Hearing.builder().build() : pcsCase.getHearing();
-            hearing.setHearingId(nextHearingEntity.getId());
-            hearing.setHearingSummaryMarkdown(
-                hearingSummaryRenderer.renderMarkdown(nextHearingEntity, hearingLocation));
-            pcsCase.setHearing(hearing);
-            pcsCase.setSelectedHearingId(null);
+            pcsCase.setHearingSummaryLocation(pcsCase.getHearingLocation());
             pcsCase.setShowManageHearingPage(VerticalYesNo.YES);
         }
 
@@ -144,38 +152,68 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
 
     private SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
         long caseReference = eventPayload.caseReference();
+        State currentState = eventPayload.state();
         PCSCase caseData = eventPayload.caseData();
 
         if (caseData.getShowManageHearingPage() != VerticalYesNo.YES) {
             caseData.setManageHearingOption(ManageHearingOption.ADD);
         }
 
+        // Hearing change notices follow the flag as the server has it, not as the case data last reported it.
+        boolean changeNoticesEnabled = featureToggleService.isEnabled(MANAGE_HEARING_R2)
+            || featureToggleService.isEnabled(CASE_MANAGEMENT_R2);
         String confirmationBody = "";
-        switch (caseData.getManageHearingOption()) {
-            case ADD: {
-                HearingEntity addedHearing = hearingService.addHearing(caseReference, caseData);
-                hearingNoticeScheduler.scheduleHearingNoticeGeneration(caseReference, addedHearing.getId());
-                confirmationBody = confirmationBodyRenderer
-                    .renderHearingAddedConfirmationBody(caseData, caseReference);
-                break;
+        EventMetadata amendment = null;
+        State nextState = null;
+        try {
+            switch (caseData.getManageHearingOption()) {
+                case ADD: {
+                    HearingEntity addedHearing = hearingService.addHearing(caseReference, caseData);
+                    hearingNoticeScheduler.scheduleHearingNoticeGeneration(caseReference, addedHearing,
+                        changeNoticesEnabled);
+                    nextState = hearingReadiness.afterAdding(caseReference, currentState, addedHearing).orElse(null);
+                    confirmationBody = confirmationBodyRenderer
+                        .renderHearingAddedConfirmationBody(caseData, caseReference);
+                    break;
+                }
+                case EDIT: {
+                    HearingUpdate update = hearingService.updateHearing(caseReference, caseData,
+                        changeNoticesEnabled);
+                    // Shown in History as the event's Summary and Comment
+                    amendment = EventMetadata.builder().summary(update.amendmentReason())
+                        .description(update.changes()).build();
+                    if (update.changeNotice() != null) {
+                        hearingNoticeScheduler.scheduleHearingChangeNotice(caseReference, update.changeNotice());
+                        if (!update.newlyIncludedPartyIds().isEmpty()) {
+                            hearingNoticeScheduler.scheduleNoticeOfHearingFor(caseReference, update.hearing(),
+                                update.newlyIncludedPartyIds());
+                        }
+                    } else {
+                        hearingNoticeScheduler.scheduleHearingNoticeGeneration(caseReference, update.hearing(),
+                            changeNoticesEnabled);
+                    }
+                    confirmationBody = confirmationBodyRenderer
+                        .renderHearingEditedConfirmationBody(caseData, caseReference);
+                    break;
+                }
+                case CANCEL: {
+                    // Parties are not sent a notice when a hearing is cancelled: the judge's order gives the reason.
+                    HearingEntity cancelledHearing = hearingService.cancelHearing(caseReference, caseData);
+                    nextState = hearingReadiness.afterCancelling(caseReference, currentState, cancelledHearing)
+                        .orElse(null);
+                    confirmationBody = confirmationBodyRenderer
+                        .renderHearingCancelledConfirmationBody(caseData, caseReference);
+                    break;
+                }
             }
-            case EDIT: {
-                HearingEntity updatedHearing = hearingService.updateHearing(caseReference, caseData);
-                hearingNoticeScheduler.scheduleHearingNoticeGeneration(caseReference, updatedHearing.getId());
-                confirmationBody = confirmationBodyRenderer
-                    .renderHearingEditedConfirmationBody(caseData, caseReference);
-                break;
-            }
-            case CANCEL: {
-                hearingService.cancelHearing(caseData.getHearing());
-                confirmationBody = confirmationBodyRenderer
-                    .renderHearingCancelledConfirmationBody(caseData, caseReference);
-                break;
-            }
+        } catch (HearingNotFoundException | CaseDataValidationException e) {
+            return SubmitResponse.<State>builder().errors(List.of(e.getMessage())).build();
         }
 
         return SubmitResponse.<State>builder()
+            .state(nextState)
             .confirmationBody(confirmationBody)
+            .eventMetadata(amendment)
             .build();
     }
 

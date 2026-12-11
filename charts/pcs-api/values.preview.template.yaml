@@ -28,6 +28,8 @@ java:
         - name: docmosis-access-key
           alias: DOCMOSIS_ACCESS_KEY
   environment:
+    RD_JUDICIAL_ENABLED: "true"
+    RD_JUDICIAL_API_URL: "http://rd-judicial-api-aat.service.core-compute-aat.internal"
     PCS_DB_HOST: "{{ .Release.Name }}-postgresql"
     # HDPI-8115: preview shares one small flexible server across ~70 releases;
     # shrink per-pod pools so idle stacks hold no connections.
@@ -51,6 +53,7 @@ java:
     DB_SCHEDULER_EXECUTOR_ENABLED: true
     BULK_PRINT_SCHEDULE: "FIXED_DELAY|600s"
     BULK_PRINT_LOOKBACK_HOURS: "1"
+    LETTER_STATUS_SYNC_SCHEDULE: "FIXED_DELAY|900s"
     RESPOND_TO_CLAIM_DRAFT_DELETION_SCHEDULE: "DAILY|02:45"
     RESPOND_TO_CLAIM_DRAFT_DELETION_DISCARD_AFTER_DAYS: "30"
     ENFORCEMENT_DRAFT_DELETION_SCHEDULE: "DAILY|03:15"

@@ -1,6 +1,8 @@
+import { resolveLdFlagged } from '@utils/actions/custom-actions/launchDarkly.action';
 import {actionData, actionRecord, IAction} from '@utils/interfaces';
 import test, {expect, Page} from '@playwright/test';
 import {getCaseTypeId} from '@utils/common/caseType.utils';
+import {waitForSpinner} from '@utils/common/locator.utils';
 import {performAction, performActions, performValidation} from '@utils/controller';
 import {
   createCase,
@@ -59,7 +61,8 @@ import {
   underlesseeMortgageeEntitledToClaimRelief,
   wantToUploadDocuments,
 } from '@data/page-data-figma';
-import {LONG_TIMEOUT, MEDIUM_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT} from 'playwright.config';
+import {LONG_TIMEOUT, MEDIUM_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, actionRetries, waitForPageRedirectionTimeout} from 'playwright.config';
+import {checkYourAnswersCaseNote} from '@data/page-data/checkYourAnswersCaseNote.page.data';
 import {compareMaps} from '@utils/common/compareMaps.util';
 import {caseInfo, defendantUserDetails} from './createCaseAPI.action';
 import {createCaseApiData} from '@data/api-data';
@@ -97,7 +100,7 @@ export class CreateCaseAction implements IAction {
       ['extractCaseIdFromAlert', () => this.extractCaseIdFromAlert(page)],
       ['selectClaimantType', () => this.selectClaimantType(fieldName)],
       ['reloginAndFindTheCase', () => this.reloginAndFindTheCase(fieldName)],
-      ['addDefendantDetails', () => this.addDefendantDetails(fieldName as actionRecord)],
+      ['addDefendantDetails', () => this.addDefendantDetails(page, fieldName as actionRecord)],
       ['selectJurisdictionCaseTypeEvent', () => this.selectJurisdictionCaseTypeEvent(page)],
       ['enterTestAddressManually', () => this.enterTestAddressManually(page, fieldName as actionRecord)],
       ['selectClaimType', () => this.selectClaimType(fieldName)],
@@ -133,7 +136,7 @@ export class CreateCaseAction implements IAction {
       ['completingYourClaim', () => this.completingYourClaim(fieldName)],
       ['selectAdditionalReasonsForPossession', () => this.selectAdditionalReasonsForPossession(fieldName)],
       ['selectUnderlesseeOrMortgageeEntitledToClaim', () => this.selectUnderlesseeOrMortgageeEntitledToClaim(fieldName as actionRecord)],
-      ['selectUnderlesseeMortgageeDetails', () => this.selectUnderlesseeMortgageeDetails(fieldName as actionRecord)],
+      ['selectUnderlesseeMortgageeDetails', () => this.selectUnderlesseeMortgageeDetails(page, fieldName as actionRecord)],
       ['wantToUploadDocuments', () => this.wantToUploadDocuments(fieldName as actionRecord)],
       ['uploadAdditionalDocs', () => this.uploadAdditionalDocs(fieldName as actionRecord)],
       ['selectStatementOfTruth', () => this.selectStatementOfTruth(fieldName as actionRecord)],
@@ -142,7 +145,7 @@ export class CreateCaseAction implements IAction {
       ['payClaimFee', () => this.payClaimFee()],
       ['validateDefendantDetails', () => this.validateDefendantDetails(page, fieldName as actionRecord)],
       ['validateClaimantDetails', () => this.validateClaimantDetails(page, fieldName as actionRecord)],
-      ['addCaseNotes', () => this.addCaseNotes(fieldName as actionRecord)],
+      ['addCaseNotes', () => this.addCaseNotes(page, fieldName as actionRecord)],
       ['validateCaseNotesDetails', () => this.validateCaseNotesDetails(page, fieldName as actionRecord)],
       ['validateCaseSummaryDetails', () => this.validateCaseSummaryDetails(page, fieldName as actionRecord)],
       ['validateCaseFileViewFolders', () => this.validateCaseFileViewFolders(page, fieldName as actionData)],
@@ -218,7 +221,10 @@ export class CreateCaseAction implements IAction {
   }
 
   private async extractCaseIdFromAlert(page: Page): Promise<void> {
-    const text = await page.locator('div.alert-message').innerText();
+    // .first(): the banner region can hold several alerts.
+    const alert = page.locator('div.alert-message').first();
+    await alert.waitFor({ state: 'visible', timeout: LONG_TIMEOUT });
+    const text = await alert.innerText();
     caseNumber = text.match(/#([\d-]+)/)?.[1] as string;
     if (!caseNumber) {
       throw new Error(`Case ID not found in alert message: "${text}"`);
@@ -356,7 +362,7 @@ export class CreateCaseAction implements IAction {
     await performAction('clickButton', contactPreferences.continueButton);
   }
 
-  private async addDefendantDetails(defendantData: actionRecord) {
+  private async addDefendantDetails(page: Page, defendantData: actionRecord) {
     await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
     await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {
@@ -396,6 +402,11 @@ export class CreateCaseAction implements IAction {
         const index = i + 1;
         const nameQuestion = defendantDetails.doYouKnowTheDefendantsNameQuestion;
         const nameOption = defendantData[`name${index}Option`] || defendantDetails.noRadioOption;
+        // "Add new" appends a block addressed by index, and clickRadioButton uses a non-polling count().
+        await page.locator(`legend:has-text("${nameQuestion}")`)
+          .nth(index)
+          .waitFor({ state: 'attached', timeout: MEDIUM_TIMEOUT })
+          .catch(() => undefined);
         await performAction('clickRadioButton', {
           question: nameQuestion,
           option: nameOption,
@@ -520,7 +531,7 @@ export class CreateCaseAction implements IAction {
       const needsGrounds = /^(other|no)$/i.test(reason);
       const reasonDisplay = needsGrounds ? `${reason} grounds` : reason;
       await performValidation('text', { text: reasonsForPossession.giveDetailsAboutYourReasonsForPossessionHintText, "elementType": 'paragraph', "index": n });
-      await performAction('inputText', { text: `${reasonsForPossession.giveDetailsAboutYourReasonsForPossessionTextLabel} (${reasonDisplay})`, index: n }, reasonsForPossession.detailsAboutYourReason + "-" + reasons[n]);
+      await performAction('inputText', { text: `${reasonsForPossession.giveDetailsAboutYourReasonsForPossessionTextLabel} (${reasonDisplay})` }, reasonsForPossession.detailsAboutYourReason + "-" + reasons[n]);
     }
     await performAction('clickButton', reasonsForPossession.continue);
   }
@@ -857,7 +868,7 @@ export class CreateCaseAction implements IAction {
     await performAction('clickButton', underlesseeMortgageeDetails.continueButton);
   }
 
-  private async selectUnderlesseeMortgageeDetails(underlesseeOrMortgageeDetail: actionRecord) {
+  private async selectUnderlesseeMortgageeDetails(page: Page, underlesseeOrMortgageeDetail: actionRecord) {
     await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
     await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {
@@ -890,16 +901,16 @@ export class CreateCaseAction implements IAction {
         const index = i + 1;
         const nameQuestion = underlesseeMortgageeDetails.doYouKnowTheNameQuestion;
         const nameOption = underlesseeOrMortgageeDetail[`name${index}Option`] || underlesseeMortgageeDetails.noRadioOption;
+        // As addDefendantDetails: indexed block, and clickRadioButton uses a non-polling count().
+        await page.locator(`legend:has-text("${nameQuestion}")`)
+          .nth(index)
+          .waitFor({ state: 'attached', timeout: MEDIUM_TIMEOUT })
+          .catch(() => undefined);
         await performAction('clickRadioButton', {
           question: nameQuestion,
           option: nameOption,
           index,
         });
-        // await performAction('clickRadioButton', {
-        //   question: nameQuestion,
-        //   option: nameOption,
-        //   index,
-        // });
         if (nameOption === underlesseeMortgageeDetails.yesRadioOption) {
           await performAction('inputText', {text: underlesseeMortgageeDetails.whatIsTheirNameHiddenTextLabel, index: index}, `${underlesseeOrMortgageeDetail.name}${index}`);
         }
@@ -948,11 +959,21 @@ export class CreateCaseAction implements IAction {
     //await performAction('searchCaseFromFindCase', caseNumber);
   }
 
-  private async addCaseNotes(caseNote: actionRecord){
+  private async addCaseNotes(page: Page, caseNote: actionRecord){
     await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid});
     await performValidation('text', {elementType: 'paragraph', text: `Property address: ${addressInfoCaseTab.buildingStreet}, ${addressInfoCaseTab.townCity}, ${addressInfoCaseTab.engOrWalPostcode}`});
     await performAction('inputText', caseNote.label, caseNote.input);
-    await performAction('clickButton', addCaseNote.continueButton);
+    const checkYourAnswers = page.locator('h2', { hasText: checkYourAnswersCaseNote.header }).first();
+    let attempt = 0;
+    let arrived = false;
+    do {
+      attempt++;
+      await performAction('clickButton', addCaseNote.continueButton);
+      arrived = await checkYourAnswers
+        .waitFor({ state: 'visible', timeout: waitForPageRedirectionTimeout })
+        .then(() => true)
+        .catch(() => false);
+    } while (!arrived && attempt < actionRetries);
   }
 
   private async validateDefendantDetails(page: Page, defendantsDetails: actionRecord) {
@@ -1609,17 +1630,15 @@ export class CreateCaseAction implements IAction {
   }
 
   public async validateCaseFileViewFolders(page: Page, caseFileView: actionData) {
-    let folderLocator = page.locator('button.node').filter({ visible: true })
+    const folderLocator = page.locator('button.node').filter({ visible: true });
+    // Folders behind a LaunchDarkly flag resolve to [] when the flag is off.
+    const folder = (await resolveLdFlagged(caseFileView as unknown[])).flat() as string[];
+    // The tree renders progressively and allTextContents() does not poll.
     await expect(async () => {
-      expect(await folderLocator.count()).toBeGreaterThan(0)
-    }).toPass({
-      timeout: MEDIUM_TIMEOUT,
-    });
-    const folderRetrieved = (await folderLocator.allTextContents()).map(item => item.slice(1));
-    const folder: string[] = caseFileView as string[];
-
-    const missingFolders = folder.filter(name => !folderRetrieved.some(text => text.includes(name)));
-    expect(missingFolders, `Missing folders: ${missingFolders.join(", ")}`).toHaveLength(0);
+      const folderRetrieved = (await folderLocator.allTextContents()).map(item => item.slice(1));
+      const missingFolders = folder.filter(name => !folderRetrieved.some(text => text.includes(name)));
+      expect(missingFolders, `Missing folders: ${missingFolders.join(', ')}`).toHaveLength(0);
+    }).toPass({ timeout: LONG_TIMEOUT });
   }
 
   public async validateCaseFileViewIndividualFolder(page: Page, caseFile: actionRecord) {
@@ -1628,7 +1647,7 @@ export class CreateCaseAction implements IAction {
     let ccPayload = caseFile.ccPayload as Record<string, any>;
     let gaPayload = caseFile.gaPayload as Record<string, any>;
     let userInputFiles:string[]= [];
-    const file = caseFile.caseWorkerUpload ?? caseFile.caseWorkerAmend ?? caseFile.genApp ?? caseFile.claimantLRUpload ?? caseFile.defendantLRUpload ?? caseFile.caseWorkerHearing;
+    const file = caseFile.caseWorkerUpload ?? caseFile.caseWorkerAmend ?? caseFile.genApp ?? caseFile.claimantLRUpload ?? caseFile.defendantLRUpload ?? caseFile.caseWorkerHearing ?? caseFile.enforce;
 
     switch (folderName) {
       case 'Property documents':
@@ -1708,14 +1727,22 @@ export class CreateCaseAction implements IAction {
         }
         break;
 
+      case 'Enforcement':
+        if (file) {
+          userInputFiles.push(...(Array.isArray(file) ? file : [file]));
+        }
+        break;
+
       default:
         break;
     }
 
     let folder = page
       .locator('button.node')
-      .filter({ hasText: folderName });
+      .filter({ hasText: folderName })
+      .first();
     let fileLocator = page.locator('button.node.case-file__node').filter({ visible: true })
+    await expect(folder).toBeVisible({ timeout: LONG_TIMEOUT });
     const text = await folder.innerText();
     let fileCount = Number(text.match(/^\d+/)?.[0] ?? 0);
 
@@ -1776,6 +1803,8 @@ export class CreateCaseAction implements IAction {
         expect(fileArray, `validating files for "${folderName}"`).toEqual(expect.arrayContaining(expectedFiles));
       }).toPass({ timeout: LONG_TIMEOUT });
     } else {
+      // The tree expands asynchronously, so poll until the rendered file count settles.
+      await expect(fileLocator).toHaveCount(fileCount, { timeout: LONG_TIMEOUT });
       const actualFileCount = await fileLocator.count();
       expect(actualFileCount, 'File count matching').toEqual(fileCount);
       fileArray = this.cleanFilesArray(await fileLocator.allTextContents(), !!caseFile.caseWorkerHearing);
@@ -1783,9 +1812,9 @@ export class CreateCaseAction implements IAction {
     }
     console.log(`\n✅ The files under section "${folderName}" are \n "${fileArray}"`);
 
-    if ((await folder.getAttribute('aria-expanded')) === 'true') {
-      await folder.click();
-      await expect(folder).toHaveAttribute('aria-expanded', 'false');
+    if ((await folder.first().getAttribute('aria-expanded')) === 'true') {
+      await folder.first().click();
+      await expect(folder.first()).toHaveAttribute('aria-expanded', 'false');
     }
   }
 
@@ -1882,7 +1911,7 @@ export class CreateCaseAction implements IAction {
       }
       await nextButton.click();
       await page.waitForLoadState();
-      await page.locator('.spinner-container').waitFor({ state: 'detached' });
+      await waitForSpinner(page);
       pageNumber++;
     }
   }

@@ -20,6 +20,7 @@ public class TestFeatureFlags {
     TestData testFlagData() {
         TestData data = TestData.dataSource();
         data.update(data.flag(FeatureFlag.MAKE_ORDER.key()).variationForAll(true));
+        data.update(data.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(true));
         return data;
     }
 
