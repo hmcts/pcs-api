@@ -286,7 +286,7 @@ xui-webapp:
       FEATURE_ACCESS_MANAGEMENT_ENABLED: true
       FEATURE_LAU_SPECIFIC_CHALLENGED_ENABLED: true
       PROTOCOL: http
-      PREVIEW_DEPLOYMENT_ID: "deployment-${SERVICE_NAME}"
+      PREVIEW_DEPLOYMENT_ID: "pcs-${CHANGE_ID}"
       LAUNCH_DARKLY_CLIENT_ID: 645baeea2787d812993d9d70
       SERVICE_REF_DATA_MAPPING: >-
         [{"service":"IA","serviceCodes":["BFA1"]},
