@@ -173,7 +173,9 @@ class PartyAccessCodeLinkServiceTest {
         // GIVEN
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenThrow(new CaseNotFoundException(CASE_REFERENCE));
         when(validator.validateAccessCode(PartyAccessCodeLinkService.UNKNOWN_CASE_ID, ACCESS_CODE))
-            .thenReturn(PartyAccessCodeEntity.builder().partyId(UUID.randomUUID()).build());
+            .thenReturn(PartyAccessCodeEntity.builder()
+                .party(PartyEntity.builder().id(UUID.randomUUID()).build())
+                .build());
 
         // WHEN + THEN
         assertThatThrownBy(() -> service.linkPartyByAccessCode(CASE_REFERENCE, ACCESS_CODE, testUser))

@@ -114,7 +114,7 @@ class HashingPartyAccessCodeServiceTest {
 
     private static PartyAccessCodeEntity storedCode(PasswordEncoder encoder, String accessCode) {
         return PartyAccessCodeEntity.builder()
-            .partyId(UUID.randomUUID())
+            .party(PartyEntity.builder().id(UUID.randomUUID()).build())
             .code(encoder.encode(accessCode))
             .build();
     }

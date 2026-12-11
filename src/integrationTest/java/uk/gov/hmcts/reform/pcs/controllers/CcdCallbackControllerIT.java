@@ -62,9 +62,6 @@ class CcdCallbackControllerIT extends AbstractPostgresContainerIT {
     @Autowired
     private IdamAuthenticator idamAuthenticator;
 
-    @Autowired
-    private RequestMappingHandlerAdapter handlerAdapter;
-
     @Test
     @Transactional
     @SuppressWarnings("removal")
