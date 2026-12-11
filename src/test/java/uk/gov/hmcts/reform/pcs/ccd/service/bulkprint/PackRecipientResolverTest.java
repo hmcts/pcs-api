@@ -321,7 +321,8 @@ class PackRecipientResolverTest {
     void shouldCarryTheHlpasLeafletFromTheCandidate() {
         DocumentEntity englishPin = DocumentEntity.builder().id(UUID.randomUUID()).build();
         stubClaimCandidate(caseIn(LegislativeCountry.ENGLAND),
-            new ClaimPackCandidate(PartyRole.DEFENDANT, defendant, List.of(claimForm, englishPin), false, true));
+            new ClaimPackCandidate(PartyRole.DEFENDANT, defendant, List.of(claimForm, englishPin), false,
+                List.of(), true));
 
         List<ResolvedRecipient> resolved = underTest.resolveClaimRecipients(CASE_ID);
 

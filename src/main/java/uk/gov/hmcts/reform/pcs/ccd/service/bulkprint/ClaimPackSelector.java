@@ -31,6 +31,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partie
  * Defendants also get their own access code once it exists (on a Wales case, both the English and the Welsh
  * letter). On a citizen claim the defendant's pack leads with the claim form, then the documents the claimant
  * uploaded with the claim, then the access-code letter, and is posted with the HLPAS legal advice leaflet.
+ * Those uploads are always posted, never left out; only the claimant evidence of other claims may be dropped.
  * Only documents not covered by a {@code PACK_SENT}
  * success row are included, so a failed access-code letter self-heals without re-sending the claim form.
  * When bulk print 2 is on, English and Welsh defendants also receive the application uploads, after
@@ -143,11 +144,13 @@ public class ClaimPackSelector {
         if (welshAccessCode != null) {
             ordered.add(welshAccessCode);
         }
+        // A citizen claim posts the claimant's uploads whatever their size, so none of them is droppable evidence.
+        List<DocumentEntity> evidence = pack.citizenClaim() || sent.contains(key(defendant, pack.claimForm()))
+            ? List.of()
+            : unsentEvidence(pcsCase, claim, defendant, sent);
         if (!pack.citizenClaim()) {
             ordered.add(pack.claimForm());
-            if (!sent.contains(key(defendant, pack.claimForm()))) {
-                addUnsentEvidence(ordered, pcsCase, claim, defendant, sent);
-            }
+            ordered.addAll(evidence);
         }
         List<DocumentEntity> unsent = ordered.stream()
             .filter(document -> !sent.contains(key(defendant, document)))
@@ -161,7 +164,7 @@ public class ClaimPackSelector {
                 pcsCase.getCaseReference(), defendant.getId()));
         }
         return new ClaimPackCandidate(PartyRole.DEFENDANT, defendant, unsent, welshAccessCode != null,
-            pack.citizenClaim());
+            evidence, pack.citizenClaim());
     }
 
     // The claim's own documents are those submitted with it; documents uploaded after issue are case-level.
@@ -182,19 +185,20 @@ public class ClaimPackSelector {
     private record DefendantPack(DocumentEntity claimForm, List<DocumentEntity> uploads, boolean citizenClaim) {
     }
 
-    private void addUnsentEvidence(List<DocumentEntity> unsent, PcsCaseEntity pcsCase, ClaimEntity claim,
-                                   PartyEntity defendant, Set<String> sent) {
+    private List<DocumentEntity> unsentEvidence(PcsCaseEntity pcsCase, ClaimEntity claim, PartyEntity defendant,
+                                                Set<String> sent) {
         LegislativeCountry country = pcsCase.getLegislativeCountry();
-        if (!featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)
+        if (!(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)
+            || featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE))
             || (country != LegislativeCountry.ENGLAND && country != LegislativeCountry.WALES)) {
-            return;
+            return List.of();
         }
-        claim.getClaimDocuments().stream()
+        return claim.getClaimDocuments().stream()
             .map(ClaimDocumentEntity::getDocument)
             .sorted(Comparator.comparing(DocumentEntity::getSubmittedDate,
                 Comparator.nullsLast(Comparator.naturalOrder())))
             .filter(evidence -> !sent.contains(key(defendant, evidence)))
-            .forEach(unsent::add);
+            .toList();
     }
 
     private DocumentEntity accessCodeDocument(PcsCaseEntity pcsCase, PartyEntity defendant, boolean welsh) {

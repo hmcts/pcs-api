@@ -149,6 +149,23 @@ class ClaimPackSelectorTest {
         assertThat(result.getFirst().documents()).containsExactly(claimForm);
         assertThat(result.get(1).party()).isEqualTo(defendantA);
         assertThat(result.get(1).documents()).containsExactly(pinA, claimForm, earlierRent, laterNotice);
+        assertThat(result.get(1).evidence()).containsExactly(earlierRent, laterNotice);
+    }
+
+    @Test
+    @DisplayName("Puts application evidence after the claim form with the claim pack evidence flag alone")
+    void shouldIncludeApplicationEvidenceWithTheClaimPackEvidenceFlag() {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
+        DocumentEntity pinA = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA);
+        DocumentEntity notice = evidence("notice.pdf", Instant.parse("2026-10-02T10:00:00Z"));
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
+        PcsCaseEntity pcsCase = englishCase(pinA);
+        attachEvidence(pcsCase, notice);
+
+        assertThat(defendantCandidates(pcsCase)).singleElement().satisfies(candidate -> {
+            assertThat(candidate.documents()).containsExactly(pinA, claimForm, notice);
+            assertThat(candidate.evidence()).containsExactly(notice);
+        });
     }
 
     @Test
@@ -205,6 +222,7 @@ class ClaimPackSelectorTest {
             .findFirst()
             .orElseThrow();
         assertThat(defendantPack.documents()).containsExactly(pinA);
+        assertThat(defendantPack.evidence()).isEmpty();
     }
 
     @Test
@@ -720,6 +738,22 @@ class ClaimPackSelectorTest {
             assertThat(candidate.documents())
                 .containsExactly(claimForm, tenancyAgreement, notice, rentStatement, other, pinA);
             assertThat(candidate.includesHlpasLeaflet()).isTrue();
+        });
+    }
+
+    @Test
+    @DisplayName("Posts a citizen claim's uploads as pack documents, never as droppable evidence, with the flags on")
+    void shouldNeverTreatCitizenClaimUploadsAsDroppableEvidence() {
+        enableBulkPrint2();
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
+        DocumentEntity tenancyAgreement = document(DocumentType.TENANCY_AGREEMENT, null);
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
+        PcsCaseEntity pcsCase = citizenClaimCase(List.of(tenancyAgreement));
+        pcsCase.setLegislativeCountry(LegislativeCountry.ENGLAND);
+
+        assertThat(underTest.findClaimPackCandidates(pcsCase)).singleElement().satisfies(candidate -> {
+            assertThat(candidate.documents()).contains(tenancyAgreement);
+            assertThat(candidate.evidence()).isEmpty();
         });
     }
 
