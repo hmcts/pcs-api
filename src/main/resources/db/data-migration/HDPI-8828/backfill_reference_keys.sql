@@ -1,7 +1,7 @@
 -- HDPI-8828: backfill the MRD reference key columns from the legacy PCS values.
 --
 -- One-off, run by hand with psql. Not a Flyway migration. Needs the claim_ground_subtype
--- migration (V069, HDPI-8828) and party.entity_role_code_key (V066, HDPI-8526) applied first.
+-- migration (V072, HDPI-8828) and party.entity_role_code_key (V066, HDPI-8526) applied first.
 -- claim_ground.grounds_subtype_key is not used: sub-grounds go into claim_ground_subtype.
 --
 --   psql -v ON_ERROR_STOP=1 -f backfill_reference_keys.sql
