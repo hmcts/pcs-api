@@ -205,6 +205,19 @@ class DecideApplicationIT extends OrderEventIT {
     }
 
     @Test
+    @DisplayName("records what the judge decided about the application, which closes it for any other order")
+    void recordsWhatTheJudgeDecided() {
+        issue(judgeDecides(genAppId, "dismiss"));
+
+        assertThat(jdbcTemplate.queryForList("SELECT decision FROM order_gen_app WHERE gen_app_id = ?",
+            String.class, genAppId)).containsExactly("DISMISSED");
+        assertThat(genAppState()).isEqualTo("GEN_APP_CLOSED");
+        assertThat(events.external(caseReference, MAKE_ORDER).as(judge)
+            .withClientContext(Map.of("genAppId", genAppId.toString())).startExpectingRejection())
+            .containsExactly(MakeOrder.ALREADY_DECIDED);
+    }
+
+    @Test
     @DisplayName("closes an application court staff say the order's wording disposes of, though the judge's answers "
         + "did not decide it")
     void closesAnApplicationCourtStaffRecordAsDisposedOf() {
@@ -366,6 +379,10 @@ class DecideApplicationIT extends OrderEventIT {
         GenAppDecision decision = switch (answer) {
             case "none" -> null;
             case "list" -> GenAppDecision.LISTED;
+            case "dismiss" -> GenAppDecision.DISMISSED;
+            case "strike-out" -> GenAppDecision.STRUCK_OUT;
+            case "adjourn" -> GenAppDecision.HEARING_ADJOURNED;
+            case "suspend" -> GenAppDecision.ENFORCEMENT_SUSPENDED;
             default -> GenAppDecision.DISPOSED;
         };
         return decision == null ? List.of() : List.of(new ApplicationDecision(genAppId, decision));

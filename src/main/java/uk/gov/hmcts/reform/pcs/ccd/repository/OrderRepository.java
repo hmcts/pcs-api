@@ -31,7 +31,7 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID> {
 
     /** Whether an issued order has disposed of the application. */
     @Query(value = "SELECT EXISTS (SELECT 1 FROM order_gen_app WHERE gen_app_id = :genAppId "
-        + "AND decision = 'DISPOSED')", nativeQuery = true)
+        + "AND decision <> 'LISTED')", nativeQuery = true)
     boolean isGenAppDecided(UUID genAppId);
 
     /** Whether an issued order has listed the application for a hearing. */

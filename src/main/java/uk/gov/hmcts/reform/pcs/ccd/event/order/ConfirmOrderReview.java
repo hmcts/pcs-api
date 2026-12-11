@@ -24,7 +24,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.Issue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.IssuedOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.ReviewDateEntry;
-import uk.gov.hmcts.reform.pcs.ccd.domain.order.GenAppDecision;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MoneyJudgment;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderLink;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
@@ -176,11 +175,12 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
             .forEach(decided -> order.getGenAppDecisions().put(decided.genAppId(), decided.decision()));
         // An application the order disposes of closes when the order is issued.
         issuing.applicationDecisions().stream()
-            .filter(decided -> decided.decision() == GenAppDecision.DISPOSED)
+            .filter(decided -> decided.decision().disposes())
             .forEach(decided -> order.getPcsCase().findGenApp(decided.genAppId()).ifPresent(GenAppEntity::close));
         order.setSeal(issue.seal());
         order.setMadeOn(OrderStart.Order.madeOn(order, submitted));
-        // What it decides about the case's claim; an order making no order on it records nothing.
+        // What it decides about the case's claim, an adjournment of it included; an order making no order on it
+        // records nothing.
         ClaimEntity claim = order.getPcsCase().getMainClaim();
         if (claim != null && issue.claimOutcome().kind() != ClaimOutcome.Kind.NO_ORDER) {
             order.getClaimOutcomes().put(claim.getId(), issue.claimOutcome());
@@ -190,6 +190,7 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
         }
         order.setCosts(issue.costs());
         order.setRestitutionPermitted(issue.restitutionPermitted());
+        order.setHighCourtEnforcement(issue.highCourtEnforcement());
         issue.moneyJudgments().stream()
             .map(judgment -> MoneyJudgmentEntity.of(order, validJudgment(order, judgment)))
             .forEach(order.getMoneyJudgments()::add);

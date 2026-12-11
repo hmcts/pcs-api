@@ -344,6 +344,22 @@ class ConfirmOrderReviewIT extends OrderEventIT {
             .hasMessageContaining("money_judgment_status_date_check");
     }
 
+    @Test
+    @DisplayName("records an adjournment of the claim, and a transfer of enforcement to the High Court")
+    void recordsAnAdjournmentAndATransferToTheHighCourt() {
+        Order order = judgeSubmitsOrder("the judge's order");
+        var freeForm = new IssuedOrder(OrderType.FREE_FORM, Map.of(), WORDING, "the judge's wording");
+
+        asCaseworker.submitExpectingSuccess(new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(),
+            "staff-review", null, new Issue(freeForm, List.of(), HIGH_COURT, true, List.of(), true,
+                ClaimOutcome.of(ClaimOutcome.Kind.ADJOURNED_GENERALLY), null, List.of(), false, true)));
+
+        assertThat(jdbcTemplate.queryForObject("SELECT kind FROM order_claim WHERE order_id = ?", String.class,
+            order.id())).isEqualTo("ADJOURNED_GENERALLY");
+        assertThat(jdbcTemplate.queryForObject("SELECT high_court_enforcement FROM orders WHERE id = ?",
+            Boolean.class, order.id())).isTrue();
+    }
+
     private static ConfirmOrderReviewRequest issuing(Order order, IssuedOrder issued, List<MoneyJudgment> judgments) {
         return new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), "staff-review", null,
             new Issue(issued, List.of(), HIGH_COURT, true, List.of(), true, OTHER, OrderCosts.CLAIMANT_PAYS_SUMMARY,
