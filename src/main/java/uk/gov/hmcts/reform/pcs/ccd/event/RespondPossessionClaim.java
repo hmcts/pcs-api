@@ -17,7 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.SubmitEventHandl
 import uk.gov.hmcts.reform.pcs.ccd.page.respondpossessionclaim.page.RespondToPossessionDraftSavePage;
 
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.respondPossessionClaim;
-import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
+import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyEventHistoryRoles.PARTY_EVENT_HISTORY_ROLES;
 
 @Component
 @Slf4j
@@ -47,7 +47,7 @@ public class RespondPossessionClaim implements CCDConfig<PCSCase, State, UserRol
             .grant(Permission.CRU, UserRole.DEFENDANT)
             .grant(Permission.CRU, UserRole.DEFENDANT_SOLICITOR)
             .grant(Permission.CRU, UserRole.GA_DEFENDANT_SOLICITOR)
-            .grantHistoryOnly(JUDICIAL_HISTORY_ROLES);
+            .grantHistoryOnly(PARTY_EVENT_HISTORY_ROLES);
         new PageBuilder(eventBuilder)
             .add(respondToPossessionDraftSavePage);
     }

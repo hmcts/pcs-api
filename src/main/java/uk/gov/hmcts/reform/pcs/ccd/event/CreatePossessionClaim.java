@@ -30,7 +30,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.createPossessionClaim;
-import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
+import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyEventHistoryRoles.PARTY_EVENT_HISTORY_ROLES;
 
 
 @Slf4j
@@ -58,7 +58,7 @@ public class CreatePossessionClaim implements CCDConfig<PCSCase, State, UserRole
                 .grant(Permission.CRUD, UserRole.PCS_SOLICITOR)
                 .grant(Permission.CRUD, UserRole.GA_CLAIMANT_SOLICITOR)
                 .grant(Permission.CRUD, UserRole.CLAIMANT)
-                .grantHistoryOnly(JUDICIAL_HISTORY_ROLES);
+                .grantHistoryOnly(PARTY_EVENT_HISTORY_ROLES);
 
         new PageBuilder(eventBuilder)
             .add(new StartTheService())

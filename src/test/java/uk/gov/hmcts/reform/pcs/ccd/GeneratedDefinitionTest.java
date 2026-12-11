@@ -129,6 +129,25 @@ class GeneratedDefinitionTest {
     }
 
     @Test
+    void hearingCentreStaffSeePartyEventsInHistory() {
+        Map<String, Set<String>> eventReaders = new HashMap<>();
+        for (JsonNode row : rows(DEFINITION_DIR.resolve("AuthorisationCaseEvent"))) {
+            if (row.get("CRUD").asText().contains("R")) {
+                eventReaders.computeIfAbsent(row.get("CaseEventID").asText(), k -> new HashSet<>())
+                    .add(row.get("UserRole").asText());
+            }
+        }
+
+        List.of(
+            "createPossessionClaim", "resumePossessionClaim", "citizenCreatePossessionClaim",
+            "citizenMakePossessionClaim", "respondPossessionClaim", "makeAnApplication",
+            "claimantMakeAnApplication", "submitDraftOrder", "enforceTheOrder",
+            "resumeEnforcementOrder", "confirmEviction"
+        ).forEach(eventId -> assertThat(eventReaders.get(eventId)).as(eventId)
+            .contains("hearing-centre-admin", "hearing-centre-team-leader"));
+    }
+
+    @Test
     void historyTabHoldsOnlyTheHistoryViewer() {
         assertThat(tabs.get("CaseHistory")).extracting(row -> row.get("CaseFieldID").asText())
             .containsExactly("caseHistory");
