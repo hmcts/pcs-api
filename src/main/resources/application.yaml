@@ -188,6 +188,8 @@ notify:
     notice-of-change-no-longer-representing: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_NO_LONGER_REPRESENTING:b5223559-6419-4849-a609-aac606b17a86}
     notice-of-change-other-party-represented: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_OTHER_PARTY_REPRESENTED:f7963e8e-c868-42fe-9367-0038552ca851}
     notice-of-hearing: ${NOTIFY_TEMPLATE_NOTICE_OF_HEARING:f2025c6f-0287-4d9d-a447-d7815d33f608}
+    writ-of-possession: ${NOTIFY_TEMPLATE_WRIT_OF_POSSESSION:e9fa05ec-928f-40e5-a353-2912b1999219}
+    warrant-of-possession: ${NOTIFY_TEMPLATE_WARRANT_OF_POSSESSION:c97a7dba-2c44-427a-b1d0-a2ca12e195c9}
     hearing-change-notice: ${NOTIFY_TEMPLATE_HEARING_CHANGE_NOTICE:f6d18c5a-4a6c-4ecf-aef7-3a298773db0c}
     order-issued: ${NOTIFY_TEMPLATE_ORDER_ISSUED:3b781b38-23ad-44b9-9c24-d865ac199fa2}
   legacy-templates:
@@ -420,6 +422,21 @@ hearing-notice:
   request:
     max-retries: ${HEARING_NOTICE_MAX_RETRIES:5}
     backoff-delay-seconds: ${HEARING_NOTICE_BACKOFF_DELAY_SECONDS:3600s}
+
+writ-of-possession:
+  request:
+    max-retries: ${WRIT_OF_POSSESSION_MAX_RETRIES:5}
+    backoff-delay-seconds: ${WRIT_OF_POSSESSION_BACKOFF_DELAY_SECONDS:3600s}
+
+warrant-of-possession:
+  request:
+    max-retries: ${WARRANT_OF_POSSESSION_MAX_RETRIES:5}
+    backoff-delay-seconds: ${WARRANT_OF_POSSESSION_BACKOFF_DELAY_SECONDS:3600s}
+
+risk-assessment:
+  request:
+    max-retries: ${RISK_ASSESSMENT_MAX_RETRIES:5}
+    backoff-delay-seconds: ${RISK_ASSESSMENT_BACKOFF_DELAY_SECONDS:3600s}
 
 role-assignment:
   request:
