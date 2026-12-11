@@ -46,6 +46,6 @@ public class DocumentsTaskGroupEvaluator implements TaskGroupEvaluator {
             && ctx.caseEntity() != null
             && ctx.caseEntity().getDocuments() != null
             && ctx.caseEntity().getDocuments().stream()
-                .anyMatch(document -> document.getType() != DocumentType.DEFENDANT_ACCESS_CODE);
+                .anyMatch(document -> !DocumentType.isPostalRecord(document.getType()));
     }
 }

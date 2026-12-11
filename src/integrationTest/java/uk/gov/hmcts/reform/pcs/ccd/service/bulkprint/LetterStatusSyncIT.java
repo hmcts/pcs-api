@@ -20,6 +20,7 @@ import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -72,6 +73,34 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
         assertThat(letter.getRecipientName()).isEqualTo("Jane Doe");
         assertThat(letter.getRecipientAddress()).containsExactly("1 High Street", "London", "W1 1AA");
         assertThat(packSentRowIdsFor(letterId)).containsExactly(activityIdOf(letterId));
+    }
+
+    @Test
+    void keepsTheLetterContentsAsADocumentOnTheCaseLinkedFromTheLetter() {
+        PartyEntity recipient = saveCaseWithParty();
+        UUID letterId = UUID.randomUUID();
+        UUID storedId = UUID.randomUUID();
+        LetterContents contents = new LetterContents(storedId, "http://dm-store:8080/documents/" + storedId,
+            "http://dm-store:8080/documents/" + storedId + "/binary", "CPD-01-IN1-contents.pdf", 2048L,
+            "a".repeat(64), "b".repeat(64));
+
+        accessCodeActivityLogService.recordPackSent(recipient.getPcsCase(), recipient,
+            PackDetails.sent(LetterType.DEFENDANT_CLAIM_PACK, List.of(), letterId),
+            new SentLetter(letterId, "Jane Doe", List.of("1 High Street"), List.of(), contents));
+
+        LetterEntity letter = letterRepository.findById(letterId).orElseThrow();
+        assertThat(letter.getLetterSha256()).isEqualTo("a".repeat(64));
+        assertThat(letter.getContentsSha256()).isEqualTo("b".repeat(64));
+        Map<String, Object> document = jdbcTemplate.queryForMap(
+            "SELECT type, document_id, party_id, case_id FROM document WHERE id = ?", letter.getContentsDocumentId());
+        assertThat(document.get("type")).isEqualTo("LETTER_CONTENTS");
+        assertThat(document.get("document_id")).isEqualTo(storedId);
+        assertThat(document.get("party_id")).isEqualTo(recipient.getId());
+        assertThat(document.get("case_id")).isEqualTo(recipient.getPcsCase().getId());
+        // Saving it schedules attaching it in CDAM, which clears the time to live it was stored with.
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM scheduled_tasks WHERE task_name = "
+            + "'attach-document-task' AND task_instance = ?", Integer.class,
+            letter.getContentsDocumentId().toString())).isEqualTo(1);
     }
 
     @Test

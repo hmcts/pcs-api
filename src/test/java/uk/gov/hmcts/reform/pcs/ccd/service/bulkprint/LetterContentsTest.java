@@ -1,0 +1,246 @@
+package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
+
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.DocToolkit;
+import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.service.coverletter.CoveringLetterProvider;
+import uk.gov.hmcts.reform.pcs.ccd.service.coversheet.CoversheetProvider;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
+import uk.gov.hmcts.reform.sendletter.api.SendLetterApi;
+import uk.gov.hmcts.reform.sendletter.api.SendLetterResponse;
+import uk.gov.hmcts.reform.sendletter.api.model.v3.LetterV3;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * A defendant claim pack built by the real SDK converter, keeping its contents: what is kept is exactly what is
+ * posted after the coversheet and access code letter, and the access code letter is never in it.
+ */
+@ExtendWith(MockitoExtension.class)
+class LetterContentsTest {
+
+    private static final String ACCESS_CODE = "ABCD1234EFGH";
+
+    @TempDir
+    private Path tempDir;
+
+    @Mock
+    private CoversheetProvider coversheetProvider;
+    @Mock
+    private CoveringLetterProvider coveringLetterProvider;
+    @Mock
+    private LetterDocumentFetcher letterDocumentFetcher;
+    @Mock
+    private SendLetterApi sendLetterApi;
+    @Mock
+    private AuthTokenGenerator authTokenGenerator;
+    @Mock
+    private CaseReferenceFormatter caseReferenceFormatter;
+    @Mock
+    private FeatureToggleService featureToggleService;
+    @Mock
+    private BlankClaimPackFormsProvider blankClaimPackFormsProvider;
+    @Mock
+    private LetterContentsStore letterContentsStore;
+
+    private BulkPrintService underTest;
+
+    private final PcsCaseEntity pcsCase = PcsCaseEntity.builder().caseReference(1234567890123456L).build();
+    private final PartyEntity defendant = PartyEntity.builder().id(UUID.randomUUID()).build();
+    private final AddressUK address = AddressUK.builder()
+        .addressLine1("1 High Street").postTown("London").postCode("W1 1AA").build();
+    private final DocumentEntity accessCode = document("access-code.pdf", DocumentType.DEFENDANT_ACCESS_CODE);
+    private final DocumentEntity claimForm = document("claim-form.pdf", DocumentType.CLAIM);
+    private final DocumentEntity rentStatement = document("rent-statement.pdf", DocumentType.RENT_STATEMENT);
+
+    @BeforeEach
+    void setUp() throws IOException {
+        underTest = new BulkPrintService(coversheetProvider, coveringLetterProvider, letterDocumentFetcher,
+            new BulkPrintLetterAssembler(DocToolkit.builder().tempDirectory(tempDir).build()), new PdfMerger(),
+            sendLetterApi, authTokenGenerator, caseReferenceFormatter, featureToggleService,
+            blankClaimPackFormsProvider, letterContentsStore);
+        lenient().when(featureToggleService.isEnabled(any())).thenReturn(false);
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
+        lenient().when(authTokenGenerator.generate()).thenReturn("s2s");
+        when(caseReferenceFormatter.formatCaseReferenceWithDashes(any())).thenReturn("1234-5678-9012-3456");
+        when(coversheetProvider.render(any(), any(), any())).thenReturn(pdfSaying("Jane Doe, 1 High Street"));
+        when(blankClaimPackFormsProvider.getBlankResponseForm()).thenReturn(pdfSaying("Blank defence form"));
+        when(blankClaimPackFormsProvider.getBlankCounterclaimForm()).thenReturn(pdfSaying("Blank counterclaim"));
+        lenient().when(sendLetterApi.sendLetter(eq("s2s"), any(LetterV3.class)))
+            .thenReturn(new SendLetterResponse(UUID.randomUUID()));
+        when(letterDocumentFetcher.fetchBytes(accessCode.getDocumentId()))
+            .thenReturn(pdfSaying("Your access code is " + ACCESS_CODE));
+        when(letterDocumentFetcher.fetchBytes(claimForm.getDocumentId())).thenReturn(pdfSaying("Claim form"));
+        when(letterDocumentFetcher.fetchBytes(rentStatement.getDocumentId()))
+            .thenReturn(pdfSaying("Rent statement"));
+    }
+
+    @Test
+    @DisplayName("Keeps every page posted after the access code letter, and never the access code letter")
+    void shouldKeepWhatFollowsTheAccessCodeLetterAsPosted() throws IOException {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_LETTER_CONTENTS)).thenReturn(true);
+        when(letterContentsStore.store(anyLong(), any(), any(), any())).thenReturn(contents());
+
+        SentLetter sent = send();
+
+        ArgumentCaptor<byte[]> letter = ArgumentCaptor.forClass(byte[].class);
+        ArgumentCaptor<byte[]> kept = ArgumentCaptor.forClass(byte[].class);
+        verify(letterContentsStore).store(eq(1234567890123456L), eq(LetterType.DEFENDANT_CLAIM_PACK),
+            letter.capture(), kept.capture());
+        assertThat(letter.getValue()).isEqualTo(posted());
+        assertThat(sent.contents()).isEqualTo(contents());
+
+        List<String> postedPages = pages(letter.getValue());
+        List<String> keptPages = pages(kept.getValue());
+        // Coversheet and access code letter, each on its own sheet, then the kept contents page for page.
+        assertThat(postedPages.get(0)).contains("Jane Doe, 1 High Street");
+        assertThat(postedPages.get(2)).contains(ACCESS_CODE);
+        assertThat(postedPages.subList(4, postedPages.size())).isEqualTo(keptPages);
+        assertThat(String.join("\n", keptPages))
+            .doesNotContain(ACCESS_CODE)
+            .doesNotContain("Jane Doe")
+            .contains("Claim form", "Rent statement", "Blank defence form", "Blank counterclaim");
+    }
+
+    @Test
+    @DisplayName("Lays the letter out as it is laid out without keeping its contents")
+    void shouldPostTheSamePagesWhetherOrNotTheContentsAreKept() throws IOException {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_LETTER_CONTENTS)).thenReturn(false);
+        send();
+        final List<String> withoutKeeping = pages(posted());
+
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_LETTER_CONTENTS)).thenReturn(true);
+        when(letterContentsStore.store(anyLong(), any(), any(), any())).thenReturn(contents());
+        send();
+        List<String> keeping = pages(posted());
+
+        assertThat(keeping).isEqualTo(withoutKeeping);
+    }
+
+    @Test
+    @DisplayName("Stores the contents before posting, and posts nothing when they cannot be stored")
+    void shouldPostNothingWhenTheContentsCannotBeStored() {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_LETTER_CONTENTS)).thenReturn(true);
+        when(letterContentsStore.store(anyLong(), any(), any(), any()))
+            .thenThrow(new IllegalStateException("CDAM unavailable"));
+
+        assertThatThrownBy(this::send).hasMessage("CDAM unavailable");
+
+        verify(sendLetterApi, never()).sendLetter(any(), any(LetterV3.class));
+    }
+
+    @Test
+    @DisplayName("Stores the contents before Send Letter is asked to post the letter")
+    void shouldStoreTheContentsBeforePosting() {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_LETTER_CONTENTS)).thenReturn(true);
+        when(letterContentsStore.store(anyLong(), any(), any(), any())).thenReturn(contents());
+
+        send();
+
+        InOrder order = inOrder(letterContentsStore, sendLetterApi);
+        order.verify(letterContentsStore).store(anyLong(), any(), any(), any());
+        order.verify(sendLetterApi).sendLetter(eq("s2s"), any(LetterV3.class));
+    }
+
+    @Test
+    @DisplayName("Keeps nothing while the flag is off")
+    void shouldKeepNothingWithTheFlagOff() {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_LETTER_CONTENTS)).thenReturn(false);
+
+        SentLetter sent = send();
+
+        assertThat(sent.contents()).isNull();
+        verify(letterContentsStore, never()).store(anyLong(), any(), any(), any());
+    }
+
+    private SentLetter send() {
+        return underTest.sendPack(pcsCase, defendant, LetterType.DEFENDANT_CLAIM_PACK, "Jane Doe", address,
+            List.of(accessCode, claimForm, rentStatement), List.of(rentStatement));
+    }
+
+    private byte[] posted() {
+        ArgumentCaptor<LetterV3> letter = ArgumentCaptor.forClass(LetterV3.class);
+        verify(sendLetterApi, atLeastOnce()).sendLetter(eq("s2s"), letter.capture());
+        return Base64.getDecoder().decode(letter.getValue().documents.getFirst().content);
+    }
+
+    private static LetterContents contents() {
+        return new LetterContents(UUID.fromString("00000000-0000-0000-0000-000000000001"), "url", "binary",
+            "CPD-01-IN1-contents.pdf", 1L, "a".repeat(64), "b".repeat(64));
+    }
+
+    private static List<String> pages(byte[] pdf) throws IOException {
+        List<String> pages = new ArrayList<>();
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            PDFTextStripper stripper = new PDFTextStripper();
+            for (int page = 1; page <= document.getNumberOfPages(); page++) {
+                stripper.setStartPage(page);
+                stripper.setEndPage(page);
+                pages.add(stripper.getText(document).strip());
+            }
+        }
+        return pages;
+    }
+
+    private static DocumentEntity document(String fileName, DocumentType type) {
+        return DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .fileName(fileName).contentType("application/pdf").type(type).build();
+    }
+
+    private static byte[] pdfSaying(String text) throws IOException {
+        try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            document.addPage(page);
+            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                content.beginText();
+                content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 12);
+                content.newLineAtOffset(100, 700);
+                content.showText(text);
+                content.endText();
+            }
+            document.save(out);
+            return out.toByteArray();
+        }
+    }
+}

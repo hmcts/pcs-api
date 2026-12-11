@@ -63,4 +63,15 @@ public class LetterEntity {
 
     @Column(name = "last_checked_at")
     private LocalDateTime lastCheckedAt;
+
+    /** The document holding what the letter carried after its coversheet and access code letters, when kept. */
+    @Column(name = "contents_document_id")
+    private UUID contentsDocumentId;
+
+    /** SHA-256 of the whole letter as posted. */
+    @Column(name = "letter_sha256")
+    private String letterSha256;
+
+    @Column(name = "contents_sha256")
+    private String contentsSha256;
 }
