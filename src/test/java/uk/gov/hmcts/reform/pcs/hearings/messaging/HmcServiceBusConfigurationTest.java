@@ -11,6 +11,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.test.util.ReflectionTestUtils;
+import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingNoticeScheduler;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingPersistenceService;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingService;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
@@ -35,6 +36,7 @@ class HmcServiceBusConfigurationTest {
         .withBean(ObjectMapper.class, ObjectMapper::new)
         .withBean(HmcHearingService.class, () -> mock(HmcHearingService.class))
         .withBean(HmcHearingPersistenceService.class, () -> mock(HmcHearingPersistenceService.class))
+        .withBean(HmcHearingNoticeScheduler.class, () -> mock(HmcHearingNoticeScheduler.class))
         .withBean(FeatureToggleService.class, () -> mock(FeatureToggleService.class))
         .withPropertyValues("hmc.serviceId=AAA3");
 

@@ -143,6 +143,12 @@ hmc:
     max-delivery-count: ${HEARINGS_SERVICEBUS_MAX_DELIVERY_COUNT:10}
     activation-check-interval: ${HEARINGS_SERVICEBUS_ACTIVATION_CHECK_INTERVAL:PT30S}
   serviceId: ${HMC_SERVICE_ID:AAA3}
+  hearing-notice:
+    # UK time a standard-priority hearing notice task runs at, to fit the Xerox print run.
+    standard-send-time: ${HMC_HEARING_NOTICE_STANDARD_SEND_TIME:15:00}
+    # Retries of a failed notice task: 24 at an hour apart, so a task keeps trying for about 24 hours.
+    max-retries: ${HMC_HEARING_NOTICE_MAX_RETRIES:24}
+    backoff-delay-seconds: ${HMC_HEARING_NOTICE_BACKOFF_DELAY_SECONDS:3600s}
 
 rd-judicial:
   enabled: ${RD_JUDICIAL_ENABLED:false}

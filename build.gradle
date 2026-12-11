@@ -855,6 +855,20 @@ if (System.getenv("LOCAL_DOC_SERVICES") == "true") {
   composeFiles.add('docker-compose-documents.yml')
 }
 
+// Azure Service Bus emulator, so bootWithCCD consumes HMC hearing notifications locally
+def localServiceBus = System.getenv("LOCAL_SERVICE_BUS") == "true"
+if (localServiceBus) {
+  composeFiles.add('docker-compose-servicebus.yml')
+}
+
+bootWithCCD {
+  if (localServiceBus) {
+    environment 'HEARINGS_SERVICEBUS_CONNECTION_STRING',
+      'Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;'
+    environment 'HEARINGS_SERVICEBUS_SUBSCRIPTION', 'hmc-to-pcs-subscription-local'
+  }
+}
+
 dockerCompose {
   useComposeFiles = composeFiles
   stopContainers = cleanUpContainers
@@ -866,6 +880,31 @@ dockerCompose {
 
 composeUp.doFirst {
   dockerCompose.dockerExecutable = ("which docker".execute().text).replaceAll("\n", "")
+}
+
+// The emulator image has no shell for a Docker healthcheck, so wait on its health endpoint instead
+composeUp.doLast {
+  if (localServiceBus) {
+    def deadline = System.currentTimeMillis() + 180_000
+    def healthy = false
+    while (!healthy && System.currentTimeMillis() < deadline) {
+      try {
+        def connection = URI.create('http://localhost:5300/health').toURL().openConnection()
+        connection.connectTimeout = 2000
+        connection.readTimeout = 2000
+        healthy = connection.responseCode == 200
+      } catch (IOException ignored) {
+        // not listening yet
+      }
+      if (!healthy) {
+        sleep(5000)
+      }
+    }
+    if (!healthy) {
+      throw new GradleException('Service Bus emulator did not become healthy on http://localhost:5300/health')
+    }
+    logger.quiet('Service Bus emulator is up')
+  }
 }
 
 tasks.named("processIntegrationTestResources") {

@@ -1,0 +1,25 @@
+# Local Azure Service Bus emulator with HMC's hmc-to-cft-aat topic and a pcs subscription, so pcs-api can consume
+# HMC hearing notifications locally. See "Running with the Service Bus emulator" in the README.
+services:
+  servicebus-emulator:
+    image: mcr.microsoft.com/azure-messaging/servicebus-emulator:latest
+    container_name: servicebus-emulator
+    ports:
+      - "5672:5672"
+      - "5300:5300"
+    volumes:
+      - ./servicebus-emulator/Config.json:/ServiceBus_Emulator/ConfigFiles/Config.json:ro
+    environment:
+      SQL_SERVER: servicebus-sql
+      MSSQL_SA_PASSWORD: ${SERVICEBUS_EMULATOR_SQL_PASSWORD:-LocalEmulator_Passw0rd!}
+      ACCEPT_EULA: "Y"
+      SQL_WAIT_INTERVAL: 15
+    depends_on:
+      - servicebus-sql
+
+  servicebus-sql:
+    image: mcr.microsoft.com/azure-sql-edge:latest
+    container_name: servicebus-sql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SERVICEBUS_EMULATOR_SQL_PASSWORD:-LocalEmulator_Passw0rd!}
