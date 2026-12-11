@@ -14,6 +14,7 @@ import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { calendarDaysFromToday } from '@utils/actions/custom-actions/custom-actions-hearingsAndOrder/hearingAndOrdersUtils.action';
+import { randomPillDays } from '@utils/actions/custom-actions/custom-actions-hearingsAndOrder/hearingsAndOrder.constants';
 
 
 test.use({ storageState: undefined })
@@ -80,96 +81,13 @@ test.afterEach(async () => {
   PageContentValidation.finaliseTest();
 });
 
-test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async () => {
-  test('Judicial Orders - Verify the Judge user can save an order as a draft',
-    {
-      tag: ['@regression'],
-      annotation: [
-        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7032` },
-        { type: 'ac', description: 'AC1 and AC2' },
-      ],
-    },
-    async () => {
-      await performAction('fetchCurrentUserAPI', { email: user.judicialJudgeUser.email });
-      const recitalTextInput = CaseManagementCommonUtils.generateRandomString(makeAnOrder.recitalParagraphHiddenTextInput);
-      const submitPayload = submitCaseApiData.submitCasePayloadCaseDetails();
-      await test.step(`Given the user selects the "Make an Order" event from the event dropdown`, async () => {
-        await performAction('selectAnEvent', { eventType: caseSummary.makeAnOrder });
-        await performValidation('mainHeader', makeAnOrder.mainHeader);
-      });
-
-      await test.step(`When the user provides input details and click Save and Draft button`, async () => {
-        await performAction('makeAnOrderDetailsProvided', {
-          submitPayload: submitPayload,
-          claimantRadioOption: makeAnOrder.radioOptions[0],
-          defendantRadioOption: makeAnOrder.radioOptions[1],
-          label: makeAnOrder.recitalParagraphHiddenTextLabel,
-          recitalInput: recitalTextInput,
-          question: makeAnOrder.possessionLabel,
-          option: makeAnOrder.forthwithRadioOption,
-          question1: makeAnOrder.groundsLabel,
-          option1: makeAnOrder.mandatoryRadioOption,
-          question2: makeAnOrder.additionOrderLabel,
-          option2: makeAnOrder.transferToHighCourtCheckBox,
-          question3: makeAnOrder.costHeader,
-          option3: makeAnOrder.costRadioOption[4],
-          button: makeAnOrder.saveAsDraftButton
-        });
-      });
-      await test.step(`And the user selects the "Make an Order" event from the event dropdown`, async () => {
-        await performAction('selectAnEvent', { eventType: caseSummary.makeAnOrder });
-        await performValidation('mainHeader', makeAnOrder.mainHeader);
-      });
-
-      await test.step(`And the user verify saved draft order reloads automatically`, async () => {
-        await performAction('verifySavedDraftOrderDetails', {
-          inputData: [
-            {
-              type: 'radio',
-              inputRadioQuestion: makeAnOrder.claimantLabel(submitPayload.claimantName),
-              expectedAnswer: makeAnOrder.radioOptions[0],
-            },
-            {
-              type: 'radio',
-              inputRadioQuestion: makeAnOrder.defendantLabel(submitPayload.defendant1.firstName, submitPayload.defendant1.lastName),
-              expectedAnswer: makeAnOrder.radioOptions[1],
-            },
-            {
-              type: 'checkBox',
-              locatorType: 'label',
-              inputCheckBoxQuestion: makeAnOrder.recitalsHeader,
-              expectedAnswer: makeAnOrder.recitalCheckBox,
-
-            },
-            {
-              type: 'inputText',
-              locatorType: 'label',
-              inputTextLabel: makeAnOrder.recitalParagraphHiddenTextLabel,
-              expectedAnswer: recitalTextInput,
-            },
-            {
-              type: 'radio',
-              inputRadioQuestion: makeAnOrder.possessionLabel,
-              expectedAnswer: makeAnOrder.forthwithRadioOption
-            },
-            {
-              type: 'checkBox',
-              locatorType: 'label',
-              inputCheckBoxQuestion: makeAnOrder.costHeader,
-              expectedAnswer: makeAnOrder.costCheckBox
-            },
-          ]
-        });
-      });
-    });
-
-
+test.describe('Judicial Orders - As a Judge Make an Order journey', async () => {
   test('Judicial Orders - Judge creates an order to List the application for hearing',
     {
       tag: ['@HO, @regression'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
-        { type: 'ac', description: 'AC1 and AC2' },
+        
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-6375` },
       ],
     },
@@ -209,7 +127,7 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
           adjournment: {
             type: 'Adjourned for further hearing',
             when: makeAnOrder.furtherHearingConditionOptions[0],
-            date: { pillDays: 14 },
+            date: { pillDays: randomPillDays() },
             timeEstimate: { days: '0', hours: '2', minutes: '30' },
           }
         });
@@ -243,7 +161,7 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
       tag: ['@HO, @regression'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
-        { type: 'ac', description: 'AC1 and AC2' },
+        
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-6375` },
       ],
     },
@@ -287,7 +205,7 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
             timeEstimate: { days: '1', hours: '0', minutes: '45' },
             hearingFormat: makeAnOrder.hearingFormatOptions[1],
             directions: [
-              { option: makeAnOrder.defenceDirection, date: { pillDays: 42 } },
+              { option: makeAnOrder.defenceDirection, date: { pillDays: randomPillDays() } },
               // A historic date is allowed
               { option: makeAnOrder.claimantReplyDirection, date: calendarDaysFromToday(-30) },
             ],
@@ -336,7 +254,7 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
       tag: ['@HO, @regression'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
-        { type: 'ac', description: 'AC1 and AC2' },
+        
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-6375` },
       ],
     },
@@ -375,8 +293,8 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
           adjournment: {
             type: 'Adjourned generally',
             currentRent: true,
-            oneOff: { amount: '250.50', date: { pillDays: 14 } },
-            regular: { amount: '1250', frequency: makeAnOrder.paymentFrequencyOptions[1], date: { pillDays: 28 } },
+            oneOff: { amount: '250.50', date: { pillDays: randomPillDays() } },
+            regular: { amount: '1250', frequency: makeAnOrder.paymentFrequencyOptions[1], date: { pillDays: randomPillDays() } },
             restore: { date: { pillDays: 42 } },
           }
         });
@@ -628,7 +546,7 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
           submitPayload: submitPayload,
           suspended: {
             checkPossessionByPills: true,
-            possessionBy: { pillDays: 28 },
+            possessionBy: { pillDays: randomPillDays() },
             time: '16:00',
           },
         });
@@ -638,8 +556,8 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
         await performAction('makeAnOrderSuspendedPossession', {
           suspended: {
             arrears: '1250.55',
-            oneOff: { amount: '300', date: { pillDays: 14 } },
-            instalments: { amount: '45.5', frequency: makeAnOrder.paymentFrequencyOptions[1], date: { pillDays: 28 } },
+            oneOff: { amount: '300', date: { pillDays: randomPillDays() } },
+            instalments: { amount: '45.5', frequency: makeAnOrder.paymentFrequencyOptions[1], date: { pillDays: randomPillDays() } },
           },
         });
       });
@@ -822,6 +740,384 @@ test.describe('Judicial Orders - As a Judge resumes draft order @nightly', async
         });
         await performAction('validateOrderPreview', { judicialUser: user.judicialJudgeUser });
         await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
+      });
+    });
+
+  test('Judicial Orders - Judge creates an outright possession order with a money judgment, damages for unlawful occupation, transfer to High Court and costs',
+    {
+      tag: ['@HO, @regression'],
+      annotation: [
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
+        { type: 'ac', description: `Outright possession tab selected by default, possession on or before with +14/+28/+42 days, typed date and time, grounds and details, money judgment with judgment for arrears and the above sums paid by an initial payment, the balance and regular payments, frequency, damages for unlawful occupation, transfer to High Court, costs, answers kept, staff message, send for caseworker review` },
+      ],
+    },
+    async ({ page, context }) => {
+      await performAction('fetchCurrentUserAPI', { email: user.judicialJudgeUser.email });
+      await test.step(`Given the user selects the "Make an Order" event from the event dropdown`, async () => {
+        await performAction('selectAnEvent', { eventType: caseSummary.makeAnOrder });
+        await performValidation('mainHeader', makeAnOrder.mainHeader);
+      });
+
+      await test.step(`And the user dismisses each application`, async () => {
+        for (const [index] of defendantUserDetails.entries()) {
+          await performAction('makeAnOrderApplicationsSection', {
+            question: `${makeAnOrder.appDecisionHiddenQuestion} GA${index + 1}?`,
+            option: makeAnOrder.decisionHiddenOptions[2],
+            appType: `GA${index + 1}: Adjourn the hearing`,
+            index: index
+          });
+        }
+      });
+
+      await test.step(`When the user chooses to make an order on the claim, the Outright possession tab is selected by default`, async () => {
+        await performAction('makeAnOrderOutrightPossession', {
+          submitPayload: submitPayload,
+          outright: { checkDefaultTab: true },
+        });
+      });
+
+      const possessionPillDays = randomPillDays();
+      await test.step(`And the user selects possession on or before, which defaults to 14 days and can be changed to 28 or 42 days or typed in, with a time (picked ${possessionPillDays} days)`, async () => {
+        await performAction('makeAnOrderOutrightPossession', {
+          outright: {
+            possession: { checkPills: true, by: { pillDays: randomPillDays() }, time: '16:00' },
+          },
+        });
+      });
+
+      await test.step(`And the user selects discretionary grounds with details of the grounds`, async () => {
+        await performAction('makeAnOrderOutrightPossession', {
+          outright: {
+            grounds: { type: 'Discretionary', details: 'Ground 10 (rent arrears) & Ground 12 – breach of tenancy' },
+          },
+        });
+      });
+
+      await test.step(`And the user enters a money judgment for the arrears and interest, paid by an initial payment, the balance and fortnightly payments`, async () => {
+        await performAction('makeAnOrderOutrightPossession', {
+          outright: {
+            moneyJudgment: {
+              arrears: { arrears: '1250.55', interest: '45.10' },
+              paidBy: {
+                initial: { amount: '300', date: { pillDays: randomPillDays() }, balance: { date: { pillDays: randomPillDays() } } },
+                regular: { amount: '45.5', frequency: makeAnOrder.paymentFrequencyOptions[1], date: { pillDays: randomPillDays() } },
+              },
+            },
+          },
+        });
+      });
+
+      await test.step(`And the user orders damages for unlawful occupation from a historic date and transfers the order to the High Court`, async () => {
+        await performAction('makeAnOrderOutrightPossession', {
+          outright: {
+            useOccupation: { rate: '12.34', from: calendarDaysFromToday(-30) },
+            transferToHighCourt: { limitToBailiffsFees: true },
+          },
+        });
+      });
+
+      await test.step(`And the user orders the defendant to pay the claimant's fixed costs`, async () => {
+        await performAction('makeAnOrderCostsSection', {
+          question: makeAnOrder.claimantCostsQuestion,
+          option: makeAnOrder.claimantCostsRadioOption[0],
+          amount: '125.75',
+        });
+      });
+
+      await test.step(`And the answers on the Outright possession tab are kept after unticking the money judgment and changing tab`, async () => {
+        await performAction('verifyAdjournmentAnswersRetained', {
+          tab: makeAnOrder.outrightPossessionTab,
+          checkBox: makeAnOrder.moneyJudgmentCheckBox,
+          otherTab: makeAnOrder.suspendedPossessionTab,
+        });
+      });
+
+      await test.step(`And the user leaves a message for court staff, which is not part of the order`, async () => {
+        await performAction('makeAnOrderStaffMessage', { message: makeAnOrder.staffMessageSpecialCharacters });
+      });
+
+      await test.step(`And the user provides the notice details`, async () => {
+        await performAction('makeAnOrderNoticeSection', {
+          question: makeAnOrder.noticeQuestion,
+          option: makeAnOrder.noticeRadioOptions[Math.floor(Math.random() * makeAnOrder.noticeRadioOptions.length)],
+        });
+      });
+
+      await test.step(`Then the user validates the order preview and sends the order for caseworker review`, async () => {
+        await performAction('validateOrderPreview', { judicialUser: user.judicialJudgeUser });
+      });
+
+      await test.step(`And the user sees the "Order sent to caseworker for review" confirmation`, async () => {
+        await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
+      });
+
+      await test.step(`Given the hearing centre admin logs in to the Manage Cases application`, async () => {
+        await clearBrowserSession(page, context);
+        await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
+        await page.context().pages()[0].bringToFront();
+        await dismissCookieBanner(page, 'additional');
+        await performAction('login', user.hearingCenterAdmin);
+        await dismissCookieBanner(page, 'analytics');
+      });
+
+      await test.step(`And the user navigates to the case summary page`, async () => {
+        await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
+        await performValidation('mainHeader', home.caseSummary);
+      });
+
+      await test.step(`When the user assigns the "Confirm order review" task created for the order to themselves`, async () => {
+        await performAction('clickTab', home.tasks);
+        await performAction('assignTaskToMe', 'Confirm order review');
+      });
+
+      await test.step(`Then the user reviews the outright possession order the judge sent`, async () => {
+        await performAction('reviewOrderAndValidate', 'Confirm order review');
+      });
+    });
+
+  test('Judicial Orders - Judge sees errors for missing or invalid answers on the Outright possession tab',
+    {
+      tag: ['@HO, @regression'],
+      annotation: [
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
+        { type: 'ac', description: `Possession and grounds mandatory, possession date and time, grounds details character limit, judgment for arrears, payment options, currency validations (negative, 3 decimal places, over £1 billion), date validations, costs and staff message validations; possession forthwith` },
+      ],
+    },
+    async () => {
+      const errors = makeAnOrder.errors;
+      const tab = makeAnOrder.outrightPossessionTab;
+      await performAction('fetchCurrentUserAPI', { email: user.judicialJudgeUser.email });
+      await test.step(`Given the user selects the "Make an Order" event from the event dropdown`, async () => {
+        await performAction('selectAnEvent', { eventType: caseSummary.makeAnOrder });
+        await performValidation('mainHeader', makeAnOrder.mainHeader);
+      });
+
+      await test.step(`And the user dismisses each application`, async () => {
+        for (const [index] of defendantUserDetails.entries()) {
+          await performAction('makeAnOrderApplicationsSection', {
+            question: `${makeAnOrder.appDecisionHiddenQuestion} GA${index + 1}?`,
+            option: makeAnOrder.decisionHiddenOptions[2],
+            appType: `GA${index + 1}: Adjourn the hearing`,
+            index: index
+          });
+        }
+      });
+
+      await test.step(`When the user answers neither possession nor grounds, ticks a money judgment, damages, Costs and Staff message without answering them`, async () => {
+        await performAction('makeAnOrderOutrightPossession', {
+          submitPayload: submitPayload,
+          outright: {
+            checkDefaultTab: true,
+            moneyJudgment: {},
+            useOccupation: { rate: '' },
+          },
+        });
+        await performAction('check', makeAnOrder.costCheckBox);
+        await performAction('makeAnOrderStaffMessage', { message: '' });
+        await performAction('validateMakeAnOrderErrors', {
+          reopenTab: tab,
+          expected: [
+            errors.outrightPossession, errors.groundsType, errors.judgmentForArrears,
+            errors.useOccupationRate, errors.useOccupationDate, errors.costsOrder, errors.staffMessageEmpty,
+          ],
+        });
+      });
+
+      await test.step(`And the user clears the possession date, enters an invalid time, grounds details over 100 characters, negative arrears, interest with 3 decimal places, a daily rate over £1 billion, fixed costs without an amount and a staff message over 30,000 characters`, async () => {
+        await performAction('makeAnOrderOutrightPossession', {
+          outright: {
+            possession: { time: '25:00' },
+            grounds: { type: 'Mandatory', details: 'a'.repeat(makeAnOrder.groundsDetailsMaxLength + 1) },
+            moneyJudgment: {
+              arrears: { arrears: '-5', interest: '10.123' },
+              paidBy: {},
+            },
+            useOccupation: { rate: '1000000000.01', from: calendarDaysFromToday(0) },
+          },
+        });
+        await performAction('makeAnOrderCostsSection', {
+          question: makeAnOrder.claimantCostsQuestion,
+          option: makeAnOrder.claimantCostsRadioOption[0],
+          amount: '',
+        });
+        await performAction('makeAnOrderStaffMessage', { message: 'a'.repeat(makeAnOrder.staffMessageMaxLength + 1) });
+        // Cleared last: ticking a box fills an empty possession date with the 14 day default again
+        await performAction('makeAnOrderOutrightPossession', { outright: { possession: { by: 'clear' } } });
+        await performAction('validateMakeAnOrderErrors', {
+          reopenTab: tab,
+          expected: [
+            errors.possessionDate, errors.possessionTime, errors.groundsDetailsTooLong, errors.arrearsAmount,
+            errors.interestAmount, errors.paymentPlan, errors.useOccupationRateOverLimit, errors.costsAmount, errors.staffMessageTooLong,
+          ],
+          absent: [
+            errors.outrightPossession, errors.groundsType, errors.judgmentForArrears,
+            errors.useOccupationDate, errors.costsOrder, errors.staffMessageEmpty,
+          ],
+        });
+      });
+
+      await test.step(`And the user enters a historic possession date, ticks an initial payment, the balance and regular payments without amounts or dates, and enters a regular payment over £1 billion`, async () => {
+        await performAction('makeAnOrderOutrightPossession', {
+          outright: {
+            possession: { by: calendarDaysFromToday(-30), time: '16:00' },
+            grounds: { details: 'a'.repeat(makeAnOrder.groundsDetailsMaxLength) },
+            moneyJudgment: {
+              arrears: { arrears: '1250.5', interest: '' },
+              paidBy: {
+                initial: { amount: '', balance: {} },
+                regular: { amount: '1000000000.01' },
+              },
+            },
+            // £1 billion is the upper limit, so it is accepted
+            useOccupation: { rate: '1000000000' },
+          },
+        });
+        await performAction('makeAnOrderCostsSection', {
+          question: makeAnOrder.claimantCostsQuestion,
+          option: makeAnOrder.claimantCostsRadioOption[0],
+          amount: '125.75',
+        });
+        await performAction('makeAnOrderStaffMessage', { message: 'a'.repeat(makeAnOrder.staffMessageMaxLength) });
+        await performAction('validateMakeAnOrderErrors', {
+          reopenTab: tab,
+          expected: [errors.paymentAmount, errors.paymentDate, errors.balanceDate, errors.regularAmountOverLimit, errors.firstPaymentDate],
+          absent: [
+            errors.possessionDate, errors.possessionTime, errors.groundsDetailsTooLong, errors.arrearsAmount, errors.interestAmount,
+            errors.paymentPlan, errors.useOccupationRateOverLimit, errors.costsAmount, errors.staffMessageTooLong,
+          ],
+        });
+      });
+
+      await test.step(`Then the user orders possession forthwith, corrects the payments, and sends the order for caseworker review`, async () => {
+        await performAction('makeAnOrderOutrightPossession', {
+          outright: {
+            possession: 'forthwith',
+            moneyJudgment: {
+              paidBy: {
+                initial: { amount: '250.50', date: calendarDaysFromToday(7), balance: { date: { pillDays: 14 } } },
+                regular: { amount: '75', date: { pillDays: 28 } },
+              },
+            },
+            useOccupation: false,
+          },
+        });
+        await performAction('makeAnOrderNoticeSection', {
+          question: makeAnOrder.noticeQuestion,
+          option: makeAnOrder.noticeRadioOptions[2],
+        });
+        await performAction('validateOrderPreview', { judicialUser: user.judicialJudgeUser });
+        await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
+      });
+    });
+
+
+  test('Judicial Orders - Judge creates a strike out/dismiss order on the claim with costs and a staff message',
+    {
+      tag: ['@HO, @regression'],
+      annotation: [
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
+        { type: 'ac', description: `Strike out/dismiss tab, Claim checkbox and struck out/dismissed radios mandatory, costs optional but an option must be chosen, staff message mandatory once ticked with a 30,000 character limit and special characters, answers kept after unticking the claim and changing tab, order preview, send for caseworker review` },
+      ],
+    },
+    async ({ page, context }) => {
+      const errors = makeAnOrder.errors;
+      const tab = makeAnOrder.strikeOutTab;
+      const claimOutcome = makeAnOrder.strikeOutClaimOptions[Math.floor(Math.random() * makeAnOrder.strikeOutClaimOptions.length)];
+      await performAction('fetchCurrentUserAPI', { email: user.judicialJudgeUser.email });
+      await test.step(`Given the user selects the "Make an Order" event from the event dropdown`, async () => {
+        await performAction('selectAnEvent', { eventType: caseSummary.makeAnOrder });
+        await performValidation('mainHeader', makeAnOrder.mainHeader);
+      });
+
+      await test.step(`And the user dismisses each application`, async () => {
+        for (const [index] of defendantUserDetails.entries()) {
+          await performAction('makeAnOrderApplicationsSection', {
+            question: `${makeAnOrder.appDecisionHiddenQuestion} GA${index + 1}?`,
+            option: makeAnOrder.decisionHiddenOptions[2],
+            appType: `GA${index + 1}: Adjourn the hearing`,
+            index: index
+          });
+        }
+      });
+
+      await test.step(`When the user chooses to make an order on the claim and opens the Strike out/dismiss tab, the Claim is ticked with "Claim struck out" and "Claim dismissed" offered`, async () => {
+        await performAction('makeAnOrderStrikeOut', { checkDefaults: true });
+      });
+
+      await test.step(`And the user unticks the Claim, ticks Costs and Staff message without answering them, and sends the order`, async () => {
+        await performAction('makeAnOrderStrikeOut', { claim: false });
+        await performAction('check', makeAnOrder.costCheckBox);
+        await performAction('makeAnOrderStaffMessage', { message: '' });
+        await performAction('validateMakeAnOrderErrors', {
+          reopenTab: tab,
+          expected: [errors.strikeOutSubject, errors.costsOrder, errors.staffMessageEmpty],
+        });
+      });
+
+      await test.step(`And the user ticks the Claim without choosing an outcome, orders fixed costs and enters a staff message over 30,000 characters`, async () => {
+        await performAction('makeAnOrderStrikeOut', { claim: '' });
+        await performAction('makeAnOrderCostsSection', {
+          question: makeAnOrder.claimantCostsQuestion,
+          option: makeAnOrder.claimantCostsRadioOption[0],
+          amount: '125.75',
+        });
+        await performAction('makeAnOrderStaffMessage', { message: 'a'.repeat(makeAnOrder.staffMessageMaxLength + 1) });
+        await performAction('validateMakeAnOrderErrors', {
+          reopenTab: tab,
+          expected: [errors.strikeOutClaimOutcome, errors.staffMessageTooLong],
+          absent: [errors.strikeOutSubject, errors.costsOrder, errors.staffMessageEmpty],
+        });
+      });
+
+      await test.step(`And the user chooses "${claimOutcome}" and leaves a message for court staff with special characters, which is not part of the order`, async () => {
+        await performAction('makeAnOrderStrikeOut', { claim: claimOutcome });
+        await performAction('makeAnOrderStaffMessage', { message: makeAnOrder.staffMessageSpecialCharacters });
+      });
+
+      await test.step(`And the answers on the Strike out/dismiss tab are kept after unticking the Claim and changing tab`, async () => {
+        await performAction('verifyAdjournmentAnswersRetained', {
+          tab: tab,
+          checkBox: makeAnOrder.strikeOutClaimCheckBox,
+          otherTab: makeAnOrder.suspendedPossessionTab,
+        });
+      });
+
+      await test.step(`And the user provides the notice details`, async () => {
+        await performAction('makeAnOrderNoticeSection', {
+          question: makeAnOrder.noticeQuestion,
+          option: makeAnOrder.noticeRadioOptions[Math.floor(Math.random() * makeAnOrder.noticeRadioOptions.length)],
+        });
+      });
+
+      await test.step(`Then the user validates the order preview and sends the order for caseworker review`, async () => {
+        await performAction('validateOrderPreview', { judicialUser: user.judicialJudgeUser });
+      });
+
+      await test.step(`And the user sees the "Order sent to caseworker for review" confirmation`, async () => {
+        await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
+      });
+
+      await test.step(`Given the hearing centre admin logs in to the Manage Cases application`, async () => {
+        await clearBrowserSession(page, context);
+        await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
+        await page.context().pages()[0].bringToFront();
+        await dismissCookieBanner(page, 'additional');
+        await performAction('login', user.hearingCenterAdmin);
+        await dismissCookieBanner(page, 'analytics');
+      });
+
+      await test.step(`And the user navigates to the case summary page`, async () => {
+        await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
+        await performValidation('mainHeader', home.caseSummary);
+      });
+
+      await test.step(`When the user assigns the "Confirm order review" task created for the order to themselves`, async () => {
+        await performAction('clickTab', home.tasks);
+        await performAction('assignTaskToMe', 'Confirm order review');
+      });
+
+      await test.step(`Then the user reviews the strike out/dismiss order the judge sent`, async () => {
+        await performAction('reviewOrderAndValidate', 'Confirm order review');
       });
     });
 

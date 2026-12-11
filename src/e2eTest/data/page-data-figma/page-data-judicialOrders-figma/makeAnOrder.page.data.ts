@@ -133,6 +133,23 @@ export const makeAnOrder = {
   costsSameTermsCheckBox: `Suspended on the same terms as the possession order`,
   staffMessageSpecialCharacters: `Please serve today (urgent) & confirm the £125.50 fee – thanks.\n• Check the arrears\n• Notify the parties`,
 
+  // Outright possession order tab on the claim (HDPI-7447)
+  possessionOptions: [`Possession forthwith`, `Possession on or before`],
+  groundsOptions: [`Mandatory`, `Discretionary`],
+  groundsDetailsMaxLength: 100,
+  outrightAdditionalOrdersLegend: `Additional orders (optional)`,
+  judgmentForArrearsCheckBox: `Judgment for arrears`,
+  aboveSumsPaidByCheckBox: `The above sums must be paid by`,
+  initialPaymentCheckBox: `Initial payment`,
+  regularPaymentCheckBox: `Regular payments`,
+  balanceByCheckBox: `and the balance by`,
+
+  // Strike out/dismiss order tab on the claim (HDPI-7447)
+  strikeOutTab: `Strike out/dismiss`,
+  strikeOutHeader: `Strike out/dismiss`,
+  strikeOutClaimCheckBox: `Claim`,
+  strikeOutClaimOptions: [`Claim struck out`, `Claim dismissed`],
+
   errorSummaryHeader: `There is a problem`,
   errors: {
     adjournmentType: `Select adjourned for further hearing or adjourned generally`,
@@ -159,5 +176,23 @@ export const makeAnOrder = {
     moneyJudgmentArrears: `Enter valid arrears for the money judgment`,
     regularAmountOverLimit: `Regular payment amount must be £1,000,000,000 or less`,
     fixedCostsAmount: `Enter a valid fixed costs amount`,
+    // Outright possession tab
+    outrightPossession: `Select when the defendant must give up possession`,
+    groundsType: `Select mandatory or discretionary grounds`,
+    groundsDetailsTooLong: `Details of grounds must be 100 characters or less`,
+    judgmentForArrears: `Select judgment for arrears`,
+    arrearsAmount: `Enter a valid arrears amount`,
+    interestAmount: `Enter a valid interest amount`,
+    paymentPlan: `Select initial payment or regular payments`,
+    paymentAmount: `Enter a valid payment amount`,
+    paymentDate: `Enter a valid payment date`,
+    balanceDate: `Enter a valid balance payment date`,
+    useOccupationRate: `Enter a valid daily rate for use and occupation`,
+    useOccupationRateOverLimit: `Daily rate for use and occupation must be £1,000,000,000 or less`,
+    useOccupationDate: `Enter a valid start date for use and occupation`,
+    costsAmount: `Enter a valid costs amount`,
+    // Strike out/dismiss tab
+    strikeOutSubject: `Select what is struck out or dismissed`,
+    strikeOutClaimOutcome: `Select whether the claim is struck out or dismissed`,
   },
 };

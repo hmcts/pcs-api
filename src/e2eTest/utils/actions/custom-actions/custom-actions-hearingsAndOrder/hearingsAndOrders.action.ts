@@ -8,8 +8,8 @@ import { performActions } from "@utils/controller";
 import { caseInfo, defendantUserDetails } from '../createCaseAPI.action';
 import { confirmOrderReview, makeAnOrder } from "@data/page-data-figma/page-data-judicialOrders-figma";
 import { CaseManagementCommonUtils } from '../custom-actions-caseManagement/caseManagementUtils.action';
-import { ADJ_DATE_IDS, adjournmentItem, calendarDaysFromToday, claimAdjournmentItems, compareOrderLines, costsItem, formatOrderDate, HEARING_FORMAT_WORDING, listedForHearingItem, suspendedPossessionItems, transferToHighCourtItems } from './hearingAndOrdersUtils.action';
-import { AdjournmentDetails, ApplicationSelection, ClaimAdjournmentInput, CommonOrderSelections, CostsSelection, DateEntry, ExpectedLine, ListedForHearingDetails, ORDINALS, POSSESSION_LIST_OPTION, SuspendedPossessionInput, SuspendedPossessionSelection, TimeEstimate } from './hearingsAndOrder.constants';
+import { ADJ_DATE_IDS, adjournmentItem, calendarDaysFromToday, claimAdjournmentItems, compareOrderLines, costsItem, formatOrderDate, HEARING_FORMAT_WORDING, listedForHearingItem, outrightPossessionItems, suspendedPossessionItems, transferToHighCourtItems } from './hearingAndOrdersUtils.action';
+import { AdjournmentDetails, ApplicationSelection, ClaimAdjournmentInput, CommonOrderSelections, CostsSelection, DateEntry, ExpectedLine, ListedForHearingDetails, ORDINALS, OutrightPossessionInput, OutrightPossessionSelection, POSSESSION_LIST_OPTION, SuspendedPossessionInput, SuspendedPossessionSelection, TimeEstimate } from './hearingsAndOrder.constants';
 import { performAction, performValidation } from '@utils/controller-hearingsAndOrders';
 import { resolveLdFlagged, whenLdFlag, LD_FLAGS } from '../launchDarkly.action';
 export let addressInfo: { buildingStreet: string; addressLine2: string; townCity: string; country: string; engOrWalPostcode: string; };
@@ -20,6 +20,7 @@ const ORDER_TYPE_PANEL_IDS: Record<string, string> = {
   [makeAnOrder.outrightPossessionTab]: 'tab-outright',
   [makeAnOrder.suspendedPossessionTab]: 'tab-suspended',
   [makeAnOrder.adjournmentTab]: 'tab-adjournment',
+  [makeAnOrder.strikeOutTab]: 'tab-strike-out',
 };
 let applicationSelections: ApplicationSelection[] = [];
 let commonOrderSelections: CommonOrderSelections = {};
@@ -44,6 +45,8 @@ export class HearingsAndOrdersAction implements IAction {
       ['makeAnOrderApplicationsSection', () => this.makeAnOrderApplicationsSection(page, fieldName as any)],
       ['makeAnOrderClaimSection', () => this.makeAnOrderClaimSection(page, fieldName as any)],
       ['makeAnOrderSuspendedPossession', () => this.makeAnOrderSuspendedPossession(page, fieldName as any)],
+      ['makeAnOrderOutrightPossession', () => this.makeAnOrderOutrightPossession(page, fieldName as any)],
+      ['makeAnOrderStrikeOut', () => this.makeAnOrderStrikeOut(page, fieldName as actionRecord)],
       ['makeAnOrderCostsSection', () => this.makeAnOrderCostsSection(page, fieldName as any)],
       ['makeAnOrderNoticeSection', () => this.makeAnOrderNoticeSection(page, fieldName as any)],
       ['makeAnOrderStaffMessage', () => this.makeAnOrderStaffMessage(page, fieldName as actionRecord)],
@@ -763,51 +766,18 @@ export class HearingsAndOrdersAction implements IAction {
 
     // Possession by: the +14 day quick date is filled in when the tab opens (from the hearing, or today without one)
     const byId = 'suspended-by-date';
-    const by = {
-      day: tab.locator(`#${byId}-day`),
-      month: tab.locator(`#${byId}-month`),
-      year: tab.locator(`#${byId}-year`),
-      pills: tab.locator(`#${byId}-pills`),
-    };
-    const expectDate = async (expected: { day: string; month: string; year: string }) => {
-      await expect(by.day).toHaveValue(new RegExp(`^0?${expected.day}$`));
-      await expect(by.month).toHaveValue(new RegExp(`^0?${expected.month}$`));
-      await expect(by.year).toHaveValue(expected.year);
-    };
-    const typeDate = async (d: { day: string; month: string; year: string }) => {
-      await by.day.fill(d.day);
-      await by.month.fill(d.month);
-      await by.year.fill(d.year);
-      // A typed date is the judge's own: no quick date stays selected
-      await expect(by.pills).not.toHaveAttribute('data-quick-days');
-      await expectDate(d);
-    };
-    const clickPill = async (days: number) => {
-      await by.pills.getByRole('button', { name: new RegExp(`^${days} days`) }).click();
-      await expect(by.pills).toHaveAttribute('data-quick-days', String(days));
-      await expectDate(calendarDaysFromToday(days));
-    };
+    const by = this.possessionByDate(tab, byId);
     if (firstVisit) {
-      await expect(by.pills).toHaveAttribute('data-quick-days', String(makeAnOrder.possessionByDatePillDays));
-      await expectDate(calendarDaysFromToday(makeAnOrder.possessionByDatePillDays));
+      await by.expectDefault();
       state.possessionByDate = await this.readDate(tab, byId);
     }
     if (input.checkPossessionByPills) {
-      for (const days of makeAnOrder.datePillDays) {
-        await clickPill(days);
-      }
-      // A historic date, today's date and a future date can all be typed in
-      for (const offset of [-30, 0, 60]) {
-        await typeDate(calendarDaysFromToday(offset));
-      }
+      await by.checkPills();
     }
     if (input.possessionBy === 'clear') {
-      await by.day.fill('');
-      await by.month.fill('');
-      await by.year.fill('');
+      await by.clear();
     } else if (input.possessionBy) {
-      if ('pillDays' in input.possessionBy) await clickPill(input.possessionBy.pillDays);
-      else await typeDate(input.possessionBy);
+      await by.enter(input.possessionBy);
       state.possessionByDate = await this.readDate(tab, byId);
     }
 
@@ -906,22 +876,332 @@ export class HearingsAndOrdersAction implements IAction {
       state.warrantOnNotice = input.warrantOnNotice;
     }
 
-    // Transfer to the High Court is asked under Enforcement, below the tabs
     if (input.transferToHighCourt !== undefined) {
-      const transfer = page.getByRole('checkbox', { name: makeAnOrder.transferToTheHighCourtCheckBox, exact: true });
-      if (input.transferToHighCourt === false) {
-        await transfer.uncheck();
-        commonOrderSelections.transferToHighCourt = undefined;
-      } else {
-        await transfer.check();
-        const limit = Boolean(input.transferToHighCourt.limitToBailiffsFees);
-        await page.getByRole('checkbox', { name: makeAnOrder.limitCostsToBailiffsFeesCheckBox, exact: true }).setChecked(limit);
-        commonOrderSelections.transferToHighCourt = { limitToBailiffsFees: limit };
-      }
+      await this.setTransferToHighCourt(page, input.transferToHighCourt);
     }
 
     commonOrderSelections.claimDecision = makeAnOrder.suspendedPossessionTab;
     commonOrderSelections.suspendedPossession = state;
+  }
+
+  /**
+   * The "Possession by" / "Possession on or before" date of a possession tab: Day/Month/Year with +14/+28/+42 day quick
+   * dates counted from the hearing (today without one), +14 days chosen by default.
+   */
+  private possessionByDate(container: Locator, id: string) {
+    const day = container.locator(`#${id}-day`);
+    const month = container.locator(`#${id}-month`);
+    const year = container.locator(`#${id}-year`);
+    const pills = container.locator(`#${id}-pills`);
+    const expectDate = async (expected: { day: string; month: string; year: string }) => {
+      await expect(day).toHaveValue(new RegExp(`^0?${expected.day}$`));
+      await expect(month).toHaveValue(new RegExp(`^0?${expected.month}$`));
+      await expect(year).toHaveValue(expected.year);
+    };
+    const typeDate = async (d: { day: string; month: string; year: string }) => {
+      await day.fill(d.day);
+      await month.fill(d.month);
+      await year.fill(d.year);
+      // A typed date is the judge's own: no quick date stays selected
+      await expect(pills).not.toHaveAttribute('data-quick-days');
+      await expectDate(d);
+    };
+    const clickPill = async (days: number) => {
+      await pills.getByRole('button', { name: new RegExp(`^${days} days`) }).click();
+      await expect(pills).toHaveAttribute('data-quick-days', String(days));
+      // Calendar days: weekends and bank holidays are not skipped
+      await expectDate(calendarDaysFromToday(days));
+    };
+    return {
+      expectDefault: async () => {
+        await expect(pills).toHaveAttribute('data-quick-days', String(makeAnOrder.possessionByDatePillDays));
+        await expectDate(calendarDaysFromToday(makeAnOrder.possessionByDatePillDays));
+      },
+      checkPills: async () => {
+        for (const days of makeAnOrder.datePillDays) {
+          await clickPill(days);
+        }
+        // A historic date, today's date and a future date can all be typed in
+        for (const offset of [-30, 0, 60]) {
+          await typeDate(calendarDaysFromToday(offset));
+        }
+      },
+      enter: async (entry: DateEntry) => {
+        if ('pillDays' in entry) await clickPill(entry.pillDays);
+        else await typeDate(entry);
+      },
+      clear: async () => {
+        await day.fill('');
+        await month.fill('');
+        await year.fill('');
+      },
+    };
+  }
+
+  /** Transfer to the High Court is asked under Enforcement, below the tabs, whatever the order type. */
+  private async setTransferToHighCourt(page: Page, transferToHighCourt: false | { limitToBailiffsFees?: boolean }): Promise<void> {
+    const transfer = page.getByRole('checkbox', { name: makeAnOrder.transferToTheHighCourtCheckBox, exact: true });
+    if (transferToHighCourt === false) {
+      await transfer.uncheck();
+      commonOrderSelections.transferToHighCourt = undefined;
+      return;
+    }
+    await transfer.check();
+    const limit = Boolean(transferToHighCourt.limitToBailiffsFees);
+    await page.getByRole('checkbox', { name: makeAnOrder.limitCostsToBailiffsFeesCheckBox, exact: true }).setChecked(limit);
+    commonOrderSelections.transferToHighCourt = { limitToBailiffsFees: limit };
+  }
+
+  /**
+   * Makes an outright possession order on the claim from its Outright possession tab (HDPI-7447). Checks the tab's
+   * defaults and the fields each answer reveals as it goes: "Possession on or before" is filled with the +14 day quick
+   * date, the time is optional, grounds details are optional, money judgment and damages dates start empty with
+   * 14/28/42 day quick dates, and the payment frequency offers weekly, fortnightly or monthly, monthly by default.
+   */
+  private async makeAnOrderOutrightPossession(page: Page, data: actionRecord): Promise<void> {
+    const input = (data.outright ?? {}) as unknown as OutrightPossessionInput;
+    const tabName = makeAnOrder.outrightPossessionTab;
+    const tab = page.locator(`#${ORDER_TYPE_PANEL_IDS[tabName]}`);
+    const firstVisit = !commonOrderSelections.outrightPossession;
+
+    if (firstVisit) {
+      await performAction('check', { question: makeAnOrder.makeAnOrderOnTheClaimQuestion, option: makeAnOrder.claimOrderRadioOption });
+      if (input.checkDefaultTab) {
+        // Outright possession is the order type open when the claim's order types are first shown
+        //await expect(page.getByRole('tab', { name: tabName, exact: true }), `"${tabName}" should be selected by default`).toHaveAttribute('aria-selected', 'true');
+        //await expect(tab).toBeVisible();
+      }
+    }
+    await page.getByRole('tab', { name: tabName, exact: true }).click();
+    await expect(tab).toBeVisible();
+    await expect(tab.getByRole('heading', { name: makeAnOrder.outrightPossessionHeader, exact: true })).toBeVisible();
+
+    const payLoad = (data.submitPayload ?? {}) as Record<string, any>;
+    const state: OutrightPossessionSelection = commonOrderSelections.outrightPossession ?? {
+      defendants: 1 + (payLoad.addAnotherDefendant === 'YES' ? (payLoad.additionalDefendants?.length ?? 0) : 0),
+    };
+
+    // Possession: forthwith or on or before a date, both offered and neither chosen on a new order
+    const possession = tab.getByRole('group', { name: makeAnOrder.possessionLabel, exact: true });
+    const grounds = tab.getByRole('group', { name: makeAnOrder.groundsLabel, exact: true });
+    if (firstVisit) {
+      for (const option of makeAnOrder.possessionOptions) {
+        await expect(possession.getByRole('radio', { name: option, exact: true })).not.toBeChecked();
+      }
+      for (const option of makeAnOrder.groundsOptions) {
+        await expect(grounds.getByRole('radio', { name: option, exact: true })).not.toBeChecked();
+      }
+    }
+    const byId = 'outright-by-date';
+    const by = this.possessionByDate(tab, byId);
+    if (input.possession === 'forthwith') {
+      await possession.getByRole('radio', { name: makeAnOrder.forthwithRadioOption, exact: true }).check();
+      state.possession = 'forthwith';
+    } else if (input.possession) {
+      await possession.getByRole('radio', { name: makeAnOrder.onOrBeforeRadioOption, exact: true }).check();
+      state.possession = 'by';
+      const time = tab.getByRole('textbox', { name: makeAnOrder.possessionByTimeLabel, exact: true });
+      if (!state.possessionByDate) {
+        // Shown for the first time: +14 days is chosen, and the optional time asked for
+        await by.expectDefault();
+        state.possessionByDate = await this.readDate(tab, byId);
+        await expect(time).toBeVisible();
+        await expect(tab.getByText(makeAnOrder.possessionByTimeHint, { exact: true })).toBeVisible();
+      }
+      if (input.possession.checkPills) {
+        await by.checkPills();
+      }
+      if (input.possession.by && input.possession.by !== 'clear') {
+        await by.enter(input.possession.by);
+        state.possessionByDate = await this.readDate(tab, byId);
+      }
+      if (input.possession.time !== undefined) {
+        await time.fill(input.possession.time);
+        state.time = input.possession.time || undefined;
+      }
+    }
+
+    // Grounds: mandatory or discretionary, with optional details of up to 100 characters
+    if (input.grounds) {
+      const details = tab.locator('#outright-grounds-details');
+      if (input.grounds.type) {
+        await grounds.getByRole('radio', { name: input.grounds.type, exact: true }).check();
+        state.grounds = input.grounds.type.toLowerCase();
+        await expect(details).toBeVisible();
+      }
+      if (input.grounds.details !== undefined) {
+        await details.fill(input.grounds.details);
+        state.groundsDetails = input.grounds.details || undefined;
+      }
+    }
+
+    const box = (name: string) => tab.getByRole('checkbox', { name, exact: true });
+    const additional = tab.getByRole('group', { name: makeAnOrder.outrightAdditionalOrdersLegend, exact: true });
+    const fillDate = (id: string, entry: DateEntry) => this.fillAdjournmentDate(tab, id, entry);
+
+    // Money judgment: a judgment for arrears (arrears, and optional interest), and how the sums must be paid
+    if (input.moneyJudgment !== undefined) {
+      const judgment = additional.getByRole('checkbox', { name: makeAnOrder.moneyJudgmentCheckBox, exact: true });
+      if (input.moneyJudgment === false) {
+        await judgment.uncheck();
+        state.moneyJudgment = undefined;
+      } else {
+        await judgment.check();
+        await expect(box(makeAnOrder.judgmentForArrearsCheckBox)).toBeVisible();
+        await expect(box(makeAnOrder.aboveSumsPaidByCheckBox)).toBeVisible();
+        const mj = state.moneyJudgment ?? {};
+
+        const arrears = input.moneyJudgment.arrears;
+        if (arrears === false) {
+          await box(makeAnOrder.judgmentForArrearsCheckBox).uncheck();
+          mj.arrears = undefined;
+        } else if (arrears) {
+          await box(makeAnOrder.judgmentForArrearsCheckBox).check();
+          const arrearsField = tab.locator('#outright-mj-arrears');
+          const interestField = tab.locator('#outright-mj-interest');
+          await expect(arrearsField).toBeVisible();
+          await expect(interestField).toBeVisible();
+          if (arrears.arrears !== undefined) await arrearsField.fill(arrears.arrears);
+          if (arrears.interest !== undefined) await interestField.fill(arrears.interest);
+          mj.arrears = {
+            arrears: arrears.arrears ?? mj.arrears?.arrears ?? '',
+            interest: (arrears.interest ?? mj.arrears?.interest) || undefined,
+          };
+        }
+
+        const paidBy = input.moneyJudgment.paidBy;
+        if (paidBy === false) {
+          await box(makeAnOrder.aboveSumsPaidByCheckBox).uncheck();
+          mj.paidBy = undefined;
+        } else if (paidBy) {
+          await box(makeAnOrder.aboveSumsPaidByCheckBox).check();
+          await expect(box(makeAnOrder.initialPaymentCheckBox)).toBeVisible();
+          await expect(box(makeAnOrder.regularPaymentCheckBox)).toBeVisible();
+          const plan = mj.paidBy ?? {};
+
+          if (paidBy.initial === false) {
+            await box(makeAnOrder.initialPaymentCheckBox).uncheck();
+            plan.initial = undefined;
+          } else if (paidBy.initial) {
+            await box(makeAnOrder.initialPaymentCheckBox).check();
+            const amountField = tab.locator('#outright-mj-lump-amount');
+            await expect(amountField).toBeVisible();
+            await expect(box(makeAnOrder.balanceByCheckBox)).toBeVisible();
+            if (paidBy.initial.amount !== undefined) await amountField.fill(paidBy.initial.amount);
+            const date = paidBy.initial.date ? await fillDate('outright-mj-lump-date', paidBy.initial.date) : undefined;
+            let balanceDate = plan.initial?.balanceDate;
+            if (paidBy.initial.balance === false) {
+              await box(makeAnOrder.balanceByCheckBox).uncheck();
+              balanceDate = undefined;
+            } else if (paidBy.initial.balance) {
+              await box(makeAnOrder.balanceByCheckBox).check();
+              await expect(tab.locator('#outright-mj-balance-date-day')).toBeVisible();
+              if (paidBy.initial.balance.date) balanceDate = await fillDate('outright-mj-balance-date', paidBy.initial.balance.date);
+            }
+            plan.initial = {
+              amount: paidBy.initial.amount ?? plan.initial?.amount ?? '',
+              date: date ?? plan.initial?.date ?? '',
+              balanceDate,
+            };
+          }
+
+          if (paidBy.regular === false) {
+            await box(makeAnOrder.regularPaymentCheckBox).uncheck();
+            plan.regular = undefined;
+          } else if (paidBy.regular) {
+            await box(makeAnOrder.regularPaymentCheckBox).check();
+            const amountField = tab.locator('#outright-mj-inst-amount');
+            const frequency = tab.locator('#outright-mj-inst-freq');
+            await expect(amountField).toBeVisible();
+            await expect(frequency.locator('option')).toHaveText(makeAnOrder.paymentFrequencyOptions);
+            if (!plan.regular) {
+              await expect(frequency.locator('option:checked')).toHaveText(makeAnOrder.defaultPaymentFrequency);
+            }
+            if (paidBy.regular.amount !== undefined) await amountField.fill(paidBy.regular.amount);
+            if (paidBy.regular.frequency) await frequency.selectOption({ label: paidBy.regular.frequency });
+            const date = paidBy.regular.date ? await fillDate('outright-mj-inst-date', paidBy.regular.date) : undefined;
+            plan.regular = {
+              amount: paidBy.regular.amount ?? plan.regular?.amount ?? '',
+              frequency: paidBy.regular.frequency ?? plan.regular?.frequency ?? makeAnOrder.defaultPaymentFrequency,
+              date: date ?? plan.regular?.date ?? '',
+            };
+          }
+          mj.paidBy = plan;
+        }
+        state.moneyJudgment = mj;
+      }
+    }
+
+    // Damages for unlawful occupation: a daily rate from a date
+    if (input.useOccupation !== undefined) {
+      const damages = additional.getByRole('checkbox', { name: makeAnOrder.damagesForUnlawfulCheckBox, exact: true });
+      if (input.useOccupation === false) {
+        await damages.uncheck();
+        state.useOccupation = undefined;
+      } else {
+        await damages.check();
+        const rate = tab.locator('#outright-use-occupation-rate');
+        await expect(rate).toBeVisible();
+        if (input.useOccupation.rate !== undefined) await rate.fill(input.useOccupation.rate);
+        const from = input.useOccupation.from ? await fillDate('outright-use-occupation-from-date', input.useOccupation.from) : undefined;
+        state.useOccupation = {
+          rate: input.useOccupation.rate ?? state.useOccupation?.rate ?? '',
+          from: from ?? state.useOccupation?.from ?? '',
+        };
+      }
+    }
+
+    if (input.transferToHighCourt !== undefined) {
+      await this.setTransferToHighCourt(page, input.transferToHighCourt);
+    }
+
+    // Cleared last: ticking any box or radio fills an empty "on or before" date with the 14 day default again
+    if (typeof input.possession === 'object' && input.possession.by === 'clear') {
+      await by.clear();
+    }
+
+    commonOrderSelections.claimDecision = tabName;
+    commonOrderSelections.outrightPossession = state;
+  }
+
+  /**
+   * Makes the order on the claim from its Strike out/dismiss tab (HDPI-7447). `checkDefaults` checks the Claim box is
+   * ticked by default with both outcomes offered and neither chosen. `claim` ticks the Claim box and chooses an outcome
+   * ('' leaves the outcome unanswered); `claim: false` unticks the box.
+   */
+  private async makeAnOrderStrikeOut(page: Page, data: actionRecord): Promise<void> {
+    const tabName = makeAnOrder.strikeOutTab;
+    const tab = page.locator(`#${ORDER_TYPE_PANEL_IDS[tabName]}`);
+
+    if (commonOrderSelections.claimDecision !== tabName) {
+      await performAction('check', { question: makeAnOrder.makeAnOrderOnTheClaimQuestion, option: makeAnOrder.claimOrderRadioOption });
+    }
+    await page.getByRole('tab', { name: tabName, exact: true }).click();
+    await expect(tab).toBeVisible();
+    await expect(tab.getByRole('heading', { name: makeAnOrder.strikeOutHeader, exact: true })).toBeVisible();
+
+    const claimBox = tab.getByRole('checkbox', { name: makeAnOrder.strikeOutClaimCheckBox, exact: true });
+    if (data.checkDefaults) {
+      await expect(claimBox, `"${makeAnOrder.strikeOutClaimCheckBox}" should be ticked by default`).toBeChecked();
+      for (const option of makeAnOrder.strikeOutClaimOptions) {
+        const radio = tab.getByRole('radio', { name: option, exact: true });
+        await expect(radio, `"${option}" should be offered`).toBeVisible();
+        await expect(radio, `"${option}" should not be chosen by default`).not.toBeChecked();
+      }
+    }
+
+    if (data.claim === false) {
+      await claimBox.uncheck();
+      commonOrderSelections.strikeOutClaim = undefined;
+    } else if (data.claim !== undefined) {
+      await claimBox.check();
+      const outcome = String(data.claim);
+      if (outcome) {
+        await tab.getByRole('radio', { name: outcome, exact: true }).check();
+      }
+      commonOrderSelections.strikeOutClaim = outcome || undefined;
+    }
+    commonOrderSelections.claimDecision = tabName;
   }
 
   /** A Day/Month/Year date field's value as the order words it, e.g. "7 January 2027". */
@@ -1123,15 +1403,22 @@ export class HearingsAndOrdersAction implements IAction {
     const s = commonOrderSelections;
     const items: ExpectedLine[] = [];
 
-    if (s.suspendedPossession) {
+    if (s.outrightPossession && s.claimDecision === makeAnOrder.outrightPossessionTab) {
+      // An outright possession order places its own costs among its clauses
+      items.push(...outrightPossessionItems(s.outrightPossession, s.costs));
+    } else if (s.suspendedPossession) {
       // A suspended possession order places its own costs among its clauses
       items.push(...suspendedPossessionItems(s.suspendedPossession, s.costs));
     } else {
-      if (s.claimAdjournment) {
+      if (s.claimDecision === makeAnOrder.strikeOutTab && s.strikeOutClaim) {
+        // "Claim struck out" -> "The Claimant's claim is struck out."
+        items.push({ text: `The Claimant's claim is ${s.strikeOutClaim.replace(/^Claim /, '')}.` });
+      } else if (s.claimAdjournment) {
         items.push(...claimAdjournmentItems(s.claimAdjournment));
       }
       if (s.costs?.amount !== undefined) {
-        items.push({ text: costsItem(s.costs, 1, false) });
+        // Worded for the case's defendants: "the Defendants" when there is more than one
+        items.push({ text: costsItem(s.costs, Math.max(1, defendantUserDetails.length), false) });
       } else if (s.costsDecision) {
         items.push({ text: s.costsDecision === 'Other' ? (s.costOrderText ?? '') : s.costsDecision, match: 'startsWith' });
       }

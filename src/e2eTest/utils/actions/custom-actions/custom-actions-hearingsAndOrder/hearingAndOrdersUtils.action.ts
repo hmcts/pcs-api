@@ -7,6 +7,7 @@ import {
   ExpectedLine,
   LIBERTY_TO_RESTORE,
   ListedForHearingDetails,
+  OutrightPossessionSelection,
   SuspendedPossessionSelection,
   TimeEstimate,
 } from './hearingsAndOrder.constants'
@@ -280,7 +281,7 @@ export const costsSuspended = (costs?: CostsSelection): boolean =>
 
 /** The costs clause of an order on the claim, e.g. "The Defendant shall pay the Claimant's fixed costs of £50.00." */
 export const costsItem = (costs: CostsSelection, defendants: number, suspendedOrder: boolean): string => {
-  const { claimant, defendant } = parties(defendants);
+  const { claimant, defendant, verb } = parties(defendants);
   const pays = (payer: string, payee: string) => `${sentenceCase(payer)} shall pay ${payee}'s`;
   const amount = `£${formatOrderMoney(costs.amount ?? '')}`;
   const wording: Record<string, string> = {
@@ -296,7 +297,7 @@ export const costsItem = (costs: CostsSelection, defendants: number, suspendedOr
   const text = wording[costs.option];
   if (text === undefined) throw new Error(`Costs option "${costs.option}" is not supported yet`);
   return suspendedOrder && costsSuspended(costs)
-    ? `${text} Enforcement of this costs order is suspended on the same terms as enforcement of the possession order.`
+    ? `${text} This order for costs may not be enforced while ${defendant} ${verb('makes', 'make')} the required payments set out above.`
     : text;
 };
 
@@ -363,7 +364,7 @@ export const suspendedPossessionItems = (s: SuspendedPossessionSelection, costs?
   } else if (judgment) {
     lines.push({
       text: `Judgment is entered for ${claimant} against ${defendant} in the sum of £${formatOrderMoney(s.arrears ?? '')}.` +
-        (s.moneyJudgment && s.moneyJudgment.sameTerms ? ' Enforcement of the money judgment is suspended on the same terms as the possession order.' : ''),
+        (s.moneyJudgment && s.moneyJudgment.sameTerms ? ` The judgment may not be enforced while ${defendant} ${verb('makes', 'make')} the required payments set out above.` : ''),
     });
   }
 
@@ -373,6 +374,61 @@ export const suspendedPossessionItems = (s: SuspendedPossessionSelection, costs?
   lines.push({ text: `Once ${defendant} ${verb('has', 'have')} paid all the sums ordered, ${claimant} may no longer enforce this order.` });
   if (s.warrantOnNotice) {
     lines.push({ text: 'Any application for a warrant of possession must be heard on notice to all parties unless the Court orders otherwise.' });
+  }
+  return lines;
+};
+
+/**
+ * The numbered-list lines the order preview shows for the Outright possession tab, worded as pcs-frontend words them
+ * (assets/js/make-order/wording/outright.ts): possession, grounds, the judgment for arrears (arrears plus any interest),
+ * damages for use and occupation, any costs, then how the sums must be paid.
+ */
+export const outrightPossessionItems = (s: OutrightPossessionSelection, costs?: CostsSelection): ExpectedLine[] => {
+  const { claimant, defendant } = parties(s.defendants);
+  const lines: ExpectedLine[] = [];
+  const amount = (raw?: string) => Number((raw ?? '').replace(/,/g, '') || 0);
+
+  if (s.possession) {
+    const deadline = s.possession === 'forthwith'
+      ? 'immediately'
+      : `on or before ${s.time ? `${formatPossessionTime(s.time)} on ` : ''}${s.possessionByDate}`;
+    // The address is the case's, as the page formats it, so only the words around it are checked
+    lines.push({
+      text: `${sentenceCase(defendant)} must leave and give up possession of `,
+      match: 'startsWith',
+      pattern: new RegExp(` to ${escapeRe(claimant)} ${escapeRe(deadline)}\\.$`),
+    });
+  }
+  if (s.grounds) {
+    lines.push({ text: `This order for possession was made on ${s.grounds} grounds${s.groundsDetails ? `, namely ${s.groundsDetails}` : ''}.` });
+  }
+  const mj = s.moneyJudgment;
+  if (mj?.arrears) {
+    const total = amount(mj.arrears.arrears) + amount(mj.arrears.interest);
+    lines.push({ text: `There is judgment for ${claimant} against ${defendant} in the sum of £${formatOrderMoney(String(total))}.` });
+  }
+  if (s.useOccupation) {
+    lines.push({
+      text: `${sentenceCase(defendant)} must pay to ${claimant} £${formatOrderMoney(s.useOccupation.rate)} per day for damages for use and occupation` +
+        ` from ${s.useOccupation.from} until possession of the property is given to ${claimant}.`,
+    });
+  }
+  if (costs) {
+    lines.push({ text: costsItem(costs, s.defendants, false) });
+  }
+  const initial = mj?.paidBy?.initial;
+  const regular = mj?.paidBy?.regular;
+  if (initial || regular) {
+    let text = `The sums ordered above are to be paid by ${defendant} to ${claimant} `;
+    if (initial) {
+      text += `by a payment of £${formatOrderMoney(initial.amount)} by ${initial.date}`;
+      if (initial.balanceDate) text += ` and the balance by ${initial.balanceDate}`;
+    }
+    if (initial && regular) text += ', and ';
+    if (regular) {
+      text += `by payments of £${formatOrderMoney(regular.amount)} every ${PERIODS[regular.frequency]}, the first payment to be made on or before ${regular.date}`;
+    }
+    lines.push({ text: `${text}.` });
   }
   return lines;
 };
