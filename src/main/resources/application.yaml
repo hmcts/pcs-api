@@ -188,6 +188,8 @@ notify:
     notice-of-change-no-longer-representing: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_NO_LONGER_REPRESENTING:b5223559-6419-4849-a609-aac606b17a86}
     notice-of-change-other-party-represented: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_OTHER_PARTY_REPRESENTED:f7963e8e-c868-42fe-9367-0038552ca851}
     notice-of-hearing: ${NOTIFY_TEMPLATE_NOTICE_OF_HEARING:f2025c6f-0287-4d9d-a447-d7815d33f608}
+    writ-of-possession: ${NOTIFY_TEMPLATE_WRIT_OF_POSSESSION:e9fa05ec-928f-40e5-a353-2912b1999219}
+    warrant-of-possession: ${NOTIFY_TEMPLATE_WARRANT_OF_POSSESSION:c97a7dba-2c44-427a-b1d0-a2ca12e195c9}
     hearing-change-notice: ${NOTIFY_TEMPLATE_HEARING_CHANGE_NOTICE:f6d18c5a-4a6c-4ecf-aef7-3a298773db0c}
     order-issued: ${NOTIFY_TEMPLATE_ORDER_ISSUED:3b781b38-23ad-44b9-9c24-d865ac199fa2}
   legacy-templates:
@@ -333,13 +335,15 @@ access-code:
     backoff-delay-seconds: ${ACCESS_CODE_BACKOFF_DELAY_SECONDS:3600s}
 
 bulk-print:
-  schedule: ${BULK_PRINT_SCHEDULE:DAILY|02:00}
+  schedule: ${BULK_PRINT_SCHEDULE:DAILY|15:00|Europe/London}
   worker:
     # Whether this instance runs the bulk print sweep. On everywhere by default; where the pcs-bundle-worker
     # release runs (cnp-flux-config), the API release turns it off so packs are built on the worker.
     enabled: ${BULK_PRINT_WORKER_ENABLED:true}
   # Claim packs for claims where the claimant said a gen app would follow are held for this long after issue.
   claim-pack-gen-app-expected-hold: ${CLAIM_PACK_GEN_APP_EXPECTED_HOLD:24h}
+  # A defendant claim pack longer than this goes without the claimant's evidence: one envelope's worth for Xerox.
+  claim-pack-max-pages: ${BULK_PRINT_CLAIM_PACK_MAX_PAGES:150}
   blank-forms:
     defence-form: classpath:forms/ONC-002R-defence-form.pdf
     counterclaim-form: classpath:forms/ONC-003-counterclaim.pdf
@@ -418,6 +422,21 @@ hearing-notice:
   request:
     max-retries: ${HEARING_NOTICE_MAX_RETRIES:5}
     backoff-delay-seconds: ${HEARING_NOTICE_BACKOFF_DELAY_SECONDS:3600s}
+
+writ-of-possession:
+  request:
+    max-retries: ${WRIT_OF_POSSESSION_MAX_RETRIES:5}
+    backoff-delay-seconds: ${WRIT_OF_POSSESSION_BACKOFF_DELAY_SECONDS:3600s}
+
+warrant-of-possession:
+  request:
+    max-retries: ${WARRANT_OF_POSSESSION_MAX_RETRIES:5}
+    backoff-delay-seconds: ${WARRANT_OF_POSSESSION_BACKOFF_DELAY_SECONDS:3600s}
+
+risk-assessment:
+  request:
+    max-retries: ${RISK_ASSESSMENT_MAX_RETRIES:5}
+    backoff-delay-seconds: ${RISK_ASSESSMENT_BACKOFF_DELAY_SECONDS:3600s}
 
 role-assignment:
   request:
