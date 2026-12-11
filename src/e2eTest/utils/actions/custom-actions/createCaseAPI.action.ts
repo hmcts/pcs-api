@@ -195,7 +195,7 @@ export class CreateCaseAPIAction implements IAction {
       throw new Error(`Enforce the order failed with status ${status}.Response received is ${responseBody?.message}}`);
     }
   }
-
+  
   private async deleteCaseRole(roleData: actionData): Promise<void> {
     const userId = user.claimantSolicitor.uid;
     let caseId = (caseInfo.id || process.env.CASE_NUMBER || caseNumber || '').replace(/-/g, '');
