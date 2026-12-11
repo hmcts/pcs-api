@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/refdata/commondata/lov/categories/JudgeType"
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "list_of_values": [
+        {"category_key":"JudgeType","key":"45","value_en":"District Judge","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":1,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"JudgeType","key":"24","value_en":"Deputy District Judge- Fee-Paid","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":2,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"JudgeType","key":"19","value_en":"Circuit Judge","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":3,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"JudgeType","key":"67","value_en":"Recorder","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":4,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"JudgeType","key":"75","value_en":"Senior Circuit Judge","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":5,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"JudgeType","key":"30","value_en":"Deputy Circuit Judge","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":6,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"JudgeType","key":"57","value_en":"Master","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":7,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"JudgeType","key":"90001","value_en":"Designated Civil Judge","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":8,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null},
+        {"category_key":"JudgeType","key":"90155","value_en":"Acting Designated Civil Judge","value_cy":"","hint_text_en":"","hint_text_cy":"","lov_order":9,"parent_category":"","parent_key":null,"active_flag":"Y","child_nodes":null}
+      ]
+    }
+  }
+}

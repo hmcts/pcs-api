@@ -1,0 +1,19 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/hearing/2000000404"
+  },
+  "response": {
+    "status": 404,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "status": "NOT_FOUND",
+      "errors": [
+        "No hearing found for reference: 2000000404"
+      ]
+    }
+  }
+}

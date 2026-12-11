@@ -462,6 +462,7 @@ ext['json-path.version'] = '3.0.0'
 
 dependencies {
   constraints {
+    implementation("org.apache.qpid:proton-j:0.35.0")
     implementation("io.cucumber:cucumber-core:$cucumberVersion")
     implementation("io.cucumber:cucumber-java:$cucumberVersion")
     implementation("io.cucumber:cucumber-junit:$cucumberVersion")
@@ -560,6 +561,9 @@ dependencies {
     exclude group: 'com.azure', module: 'azure-core-http-netty'
   }
   implementation('com.azure:azure-identity') {
+    exclude group: 'com.azure', module: 'azure-core-http-netty'
+  }
+  implementation('com.azure:azure-messaging-servicebus') {
     exclude group: 'com.azure', module: 'azure-core-http-netty'
   }
   implementation 'com.azure:azure-core-http-jdk-httpclient'
@@ -745,6 +749,15 @@ tasks.withType(CftlibExec).configureEach {
   environment 'TASK_MANAGEMENT_EXCLUSIVE_CLIENTS', 'wa_task_management_api,wa_task_monitor,wa_case_event_handler,wa_workflow_api,camunda_bpm,camunda_local'
   environment 'ROLE_ASSIGNMENT_S2S_AUTHORISED_SERVICES', 'am_role_assignment_service,am_org_role_mapping_service,am_role_assignment_refresh_batch,wa_task_management_api,wa_task_configuration_api,xui_webapp,aac_manage_case_assignment,ccd_data,wa_task_monitor,wa_case_event_handler,pcs_api'
 
+  // Hearings tab: cftlib starts XUI with an empty environment and only passes on variables
+  // prefixed RSE_LIB_XUI_ENV_ (prefix stripped). PREVIEW_DEPLOYMENT_ID makes XUI use its
+  // preview hearings config, which includes PCS; the prod config it falls back to does not.
+  environment 'RSE_LIB_XUI_ENV_PREVIEW_DEPLOYMENT_ID', 'local'
+  environment 'RSE_LIB_XUI_ENV_HEARINGS_JURISDICTIONS', 'PCS'
+  environment 'RSE_LIB_XUI_ENV_SERVICES_HEARINGS_CASETYPES_PCS', 'PCS'
+  environment 'RSE_LIB_XUI_ENV_SERVICES_HEARINGS_COMPONENT_API_PCS', 'http://host.docker.internal:3206'
+  environment 'XUI_SERVICES_HMC_HEARINGS_COMPONENT_API', 'http://host.docker.internal:8083'
+  
   if (System.getenv("LOCAL_DOC_SERVICES") == "true") {
     // ExUI overrides, passed through by Cftlib docker compose
     environment 'XUI_DOCUMENTS_API_V2', 'http://host.docker.internal:4455'
