@@ -19,10 +19,10 @@ import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER;
-import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 
 /**
  * Adds to the tabs what only a citizen claim shows: the other claimants, the first claimant's contact preferences,
@@ -50,7 +50,7 @@ public class CitizenClaimTabDetailsBuilder {
         if (caseDetailsTab == null || !isCitizenClaim(pcsCaseEntity)) {
             return;
         }
-        ClaimEntity claim = mainClaim(pcsCaseEntity).orElseThrow();
+        ClaimEntity claim = Optional.ofNullable(pcsCaseEntity).map(PcsCaseEntity::getMainClaim).orElseThrow();
 
         if (caseDetailsTab.getClaimDetails() != null && claim.getLanguageUsed() != null) {
             caseDetailsTab.getClaimDetails().setLanguageUsed(claim.getLanguageUsed().getLabel());
@@ -80,7 +80,7 @@ public class CitizenClaimTabDetailsBuilder {
     }
 
     private static boolean hasCitizenClaim(PcsCaseEntity pcsCaseEntity) {
-        return mainClaim(pcsCaseEntity)
+        return Optional.ofNullable(pcsCaseEntity).map(PcsCaseEntity::getMainClaim)
             .map(ClaimEntity::isCitizenClaim)
             .orElse(false);
     }
@@ -97,7 +97,7 @@ public class CitizenClaimTabDetailsBuilder {
     }
 
     private static String otherClaimantNames(PcsCaseEntity pcsCaseEntity) {
-        String names = mainClaim(pcsCaseEntity).stream()
+        String names = Optional.ofNullable(pcsCaseEntity).map(PcsCaseEntity::getMainClaim).stream()
             .flatMap(claim -> claimants(claim).stream().skip(1))
             .map(PartyEntity::getOrgName)
             .filter(StringUtils::isNotBlank)

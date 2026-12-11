@@ -56,7 +56,7 @@ class NoticeOfPossessionViewTest {
 
     @BeforeEach
     void setUp() {
-        when(pcsCaseEntity.getClaims()).thenReturn(List.of(mainClaimEntity));
+        when(pcsCaseEntity.getMainClaim()).thenReturn(mainClaimEntity);
         when(mainClaimEntity.getNoticeOfPossession()).thenReturn(noticeOfPossessionEntity);
 
         underTest = new NoticeOfPossessionView();
@@ -65,7 +65,7 @@ class NoticeOfPossessionViewTest {
     @Test
     void shouldNotSetAnythingIfNoMainClaim() {
         // Given
-        when(pcsCaseEntity.getClaims()).thenReturn(List.of());
+        when(pcsCaseEntity.getMainClaim()).thenReturn(null);
 
         // When
         underTest.setCaseFields(pcsCase, pcsCaseEntity);
@@ -77,7 +77,7 @@ class NoticeOfPossessionViewTest {
     @Test
     void shouldNotSetAnythingIfNoNoticeOfPossession() {
         // Given
-        when(pcsCaseEntity.getClaims()).thenReturn(List.of(mainClaimEntity));
+        when(pcsCaseEntity.getMainClaim()).thenReturn(mainClaimEntity);
         when(mainClaimEntity.getNoticeOfPossession()).thenReturn(null);
 
         // When

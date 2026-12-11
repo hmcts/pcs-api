@@ -2,10 +2,12 @@ package uk.gov.hmcts.reform.pcs.ccd.view;
 
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.GroundsForPossessionTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.NoticeTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.OccupationContractOrLicenceTabDetails;
@@ -28,10 +30,10 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.formatSummaryDate;
-import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.isPrivateLandlord;
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
 @AllArgsConstructor
@@ -172,8 +174,8 @@ public class CaseSummaryTabView {
         if (noticeServedDetails == null) {
             return null;
         }
-        if (isPrivateLandlord(pcsCase, pcsCaseEntity)) {
-            return buildPrivateLandlordNoticeTabDetails(noticeServedDetails, pcsCaseEntity);
+        if (pcsCase.isPrivateLandlordCase()) {
+            return buildPrivateLandlordNoticeTabDetails(pcsCase, noticeServedDetails, pcsCaseEntity);
         }
 
         String noticeServedDate = getNoticeServedDate(noticeServedDetails);
@@ -186,8 +188,12 @@ public class CaseSummaryTabView {
             .build();
     }
 
-    private NoticeTabDetails buildPrivateLandlordNoticeTabDetails(NoticeServedDetails noticeServedDetails,
+    private NoticeTabDetails buildPrivateLandlordNoticeTabDetails(PCSCase pcsCase,
+                                                                  NoticeServedDetails noticeServedDetails,
                                                                   PcsCaseEntity pcsCaseEntity) {
+        if (!isNoticeServed(pcsCase)) {
+            return null;
+        }
         Methods methods = PrivateLandlordNoticeRecords.of(noticeServedDetails, pcsCaseEntity);
         String noticeServedDate = methods.primary()
             .map(primary -> formatSummaryDate(primary.date()))
@@ -204,6 +210,14 @@ public class CaseSummaryTabView {
             .noticeServedDate(noticeServedDate)
             .noticeMethod(noticeMethods.isEmpty() ? null : noticeMethods)
             .build();
+    }
+
+    private static boolean isNoticeServed(PCSCase pcsCase) {
+        YesOrNo noticeServed = pcsCase.getLegislativeCountry() == LegislativeCountry.WALES
+            ? Optional.ofNullable(pcsCase.getWalesNoticeDetails())
+                .map(WalesNoticeDetails::getNoticeServed).orElse(null)
+            : pcsCase.getNoticeServed();
+        return noticeServed == YesOrNo.YES;
     }
 
     private String getNoticeServedDate(NoticeServedDetails noticeServedDetails) {

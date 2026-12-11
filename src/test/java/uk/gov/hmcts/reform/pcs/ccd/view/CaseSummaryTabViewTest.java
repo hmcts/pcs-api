@@ -27,6 +27,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.ClaimGroundSummary;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.AdditionalDefendantInformationTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.ClaimantInformationTabDetails;
@@ -380,6 +381,7 @@ class CaseSummaryTabViewTest {
                               .value(DynamicStringListElement.builder().code("PRIVATE_LANDLORD").build())
                               .build())
             .claimantTypePrivateLandlord(YesOrNo.YES)
+            .noticeServed(YesOrNo.YES)
             .noticeServedDetails(NoticeServedDetails.builder()
                                      .serviceMethods(Set.of(NoticeServiceMethod.EMAIL,
                                                             NoticeServiceMethod.FIRST_CLASS_POST))
@@ -691,6 +693,9 @@ class CaseSummaryTabViewTest {
         PCSCase pcsCase = PCSCase.builder()
             .legislativeCountry(country)
             .claimantTypePrivateLandlord(YesOrNo.YES)
+            .noticeServed(country == LegislativeCountry.ENGLAND ? YesOrNo.YES : null)
+            .walesNoticeDetails(country == LegislativeCountry.WALES
+                                    ? WalesNoticeDetails.builder().noticeServed(YesOrNo.YES).build() : null)
             .noticeServedDetails(NoticeServedDetails.builder()
                                      .serviceMethods(EnumSet.of(NoticeServiceMethod.EMAIL,
                                                                 NoticeServiceMethod.FIRST_CLASS_POST))
@@ -720,6 +725,19 @@ class CaseSummaryTabViewTest {
     }
 
     @Test
+    void shouldShowNoMethodsWhenNoNoticeWasServedEvenIfMethodsAreTicked() {
+        PCSCase pcsCase = PCSCase.builder()
+            .claimantTypePrivateLandlord(YesOrNo.YES)
+            .noticeServed(YesOrNo.NO)
+            .noticeServedDetails(NoticeServedDetails.builder()
+                                     .serviceMethods(EnumSet.of(NoticeServiceMethod.EMAIL))
+                                     .emailSentDate(LocalDate.of(2026, 8, 3)).build())
+            .build();
+
+        assertThat(underTest.buildSummaryTab(pcsCase, null).getNoticeDetails()).isNull();
+    }
+
+    @Test
     void shouldShowNoNoticeWhenAPrivateLandlordClaimServedNoNotice() {
         PCSCase pcsCase = PCSCase.builder()
             .claimantTypePrivateLandlord(YesOrNo.YES)
@@ -740,22 +758,9 @@ class CaseSummaryTabViewTest {
     private static PCSCase privateLandlordCaseWithNotice() {
         return PCSCase.builder()
             .claimantTypePrivateLandlord(YesOrNo.YES)
+            .noticeServed(YesOrNo.YES)
             .noticeServedDetails(NoticeServedDetails.builder().build())
             .build();
-    }
-
-    @Test
-    void shouldTakeThePrivateLandlordPathFromTheClaimWhenTheCaseDataDoesNotSayPrivateLandlord() {
-        NoticeOfPossessionEntity notice = NoticeOfPossessionEntity.builder()
-            .noticeServed(YesOrNo.YES)
-            .servingMethod(NoticeServiceMethod.EMAIL)
-            .noticeDate(LocalDate.of(2026, 8, 3))
-            .build();
-        PCSCase pcsCase = PCSCase.builder().noticeServedDetails(NoticeServedDetails.builder().build()).build();
-
-        SummaryTab summaryTab = underTest.buildSummaryTab(pcsCase, entityWithNotice(notice));
-
-        assertThat(summaryTab.getNoticeDetails().getNoticeMethod()).isEqualTo(NoticeServiceMethod.EMAIL.getLabel());
     }
 
     @Test

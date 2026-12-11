@@ -575,6 +575,20 @@ class RentArrearsTabDetailsBuilderTest {
     }
 
     @Test
+    void shouldShowTheServedDateOfANoticeThatStoredOnlyADateAndTime() {
+        claim.setNoticeOfPossession(NoticeOfPossessionEntity.builder()
+                                        .noticeServed(YesOrNo.YES)
+                                        .noticeDateTime(LocalDate.of(2026, 8, 1).atTime(9, 0))
+                                        .build());
+        claim.setRentArrears(RentArrearsEntity.builder().arrearsAtNoticeDate(new BigDecimal("3750")).build());
+
+        RentArrearsTabDetails tab = rentArrearsTabDetailsBuilder
+            .buildDetailedRentArrearsTabDetails(rentCase(LegislativeCountry.ENGLAND), pcsCaseEntity, false);
+
+        assertThat(tab.getArrearsAtNoticeServedDate()).isEqualTo("1 August 2026");
+    }
+
+    @Test
     void shouldAddNothingWhenTheClaimRecordsNoArrearsAnswers() {
         claim.setRentArrears(RentArrearsEntity.builder().totalRentArrears(new BigDecimal("5000")).build());
 

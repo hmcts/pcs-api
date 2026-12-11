@@ -28,12 +28,11 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.NO_ANSWER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.formatDateTime;
-import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.isPrivateLandlord;
-import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 
 @Component
 @RequiredArgsConstructor
@@ -43,7 +42,7 @@ public class NoticeDetailsBuilder {
 
     public NoticeTabDetails buildNoticeTabDetails(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         NoticeTabDetails noticeTabDetails;
-        if (isPrivateLandlord(pcsCase, pcsCaseEntity)) {
+        if (pcsCase.isPrivateLandlordCase()) {
             noticeTabDetails = buildPrivateLandlordNoticeTabDetails(pcsCase, pcsCaseEntity);
         } else if (pcsCase.getLegislativeCountry() == LegislativeCountry.WALES) {
             noticeTabDetails = buildNoticeTabDetailsWales(pcsCase, pcsCaseEntity);
@@ -63,7 +62,7 @@ public class NoticeDetailsBuilder {
         if (StringUtils.isNotBlank(noticeTabDetails.getTypeOfNoticeServed())) {
             return;
         }
-        mainClaim(pcsCaseEntity)
+        Optional.ofNullable(pcsCaseEntity).map(PcsCaseEntity::getMainClaim)
             .map(ClaimEntity::getNoticeOfPossession)
             .filter(notice -> notice.getNoticeServed() == YesOrNo.YES)
             .map(NoticeOfPossessionEntity::getNoticeType)

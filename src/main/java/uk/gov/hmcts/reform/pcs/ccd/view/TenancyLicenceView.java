@@ -21,8 +21,8 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
-import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 
 @Component
 @RequiredArgsConstructor
@@ -47,7 +47,7 @@ public class TenancyLicenceView {
     private void setTenancyLicenceFields(PCSCase pcsCase, TenancyLicenceEntity tenancyLicence,
                                          PcsCaseEntity pcsCaseEntity) {
         List<ListValue<Document>> documents = getTenancyLicenceDocument(pcsCaseEntity);
-        boolean privateLandlord = mainClaim(pcsCaseEntity)
+        boolean privateLandlord = Optional.ofNullable(pcsCaseEntity).map(PcsCaseEntity::getMainClaim)
             .map(ClaimEntity::isPrivateLandlordClaim)
             .orElse(false);
         CombinedLicenceType combinedLicenceType = tenancyLicence.getType();

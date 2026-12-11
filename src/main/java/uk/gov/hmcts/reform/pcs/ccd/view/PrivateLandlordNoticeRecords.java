@@ -14,7 +14,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
-import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 
 /**
  * The methods a private landlord's notice was served by, each with its date and details, and the primary method.
@@ -32,7 +31,7 @@ public final class PrivateLandlordNoticeRecords {
     }
 
     public static Methods of(NoticeServedDetails details, PcsCaseEntity pcsCaseEntity) {
-        Optional<NoticeOfPossessionEntity> notice = mainClaim(pcsCaseEntity)
+        Optional<NoticeOfPossessionEntity> notice = Optional.ofNullable(pcsCaseEntity).map(PcsCaseEntity::getMainClaim)
             .map(ClaimEntity::getNoticeOfPossession);
         List<MethodRecord> rows = notice
             .map(NoticeOfPossessionEntity::getServiceMethods)
@@ -58,17 +57,7 @@ public final class PrivateLandlordNoticeRecords {
 
     private static Optional<MethodRecord> storedPrimary(NoticeOfPossessionEntity notice) {
         return Optional.ofNullable(notice.getServingMethod())
-            .map(method -> new MethodRecord(method, storedDate(notice), notice.getNoticeDetails()));
-    }
-
-    /**
-     * The date the notice was served, from the notice date or, for a notice that stored only a date and time, that.
-     */
-    public static LocalDate storedDate(NoticeOfPossessionEntity notice) {
-        if (notice.getNoticeDate() != null || notice.getNoticeDateTime() == null) {
-            return notice.getNoticeDate();
-        }
-        return notice.getNoticeDateTime().toLocalDate();
+            .map(method -> new MethodRecord(method, notice.getServedDate(), notice.getNoticeDetails()));
     }
 
     private static MethodRecord toRecord(NoticeServedDetails details, NoticeServiceMethod method) {

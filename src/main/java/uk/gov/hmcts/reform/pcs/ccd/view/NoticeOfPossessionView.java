@@ -18,17 +18,17 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Objects;
 import java.util.Set;
 
-import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 
 @Component
 @RequiredArgsConstructor
 public class NoticeOfPossessionView {
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
-        mainClaim(pcsCaseEntity).ifPresent(claim -> {
+        Optional.ofNullable(pcsCaseEntity).map(PcsCaseEntity::getMainClaim).ifPresent(claim -> {
             NoticeOfPossessionEntity noticeOfPossession = claim.getNoticeOfPossession();
             if (noticeOfPossession != null) {
                 boolean privateLandlord = claim.isPrivateLandlordClaim();
@@ -121,7 +121,7 @@ public class NoticeOfPossessionView {
     private static void setPrimaryMethodFields(NoticeServedDetails noticeServedDetails,
                                                NoticeOfPossessionEntity noticeOfPossessionEntity,
                                                NoticeServiceMethod servingMethod) {
-        LocalDate date = PrivateLandlordNoticeRecords.storedDate(noticeOfPossessionEntity);
+        LocalDate date = noticeOfPossessionEntity.getServedDate();
         String details = noticeOfPossessionEntity.getNoticeDetails();
         PrivateLandlordNoticeMethods.setDetailsFor(noticeServedDetails, servingMethod, details);
         // pcs-frontend's notice date reads PostedDate then DeliveredDate first and does not read the date-only

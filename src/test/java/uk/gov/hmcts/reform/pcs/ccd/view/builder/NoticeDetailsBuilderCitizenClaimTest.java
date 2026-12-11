@@ -243,35 +243,6 @@ class NoticeDetailsBuilderCitizenClaimTest {
     }
 
     @Test
-    void shouldTakeThePrivateLandlordPathFromTheClaimWhenTheCaseDataDoesNotSayPrivateLandlord() {
-        NoticeOfPossessionEntity notice = served(NoticeServiceMethod.FIRST_CLASS_POST, FIRST_AUGUST, null);
-        addRow(notice, NoticeServiceMethod.FIRST_CLASS_POST, FIRST_AUGUST, null, 1);
-        addRow(notice, NoticeServiceMethod.EMAIL, THIRD_AUGUST, "tom@example.com", 2);
-        claim.setNoticeOfPossession(notice);
-        PCSCase pcsCase = loaded(LegislativeCountry.ENGLAND);
-        pcsCase.setClaimantTypePrivateLandlord(null);
-
-        NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
-
-        assertThat(tab.getNoticeServiceMethods()).hasSize(2);
-        assertThat(tab.getNoticeMethod()).isNull();
-    }
-
-    @Test
-    void shouldTakeTheSocialLandlordPathForASocialClaimWhateverTheCaseDataSays() {
-        creator(false);
-        claim.setClaimantType(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING);
-        claim.setNoticeOfPossession(served(NoticeServiceMethod.FIRST_CLASS_POST, FIRST_AUGUST, null));
-        PCSCase pcsCase = loaded(LegislativeCountry.ENGLAND);
-        pcsCase.setClaimantTypePrivateLandlord(YesOrNo.YES);
-
-        NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
-
-        assertThat(tab.getNoticeMethod()).isEqualTo(NoticeServiceMethod.FIRST_CLASS_POST.getLabel());
-        assertThat(tab.getNoticeServiceMethods()).isNull();
-    }
-
-    @Test
     void shouldFollowTheCaseDataForADraftWithNoClaim() {
         pcsCaseEntity.setClaims(new ArrayList<>());
         PCSCase draft = PCSCase.builder()

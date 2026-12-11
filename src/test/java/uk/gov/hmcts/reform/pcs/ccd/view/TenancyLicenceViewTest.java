@@ -152,7 +152,7 @@ class TenancyLicenceViewTest {
     void shouldShowAPrivateLandlordClaimsTypeAsThePrivateLandlordType(CombinedLicenceType type) {
         ClaimEntity claim = mock(ClaimEntity.class);
         when(claim.isPrivateLandlordClaim()).thenReturn(true);
-        when(pcsCaseEntity.getClaims()).thenReturn(List.of(claim));
+        when(pcsCaseEntity.getMainClaim()).thenReturn(claim);
         when(pcsCaseEntity.getTenancyLicence()).thenReturn(TenancyLicenceEntity.builder().type(type).build());
 
         underTest.setCaseFields(pcsCase, pcsCaseEntity);
@@ -170,7 +170,7 @@ class TenancyLicenceViewTest {
     void shouldKeepTheEnglandTypeOnlyForAClaimThatIsNotAPrivateLandlordClaim(CombinedLicenceType type) {
         ClaimEntity claim = mock(ClaimEntity.class);
         when(claim.isPrivateLandlordClaim()).thenReturn(false);
-        when(pcsCaseEntity.getClaims()).thenReturn(List.of(claim));
+        when(pcsCaseEntity.getMainClaim()).thenReturn(claim);
         when(pcsCaseEntity.getTenancyLicence()).thenReturn(TenancyLicenceEntity.builder().type(type).build());
 
         underTest.setCaseFields(pcsCase, pcsCaseEntity);

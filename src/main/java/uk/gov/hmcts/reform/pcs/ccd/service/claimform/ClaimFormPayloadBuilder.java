@@ -474,7 +474,7 @@ public class ClaimFormPayloadBuilder {
         payloadBuilder.noticeNotServedDisplayed(notServed && isPopulated(notice.getNoticeStatement()));
         payloadBuilder.noticeServedYes(isYes(noticeServedEnum));
 
-        LocalDate servedDate = servedDate(notice);
+        LocalDate servedDate = notice.getServedDate();
         LocalTime servedTime = servedTime(notice);
         payloadBuilder.showNoticeServedOn(servedDate != null);
         payloadBuilder.noticeServedOn(formatLongDate(servedDate));
@@ -526,13 +526,6 @@ public class ClaimFormPayloadBuilder {
         payloadBuilder.noticeUploadedYes(isYes(uploaded));
         payloadBuilder.noticeUploadedNo(isNo(uploaded));
         payloadBuilder.noticeNotUploadedReason(isNo(uploaded) ? notice.getUnableToUploadReason() : null);
-    }
-
-    private static LocalDate servedDate(NoticeOfPossessionEntity notice) {
-        if (notice.getNoticeDate() != null) {
-            return notice.getNoticeDate();
-        }
-        return notice.getNoticeDateTime() != null ? notice.getNoticeDateTime().toLocalDate() : null;
     }
 
     private static LocalTime servedTime(NoticeOfPossessionEntity notice) {

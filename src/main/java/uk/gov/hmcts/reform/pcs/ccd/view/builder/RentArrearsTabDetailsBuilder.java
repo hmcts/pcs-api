@@ -26,7 +26,6 @@ import java.util.Optional;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.NO_ANSWER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.SUMMARY_DATE_FORMATTER;
-import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 
 @Component
 public class RentArrearsTabDetailsBuilder {
@@ -173,7 +172,7 @@ public class RentArrearsTabDetailsBuilder {
      */
     private void addRecordedArrears(RentArrearsTabDetails rentArrearsTabDetails, PcsCaseEntity pcsCaseEntity,
                                     DateTimeFormatter dateFormatter, boolean withProofType) {
-        Optional<ClaimEntity> claim = mainClaim(pcsCaseEntity);
+        Optional<ClaimEntity> claim = Optional.ofNullable(pcsCaseEntity).map(PcsCaseEntity::getMainClaim);
         Optional<RentArrearsEntity> rentArrears = claim.map(ClaimEntity::getRentArrears);
         if (rentArrears.isEmpty()) {
             return;
@@ -187,7 +186,7 @@ public class RentArrearsTabDetailsBuilder {
         if (rentArrearsEntity.getArrearsAtNoticeDate() != null) {
             rentArrearsTabDetails.setArrearsAtNoticeDate(formatMoney(rentArrearsEntity.getArrearsAtNoticeDate()));
             claim.map(ClaimEntity::getNoticeOfPossession)
-                .map(NoticeOfPossessionEntity::getNoticeDate)
+                .map(NoticeOfPossessionEntity::getServedDate)
                 .ifPresent(date -> rentArrearsTabDetails.setArrearsAtNoticeServedDate(date.format(dateFormatter)));
         }
         if (withProofType && rentArrearsEntity.getProofType() != null) {
