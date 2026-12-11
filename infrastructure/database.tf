@@ -43,6 +43,7 @@ module "postgresql" {
 
   pgsql_version        = var.pgsql_version
   admin_user_object_id = var.jenkins_AAD_objectId
+  pgsql_sku            = var.pgsql_sku 
 
   # Setup access for JiT DB reader group (DTS JIT Access pcs DB Reader SC)
   # and JiT DB writer group (DTS JIT Access pcs DB Writer SC).
