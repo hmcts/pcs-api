@@ -114,6 +114,21 @@ class RentStatementBuilderTest {
     }
 
     @Test
+    void countsTheRentDueOnEveryRowOfAPeriodButShowsTheOneHoldingTheRentDue() {
+        // frontend rentTableWithArrears adds amountDue on every row, though only the first is shown
+        RentStatementPayload payload = build(
+            due("2026-06-01", "2026-06-01", "1000"),
+            new CitizenClaimRentPeriodEntry(date("2026-06-01"), date("2026-06-15"), money("200"), null, null),
+            payment("2026-06-01", "2026-06-05", "50"),
+            due("2026-07-01", "2026-07-01", "1000"));
+
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getAmountDue)
+            .containsExactly("£1,000.00", "£1,000.00");
+        assertThat(cumulative(payload)).containsExactly("£1,150.00", "£2,150.00");
+        assertThat(payload.getTotalArrears()).isEqualTo("£2,150.00");
+    }
+
+    @Test
     void showsAnOverpaymentAsNegativeArrears() {
         RentStatementPayload payload = build(period("2026-06-01", "2026-06-01", "100", "2026-06-02", "150"));
 

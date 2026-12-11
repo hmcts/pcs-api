@@ -62,7 +62,10 @@ public class RentStatementBuilder {
                 .toList();
 
             LocalDate dateDue = due.getDateDue() != null ? due.getDateDue() : periodEntries.getKey();
-            arrears = arrears.add(zeroIfNull(due.getAmountDue()));
+            // Like the frontend, every row's rent due counts towards the arrears, but only the row holding the
+            // period's rent due is shown; another row's due amount is in the running total without a line of its own.
+            arrears = arrears.add(inPeriod.stream().map(entry -> zeroIfNull(entry.getAmountDue()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
             if (payments.isEmpty()) {
                 rows.add(row(dateDue, due.getAmountDue(), null, null, arrears));
                 continue;

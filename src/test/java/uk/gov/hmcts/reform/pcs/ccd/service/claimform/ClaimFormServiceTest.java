@@ -54,6 +54,7 @@ class ClaimFormServiceTest {
         ClaimFormPayload payload = ClaimFormPayload.builder().build();
         when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
         when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(true);
 
         claimFormService.generateAndAttach(CASE_REFERENCE);
 
@@ -94,6 +95,7 @@ class ClaimFormServiceTest {
         when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
         when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
         when(rentStatementGenerator.generate(rentStatement)).thenReturn(RENT_URL);
+        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, RENT_URL)).thenReturn(true);
 
         claimFormService.generateAndAttach(CASE_REFERENCE);
 
@@ -108,6 +110,7 @@ class ClaimFormServiceTest {
         when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
         when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.empty());
         when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(true);
 
         claimFormService.generateAndAttach(CASE_REFERENCE);
 
@@ -156,5 +159,34 @@ class ClaimFormServiceTest {
         claimFormService.generateAndAttach(CASE_REFERENCE);
 
         verify(persistenceService, never()).buildRentStatementPayload(anyLong());
+    }
+
+    @Test
+    void deletesBothRenderedDocumentsWhenTheClaimFormWasAttachedByAnotherRun() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        RentStatementPayload rentStatement = RentStatementPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(rentStatementGenerator.generate(rentStatement)).thenReturn(RENT_URL);
+        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, RENT_URL)).thenReturn(false);
+
+        claimFormService.generateAndAttach(CASE_REFERENCE);
+
+        verify(documentImportService).deleteDocument(DM_STORE_URL);
+        verify(documentImportService).deleteDocument(RENT_URL);
+    }
+
+    @Test
+    void deletesTheClaimFormRenderWhenAnotherRunAttachedFirstAndThereIsNoStatement() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(false);
+
+        claimFormService.generateAndAttach(CASE_REFERENCE);
+
+        verify(documentImportService).deleteDocument(DM_STORE_URL);
+        verify(documentImportService, never()).deleteDocument(RENT_URL);
     }
 }
