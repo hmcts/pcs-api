@@ -125,6 +125,18 @@ class CitizenPossessionClaimApplicableAnswersTest {
     }
 
     @Test
+    void shouldDropTheArrearsAtTheNoticeDateWhenNoRentArrearsGroundIsClaimed() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getTenancy().setTenancyType(CitizenClaimTenancyType.EXCLUDED);
+        claim.getGrounds().setHasExcludedGrounds(VerticalYesNo.YES);
+        claim.getGrounds().setExcludedGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL));
+
+        CitizenPossessionClaim applicable = underTest.of(claim);
+
+        assertThat(applicable.getRentArrears()).isNull();
+    }
+
+    @Test
     void shouldDropTheExcludedGroundsForOtherTenancyTypes() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getGrounds().setHasExcludedGrounds(VerticalYesNo.YES);

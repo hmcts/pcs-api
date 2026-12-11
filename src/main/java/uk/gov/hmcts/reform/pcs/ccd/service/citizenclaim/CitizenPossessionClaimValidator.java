@@ -646,6 +646,11 @@ public class CitizenPossessionClaimValidator {
         CitizenClaimRentArrears rentArrears = claim.getRentArrears();
         if (claim.hasRentArrearsGround()) {
             requireRent(rentArrears, errors);
+            if (claim.getNotice() != null
+                && claim.getNotice().getNoticeServed() == VerticalYesNo.YES
+                && (rentArrears == null || rentArrears.getArrearsAtNoticeDate() == null)) {
+                errors.add(required("rentArrears.arrearsAtNoticeDate"));
+            }
         }
         if (rentArrears == null) {
             return;

@@ -812,6 +812,23 @@ class CitizenPossessionClaimValidatorTest {
     }
 
     @Test
+    void shouldNeedTheArrearsAtTheNoticeDateWhenNoticeWasServedForARentArrearsGround() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getRentArrears().setArrearsAtNoticeDate(null);
+
+        assertThat(validate(claim)).containsExactly("REQUIRED:rentArrears.arrearsAtNoticeDate");
+    }
+
+    @Test
+    void shouldNotNeedTheArrearsAtTheNoticeDateWhenNoticeWasNotServed() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getNotice().setNoticeServed(VerticalYesNo.NO);
+        claim.getRentArrears().setArrearsAtNoticeDate(null);
+
+        assertThat(validate(claim)).isEmpty();
+    }
+
+    @Test
     void shouldNotNeedNoticeDetailsWhenNoticeWasNotServed() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getNotice().setNoticeServed(VerticalYesNo.NO);
