@@ -4,21 +4,43 @@ import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkReasonEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.CasePartyFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.EntityRoleCodeEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.FlagRefDataEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyOrganisationEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.OrganisationEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.EntityRoleCodeRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.hearings.config.ServiceHearingValuesConfiguration;
+import uk.gov.hmcts.reform.pcs.hearings.model.CaseFlags;
 import uk.gov.hmcts.reform.pcs.hearings.model.CaseCategory;
+import uk.gov.hmcts.reform.pcs.hearings.model.HearingWindow;
+import uk.gov.hmcts.reform.pcs.hearings.model.IndividualDetails;
+import uk.gov.hmcts.reform.pcs.hearings.model.OrganisationDetails;
+import uk.gov.hmcts.reform.pcs.hearings.model.PartyDetails;
+import uk.gov.hmcts.reform.pcs.hearings.model.FlagDetails;
 import uk.gov.hmcts.reform.pcs.hearings.model.ServiceHearingValues;
 import uk.gov.hmcts.reform.pcs.hearings.model.ServiceLinkedCases;
 
@@ -28,12 +50,15 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -45,8 +70,12 @@ class ServiceHearingValuesMapperTest {
 
     private static final long CASE_REFERENCE = 1234567890123456L;
     private static final String MANAGE_CASE_URL = "https://manage-case.example";
+    private static final String HMCTS_SERVICE_ID = "AAA3";
     private static final String CASE_NAME = "Jane Landlord vs John Tenant";
     private static final long LINKED_CASE_REFERENCE = 6543210987654321L;
+    private static final String STANDARD_PRIORITY = "Standard";
+    private static final String URGENT_PRIORITY = "Urgent";
+    private static final String URGENT_CASE_FLAG_CODE = "CF0007";
 
     @Mock
     private PcsCaseService pcsCaseService;
@@ -54,21 +83,33 @@ class ServiceHearingValuesMapperTest {
     private PcsCaseRepository pcsCaseRepository;
     @Mock
     private CaseNameFormatter caseNameFormatter;
+    @Mock
+    private IndividualDetailsFlagMapper individualDetailsFlagMapper;
+
+    @Mock
+    private EntityRoleCodeRepository entityRoleCodeRepository;
 
     private ServiceHearingValuesMapper underTest;
 
     @BeforeEach
     void setUp() {
         ServiceHearingValuesConfiguration defaults = new ServiceHearingValuesConfiguration();
-        defaults.setHmctsServiceId("AAA3");
         defaults.setLocationType("court");
         defaults.setRoleTypes(List.of("24", "45"));
         defaults.setPreferredHearingChannel("INTER");
+        defaults.setHearingType("AAA3-FPH");
+        defaults.setHearingChannels(List.of("INTER"));
+        defaults.setHearingPriority(STANDARD_PRIORITY);
+        defaults.setNumberOfDaysStartOffset(27);
+        defaults.setNumberOfDaysOffset(57);
         defaults.setCaseTypeCategory("caseType");
         defaults.setCaseSubTypeCategory("caseSubType");
 
-        underTest = new ServiceHearingValuesMapper(defaults, pcsCaseService, pcsCaseRepository,
-                                                   caseNameFormatter, MANAGE_CASE_URL);
+        underTest = new ServiceHearingValuesMapper(
+            defaults, pcsCaseService, pcsCaseRepository, caseNameFormatter, 
+            individualDetailsFlagMapper, entityRoleCodeRepository, MANAGE_CASE_URL, HMCTS_SERVICE_ID);
+        lenient().when(individualDetailsFlagMapper.map(any())).thenAnswer(invocation -> new IndividualDetails());
+
     }
 
     @Test
@@ -85,10 +126,144 @@ class ServiceHearingValuesMapperTest {
 
         ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
 
-        assertThat(values.getHmctsServiceID()).isEqualTo("AAA3");
+        assertThat(values.getHmctsServiceID()).isEqualTo(HMCTS_SERVICE_ID);
         assertThat(values.getHearingLocations()).singleElement()
             .extracting("locationType").isEqualTo("court");
         assertThat(values.getPanelRequirements().getRoleType()).containsExactly("24", "45");
+        assertThat(values.getHearingType()).isEqualTo("AAA3-FPH");
+        assertThat(values.getHearingChannels()).containsExactly("INTER");
+    }
+
+    @Test
+    void shouldSetCaseManagementLocationCodeAndLocationIdToCaseManagementLocation() {
+        givenCase(caseBuilder().caseManagementLocation(20262).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseManagementLocationCode()).isEqualTo("20262");
+        assertThat(values.getHearingLocations()).singleElement()
+            .extracting("locationId").isEqualTo("20262");
+    }
+
+    @Test
+    void shouldLeaveLocationCodesEmptyWhenCaseHasNoCaseManagementLocation() {
+        givenCase(caseBuilder().build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseManagementLocationCode()).isNull();
+        assertThat(values.getHearingLocations()).singleElement()
+            .extracting("locationId").isNull();
+    }
+
+    @Test
+    void shouldSetHearingWindowFromClaimIssuedDatePlusConfiguredOffsets() {
+        givenCase(caseIssuedOn(LocalDateTime.of(2027, 1, 1, 10, 0)));
+
+        HearingWindow hearingWindow = underTest.getServiceHearingValues(CASE_REFERENCE).getHearingWindow();
+
+        assertThat(hearingWindow.getDateRangeStart()).isEqualTo(LocalDate.of(2027, 1, 28));
+        assertThat(hearingWindow.getDateRangeEnd()).isEqualTo(LocalDate.of(2027, 2, 27));
+        assertThat(hearingWindow.getFirstDateTimeMustBe()).isNull();
+    }
+
+    @Test
+    void shouldCountHearingWindowFromUkDateOfClaimIssue() {
+        // 23:30 UTC in British Summer Time is 00:30 on 2 June in the UK
+        givenCase(caseIssuedOn(LocalDateTime.of(2026, 6, 1, 23, 30)));
+
+        HearingWindow hearingWindow = underTest.getServiceHearingValues(CASE_REFERENCE).getHearingWindow();
+
+        assertThat(hearingWindow.getDateRangeStart()).isEqualTo(LocalDate.of(2026, 6, 29));
+        assertThat(hearingWindow.getDateRangeEnd()).isEqualTo(LocalDate.of(2026, 7, 29));
+    }
+
+    @Test
+    void shouldLeaveHearingWindowEmptyWhenCaseHasNoClaim() {
+        givenCase(caseBuilder().build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getHearingWindow()).isNull();
+    }
+
+    @Test
+    void shouldLeaveHearingWindowEmptyWhenMainClaimNotIssued() {
+        givenCase(caseIssuedOn(null));
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getHearingWindow()).isNull();
+    }
+
+    @Test
+    void shouldSetStandardPriorityByDefault() {
+        givenCase(caseBuilder().build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getHearingPriorityType()).isEqualTo(STANDARD_PRIORITY);
+    }
+
+    @Test
+    void shouldSetUrgentPriorityWhenCaseHasActiveUrgentFlag() {
+        givenCase(caseBuilder().caseFlags(flags(flagWithCode(URGENT_CASE_FLAG_CODE, "Active"))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getHearingPriorityType()).isEqualTo(URGENT_PRIORITY);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Inactive", "Requested", "Not approved"})
+    void shouldSetStandardPriorityWhenUrgentFlagIsNotActive(String status) {
+        givenCase(caseBuilder().caseFlags(flags(flagWithCode(URGENT_CASE_FLAG_CODE, status))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getHearingPriorityType()).isEqualTo(STANDARD_PRIORITY);
+    }
+
+    @Test
+    void shouldSetStandardPriorityWhenActiveFlagIsNotUrgent() {
+        givenCase(caseBuilder().caseFlags(flags(
+            flagWithCode("CF0002", "Active"),
+            flag("Urgent case", null)
+        )).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getHearingPriorityType()).isEqualTo(STANDARD_PRIORITY);
+    }
+
+    @Test
+    void shouldSetUrgentPriorityWhenCaseHasOpenApplicationToSuspend() {
+        givenCase(caseWithGenApp(GenAppType.SUSPEND, GenAppState.GEN_APP_ISSUED));
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getHearingPriorityType()).isEqualTo(URGENT_PRIORITY);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = GenAppState.class, names = "GEN_APP_ISSUED", mode = EnumSource.Mode.EXCLUDE)
+    @NullSource
+    void shouldSetStandardPriorityWhenApplicationToSuspendIsNotOpen(GenAppState state) {
+        givenCase(caseWithGenApp(GenAppType.SUSPEND, state));
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getHearingPriorityType()).isEqualTo(STANDARD_PRIORITY);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = GenAppType.class, names = "SUSPEND", mode = EnumSource.Mode.EXCLUDE)
+    void shouldSetStandardPriorityWhenOpenApplicationIsNotToSuspend(GenAppType type) {
+        givenCase(caseWithGenApp(type, GenAppState.GEN_APP_ISSUED));
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getHearingPriorityType()).isEqualTo(STANDARD_PRIORITY);
     }
 
     @Test
@@ -178,9 +353,9 @@ class ServiceHearingValuesMapperTest {
 
     @Test
     void shouldCountActivePartiesPlusDutySolicitor() {
-        PartyEntity claimant = PartyEntity.builder().firstName("Jane").build();
-        PartyEntity defendant = PartyEntity.builder().firstName("John").build();
-        PartyEntity removed = PartyEntity.builder().firstName("Gone").removed(true).build();
+        PartyEntity claimant = PartyEntity.builder().id(UUID.randomUUID()).firstName("Jane").build();
+        PartyEntity defendant = PartyEntity.builder().id(UUID.randomUUID()).firstName("John").build();
+        PartyEntity removed = PartyEntity.builder().id(UUID.randomUUID()).firstName("Gone").removed(true).build();
         givenCase(caseBuilder().parties(new HashSet<>(Set.of(claimant, defendant, removed))).build());
 
         ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
@@ -195,6 +370,651 @@ class ServiceHearingValuesMapperTest {
         ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
 
         assertThat(values.getNumberOfPhysicalAttendees()).isEqualTo(1);
+    }
+
+    @Test
+    void shouldUseFlagMapperResultForPartyIndividualDetails() {
+        List<CasePartyFlagEntity> partyFlags = new ArrayList<>(List.of(new CasePartyFlagEntity()));
+        PartyEntity defendant = PartyEntity.builder().id(UUID.randomUUID()).defendantFlags(partyFlags).build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+        IndividualDetails mapped = new IndividualDetails();
+        when(individualDetailsFlagMapper.map(partyFlags)).thenReturn(mapped);
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement()
+            .satisfies(party -> assertThat(party.getIndividualDetails()).isSameAs(mapped));
+    }
+
+    @Test
+    void shouldSetConfiguredHearingChannelOnPartyIndividualDetails() {
+        PartyEntity defendant = PartyEntity.builder().id(UUID.randomUUID()).build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement()
+            .extracting(party -> party.getIndividualDetails().getPreferredHearingChannel())
+            .isEqualTo("INTER");
+    }
+
+    @Test
+    void shouldAddOnePartyPerActivePartyAndSkipRemovedParties() {
+        PartyEntity claimant = PartyEntity.builder().id(UUID.randomUUID()).firstName("Jane").build();
+        PartyEntity defendant = PartyEntity.builder().id(UUID.randomUUID()).firstName("John").build();
+        PartyEntity removed = PartyEntity.builder().id(UUID.randomUUID()).firstName("Gone").removed(true).build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(claimant, defendant, removed))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).hasSize(2);
+        verify(individualDetailsFlagMapper, times(2)).map(any());
+    }
+
+    @Test
+    void shouldKeepDefaultPartyWhenCaseHasNoActiveParties() {
+        givenCase(caseBuilder().build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement()
+            .extracting(party -> party.getIndividualDetails().getPreferredHearingChannel())
+            .isEqualTo("INTER");
+        verifyNoInteractions(individualDetailsFlagMapper);
+    }
+
+    @Test
+    void shouldSetCaseInterpreterRequiredFlagFalseWhenNoInterpreterFlags() {
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .defendantFlags(new ArrayList<>(List.of(partyFlag("PF0002", null, "Active"))))
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseInterpreterRequiredFlag()).isFalse();
+    }
+
+    @Test
+    void shouldSetCaseInterpreterRequiredFlagTrueForActiveSpokenLanguageInterpreter() {
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .defendantFlags(new ArrayList<>(List.of(
+                partyFlag(IndividualDetailsFlagMapper.SPOKEN_LANGUAGE_INTERPRETER, null, "Active"))))
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseInterpreterRequiredFlag()).isTrue();
+    }
+
+    @Test
+    void shouldSetCaseInterpreterRequiredFlagTrueForActiveSignLanguageInterpreter() {
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .defendantFlags(new ArrayList<>(List.of(
+                partyFlag(IndividualDetailsFlagMapper.SIGN_LANGUAGE_INTERPRETER, null, "Active"))))
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseInterpreterRequiredFlag()).isTrue();
+    }
+
+    @Test
+    void shouldIgnoreInactiveInterpreterFlagsForCaseInterpreterRequiredFlag() {
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .defendantFlags(new ArrayList<>(List.of(
+                partyFlag(IndividualDetailsFlagMapper.SPOKEN_LANGUAGE_INTERPRETER, null, "Inactive"))))
+            .build();
+        PartyEntity removed = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .removed(true)
+            .defendantFlags(new ArrayList<>(List.of(
+                partyFlag(IndividualDetailsFlagMapper.SIGN_LANGUAGE_INTERPRETER, null, "Active"))))
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant, removed))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseInterpreterRequiredFlag()).isFalse();
+    }
+
+    @Test
+    void shouldSetIdentityAndContactDetailsForIndividualParty() {
+        UUID partyId = UUID.randomUUID();
+        PartyEntity defendant = PartyEntity.builder()
+            .id(partyId)
+            .firstName("John")
+            .lastName("Tenant")
+            .emailAddress(" john@example.com ")
+            .phoneNumber("07700900123")
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement().satisfies(party -> {
+            assertThat(party.getPartyID()).isEqualTo(partyId.toString());
+            assertThat(party.getPartyType()).isEqualTo("IND");
+            assertThat(party.getOrganisationDetails()).isNull();
+            IndividualDetails details = party.getIndividualDetails();
+            assertThat(details.getFirstName()).isEqualTo("John");
+            assertThat(details.getLastName()).isEqualTo("Tenant");
+            assertThat(details.getHearingChannelEmail()).containsExactly("john@example.com");
+            assertThat(details.getHearingChannelPhone()).containsExactly("07700900123");
+            assertThat(details.getPreferredHearingChannel()).isEqualTo("INTER");
+            assertThat(details.getCustodyStatus()).isNull();
+        });
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "   "})
+    void shouldOmitEmailAndPhoneWhenNotProvided(String contact) {
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .emailAddress(contact)
+            .phoneNumber(contact)
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement().satisfies(party -> {
+            assertThat(party.getIndividualDetails().getHearingChannelEmail()).isNull();
+            assertThat(party.getIndividualDetails().getHearingChannelPhone()).isNull();
+        });
+    }
+
+    @Test
+    void shouldTreatClaimCreatorWithoutOrganisationIdAsIndividual() {
+        PartyEntity claimant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .claimCreator(true)
+            .orgName("Treetops Housing")
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(claimant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement().satisfies(party -> {
+            assertThat(party.getPartyType()).isEqualTo("IND");
+            assertThat(party.getOrganisationDetails()).isNull();
+        });
+    }
+
+    @Test
+    void shouldTreatPartyThatIsNotClaimCreatorAsIndividualEvenWithOrganisationId() {
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .claimCreator(false)
+            .organisationId("ORG1234")
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement().satisfies(party -> {
+            assertThat(party.getPartyType()).isEqualTo("IND");
+            assertThat(party.getIndividualDetails()).isNotNull();
+            assertThat(party.getOrganisationDetails()).isNull();
+        });
+    }
+
+    @Test
+    void shouldSetIndividualAndLegalRepOrganisationDetailsForRepresentedDefendant() {
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .firstName("John")
+            .lastName("Doe")
+            .claimPartyOrganisationList(List.of(
+                legalRepLink("Old Firm LLP", "OLD1", YesOrNo.NO),
+                legalRepLink("Smith Solicitors", "LR1234", YesOrNo.YES)))
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement().satisfies(party -> {
+            assertThat(party.getPartyType()).isEqualTo("IND");
+            assertThat(party.getIndividualDetails().getFirstName()).isEqualTo("John");
+            assertThat(party.getIndividualDetails().getLastName()).isEqualTo("Doe");
+            OrganisationDetails details = party.getOrganisationDetails();
+            assertThat(details.getName()).isEqualTo("Smith Solicitors");
+            assertThat(details.getOrganisationType()).isEqualTo("ORG");
+            assertThat(details.getCftOrganisationID()).isEqualTo("LR1234");
+        });
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @EnumSource(value = YesOrNo.class, names = "NO")
+    void shouldOmitOrganisationDetailsWhenDefendantHasNoActiveLegalRep(YesOrNo active) {
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .claimPartyOrganisationList(List.of(legalRepLink("Old Firm LLP", "OLD1", active)))
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement().satisfies(party -> {
+            assertThat(party.getPartyType()).isEqualTo("IND");
+            assertThat(party.getIndividualDetails()).isNotNull();
+            assertThat(party.getOrganisationDetails()).isNull();
+        });
+    }
+
+    @Test
+    void shouldMapActivePartyFlags() {
+        LocalDateTime created = LocalDateTime.of(2026, 11, 1, 9, 30);
+        CasePartyFlagEntity partyFlag = partyFlag("RA0026", "Support worker or carer with me", "Active");
+        partyFlag.setFlagComment("Brings a carer");
+        partyFlag.setDateTimeCreated(created);
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .firstName("John")
+            .lastName("Doe")
+            .defendantFlags(new ArrayList<>(List.of(partyFlag)))
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        CaseFlags caseFlags = values.getCaseFlags();
+        assertThat(caseFlags.getFlagAmendUrl()).isEqualTo("/cases/case-details/" + CASE_REFERENCE + "#Case%20flags");
+        assertThat(caseFlags.getFlags()).containsExactly(
+            FlagDetails.builder()
+                .partyID(defendant.getId().toString())
+                .partyName("John Doe")
+                .flagId("RA0026")
+                .flagDescription("Support worker or carer with me")
+                .flagStatus("Active")
+                .flagComment("Brings a carer")
+                .dateTimeCreated(created)
+                .build());
+    }
+
+    @Test
+    void shouldAddRoleNameToPartyNameOfFlags() {
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .firstName("Bob")
+            .lastName("Bobbington")
+            .entityRoleCodeKey("CLAIMANT-ROLE")
+            .defendantFlags(new ArrayList<>(List.of(partyFlag("RA0026", "Support worker", "Active"))))
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+        when(entityRoleCodeRepository.findAll())
+            .thenReturn(List.of(EntityRoleCodeEntity.builder().key("CLAIMANT-ROLE").valueEn("Claimant").build()));
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseFlags().getFlags()).singleElement()
+            .satisfies(flag -> assertThat(flag.getPartyName()).isEqualTo("Bob Bobbington - Claimant"));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " "})
+    void shouldUseJustPartyNameWhenRoleHasNoEnglishName(String valueEn) {
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .firstName("Bob")
+            .lastName("Bobbington")
+            .entityRoleCodeKey("CLAIMANT-ROLE")
+            .defendantFlags(new ArrayList<>(List.of(partyFlag("RA0026", "Support worker", "Active"))))
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+        when(entityRoleCodeRepository.findAll())
+            .thenReturn(List.of(EntityRoleCodeEntity.builder().key("CLAIMANT-ROLE").valueEn(valueEn).build()));
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseFlags().getFlags()).singleElement()
+            .satisfies(flag -> assertThat(flag.getPartyName()).isEqualTo("Bob Bobbington"));
+    }
+
+    @Test
+    void shouldUseJustPartyNameWhenFlaggedPartyHasNoRole() {
+        PartyEntity flaggedWithoutRole = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .firstName("Bob")
+            .lastName("Bobbington")
+            .defendantFlags(new ArrayList<>(List.of(partyFlag("RA0026", "Support worker", "Active"))))
+            .build();
+        PartyEntity roleWithoutFlags = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .entityRoleCodeKey("DEFENDANT-ROLE")
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(flaggedWithoutRole, roleWithoutFlags))).build());
+        when(entityRoleCodeRepository.findAll())
+            .thenReturn(List.of(EntityRoleCodeEntity.builder().key("DEFENDANT-ROLE").valueEn("Defendant").build()));
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseFlags().getFlags()).singleElement()
+            .satisfies(flag -> assertThat(flag.getPartyName()).isEqualTo("Bob Bobbington"));
+    }
+
+    @Test
+    void shouldNotLookUpRoleNamesWhenNoPartyHasFlags() {
+        PartyEntity roleWithoutFlags = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .entityRoleCodeKey("DEFENDANT-ROLE")
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(roleWithoutFlags))).build());
+
+        underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        verifyNoInteractions(entityRoleCodeRepository);
+    }
+
+    @Test
+    void shouldMapCaseLevelFlagsIntoCaseFlagsWithoutParty() {
+        PartyEntity defendant = PartyEntity.builder().id(UUID.randomUUID()).build();
+        givenCase(caseBuilder()
+                      .caseFlags(flags(flagWithCode("CF0002", "Active")))
+                      .parties(new HashSet<>(Set.of(defendant)))
+                      .build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseFlags().getFlagAmendUrl())
+            .isEqualTo("/cases/case-details/" + CASE_REFERENCE + "#Case%20flags");
+        assertThat(values.getCaseFlags().getFlags()).singleElement()
+            .satisfies(flag -> {
+                assertThat(flag.getPartyID()).isNull();
+                assertThat(flag.getPartyName()).isNull();
+                assertThat(flag.getFlagId()).isEqualTo("CF0002");
+                assertThat(flag.getFlagStatus()).isEqualTo("Active");
+            });
+    }
+
+    @Test
+    void shouldMapCaseLevelFlagsBeforePartyFlags() {
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .firstName("John")
+            .lastName("Doe")
+            .defendantFlags(new ArrayList<>(List.of(partyFlag("RA0026", "Support worker", "Active"))))
+            .build();
+        givenCase(caseBuilder()
+                      .caseFlags(flags(flagWithCode("CF0002", "Active")))
+                      .parties(new HashSet<>(Set.of(defendant)))
+                      .build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseFlags().getFlags())
+            .extracting(FlagDetails::getFlagId, FlagDetails::getPartyID, FlagDetails::getPartyName)
+            .containsExactly(
+                tuple("CF0002", null, null),
+                tuple("RA0026", defendant.getId().toString(), "John Doe"));
+    }
+
+    @Test
+    void shouldMapCaseLevelFlagsWhenCaseHasNoActiveParties() {
+        givenCase(caseBuilder().caseFlags(flags(flagWithCode("CF0002", "Requested"))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseFlags().getFlags())
+            .extracting(FlagDetails::getFlagId, FlagDetails::getFlagStatus)
+            .containsExactly(tuple("CF0002", "Requested"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Inactive", "Not approved"})
+    void shouldOmitCaseLevelFlagsThatAreNotActiveOrRequested(String status) {
+        givenCase(caseBuilder().caseFlags(flags(flagWithCode("CF0002", status))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseFlags()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Active", "Requested"})
+    void shouldIncludeActiveAndRequestedPartyFlags(String status) {
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .defendantFlags(new ArrayList<>(List.of(partyFlag("RA0026", "Support worker", status))))
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseFlags().getFlags()).singleElement()
+            .satisfies(flag -> assertThat(flag.getFlagStatus()).isEqualTo(status));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"Inactive", "Not approved"})
+    void shouldOmitCaseFlagsWhenNoPartyFlagIsActiveOrRequested(String status) {
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .defendantFlags(new ArrayList<>(List.of(partyFlag("RA0026", "Support worker", status))))
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseFlags()).isNull();
+    }
+
+    @Test
+    void shouldNotMapFlagsForRemovedParties() {
+        PartyEntity removed = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .removed(true)
+            .defendantFlags(new ArrayList<>(List.of(partyFlag("RA0026", "Support worker", "Active"))))
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(removed))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseFlags()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PF0015", "RA0042"})
+    void shouldUseLanguageAsDescriptionForInterpreterFlags(String flagCode) {
+        CasePartyFlagEntity interpreter = partyFlag(flagCode, "Language Interpreter", "Active");
+        interpreter.setSubTypeValue("Welsh");
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .defendantFlags(new ArrayList<>(List.of(interpreter)))
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseFlags().getFlags()).singleElement()
+            .satisfies(flag -> assertThat(flag.getFlagDescription()).isEqualTo("Welsh"));
+    }
+
+    @Test
+    void shouldUseOtherDescriptionForOtherFlag() {
+        CasePartyFlagEntity other = partyFlag(ServiceHearingValuesMapper.OTHER_FLAG_CODE, "Other", "Active");
+        other.setOtherDescription("Needs frequent breaks");
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .defendantFlags(new ArrayList<>(List.of(other)))
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseFlags().getFlags()).singleElement()
+            .satisfies(flag -> assertThat(flag.getFlagDescription()).isEqualTo("Needs frequent breaks"));
+    }
+
+    @Test
+    void shouldUseOrganisationNameAsPartyNameForOrganisationPartyFlags() {
+        PartyEntity claimant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .claimCreator(true)
+            .organisationId("ORG123")
+            .orgName("Acme Housing")
+            .defendantFlags(new ArrayList<>(List.of(partyFlag("PF0001", "Unaccompanied minor", "Active"))))
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(claimant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getCaseFlags().getFlags()).singleElement()
+            .satisfies(flag -> assertThat(flag.getPartyName()).isEqualTo("Acme Housing"));
+    }
+
+    @Test
+    void shouldUsePersonsUnknownWhenNameIsNotKnown() {
+        PartyEntity defendant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .nameKnown(VerticalYesNo.NO)
+            .firstName("John")
+            .lastName("Doe")
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement().satisfies(party -> {
+            assertThat(party.getIndividualDetails().getFirstName()).isEqualTo("Persons");
+            assertThat(party.getIndividualDetails().getLastName()).isEqualTo("unknown");
+        });
+    }
+
+    @Test
+    void shouldUseOrganisationNameAsFirstNameForUnderlesseeOrMortgagee() {
+        PartyEntity underlessee = PartyEntity.builder().id(UUID.randomUUID()).orgName("Acme Lending").build();
+        withRole(underlessee, PartyRole.UNDERLESSEE_OR_MORTGAGEE);
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(underlessee))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement().satisfies(party -> {
+            assertThat(party.getPartyType()).isEqualTo("IND");
+            assertThat(party.getIndividualDetails().getFirstName()).isEqualTo("Acme Lending");
+            assertThat(party.getIndividualDetails().getLastName()).isEqualTo("N/A");
+            assertThat(party.getOrganisationDetails()).isNull();
+        });
+    }
+
+    @Test
+    void shouldSetLegalRepOrganisationDetailsForRepresentedUnderlesseeOrMortgagee() {
+        PartyEntity underlessee = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .orgName("Acme Lending")
+            .claimPartyOrganisationList(List.of(legalRepLink("Smith Solicitors", "LR1234", YesOrNo.YES)))
+            .build();
+        withRole(underlessee, PartyRole.UNDERLESSEE_OR_MORTGAGEE);
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(underlessee))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement().satisfies(party -> {
+            assertThat(party.getPartyType()).isEqualTo("IND");
+            assertThat(party.getIndividualDetails().getFirstName()).isEqualTo("Acme Lending");
+            assertThat(party.getIndividualDetails().getLastName()).isEqualTo("N/A");
+            assertThat(party.getOrganisationDetails().getName()).isEqualTo("Smith Solicitors");
+            assertThat(party.getOrganisationDetails().getCftOrganisationID()).isEqualTo("LR1234");
+        });
+    }
+
+    @Test
+    void shouldTreatLitigationFriendAsIndividualUsingTheirOwnName() {
+        PartyEntity litigationFriend = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .firstName("Jane")
+            .lastName("Smith")
+            .orgName("Support Charity")
+            .build();
+        withRole(litigationFriend, PartyRole.LITIGATION_FRIEND);
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(litigationFriend))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement().satisfies(party -> {
+            assertThat(party.getPartyType()).isEqualTo("IND");
+            assertThat(party.getIndividualDetails().getFirstName()).isEqualTo("Jane");
+            assertThat(party.getIndividualDetails().getLastName()).isEqualTo("Smith");
+            assertThat(party.getOrganisationDetails()).isNull();
+        });
+    }
+
+    @Test
+    void shouldSetOrganisationDetailsInsteadOfIndividualDetailsForOrganisationParty() {
+        UUID partyId = UUID.randomUUID();
+        PartyEntity claimant = PartyEntity.builder()
+            .id(partyId)
+            .claimCreator(true)
+            .orgName("Treetops Housing")
+            .organisationId("ORG1234")
+            .emailAddress("housing@example.com")
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(claimant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement().satisfies(party -> {
+            assertThat(party.getPartyID()).isEqualTo(partyId.toString());
+            assertThat(party.getPartyType()).isEqualTo("ORG");
+            assertThat(party.getIndividualDetails()).isNull();
+            OrganisationDetails details = party.getOrganisationDetails();
+            assertThat(details.getName()).isEqualTo("Treetops Housing");
+            assertThat(details.getOrganisationType()).isEqualTo("ORG");
+            assertThat(details.getCftOrganisationID()).isEqualTo("ORG1234");
+        });
+        verifyNoInteractions(individualDetailsFlagMapper);
+    }
+
+    @Test
+    void shouldSetPartyRoleFromEntityRoleCode() {
+        PartyEntity defendant = PartyEntity.builder().id(UUID.randomUUID()).entityRoleCodeKey("DEFENDANT-ROLE").build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement()
+            .extracting(PartyDetails::getPartyRole)
+            .isEqualTo("DEFENDANT-ROLE");
+    }
+
+    @Test
+    void shouldSetPartyRoleForOrganisationParty() {
+        PartyEntity claimant = PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .claimCreator(true)
+            .orgName("Treetops Housing")
+            .organisationId("ORG1234")
+            .entityRoleCodeKey("CLAIMANT-ROLE")
+            .build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(claimant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement()
+            .extracting(PartyDetails::getPartyRole)
+            .isEqualTo("CLAIMANT-ROLE");
+    }
+
+    @Test
+    void shouldOmitPartyRoleWhenPartyHasNoRoleCode() {
+        PartyEntity defendant = PartyEntity.builder().id(UUID.randomUUID()).build();
+        givenCase(caseBuilder().parties(new HashSet<>(Set.of(defendant))).build());
+
+        ServiceHearingValues values = underTest.getServiceHearingValues(CASE_REFERENCE);
+
+        assertThat(values.getParties()).singleElement()
+            .extracting(PartyDetails::getPartyRole)
+            .isNull();
     }
 
     @Test
@@ -592,6 +1412,43 @@ class ServiceHearingValuesMapperTest {
             .flagComment(comment)
             .defaultStatus(status)
             .build();
+    }
+
+    private static CaseFlagEntity flagWithCode(String flagCode, String status) {
+        return CaseFlagEntity.builder()
+            .flagRefData(FlagRefDataEntity.builder().flagCode(flagCode).flagName("Flag " + flagCode).build())
+            .defaultStatus(status)
+            .build();
+    }
+
+    private static CasePartyFlagEntity partyFlag(String flagCode, String name, String status) {
+        CasePartyFlagEntity flag = new CasePartyFlagEntity();
+        flag.setFlagRefData(FlagRefDataEntity.builder().flagCode(flagCode).flagName(name).build());
+        flag.setDefaultStatus(status);
+        return flag;
+    }
+
+    private static PcsCaseEntity caseIssuedOn(LocalDateTime claimIssuedDate) {
+        ClaimEntity claim = ClaimEntity.builder().claimIssuedDate(claimIssuedDate).build();
+        return caseBuilder().claims(new ArrayList<>(List.of(claim))).build();
+    }
+
+    private static PcsCaseEntity caseWithGenApp(GenAppType type, GenAppState state) {
+        PcsCaseEntity pcsCase = caseBuilder().build();
+        pcsCase.getGenApps().add(GenAppEntity.builder().type(type).state(state).build());
+        return pcsCase;
+    }
+
+    private static ClaimPartyOrganisationEntity legalRepLink(String name, String organisationId, YesOrNo active) {
+        OrganisationEntity organisation = OrganisationEntity.builder()
+            .organisationName(name)
+            .organisationId(organisationId)
+            .build();
+        return ClaimPartyOrganisationEntity.builder().organisation(organisation).active(active).build();
+    }
+
+    private static void withRole(PartyEntity party, PartyRole role) {
+        party.getClaimParties().add(ClaimPartyEntity.builder().party(party).role(role).build());
     }
 
     private static CaseFlagEntity otherFlag(String otherDescription, String comment) {
