@@ -51,8 +51,8 @@ class HmcHearingNoticeTaskComponentTest {
 
     private static final long CASE_REFERENCE = 1234567890123456L;
     private static final String HMC_HEARING_ID = "2000000123";
-    private static final String TASK_ID = HMC_HEARING_ID + "-v2";
     private static final int MAX_RETRIES = 24;
+    private static final String TASK_ID = HMC_HEARING_ID + "-p2";
 
     @Mock
     private HmcHearingNoticeService hmcHearingNoticeService;
@@ -258,6 +258,7 @@ class HmcHearingNoticeTaskComponentTest {
             .caseReference(CASE_REFERENCE)
             .hmcHearingId(HMC_HEARING_ID)
             .requestVersion(2)
+            .plannedHearingVersion(2)
             .hearingPriority("Standard")
             .hearingChannelKeys(List.of())
             .build();

@@ -30,6 +30,7 @@ public class HmcHearingNoticeTaskData {
     private final long caseReference;
     private final String hmcHearingId;
     private final Integer requestVersion;
+    private final Integer plannedHearingVersion;
     private final LocalDateTime hearingStartDateTime;
     private final Integer durationMinutes;
     private final String venueId;
@@ -37,7 +38,7 @@ public class HmcHearingNoticeTaskData {
     private final List<String> hearingChannelKeys;
     private final String hearingPriority;
 
-    public static HmcHearingNoticeTaskData from(long caseReference, String hmcHearingId,
+    public static HmcHearingNoticeTaskData from(long caseReference, String hmcHearingId, int plannedHearingVersion,
                                                 GetHearingResponse hearing) {
         HearingDetails details = Optional.ofNullable(hearing.getHearingDetails()).orElseGet(HearingDetails::new);
         Optional<HearingDaySchedule> firstDay = earliestDay(hearing.getHearingResponse());
@@ -47,6 +48,7 @@ public class HmcHearingNoticeTaskData {
             .hmcHearingId(hmcHearingId)
             .requestVersion(hearing.getRequestDetails() == null
                                 ? null : hearing.getRequestDetails().getVersionNumber())
+            .plannedHearingVersion(plannedHearingVersion)
             .hearingStartDateTime(firstDay.map(HearingDaySchedule::getHearingStartDateTime).orElse(null))
             .durationMinutes(firstDay.map(HmcHearingNoticeTaskData::durationMinutes).orElse(null))
             .venueId(firstDay.map(HearingDaySchedule::getHearingVenueId).orElse(null))

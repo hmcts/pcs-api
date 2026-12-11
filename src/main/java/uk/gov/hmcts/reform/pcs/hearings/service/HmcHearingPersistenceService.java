@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Saves HMC's view of a hearing (HDPI-10300 AC04): the hearing itself, what was requested and what List Assist
@@ -72,9 +73,11 @@ public class HmcHearingPersistenceService {
      *
      * @param notification HMC's message saying the hearing changed: the case, the hearing ID and HMC's status
      * @param hearing HMC's GET /hearing/{id} reply
+     * @return the planned hearing version this save added, or empty if the listing had not changed, the hearing is
+     *     not listed yet, or the message was a repeat
      */
-    public SystemEventExecutionResult save(HmcHearingResponse notification, GetHearingResponse hearing,
-                                           UUID idempotencyKey) {
+    public Optional<Integer> save(HmcHearingResponse notification, GetHearingResponse hearing,
+                                  UUID idempotencyKey) {
         long caseReference = Long.parseLong(notification.getCaseRef());
         return execute(caseReference, notification.getHearingID(), hearing, idempotencyKey,
                        currentStatus(notification, hearing));
@@ -83,22 +86,26 @@ public class HmcHearingPersistenceService {
     /**
      * Saves a hearing HMC returned again, outside any notification, taking the HMC status from the reply. A reply
      * without a status keeps the saved one. Call it outside a transaction.
+     *
+     * @return the planned hearing version this save added, or empty if none was added
      */
-    public SystemEventExecutionResult refresh(long caseReference, String hmcHearingId, GetHearingResponse hearing,
-                                              UUID idempotencyKey) {
+    public Optional<Integer> refresh(long caseReference, String hmcHearingId, GetHearingResponse hearing,
+                                     UUID idempotencyKey) {
         String hmcStatus = hearing.getRequestDetails() == null ? null : hearing.getRequestDetails().getStatus();
         return execute(caseReference, hmcHearingId, hearing, idempotencyKey, hmcStatus);
     }
 
-    private SystemEventExecutionResult execute(long caseReference, String hmcHearingId, GetHearingResponse hearing,
-                                               UUID idempotencyKey, String hmcStatus) {
+    private Optional<Integer> execute(long caseReference, String hmcHearingId, GetHearingResponse hearing,
+                                      UUID idempotencyKey, String hmcStatus) {
+        // A repeat is replayed without running the action, so it never reports a new version.
+        AtomicReference<Integer> newPlannedHearingVersion = new AtomicReference<>();
         SystemEventExecutionResult result = systemEventExecutor.execute(caseReference, idempotencyKey, context -> {
-            apply(caseReference, hmcHearingId, hmcStatus, hearing);
+            newPlannedHearingVersion.set(apply(caseReference, hmcHearingId, hmcStatus, hearing).orElse(null));
             return SystemEventResult.withoutStateTransition(EVENT_ID, EVENT_NAME);
         });
         log.info("Saved HMC hearing {} on case {}: {} (event {})",
                  hmcHearingId, caseReference, result.outcome(), result.eventId());
-        return result;
+        return Optional.ofNullable(newPlannedHearingVersion.get());
     }
 
     // Messages can arrive out of order, so the status in HMC's reply, which is always current, wins over the one
@@ -110,7 +117,8 @@ public class HmcHearingPersistenceService {
         return notification.getHearingUpdate() == null ? null : notification.getHearingUpdate().getHmcStatus();
     }
 
-    private void apply(long caseReference, String hmcHearingId, String hmcStatus, GetHearingResponse hearing) {
+    private Optional<Integer> apply(long caseReference, String hmcHearingId, String hmcStatus,
+                                    GetHearingResponse hearing) {
         HearingEntity hearingEntity = hearingRepository.findByHmcHearingId(hmcHearingId)
             .orElseGet(() -> newHearing(caseReference, hmcHearingId));
         if (!Objects.equals(hearingEntity.getPcsCase().getCaseReference(), caseReference)) {
@@ -124,9 +132,10 @@ public class HmcHearingPersistenceService {
         hearingRepository.save(hearingEntity);
 
         saveRequirements(hearingEntity, hearing);
-        if (isListed(hearing.getHearingResponse())) {
-            savePlannedHearing(hearingEntity, hearing.getHearingResponse());
+        if (!isListed(hearing.getHearingResponse())) {
+            return Optional.empty();
         }
+        return savePlannedHearing(hearingEntity, hearing.getHearingResponse());
     }
 
     // HMC always sends a hearingResponse, empty until List Assist has listed or cancelled the hearing.
@@ -183,7 +192,7 @@ public class HmcHearingPersistenceService {
 
     // Each change to the listing is a new planned hearing version, so earlier versions stay as they were. HMC sends a
     // message for every status change, so a listing that has not changed since the latest version adds nothing.
-    private void savePlannedHearing(HearingEntity hearingEntity, HearingListingResponse listing) {
+    private Optional<Integer> savePlannedHearing(HearingEntity hearingEntity, HearingListingResponse listing) {
         List<HearingDaySchedule> hmcDays = listing.getHearingDaySchedule() == null
             ? List.of() : listing.getHearingDaySchedule();
         List<PlannedHearingScheduleEntity> days = hmcDays.stream().map(HmcHearingPersistenceService::toDay).toList();
@@ -191,7 +200,7 @@ public class HmcHearingPersistenceService {
         Optional<PlannedHearingEntity> latest =
             plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(hearingEntity);
         if (latest.isPresent() && isSameListing(latest.get(), listing, days)) {
-            return;
+            return Optional.empty();
         }
 
         PlannedHearingEntity plannedHearing = PlannedHearingEntity.builder()
@@ -203,6 +212,7 @@ public class HmcHearingPersistenceService {
             .build();
         plannedHearing.replaceSchedule(days);
         plannedHearingRepository.save(plannedHearing);
+        return Optional.of(plannedHearing.getPcsPlannedHearingVersion());
     }
 
     private static boolean isSameListing(PlannedHearingEntity latest, HearingListingResponse listing,
