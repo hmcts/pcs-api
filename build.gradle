@@ -111,7 +111,6 @@ configurations {
   cftlibTestImplementation.extendsFrom testImplementation
   cftlibTestRuntime.extendsFrom testRuntime
 
-  mockitoAgentConfig
   mockitoAgent {
     transitive = false
   }
@@ -614,7 +613,6 @@ dependencies {
   // cftlib does not pull oauth2-client transitively from `implementation`; needed by OAuth2ClientConfig
   cftlibImplementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
 
-  mockitoAgentConfig group: 'org.mockito', name: 'mockito-inline', version: '5.2.0'
   mockitoAgent "org.mockito:mockito-core:$mockitoVersion"
 
 }
@@ -687,8 +685,6 @@ tasks.withType(CftlibExec).configureEach {
   group = 'ccd tasks'
   authMode = AuthMode.Local
 
-  //Attach mockito agent for inline mocking to remove warning in logs
-  classpath += configurations.mockitoAgentConfig
   doFirst {
     def mockitoAgentJar = configurations.mockitoAgent.singleFile
     jvmArgs += ["-javaagent:${mockitoAgentJar}", "-Xshare:off"]
