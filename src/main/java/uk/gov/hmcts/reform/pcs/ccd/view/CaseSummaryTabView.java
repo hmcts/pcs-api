@@ -7,7 +7,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.GroundsForPossessionTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.NoticeTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.OccupationContractOrLicenceTabDetails;
@@ -30,10 +29,10 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.formatSummaryDate;
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.isPrivateLandlord;
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
 @AllArgsConstructor
@@ -174,7 +173,7 @@ public class CaseSummaryTabView {
         if (noticeServedDetails == null) {
             return null;
         }
-        if (pcsCase.isPrivateLandlordCase()) {
+        if (isPrivateLandlord(pcsCase, pcsCaseEntity)) {
             return buildPrivateLandlordNoticeTabDetails(pcsCase, noticeServedDetails, pcsCaseEntity);
         }
 
@@ -191,7 +190,7 @@ public class CaseSummaryTabView {
     private NoticeTabDetails buildPrivateLandlordNoticeTabDetails(PCSCase pcsCase,
                                                                   NoticeServedDetails noticeServedDetails,
                                                                   PcsCaseEntity pcsCaseEntity) {
-        if (!isNoticeServed(pcsCase)) {
+        if (pcsCase.noticeServedForCountry() != YesOrNo.YES) {
             return null;
         }
         Methods methods = PrivateLandlordNoticeRecords.of(noticeServedDetails, pcsCaseEntity);
@@ -210,14 +209,6 @@ public class CaseSummaryTabView {
             .noticeServedDate(noticeServedDate)
             .noticeMethod(noticeMethods.isEmpty() ? null : noticeMethods)
             .build();
-    }
-
-    private static boolean isNoticeServed(PCSCase pcsCase) {
-        YesOrNo noticeServed = pcsCase.getLegislativeCountry() == LegislativeCountry.WALES
-            ? Optional.ofNullable(pcsCase.getWalesNoticeDetails())
-                .map(WalesNoticeDetails::getNoticeServed).orElse(null)
-            : pcsCase.getNoticeServed();
-        return noticeServed == YesOrNo.YES;
     }
 
     private String getNoticeServedDate(NoticeServedDetails noticeServedDetails) {

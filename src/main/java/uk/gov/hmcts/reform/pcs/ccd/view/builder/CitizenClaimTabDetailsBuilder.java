@@ -19,9 +19,9 @@ import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER;
 
 /**
@@ -39,7 +39,7 @@ public class CitizenClaimTabDetailsBuilder {
         if (summaryTab == null || summaryTab.getClaimantDetails() == null || !isCitizenClaim(pcsCaseEntity)) {
             return;
         }
-        summaryTab.getClaimantDetails().setOtherClaimantNames(otherClaimantNames(pcsCaseEntity));
+        summaryTab.getClaimantDetails().setOtherClaimantNames(otherClaimantNames(pcsCaseEntity.getMainClaim()));
     }
 
     /**
@@ -50,13 +50,13 @@ public class CitizenClaimTabDetailsBuilder {
         if (caseDetailsTab == null || !isCitizenClaim(pcsCaseEntity)) {
             return;
         }
-        ClaimEntity claim = Optional.ofNullable(pcsCaseEntity).map(PcsCaseEntity::getMainClaim).orElseThrow();
+        ClaimEntity claim = pcsCaseEntity.getMainClaim();
 
         if (caseDetailsTab.getClaimDetails() != null && claim.getLanguageUsed() != null) {
             caseDetailsTab.getClaimDetails().setLanguageUsed(claim.getLanguageUsed().getLabel());
         }
         if (caseDetailsTab.getClaimantInformation() != null) {
-            caseDetailsTab.getClaimantInformation().setOtherClaimantNames(otherClaimantNames(pcsCaseEntity));
+            caseDetailsTab.getClaimantInformation().setOtherClaimantNames(otherClaimantNames(claim));
         }
         if (caseDetailsTab.getClaimantContactDetails() != null) {
             claimants(claim).stream().findFirst()
@@ -80,7 +80,7 @@ public class CitizenClaimTabDetailsBuilder {
     }
 
     private static boolean hasCitizenClaim(PcsCaseEntity pcsCaseEntity) {
-        return Optional.ofNullable(pcsCaseEntity).map(PcsCaseEntity::getMainClaim)
+        return mainClaim(pcsCaseEntity)
             .map(ClaimEntity::isCitizenClaim)
             .orElse(false);
     }
@@ -96,9 +96,8 @@ public class CitizenClaimTabDetailsBuilder {
             .toList();
     }
 
-    private static String otherClaimantNames(PcsCaseEntity pcsCaseEntity) {
-        String names = Optional.ofNullable(pcsCaseEntity).map(PcsCaseEntity::getMainClaim).stream()
-            .flatMap(claim -> claimants(claim).stream().skip(1))
+    private static String otherClaimantNames(ClaimEntity claim) {
+        String names = claimants(claim).stream().skip(1)
             .map(PartyEntity::getOrgName)
             .filter(StringUtils::isNotBlank)
             .collect(Collectors.joining(", "));

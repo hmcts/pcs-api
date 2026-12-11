@@ -28,6 +28,8 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.util.List;
 
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.markPrivateLandlordClaim;
+
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.respondPossessionClaim;
 
 @Component
@@ -120,6 +122,7 @@ public class CitizenStartEventStrategy implements RespondPossessionClaimStartEve
     }
 
     private PCSCase loadCaseDetailsTab(PcsCaseEntity caseEntity, PCSCase pcsCase) {
+        markPrivateLandlordClaim(pcsCase, caseEntity);
         tenancyLicenceView.setCaseFields(pcsCase, caseEntity);
         rentArrearsView.setCaseFields(pcsCase, caseEntity);
 

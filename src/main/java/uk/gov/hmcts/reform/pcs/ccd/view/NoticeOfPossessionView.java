@@ -18,9 +18,10 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Objects;
 import java.util.Set;
+
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 
 
 @Component
@@ -28,7 +29,7 @@ import java.util.Set;
 public class NoticeOfPossessionView {
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
-        Optional.ofNullable(pcsCaseEntity).map(PcsCaseEntity::getMainClaim).ifPresent(claim -> {
+        mainClaim(pcsCaseEntity).ifPresent(claim -> {
             NoticeOfPossessionEntity noticeOfPossession = claim.getNoticeOfPossession();
             if (noticeOfPossession != null) {
                 boolean privateLandlord = claim.isPrivateLandlordClaim();

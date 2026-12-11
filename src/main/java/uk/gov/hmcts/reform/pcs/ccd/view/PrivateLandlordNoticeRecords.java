@@ -14,6 +14,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
+
 
 /**
  * The methods a private landlord's notice was served by, each with its date and details, and the primary method.
@@ -31,7 +33,7 @@ public final class PrivateLandlordNoticeRecords {
     }
 
     public static Methods of(NoticeServedDetails details, PcsCaseEntity pcsCaseEntity) {
-        Optional<NoticeOfPossessionEntity> notice = Optional.ofNullable(pcsCaseEntity).map(PcsCaseEntity::getMainClaim)
+        Optional<NoticeOfPossessionEntity> notice = mainClaim(pcsCaseEntity)
             .map(ClaimEntity::getNoticeOfPossession);
         List<MethodRecord> rows = notice
             .map(NoticeOfPossessionEntity::getServiceMethods)

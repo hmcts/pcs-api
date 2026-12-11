@@ -282,6 +282,48 @@ class NoticeDetailsBuilderCitizenClaimTest {
     }
 
     @Test
+    void shouldTakeThePrivateLandlordPathFromTheClaimWhenTheCaseDataDoesNotCarryTheFlag() {
+        NoticeOfPossessionEntity notice = served(NoticeServiceMethod.FIRST_CLASS_POST, FIRST_AUGUST, null);
+        addRow(notice, NoticeServiceMethod.FIRST_CLASS_POST, FIRST_AUGUST, null, 1);
+        addRow(notice, NoticeServiceMethod.EMAIL, THIRD_AUGUST, "tom@example.com", 2);
+        claim.setNoticeOfPossession(notice);
+        PCSCase pcsCase = loaded(LegislativeCountry.ENGLAND);
+        pcsCase.setClaimantTypePrivateLandlord(null);
+
+        NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
+
+        assertThat(tab.getNoticeServiceMethods()).hasSize(2);
+        assertThat(tab.getNoticeMethod()).isNull();
+        assertThat(tab.getNoticeDate()).isEqualTo("1 August 2026");
+    }
+
+    @Test
+    void shouldShowTheNotServedStatementWhenTheCaseDataDoesNotCarryTheFlag() {
+        claim.setNoticeOfPossession(NoticeOfPossessionEntity.builder()
+                                        .noticeServed(YesOrNo.NO).noticeStatement("No notice is needed").build());
+        PCSCase pcsCase = loaded(LegislativeCountry.ENGLAND);
+        pcsCase.setClaimantTypePrivateLandlord(null);
+
+        NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
+
+        assertThat(tab.getStatement()).isEqualTo("No notice is needed");
+    }
+
+    @Test
+    void shouldTakeTheSocialLandlordPathForASocialClaimWhateverTheCaseDataSays() {
+        creator(false);
+        claim.setClaimantType(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING);
+        claim.setNoticeOfPossession(served(NoticeServiceMethod.FIRST_CLASS_POST, FIRST_AUGUST, null));
+        PCSCase pcsCase = loaded(LegislativeCountry.ENGLAND);
+        pcsCase.setClaimantTypePrivateLandlord(YesOrNo.YES);
+
+        NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
+
+        assertThat(tab.getNoticeMethod()).isEqualTo(NoticeServiceMethod.FIRST_CLASS_POST.getLabel());
+        assertThat(tab.getNoticeServiceMethods()).isNull();
+    }
+
+    @Test
     void shouldCopeWithNoNoticeAtAll() {
         assertThatCode(() -> {
             underTest.buildNoticeTabDetails(loaded(LegislativeCountry.ENGLAND), pcsCaseEntity);

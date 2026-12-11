@@ -23,6 +23,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
 
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.NO_ANSWER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.SUMMARY_DATE_FORMATTER;
@@ -172,7 +173,7 @@ public class RentArrearsTabDetailsBuilder {
      */
     private void addRecordedArrears(RentArrearsTabDetails rentArrearsTabDetails, PcsCaseEntity pcsCaseEntity,
                                     DateTimeFormatter dateFormatter, boolean withProofType) {
-        Optional<ClaimEntity> claim = Optional.ofNullable(pcsCaseEntity).map(PcsCaseEntity::getMainClaim);
+        Optional<ClaimEntity> claim = mainClaim(pcsCaseEntity);
         Optional<RentArrearsEntity> rentArrears = claim.map(ClaimEntity::getRentArrears);
         if (rentArrears.isEmpty()) {
             return;
