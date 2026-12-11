@@ -78,13 +78,13 @@ export function resolveLdEnvironment(): string | undefined {
   if (process.env.LAUNCHDARKLY_ENV) {
     return process.env.LAUNCHDARKLY_ENV;
   }
- 
+
   const manageURL = process.env.MANAGE_CASE_BASE_URL
   if (!manageURL) {
     return undefined;
   }
-  try {   
-    const hostname = new URL(manageURL).hostname   
+  try {
+    const hostname = new URL(manageURL).hostname
     const previewMatch = /^xui-(pcs-api-pr-\d+)\.preview\.platform\.hmcts\.net$/.exec(hostname);
     if (previewMatch) {
       return previewMatch[1];
@@ -99,9 +99,9 @@ export function resolveLdEnvironment(): string | undefined {
 export class LaunchDarklyAction implements IAction {
   async execute( page: Page, action: string, data?: actionData ): Promise<void> {
     const actionsMap = new Map<string, () => Promise<void>>([
-      
+
         ['skipTestIfFlagOff', () => this.skipTestIfFlagOff(data as string)],
-      
+
     ]);
 
     const actionToPerform = actionsMap.get(action);
@@ -141,7 +141,7 @@ export class LaunchDarklyAction implements IAction {
         }
         ldClient = client;
       }
-      
+
       const context: LaunchDarkly.LDContext = { kind: 'user', key: resolveLdEnvironment() ?? 'default', environment: resolveLdEnvironment() };
       const detail = await ldClient.variationDetail(flagKey, context, false);
       if (detail.reason?.kind === 'ERROR') {
@@ -154,5 +154,5 @@ export class LaunchDarklyAction implements IAction {
       return undefined;
     }
   }
-  
+
 }
