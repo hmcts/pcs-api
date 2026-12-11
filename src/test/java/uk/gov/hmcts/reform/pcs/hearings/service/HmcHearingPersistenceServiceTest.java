@@ -514,7 +514,7 @@ class HmcHearingPersistenceServiceTest {
         GetHearingResponse noRequestDetails = reply();
         noRequestDetails.setRequestDetails(null);
 
-        underTest.save(notification(CASE_REFERENCE), noRequestDetails, IDEMPOTENCY_KEY);
+        underTest.refresh(CASE_REFERENCE, HEARING_ID, noRequestDetails, IDEMPOTENCY_KEY);
         runTheEvent();
 
         verify(hearingRequirementsRepository, never()).existsByHearingAndHmcHearingRequestVersion(any(), any());
@@ -555,6 +555,27 @@ class HmcHearingPersistenceServiceTest {
     }
 
     // Has the executor run the action as part of save, as the real one does, so save can report what it added.
+    void shouldRejectAReplyWithNoRequestDetails() {
+        GetHearingResponse reply = reply();
+        reply.setRequestDetails(null);
+
+        assertThatThrownBy(() -> underTest.save(notification(CASE_REFERENCE), reply, IDEMPOTENCY_KEY))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("no request or hearing details");
+        verify(systemEventExecutor, never()).execute(anyLong(), any(UUID.class), any());
+    }
+
+    @Test
+    void shouldRejectAReplyWithNoHearingDetails() {
+        GetHearingResponse reply = reply();
+        reply.setHearingDetails(null);
+
+        assertThatThrownBy(() -> underTest.save(notification(CASE_REFERENCE), reply, IDEMPOTENCY_KEY))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("no request or hearing details");
+        verify(systemEventExecutor, never()).execute(anyLong(), any(UUID.class), any());
+    }
+
     private void runTheEventWhenSaved() {
         when(systemEventExecutor.execute(anyLong(), any(UUID.class), any())).thenAnswer(invocation -> {
             invocation.<SystemEventAction>getArgument(2).execute(null);
