@@ -1,5 +1,6 @@
 java:
   environment:
+    HMC_DEPLOYMENT_ID: deployment-${SERVICE_NAME}
     HEARINGS_SERVICEBUS_SUBSCRIPTION: pcs-api-pr-${CHANGE_ID}-servicebus-pcs
 servicebus:
   enabled: true
