@@ -41,13 +41,13 @@ import uk.gov.service.notify.SendEmailResponse;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
-import java.util.function.Function;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.Map;
-import java.util.HashMap;
+import java.util.function.Function;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
@@ -727,9 +727,13 @@ public class NotificationService {
             throw new PartyNotFoundException("No claimant party found for claim: " + claim.getId());
         }
 
+        return claimantRecipient(claim, claimant);
+    }
+
+    NotificationRecipient claimantRecipient(ClaimEntity claim, PartyEntity claimantParty) {
         return new NotificationRecipient(
-            claimant.getEmailAddress(),
-            claimant,
+            claimantParty.getEmailAddress(),
+            claimantParty,
             claim.getPcsCase(),
             claim,
             PartyRole.CLAIMANT

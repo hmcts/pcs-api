@@ -77,7 +77,7 @@ public class RecordWarrantReturnTest extends BaseEventTest {
 
         // Then
         assertThat(response.getErrors()).isNullOrEmpty();
-        verify(warrantReturnService).addWarrantReturn(warrantEntity, warrantReturn);
+        verify(warrantReturnService).addWarrantReturn(warrantEntity, warrantReturn, pcsCaseEntity);
     }
 
     @Test

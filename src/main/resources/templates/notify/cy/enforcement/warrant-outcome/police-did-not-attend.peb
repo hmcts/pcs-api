@@ -1,0 +1,27 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+The bailiff could not complete the eviction because police attendance was required but the police would not attend or could not attend.
+
+## What happens next
+
+We’ll contact you with a date for the rescheduled eviction to confirm if you’re available.
+
+HM Courts and Tribunals Service
+
+---
+
+Annwyl {{ salutationName }}
+
+{% include "notify/cy/includes/case-number-and-name" %}
+
+Nid oedd y beili yn gallu cwblhau'r troi allan gan bod angen presenoldeb yr heddlu ond nid oedd yr heddlu wedi neu'n gallu mynychu.
+
+## What happens next
+
+Byddwn yn cysylltu‚ chi gyda dyddiad y troi allan sydd wedi'i aildrefnu i gadarnhau a ydych ar gael.
+
+Gwasanaeth Llysoedd a Thribiwnlysoedd EF
+
+{% include "notify/cy/includes/footer" %}

@@ -1,0 +1,31 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+The bailiff has not been able to identify or locate the address you provided. They cannot take any further action unless you provide a precise location or an updated address.
+
+## What you can do next
+
+Contact the court within 14 days using the contact details below.
+
+If you do not contact the court within 14 days, the warrant will be closed and you will have to pay a fee to reissue it.
+
+HM Courts and Tribunals Service
+
+---
+
+Annwyl {{ salutationName }}
+
+{% include "notify/cy/includes/case-number-and-name" %}
+
+Nid yw'r beili wedi gallu nodi na lleoli'r cyfeiriad a ddarparwyd gennych.  Ni allant gymryd unrhyw gamau pellach oni bai eich bod yn rhoi'r union leoliad neu gyfeiriad newydd.
+
+## Beth allwch chi ei wneud nesaf
+
+Cysylltwch gyda'r llys o fewn 14 diwrnod yn defnyddio'r manylion cyswllt isod.
+
+Os na fyddwch yn cysylltu gyda'r llys o fewn 14 diwrnod, bydd y warant yn cael ei chau a bydd yn rhaid i chi dalu ffi i'w hailgyflywno.
+
+Gwasanaeth Llysoedd a Thribiwnlysoedd EF
+
+{% include "notify/cy/includes/footer" %}

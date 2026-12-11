@@ -1,0 +1,2 @@
+Case number: {{ caseNumber }}
+Case name: {{ caseName| upper }}

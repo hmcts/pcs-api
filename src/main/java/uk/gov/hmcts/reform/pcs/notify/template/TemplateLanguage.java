@@ -1,0 +1,15 @@
+package uk.gov.hmcts.reform.pcs.notify.template;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+@Getter
+@RequiredArgsConstructor
+public enum TemplateLanguage {
+
+    ENGLISH("en"),
+    WELSH("cy");
+
+    private final String folderName;
+
+}

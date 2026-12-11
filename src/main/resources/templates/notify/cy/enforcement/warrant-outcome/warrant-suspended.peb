@@ -1,0 +1,29 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+Your warrant of possession has been suspended.
+
+A judge has made an order which you should refer to for further details.
+
+To view the order, sign in to your online account at: {{ caseOverviewUrl}}
+
+HM Courts and Tribunals Service
+
+---
+
+Annwyl {{ salutationName }}
+
+{% include "notify/cy/includes/case-number-and-name" %}
+
+Mae eich warant meddiannu wedi'i atal
+
+Mae barnwr wedi gwneud gorchymyn y dylech gyfeirio ato am fanylion pellach.
+
+I weld y gorchymyn, mewngofnodwch i'ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
+
+Gwasanaeth Llysoedd a Thribiwnlysoedd EF
+
+{% include "notify/cy/includes/footer" %}
+
+

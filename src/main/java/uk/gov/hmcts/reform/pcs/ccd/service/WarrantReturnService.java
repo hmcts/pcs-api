@@ -6,9 +6,11 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.bailiff.WarrantReturn;
 import uk.gov.hmcts.reform.pcs.ccd.domain.bailiff.WarrantReturnType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.WarrantReturnEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
+import uk.gov.hmcts.reform.pcs.notify.service.WarrantOutcomeNotificationService;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -21,13 +23,19 @@ import java.util.Optional;
 public class WarrantReturnService {
 
     private final WarrantRepository warrantRepository;
+    private final WarrantOutcomeNotificationService warrantOutcomeNotificationService;
 
-    public void addWarrantReturn(WarrantEntity warrantEntity, WarrantReturn warrantReturn) {
+    public void addWarrantReturn(WarrantEntity warrantEntity,
+                                 WarrantReturn warrantReturn,
+                                 PcsCaseEntity pcsCaseEntity) {
+
         WarrantReturnEntity warrantReturnEntity = createWarrantReturnEntity(warrantReturn);
         warrantEntity.addWarrantReturn(warrantReturnEntity);
 
         getEnforcementStateChange(warrantReturn)
             .ifPresent(state -> warrantEntity.getEnfApplication().setState(state));
+
+        warrantOutcomeNotificationService.sendWarrantOutcomeEmail(warrantReturn, pcsCaseEntity);
 
         warrantRepository.save(warrantEntity);
     }

@@ -1,0 +1,27 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+The application made by the other party was refused. The court will send you a copy of the order.
+
+## What happens next
+
+The bailiff will continue to execute the warrant. We’ll contact you with a date for the rescheduled eviction to confirm if you’re available.
+
+HM Courts and Tribunals Service
+
+---
+
+Annwyl {{ salutationName }}
+
+{% include "notify/cy/includes/case-number-and-name" %}
+
+Cafodd y cais a wnaed gan y parti arall ei wrthod. Bydd y llys yn anfon copi oír gorchymyn atoch.
+
+## What happens next
+
+Bydd y beili yn parhau i weithredu'r warant. Byddwn yn cysylltu ‚ chi unwaith y byddant wedi cynnig dyddiad ar gyfer y troi allan i gadarnhau a ydych ar gael.
+
+Gwasanaeth Llysoedd a Thribiwnlysoedd EF
+
+{% include "notify/cy/includes/footer" %}

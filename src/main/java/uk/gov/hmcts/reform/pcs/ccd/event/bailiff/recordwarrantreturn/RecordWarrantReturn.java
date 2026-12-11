@@ -76,7 +76,7 @@ public class RecordWarrantReturn implements CCDConfig<PCSCase, State, UserRole> 
         PCSCase caseData = eventPayload.caseData();
         WarrantReturn warrantReturn = caseData.getWarrantReturn();
 
-        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn);
+        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn, pcsCaseEntity);
         return SubmitResponse.<State>builder().build();
     }
 
