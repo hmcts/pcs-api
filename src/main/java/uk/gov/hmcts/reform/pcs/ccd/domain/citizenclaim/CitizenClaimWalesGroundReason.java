@@ -9,8 +9,8 @@ import uk.gov.hmcts.ccd.sdk.api.CCD;
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.TextArea;
 
 /**
- * The reason for a Wales ground; {@code ground} is the name of a {@code DiscretionaryGroundWales} or
- * {@code MandatoryGroundWales} constant.
+ * The reason for a Wales ground; {@code ground} is the name of a {@code DiscretionaryGroundWales},
+ * {@code MandatoryGroundWales} or {@code EstateManagementGroundsWales} constant.
  */
 @Builder(toBuilder = true)
 @Data

@@ -12,6 +12,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.TextArea;
 
@@ -125,5 +127,14 @@ public class CitizenClaimTenancy {
     private String noHmoLicenceReason;
 
     private List<ListValue<Document>> hmoLicenceDocuments;
+
+    /**
+     * Clears the date and details of every way of serving a Wales document that is not ticked.
+     */
+    public void clearUnchosenServiceMethods() {
+        Stream.of(writtenTermsService, energyPerformanceService, gasSafetyReportService, electricalInstallationService)
+            .filter(Objects::nonNull)
+            .forEach(CitizenClaimServiceDetails::clearUnchosenMethods);
+    }
 
 }
