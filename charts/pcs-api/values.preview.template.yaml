@@ -1,6 +1,89 @@
 global:
   postgresSecret: ${SERVICE_NAME}-postgresql
+# The default preview: pcs-api, CCD, XUI, Work Allocation and hearings in one pod, signing in against AAT's IDAM and S2S
+# (charts/cftlib). Everything the service calls other than those runs on the real AAT service.
+cftlib:
+  enabled: ${CFTLIB_ENABLED}
+  image: ${CFTLIB_IMAGE}
+  ingressHost: ${SERVICE_FQDN}
+  applicationPort: 3206
+  serviceAccountName: pcs
+  # The pcs vault holds copies of aat-env and the wa and hmc secrets, as hmcts/chart-cftlib's README lists.
+  vault: pcs
+  features: [${CFTLIB_FEATURES}]
+  resources:
+    requests:
+      memory: 10Gi
+  keyVaults:
+    pcs:
+      secrets:
+        - name: pcs-api-s2s-secret
+          alias: PCS_API_S2S_SECRET
+        - name: gov-notify-key
+          alias: PCS_NOTIFY_API_KEY
+        - name: pcs-api-idam-secret
+          alias: IDAM_CLIENT_SECRET
+        - name: idam-system-user-name
+          alias: PCS_IDAM_SYSTEM_USERNAME
+        - name: idam-system-user-password
+          alias: PCS_IDAM_SYSTEM_PASSWORD
+        - name: pcs-prd-admin-username
+          alias: PCS_PRD_ADMIN_USERNAME
+        - name: pcs-prd-admin-password
+          alias: PCS_PRD_ADMIN_PASSWORD
+        - name: launchdarkly-sdk-key
+          alias: LAUNCHDARKLY_SDK_KEY
+        - name: docmosis-access-key
+          alias: DOCMOSIS_ACCESS_KEY
+        - name: idam-testing-support-url
+          alias: IDAM_TESTING_SUPPORT_URL
+  env:
+    # The container has no docker, so cftlib's compose dependencies are left out of the build.
+    PCS_CFTLIB_NO_COMPOSE: "true"
+    # Flags follow the LaunchDarkly environment of this preview, as for the java chart previews.
+    LAUNCHDARKLY_OFFLINE: "false"
+    LAUNCHDARKLY_ENV: ${SERVICE_NAME}
+    PCS_API_ENV: ${SERVICE_NAME}
+    IDAM_S2S_AUTH_URL: "http://rpe-service-auth-provider-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal"
+    HMC_API_URL: http://localhost:4561
+    DOC_ASSEMBLY_URL: "http://dg-docassembly-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal"
+    SEND_LETTER_URL: "http://rpe-send-letter-service-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal"
+    FEES_REGISTER_API_URL: "http://fees-register-api-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal"
+    PAYMENT_API_URL: "http://payment-api-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal"
+    PAY_CALLBACK_URL: https://${SERVICE_FQDN}/payment-update
+    RD_PROFESSIONAL_API_URL: "http://rd-professional-api-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal"
+    RD_JUDICIAL_ENABLED: "true"
+    RD_JUDICIAL_API_URL: "http://rd-judicial-api-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal"
+    LOCATION_REF_URL: "http://rd-location-ref-api-{{ .Values.global.environment }}.service.core-compute-{{ .Values.global.environment }}.internal"
+    NOTIFY_URL: https://api.notifications.service.gov.uk
+    DOCMOSIS_CONVERT_ENDPOINT: "https://docmosis.{{ .Values.global.environment }}.platform.hmcts.net/rs/convert"
+    PCS_FRONTEND_URL: ${PCS_FRONTEND_URL}
+    MANAGE_CASE_BASE_URL: ${MANAGE_CASE_BASE_URL}
+    RSE_LIB_XUI_ENV_DECENTRALISED_CASE_TYPE_CONFIG: '{"PCS":{"webUrl":"${PCS_FRONTEND_URL}","nocBaseUrl":"http://localhost:3206"}}'
+    BULK_PRINT_SCHEDULE: "FIXED_DELAY|600s"
+    BULK_PRINT_LOOKBACK_HOURS: "1"
+    LETTER_STATUS_SYNC_SCHEDULE: "FIXED_DELAY|900s"
+    RESPOND_TO_CLAIM_DRAFT_DELETION_SCHEDULE: "DAILY|02:45"
+    RESPOND_TO_CLAIM_DRAFT_DELETION_DISCARD_AFTER_DAYS: "30"
+    ENFORCEMENT_DRAFT_DELETION_SCHEDULE: "DAILY|03:15"
+    ENFORCEMENT_DRAFT_DELETION_DISCARD_AFTER_DAYS: "30"
+    RSE_LIB_HMC_TO_CFT_TOPIC: ${SERVICE_NAME}-servicebus-hmc-to-cft
+    HEARINGS_SERVICEBUS_ENABLED: "true"
+    HEARINGS_SERVICEBUS_TOPIC: ${SERVICE_NAME}-servicebus-hmc-to-cft
+    HEARINGS_SERVICEBUS_SUBSCRIPTION: ${SERVICE_NAME}-servicebus-hmc-to-cft
+  secretEnv:
+    RSE_LIB_HMC_TO_CFT_CONNECTION_STRING: {secret: pcs-sb-preview, key: connectionString}
+    HEARINGS_SERVICEBUS_CONNECTION_STRING: {secret: pcs-sb-preview, key: connectionString}
+servicebus:
+  enabled: ${CFTLIB_ENABLED}
+  resourceGroup: pcs-aso-preview-rg
+  sbNamespace: pcs-servicebus-preview
+  setup:
+    topics:
+      - name: hmc-to-cft
+        subscriptionNeeded: yes
 java:
+  enabled: ${PCS_API_JAVA_ENABLED}
   # Don't modify below here
   image: ${IMAGE_NAME}
   ingressHost: ${SERVICE_FQDN}

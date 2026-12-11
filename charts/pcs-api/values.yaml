@@ -95,3 +95,5 @@ pcs-frontend:
    enabled: false
 ccd-case-disposer:
   enabled: false
+cftlib:
+  enabled: false

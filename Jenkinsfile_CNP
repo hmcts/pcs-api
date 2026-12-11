@@ -82,18 +82,36 @@ withPipeline(type, product, component) {
     //   AppPipelineDsl.PactRoles.CONSUMER
     // ])
     setPreviewEnvVars(githubApi)
+    // A preview with no pr-values label runs pcs-api, CCD, XUI, Work Allocation and hearings as one pod from the cftlib
+    // image (Dockerfile.cftlib), signing in against AAT's IDAM and S2S. Any pr-values label keeps the java chart
+    // deployment of the plain image, with the labelled dependencies layered on top, as does a paired pcs-frontend PR.
+    def cftlibPreview = githubApi.getLabelsbyPattern(env.BRANCH_NAME, "pr-values:").size() == 0 && !env.PCS_FRONTEND_CHANGE_ID
+    env.CFTLIB_ENABLED = cftlibPreview ? "true" : "false"
+    env.PCS_API_JAVA_ENABLED = cftlibPreview ? "false" : "true"
+    if (cftlibPreview) {
+      // The features cftlib runs, for the chart values and the image build.
+      env.CFTLIB_FEATURES = "wa,hmc,localServices,camunda"
+      // IDAM and S2S stay AAT's. The tests need the pod's own data store and CDAM, whose cases and documents are not in AAT.
+      def previewHost = "pcs-api-pr-${CHANGE_ID}.preview.platform.hmcts.net"
+      env.DATA_STORE_URL_BASE = "https://ccd-data-store-api-${previewHost}"
+      env.CDAM_URL = "https://ccd-case-document-am-api-${previewHost}"
+    }
     // pr-values:ccd-am is a standalone alternative to pr-values:ccd (brings its own full CCD stack
     // plus RAS/ORM) — apply only one of the two labels to a PR, never both.
     if (hasLabel(githubApi, "pr-values:ccd") || hasLabel(githubApi, "pr-values:ccd-am")) {
       env.CCD_ENABLED = "true"
       enableHighLevelDataSetup()
     } else {
-      env.CCD_ENABLED = "false"
+      // The cftlib pod has CCD in it, so the CCD-backed functional tests run against it. It needs no definition
+      // import from the pipeline, as cftlib imports the definition itself.
+      env.CCD_ENABLED = cftlibPreview ? "true" : "false"
     }
     // Work Allocation preview (pr-values:wa) — WA pods and Camunda
-    env.CAMUNDA_BASE_URL = "https://camunda-pcs-api-pr-${CHANGE_ID}.preview.platform.hmcts.net"
-    env.TASK_MONITOR_API_URL = "https://wa-task-monitor-pcs-api-pr-${CHANGE_ID}.preview.platform.hmcts.net"
-    env.TASK_MANAGEMENT_API_URL = "https://wa-task-management-api-pcs-api-pr-${CHANGE_ID}.preview.platform.hmcts.net"
+    if (!cftlibPreview) {
+      env.CAMUNDA_BASE_URL = "https://camunda-pcs-api-pr-${CHANGE_ID}.preview.platform.hmcts.net"
+      env.TASK_MONITOR_API_URL = "https://wa-task-monitor-pcs-api-pr-${CHANGE_ID}.preview.platform.hmcts.net"
+      env.TASK_MANAGEMENT_API_URL = "https://wa-task-management-api-pcs-api-pr-${CHANGE_ID}.preview.platform.hmcts.net"
+    }
     def waPRLabels = githubApi.getLabelsbyPattern(env.BRANCH_NAME, "pr-values:wa")
     if (waPRLabels.contains("pr-values:wa")) {
       env.WA_FUNCTIONAL_TESTS_ENABLED = true
@@ -199,9 +217,64 @@ withPipeline(type, product, component) {
     generateDefinitions(builder)
   }
 
+  // The cftlib image is only built for previews that deploy it. It is not promoted, and its tag carries the commit
+  // so that a restarted pod can only ever pull the build it was deployed with. This runs inside the library's withAcrClient, so
+  // the registry variables are set and the az login lives in the per-subscription config directory the
+  // library uses, which a bare `az` does not see. The registry is the one the library builds into.
+  before('dockerbuild') {
+    onPR {
+      if (env.CFTLIB_ENABLED == "true") {
+        // GIT_COMMIT is only known once the checkout has run, and the deploy stages read the image from here
+        env.CFTLIB_IMAGE_TAG = "pr-${CHANGE_ID}-cftlib-${env.GIT_COMMIT.substring(0, 7)}"
+        def registry = env.TEAM_CONTAINER_REGISTRY ?: env.REGISTRY_NAME
+        env.CFTLIB_IMAGE = "${registry}.azurecr.io/pcs/api:${env.CFTLIB_IMAGE_TAG}"
+        // The base image is published by rse-cft-lib for each release, so it follows the plugin version build.gradle applies.
+        def cftlibVersion = sh(script: 'grep -oP "id \'com.github.hmcts.rse-cft-lib\' version \'\\K[^\']+" build.gradle', returnStdout: true).trim()
+        // The context is the commit itself, so the production build's .dockerignore and the workspace's Gradle home
+        // are not involved.
+        def context = "${pwd(tmp: true)}/cftlib-context"
+        sh "rm -rf ${context} cftlib-image.log cftlib-image.rc && mkdir -p ${context} && git archive HEAD | tar -x -C ${context} && cp Dockerfile.cftlib.dockerignore ${context}/.dockerignore"
+        // Runs alongside the production image build; afterAlways('dockerbuild') waits for it. JENKINS_NODE_COOKIE keeps
+        // Jenkins from killing it when this step ends.
+        sh "JENKINS_NODE_COOKIE=dontKillMe AZURE_CONFIG_DIR=/opt/jenkins/.azure-${env.SUBSCRIPTION_NAME} nohup sh -c 'az acr build --no-format -r ${registry} -g ${env.REGISTRY_RESOURCE_GROUP} --subscription ${env.REGISTRY_SUBSCRIPTION} -t pcs/api:${env.CFTLIB_IMAGE_TAG} --build-arg CFTLIB_VERSION=${cftlibVersion} --build-arg CFTLIB_FEATURES=${env.CFTLIB_FEATURES} -f ${context}/Dockerfile.cftlib ${context}; echo \$? > cftlib-image.rc' > cftlib-image.log 2>&1 &"
+      }
+    }
+  }
+
+  afterAlways('dockerbuild') {
+    onPR {
+      if (env.CFTLIB_ENABLED == "true" && env.CFTLIB_IMAGE_TAG) {
+        timeout(time: 75, unit: 'MINUTES') {
+          sh "while [ ! -f cftlib-image.rc ]; do sleep 15; done; cat cftlib-image.log; exit \$(cat cftlib-image.rc)"
+        }
+      }
+    }
+  }
+
+  // A rebuild of a commit whose image already exists skips the Docker Build stage, and so the hook above; the image
+  // it built for that commit is still in the registry. The registry variables are only set inside the library's ACR
+  // steps, so outside them it is the team's registry, hmctsprod otherwise.
+  before('akschartsinstall') {
+    onPR {
+      if (env.CFTLIB_ENABLED == "true" && !env.CFTLIB_IMAGE) {
+        def registry = env.TEAM_CONTAINER_REGISTRY ?: env.REGISTRY_NAME ?: "hmctsprod"
+        env.CFTLIB_IMAGE = "${registry}.azurecr.io/pcs/api:pr-${CHANGE_ID}-cftlib-${env.GIT_COMMIT.substring(0, 7)}"
+      }
+    }
+  }
+
   before('smoketest:preview') {
-    if (env.CCD_ENABLED == "true") {
+    if (env.CCD_ENABLED == "true" && env.CFTLIB_ENABLED != "true") {
       sh "./bin/trigger-global-search-index.sh"
+    }
+  }
+
+  // The e2e helpers call pcs-api at CASE_API_URL, which the other previews set in before('highleveldatasetup'), a
+  // stage the cftlib preview skips. It is set only here because cftlibTest, earlier in the build, takes CASE_API_URL as
+  // the callback host of the definition it imports.
+  before('E2eTest:preview') {
+    if (env.CFTLIB_ENABLED == "true") {
+      env.CASE_API_URL = "https://pcs-api-pr-${CHANGE_ID}.preview.platform.hmcts.net"
     }
   }
 
@@ -267,8 +340,9 @@ withPipeline(type, product, component) {
     archiveSmokeTestReports()
   }
 
+  // The frontend suite targets the pcs-frontend preview that the ccd labels deploy, which the cftlib pod does not have.
   afterSuccess('functionalTest:preview') {
-    if (env.CCD_ENABLED == "true") {
+    if (env.CCD_ENABLED == "true" && env.CFTLIB_ENABLED != "true") {
       dir('pcs-frontend-e2e') {
         deleteDir()
         sh """

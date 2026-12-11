@@ -1,0 +1,577 @@
+{
+  "professionalUsers": [
+    "pcs-solicitor-automation@test.com",
+    "pcs-solicitor-user01@test.com",
+    "pcs-org1-solicitor2@test.com",
+    "pcs-defendant-solicitor2@test.com",
+    "pcs.solicitor.orguser3@test.com",
+    "pcs.solicitor.orguser4@test.com",
+    "pcs.solicitor.org2user3@test.com",
+    "pcs.local.auth1user1@test.com",
+    "pcs.local.auth2user2@test.com",
+    "pcs.local.authuser3@test.com",
+    "pcs.other.re.orguser3@test.com",
+    "pcs.other.re.orguser4@test.com",
+    "pcs.other.re.org2user1@test.com",
+    "pcs.other.prop.orguser3@test.com",
+    "pcs.other.prop.orguser4@test.com",
+    "pcs.other.notprofit.orguser3@test.com",
+    "pcs.other.notprofit.orguser4@test.com",
+    "pcs.other.charity.orguser3@test.com",
+    "pcs.other.charity.orguser4@test.com"
+  ],
+  "roleSets": {
+    "ctsc-admin": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "ctsc",
+        "grantType": "STANDARD",
+        "roleCategory": "CTSC",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "workTypes": "routine_work,applications,decision_making_work,error_management"
+        },
+        "authorisations": []
+      },
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hmcts-ctsc",
+        "grantType": "BASIC",
+        "roleCategory": "CTSC",
+        "classification": "PRIVATE",
+        "readOnly": true,
+        "attributes": {},
+        "authorisations": []
+      }
+    ],
+    "ctsc-team-leader": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "ctsc-team-leader",
+        "grantType": "STANDARD",
+        "roleCategory": "CTSC",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "workTypes": "routine_work,applications,decision_making_work,error_management,access_requests"
+        },
+        "authorisations": []
+      }
+    ],
+    "ctsc-task-supervisor": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "task-supervisor",
+        "grantType": "STANDARD",
+        "roleCategory": "CTSC",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262"
+        },
+        "authorisations": []
+      }
+    ],
+    "ctsc-case-allocator": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "case-allocator",
+        "grantType": "STANDARD",
+        "roleCategory": "CTSC",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262"
+        },
+        "authorisations": []
+      }
+    ],
+    "hearing-centre-admin": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hearing-centre-admin",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "region": "1",
+          "workTypes": "routine_work,applications,decision_making_work,error_management,appeals"
+        },
+        "authorisations": []
+      },
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hmcts-admin",
+        "grantType": "BASIC",
+        "roleCategory": "ADMIN",
+        "classification": "PRIVATE",
+        "readOnly": true,
+        "attributes": {},
+        "authorisations": []
+      }
+    ],
+    "hearing-centre-team-leader": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hearing-centre-team-leader",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "region": "1",
+          "workTypes": "routine_work,applications,decision_making_work,error_management,appeals"
+        },
+        "authorisations": []
+      }
+    ],
+    "wlu-admin": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "wlu-admin",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "workTypes": "routine_work,applications,decision_making_work,error_management"
+        },
+        "authorisations": []
+      },
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hmcts-admin",
+        "grantType": "BASIC",
+        "roleCategory": "ADMIN",
+        "classification": "PRIVATE",
+        "readOnly": true,
+        "attributes": {},
+        "authorisations": []
+      }
+    ],
+    "wlu-team-leader": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "wlu-team-leader",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "workTypes": "routine_work,applications,decision_making_work,error_management"
+        },
+        "authorisations": []
+      }
+    ],
+    "admin-task-supervisor": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "task-supervisor",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "region": "1"
+        },
+        "authorisations": []
+      }
+    ],
+    "admin-case-allocator": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "case-allocator",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "region": "1"
+        },
+        "authorisations": []
+      }
+    ],
+    "judiciary-salaried": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hmcts-judiciary",
+        "grantType": "BASIC",
+        "roleCategory": "JUDICIAL",
+        "classification": "PRIVATE",
+        "readOnly": true,
+        "attributes": {},
+        "authorisations": []
+      },
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "judge",
+        "grantType": "STANDARD",
+        "roleCategory": "JUDICIAL",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "contractType": "SALARIED",
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "region": "1",
+          "workTypes": "hearing_work,routine_work,decision_making_work,applications"
+        },
+        "authorisations": []
+      }
+    ],
+    "judiciary-fee-paid": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hmcts-judiciary",
+        "grantType": "BASIC",
+        "roleCategory": "JUDICIAL",
+        "classification": "PRIVATE",
+        "readOnly": true,
+        "attributes": {},
+        "authorisations": []
+      },
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "fee-paid-judge",
+        "grantType": "STANDARD",
+        "roleCategory": "JUDICIAL",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "contractType": "FEE_PAID",
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "bookable": "true"
+        },
+        "authorisations": []
+      },
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "judge",
+        "grantType": "STANDARD",
+        "roleCategory": "JUDICIAL",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "contractType": "FEE_PAID",
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "region": "1",
+          "workTypes": "hearing_work,routine_work,decision_making_work,applications"
+        },
+        "authorisations": []
+      }
+    ],
+    "circuit-judge": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "circuit-judge",
+        "grantType": "STANDARD",
+        "roleCategory": "JUDICIAL",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "contractType": "FEE_PAID",
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "region": "1",
+          "workTypes": "appeals"
+        },
+        "authorisations": []
+      }
+    ],
+    "leadership-judge": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "leadership-judge",
+        "grantType": "STANDARD",
+        "roleCategory": "JUDICIAL",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "contractType": "SALARIED",
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "region": "1"
+        },
+        "authorisations": []
+      },
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "task-supervisor",
+        "grantType": "STANDARD",
+        "roleCategory": "JUDICIAL",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "contractType": "SALARIED",
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "region": "1"
+        },
+        "authorisations": []
+      },
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "case-allocator",
+        "grantType": "STANDARD",
+        "roleCategory": "JUDICIAL",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "contractType": "SALARIED",
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "region": "1"
+        },
+        "authorisations": []
+      }
+    ],
+    "hearing-centre-admin-wales": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hearing-centre-admin",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "366572",
+          "region": "7",
+          "workTypes": "routine_work,applications,decision_making_work,error_management,appeals"
+        },
+        "authorisations": []
+      },
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hmcts-admin",
+        "grantType": "BASIC",
+        "roleCategory": "ADMIN",
+        "classification": "PRIVATE",
+        "readOnly": true,
+        "attributes": {},
+        "authorisations": []
+      }
+    ],
+    "hearing-centre-team-leader-wales": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hearing-centre-team-leader",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "366572",
+          "region": "7",
+          "workTypes": "routine_work,applications,decision_making_work,error_management,appeals"
+        },
+        "authorisations": []
+      }
+    ],
+    "hearing-manager": [
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hearing-manager",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "region": "1"
+        },
+        "authorisations": []
+      },
+      {
+        "roleType": "ORGANISATION",
+        "roleName": "hearing-viewer",
+        "grantType": "STANDARD",
+        "roleCategory": "ADMIN",
+        "classification": "PUBLIC",
+        "readOnly": false,
+        "attributes": {
+          "jurisdiction": "PCS",
+          "primaryLocation": "20262",
+          "region": "1"
+        },
+        "authorisations": []
+      }
+    ]
+  },
+  "users": {
+    "pcs-ctsc-admin-01@justice.gov.uk": [
+      "ctsc-admin"
+    ],
+    "pcs-ctsc-admin-ca-01@justice.gov.uk": [
+      "ctsc-admin",
+      "ctsc-case-allocator"
+    ],
+    "pcs-ctsc-admin-ts-01@justice.gov.uk": [
+      "ctsc-admin",
+      "ctsc-task-supervisor"
+    ],
+    "pcs-ctsc-admin-ts-ca-01@justice.gov.uk": [
+      "ctsc-admin",
+      "ctsc-task-supervisor",
+      "ctsc-case-allocator"
+    ],
+    "pcs-ctsc-team-leader-01@justice.gov.uk": [
+      "ctsc-admin",
+      "ctsc-team-leader"
+    ],
+    "pcs-ctsc-team-leader-ca-01@justice.gov.uk": [
+      "ctsc-admin",
+      "ctsc-team-leader",
+      "ctsc-case-allocator"
+    ],
+    "pcs-ctsc-team-leader-ts-01@justice.gov.uk": [
+      "ctsc-admin",
+      "ctsc-team-leader",
+      "ctsc-task-supervisor"
+    ],
+    "pcs-ctsc-team-leader-ts-ca-01@justice.gov.uk": [
+      "ctsc-admin",
+      "ctsc-team-leader",
+      "ctsc-task-supervisor",
+      "ctsc-case-allocator"
+    ],
+    "pcs-hearing-centre-administrator-01@justice.gov.uk": [
+      "hearing-centre-admin"
+    ],
+    "pcs-hearing-centre-administrator-ca-01@justice.gov.uk": [
+      "hearing-centre-admin",
+      "admin-case-allocator"
+    ],
+    "pcs-hearing-centre-administrator-ts-01@justice.gov.uk": [
+      "hearing-centre-admin",
+      "admin-task-supervisor"
+    ],
+    "pcs-hearing-centre-administrator-ts-ca-01@justice.gov.uk": [
+      "hearing-centre-admin",
+      "admin-task-supervisor",
+      "admin-case-allocator"
+    ],
+    "pcs-hearing-centre-team-leader-01@justice.gov.uk": [
+      "hearing-centre-admin",
+      "hearing-centre-team-leader",
+      "hearing-manager"
+    ],
+    "pcs-hearing-centre-team-leader-ca-01@justice.gov.uk": [
+      "hearing-centre-admin",
+      "hearing-centre-team-leader",
+      "admin-case-allocator"
+    ],
+    "pcs-hearing-centre-team-leader-ts-01@justice.gov.uk": [
+      "hearing-centre-admin",
+      "hearing-centre-team-leader",
+      "admin-task-supervisor"
+    ],
+    "pcs-hearing-centre-team-leader-ts-ca-01@justice.gov.uk": [
+      "hearing-centre-admin",
+      "hearing-centre-team-leader",
+      "admin-task-supervisor",
+      "admin-case-allocator"
+    ],
+    "pcs-wlu-administrator-01@justice.gov.uk": [
+      "wlu-admin"
+    ],
+    "pcs-wlu-administrator-ca-01@justice.gov.uk": [
+      "wlu-admin",
+      "admin-case-allocator"
+    ],
+    "pcs-wlu-administrator-ts-01@justice.gov.uk": [
+      "wlu-admin",
+      "admin-task-supervisor"
+    ],
+    "pcs-wlu-administrator-ts-ca-01@justice.gov.uk": [
+      "wlu-admin",
+      "admin-task-supervisor",
+      "admin-case-allocator"
+    ],
+    "pcs-wlu-team-leader-01@justice.gov.uk": [
+      "wlu-admin",
+      "wlu-team-leader"
+    ],
+    "pcs-wlu-team-leader-ca-01@justice.gov.uk": [
+      "wlu-admin",
+      "wlu-team-leader",
+      "admin-case-allocator"
+    ],
+    "pcs-wlu-team-leader-ts-01@justice.gov.uk": [
+      "wlu-admin",
+      "wlu-team-leader",
+      "admin-task-supervisor"
+    ],
+    "pcs-wlu-team-leader-ts-ca-01@justice.gov.uk": [
+      "wlu-admin",
+      "wlu-team-leader",
+      "admin-task-supervisor",
+      "admin-case-allocator"
+    ],
+    "pcs-ctsc-admin-02@justice.gov.uk": [
+      "ctsc-admin"
+    ],
+    "pcs-ctsc-admin-02@hmcts.net": [
+      "ctsc-admin"
+    ],
+    "pcs-hearing-administrator-wales@justice.gov.uk": [
+      "hearing-centre-admin-wales"
+    ],
+    "pcs-hearing-centre-wales1@hmcts.net": [
+      "hearing-centre-admin-wales"
+    ],
+    "pcs-hearing-centre-team-leader-other-wales@justice.gov.uk": [
+      "hearing-centre-admin-wales",
+      "hearing-centre-team-leader-wales"
+    ],
+    "pcs-caseworker@test.com": [
+      "hearing-centre-admin",
+      "ctsc-admin",
+      "ctsc-team-leader"
+    ],
+    "DDJ.Randell.Lesch@ejudiciary.net": [
+      "judiciary-fee-paid"
+    ],
+    "Master.Mayer@ejudiciary.net": [
+      "judiciary-salaried"
+    ],
+    "ICCJudge.Barry@ejudiciary.net": [
+      "judiciary-salaried"
+    ],
+    "HHJ.Nicholas.Dominguez@ejudiciary.net": [
+      "judiciary-salaried"
+    ],
+    "HHJ.Test.McGinn@judicialofficeelinkssw.onmicrosoft.com": [
+      "judiciary-fee-paid",
+      "circuit-judge"
+    ],
+    "ChiefICCJudge.Nichols@ejudiciary.net": [
+      "judiciary-salaried",
+      "leadership-judge"
+    ]
+  }
+}

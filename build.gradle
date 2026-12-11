@@ -44,7 +44,7 @@ plugins {
   id 'org.sonarqube' version '7.5.0.8588'
   id 'net.serenity-bdd.serenity-gradle-plugin' version "$serenityPluginVersion"
   id 'hmcts.ccd.sdk' version '8.17.0'
-  id 'com.github.hmcts.rse-cft-lib' version '0.19.2596'
+  id 'com.github.hmcts.rse-cft-lib' version '0.19.2623'
   id 'io.freefair.lombok' version '9.5.0'
   id 'au.com.dius.pact' version '4.7.7'
   id "com.avast.gradle.docker-compose" version "0.17.21"
@@ -111,7 +111,6 @@ configurations {
   cftlibTestImplementation.extendsFrom testImplementation
   cftlibTestRuntime.extendsFrom testRuntime
 
-  mockitoAgentConfig
   mockitoAgent {
     transitive = false
   }
@@ -614,7 +613,6 @@ dependencies {
   // cftlib does not pull oauth2-client transitively from `implementation`; needed by OAuth2ClientConfig
   cftlibImplementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
 
-  mockitoAgentConfig group: 'org.mockito', name: 'mockito-inline', version: '5.2.0'
   mockitoAgent "org.mockito:mockito-core:$mockitoVersion"
 
 }
@@ -687,13 +685,22 @@ tasks.withType(CftlibExec).configureEach {
   group = 'ccd tasks'
   authMode = AuthMode.Local
 
-  //Attach mockito agent for inline mocking to remove warning in logs
-  classpath += configurations.mockitoAgentConfig
   doFirst {
     def mockitoAgentJar = configurations.mockitoAgent.singleFile
     jvmArgs += ["-javaagent:${mockitoAgentJar}", "-Xshare:off"]
     logger.quiet("Attaching Mockito Java agent for inline mocking")
   }
+
+  if (System.getenv('CFTLIB_MAX_HEAP')) {
+    maxHeapSize = System.getenv('CFTLIB_MAX_HEAP')
+  }
+
+  // A value already in the process environment wins, which is how the preview pod sets these
+  def envOr = { String name, String fallback -> System.getenv(name) ?: fallback }
+
+  // The preview pod runs against AAT's IDAM and S2S (RSE_LIB_AUTH_MODE=aat). Settings that point the services at the
+  // IDAM simulator, or give them its users, are left out then, so cftlib's AAT defaults and the AAT secrets apply.
+  def aatAuth = System.getenv('RSE_LIB_AUTH_MODE')?.toLowerCase() == 'aat'
 
   environment 'ENABLE_TESTING_SUPPORT', 'true'
   environment 'RSE_LIB_ADDITIONAL_DATABASES', 'pcs,wa_workflow_api,evidence'
@@ -701,14 +708,25 @@ tasks.withType(CftlibExec).configureEach {
   environment 'PCS_DB_PASSWORD', 'postgres'
   environment 'PCS_DB_PORT', '6432'
   environment 'CCD_DECENTRALISED_CASE-TYPE-SERVICE-URLS_PCS', 'http://localhost:3206'
-  environment 'SPRING_FLYWAY_ENABLED', 'true'
   environment 'SPRING_PROFILES_ACTIVE', 'dev'
-  // No LaunchDarkly key for local/cftlibTest - run the client offline so it serves code defaults
-  environment 'LAUNCHDARKLY_OFFLINE', 'true'
-  environment 'LAUNCHDARKLY_SDK_KEY', 'ignored'
+  // No LaunchDarkly key for local/cftlibTest - run the client offline so it serves code defaults. The preview pod sets
+  // LAUNCHDARKLY_OFFLINE=false and takes the real key from the vault mount, so no placeholder key is set then.
+  def launchDarklyOffline = envOr('LAUNCHDARKLY_OFFLINE', 'true')
+  environment 'LAUNCHDARKLY_OFFLINE', launchDarklyOffline
+  if (launchDarklyOffline == 'true') {
+    environment 'LAUNCHDARKLY_SDK_KEY', 'ignored'
+  }
   environment 'ENABLE_TESTING_SUPPORT', 'true'
-  environment 'PCS_API_ENV', 'local'
-  environment 'IDAM_CLIENT_SECRET', 'dummy-secret-for-local'
+  environment 'PCS_API_ENV', envOr('PCS_API_ENV', 'local')
+  if (!aatAuth) {
+    environment 'IDAM_CLIENT_SECRET', 'dummy-secret-for-local'
+  }
+  if (aatAuth) {
+    // The pod seeds solicitors' case access group roles, as professional refresh does in AAT. Without the group
+    // matcher the data store applies them to every case, so each solicitor gets both parties' events.
+    environment 'ENABLE_CASE_GROUP_ACCESS', 'true'
+    environment 'ENABLE_CASE_GROUP_ACCESS_FILTERING', 'true'
+  }
   environment 'CASE_DOCUMENT_S2S_AUTHORISED_SERVICES', 'ccd_case_document_am_api,ccd_gw,xui_webapp,ccd_data,pcs_frontend,pcs_api'
   environment 'DATA_STORE_S2S_AUTHORISED_SERVICES', 'ccd_data,ccd_gw,pcs_frontend,pcs_api,wa_task_management_api,aac_manage_case_assignment,ccd_case_document_am_api'
   environment 'CCD_S2S-AUTHORISED_SERVICES_CASE_USER_ROLES', 'aac_manage_case_assignment,pcs_api'
@@ -716,31 +734,47 @@ tasks.withType(CftlibExec).configureEach {
 
   // ExUI config overrides
   environment 'XUI_JURISDICTIONS', 'PCS'
-  environment 'XUI_DOCUMENTS_API_V2', 'http://ccd-case-document-am-api-aat.service.core-compute-aat.internal'
-  // Point XUI's common data (case-linking reason codes) at the local wiremock stub
-  environment 'SERVICES_PRD_COMMONDATA_API', 'http://host.docker.internal:8083'
+  // With AAT auth XUI's document calls go to the CDAM in this JVM, which cftlib's XUI reaches on localhost in process mode
+  environment 'XUI_DOCUMENTS_API_V2', aatAuth
+    ? 'http://localhost:4455'
+    : envOr('XUI_DOCUMENTS_API_V2', 'http://ccd-case-document-am-api-aat.service.core-compute-aat.internal')
+  // Point XUI's common data (case-linking reason codes) at the local wiremock stub. With AAT auth XUI reads AAT's.
+  if (!aatAuth) {
+    environment 'SERVICES_PRD_COMMONDATA_API', envOr('SERVICES_PRD_COMMONDATA_API', 'http://host.docker.internal:8083')
+  }
   environment 'STAFF_SUPPORTED_JURISDICTIONS', 'PCS'
-  environment 'XUI_SYSTEM_USER_NAME', 'exui-system-user@localhost'
-  environment 'XUI_SYSTEM_USER_PASSWORD', 'password'
+  if (!aatAuth) {
+    environment 'XUI_SYSTEM_USER_NAME', 'exui-system-user@localhost'
+    environment 'XUI_SYSTEM_USER_PASSWORD', 'password'
+  }
   environment 'WA_SUPPORTED_JURISDICTIONS', 'PCS'
-  environment 'OPEN_ID_IDAM_URL', 'http://localhost:5062'
+  if (!aatAuth) {
+    environment 'OPEN_ID_IDAM_URL', 'http://localhost:5062'
+  }
   environment 'TASK_MANAGEMENT_API_URL', 'http://localhost:8087'
   environment 'SERVICES_WORK_ALLOCATION_TASK_API', 'http://localhost:8087'
-  environment 'SERVICES_CASE_CASEWORKER_API', 'http://host.docker.internal:8083'
-  environment 'SERVICES_PRD_LOCATION_API', 'http://host.docker.internal:8083'
-  environment 'SERVICES_LOCATION_API', 'http://host.docker.internal:8083'
-  // Point XUI's location reference data (orgServices - needed before the case-linking
-  // reasons are fetched) at the local wiremock stub
-  environment 'SERVICES_LOCATION_REF_API_URL', 'http://host.docker.internal:8083'
-  environment 'RSE_LIB_XUI_ENV_DECENTRALISED_CASE_TYPE_CONFIG', '{"PCS":{"webUrl":"http://localhost:3209","nocBaseUrl":"http://host.docker.internal:3206"}}'
+  if (!aatAuth) {
+    environment 'SERVICES_CASE_CASEWORKER_API', envOr('SERVICES_CASE_CASEWORKER_API', 'http://host.docker.internal:8083')
+    environment 'SERVICES_PRD_LOCATION_API', envOr('SERVICES_PRD_LOCATION_API', 'http://host.docker.internal:8083')
+    environment 'SERVICES_LOCATION_API', envOr('SERVICES_LOCATION_API', 'http://host.docker.internal:8083')
+    // Point XUI's location reference data (orgServices - needed before the case-linking
+    // reasons are fetched) at the local wiremock stub
+    environment 'SERVICES_LOCATION_REF_API_URL', envOr('SERVICES_LOCATION_REF_API_URL', 'http://host.docker.internal:8083')
+  }
+  environment 'RSE_LIB_XUI_ENV_DECENTRALISED_CASE_TYPE_CONFIG', envOr('RSE_LIB_XUI_ENV_DECENTRALISED_CASE_TYPE_CONFIG', '{"PCS":{"webUrl":"http://localhost:3209","nocBaseUrl":"http://host.docker.internal:3206"}}')
 
   // wa-task-management-api overrides
-  environment 'IDAM_SECURITY_ALLOWED_ISSUER_0', 'http://localhost:5062/o'
-  environment 'CAMUNDA_URL', 'http://localhost:8097/engine-rest'
+  if (!aatAuth) {
+    environment 'IDAM_SECURITY_ALLOWED_ISSUER_0', 'http://localhost:5062/o'
+    environment 'IDAM_URL', 'http://localhost:5062'
+    environment 'WA_SYSTEM_USERNAME', 'wa-system-user@localhost'
+    environment 'WA_SYSTEM_PASSWORD', 'password'
+  }
+  // The docker compose Camunda. With the camunda feature the services are pointed at cftlib's own, which this would override.
+  if (!(System.getenv('RSE_LIB_FEATURES') ?: '').tokenize(',').collect { it.trim() }.contains('camunda')) {
+    environment 'CAMUNDA_URL', envOr('CAMUNDA_URL', 'http://localhost:8097/engine-rest')
+  }
   environment 'CCD_URL', 'http://localhost:4452'
-  environment 'IDAM_URL', 'http://localhost:5062'
-  environment 'WA_SYSTEM_USERNAME', 'wa-system-user@localhost'
-  environment 'WA_SYSTEM_PASSWORD', 'password'
   environment 'WA_S2S_AUTHORIZED_SERVICES', 'wa_workflow_api,wa_case_event_handler,camunda_bpm,xui_webapp,wa_task_management_api,wa_task_monitor,pcs_api,camunda_local'
   environment 'TASK_MANAGEMENT_EXCLUSIVE_CLIENTS', 'wa_task_management_api,wa_task_monitor,wa_case_event_handler,wa_workflow_api,camunda_bpm,camunda_local'
   environment 'ROLE_ASSIGNMENT_S2S_AUTHORISED_SERVICES', 'am_role_assignment_service,am_org_role_mapping_service,am_role_assignment_refresh_batch,wa_task_management_api,wa_task_configuration_api,xui_webapp,aac_manage_case_assignment,ccd_data,wa_task_monitor,wa_case_event_handler,pcs_api'
@@ -829,8 +863,11 @@ gradle.taskGraph.whenReady { graph ->
 }
 
 // Add wiremock docker compose dependency
-dockerCompose.isRequiredBy bootWithCCD
-dockerCompose.isRequiredBy cftlibTest
+// The preview pod runs cftlib inside a container that has no docker, so the wiremock compose file is left out there
+if (System.getenv('PCS_CFTLIB_NO_COMPOSE') != 'true') {
+  dockerCompose.isRequiredBy bootWithCCD
+  dockerCompose.isRequiredBy cftlibTest
+}
 
 def cleanUpContainers = System.getenv("CI") != null
 def composeFiles = ['docker-compose-wiremock.yml']

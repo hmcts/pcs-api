@@ -1,0 +1,14 @@
+# Preview image: pcs-api under cftlib, run by hmcts/chart-cftlib, on the base rse-cft-lib publishes for each release.
+# Jenkinsfile_CNP passes the plugin's version from build.gradle and the features. AAT and production use Dockerfile.
+ARG CFTLIB_VERSION
+FROM hmctsprod.azurecr.io/rse/cftlib:${CFTLIB_VERSION}
+
+ARG CFTLIB_FEATURES
+COPY --chown=1000:1000 . /app
+RUN RSE_LIB_FEATURES="${CFTLIB_FEATURES}" RSE_LIB_DEPENDENCY_MODE=process PCS_CFTLIB_NO_COMPOSE=true \
+    ./gradlew --no-daemon --console=plain -Dorg.gradle.jvmargs="-Xmx1536m -XX:MaxMetaspaceSize=768m" \
+      classes cftlibClasses cftlibTestClasses writeManifestRuntime writeServiceBusConfig \
+      writeManifesthmc-cft-hearing-service writeManifesthmc-hmi-inbound-adapter writeManifesthmc-hmi-outbound-adapter \
+ && mkdir -p build/cftlib/postgres
+
+EXPOSE 3206 3000 4096 4451 4452 4455 8077 8087

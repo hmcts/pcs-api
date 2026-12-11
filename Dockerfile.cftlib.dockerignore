@@ -1,0 +1,19 @@
+.git
+.github
+.env
+.gradle
+# Jenkins keeps its Gradle home in the workspace, and the pipeline's other branches write to it while the
+# context is packed; the image resolves its own dependencies.
+.gradle-user-home
+**/.terraform
+.dockerignore.production
+.idea
+.claude
+**/node_modules
+build/*
+!build/libs
+!build/libs/*.jar
+src/e2eTest/test-results
+src/e2eTest/allure-results
+src/e2eTest/playwright-report
+wiremock
