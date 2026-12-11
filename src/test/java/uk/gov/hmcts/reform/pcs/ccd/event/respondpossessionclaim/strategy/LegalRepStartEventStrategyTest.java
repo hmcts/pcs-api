@@ -30,6 +30,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.PossessionClai
 import uk.gov.hmcts.reform.pcs.ccd.util.SelectedPartyRetriever;
 import uk.gov.hmcts.reform.pcs.ccd.view.NoticeOfPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.RentArrearsView;
+import uk.gov.hmcts.reform.pcs.ccd.view.RentDetailsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.NoticeDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
@@ -76,6 +77,9 @@ class LegalRepStartEventStrategyTest {
     private NoticeOfPossessionView noticeOfPossessionView;
 
     @Mock
+    private RentDetailsView rentDetailsView;
+
+    @Mock
     private RentArrearsView rentArrearsView;
 
     @Mock
@@ -87,7 +91,8 @@ class LegalRepStartEventStrategyTest {
     private LegalRepStartEventStrategy underTest;
 
     private ClaimantProvidedCaseFieldsHydrator hydrator() {
-        return new ClaimantProvidedCaseFieldsHydrator(tenancyLicenceView, noticeOfPossessionView, rentArrearsView);
+        return new ClaimantProvidedCaseFieldsHydrator(
+            tenancyLicenceView, noticeOfPossessionView, rentDetailsView, rentArrearsView);
     }
 
     @BeforeEach

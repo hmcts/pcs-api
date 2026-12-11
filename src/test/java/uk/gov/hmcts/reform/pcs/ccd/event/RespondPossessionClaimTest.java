@@ -72,6 +72,7 @@ import uk.gov.hmcts.reform.pcs.ccd.util.SelectedPartyRetriever;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabView;
 import uk.gov.hmcts.reform.pcs.ccd.view.NoticeOfPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.RentArrearsView;
+import uk.gov.hmcts.reform.pcs.ccd.view.RentDetailsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.NoticeDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
@@ -178,6 +179,9 @@ class RespondPossessionClaimTest extends BaseEventTest {
     @Mock
     private NoticeOfPossessionView noticeOfPossessionView;
     @Mock
+    private RentDetailsView rentDetailsView;
+
+    @Mock
     private RentArrearsView rentArrearsView;
     @Mock
     private OrganisationService organisationService;
@@ -198,7 +202,8 @@ class RespondPossessionClaimTest extends BaseEventTest {
 
         // Create handlers with real dependencies
         ClaimantProvidedCaseFieldsHydrator hydrator =
-            new ClaimantProvidedCaseFieldsHydrator(tenancyLicenceView, noticeOfPossessionView, rentArrearsView);
+            new ClaimantProvidedCaseFieldsHydrator(
+            tenancyLicenceView, noticeOfPossessionView, rentDetailsView, rentArrearsView);
 
         startEventHandler = new StartEventHandler(
             securityContextService,

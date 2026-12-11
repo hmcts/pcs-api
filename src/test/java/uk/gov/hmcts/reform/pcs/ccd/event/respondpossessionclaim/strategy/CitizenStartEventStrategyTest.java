@@ -40,6 +40,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.PossessionClai
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabView;
 import uk.gov.hmcts.reform.pcs.ccd.view.NoticeOfPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.RentArrearsView;
+import uk.gov.hmcts.reform.pcs.ccd.view.RentDetailsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
 import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
 import uk.gov.hmcts.reform.pcs.exception.DraftNotFoundException;
@@ -92,6 +93,9 @@ class CitizenStartEventStrategyTest {
     @Mock
     private NoticeOfPossessionView noticeOfPossessionView;
     @Mock
+    private RentDetailsView rentDetailsView;
+
+    @Mock
     private RentArrearsView rentArrearsView;
 
     private CitizenStartEventStrategy underTest;
@@ -109,7 +113,8 @@ class CitizenStartEventStrategyTest {
             defendantOnlyDraftBuilder,
             defendantResponseRepository,
             caseDetailsTabView,
-            new ClaimantProvidedCaseFieldsHydrator(tenancyLicenceView, noticeOfPossessionView, rentArrearsView)
+            new ClaimantProvidedCaseFieldsHydrator(
+            tenancyLicenceView, noticeOfPossessionView, rentDetailsView, rentArrearsView)
         );
 
         lenient().when(caseDetailsTabView.buildCaseDetailsTab(any(PCSCase.class), any(PcsCaseEntity.class), 

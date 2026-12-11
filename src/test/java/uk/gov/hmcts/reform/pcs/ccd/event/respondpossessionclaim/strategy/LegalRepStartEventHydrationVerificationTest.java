@@ -22,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.LegalRepForDefendantAccessValidator;
 import uk.gov.hmcts.reform.pcs.ccd.view.NoticeOfPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.RentArrearsView;
+import uk.gov.hmcts.reform.pcs.ccd.view.RentDetailsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
 import uk.gov.hmcts.reform.pcs.ccd.view.UploadTimestampProvider;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.NoticeDetailsBuilder;
@@ -73,6 +74,7 @@ class LegalRepStartEventHydrationVerificationTest {
             new ClaimantProvidedCaseFieldsHydrator(
                 new TenancyLicenceView(uploadTimestampProvider),
                 new NoticeOfPossessionView(),
+                new RentDetailsView(),
                 new RentArrearsView(uploadTimestampProvider)),
             noticeDetailsBuilder
         );
