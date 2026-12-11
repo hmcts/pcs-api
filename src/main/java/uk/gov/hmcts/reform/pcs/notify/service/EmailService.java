@@ -32,10 +32,9 @@ public class EmailService {
         this.emailPebbleEngine = emailPebbleEngine;
     }
 
-    /***
+    /**
      * Renders an email using Pebble templates in this service and sends
-     * the rendered content to a simple generic template in Gov Notify
-     *
+     * the rendered content to a simple generic template in Gov Notify.
      * @param recipient The email recipient
      * @param pebbleEmailTemplate The Pebble template identifier to use
      * @param templateLanguage The language for the template and subject
