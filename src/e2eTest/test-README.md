@@ -197,6 +197,18 @@ Tests reuse a saved **storage state** so each run does not log in again. Login a
 
 Using the shared storage state would skip login and cookie consent, so the sign-out/re-login and “resume from clean session” paths would never be exercised.
 
+## 7.2 Reports (Allure)
+
+- The `allure-playwright` reporter (`playwright.config.ts`) writes raw results to **`src/e2eTest/allure-results/`**.
+- Each `yarn test:*` script then runs `allure generate`, which builds the HTML report at the repo root in **`e2e-output/`**, and `config/clean-attachments.config.ts`, which strips empty video attachments.
+- On local runs, global setup empties `allure-results/` first (`utils/common/allureResults.utils.ts`), so the report only shows the current run. On CI, Jenkins does this cleanup itself.
+
+Open the report (needs Java, because it runs a local web server):
+
+```bash
+yarn test:openAllureReport
+```
+
 ## 8. Troubleshooting
 
 | Issue                  | Solution                                    |
