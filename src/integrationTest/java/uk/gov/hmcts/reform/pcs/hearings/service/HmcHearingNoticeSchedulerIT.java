@@ -99,27 +99,27 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
         scheduler.schedule(hearing);
 
         ScheduledExecution<HmcHearingNoticeTaskData> task = onlyTask();
-        assertThat(task.getTaskInstance().getId()).isEqualTo("2000000003-v2");
+        assertThat(task.getTaskInstance().getId()).isEqualTo("2000000003-p2");
         assertThat(dataOf(task)).isEqualTo(hearing);
     }
 
     @Test
-    @DisplayName("a hearing version gets one task, however often HMC says it is listed")
+    @DisplayName("a planned hearing version gets one task, however often it is scheduled")
     void sameVersionIsScheduledOnce() {
         scheduler.schedule(hearing("2000000004", 1, "Standard"));
         scheduler.schedule(hearing("2000000004", 1, "Standard"));
 
-        assertThat(tasks()).extracting(task -> task.getTaskInstance().getId()).containsExactly("2000000004-v1");
+        assertThat(tasks()).extracting(task -> task.getTaskInstance().getId()).containsExactly("2000000004-p1");
     }
 
     @Test
-    @DisplayName("a relisted hearing gets a task for its new version")
+    @DisplayName("a relisted hearing gets a task for its new planned version")
     void newVersionIsScheduledAgain() {
         scheduler.schedule(hearing("2000000005", 1, "Standard"));
         scheduler.schedule(hearing("2000000005", 2, "Standard"));
 
         assertThat(tasks()).extracting(task -> task.getTaskInstance().getId())
-            .containsExactlyInAnyOrder("2000000005-v1", "2000000005-v2");
+            .containsExactlyInAnyOrder("2000000005-p1", "2000000005-p2");
     }
 
     @Test
@@ -145,11 +145,13 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
         assertThat(completion).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
     }
 
-    private static HmcHearingNoticeTaskData hearing(String hmcHearingId, int requestVersion, String priority) {
+    private static HmcHearingNoticeTaskData hearing(String hmcHearingId, int plannedHearingVersion,
+                                                    String priority) {
         return HmcHearingNoticeTaskData.builder()
             .caseReference(1234567890123456L)
             .hmcHearingId(hmcHearingId)
-            .requestVersion(requestVersion)
+            .requestVersion(1)
+            .plannedHearingVersion(plannedHearingVersion)
             .hearingStartDateTime(LocalDateTime.of(2027, 1, 11, 10, 0))
             .durationMinutes(60)
             .venueId("231596")

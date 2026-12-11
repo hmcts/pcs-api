@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingPersistenceService;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingService;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -35,8 +36,9 @@ public class HmcHearingRetrievalHandler implements HmcHearingNotificationHandler
 
     /**
      * Gets the hearing from HMC and saves it. The idempotency key comes from the Service Bus message ID, so a
-     * redelivered message has the same key and is not saved twice. Every hearing update is saved, but only a hearing
-     * that HMC has listed and List Assist has fixed has its notice task scheduled.
+     * redelivered message has the same key and is not saved twice. Every hearing update is saved, but a notice task
+     * is scheduled only when HMC has listed the hearing, List Assist has fixed it, and the save added a new planned
+     * hearing version. Scheduling happens after the save has committed, so a save that fails schedules nothing.
      */
     @Override
     public void handle(String messageId, HmcHearingResponse notification) {
@@ -44,7 +46,8 @@ public class HmcHearingRetrievalHandler implements HmcHearingNotificationHandler
                                                                   notification.getHearingID());
         log.info("Retrieved hearing {} for case {} from HMC", notification.getHearingID(),
                  notification.getCaseRef());
-        hmcHearingPersistenceService.save(notification, hearing, idempotencyKey(messageId));
+        Optional<Integer> newPlannedHearingVersion =
+            hmcHearingPersistenceService.save(notification, hearing, idempotencyKey(messageId));
 
         String hmcStatus = hmcStatus(notification);
         String listingStatus = listingStatus(hearing);
@@ -53,9 +56,15 @@ public class HmcHearingRetrievalHandler implements HmcHearingNotificationHandler
                      notification.getHearingID(), notification.getCaseRef(), hmcStatus, listingStatus);
             return;
         }
+        if (newPlannedHearingVersion.isEmpty()) {
+            log.info("No hearing notice for hearing {} on case {}: listing unchanged since the last planned version",
+                     notification.getHearingID(), notification.getCaseRef());
+            return;
+        }
 
         hmcHearingNoticeScheduler.schedule(HmcHearingNoticeTaskData.from(
-            Long.parseLong(notification.getCaseRef()), notification.getHearingID(), hearing));
+            Long.parseLong(notification.getCaseRef()), notification.getHearingID(), newPlannedHearingVersion.get(),
+            hearing));
     }
 
     static UUID idempotencyKey(String messageId) {

@@ -26,6 +26,7 @@ import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingPersistenceService;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingService;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -142,10 +143,11 @@ class HmcHearingRetrievalHandlerTest {
     }
 
     @Test
-    void shouldScheduleNoticeTaskWhenHearingIsListedAndFixed() {
+    void shouldScheduleNoticeTaskWhenHearingIsListedAndFixedAndANewPlannedVersionWasSaved() {
         // given
         HmcHearingResponse notification = notification("LISTED");
         when(hmcHearingService.getHearing(CASE_REF, HEARING_ID)).thenReturn(hearing("FIXED"));
+        when(hmcHearingPersistenceService.save(any(), any(), any())).thenReturn(Optional.of(4));
 
         // when
         handler.handle(MESSAGE_ID, notification);
@@ -156,8 +158,23 @@ class HmcHearingRetrievalHandlerTest {
         assertThat(taskData.getValue().getCaseReference()).isEqualTo(Long.parseLong(CASE_REF));
         assertThat(taskData.getValue().getHmcHearingId()).isEqualTo(HEARING_ID);
         assertThat(taskData.getValue().getRequestVersion()).isEqualTo(3);
+        assertThat(taskData.getValue().getPlannedHearingVersion()).isEqualTo(4);
         assertThat(taskData.getValue().getHearingPriority()).isEqualTo("Urgent");
         assertThat(logMessages()).noneMatch(message -> message.startsWith("No hearing notice"));
+    }
+
+    @Test
+    void shouldNotScheduleNoticeTaskWhenTheSaveAddedNoPlannedVersion() {
+        // given
+        HmcHearingResponse notification = notification("LISTED");
+        when(hmcHearingService.getHearing(CASE_REF, HEARING_ID)).thenReturn(hearing("FIXED"));
+        when(hmcHearingPersistenceService.save(any(), any(), any())).thenReturn(Optional.empty());
+
+        // when
+        handler.handle(MESSAGE_ID, notification);
+
+        // then
+        assertSkippedWith("listing unchanged since the last planned version");
     }
 
     @Test

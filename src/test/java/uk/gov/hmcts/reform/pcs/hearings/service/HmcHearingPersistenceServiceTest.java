@@ -40,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -69,7 +70,8 @@ class HmcHearingPersistenceServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(systemEventExecutor.execute(anyLong(), any(UUID.class), any()))
+        // Lenient: some tests replace it to run the action, or to replay the event.
+        lenient().when(systemEventExecutor.execute(anyLong(), any(UUID.class), any()))
             .thenReturn(new SystemEventExecutionResult(7L, SystemEventExecutionResult.Outcome.EXECUTED));
     }
 
@@ -266,11 +268,62 @@ class HmcHearingPersistenceServiceTest {
     }
 
     @Test
-    void shouldReturnTheEventResultForTheCaseAndKey() {
-        SystemEventExecutionResult result = underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
+    void shouldRunTheEventOnTheCaseWithTheKey() {
+        underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
 
-        assertThat(result.eventId()).isEqualTo(7L);
         verify(systemEventExecutor).execute(eq(CASE_REFERENCE), eq(IDEMPOTENCY_KEY), any());
+    }
+
+    @Test
+    void shouldReturnThePlannedHearingVersionTheSaveAdded() {
+        HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
+            .thenReturn(Optional.of(plannedHearing(existing, 1, "PROV", LocalDateTime.of(2026, 11, 20, 9, 0),
+                                                   "827534")));
+        runTheEventWhenSaved();
+
+        Optional<Integer> newVersion = underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
+
+        assertThat(newVersion).contains(2);
+    }
+
+    @Test
+    void shouldReturnNoVersionWhenTheListingHasNotChanged() {
+        HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID).build();
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
+            .thenReturn(Optional.of(plannedHearing(existing, 3, "FIXED", LocalDateTime.of(2026, 12, 1, 10, 0),
+                                                   "231596")));
+        runTheEventWhenSaved();
+
+        Optional<Integer> newVersion = underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
+
+        assertThat(newVersion).isEmpty();
+    }
+
+    @Test
+    void shouldReturnNoVersionWhenTheHearingIsNotListedYet() {
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(pcsCase));
+        GetHearingResponse notListed = reply();
+        notListed.setHearingResponse(new HearingListingResponse());
+        runTheEventWhenSaved();
+
+        Optional<Integer> newVersion = underTest.save(notification(CASE_REFERENCE), notListed, IDEMPOTENCY_KEY);
+
+        assertThat(newVersion).isEmpty();
+    }
+
+    @Test
+    void shouldReturnNoVersionWhenTheMessageIsARepeat() {
+        // A replayed event does not run the action, so nothing is saved.
+        when(systemEventExecutor.execute(anyLong(), any(UUID.class), any()))
+            .thenReturn(new SystemEventExecutionResult(7L, SystemEventExecutionResult.Outcome.REPLAYED));
+
+        Optional<Integer> newVersion = underTest.save(notification(CASE_REFERENCE), reply(), IDEMPOTENCY_KEY);
+
+        assertThat(newVersion).isEmpty();
+        verify(plannedHearingRepository, never()).save(any());
     }
 
     @Test
@@ -417,6 +470,14 @@ class HmcHearingPersistenceServiceTest {
         assertThatThrownBy(this::runTheEvent)
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("belongs to case " + CASE_REFERENCE);
+    }
+
+    // Has the executor run the action as part of save, as the real one does, so save can report what it added.
+    private void runTheEventWhenSaved() {
+        when(systemEventExecutor.execute(anyLong(), any(UUID.class), any())).thenAnswer(invocation -> {
+            invocation.<SystemEventAction>getArgument(2).execute(null);
+            return new SystemEventExecutionResult(7L, SystemEventExecutionResult.Outcome.EXECUTED);
+        });
     }
 
     private SystemEventResult runTheEvent() {

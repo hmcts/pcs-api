@@ -18,17 +18,20 @@ class HmcHearingNoticeTaskDataTest {
 
     private static final long CASE_REFERENCE = 1234567890123456L;
     private static final String HMC_HEARING_ID = "2000000123";
+    private static final int PLANNED_VERSION = 3;
 
     @Test
     void shouldTakeNotificationDataFromHmcGetHearingReply() {
         GetHearingResponse hearing = hearing(
             day(LocalDateTime.of(2027, 1, 11, 10, 0), LocalDateTime.of(2027, 1, 11, 11, 30), "231596"));
 
-        HmcHearingNoticeTaskData data = HmcHearingNoticeTaskData.from(CASE_REFERENCE, HMC_HEARING_ID, hearing);
+        HmcHearingNoticeTaskData data =
+            HmcHearingNoticeTaskData.from(CASE_REFERENCE, HMC_HEARING_ID, PLANNED_VERSION, hearing);
 
         assertThat(data.getCaseReference()).isEqualTo(CASE_REFERENCE);
         assertThat(data.getHmcHearingId()).isEqualTo(HMC_HEARING_ID);
         assertThat(data.getRequestVersion()).isEqualTo(2);
+        assertThat(data.getPlannedHearingVersion()).isEqualTo(PLANNED_VERSION);
         assertThat(data.getHearingStartDateTime()).isEqualTo(LocalDateTime.of(2027, 1, 11, 10, 0));
         assertThat(data.getDurationMinutes()).isEqualTo(90);
         assertThat(data.getVenueId()).isEqualTo("231596");
@@ -43,7 +46,8 @@ class HmcHearingNoticeTaskDataTest {
             day(LocalDateTime.of(2027, 1, 12, 14, 0), LocalDateTime.of(2027, 1, 12, 16, 0), "999999"),
             day(LocalDateTime.of(2027, 1, 11, 10, 0), LocalDateTime.of(2027, 1, 11, 11, 0), "231596"));
 
-        HmcHearingNoticeTaskData data = HmcHearingNoticeTaskData.from(CASE_REFERENCE, HMC_HEARING_ID, hearing);
+        HmcHearingNoticeTaskData data =
+            HmcHearingNoticeTaskData.from(CASE_REFERENCE, HMC_HEARING_ID, PLANNED_VERSION, hearing);
 
         assertThat(data.getHearingStartDateTime()).isEqualTo(LocalDateTime.of(2027, 1, 11, 10, 0));
         assertThat(data.getDurationMinutes()).isEqualTo(60);
@@ -54,7 +58,8 @@ class HmcHearingNoticeTaskDataTest {
     void shouldLeaveMissingDataNullWhenHmcLeavesItOut() {
         GetHearingResponse hearing = new GetHearingResponse();
 
-        HmcHearingNoticeTaskData data = HmcHearingNoticeTaskData.from(CASE_REFERENCE, HMC_HEARING_ID, hearing);
+        HmcHearingNoticeTaskData data =
+            HmcHearingNoticeTaskData.from(CASE_REFERENCE, HMC_HEARING_ID, PLANNED_VERSION, hearing);
 
         assertThat(data.getCaseReference()).isEqualTo(CASE_REFERENCE);
         assertThat(data.getHmcHearingId()).isEqualTo(HMC_HEARING_ID);
@@ -71,7 +76,8 @@ class HmcHearingNoticeTaskDataTest {
     void shouldLeaveDurationNullWhenHearingDayHasNoEndTime() {
         GetHearingResponse hearing = hearing(day(LocalDateTime.of(2027, 1, 11, 10, 0), null, "231596"));
 
-        HmcHearingNoticeTaskData data = HmcHearingNoticeTaskData.from(CASE_REFERENCE, HMC_HEARING_ID, hearing);
+        HmcHearingNoticeTaskData data =
+            HmcHearingNoticeTaskData.from(CASE_REFERENCE, HMC_HEARING_ID, PLANNED_VERSION, hearing);
 
         assertThat(data.getHearingStartDateTime()).isEqualTo(LocalDateTime.of(2027, 1, 11, 10, 0));
         assertThat(data.getDurationMinutes()).isNull();
@@ -80,8 +86,9 @@ class HmcHearingNoticeTaskDataTest {
     @Test
     void shouldSurviveTheSchedulerJsonRoundTrip() throws Exception {
         ObjectMapper objectMapper = new JacksonConfiguration().getMapper();
-        HmcHearingNoticeTaskData data = HmcHearingNoticeTaskData.from(CASE_REFERENCE, HMC_HEARING_ID, hearing(
-            day(LocalDateTime.of(2027, 1, 11, 10, 0), LocalDateTime.of(2027, 1, 11, 11, 0), "231596")));
+        HmcHearingNoticeTaskData data =
+            HmcHearingNoticeTaskData.from(CASE_REFERENCE, HMC_HEARING_ID, PLANNED_VERSION, hearing(
+                day(LocalDateTime.of(2027, 1, 11, 10, 0), LocalDateTime.of(2027, 1, 11, 11, 0), "231596")));
 
         String json = objectMapper.writeValueAsString(data);
 

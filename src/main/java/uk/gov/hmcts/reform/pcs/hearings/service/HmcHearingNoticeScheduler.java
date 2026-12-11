@@ -42,8 +42,9 @@ public class HmcHearingNoticeScheduler {
     /**
      * Schedules the notice task for a listed hearing: an urgent hearing straight away, a standard one at the next
      * standard send time (UK time), to fit the Xerox print run. A priority that is neither is scheduled straight away,
-     * so the task can find the missing data and retry. There is one task per hearing request version, so a
-     * redelivered HMC message does not schedule a second task, but a relisting does.
+     * so the task can find the missing data and retry. There is one task per planned hearing version, and PCS adds a
+     * version only when the listing changes, so a repeated LISTED message does not schedule a second task, even after
+     * the first has run, but a relisting does.
      */
     public void schedule(HmcHearingNoticeTaskData data) {
         if (!featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)) {
@@ -68,8 +69,8 @@ public class HmcHearingNoticeScheduler {
         );
 
         if (created) {
-            log.info("Created hearing notice task {} for hearing {} version {} on case {} with priority {}, "
-                         + "scheduled for {}", instanceId, data.getHmcHearingId(), data.getRequestVersion(),
+            log.info("Created hearing notice task {} for hearing {} planned version {} on case {} with priority {}, "
+                         + "scheduled for {}", instanceId, data.getHmcHearingId(), data.getPlannedHearingVersion(),
                      data.getCaseReference(), priority, scheduledTo);
         } else {
             log.info("Hearing notice task {} for hearing {} on case {} already exists: not scheduled again",
@@ -78,7 +79,7 @@ public class HmcHearingNoticeScheduler {
     }
 
     static String instanceId(HmcHearingNoticeTaskData data) {
-        return data.getHmcHearingId() + "-v" + data.getRequestVersion();
+        return data.getHmcHearingId() + "-p" + data.getPlannedHearingVersion();
     }
 
     private Instant scheduledTo(String priority) {

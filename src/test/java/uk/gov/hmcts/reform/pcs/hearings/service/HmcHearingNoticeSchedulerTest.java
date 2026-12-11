@@ -164,7 +164,7 @@ class HmcHearingNoticeSchedulerTest {
     }
 
     @Test
-    void shouldScheduleOneTaskPerHearingRequestVersionCarryingTheTaskData() {
+    void shouldScheduleOneTaskPerPlannedHearingVersionCarryingTheTaskData() {
         // given
         Instant now = Instant.parse("2027-01-11T10:00:00Z");
         HmcHearingNoticeTaskData data = taskData("Urgent");
@@ -174,7 +174,7 @@ class HmcHearingNoticeSchedulerTest {
 
         // then
         assertThat(scheduled.getTaskName()).isEqualTo("hmc-hearing-notice-task");
-        assertThat(scheduled.getId()).isEqualTo(HMC_HEARING_ID + "-v2");
+        assertThat(scheduled.getId()).isEqualTo(HMC_HEARING_ID + "-p2");
         assertThat(scheduled.getTaskInstance().getData()).isEqualTo(data);
     }
 
@@ -188,8 +188,8 @@ class HmcHearingNoticeSchedulerTest {
 
         // then
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
-            .startsWith("Created hearing notice task " + HMC_HEARING_ID + "-v2")
-            .contains(HMC_HEARING_ID, "version 2", String.valueOf(CASE_REFERENCE), "Standard",
+            .startsWith("Created hearing notice task " + HMC_HEARING_ID + "-p2")
+            .contains(HMC_HEARING_ID, "planned version 2", String.valueOf(CASE_REFERENCE), "Standard",
                       "2027-01-11T15:00:00Z"));
     }
 
@@ -204,7 +204,7 @@ class HmcHearingNoticeSchedulerTest {
 
         // then
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
-            .contains(HMC_HEARING_ID + "-v2", "already exists"));
+            .contains(HMC_HEARING_ID + "-p2", "already exists"));
         assertThat(logMessages()).noneMatch(message -> message.startsWith("Created hearing notice task"));
     }
 
@@ -251,7 +251,8 @@ class HmcHearingNoticeSchedulerTest {
         return HmcHearingNoticeTaskData.builder()
             .caseReference(CASE_REFERENCE)
             .hmcHearingId(HMC_HEARING_ID)
-            .requestVersion(2)
+            .requestVersion(1)
+            .plannedHearingVersion(2)
             .hearingPriority(priority)
             .hearingChannelKeys(List.of())
             .build();
