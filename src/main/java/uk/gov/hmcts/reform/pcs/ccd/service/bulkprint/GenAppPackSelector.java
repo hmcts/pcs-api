@@ -25,7 +25,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partie
 /**
  * Selects gen-app envelopes per recipient. Issued with-notice defendant self-serve GAs (made through
  * pcs-frontend by the defendant or their legal rep) with a submission PDF go to every claim party whose
- * contact preferences include post (or are unset), except the applicant and any LR-represented defendant,
+ * contact preferences include post (or are unset), except the applicant with a LR and any LR-represented defendant,
  * who are served digitally through their legal rep, and except claimants when the release 1.4 flag is
  * enabled. Without-notice GAs, non-defendant-applicant GAs and caseworker-entered GAs (those with an
  * application received date) produce no candidates.
@@ -77,9 +77,8 @@ public class GenAppPackSelector {
                 continue;
             }
             DocumentEntity document = genApp.getSubmissionDocument();
-            PartyEntity applicant = genApp.getParty();
             for (PartyEntity party : candidateParties) {
-                if (isExcludedRecipient(party, applicant, roleByPartyId)
+                if (isRepresentedDefendant(party, roleByPartyId)
                     || !PostalPreferences.wantsPost(party) || sent.contains(key(party, document))) {
                     continue;
                 }
@@ -120,11 +119,7 @@ public class GenAppPackSelector {
     }
 
     
-    private boolean isExcludedRecipient(PartyEntity party, PartyEntity applicant,
-                                        Map<UUID, PartyRole> roleByPartyId) {
-        if (applicant != null && party.getId().equals(applicant.getId())) {
-            return true;
-        }
+    private boolean isRepresentedDefendant(PartyEntity party, Map<UUID, PartyRole> roleByPartyId) {
         return roleByPartyId.get(party.getId()) == PartyRole.DEFENDANT && PostalPreferences.isRepresented(party);
     }
 
