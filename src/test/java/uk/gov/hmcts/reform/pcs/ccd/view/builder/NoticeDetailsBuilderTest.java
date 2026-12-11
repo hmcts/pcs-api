@@ -20,7 +20,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.view.UploadTimestampProvider;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -41,9 +40,6 @@ class NoticeDetailsBuilderTest {
 
     @Mock
     private PcsCaseEntity pcsCaseEntity;
-
-    @Mock
-    private FeatureToggleService featureToggleService;
 
     @InjectMocks
     private NoticeDetailsBuilder noticeDetailsBuilder;

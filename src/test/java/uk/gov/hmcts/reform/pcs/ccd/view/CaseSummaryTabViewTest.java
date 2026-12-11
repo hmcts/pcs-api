@@ -745,6 +745,20 @@ class CaseSummaryTabViewTest {
     }
 
     @Test
+    void shouldTakeThePrivateLandlordPathFromTheClaimWhenTheCaseDataDoesNotSayPrivateLandlord() {
+        NoticeOfPossessionEntity notice = NoticeOfPossessionEntity.builder()
+            .noticeServed(YesOrNo.YES)
+            .servingMethod(NoticeServiceMethod.EMAIL)
+            .noticeDate(LocalDate.of(2026, 8, 3))
+            .build();
+        PCSCase pcsCase = PCSCase.builder().noticeServedDetails(NoticeServedDetails.builder().build()).build();
+
+        SummaryTab summaryTab = underTest.buildSummaryTab(pcsCase, entityWithNotice(notice));
+
+        assertThat(summaryTab.getNoticeDetails().getNoticeMethod()).isEqualTo(NoticeServiceMethod.EMAIL.getLabel());
+    }
+
+    @Test
     void shouldShowTheStoredPrimaryOfAClaimWithNoMethodRowsOnTheSummary() {
         NoticeOfPossessionEntity notice = NoticeOfPossessionEntity.builder()
             .noticeServed(YesOrNo.YES)

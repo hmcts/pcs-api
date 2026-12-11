@@ -30,8 +30,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
-import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.SUMMARY_DATE_FORMATTER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.formatSummaryDate;
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.isPrivateLandlord;
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
 @AllArgsConstructor
@@ -127,7 +127,7 @@ public class CaseSummaryTabView {
             : getOccupationLicenceAgreementTypeDescription(occupationLicenceDetailsWales);
         String agreementStartDate = tenancyLicenceDetails != null
             && tenancyLicenceDetails.getTenancyLicenceDate() != null
-            ? tenancyLicenceDetails.getTenancyLicenceDate().format(SUMMARY_DATE_FORMATTER)
+            ? formatSummaryDate(tenancyLicenceDetails.getTenancyLicenceDate())
             : getOccupationLicenceStartDate(occupationLicenceDetailsWales);
 
         return TenancyTabDetails.builder()
@@ -160,11 +160,11 @@ public class CaseSummaryTabView {
     }
 
     private String getOccupationLicenceStartDate(OccupationLicenceDetailsWales occupationLicenceDetailsWales) {
-        if (occupationLicenceDetailsWales == null || occupationLicenceDetailsWales.getLicenceStartDate() == null) {
+        if (occupationLicenceDetailsWales == null) {
             return null;
         }
 
-        return occupationLicenceDetailsWales.getLicenceStartDate().format(SUMMARY_DATE_FORMATTER);
+        return formatSummaryDate(occupationLicenceDetailsWales.getLicenceStartDate());
     }
 
     private NoticeTabDetails buildNoticeTabDetails(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
@@ -172,7 +172,7 @@ public class CaseSummaryTabView {
         if (noticeServedDetails == null) {
             return null;
         }
-        if (pcsCase.isPrivateLandlordCase()) {
+        if (isPrivateLandlord(pcsCase, pcsCaseEntity)) {
             return buildPrivateLandlordNoticeTabDetails(noticeServedDetails, pcsCaseEntity);
         }
 

@@ -58,7 +58,17 @@ public final class PrivateLandlordNoticeRecords {
 
     private static Optional<MethodRecord> storedPrimary(NoticeOfPossessionEntity notice) {
         return Optional.ofNullable(notice.getServingMethod())
-            .map(method -> new MethodRecord(method, notice.getNoticeDate(), notice.getNoticeDetails()));
+            .map(method -> new MethodRecord(method, storedDate(notice), notice.getNoticeDetails()));
+    }
+
+    /**
+     * The date the notice was served, from the notice date or, for a notice that stored only a date and time, that.
+     */
+    public static LocalDate storedDate(NoticeOfPossessionEntity notice) {
+        if (notice.getNoticeDate() != null || notice.getNoticeDateTime() == null) {
+            return notice.getNoticeDate();
+        }
+        return notice.getNoticeDateTime().toLocalDate();
     }
 
     private static MethodRecord toRecord(NoticeServedDetails details, NoticeServiceMethod method) {

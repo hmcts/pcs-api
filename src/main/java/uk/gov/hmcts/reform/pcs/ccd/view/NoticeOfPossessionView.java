@@ -121,7 +121,7 @@ public class NoticeOfPossessionView {
     private static void setPrimaryMethodFields(NoticeServedDetails noticeServedDetails,
                                                NoticeOfPossessionEntity noticeOfPossessionEntity,
                                                NoticeServiceMethod servingMethod) {
-        LocalDate date = noticeOfPossessionEntity.getNoticeDate();
+        LocalDate date = PrivateLandlordNoticeRecords.storedDate(noticeOfPossessionEntity);
         String details = noticeOfPossessionEntity.getNoticeDetails();
         PrivateLandlordNoticeMethods.setDetailsFor(noticeServedDetails, servingMethod, details);
         // pcs-frontend's notice date reads PostedDate then DeliveredDate first and does not read the date-only

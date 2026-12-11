@@ -19,10 +19,8 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
-import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import uk.gov.hmcts.reform.pcs.ccd.view.DocumentsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.PrivateLandlordNoticeRecords;
-import uk.gov.hmcts.reform.pcs.ccd.view.PrivateLandlordNoticeRecords.MethodRecord;
 import uk.gov.hmcts.reform.pcs.ccd.view.PrivateLandlordNoticeRecords.Methods;
 import uk.gov.hmcts.reform.pcs.ccd.view.UploadTimestampProvider;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
@@ -34,6 +32,7 @@ import java.util.List;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.NO_ANSWER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.formatDateTime;
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.isPrivateLandlord;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 
 @Component
@@ -44,7 +43,7 @@ public class NoticeDetailsBuilder {
 
     public NoticeTabDetails buildNoticeTabDetails(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         NoticeTabDetails noticeTabDetails;
-        if (pcsCase.isPrivateLandlordCase()) {
+        if (isPrivateLandlord(pcsCase, pcsCaseEntity)) {
             noticeTabDetails = buildPrivateLandlordNoticeTabDetails(pcsCase, pcsCaseEntity);
         } else if (pcsCase.getLegislativeCountry() == LegislativeCountry.WALES) {
             noticeTabDetails = buildNoticeTabDetailsWales(pcsCase, pcsCaseEntity);
@@ -156,7 +155,6 @@ public class NoticeDetailsBuilder {
             if (primary.date() != null) {
                 noticeTabDetails.setNoticeDate(primary.date().format(DATE_FORMATTER));
             }
-            setPrimaryMethod(noticeTabDetails, primary);
         });
 
         List<ListValue<NoticeServiceMethodTabDetails>> methods = recorded.all().stream()
@@ -178,16 +176,6 @@ public class NoticeDetailsBuilder {
             ableToUpload == VerticalYesNo.NO ? noticeServedDetails.getUnableToUploadReason() : null);
 
         return noticeTabDetails;
-    }
-
-    private static void setPrimaryMethod(NoticeTabDetails noticeTabDetails, MethodRecord primary) {
-        noticeTabDetails.setNoticeMethod(primary.method().getLabel());
-        NoticeServedDetails primaryDetails = new NoticeServedDetails();
-        PrivateLandlordNoticeMethods.setDetailsFor(primaryDetails, primary.method(), primary.details());
-        noticeTabDetails.setNoticePersonName(primaryDetails.getPersonName());
-        noticeTabDetails.setNoticeEmailAddress(primaryDetails.getEmailAddress());
-        noticeTabDetails.setNoticeOtherElectronicDetails(primaryDetails.getOtherElectronicExplanation());
-        noticeTabDetails.setNoticeOtherExplanation(primaryDetails.getOtherExplanation());
     }
 
     private static String formatDate(LocalDate date) {

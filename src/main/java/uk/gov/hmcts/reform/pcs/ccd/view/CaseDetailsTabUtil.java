@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.view;
 
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 
@@ -29,6 +30,15 @@ public class CaseDetailsTabUtil {
             return Optional.empty();
         }
         return pcsCaseEntity.getClaims().stream().findFirst();
+    }
+
+    /**
+     * Whether this is a private landlord claim: the main claim when there is one, else the case data of a draft.
+     */
+    public static boolean isPrivateLandlord(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
+        return mainClaim(pcsCaseEntity)
+            .map(ClaimEntity::isPrivateLandlordClaim)
+            .orElseGet(pcsCase::isPrivateLandlordCase);
     }
 
     public static String formatSummaryDate(LocalDate date) {

@@ -10,6 +10,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -24,10 +25,12 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 
@@ -115,11 +118,11 @@ class TenancyLicenceViewTest {
     @Test
     void shouldShowACitizenPrivateLandlordClaimsAssuredTenancyAsThePrivateLandlordType() {
         PcsCaseEntity entity = new PcsCaseEntity();
-        entity.setParties(new java.util.HashSet<>());
-        entity.addParty(uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity.builder()
+        entity.setParties(new HashSet<>());
+        entity.addParty(PartyEntity.builder()
                             .idamId("citizen-idam-id").claimCreator(true).build());
         entity.setClaims(List.of(ClaimEntity.builder()
-            .claimantType(uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PRIVATE_LANDLORD).pcsCase(entity).build()));
+            .claimantType(ClaimantType.PRIVATE_LANDLORD).pcsCase(entity).build()));
         entity.setTenancyLicence(TenancyLicenceEntity.builder().type(CombinedLicenceType.ASSURED_TENANCY).build());
 
         underTest.setCaseFields(pcsCase, entity);

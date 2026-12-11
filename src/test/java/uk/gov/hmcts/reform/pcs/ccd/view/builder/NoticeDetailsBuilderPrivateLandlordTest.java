@@ -48,7 +48,7 @@ class NoticeDetailsBuilderPrivateLandlordTest {
 
         assertThat(tab.getNoticeServed()).isEqualTo("Yes");
         assertThat(tab.getNoticeDate()).isEqualTo("1 March 2026");
-        assertThat(tab.getNoticeMethod()).isEqualTo(NoticeServiceMethod.FIRST_CLASS_POST.getLabel());
+        assertThat(tab.getNoticeMethod()).isNull();
         assertThat(tab.getNoticeServiceMethods())
             .extracting(ListValue::getValue)
             .extracting(NoticeServiceMethodTabDetails::getMethod, NoticeServiceMethodTabDetails::getDateServed,

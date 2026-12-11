@@ -24,13 +24,13 @@ import java.util.List;
 import java.util.Optional;
 
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER;
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.NO_ANSWER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.SUMMARY_DATE_FORMATTER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 
 @Component
 public class RentArrearsTabDetailsBuilder {
 
-    private static final String NO_ANSWER = " ";
 
     public RentArrearsTabDetails buildRentArrearsTabDetails(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         if (hasCurrentGroundSummariesWithoutRentArrears(pcsCase)) {

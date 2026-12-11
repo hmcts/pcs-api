@@ -144,16 +144,16 @@ class NoticeDetailsBuilderCitizenClaimTest {
 
         NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
 
-        assertThat(tab.getNoticeMethod()).isEqualTo(primary.getLabel());
+        assertThat(tab.getNoticeMethod()).isNull();
         assertThat(tab.getNoticeDate()).isEqualTo("1 August 2026");
         assertThat(tab.getNoticeServiceMethods()).hasSize(2)
             .extracting(ListValue::getValue)
             .extracting(NoticeServiceMethodTabDetails::getMethod)
             .containsExactlyInAnyOrder(primary.getLabel(), other.getLabel());
-        assertThat(tab.getNoticePersonName())
-            .isEqualTo(primary == NoticeServiceMethod.PERSONALLY_HANDED ? detailsOf(primary) : null);
-        assertThat(tab.getNoticeEmailAddress())
-            .isEqualTo(primary == NoticeServiceMethod.EMAIL ? detailsOf(primary) : null);
+        assertThat(tab.getNoticePersonName()).isNull();
+        assertThat(tab.getNoticeEmailAddress()).isNull();
+        assertThat(tab.getNoticeOtherElectronicDetails()).isNull();
+        assertThat(tab.getNoticeOtherExplanation()).isNull();
     }
 
     @ParameterizedTest
@@ -170,7 +170,7 @@ class NoticeDetailsBuilderCitizenClaimTest {
 
         assertThat(pcsCase.getNoticeServedDetails().getServiceMethod()).isEqualTo(method);
         assertThat(frontendDate(pcsCase.getNoticeServedDetails())).isEqualTo(THIRD_AUGUST);
-        assertThat(tab.getNoticeMethod()).isEqualTo(method.getLabel());
+        assertThat(tab.getNoticeMethod()).isNull();
         assertThat(tab.getNoticeDate()).isEqualTo("3 August 2026");
         assertThat(tab.getNoticeServiceMethods()).singleElement()
             .extracting(ListValue::getValue)
@@ -217,9 +217,9 @@ class NoticeDetailsBuilderCitizenClaimTest {
         assertThat(pcsCase.getNoticeServedDetails().getServiceMethod()).isEqualTo(NoticeServiceMethod.EMAIL);
         assertThat(pcsCase.getNoticeServedDetails().getPostedDate()).isEqualTo(THIRD_AUGUST);
         assertThat(pcsCase.getNoticeServedDetails().getEmailAddress()).isEqualTo("tom@example.com");
-        assertThat(tab.getNoticeMethod()).isEqualTo(NoticeServiceMethod.EMAIL.getLabel());
+        assertThat(tab.getNoticeMethod()).isNull();
         assertThat(tab.getNoticeDate()).isEqualTo("3 August 2026");
-        assertThat(tab.getNoticeEmailAddress()).isEqualTo("tom@example.com");
+        assertThat(tab.getNoticeEmailAddress()).isNull();
         assertThat(tab.getNoticeServiceMethods()).singleElement()
             .extracting(ListValue::getValue)
             .extracting(NoticeServiceMethodTabDetails::getMethod, NoticeServiceMethodTabDetails::getDateServed,
@@ -236,10 +236,78 @@ class NoticeDetailsBuilderCitizenClaimTest {
 
         NoticeTabDetails tab = underTest.buildNoticeTabDetails(loaded(LegislativeCountry.ENGLAND), pcsCaseEntity);
 
-        assertThat(tab.getNoticeMethod()).isEqualTo(NoticeServiceMethod.EMAIL.getLabel());
+        assertThat(tab.getNoticeMethod()).isNull();
         assertThat(tab.getNoticeDate()).isEqualTo("3 August 2026");
-        assertThat(tab.getNoticeEmailAddress()).isEqualTo("tom@example.com");
+        assertThat(tab.getNoticeEmailAddress()).isNull();
         assertThat(tab.getNoticeServiceMethods()).hasSize(2);
+    }
+
+    @Test
+    void shouldTakeThePrivateLandlordPathFromTheClaimWhenTheCaseDataDoesNotSayPrivateLandlord() {
+        NoticeOfPossessionEntity notice = served(NoticeServiceMethod.FIRST_CLASS_POST, FIRST_AUGUST, null);
+        addRow(notice, NoticeServiceMethod.FIRST_CLASS_POST, FIRST_AUGUST, null, 1);
+        addRow(notice, NoticeServiceMethod.EMAIL, THIRD_AUGUST, "tom@example.com", 2);
+        claim.setNoticeOfPossession(notice);
+        PCSCase pcsCase = loaded(LegislativeCountry.ENGLAND);
+        pcsCase.setClaimantTypePrivateLandlord(null);
+
+        NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
+
+        assertThat(tab.getNoticeServiceMethods()).hasSize(2);
+        assertThat(tab.getNoticeMethod()).isNull();
+    }
+
+    @Test
+    void shouldTakeTheSocialLandlordPathForASocialClaimWhateverTheCaseDataSays() {
+        creator(false);
+        claim.setClaimantType(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING);
+        claim.setNoticeOfPossession(served(NoticeServiceMethod.FIRST_CLASS_POST, FIRST_AUGUST, null));
+        PCSCase pcsCase = loaded(LegislativeCountry.ENGLAND);
+        pcsCase.setClaimantTypePrivateLandlord(YesOrNo.YES);
+
+        NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
+
+        assertThat(tab.getNoticeMethod()).isEqualTo(NoticeServiceMethod.FIRST_CLASS_POST.getLabel());
+        assertThat(tab.getNoticeServiceMethods()).isNull();
+    }
+
+    @Test
+    void shouldFollowTheCaseDataForADraftWithNoClaim() {
+        pcsCaseEntity.setClaims(new ArrayList<>());
+        PCSCase draft = PCSCase.builder()
+            .legislativeCountry(LegislativeCountry.ENGLAND)
+            .claimantTypePrivateLandlord(YesOrNo.YES)
+            .noticeServed(YesOrNo.YES)
+            .noticeServedDetails(NoticeServedDetails.builder()
+                .serviceMethods(EnumSet.of(NoticeServiceMethod.EMAIL, NoticeServiceMethod.FIRST_CLASS_POST))
+                .postedDate(FIRST_AUGUST).emailSentDate(THIRD_AUGUST).emailAddress("tom@example.com").build())
+            .build();
+
+        NoticeTabDetails tab = underTest.buildNoticeTabDetails(draft, pcsCaseEntity);
+
+        assertThat(tab.getNoticeServiceMethods()).hasSize(2);
+        assertThat(tab.getNoticeDate()).isEqualTo("1 August 2026");
+    }
+
+    @Test
+    void shouldUseTheDateOfANoticeThatStoredOnlyADateAndTime() {
+        NoticeOfPossessionEntity notice = NoticeOfPossessionEntity.builder()
+            .noticeServed(YesOrNo.YES)
+            .servingMethod(NoticeServiceMethod.EMAIL)
+            .noticeDateTime(THIRD_AUGUST.atTime(10, 30))
+            .noticeDetails("tom@example.com")
+            .build();
+        claim.setNoticeOfPossession(notice);
+
+        PCSCase pcsCase = loaded(LegislativeCountry.ENGLAND);
+        NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
+
+        assertThat(frontendDate(pcsCase.getNoticeServedDetails())).isEqualTo(THIRD_AUGUST);
+        assertThat(tab.getNoticeDate()).isEqualTo("3 August 2026");
+        assertThat(tab.getNoticeServiceMethods()).singleElement()
+            .extracting(ListValue::getValue)
+            .extracting(NoticeServiceMethodTabDetails::getDateServed)
+            .isEqualTo("3 August 2026");
     }
 
     @Test
@@ -276,7 +344,7 @@ class NoticeDetailsBuilderCitizenClaimTest {
         NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
 
         assertThat(frontendDate(pcsCase.getNoticeServedDetails())).isNull();
-        assertThat(tab.getNoticeMethod()).isEqualTo(NoticeServiceMethod.OTHER.getLabel());
+        assertThat(tab.getNoticeMethod()).isNull();
         assertThat(tab.getNoticeDate()).isEqualTo(NO_ANSWER);
     }
 
