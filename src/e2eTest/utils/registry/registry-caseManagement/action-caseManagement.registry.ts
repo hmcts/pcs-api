@@ -125,7 +125,7 @@ export class ActionCMRegistry {
     ['cancelCheckYourAnswersAndValidate', new CaseManagementAction()],
     ['recordWarrantReturn', new CaseManagementAction()],
     ['validateEvictionDetails', new CaseManagementAction()],
-    ['errorValidationRecordWarrantReturn', new ErrorValidationAction()]
+    ['errorValidationRecordWarrantReturn', new ErrorValidationAction()],
     ['decideEnforcementDecision', new CaseManagementAction()],
     ['confirmEnforcementDecision', new CaseManagementAction()],
     ['errorValidationDecideEnforcementPage', new ErrorValidationAction()],
