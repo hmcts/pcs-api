@@ -134,6 +134,8 @@ azure:
 
 hmc:
   deployment-id: ${HMC_DEPLOYMENT_ID:}
+  # Preview only: points AAT HMC at the PR's own CCD data store. Unset everywhere else.
+  data-store-url: ${HMC_DATA_STORE_URL:}
   api-url: ${HMC_API_URL:http://localhost:8084}
   service-bus:
     connection-string: ${HEARINGS_SERVICEBUS_CONNECTION_STRING:}
