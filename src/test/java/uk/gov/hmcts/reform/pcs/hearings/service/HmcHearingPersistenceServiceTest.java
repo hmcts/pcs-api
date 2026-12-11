@@ -40,6 +40,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -69,7 +70,7 @@ class HmcHearingPersistenceServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(systemEventExecutor.execute(anyLong(), any(UUID.class), any()))
+        lenient().when(systemEventExecutor.execute(anyLong(), any(UUID.class), any()))
             .thenReturn(new SystemEventExecutionResult(7L, SystemEventExecutionResult.Outcome.EXECUTED));
     }
 
@@ -418,6 +419,28 @@ class HmcHearingPersistenceServiceTest {
         assertThatThrownBy(this::runTheEvent)
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("belongs to case " + CASE_REFERENCE);
+    }
+
+    @Test
+    void shouldRejectAReplyWithNoRequestDetails() {
+        GetHearingResponse reply = reply();
+        reply.setRequestDetails(null);
+
+        assertThatThrownBy(() -> underTest.save(notification(CASE_REFERENCE), reply, IDEMPOTENCY_KEY))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("no request or hearing details");
+        verify(systemEventExecutor, never()).execute(anyLong(), any(UUID.class), any());
+    }
+
+    @Test
+    void shouldRejectAReplyWithNoHearingDetails() {
+        GetHearingResponse reply = reply();
+        reply.setHearingDetails(null);
+
+        assertThatThrownBy(() -> underTest.save(notification(CASE_REFERENCE), reply, IDEMPOTENCY_KEY))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("no request or hearing details");
+        verify(systemEventExecutor, never()).execute(anyLong(), any(UUID.class), any());
     }
 
     private SystemEventResult runTheEvent() {
