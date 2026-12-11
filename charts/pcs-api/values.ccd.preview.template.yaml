@@ -25,6 +25,7 @@ java:
     PCS_DB_USER_NAME: "{{ .Values.global.postgresUsername}}"
     ELASTIC_SEARCH_HOSTS: "http://{{ .Release.Name }}-es-master:9200"
     CCD_DATA_STORE_URL: http://${SERVICE_NAME}-ccd-data-store-api
+    HMC_DATA_STORE_URL: https://ccd-data-store-api-${SERVICE_FQDN}
     CASE_DOCUMENT_AM_URL: http://${SERVICE_NAME}-cdam
     ROLE_ASSIGNMENT_URL: http://am-role-assignment-service-aat.service.core-compute-aat.internal
   secrets:
@@ -257,7 +258,7 @@ xui-webapp:
       SERVICES_HEARINGS_CASETYPES_PCS: PCS
       SERVICES_HEARINGS_COMPONENT_API_PCS: https://${SERVICE_NAME}.preview.platform.hmcts.net
       ENABLE_HEARING_DATA_SOURCE_HEADERS: true
-      PREVIEW_DEPLOYMENT_ID: "deployment-${SERVICE_NAME}"
+      PREVIEW_DEPLOYMENT_ID: "pcs-${CHANGE_ID}"
       JURISDICTIONS: PCS
       WA_SUPPORTED_JURISDICTIONS: PCS
       GLOBAL_SEARCH_SERVICES: PCS,CIVIL,SSCS
@@ -272,7 +273,6 @@ xui-webapp:
       FEATURE_OIDC_ENABLED: false
       FEATURE_ACCESS_MANAGEMENT_ENABLED: true
       PROTOCOL: http
-      PREVIEW_DEPLOYMENT_ID: "pcs-${CHANGE_ID}"
       LAUNCH_DARKLY_CLIENT_ID: 645baeea2787d812993d9d70
       SERVICE_REF_DATA_MAPPING: >-
         [{"service":"IA","serviceCodes":["BFA1"]},

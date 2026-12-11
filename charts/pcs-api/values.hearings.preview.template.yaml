@@ -1,6 +1,6 @@
 java:
   environment:
-    HEARINGS_SERVICEBUS_ENABLED: true
+    HMC_DEPLOYMENT_ID: pcs-${CHANGE_ID}
     HEARINGS_SERVICEBUS_SUBSCRIPTION: pcs-api-pr-${CHANGE_ID}-servicebus-pcs
 servicebus:
   enabled: true
@@ -21,4 +21,4 @@ servicebus:
               - name: "hmctsServiceId"
                 value: "AAA3"
               - name: "hmctsDeploymentId"
-                value: "deployment-${SERVICE_NAME}"
+                value: "pcs-${CHANGE_ID}"
