@@ -154,7 +154,7 @@ class HmcHearingNoticePersistenceServiceTest {
             .hearingTypeKey(HEARING_TYPE_KEY).hearingPriorityKey("Standard")
             .hearingChannelKeys(List.of("INTER")).build();
         plannedHearing = PlannedHearingEntity.builder().hearing(hearing).listingStatusKey("FIXED").build();
-        plannedHearing.replaceSchedule(List.of(
+        plannedHearing.addDays(List.of(
             // 1 July 2026, 9am-10:15am UTC: 10am-11:15am BST
             day(LocalDateTime.of(2026, 7, 1, 9, 0), 75, CARDIFF_EPIMS),
             day(LocalDateTime.of(2026, 7, 2, 13, 30), 120, NEWPORT_EPIMS)));
@@ -235,7 +235,8 @@ class HmcHearingNoticePersistenceServiceTest {
 
     @Test
     void shouldTakeTheShortCourtNameFromTheEarliestDay() {
-        plannedHearing.replaceSchedule(List.of(
+        plannedHearing.getSchedule().clear();
+        plannedHearing.addDays(List.of(
             day(LocalDateTime.of(2026, 7, 2, 9, 0), 60, NEWPORT_EPIMS),
             day(LocalDateTime.of(2026, 7, 3, 9, 0), 60, CARDIFF_EPIMS)));
 
@@ -489,7 +490,7 @@ class HmcHearingNoticePersistenceServiceTest {
 
     @Test
     void shouldThrowWhenTheHearingHasNoDays() {
-        plannedHearing.replaceSchedule(List.of());
+        plannedHearing.getSchedule().clear();
 
         assertThatThrownBy(() -> underTest.buildNoticeContexts(TASK))
             .isInstanceOf(MissingHearingDataException.class)
@@ -639,7 +640,7 @@ class HmcHearingNoticePersistenceServiceTest {
 
     @Test
     void shouldReportTheVenueAsMissingWhenADayHasNoVenue() {
-        plannedHearing.replaceSchedule(List.of(
+        plannedHearing.addDays(List.of(
             day(LocalDateTime.of(2026, 7, 1, 9, 0), 75, CARDIFF_EPIMS),
             day(LocalDateTime.of(2026, 7, 2, 13, 30), 120, null)));
 
@@ -652,7 +653,7 @@ class HmcHearingNoticePersistenceServiceTest {
 
     @Test
     void shouldReportTheDurationAsMissingWhenADayHasNoEndTime() {
-        plannedHearing.replaceSchedule(List.of(PlannedHearingScheduleEntity.builder()
+        plannedHearing.addDays(List.of(PlannedHearingScheduleEntity.builder()
             .plannedStartDatetime(LocalDateTime.of(2026, 7, 1, 9, 0)).plannedHearingVenueKey(CARDIFF_EPIMS).build()));
 
         assertThatThrownBy(() -> underTest.buildNoticeContexts(TASK))
@@ -663,7 +664,7 @@ class HmcHearingNoticePersistenceServiceTest {
 
     @Test
     void shouldReportTheDateTimeAndDurationAsMissingWhenADayHasNoStartTime() {
-        plannedHearing.replaceSchedule(List.of(PlannedHearingScheduleEntity.builder()
+        plannedHearing.addDays(List.of(PlannedHearingScheduleEntity.builder()
             .plannedEndDatetime(LocalDateTime.of(2026, 7, 1, 10, 15)).plannedHearingVenueKey(CARDIFF_EPIMS).build()));
 
         assertThatThrownBy(() -> underTest.buildNoticeContexts(TASK))
