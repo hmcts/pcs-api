@@ -11,6 +11,9 @@ cftlib:
   # The pcs vault holds copies of aat-env and the wa and hmc secrets, as hmcts/chart-cftlib's README lists.
   vault: pcs
   features: [${CFTLIB_FEATURES}]
+  resources:
+    requests:
+      memory: 10Gi
   keyVaults:
     pcs:
       secrets:
