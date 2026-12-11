@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.event.genapp;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.kagkarlsson.scheduler.SchedulerClient;
+import org.apache.commons.lang3.StringUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
@@ -29,7 +30,6 @@ import uk.gov.hmcts.reform.pcs.exception.PartyNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeesAndPayTaskData;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
-import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
@@ -170,16 +170,26 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
                                                         long caseReference,
                                                         FeeDetails feeDetails) {
 
-        UserInfo currentUserDetails = securityContextService.getCurrentUserDetails();
+        String responsiblePartyName = getResponsiblePartyName(genAppEntity);
 
         return FeesAndPayTaskData.builder()
             .feeDetails(feeDetails)
             .ccdCaseNumber(String.valueOf(caseReference))
             .caseReference(caseReference)
-            .responsiblePartyName(currentUserDetails.getName())
+            .responsiblePartyName(responsiblePartyName)
             .paymentCallbackHandlerType(GEN_APP_ISSUE)
             .relatedEntityId(genAppEntity.getId())
             .build();
+    }
+
+    private String getResponsiblePartyName(GenAppEntity genAppEntity) {
+
+        String organisationName = organisationService.getOrganisationNameForCurrentUser();
+        if (StringUtils.isNotBlank(organisationName)) {
+            return organisationName;
+        }
+
+        return partyService.getPartyName(genAppEntity.getParty());
     }
 
     private PartyEntity getApplicantParty(long caseReference, PCSCase caseData, GenAppRequest genAppRequest) {

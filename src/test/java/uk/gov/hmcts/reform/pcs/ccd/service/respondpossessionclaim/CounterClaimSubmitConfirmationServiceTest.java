@@ -24,6 +24,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeesAndPayTaskData;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
+import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -52,6 +53,8 @@ class CounterClaimSubmitConfirmationServiceTest {
     private PartyService partyService;
     @Mock
     private PaymentService paymentService;
+    @Mock
+    private OrganisationService organisationService;
 
     @Captor
     private ArgumentCaptor<FeesAndPayTaskData> taskDataCaptor;
@@ -64,6 +67,7 @@ class CounterClaimSubmitConfirmationServiceTest {
         underTest = new CounterClaimSubmitConfirmationService(
             partyService,
             paymentService,
+            organisationService,
             objectMapper
         );
     }
@@ -173,6 +177,54 @@ class CounterClaimSubmitConfirmationServiceTest {
     }
 
     @Test
+    void shouldUseLegalRepOrganisationNameAsResponsiblePartyNameWhenSubmittedByLegalRep() {
+        CounterClaim counterClaim = CounterClaim.builder()
+            .claimType(CounterClaimType.PAYMENT_OR_COMPENSATION)
+            .build();
+        DefendantResponses defendantResponses = DefendantResponses.builder()
+            .counterClaim(counterClaim)
+            .build();
+        PossessionClaimResponse possessionClaimResponse = PossessionClaimResponse.builder()
+            .defendantResponses(defendantResponses)
+            .build();
+        CounterClaimEntity counterClaimEntity = CounterClaimEntity.builder()
+            .id(COUNTER_CLAIM_ID)
+            .status(CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED)
+            .build();
+
+        FeeDetails feeDetails = FeeDetails.builder()
+            .code("FEE_CODE")
+            .description("Counterclaim fee")
+            .feeAmount(FEE_AMOUNT)
+            .version(1)
+            .build();
+
+        RespondPossessionClaimSubmitPersistenceResult persistenceResult =
+            new RespondPossessionClaimSubmitPersistenceResult(
+                possessionClaimResponse,
+                counterClaimEntity,
+                feeDetails,
+                true
+            );
+        PartyEntity defendantParty = PartyEntity.builder().id(PARTY_ID).build();
+        String organisationName = "hmcts";
+
+        when(organisationService.getOrganisationNameForCurrentUser()).thenReturn(organisationName);
+        when(paymentService.createServiceRequest(any(FeesAndPayTaskData.class)))
+            .thenReturn(PaymentServiceResponse.builder()
+                .serviceRequestReference(SERVICE_REQUEST_REFERENCE)
+                .build());
+
+        underTest.buildSubmitResponse(CASE_REFERENCE, persistenceResult, defendantParty);
+
+        verify(paymentService).createServiceRequest(taskDataCaptor.capture());
+        FeesAndPayTaskData taskData = taskDataCaptor.getValue();
+        assertThat(taskData.getResponsiblePartyName()).isEqualTo(organisationName);
+        assertThat(taskData.getResponsiblePartyId()).isEqualTo(PARTY_ID);
+        verify(partyService, never()).getPartyName(any());
+    }
+
+    @Test
     void shouldThrowWhenSuppliedPartyIsNullDuringPaymentCreation() {
         CounterClaim counterClaim = CounterClaim.builder()
             .claimType(CounterClaimType.PAYMENT_OR_COMPENSATION)
@@ -207,6 +259,7 @@ class CounterClaimSubmitConfirmationServiceTest {
         CounterClaimSubmitConfirmationService serviceUnderTest = new CounterClaimSubmitConfirmationService(
             partyService,
             paymentService,
+            organisationService,
             failingObjectMapper
         );
         CounterClaimEntity counterClaimEntity = CounterClaimEntity.builder()
