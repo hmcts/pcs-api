@@ -78,6 +78,7 @@ public class ShowConditions {
             case HEARING_AND_NOTIFICATION_TABS -> "hearingAndNotificationTabsEnabled";
             case RECORD_WARRANT_RETURN -> "recordWarrantReturnEnabled";
             case MANAGE_HEARING_R2 -> "manageHearingR2Enabled";
+            case EVICTION_SCHEDULING -> "evictionSchedulingEnabled";
             default -> throw new IllegalArgumentException("Flag %s does not have a CCD field yet"
                                                               .formatted(featureFlag.name()));
         };

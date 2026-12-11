@@ -22,5 +22,6 @@ public class FeatureFlags {
     private VerticalYesNo hearingAndNotificationTabsEnabled;
     private VerticalYesNo recordWarrantReturnEnabled;
     private VerticalYesNo manageHearingR2Enabled;
+    private VerticalYesNo evictionSchedulingEnabled;
 
 }

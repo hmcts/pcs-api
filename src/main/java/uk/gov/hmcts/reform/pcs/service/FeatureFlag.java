@@ -30,6 +30,7 @@ public enum FeatureFlag {
     CASE_MANAGEMENT_R2("case-management-r-2-enabled", false),
     BAILIFF_MANAGEMENT("bailiff-management-enabled", false),
     RECORD_WARRANT_RETURN("record-warrant-return-enabled", false),
+    EVICTION_SCHEDULING("eviction-scheduling-enabled", false),
     // Shows chosen users the Case hearings and Notifications tabs before case management release 2, which shows them
     // to all court staff.
     HEARING_AND_NOTIFICATION_TABS("hearing-and-notification-tabs-enabled", false, true),

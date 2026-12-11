@@ -32,6 +32,7 @@ public class FeatureFlagView {
                                         chosenUsersOrRelease2(FeatureFlag.HEARING_AND_NOTIFICATION_TABS))
                                     .recordWarrantReturnEnabled(getFlag(FeatureFlag.RECORD_WARRANT_RETURN))
                                     .manageHearingR2Enabled(chosenUsersOrRelease2(FeatureFlag.MANAGE_HEARING_R2))
+                                    .evictionSchedulingEnabled(getFlag(FeatureFlag.EVICTION_SCHEDULING))
                                     .build());
     }
 
