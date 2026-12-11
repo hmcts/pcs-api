@@ -140,8 +140,9 @@ class GeneratedDefinitionTest {
      */
     @Test
     void onlyKnownFieldsOnRoleLessTabsAreReadableByEveryProfile() {
-        // featureFlags declares no access, so its readers are exactly the profiles the SDK grants to undeclared fields.
-        Set<String> everyProfile = readers.get("featureFlags");
+        // formattedDefendantNames declares no access, so its readers are exactly the
+        // profiles the SDK grants to undeclared fields.
+        Set<String> everyProfile = readers.get("formattedDefendantNames");
         assertThat(everyProfile).hasSizeGreaterThan(PARTY_VISIBLE_PROFILES.size());
         List<String> everyoneReadable = new ArrayList<>();
         tabs.forEach((tabId, tabRows) -> {
