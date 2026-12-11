@@ -9,6 +9,8 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -23,6 +25,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.config.NotificationTemplateConfiguration;
 import uk.gov.hmcts.reform.pcs.exception.PartyNotFoundException;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.notify.entities.CaseNotification;
 import uk.gov.hmcts.reform.pcs.notify.exception.NotificationException;
 import uk.gov.hmcts.reform.pcs.notify.model.EmailNotificationRequest;
@@ -43,6 +46,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.Map;
@@ -206,6 +210,52 @@ public class NotificationService {
         }
     }
 
+    /**
+     * Tells a citizen claimant their draft claim is saved, at the email address they chose for updates or, until they
+     * have chosen, their account's. Nothing is sent while the template has no id for the current release, and a
+     * failure is logged rather than thrown, so the save it follows stands.
+     *
+     * @param user the signed-in citizen
+     */
+    public EmailNotificationResponse sendCitizenClaimSavedForLaterEmailNotification(
+        PcsCaseEntity pcsCase,
+        CitizenPossessionClaim claim,
+        UserInfo user
+    ) {
+        long caseReference = pcsCase.getCaseReference();
+        try {
+            if (!templateConfiguration.isConfigured(EmailTemplate.CITIZEN_CLAIM_SAVED_FOR_LATER)) {
+                log.warn("Skipping citizen claim saved for later email on case {}: no template is configured",
+                    caseReference);
+                return null;
+            }
+
+            String email = citizenClaimantEmail(claim.getClaimant(), user);
+            if (isBlank(email)) {
+                log.info("Skipping citizen claim saved for later email on case {}: no email address", caseReference);
+                return null;
+            }
+
+            return sendEmail(
+                new NotificationRecipient(email, null, pcsCase, null, PartyRole.CLAIMANT),
+                EmailTemplate.CITIZEN_CLAIM_SAVED_FOR_LATER,
+                NotificationClaimType.POSSESSION_CLAIM,
+                notificationPersonalisationFactory.forCitizenClaimSavedForLater(caseReference, claim, user)
+            );
+        } catch (Exception e) {
+            log.error("Failed to send citizen claim saved for later email for case reference: {}", caseReference, e);
+            return null;
+        }
+    }
+
+    private static String citizenClaimantEmail(CitizenClaimClaimant claimant, UserInfo user) {
+        if (claimant != null && claimant.getContactByEmail() == VerticalYesNo.NO
+            && !isBlank(claimant.getEmailAddress())) {
+            return claimant.getEmailAddress();
+        }
+        return user != null ? user.getSub() : null;
+    }
+
     public EmailNotificationResponse sendClaimantDefendantHasMadeCounterclaimEmailNotification(ClaimEntity claim) {
         return sendEmail(
             claimantRecipient(claim),
@@ -242,6 +292,14 @@ public class NotificationService {
                 NotificationClaimType.GENERAL_APPLICATION,
                 notificationPersonalisationFactory.forParty(applicantPartyEntity, genAppEntity.getPcsCase())
         );
+    }
+
+    public void sendWritOfPossessionEmail(PartyEntity claimant) {
+        sendEmail(partyRecipient(claimant), EmailTemplate.WRIT_OF_POSSESSION, NotificationClaimType.ENFORCEMENT);
+    }
+
+    public void sendWarrantOfPossessionEmail(PartyEntity claimant) {
+        sendEmail(partyRecipient(claimant), EmailTemplate.WARRANT_OF_POSSESSION, NotificationClaimType.ENFORCEMENT);
     }
 
     public void sendNoticeOfChangeCompletedEmailNotification(PartyEntity defendant) {
@@ -327,8 +385,30 @@ public class NotificationService {
     }
 
     public void sendHearingNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role) {
+        sendHearingNoticeEmail(pcsCase, recipient, role, EmailTemplate.NOTICE_OF_HEARING);
+    }
+
+    private void sendHearingNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role,
+                                        EmailTemplate template) {
+        sendCaseDocumentEmail(pcsCase, recipient, role, template, NotificationClaimType.HEARING,
+            notificationPersonalisationFactory.hearingNotice(pcsCase, recipient, null),
+            legalRep -> notificationPersonalisationFactory.hearingNotice(pcsCase, recipient, legalRep));
+    }
+
+    /** Tells a party an order has been issued to them, or a defendant's legal representative when they have one. */
+    public void sendOrderIssuedEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role) {
+        sendCaseDocumentEmail(pcsCase, recipient, role, EmailTemplate.ORDER_ISSUED, NotificationClaimType.ORDER,
+            notificationPersonalisationFactory.orderIssued(recipient, pcsCase),
+            legalRep -> notificationPersonalisationFactory.orderIssued(legalRep, pcsCase));
+    }
+
+    // A defendant with an active legal representative is emailed through them; anyone else directly, if they accept
+    // email.
+    private void sendCaseDocumentEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role,
+                                       EmailTemplate template, NotificationClaimType claimType,
+                                       TemplatePersonalisation partyPersonalisation,
+                                       Function<OrganisationEntity, TemplatePersonalisation> legalRepPersonalisation) {
         ClaimEntity claim = pcsCase.getClaims().getFirst();
-        TemplatePersonalisation personalisation = notificationPersonalisationFactory.hearingNotice();
         OrganisationEntity legalRep = role == PartyRole.DEFENDANT ? activeLegalRep(recipient) : null;
 
         if (legalRep != null) {
@@ -336,18 +416,32 @@ public class NotificationService {
             sendEmailForOrganisation(
                 new OrganisationNotificationRecipient(
                     contactDetails != null ? contactDetails.getEmailAddress() : null, recipient, pcsCase, claim),
-                EmailTemplate.NOTICE_OF_HEARING,
-                NotificationClaimType.HEARING,
-                personalisation
+                template,
+                claimType,
+                legalRepPersonalisation.apply(legalRep)
             );
         } else {
             sendEmail(
                 new NotificationRecipient(recipient.getEmailAddress(), recipient, pcsCase, claim, role),
-                EmailTemplate.NOTICE_OF_HEARING,
-                NotificationClaimType.HEARING,
-                personalisation
+                template,
+                claimType,
+                partyPersonalisation
             );
         }
+    }
+
+    /**
+     * Tells a recipient their hearing change notice is on their case, as {@link #sendHearingNoticeEmail} does for a
+     * notice of hearing. The notice of hearing email describes a new listing, so nothing is sent until the hearing
+     * change notice template is configured.
+     */
+    public void sendHearingChangeNoticeEmail(PcsCaseEntity pcsCase, PartyEntity recipient, PartyRole role) {
+        if (!templateConfiguration.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE)) {
+            log.warn("Skipping hearing change notice email for party {}: no template is configured",
+                recipient.getId());
+            return;
+        }
+        sendHearingNoticeEmail(pcsCase, recipient, role, EmailTemplate.HEARING_CHANGE_NOTICE);
     }
 
     private static OrganisationEntity activeLegalRep(PartyEntity party) {
@@ -499,7 +593,7 @@ public class NotificationService {
     ) {
         CaseNotification toSaveNotification = new CaseNotification();
         toSaveNotification.setPcsCase(pcsCase);
-        toSaveNotification.setClaimId(claim);
+        toSaveNotification.setClaim(claim);
         toSaveNotification.setPartyId(party);
         toSaveNotification.setClaimType(request.getClaimType());
         toSaveNotification.setStatus(NotificationStatus.PENDING_SCHEDULE);
@@ -609,6 +703,17 @@ public class NotificationService {
             recipient.claim(),
             recipient.party()
         );
+    }
+
+    /**
+     * Sends an email whose template has no personalisation fields.
+     */
+    public EmailNotificationResponse sendEmail(
+        NotificationRecipient recipient,
+        EmailTemplate template,
+        NotificationClaimType claimType
+    ) {
+        return sendEmail(recipient, template, claimType, Map::of);
     }
 
     public EmailNotificationResponse sendEmail(

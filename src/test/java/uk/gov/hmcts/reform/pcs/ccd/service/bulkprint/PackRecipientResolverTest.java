@@ -258,6 +258,7 @@ class PackRecipientResolverTest {
 
         assertThat(resolved).extracting(ResolvedRecipient::letterType)
             .containsOnly(LetterType.HEARING_NOTICE_PACK);
+        assertThat(LetterType.HEARING_NOTICE_PACK.getCode()).isEqualTo("HRG-00-IN0");
         assertThat(resolved).extracting(ResolvedRecipient::address).containsExactly(defendantAddress, claimantAddress);
         assertThat(resolved.getFirst().recipientName()).isEqualTo("Bob Tenant");
         assertThat(resolved.getFirst().documents()).containsExactly(notice);

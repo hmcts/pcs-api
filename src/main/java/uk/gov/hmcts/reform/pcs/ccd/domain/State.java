@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ClaimantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ExternalCaseFlagAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.GlobalSearchAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.SystemUserAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalCaseFlagAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.RasValidationAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.WAAccess;
@@ -17,6 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.WAAccess;
  * All possible PCS case states.
  * Converted into CCD states.
  */
+@SuppressWarnings("java:S115") // PendingDisposal matches the camelCase SDK retain-and-dispose state id via .name()
 @RequiredArgsConstructor
 @Getter
 public enum State {
@@ -51,14 +53,6 @@ public enum State {
         hint = "${caseTitleMarkdown}"
     )
     CASE_ISSUED,
-
-    @CCD(
-        label = "Pending Enforcement Issued",
-        access = {CaseworkerReadAccess.class, ClaimantAccess.class, DefendantAccess.class, RasValidationAccess.class,
-            InternalCaseFlagAccess.class, ExternalCaseFlagAccess.class, GlobalSearchAccess.class, WAAccess.class},
-        hint = "${caseTitleMarkdown}"
-    )
-    PENDING_ENFORCEMENT_ISSUED,
 
     @CCD(
         label = "Judicial Referral",
@@ -123,6 +117,12 @@ public enum State {
         hint = "${caseTitleMarkdown}"
     )
     BREATHING_SPACE,
+
+    @CCD(
+            label = "Draft discarded",
+            access = {SystemUserAccess.class}
+    )
+    PendingDisposal,
 
     @CCD(
         label = "Closed",

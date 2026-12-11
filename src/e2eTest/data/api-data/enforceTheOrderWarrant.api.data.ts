@@ -6,27 +6,15 @@ export const enforceWarrantApiData = {
         code: "WARRANT",
         label: "Warrant of possession"
       },
-      list_items: [
-        {
-          code: "WARRANT",
-          label: "Warrant of possession"
-        },
-        {
-          code: "WRIT",
-          label: "Writ of possession"
-        },
-        {
-          code: "WARRANT_OF_RESTITUTION",
-          label: "Warrant of restitution"
-        }
-      ],
       valueCode: "WARRANT"
     },
     warrantFeeAmount: "£152",
     writFeeAmount: "£82",
     warrantCorrectNameAndAddress: "YES",
+    warrantDefendantInBreathingSpace: "NO",
+    warrantDefendantMissedPayments: "YES",
     warrantDefendantsDOBKnown: "YES",
-    warrantDefendantsDOBDetails: "tewt",
+    warrantDefendantsDOBDetails: "test input", 
     warrantShowPeopleWhoWillBeEvictedPage: "Yes",
     warrantEvictEveryone: "YES",
     warrantAnyRiskToBailiff: "YES",
@@ -60,12 +48,14 @@ export const enforceWarrantApiData = {
     warrantCertification: [
       "CERTIFY"
     ],
-    warrantCompletedBy: "CLAIMANT",
-    warrantAgreementClaimant: [
-      "BELIEVE_TRUE"
-    ],
-    warrantFullNameParty: "Full name",
-    warrantPositionParty: "Position or office held"
+    warrantStatementOfTruth: {
+      completedBy: "CLAIMANT",
+      agreementClaimant: [
+        "BELIEVE_TRUE"
+      ],
+      fullNameParty: "Full name",
+      positionParty: "Position or office held"
+    }
 
   },
   enforceCasePayloadNoJourney: {
@@ -118,14 +108,18 @@ export const enforceWarrantApiData = {
     warrantCertification: [
       "CERTIFY"
     ],
-    warrantCompletedBy: "CLAIMANT",
-    warrantAgreementClaimant: [
-      "BELIEVE_TRUE"
-    ],
-    warrantFullNameParty: "Full name",
-    warrantPositionParty: "Position or office held"
+    warrantStatementOfTruth: {
+      completedBy: "CLAIMANT",
+      agreementClaimant: [
+        "BELIEVE_TRUE"
+      ],
+      fullNameParty: "Full name",
+      positionParty: "Position or office held"
+    }
 
   },
-  enforceCaseApiEndPoint: () =>
+  enforceCaseDraftApiEndPoint: () =>
+  `/case-types/PCS/validate?pageId=enforceTheOrderenforcementApplication`,
+  enforceCaseSubmissionApiEndPoint: () =>
     `/cases/${process.env.CASE_NUMBER}/events`,
 }

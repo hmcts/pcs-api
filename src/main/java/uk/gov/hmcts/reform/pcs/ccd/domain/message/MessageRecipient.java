@@ -11,7 +11,7 @@ import uk.gov.hmcts.ccd.sdk.api.HasLabel;
 @Getter
 @AllArgsConstructor
 public enum MessageRecipient implements HasLabel {
-    COURT_STAFF("Court staff", false),
+    COURT_STAFF("Court Staff", false),
     DISTRICT_JUDGE("District Judge", true),
     CIRCUIT_JUDGE("Circuit Judge", true),
     DEPUTY_DISTRICT_JUDGE("Deputy District Judge", true);

@@ -31,8 +31,8 @@ public class WarrantStrategy implements EnforcementTypeStrategy {
     public void process(EnforcementOrderEntity enforcementOrderEntity, EnforcementOrder enforcementOrder) {
         processWarrant(enforcementOrder, enforcementOrderEntity);
         riskProfileService.processRisk(enforcementOrder, enforcementOrderEntity);
-        statementOfTruthService.processStatementOfTruth(enforcementOrder.getWarrantDetails().getStatementOfTruth(),
-                enforcementOrderEntity);
+        statementOfTruthService.processStatementOfTruth(
+                enforcementOrder.getRawWarrantDetails().getWarrantStatementOfTruth(), enforcementOrderEntity);
         processSelectedDefendants(enforcementOrderEntity);
     }
 
@@ -48,7 +48,7 @@ public class WarrantStrategy implements EnforcementTypeStrategy {
      * than taken from the submitted case data, so it matches the order the journey was decided from.
      */
     private VerticalYesNo isSuspendedOrder(EnforcementOrderEntity enforcementOrderEntity) {
-        UUID caseId = enforcementOrderEntity.getClaim().getPcsCase().getId();
+        UUID caseId = enforcementOrderEntity.getPcsCase().getId();
         return suspendedOrderService.isSuspendedOrder(caseId) ? VerticalYesNo.YES : VerticalYesNo.NO;
     }
 

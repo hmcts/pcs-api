@@ -148,6 +148,36 @@ class HearingNoticePackSelectorTest {
     }
 
     @Test
+    void postsTheAdjournedNoticeButNotTheNoticeOfHearingItReplaces() {
+        HearingEntity hearing = hearing(1, NEXT_MONTH, 2);
+        notice(hearing, defendant, "Notice of hearing 1 - Defendant 1.pdf", 1);
+        DocumentEntity adjourned = notice(hearing, defendant, "Hearing change notice 2 - Defendant 1.pdf", 2);
+        adjourned.setType(DocumentType.HEARING_CHANGE_NOTICE);
+
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).singleElement()
+            .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(adjourned));
+
+        activityLog.add(sent(defendant, adjourned));
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).isEmpty();
+    }
+
+    @Test
+    void postsNoChangeNoticeALaterChangeReplacedOrForAHearingThatHasPassedOrBeenCancelled() {
+        HearingEntity changedAgain = hearing(1, NEXT_MONTH, 3);
+        notice(changedAgain, defendant, "Hearing change notice 2 - Defendant 1.pdf", 1)
+            .setType(DocumentType.HEARING_CHANGE_NOTICE);
+        HearingEntity past = hearing(2, LocalDateTime.of(2026, 10, 29, 11, 59), 1);
+        notice(past, defendant, "Hearing change notice 1 - Defendant 1.pdf", 1)
+            .setType(DocumentType.HEARING_CHANGE_NOTICE);
+        HearingEntity cancelled = hearing(3, NEXT_MONTH, 1);
+        cancelled.setCancelled(true);
+        notice(cancelled, defendant, "Hearing change notice 1 - Defendant 1.pdf", 1)
+            .setType(DocumentType.HEARING_CHANGE_NOTICE);
+
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).isEmpty();
+    }
+
+    @Test
     void postsNothingWhoseNoticeNumberCannotBeRead() {
         HearingEntity hearing = hearing(1, NEXT_MONTH, 1);
         notice(hearing, defendant, "Renamed notice.pdf", 1);

@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
@@ -15,6 +14,7 @@ import uk.gov.hmcts.ccd.sdk.type.FlagVisibility;
 import uk.gov.hmcts.ccd.sdk.type.Flags;
 import uk.gov.hmcts.ccd.sdk.type.LinkReason;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PartySupport;
@@ -23,21 +23,29 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.CaseFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseLinkReasonEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.FlagRefDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseHardDeleteRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.ClaimPartyContactDetailsRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.ClaimPartyOrganisationRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
 import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
+import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.postcodecourt.service.PostCodeCourtService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.DefendantSupportEligibilityResolver;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -67,11 +75,21 @@ class PcsCaseServiceTest {
     @Mock
     private PcsCaseRepository pcsCaseRepository;
     @Mock
+    private PcsCaseHardDeleteRepository pcsCaseHardDeleteRepository;
+    @Mock
+    private NotificationRepository notificationRepository;
+    @Mock
+    private ClaimPartyOrganisationRepository claimPartyOrganisationRepository;
+    @Mock
+    private ClaimPartyContactDetailsRepository claimPartyContactDetailsRepository;
+    @Mock
     private ClaimService claimService;
     @Mock
     private PartyService partyService;
     @Mock
     private DocumentService documentService;
+    @Mock
+    private DocumentImportService documentImportService;
     @Mock
     private TenancyLicenceService tenancyLicenceService;
     @Mock
@@ -88,20 +106,26 @@ class PcsCaseServiceTest {
     private SecurityContextService securityContextService;
     @Mock
     private DefendantSupportEligibilityResolver defendantSupportEligibilityResolver;
+    @Mock
+    private FeatureToggleService featureToggleService;
 
     @Captor
     private ArgumentCaptor<PcsCaseEntity> pcsCaseEntityCaptor;
 
-    @InjectMocks
     private PcsCaseService underTest;
 
     @BeforeEach
     void setUp() {
         underTest = new PcsCaseService(
             pcsCaseRepository,
+            pcsCaseHardDeleteRepository,
+            notificationRepository,
+            claimPartyOrganisationRepository,
+            claimPartyContactDetailsRepository,
             claimService,
             partyService,
             documentService,
+            documentImportService,
             tenancyLicenceService,
             addressMapper,
             caseLinkService,
@@ -109,7 +133,8 @@ class PcsCaseServiceTest {
             postCodeCourtService,
             locationReferenceService,
             securityContextService,
-            defendantSupportEligibilityResolver
+            defendantSupportEligibilityResolver,
+            featureToggleService
         );
     }
 
@@ -267,6 +292,124 @@ class PcsCaseServiceTest {
 
         // Then
         verify(pcsCaseEntity).setTenancyLicence(tenancyLicenceEntity);
+    }
+
+    @Test
+    void shouldSetSocialLandlordRentArrearsCaseTypeWhenClaimHasRentArrearsGround() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = stubFindCase();
+        ClaimEntity mainClaimEntity = stubClaimCreation();
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        when(mainClaimEntity.getClaimantType()).thenReturn(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING);
+        when(mainClaimEntity.getClaimGrounds()).thenReturn(Set.of(claimGround(false), claimGround(true)));
+
+        // When
+        underTest.createMainClaimOnCase(CASE_REFERENCE, PCSCase.builder().build());
+
+        // Then
+        verify(pcsCaseEntity).setCaseTypeKey("AAA3-RA-SL");
+        verify(pcsCaseEntity).setCaseSubtypeKey("AAA3-RA-SL");
+    }
+
+    @Test
+    void shouldSetSocialLandlordNonRentArrearsCaseTypeWhenClaimHasNoRentArrearsGround() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = stubFindCase();
+        ClaimEntity mainClaimEntity = stubClaimCreation();
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        when(mainClaimEntity.getClaimantType()).thenReturn(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING);
+        when(mainClaimEntity.getClaimGrounds()).thenReturn(Set.of(claimGround(false), claimGround(null)));
+
+        // When
+        underTest.createMainClaimOnCase(CASE_REFERENCE, PCSCase.builder().build());
+
+        // Then
+        verify(pcsCaseEntity).setCaseTypeKey("AAA3-RNA-SL");
+        verify(pcsCaseEntity).setCaseSubtypeKey("AAA3-RNA-SL");
+    }
+
+    @Test
+    void shouldSetSocialLandlordRentArrearsCaseTypeWhenCommunityLandlordClaimHasRentArrearsGround() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = stubFindCase();
+        ClaimEntity mainClaimEntity = stubClaimCreation();
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        when(mainClaimEntity.getClaimantType()).thenReturn(ClaimantType.COMMUNITY_LANDLORD);
+        when(mainClaimEntity.getClaimGrounds()).thenReturn(Set.of(claimGround(false), claimGround(true)));
+
+        // When
+        underTest.createMainClaimOnCase(CASE_REFERENCE, PCSCase.builder().build());
+
+        // Then
+        verify(pcsCaseEntity).setCaseTypeKey("AAA3-RA-SL");
+        verify(pcsCaseEntity).setCaseSubtypeKey("AAA3-RA-SL");
+    }
+
+    @Test
+    void shouldSetSocialLandlordNonRentArrearsCaseTypeWhenCommunityLandlordClaimHasNoRentArrearsGround() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = stubFindCase();
+        ClaimEntity mainClaimEntity = stubClaimCreation();
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        when(mainClaimEntity.getClaimantType()).thenReturn(ClaimantType.COMMUNITY_LANDLORD);
+        when(mainClaimEntity.getClaimGrounds()).thenReturn(Set.of(claimGround(false)));
+
+        // When
+        underTest.createMainClaimOnCase(CASE_REFERENCE, PCSCase.builder().build());
+
+        // Then
+        verify(pcsCaseEntity).setCaseTypeKey("AAA3-RNA-SL");
+        verify(pcsCaseEntity).setCaseSubtypeKey("AAA3-RNA-SL");
+    }
+
+    @Test
+    void shouldSetSocialLandlordNonRentArrearsCaseTypeWhenClaimHasNoGrounds() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = stubFindCase();
+        ClaimEntity mainClaimEntity = stubClaimCreation();
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        when(mainClaimEntity.getClaimantType()).thenReturn(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING);
+        when(mainClaimEntity.getClaimGrounds()).thenReturn(null);
+
+        // When
+        underTest.createMainClaimOnCase(CASE_REFERENCE, PCSCase.builder().build());
+
+        // Then
+        verify(pcsCaseEntity).setCaseTypeKey("AAA3-RNA-SL");
+        verify(pcsCaseEntity).setCaseSubtypeKey("AAA3-RNA-SL");
+    }
+
+    @Test
+    void shouldSetNullCaseTypeWhenClaimantIsNotSocialLandlord() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = stubFindCase();
+        ClaimEntity mainClaimEntity = stubClaimCreation();
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        when(mainClaimEntity.getClaimantType()).thenReturn(ClaimantType.PRIVATE_LANDLORD);
+
+        // When
+        underTest.createMainClaimOnCase(CASE_REFERENCE, PCSCase.builder().build());
+
+        // Then
+        verify(pcsCaseEntity).setCaseTypeKey(null);
+        verify(pcsCaseEntity).setCaseSubtypeKey(null);
+        verify(mainClaimEntity, never()).getClaimGrounds();
+    }
+
+    @Test
+    void shouldNotSetCaseTypeWhenHmcIntegrationDisabled() {
+        // Given
+        PcsCaseEntity pcsCaseEntity = stubFindCase();
+        final ClaimEntity mainClaimEntity = stubClaimCreation();
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(false);
+
+        // When
+        underTest.createMainClaimOnCase(CASE_REFERENCE, PCSCase.builder().build());
+
+        // Then
+        verify(pcsCaseEntity, never()).setCaseTypeKey(any());
+        verify(pcsCaseEntity, never()).setCaseSubtypeKey(any());
+        verify(mainClaimEntity, never()).getClaimantType();
     }
 
     @Test
@@ -550,6 +693,100 @@ class PcsCaseServiceTest {
         assertThat(caseData.getRegionId()).isNull();
     }
 
+    @Test
+    void shouldDeleteCaseIfFound() {
+        // Given
+        UUID caseId = UUID.randomUUID();
+        PcsCaseEntity pcsCaseEntity = mock(PcsCaseEntity.class);
+        when(pcsCaseEntity.getId()).thenReturn(caseId);
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(pcsCaseEntity));
+
+        // When
+        underTest.deleteCase(CASE_REFERENCE);
+
+        // Then
+        verify(notificationRepository).deleteByPcsCase_Id(caseId);
+        verify(claimPartyOrganisationRepository).deleteByParty_PcsCase_Id(caseId);
+        verify(claimPartyContactDetailsRepository).deleteByPcsCase_Id(caseId);
+        verify(pcsCaseHardDeleteRepository).deleteBlockingDependencies(caseId);
+        verify(pcsCaseRepository).delete(pcsCaseEntity);
+
+    }
+
+    @Test
+    void shouldHandleDeleteCaseIfCaseNotFound() {
+        // Given
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.empty());
+
+        // When
+        Throwable throwable = catchThrowable(() -> underTest.deleteCase(CASE_REFERENCE));
+
+        // Then
+        assertThat(throwable)
+            .isInstanceOf(CaseNotFoundException.class)
+            .hasMessage("No case found with reference %s", CASE_REFERENCE);
+    }
+
+    @Test
+    void shouldReturnDocumentsIfFound() {
+        // Given
+        List<DocumentEntity> documents = List.of(DocumentEntity.builder().url("url1").build(),
+                DocumentEntity.builder().url("url2").build());
+        List<String> expectedDocs = List.of("url1","url2");
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().documents(documents).build();
+
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE))
+                .thenReturn(Optional.ofNullable(pcsCaseEntity));
+
+        // When
+        List<String> docs = underTest.getDocumentUrls(CASE_REFERENCE);
+
+        // Then
+        assertThat(docs).isEqualTo(expectedDocs);
+    }
+
+    @Test
+    void shouldReturnEmptyListIfNoDocumentsFound() {
+        // Given
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().documents(List.of()).build();
+
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE))
+                .thenReturn(Optional.ofNullable(pcsCaseEntity));
+
+        // When
+        List<String> docs = underTest.getDocumentUrls(CASE_REFERENCE);
+
+        // Then
+        assertThat(docs).isEmpty();
+    }
+
+    @Test
+    void shouldHandleExceptionIfCaseNotFoundWhileFindingDocuments() {
+        // Given
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.empty());
+
+        // When
+        Throwable throwable = catchThrowable(() -> underTest.getDocumentUrls(CASE_REFERENCE));
+
+        // Then
+        assertThat(throwable)
+                .isInstanceOf(CaseNotFoundException.class)
+                .hasMessage("No case found with reference %s", CASE_REFERENCE);
+    }
+
+    @Test
+    void shouldDeleteDocuments() {
+        // Given
+        List<String> documents = List.of("url1", "url2");
+
+        // When
+        underTest.deleteDocumentsFromCdam(documents, CASE_REFERENCE);
+
+        // Then
+        verify(documentImportService).deleteDocument("url1");
+        verify(documentImportService).deleteDocument("url2");
+    }
+
     private Flags createFlags(List<ListValue<FlagDetail>> flagDetails) {
 
         return Flags.builder()
@@ -765,6 +1002,12 @@ class PcsCaseServiceTest {
         ClaimEntity claimEntity = mock(ClaimEntity.class);
         when(claimService.createMainClaimEntity(any(PCSCase.class))).thenReturn(claimEntity);
         return claimEntity;
+    }
+
+    private static ClaimGroundEntity claimGround(Boolean isRentArrears) {
+        return ClaimGroundEntity.builder()
+            .isRentArrears(isRentArrears)
+            .build();
     }
 
 

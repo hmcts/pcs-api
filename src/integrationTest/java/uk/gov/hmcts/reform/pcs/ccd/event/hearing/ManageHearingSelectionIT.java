@@ -127,6 +127,8 @@ class ManageHearingSelectionIT extends AbstractPostgresContainerIT {
         select(later, ManageHearingOption.EDIT);
         doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.CASE_MANAGEMENT_R2);
         form.getHearing().setNotes("Chosen before the flag was disabled");
+        form.getHearing().getAmendmentReasonSelection()
+            .setValue(new DynamicStringListElement("adminerr", "Admin error"));
         events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
 
         assertThat(stored(later).getNotes()).isEqualTo("Chosen before the flag was disabled");
@@ -181,6 +183,8 @@ class ManageHearingSelectionIT extends AbstractPostgresContainerIT {
         select(later, ManageHearingOption.EDIT);
         assertThat(form.getHearing().getDate()).isEqualTo(LocalDateTime.of(2030, 2, 3, 14, 30));
         form.getHearing().setNotes("Updated later hearing");
+        form.getHearing().getAmendmentReasonSelection()
+            .setValue(new DynamicStringListElement("adminerr", "Admin error"));
         var edited = events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
         assertThat(edited.changes("hearing")).singleElement()
             .satisfies(change -> assertThat(change.newValues().get("id").asInt()).isEqualTo(later));
@@ -229,6 +233,10 @@ class ManageHearingSelectionIT extends AbstractPostgresContainerIT {
             assertThat(change.newValues().get("case_management_cancellation_reason_key").asText())
                 .isEqualTo("settled");
         });
+        // No cancellation notice is generated, so staff are told to inform the parties rather than promised one.
+        assertThat(cancelledEvent.confirmationBody())
+            .contains("A cancellation notice will not be sent to the parties.", "you will need to tell them")
+            .doesNotContain("A cancellation notice will be sent");
 
         assertThat(stored(later).getCancelled()).isTrue();
         assertThat(stored(later).getCaseManagementCancellationReasonKey()).isEqualTo("settled");

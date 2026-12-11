@@ -13,12 +13,15 @@ public interface OrderStepRepository extends JpaRepository<OrderStepEntity, Long
 
     Optional<OrderStepEntity> findFirstByOrderIdOrderByIdDesc(UUID orderId);
 
-    /** The order's steps that returned it with a query, latest first. */
+    /**
+     * The order's steps to the state that came with a message, latest first: court staff's queries returning it, or the
+     * judge's messages submitting it.
+     */
     @Query("""
         select step from OrderStepEntity step
-        where step.order.id = :orderId and step.messageEntry is not null
+        where step.order.id = :orderId and step.state = :state and step.messageEntry is not null
         order by step.id desc""")
-    List<OrderStepEntity> findQueriesByOrderId(UUID orderId);
+    List<OrderStepEntity> findMessagesByOrderId(UUID orderId, OrderState state);
 
     /** Each order on a case as it stands. */
     @Query("""

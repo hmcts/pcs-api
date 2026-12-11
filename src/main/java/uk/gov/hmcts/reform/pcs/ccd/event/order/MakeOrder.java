@@ -23,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.OrderChange;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderLink;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
+import uk.gov.hmcts.reform.pcs.ccd.entity.CaseMessageEntryEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventStates;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderEntity;
@@ -41,8 +42,10 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -223,7 +226,8 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
         final OrderStepEntity step = orderSteps.append(order, to, judge, OrderStepEntity.builder()
             .orderType(change.orderType())
             .formData(change.formData())
-            .docweaveSnapshot(change.docweaveSnapshot()));
+            .docweaveSnapshot(change.docweaveSnapshot())
+            .messageEntry(staffMessageEntry(order, judge, request)));
         if (request.action() != SUBMIT_FOR_REVIEW) {
             return ExternalSubmitResponse.accepted("Order draft saved", "Saved an order as a draft");
         }
@@ -233,6 +237,33 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
         orderTasks.askStaffToReview(caseReference, step, resubmitted);
         return ExternalSubmitResponse.accepted(
             "Order submitted for review", "Submitted an order for caseworker review");
+    }
+
+    /**
+     * The judge's message for court staff, if they send one with the order for review, kept on the Messages tab.
+     */
+    private CaseMessageEntryEntity staffMessageEntry(OrderEntity order, String judge, MakeOrderRequest request) {
+        if (request.action() != SUBMIT_FOR_REVIEW) {
+            return null;
+        }
+        return staffMessage(request.order().formData())
+            .map(message -> messageService.recordOrderMessage(order, judge, orderTasks.currentUserName("Judge"),
+                message))
+            .orElse(null);
+    }
+
+    /** The judge's message for court staff, as the page holds it: ticked, with something written. */
+    static Optional<String> staffMessage(Map<String, Object> formData) {
+        if (formData == null) {
+            return Optional.empty();
+        }
+        Object ticked = formData.get("staff-message");
+        if (!(ticked instanceof Collection<?> values ? values.contains("yes") : "yes".equals(ticked))) {
+            return Optional.empty();
+        }
+        Object text = formData.get("staff-message-text");
+        String message = text instanceof String written ? written.strip() : "";
+        return message.isEmpty() ? Optional.empty() : Optional.of(message);
     }
 
     /** Refuses the order events while making orders is off, as their show condition only hides them in XUI. */

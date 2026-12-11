@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
+import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.time.LocalDateTime;
 
@@ -35,6 +36,8 @@ class ManageHearingAuditIT extends AbstractPostgresContainerIT {
         var form = PCSCase.builder()
             .featureFlags(events.start(reference, "manageHearing").as(staff).startExpectingSuccess()
                 .caseData().getFeatureFlags())
+            .caseNameHmctsInternal("Test case name")
+            .propertyAddress(cases.claim(LegislativeCountry.ENGLAND).getPropertyAddress())
             .showManageHearingPage(VerticalYesNo.YES)
             .manageHearingOption(ManageHearingOption.ADD)
             .hearing(Hearing.builder().type(HearingType.POSSESSION).noticeWording(HearingNoticeWording.TPL)
@@ -51,11 +54,14 @@ class ManageHearingAuditIT extends AbstractPostgresContainerIT {
         form.setSelectedHearingId(String.valueOf(hearingId));
         form.setManageHearingOption(ManageHearingOption.EDIT);
         form.getHearing().setNotes("Updated hearing");
+        form.getHearing().setAmendmentReasonSelection(DynamicStringList.builder()
+            .value(new DynamicStringListElement("adminerr", "Admin error")).build());
         var edited = events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
         assertThat(edited.changes("hearing")).hasSize(1);
         var update = edited.changes("hearing").getFirst();
         assertThat(update.oldValues().get("notes").asText()).isEqualTo("Original hearing");
         assertThat(update.newValues().get("notes").asText()).isEqualTo("Updated hearing");
+        assertThat(update.newValues().get("change_reason_key").asText()).isEqualTo("adminerr");
 
         form.setManageHearingOption(ManageHearingOption.CANCEL);
         form.getHearing().setCancellationReasonSelection(DynamicStringList.builder()
