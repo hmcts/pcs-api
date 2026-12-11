@@ -76,7 +76,6 @@ import {
 } from "@data/page-data-figma/page-data-legalRepresentative/noticeOfChangeSuccessful.page.data";
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { CaseManagementCommonUtils } from './custom-actions-caseManagement/caseManagementUtils.action';
-import { resolveLdFlagged } from './launchDarkly.action';
 export let caseNumber: string;
 export let claimantsName: string;
 export let addressInfo: { buildingStreet: string; townCity: string; engOrWalPostcode: string };
