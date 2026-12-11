@@ -105,8 +105,7 @@ public class RentStatementBuilder {
         Line justStarted = null;
         while (nextDue < dues.size() || nextPayment < payments.size()) {
             boolean dueNext = nextDue < dues.size() && (nextPayment >= payments.size()
-                || payments.get(nextPayment).getDatePaid() == null
-                || !dueDate(dues.get(nextDue), periodStart).isAfter(payments.get(nextPayment).getDatePaid()));
+                || dueComesFirst(dueDate(dues.get(nextDue), periodStart), payments.get(nextPayment).getDatePaid()));
             if (dueNext) {
                 CitizenClaimRentPeriodEntry due = dues.get(nextDue++);
                 justStarted = new Line(dueDate(due, periodStart), due.getAmountDue(), null, null);
@@ -123,6 +122,11 @@ public class RentStatementBuilder {
             }
         }
         return lines;
+    }
+
+    /** A due goes before a payment unless it is dated after it; an undated due follows dated payments only. */
+    private static boolean dueComesFirst(LocalDate dateDue, LocalDate datePaid) {
+        return datePaid == null || (dateDue != null && !dateDue.isAfter(datePaid));
     }
 
     private static LocalDate dueDate(CitizenClaimRentPeriodEntry entry, LocalDate periodStart) {
