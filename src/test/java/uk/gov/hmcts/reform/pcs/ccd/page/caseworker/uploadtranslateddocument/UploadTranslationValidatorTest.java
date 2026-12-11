@@ -35,7 +35,7 @@ class UploadTranslationValidatorTest {
     }
 
     @Test
-    void shouldGiveEachTicketErrorForAnEmptyFirstDocument() {
+    void shouldGiveEachErrorForAnEmptyFirstDocument() {
         TranslatedDocumentDetails details = TranslatedDocumentDetails.builder()
             .relatesToKind(TranslationRelatesToKind.MAIN_CLAIM)
             .build();

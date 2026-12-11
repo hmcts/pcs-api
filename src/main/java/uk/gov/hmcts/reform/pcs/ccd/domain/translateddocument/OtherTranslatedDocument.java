@@ -14,7 +14,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslatedDo
 import static uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslatedDocumentLabels.UPLOAD_LABEL;
 
 /**
- * A translation of an "Other" document. The ticket asks no "What have you translated?" question for these.
+ * A translation of an "Other" document. There is no "What have you translated?" question for these.
  */
 @Builder
 @Data

@@ -36,7 +36,7 @@ public class TranslationRelatesToPage implements CcdPageConfiguration, CcdPage {
     static final String ENTER_DOCUMENT_TYPE_ERROR = "Enter the type of document";
     static final String OTHER_FIELD_LABEL = "Other";
     static final int OTHER_DOCUMENT_TYPE_LIMIT = 75;
-    static final String OTHER_SUMMARY_PREFIX = "Other — ";
+    static final String OTHER_SUMMARY_PREFIX = "Other - ";
 
     private static final String OTHER_SELECTED = "translatedDoc_RelatesTo=\"" + OTHER_CODE + "\"";
 

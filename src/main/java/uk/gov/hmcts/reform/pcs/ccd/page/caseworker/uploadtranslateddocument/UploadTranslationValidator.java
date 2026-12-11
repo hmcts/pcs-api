@@ -16,7 +16,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslatedDo
 
 /**
  * Checks every translated document on the upload page. ExUI checks the required fields first with its own
- * wording; these are the ticket's messages, and the only check for the PDF type and the 25-file limit.
+ * wording; this adds the remaining messages, and is the only check for the PDF type and the 25-file limit.
  */
 @Component
 public class UploadTranslationValidator {

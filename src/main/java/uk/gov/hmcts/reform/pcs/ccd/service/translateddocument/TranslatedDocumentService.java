@@ -27,7 +27,7 @@ import java.util.function.Function;
 
 /**
  * Saves the translated documents from the Upload translated document event, one document row each,
- * in the Uncategorised folder (HDPI-9693 AC06). Each row is linked to the general application, counterclaim
+ * in the Uncategorised folder. Each row is linked to the general application, counterclaim
  * or response it translates, so it is shown only to the parties who can see that original.
  */
 @Slf4j

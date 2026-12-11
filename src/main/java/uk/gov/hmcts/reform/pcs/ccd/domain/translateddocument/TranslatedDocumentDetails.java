@@ -60,7 +60,7 @@ public class TranslatedDocumentDetails {
     @JsonProperty(PREFIX + "RelatesToKind")
     private TranslationRelatesToKind relatesToKind;
 
-    // What the notice on the upload page names, e.g. "Main claim" or "Other — rent statement".
+    // What the notice on the upload page names, e.g. "Main claim" or "Other - rent statement".
     @CCD(searchable = false)
     @JsonProperty(PREFIX + "RelatesToSummary")
     private String relatesToSummary;

@@ -506,7 +506,7 @@ public class DocumentService {
                  // Defendant access-code letters aren't shown on the case file
                  DEFENDANT_ACCESS_CODE,
                  DOCUMENTS_SUPPORTING_A_COUNTERCLAIM,
-                 // Translations go to Uncategorised (HDPI-9693)
+                 // Translations go to Uncategorised
                  CLAIM_TRANSLATED,
                  GENERAL_APPLICATION_TRANSLATED,
                  DEFENDANT_RESPONSE_TRANSLATED,

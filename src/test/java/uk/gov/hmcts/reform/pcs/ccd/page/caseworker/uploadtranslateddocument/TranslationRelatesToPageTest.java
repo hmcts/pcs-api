@@ -128,7 +128,7 @@ class TranslationRelatesToPageTest extends BasePageTest {
 
         TranslatedDocumentDetails details = response.getData().getTranslatedDocumentDetails();
         assertThat(details.getRelatesToKind()).isEqualTo(TranslationRelatesToKind.OTHER);
-        assertThat(details.getRelatesToSummary()).isEqualTo("Other — rent statement");
+        assertThat(details.getRelatesToSummary()).isEqualTo("Other - rent statement");
     }
 
     @Test

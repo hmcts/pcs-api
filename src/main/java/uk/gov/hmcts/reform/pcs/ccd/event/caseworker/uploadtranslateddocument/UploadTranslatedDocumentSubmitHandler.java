@@ -7,6 +7,7 @@ import uk.gov.hmcts.ccd.sdk.api.callback.Submit;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.translateddocument.TranslatedDocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.util.ConfirmationPanelBuilder;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
@@ -20,6 +21,8 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.UPLOAD_TRANSLATED_DOCU
 @RequiredArgsConstructor
 public class UploadTranslatedDocumentSubmitHandler implements Submit<PCSCase, State> {
 
+    static final String NO_DOCUMENTS = "Upload at least one translated document";
+
     private final FeatureToggleService featureToggleService;
     private final TranslatedDocumentService translatedDocumentService;
     private final ConfirmationPanelBuilder confirmationPanelBuilder;
@@ -30,8 +33,11 @@ public class UploadTranslatedDocumentSubmitHandler implements Submit<PCSCase, St
             return SubmitResponse.<State>builder().errors(List.of(NOT_AVAILABLE)).build();
         }
         PCSCase caseData = eventPayload.caseData();
-        translatedDocumentService.saveTranslatedDocuments(
+        List<DocumentEntity> saved = translatedDocumentService.saveTranslatedDocuments(
             eventPayload.caseReference(), caseData.getTranslatedDocumentDetails());
+        if (saved.isEmpty()) {
+            return SubmitResponse.<State>builder().errors(List.of(NO_DOCUMENTS)).build();
+        }
 
         return SubmitResponse.<State>builder()
             .confirmationBody(confirmation(caseData, eventPayload.caseReference()))
