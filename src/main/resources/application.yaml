@@ -192,6 +192,7 @@ notify:
     warrant-of-possession: ${NOTIFY_TEMPLATE_WARRANT_OF_POSSESSION:c97a7dba-2c44-427a-b1d0-a2ca12e195c9}
     hearing-change-notice: ${NOTIFY_TEMPLATE_HEARING_CHANGE_NOTICE:f6d18c5a-4a6c-4ecf-aef7-3a298773db0c}
     order-issued: ${NOTIFY_TEMPLATE_ORDER_ISSUED:3b781b38-23ad-44b9-9c24-d865ac199fa2}
+    eviction-date-scheduled: ${NOTIFY_TEMPLATE_EVICTION_DATE_SCHEDULED:f0487a6e-3df9-4b14-8d97-bc615e07110a}
   legacy-templates:
     response-no-counterclaim: 8ecf44d2-860f-44e3-a891-c82745f79645
     response-no-counterclaim-legal-rep: 0abc7358-20a7-4d96-b0ab-95c2e40879de
@@ -212,6 +213,7 @@ notify:
     notice-of-change-no-longer-representing: dd033fbc-e0a2-4d13-b591-33d71c66c868
     notice-of-change-other-party-represented: 726a86a9-8f1d-4ca0-aaf9-846fd4d10342
     order-issued: 3b781b38-23ad-44b9-9c24-d865ac199fa2
+    eviction-date-scheduled: f0487a6e-3df9-4b14-8d97-bc615e07110a
 
 testing-support:
   enabled: ${ENABLE_TESTING_SUPPORT:false}
