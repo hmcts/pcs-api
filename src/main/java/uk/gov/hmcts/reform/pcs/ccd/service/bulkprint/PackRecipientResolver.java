@@ -28,6 +28,7 @@ public class PackRecipientResolver {
     private final DefencePackSelector defencePackSelector;
     private final GenAppPackSelector genAppPackSelector;
     private final HearingNoticePackSelector hearingNoticePackSelector;
+    private final OrderPackSelector orderPackSelector;
     private final RecipientAddressResolver recipientAddressResolver;
     private final DefenceCorrespondenceAddressResolver defenceCorrespondenceAddressResolver;
     private final AddressMapper addressMapper;
@@ -37,6 +38,7 @@ public class PackRecipientResolver {
                                  DefencePackSelector defencePackSelector,
                                  GenAppPackSelector genAppPackSelector,
                                  HearingNoticePackSelector hearingNoticePackSelector,
+                                 OrderPackSelector orderPackSelector,
                                  RecipientAddressResolver recipientAddressResolver,
                                  DefenceCorrespondenceAddressResolver defenceCorrespondenceAddressResolver,
                                  AddressMapper addressMapper) {
@@ -45,6 +47,7 @@ public class PackRecipientResolver {
         this.defencePackSelector = defencePackSelector;
         this.genAppPackSelector = genAppPackSelector;
         this.hearingNoticePackSelector = hearingNoticePackSelector;
+        this.orderPackSelector = orderPackSelector;
         this.recipientAddressResolver = recipientAddressResolver;
         this.defenceCorrespondenceAddressResolver = defenceCorrespondenceAddressResolver;
         this.addressMapper = addressMapper;
@@ -89,13 +92,25 @@ public class PackRecipientResolver {
             .orElseGet(List::of);
     }
 
+    @Transactional(readOnly = true)
+    public List<ResolvedRecipient> resolveOrderRecipients(UUID caseId) {
+        return pcsCaseRepository.findById(caseId)
+            .map(pcsCase -> orderPackSelector.findOrderPackCandidates(pcsCase).stream()
+                .map(candidate -> new ResolvedRecipient(pcsCase, candidate.recipient(),
+                    LetterType.ORDER_PACK, candidate.documents(),
+                    recipientAddressResolver.resolveDisplayName(candidate.recipient()),
+                    correspondenceAddress(candidate.recipient(), candidate.role(), pcsCase.getPropertyAddress())))
+                .toList())
+            .orElseGet(List::of);
+    }
+
     private ResolvedRecipient resolveClaimRecipient(PcsCaseEntity pcsCase, ClaimPackCandidate candidate) {
         PartyEntity recipient = candidate.party();
         PartyRole role = candidate.recipientType();
         LetterType letterType = claimLetterType(role, candidate.bilingual());
         return new ResolvedRecipient(pcsCase, recipient, letterType, candidate.documents(),
             recipientAddressResolver.resolveDisplayName(recipient),
-            postalAddress(recipient, role, pcsCase.getPropertyAddress()));
+            postalAddress(recipient, role, pcsCase.getPropertyAddress()), candidate.evidence());
     }
 
     private ResolvedRecipient resolveDefenceRecipient(PcsCaseEntity pcsCase, DefencePackCandidate candidate) {

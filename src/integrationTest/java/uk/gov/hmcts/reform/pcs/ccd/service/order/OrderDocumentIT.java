@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.order;
 
 import com.github.kagkarlsson.scheduler.ScheduledExecution;
+import feign.FeignException;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart.Order;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.MoneyJudgment;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderCosts;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentAmendService;
@@ -45,12 +49,17 @@ import uk.gov.hmcts.reform.pcs.config.OrderEventIT;
 import uk.gov.hmcts.reform.pcs.document.model.order.OrderDocumentPayload;
 import uk.gov.hmcts.reform.pcs.document.model.order.OrderDocumentPayload.OrderParty;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.Map;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.serviceUnavailable;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -61,6 +70,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.Action.SAVE_DRAFT;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.Action.SUBMIT_FOR_REVIEW;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderSeal.COUNTY_COURT;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderSeal.HIGH_COURT;
 import static uk.gov.hmcts.reform.pcs.ccd.event.order.ConfirmOrderReview.CONFIRM_ORDER_REVIEW;
 import static uk.gov.hmcts.reform.pcs.ccd.event.order.MakeOrder.MAKE_ORDER;
 import static uk.gov.hmcts.reform.pcs.ccd.task.OrderDocumentGenerationComponent.ORDER_DOCUMENT_TASK_DESCRIPTOR;
@@ -127,6 +137,10 @@ class OrderDocumentIT extends OrderEventIT {
 
         verify(docAssemblyService).generateDocument(
             issued, "CV-PCS-GOR-ENG-Order.docx", OutputType.PDF, "Order for possession");
+        // It names the court managing the case, as location reference data has it when the document is made.
+        assertThat(issued.getCourtName()).isEqualTo(COURT_NAME);
+        assertThat(issued.getCourtAddress()).isEqualTo(COURT_ADDRESS + ", " + COURT_POSTCODE);
+        assertThat(issued.getSealName()).isEqualTo(COURT_NAME);
         assertThat(documents(caseReference, caseworker))
             .extracting(Document::getUrl, Document::getFilename, Document::getCategoryId)
             .containsExactly(tuple(order.getUrl(), "Order for possession.pdf", "ordersAndNoticeOfHearings"));
@@ -138,6 +152,55 @@ class OrderDocumentIT extends OrderEventIT {
         orderDocumentService.generateAndAttach(job);
         verify(docAssemblyService).generateDocument(any(), anyString(), any(), anyString());
         assertThat(documents(caseReference, caseworker)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("makes no document while the court cannot be looked up, leaving the job to retry, and makes it "
+        + "with the court's name and address once it can")
+    void waitsForTheCourtBeforeMakingTheDocument() {
+        long caseReference = cases.issue();
+        var review = submittedForReview(caseReference);
+        Document stored = events.documents().store("Order.pdf");
+        when(docAssemblyService.generateDocument(any(), anyString(), any(), anyString())).thenReturn(stored.getUrl());
+        review.asCaseworker().submitExpectingSuccess(issue(review.order(), true, List.of()));
+        LOCATION_REFERENCE_DATA.resetAll();
+        LOCATION_REFERENCE_DATA.stubFor(get(urlPathEqualTo("/refdata/location/court-venues"))
+            .willReturn(serviceUnavailable()));
+
+        OrderDocumentTaskData job = scheduledGeneration();
+        assertThatThrownBy(() -> orderDocumentService.generateAndAttach(job)).isInstanceOf(FeignException.class);
+        assertThat(documentCount(caseReference)).isZero();
+        assertThat(getScheduledExecutionsForOrderDocumentTask()).hasSize(1);
+
+        courtIsKnown();
+        orderDocumentService.generateAndAttach(job);
+
+        assertThat(documentCount(caseReference)).isOne();
+        verify(docAssemblyService).generateDocument(job.getPayload(), "CV-PCS-GOR-ENG-Order.docx", OutputType.PDF,
+            job.getPayload().getOrderTitle());
+        assertThat(job.getPayload().getCourtName()).isEqualTo(COURT_NAME);
+        assertThat(job.getPayload().getCourtAddress()).isEqualTo(COURT_ADDRESS + ", " + COURT_POSTCODE);
+    }
+
+    @Test
+    @DisplayName("seals an order under the High Court seal as the High Court, still naming the court managing the case")
+    void sealsAHighCourtOrderAsTheHighCourt() {
+        long caseReference = cases.issue();
+        var review = submittedForReview(caseReference);
+        when(docAssemblyService.generateDocument(any(), anyString(), any(), anyString()))
+            .thenReturn(events.documents().store("Order.pdf").getUrl());
+        Order order = review.order();
+        review.asCaseworker().submitExpectingSuccess(new ConfirmOrderReviewRequest(ISSUE, order.id(),
+            order.version(), null, null, new Issue(
+                new IssuedOrder(order.orderType(), order.formData(), WORDING, "the order"), List.of(), HIGH_COURT,
+                true, List.of(), true, ClaimOutcome.of(ClaimOutcome.Kind.OTHER))));
+        OrderDocumentTaskData job = scheduledGeneration();
+        assertThat(job.getPayload().isHighCourtSeal()).isTrue();
+
+        orderDocumentService.generateAndAttach(job);
+
+        assertThat(job.getPayload().getSealName()).isEqualTo("High Court");
+        assertThat(job.getPayload().getCourtName()).isEqualTo(COURT_NAME);
     }
 
     @Test
@@ -214,6 +277,78 @@ class OrderDocumentIT extends OrderEventIT {
             .containsExactly("Select who to serve the order on");
     }
 
+    @Test
+    @DisplayName("leaves a defendant removed before the order was made out of its parties, judgments, service and "
+        + "caption")
+    void leavesOutAPartyRemovedBeforeTheOrder() {
+        long caseReference = cases.issue();
+        addDefendant(caseReference, "John");
+        removeParty(caseReference, "John");
+        UUID claimant = partyId(caseReference, IssuedCases.CLAIMANT);
+        UUID john = partyId(caseReference, "John");
+
+        Actor judge = events.registerActor("Sarah", "Hughes", "caseworker-pcs", "judiciary");
+        assertThat(events.external(caseReference, MAKE_ORDER).as(judge).start().caseContext().defendants())
+            .extracting(OrderStart.Party::name).containsExactly(IssuedCases.DEFENDANT);
+        var review = submittedForReview(caseReference);
+        assertThat(review.asCaseworker().start().caseContext().defendants())
+            .extracting(OrderStart.Party::name).containsExactly(IssuedCases.DEFENDANT);
+
+        assertThat(review.asCaseworker().submitExpectingRejection(issue(review.order(), false, List.of(john)))
+            .errors()).containsExactly(REMOVED_PARTY);
+        assertThat(review.asCaseworker().submitExpectingRejection(issueWithJudgment(review.order(),
+            List.of(partyId(caseReference, "Jane"), john), List.of(claimant))).errors())
+            .containsExactly(REMOVED_PARTY);
+        assertThat(review.asCaseworker().submitExpectingRejection(issueWithJudgment(review.order(),
+            List.of(claimant), List.of(john))).errors())
+            .containsExactly(REMOVED_PARTY);
+
+        review.asCaseworker().submitExpectingSuccess(issue(review.order(), true, List.of()));
+        assertThat(scheduledGeneration().getPayload().getParties()).containsExactly(
+            new OrderParty(IssuedCases.CLAIMANT, "Claimant"), new OrderParty(IssuedCases.DEFENDANT, "Defendant"));
+    }
+
+    @Test
+    @DisplayName("refuses to issue a judgment against a defendant removed after the judge sent the order for review")
+    void refusesAJudgmentAgainstAPartyRemovedDuringReview() {
+        long caseReference = cases.issue();
+        addDefendant(caseReference, "John");
+        var review = submittedForReview(caseReference);
+        assertThat(review.asCaseworker().start().caseContext().defendants())
+            .extracting(OrderStart.Party::name).containsExactly(IssuedCases.DEFENDANT, "John Smith");
+        List<UUID> defendants = List.of(partyId(caseReference, "Jane"), partyId(caseReference, "John"));
+
+        removeParty(caseReference, "John");
+
+        assertThat(review.asCaseworker().submitExpectingRejection(issueWithJudgment(review.order(), defendants,
+            List.of(partyId(caseReference, IssuedCases.CLAIMANT)))).errors()).containsExactly(REMOVED_PARTY);
+        assertThat(jdbcTemplate.queryForObject("SELECT state FROM orders WHERE id = ?", String.class,
+            review.order().id())).isEqualTo("SUBMITTED_FOR_REVIEW");
+    }
+
+    private void addDefendant(long caseReference, String firstName) {
+        cases.update(caseReference, pcsCase -> {
+            PartyEntity defendant = PartyEntity.builder().firstName(firstName).lastName("Smith").build();
+            pcsCase.addParty(defendant);
+            pcsCase.getClaims().getFirst().addParty(defendant, PartyRole.DEFENDANT);
+        });
+    }
+
+    /** Removes the party from the case, as court staff managing its parties would. */
+    private void removeParty(long caseReference, String name) {
+        cases.update(caseReference, pcsCase -> partyOf(pcsCase, name).setRemoved(true));
+    }
+
+    private static ConfirmOrderReviewRequest issueWithJudgment(Order order, List<UUID> debtors,
+                                                               List<UUID> creditors) {
+        var costs = new MoneyJudgment(null, null, new BigDecimal("355.00"), null, null, null, null, null, null,
+            false, debtors, creditors);
+        return new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), null, null, new Issue(
+            new IssuedOrder(order.orderType(), order.formData(), WORDING, "the order"), List.of(), COUNTY_COURT,
+            true, List.of(), true, ClaimOutcome.of(ClaimOutcome.Kind.OTHER), OrderCosts.CLAIMANT_PAYS_SUMMARY,
+            List.of(costs), true));
+    }
+
     /** A judge's order sent for review, as the caseworker reviewing it has it. */
     private Review submittedForReview(long caseReference) {
         Actor judge = events.registerActor("Sarah", "Hughes", "caseworker-pcs", "judiciary");
@@ -227,6 +362,9 @@ class OrderDocumentIT extends OrderEventIT {
             .withClientContext(Map.of("orderId", orderId.toString()));
         return new Review(asCaseworker, asCaseworker.start().order());
     }
+
+    private static final String REMOVED_PARTY =
+        "A party the order names has been removed from the case. Return the order to the judge to reconsider it";
 
     private record Review(ExternalEvent<OrderStart, ConfirmOrderReviewRequest> asCaseworker, Order order) {
     }
@@ -263,6 +401,11 @@ class OrderDocumentIT extends OrderEventIT {
         return pcsCase.getParties().stream()
             .filter(party -> name.equals(party.getOrgName()) || name.equals(party.getFirstName()))
             .findFirst().orElseThrow();
+    }
+
+    private int documentCount(long caseReference) {
+        return jdbcTemplate.queryForObject("SELECT count(*) FROM document WHERE case_id = (SELECT id FROM pcs_case "
+            + "WHERE case_reference = ?)", Integer.class, caseReference);
     }
 
     private String documentType(long caseReference) {

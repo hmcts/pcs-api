@@ -7,10 +7,12 @@ import uk.gov.hmcts.reform.pcs.camunda.TaskType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.message.MessageCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.message.MessageRecipient;
 import uk.gov.hmcts.reform.pcs.ccd.domain.message.MessageSide;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseMessageEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseMessageEntryEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.OrderStepEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.order.OrderTasks;
 import uk.gov.hmcts.reform.pcs.ccd.repository.OrderStepRepository;
@@ -32,6 +34,7 @@ import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
  * review the message; closing one without a reply gives the pool of whoever wrote its latest message a task to see
  * that it is closed. Court staff's query on an order they return is kept as a closed message, pointed at by the step
  * that returned it: the judge answers it by changing the order, from the order's own task, so it gives no task here.
+ * Likewise the judge's message for court staff on an order they submit, which court staff read from its review task.
  */
 @Service
 @RequiredArgsConstructor
@@ -106,8 +109,8 @@ public class MessageService {
         message.setClosureNote(note);
     }
 
-    /** Closes the message without a reply, telling the side that wrote its latest message, whose side it returns. */
-    public MessageSide closeWithoutReply(CaseMessageEntity message, String closedByIdamUserId, String closedBy,
+    /** Closes the message without a reply, telling the side that wrote its latest message. */
+    public void closeWithoutReply(CaseMessageEntity message, String closedByIdamUserId, String closedBy,
                                          String note, boolean fromItsTask) {
         closeTaskUnlessFrom(message, fromItsTask);
         close(message, closedByIdamUserId, closedBy, note);
@@ -116,7 +119,6 @@ public class MessageService {
         String description = taskDescriptionService.createReviewClosedMessageDescription(closedBy,
             message.getSubject(), note, caseReference);
         camundaService.createTask(caseReference, taskFor(told.isJudicial()), description, false, null);
-        return told;
     }
 
     /**
@@ -142,6 +144,35 @@ public class MessageService {
     }
 
     /**
+     * The judge's message for court staff, sent with the order they submit for review, kept on the Messages tab as a
+     * closed message that says it came with the order and when they wrote it. Court staff answer it by issuing or
+     * returning the order, from its review task, so it gives no task here. An order resubmitted with the message it was
+     * last submitted with keeps that one, so the tab shows it once. Saved so the submitting step can point at it.
+     */
+    public CaseMessageEntryEntity recordOrderMessage(OrderEntity order, String judgeIdamUserId, String judgeName,
+                                                     String body) {
+        Optional<CaseMessageEntryEntity> last = order.getId() == null ? Optional.empty()
+            : orderStepRepository.findMessagesByOrderId(order.getId(), OrderState.SUBMITTED_FOR_REVIEW).stream()
+                .findFirst()
+                .map(OrderStepEntity::getMessageEntry);
+        if (last.isPresent() && last.get().getBody().equals(body)) {
+            return last.get();
+        }
+        Instant now = Instant.now(utcClock);
+        CaseMessageEntity message = CaseMessageEntity.builder()
+            .subject("Message with the order written " + WRITTEN.format(now.atZone(UK_ZONE_ID)))
+            .categories(EnumSet.of(MessageCategory.OTHER))
+            .build();
+        CaseMessageEntryEntity entry = entry(new Writing(judgeIdamUserId, judgeName, MessageSide.JUDGE,
+            MessageRecipient.COURT_STAFF, false, body), now);
+        message.addEntry(entry);
+        close(message, judgeIdamUserId, judgeName, "Sent with the order, which went to court staff to review");
+        order.getPcsCase().addMessage(message);
+        orderStepRepository.flush();
+        return entry;
+    }
+
+    /**
      * Closes the case's open messages about the applications that wait for a judge, once a judge sends an order
      * deciding them for review: the order answers them.
      */
@@ -162,7 +193,7 @@ public class MessageService {
 
     /** Court staff's last query on the order, which they returned it with. */
     public Optional<String> lastQuery(OrderEntity order) {
-        return orderStepRepository.findQueriesByOrderId(order.getId()).stream()
+        return orderStepRepository.findMessagesByOrderId(order.getId(), OrderState.RETURNED_TO_JUDGE).stream()
             .findFirst()
             .map(step -> step.getMessageEntry().getBody());
     }

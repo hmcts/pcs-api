@@ -9,7 +9,9 @@ public enum NotificationClaimType {
     POSSESSION_CLAIM("possession_claim"),
     GENERAL_APPLICATION("general_application"),
     NOTICE_OF_CHANGE("notice_of_change"),
-    HEARING("hearing");
+    HEARING("hearing"),
+    ENFORCEMENT("enforcement"),
+    ORDER("order");
 
     private final String value;
 

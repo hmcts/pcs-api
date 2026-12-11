@@ -103,7 +103,7 @@ test.afterEach(async () => {
   PageContentValidation.finaliseTest();
 });
 
-test.describe('[Enforcement - Warrant of Possession]', async () => {
+test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
   test('Warrant - As a Claimant I complete "Warrant of Possession Application" with Eviction Details, Defendant Information, Vulnerable People, Property Access, Financial Details, Suspended Order and ClaimantSOT',
     {
       tag: ['@enforcement', '@regression'],
