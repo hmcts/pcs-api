@@ -91,17 +91,17 @@ export const recordWarrantReturn = {
 
     errorBailiffDateField2: [
       { type: `empty`, input: `empty`, errMessage: `Return date and time is required`, errInlineMessage: `Return date and time is required` },
-      { type: `invalid`, dateTime: invalidDateTime, errMessage: `Return time must be a real time, using the 24-hour clock`, errInlineMessage: `Return time must be a real time, using the 24-hour clock` },
+      { type: `invalid`, dateTime: invalidDateTime, errMessage: `The data entered is not valid for Return date and time`, errInlineMessage: `Return time must be a real time, using the 24-hour clock` },
     ],
 
     errorBailiffDateField3: [
       { type: `empty`, input: `empty`, errMessage: `Return date and time is required`, errInlineMessage: `Return date and time is required` },
-      { type: `invalid`, dateTime: invalidDateTime, errMessage: `Return time must be a real time, using the 24-hour clock`, errInlineMessage: `Return time must be a real time, using the 24-hour clock` },
+      { type: `invalid`, dateTime: invalidDateTime, errMessage: `The data entered is not valid for Return date and time`, errInlineMessage: `Return time must be a real time, using the 24-hour clock` },
     ],
 
     errorBailiffDateField4: [
       { type: `empty`, input: `empty`, errMessage: `Return date and time is required`, errInlineMessage: `Return date and time is required` },
-      { type: `invalid`, dateTime: invalidDateTime, errMessage: `Return time must be a real time, using the 24-hour clock`, errInlineMessage: `Return time must be a real time, using the 24-hour clock` },
+      { type: `invalid`, dateTime: invalidDateTime, errMessage: `The data entered is not valid for Return date and time`, errInlineMessage: `Return time must be a real time, using the 24-hour clock` },
     ],
   },
 };
