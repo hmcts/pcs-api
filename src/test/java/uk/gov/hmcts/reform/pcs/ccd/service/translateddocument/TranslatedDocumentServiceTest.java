@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.ResponseTranslation
 import uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslatedDocumentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslationLanguage;
 import uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslationRelatesToKind;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -150,7 +151,9 @@ class TranslatedDocumentServiceTest {
     }
 
     @Test
-    void shouldNotLinkMainClaimTranslationsOrGiveThemADescription() {
+    void shouldLinkMainClaimTranslationsToTheMainClaimWithNoDescription() {
+        ClaimEntity mainClaim = ClaimEntity.builder().id(UUID.randomUUID()).build();
+        pcsCase.addClaim(mainClaim);
         TranslatedDocumentDetails details = TranslatedDocumentDetails.builder()
             .relatesTo(relatesTo("MAIN_CLAIM"))
             .relatesToKind(TranslationRelatesToKind.MAIN_CLAIM)
@@ -164,9 +167,10 @@ class TranslatedDocumentServiceTest {
         List<DocumentEntity> saved = underTest.saveTranslatedDocuments(CASE_REFERENCE, details);
 
         assertThat(saved)
-            .extracting(DocumentEntity::getType, DocumentEntity::getDescription, DocumentEntity::getGeneralApplication,
-                        DocumentEntity::getCounterClaim, DocumentEntity::getDefendantResponse)
-            .containsExactly(tuple(DocumentType.CLAIM_TRANSLATED, null, null, null, null));
+            .extracting(DocumentEntity::getType, DocumentEntity::getDescription, DocumentEntity::getClaim,
+                        DocumentEntity::getGeneralApplication, DocumentEntity::getCounterClaim,
+                        DocumentEntity::getDefendantResponse)
+            .containsExactly(tuple(DocumentType.CLAIM_TRANSLATED, null, mainClaim, null, null, null));
     }
 
     @Test
@@ -196,6 +200,7 @@ class TranslatedDocumentServiceTest {
                       "rent statement", null),
                 tuple("rent-en.pdf", AccessCodeLetterLanguage.ENGLISH, DocumentType.SUPPORTING_DOCUMENT_TRANSLATED,
                       "rent statement", null));
+        assertThat(saved).extracting(DocumentEntity::getClaim).containsOnlyNulls();
     }
 
     @Test

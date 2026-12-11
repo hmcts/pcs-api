@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslatedDocumentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslatedDocumentEntry;
 import uk.gov.hmcts.reform.pcs.ccd.domain.translateddocument.TranslationRelatesToKind;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -27,7 +28,7 @@ import java.util.function.Function;
 
 /**
  * Saves the translated documents from the Upload translated document event, one document row each,
- * in the Uncategorised folder. Each row is linked to the general application, counterclaim
+ * in the Uncategorised folder. Each row is linked to the main claim, general application, counterclaim
  * or response it translates, so it is shown only to the parties who can see that original.
  */
 @Slf4j
@@ -102,7 +103,11 @@ public class TranslatedDocumentService {
                     find(pcsCase.getDefendantResponses(), DefendantResponseEntity::getId, id, "response");
                 yield document -> document.setDefendantResponse(response);
             }
-            case MAIN_CLAIM, OTHER -> document -> { };
+            case MAIN_CLAIM -> {
+                ClaimEntity claim = pcsCase.getMainClaim();
+                yield document -> document.setClaim(claim);
+            }
+            case OTHER -> document -> { };
         };
     }
 

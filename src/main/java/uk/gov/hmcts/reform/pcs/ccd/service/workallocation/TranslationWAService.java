@@ -39,7 +39,8 @@ public class TranslationWAService {
     private final FeatureToggleService featureToggleService;
 
     public void createTranslateDefendantSubmittedDocumentTask(PcsCaseEntity pcsCaseEntity, PartyEntity party,
-                                                      List<DocumentEntity> documents) {
+                                                      List<DocumentEntity> candidates) {
+        List<DocumentEntity> documents = withoutTranslations(candidates);
         if (documents.isEmpty()) {
             return;
         }
@@ -54,7 +55,8 @@ public class TranslationWAService {
     }
 
     public void createTranslateClaimantSubmittedDocumentTask(PcsCaseEntity pcsCaseEntity, PartyEntity party,
-                                                     List<DocumentEntity> documents) {
+                                                     List<DocumentEntity> candidates) {
+        List<DocumentEntity> documents = withoutTranslations(candidates);
         if (documents.isEmpty()) {
             return;
         }
@@ -164,6 +166,14 @@ public class TranslationWAService {
             .map(genApp -> DocumentEntity.builder()
                 .fileName(documentNameService.expectedGenAppFilename(genApp, mainClaim) + GENERATED_DOC_EXTENSION)
                 .build())
+            .toList();
+    }
+
+    // A caseworker's uploaded translation is linked to its original, so it can be picked up with the original's
+    // documents; it is already translated.
+    private static List<DocumentEntity> withoutTranslations(List<DocumentEntity> documents) {
+        return documents.stream()
+            .filter(document -> document.getType() == null || !document.getType().isTranslation())
             .toList();
     }
 
