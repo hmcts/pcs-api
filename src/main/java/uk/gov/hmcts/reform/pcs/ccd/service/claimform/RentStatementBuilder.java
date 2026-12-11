@@ -20,11 +20,13 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.format
 /**
  * Turns the rent statement a citizen created in the journey into the rows of the rent statement document.
  *
- * <p>A port of pcs-frontend {@code rentHistory.ts} ({@code rentTableWithArrears} and
- * {@code rentStatementPeriods}): rows are grouped by period and the periods put in order; within a period the
- * row holding the rent due comes first and its payments follow in the order they were made, one without a date
- * last. The first payment sits on the period's own row; further ones are rows with no due date or amount. The
- * cumulative arrears after each row are the rent due so far less the payments so far.</p>
+ * <p>Based on pcs-frontend {@code rentHistory.ts} ({@code rentTableWithArrears} and
+ * {@code rentStatementPeriods}): rows are grouped by period and the periods put in order. Within a period every
+ * entry with a rent due amount gets a row of its own, in the order given, and the payments follow in the order
+ * they were made, one without a date last. Payments are paired onto the rows: the k-th payment sits on the
+ * period's k-th due row, and payments beyond the last due row are rows with no due date or amount. A period with
+ * no rent due at all is one row from its first entry. The cumulative arrears after each row are the rent due so
+ * far less the payments so far.</p>
  *
  * <p>All formatting is in {@link #row}, so a change to how money or dates read is made in one place.</p>
  */
@@ -53,29 +55,36 @@ public class RentStatementBuilder {
         BigDecimal arrears = BigDecimal.ZERO;
         for (var periodEntries : byPeriod.entrySet()) {
             List<CitizenClaimRentPeriodEntry> inPeriod = periodEntries.getValue();
-            CitizenClaimRentPeriodEntry due = inPeriod.stream()
-                .filter(entry -> entry.getAmountDue() != null).findFirst().orElse(inPeriod.getFirst());
+            List<CitizenClaimRentPeriodEntry> dues = inPeriod.stream()
+                .filter(entry -> entry.getAmountDue() != null).toList();
+            if (dues.isEmpty()) {
+                dues = List.of(inPeriod.getFirst());
+            }
             List<CitizenClaimRentPeriodEntry> payments = inPeriod.stream()
                 .filter(entry -> entry.getAmountPaid() != null)
                 .sorted(Comparator.comparing(CitizenClaimRentPeriodEntry::getDatePaid,
                     Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
 
-            LocalDate dateDue = due.getDateDue() != null ? due.getDateDue() : periodEntries.getKey();
-            // Like the frontend, every row's rent due counts towards the arrears, but only the row holding the
-            // period's rent due is shown; another row's due amount is in the running total without a line of its own.
-            arrears = arrears.add(inPeriod.stream().map(entry -> zeroIfNull(entry.getAmountDue()))
-                .reduce(BigDecimal.ZERO, BigDecimal::add));
-            if (payments.isEmpty()) {
-                rows.add(row(dateDue, due.getAmountDue(), null, null, arrears));
-                continue;
-            }
-            for (int i = 0; i < payments.size(); i++) {
-                CitizenClaimRentPeriodEntry payment = payments.get(i);
-                arrears = arrears.subtract(payment.getAmountPaid());
-                rows.add(i == 0
-                    ? row(dateDue, due.getAmountDue(), payment.getDatePaid(), payment.getAmountPaid(), arrears)
-                    : row(null, null, payment.getDatePaid(), payment.getAmountPaid(), arrears));
+            int rowCount = Math.max(dues.size(), payments.size());
+            for (int i = 0; i < rowCount; i++) {
+                CitizenClaimRentPeriodEntry due = i < dues.size() ? dues.get(i) : null;
+                CitizenClaimRentPeriodEntry payment = i < payments.size() ? payments.get(i) : null;
+                if (due != null) {
+                    arrears = arrears.add(zeroIfNull(due.getAmountDue()));
+                }
+                if (payment != null) {
+                    arrears = arrears.subtract(payment.getAmountPaid());
+                }
+                LocalDate dateDue = null;
+                if (due != null) {
+                    dateDue = due.getDateDue() != null ? due.getDateDue() : periodEntries.getKey();
+                }
+                rows.add(row(dateDue,
+                    due == null ? null : due.getAmountDue(),
+                    payment == null ? null : payment.getDatePaid(),
+                    payment == null ? null : payment.getAmountPaid(),
+                    arrears));
             }
         }
 
