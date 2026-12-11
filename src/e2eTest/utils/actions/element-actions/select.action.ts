@@ -31,11 +31,13 @@ export class SelectAction implements IAction {
       page.locator(`//*[contains(normalize-space(.),"${label}")]/following::select[1]`),
     ];
 
-    // count() does not poll.
+    // count() does not poll. Wait for a *visible* match: a conditional page can keep a hidden
+    // select with the same label attached (e.g. two "Return name" dropdowns, one per Outcome).
     await strategies[0]
       .or(strategies[1])
+      .filter({ visible: true })
       .first()
-      .waitFor({ state: 'attached', timeout: SHORT_TIMEOUT })
+      .waitFor({ state: 'visible', timeout: SHORT_TIMEOUT })
       .catch(() => undefined);
 
     if (index !== undefined && !Number.isNaN(index)) {
@@ -48,6 +50,13 @@ export class SelectAction implements IAction {
       return strategies[1].filter({ visible: true }).nth(index);
     }
 
+    // Prefer a single visible match so a hidden same-label select is never picked.
+    for (const strategy of strategies) {
+      const visible = strategy.filter({ visible: true });
+      if ((await visible.count()) === 1) {
+        return visible;
+      }
+    }
     for (const strategy of strategies) {
       if ((await strategy.count()) === 1) {
         return strategy;

@@ -15,6 +15,7 @@ import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport.Actor;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
@@ -25,10 +26,19 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalCla
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherTenancyGroundReason;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRegulatedGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.page.citizenmakepossessionclaim.CitizenMakePossessionClaimDraftSavePage;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
@@ -38,6 +48,7 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -323,6 +334,93 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
         assertThat(reopened.getAdditionalDefendants()).isEqualTo(VerticalYesNo.YES);
         assertThat(reopened.getDefendantsConfirmed()).isEqualTo(VerticalYesNo.NO);
         assertThat(reopened.getConfirmedSections()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("saves the tenancy type, start date and agreement answers, which the next start reads")
+    void savesTheTenancy() {
+        CitizenPossessionClaim withTenancy = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        withTenancy.setTenancy(CitizenClaimTenancy.builder()
+            .tenancyType(CitizenClaimTenancyType.OTHER)
+            .otherTenancyTypeDetails("Licence to occupy")
+            .tenancyStartDate(LocalDate.of(2023, 4, 1))
+            .tenancyAgreementAvailable(VerticalYesNo.YES)
+            .tenancyAgreementDocuments(List.of(ListValue.<Document>builder().id("1").value(
+                Document.builder()
+                    .url("http://dm-store/documents/agreement.pdf")
+                    .binaryUrl("http://dm-store/documents/agreement.pdf/binary")
+                    .filename("agreement.pdf")
+                    .build()).build()))
+            .build());
+
+        assertThat(saveDraft(withTenancy).getErrors()).isNullOrEmpty();
+
+        CitizenClaimTenancy reread = startedClaim().getTenancy();
+        assertThat(reread.getTenancyType()).isEqualTo(CitizenClaimTenancyType.OTHER);
+        assertThat(reread.getOtherTenancyTypeDetails()).isEqualTo("Licence to occupy");
+        assertThat(reread.getTenancyStartDate()).isEqualTo(LocalDate.of(2023, 4, 1));
+        assertThat(reread.getTenancyAgreementAvailable()).isEqualTo(VerticalYesNo.YES);
+        assertThat(reread.getTenancyAgreementDocuments()).hasSize(1);
+        assertThat(reread.getTenancyAgreementDocuments().getFirst().getValue().getFilename())
+            .isEqualTo("agreement.pdf");
+        assertThat(storedDraftJson()).contains("\"tenancyType\":\"OTHER\"");
+    }
+
+    @Test
+    @DisplayName("saves the assured, regulated, other tenancy and excluded grounds with their reasons")
+    void savesTheGrounds() {
+        CitizenPossessionClaim withGrounds = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        withGrounds.setGrounds(CitizenClaimGrounds.builder()
+            .hasRentArrearsGrounds(VerticalYesNo.YES)
+            .rentArrearsGrounds(Set.of(PrivateLandlordAssuredGround.GROUND_8, PrivateLandlordAssuredGround.GROUND_10))
+            .hasOtherGrounds(VerticalYesNo.YES)
+            .otherGrounds(Set.of(PrivateLandlordAssuredGround.GROUND_14, PrivateLandlordAssuredGround.OTHER))
+            .otherGroundsDetails("Another reason")
+            .groundReasons(List.of(ListValue.<CitizenClaimGroundReason>builder().id("1").value(
+                CitizenClaimGroundReason.builder()
+                    .ground(PrivateLandlordAssuredGround.GROUND_14).reason("Noise every night").build()).build()))
+            .hasExcludedGrounds(VerticalYesNo.YES)
+            .excludedGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL))
+            .excludedOtherGroundDetails("Other excluded detail")
+            .excludedReason("Excluded reason")
+            .otherTenancyGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS))
+            .otherTenancyGroundReasons(List.of(ListValue.<CitizenClaimOtherTenancyGroundReason>builder().id("1")
+                .value(CitizenClaimOtherTenancyGroundReason.builder()
+                           .ground(IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS)
+                           .reason("Serious offence").build()).build()))
+            .regulatedGrounds(Set.of(PrivateLandlordRegulatedGround.REGULATED_GROUND_1,
+                                     PrivateLandlordRegulatedGround.REGULATED_GROUND_11))
+            .regulatedGroundReasons(List.of(ListValue.<CitizenClaimRegulatedGroundReason>builder().id("1")
+                .value(CitizenClaimRegulatedGroundReason.builder()
+                           .ground(PrivateLandlordRegulatedGround.REGULATED_GROUND_11)
+                           .reason("Owner returning").build()).build()))
+            .build());
+
+        assertThat(saveDraft(withGrounds).getErrors()).isNullOrEmpty();
+
+        CitizenClaimGrounds reread = startedClaim().getGrounds();
+        assertThat(reread.getHasRentArrearsGrounds()).isEqualTo(VerticalYesNo.YES);
+        assertThat(reread.getRentArrearsGrounds())
+            .containsExactlyInAnyOrder(PrivateLandlordAssuredGround.GROUND_8, PrivateLandlordAssuredGround.GROUND_10);
+        assertThat(reread.getOtherGrounds())
+            .containsExactlyInAnyOrder(PrivateLandlordAssuredGround.GROUND_14, PrivateLandlordAssuredGround.OTHER);
+        assertThat(reread.getOtherGroundsDetails()).isEqualTo("Another reason");
+        assertThat(reread.getGroundReasons()).hasSize(1);
+        assertThat(reread.getGroundReasons().getFirst().getValue().getGround())
+            .isEqualTo(PrivateLandlordAssuredGround.GROUND_14);
+        assertThat(reread.getGroundReasons().getFirst().getValue().getReason()).isEqualTo("Noise every night");
+        assertThat(reread.getHasExcludedGrounds()).isEqualTo(VerticalYesNo.YES);
+        assertThat(reread.getExcludedGrounds()).containsExactly(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL);
+        assertThat(reread.getExcludedOtherGroundDetails()).isEqualTo("Other excluded detail");
+        assertThat(reread.getExcludedReason()).isEqualTo("Excluded reason");
+        assertThat(reread.getOtherTenancyGrounds()).containsExactly(IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS);
+        assertThat(reread.getOtherTenancyGroundReasons().getFirst().getValue().getReason())
+            .isEqualTo("Serious offence");
+        assertThat(reread.getRegulatedGrounds()).containsExactlyInAnyOrder(
+            PrivateLandlordRegulatedGround.REGULATED_GROUND_1, PrivateLandlordRegulatedGround.REGULATED_GROUND_11);
+        assertThat(reread.getRegulatedGroundReasons().getFirst().getValue().getGround())
+            .isEqualTo(PrivateLandlordRegulatedGround.REGULATED_GROUND_11);
+        assertThat(reread.getRegulatedGroundReasons().getFirst().getValue().getReason()).isEqualTo("Owner returning");
     }
 
     @Test

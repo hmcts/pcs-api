@@ -46,6 +46,9 @@ security:
 spring:
   config:
     import: "optional:configtree:/mnt/secrets/pcs/"
+  http:
+    converters:
+      preferred-json-mapper: jackson2
   application:
     name: pcs api
   cloud:
@@ -113,6 +116,8 @@ flyway:
   noop:
     strategy: ${FLYWAY_NOOP_STRATEGY:false}
 idam:
+  client:
+    secret: ${IDAM_CLIENT_SECRET:}
   api:
     url: ${IDAM_API_URL:http://localhost:5062}
   s2s-auth:
@@ -153,6 +158,9 @@ location-reference:
 notify:
   api-url: ${NOTIFY_URL:http://localhost:8083}
   api-key: ${PCS_NOTIFY_API_KEY:AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA}
+  links:
+    frontend-url: https://pcs.platform.hmcts.net
+    manage-case-url: https://manage-case.platform.hmcts.net
   send-email:
     max-retries: ${NOTIFY_SEND_EMAIL_MAX_RETRIES:5}
     backoff-delay-seconds: ${NOTIFY_SEND_EMAIL_BACKOFF_DELAY_SECONDS:300s}
@@ -344,6 +352,18 @@ bulk-print:
     # Letters sent before PCS recorded recipients get them from Send Letter, which deletes PCS letters at 6 months.
     recipient-max-age-days: ${LETTER_STATUS_SYNC_RECIPIENT_MAX_AGE_DAYS:180}
 
+# Candidate selection for PcsRetainAndDisposePolicy (SDK retain-and-dispose marks these cases).
+expired-case-deletion:
+  discard-after-days: ${EXPIRED_CASE_DELETION_DISCARD_AFTER_DAYS:30}
+  sql-limit: ${EXPIRED_CASE_DELETION_SQL_LIMIT:200}
+
+case-bundle-cleanup:
+  # Off switch. Any instance can run the clean-up, so turn it off on both pcs-api and pcs-bundle-worker.
+  enabled: ${CASE_BUNDLE_CLEANUP_ENABLED:true}
+  schedule: ${CASE_BUNDLE_CLEANUP_SCHEDULE:FIXED_DELAY|3600s}
+  # The most bundles one run deletes; the rest wait for the next.
+  batch-size: ${CASE_BUNDLE_CLEANUP_BATCH_SIZE:5000}
+
 respond-to-claim-draft-deletion:
   schedule: ${RESPOND_TO_CLAIM_DRAFT_DELETION_SCHEDULE:DAILY|01:00}
   discard-after-days: ${RESPOND_TO_CLAIM_DRAFT_DELETION_DISCARD_AFTER_DAYS:30}
@@ -456,6 +476,18 @@ shutter:
 
 ccd:
   decentralised-runtime:
+    retain-and-dispose:
+      # off | dry-run | live. Prefer dry-run in preview before enabling live.
+      mode: ${CCD_RETAIN_AND_DISPOSE_MODE:off}
+      cron: ${CCD_RETAIN_AND_DISPOSE_CRON:0 0 2 * * *}
+      zone: ${CCD_RETAIN_AND_DISPOSE_ZONE:UTC}
+      maximum-candidate-percentage: ${CCD_RETAIN_AND_DISPOSE_MAXIMUM_CANDIDATE_PERCENTAGE:5}
+      maximum-candidate-percentage-by-state:
+        AWAITING_SUBMISSION_TO_HMCTS: ${CCD_RETAIN_AND_DISPOSE_MAX_PCT_AWAITING_SUBMISSION:5}
+        PENDING_CASE_ISSUED: ${CCD_RETAIN_AND_DISPOSE_MAX_PCT_PENDING_CASE_ISSUED:5}
+      system-user:
+        username: ${PCS_IDAM_SYSTEM_USERNAME:pcs-system-user@localhost}
+        password: ${PCS_IDAM_SYSTEM_PASSWORD:password}
     noc:
       enabled: true
     system-user:
@@ -504,10 +536,14 @@ service-hearing-values:
   hearing-is-linked-flag: false
   location-type: court
   role-types:
-      - "24"
-      - "45"
+    - "24"
+    - "45"
   preferred-hearing-channel: INTER
   number-of-days-offset: 57
+  number-of-days-start-offset: 27
+  hearing-type: AAA3-FPH
+  hearing-channels:
+    - INTER
+  hearing-priority: Standard
   case-type-category: caseType
   case-sub-type-category: caseSubType
-
