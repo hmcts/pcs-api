@@ -34,7 +34,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart.Order;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MoneyJudgment;
-import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderCosts;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -341,12 +340,11 @@ class OrderDocumentIT extends OrderEventIT {
 
     private static ConfirmOrderReviewRequest issueWithJudgment(Order order, List<UUID> debtors,
                                                                List<UUID> creditors) {
-        var costs = new MoneyJudgment(null, null, new BigDecimal("355.00"), null, null, null, null, null, null,
+        var arrears = new MoneyJudgment(new BigDecimal("355.00"), null, null, null, null, null, null, null,
             false, debtors, creditors);
         return new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), null, null, new Issue(
             new IssuedOrder(order.orderType(), order.formData(), WORDING, "the order"), List.of(), COUNTY_COURT,
-            true, List.of(), true, ClaimOutcome.of(ClaimOutcome.Kind.OTHER), OrderCosts.CLAIMANT_PAYS_SUMMARY,
-            List.of(costs), true));
+            true, List.of(), true, ClaimOutcome.of(ClaimOutcome.Kind.OTHER), List.of(arrears), true));
     }
 
     /** A judge's order sent for review, as the caseworker reviewing it has it. */

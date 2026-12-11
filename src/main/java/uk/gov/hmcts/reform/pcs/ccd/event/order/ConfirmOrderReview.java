@@ -188,7 +188,6 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
         if (!issue.serveAllParties()) {
             order.getServedParties().addAll(partiesToServe(order, issue.partiesToServe()));
         }
-        order.setCosts(issue.costs());
         order.setRestitutionPermitted(issue.restitutionPermitted());
         order.setHighCourtEnforcement(issue.highCourtEnforcement());
         issue.moneyJudgments().stream()
