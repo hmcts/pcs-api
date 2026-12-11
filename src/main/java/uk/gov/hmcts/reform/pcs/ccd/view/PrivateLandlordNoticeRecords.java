@@ -19,9 +19,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 
 /**
  * The methods a private landlord's notice was served by, each with its date and details, and the primary method.
- * A submitted claim stores the primary on the notice, with a row for each method, because the case data carries only
- * the primary method for the defendant pages; an early citizen claim has the primary and no rows. A draft holds the
- * methods in the case data.
+ * A submitted claim's methods come from the notice's method rows, and its primary from the method stored on the
+ * notice, which is also the only method when there are no rows. A draft's methods come from the case data.
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class PrivateLandlordNoticeRecords {
