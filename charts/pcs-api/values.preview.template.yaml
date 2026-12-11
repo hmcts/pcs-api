@@ -58,6 +58,8 @@ java:
     RESPOND_TO_CLAIM_DRAFT_DELETION_DISCARD_AFTER_DAYS: "30"
     ENFORCEMENT_DRAFT_DELETION_SCHEDULE: "DAILY|03:15"
     ENFORCEMENT_DRAFT_DELETION_DISCARD_AFTER_DAYS: "30"
+    COUNTERCLAIM_DRAFT_DELETION_SCHEDULE: "DAILY|03:30"
+    COUNTERCLAIM_DRAFT_DELETION_DISCARD_AFTER_DAYS: "90"
     DOC_ASSEMBLY_URL: http://dg-docassembly-aat.service.core-compute-aat.internal
     SEND_LETTER_URL: http://rpe-send-letter-service-aat.service.core-compute-aat.internal
     IDAM_API_URL: https://idam-api.aat.platform.hmcts.net
