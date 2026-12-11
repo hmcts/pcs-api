@@ -101,6 +101,17 @@ class ManagePartyOptionsPageTest extends BasePageTest {
     }
 
     @Test
+    void shouldRetainThePartyVersionWhileItIsHidden() {
+        assertThat(event.getFields().getFields().stream().map(Field.FieldBuilder::build).toList())
+            .filteredOn(field -> "updateParty_PartyVersion".equals(field.getId()))
+            .singleElement()
+            .satisfies(field -> {
+                assertThat(field.getShowCondition()).isEqualTo("[STATE]=\"NEVER_SHOW\"");
+                assertThat(field.isRetainHiddenValue()).isTrue();
+            });
+    }
+
+    @Test
     void shouldNotPrepopulateRemovePartyDetailsWhenRelease14IsDisabled() {
         // Given
         UUID partyId = UUID.randomUUID();
@@ -137,6 +148,7 @@ class ManagePartyOptionsPageTest extends BasePageTest {
 
         PartyEntity partyEntity = PartyEntity.builder()
             .id(partyId)
+            .version(7)
             .address(addressEntity)
             .emailAddress("john@test.com")
             .phoneNumber("07000000000")
@@ -161,6 +173,7 @@ class ManagePartyOptionsPageTest extends BasePageTest {
         callMidEventHandler(caseData);
 
         // Then
+        assertThat(updatePartyDetails.getPartyVersion()).isEqualTo(7);
         assertThat(updatePartyDetails.getPartyType()).isEqualTo(PartyType.DEFENDANT);
         assertThat(updatePartyDetails.getAddress().getAddressLine1()).isEqualTo("1 Test Street");
         assertThat(updatePartyDetails.getAddress().getPostTown()).isEqualTo("Testville");
@@ -203,13 +216,14 @@ class ManagePartyOptionsPageTest extends BasePageTest {
         // Given
         UUID partyId = UUID.randomUUID();
         LocalDate dateOfBirth = LocalDate.of(1990, 1, 1);
-        PartyEntity partyEntity = PartyEntity.builder().id(partyId).dateOfBirth(dateOfBirth).build();
+        PartyEntity partyEntity = PartyEntity.builder().id(partyId).version(3).dateOfBirth(dateOfBirth).build();
 
         when(partyService.getPartyEntityById(partyId, TEST_CASE_REFERENCE)).thenReturn(partyEntity);
 
         UpdatePartyDetails updatePartyDetails = UpdatePartyDetails.builder()
             .partyToUpdate(buildPartyRadioList(partyId))
             .previouslySelectedPartyId(partyId.toString())
+            .partyVersion(2)
             .email("caseworker-entered@test.com")
             .build();
 
@@ -223,6 +237,7 @@ class ManagePartyOptionsPageTest extends BasePageTest {
 
         // Then
         assertThat(updatePartyDetails.getEmail()).isEqualTo("caseworker-entered@test.com");
+        assertThat(updatePartyDetails.getPartyVersion()).isEqualTo(2);
         verify(partyService, never()).getPartyRole(partyEntity);
         verifyNoInteractions(addressMapper);
     }

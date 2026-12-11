@@ -55,6 +55,10 @@ public class UpdatePartyDetails {
     @JsonSerialize(using = EmptyStringLocalDateSerializer.class)
     private Optional<LocalDate> dateOfBirth;
 
+    @JsonProperty("updateParty_PartyVersion")
+    @CCD(label = "Party version", searchable = false)
+    private Integer partyVersion;
+
     @JsonProperty("updateParty_PreviouslySelectedPartyId")
     @CCD(label = "Previously selected party")
     private String previouslySelectedPartyId;

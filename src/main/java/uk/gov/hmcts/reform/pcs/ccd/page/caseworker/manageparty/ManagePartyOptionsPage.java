@@ -89,6 +89,7 @@ public class ManagePartyOptionsPage implements CcdPageConfiguration {
                 .mandatory(
                     UpdatePartyDetails::getPartyToUpdate,
                     UPDATE_PARTY_CONDITION)
+                .readonly(UpdatePartyDetails::getPartyVersion, ShowConditions.NEVER_SHOW, true)
                 .readonly(UpdatePartyDetails::getPreviouslySelectedPartyId, ShowConditions.NEVER_SHOW, true)
                 .readonly(UpdatePartyDetails::getPartyType, ShowConditions.NEVER_SHOW, true)
             .done();
@@ -136,6 +137,7 @@ public class ManagePartyOptionsPage implements CcdPageConfiguration {
             case DEFENDANT -> PartyType.DEFENDANT;
             default -> null;
         };
+        updatePartyDetails.setPartyVersion(partyEntity.getVersion());
         updatePartyDetails.setPartyType(partyType);
         updatePartyDetails.setAddress(clearPreviousAddress(partyEntity.getAddress()));
         updatePartyDetails.setEmail(blankIfNull(partyEntity.getEmailAddress()));

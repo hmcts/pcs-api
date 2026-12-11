@@ -1,7 +1,11 @@
 package uk.gov.hmcts.reform.pcs.ccd.event.caseworker.manageparty;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.callback.Submit;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
@@ -26,6 +30,7 @@ import java.util.UUID;
 
 @Component("managePartySubmitEventHandler")
 @RequiredArgsConstructor
+@Slf4j
 public class SubmitEventHandler implements Submit<PCSCase, State> {
 
     private final PcsCaseService pcsCaseService;
@@ -42,7 +47,13 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
 
         if (partyDetails.getManagePartyOptions() == ManagePartyOptions.UPDATE) {
             UpdatePartyDetails updatePartyDetails = caseData.getUpdatePartyDetails();
-            updatePartyService.updateParty(updatePartyDetails, eventPayload.caseReference());
+            try {
+                updatePartyService.updateParty(updatePartyDetails, eventPayload.caseReference());
+            } catch (OptimisticLockingFailureException exception) {
+                log.warn("Party {} changed since the form was opened for case {}",
+                         updatePartyDetails.getPartyToUpdate().getValueCode(), eventPayload.caseReference());
+                throw new ResponseStatusException(HttpStatus.CONFLICT, null, exception);
+            }
 
             return SubmitResponse.<State>builder()
                 .confirmationBody(buildUpdateConfirmationMarkdown(caseData, eventPayload.caseReference()))
