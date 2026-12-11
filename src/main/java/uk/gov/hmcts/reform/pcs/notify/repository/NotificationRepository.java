@@ -17,4 +17,6 @@ public interface NotificationRepository extends JpaRepository<CaseNotification, 
     Optional<CaseNotification> findByProviderNotificationId(UUID providerNotificationId);
 
     List<CaseNotification> findAllByPcsCase_Id(UUID caseId);
+
+    void deleteByPcsCase_Id(UUID caseId);
 }

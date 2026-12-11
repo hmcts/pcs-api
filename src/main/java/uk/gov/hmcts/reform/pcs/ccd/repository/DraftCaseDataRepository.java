@@ -26,6 +26,9 @@ public interface DraftCaseDataRepository extends JpaRepository<DraftCaseDataEnti
     Optional<DraftCaseDataEntity> findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
         long caseReference, EventId eventId, String organisationId);
 
+    List<DraftCaseDataEntity> findByCaseReferenceAndEventId(
+            long caseReference, EventId eventId);
+
     boolean existsByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
         long caseReference, EventId eventId, String organisationId);
 
@@ -60,6 +63,14 @@ public interface DraftCaseDataRepository extends JpaRepository<DraftCaseDataEnti
           AND d.createdAt < :cutoff
         """)
     int deleteByEventIdAndCutoff(@Param("eventId") EventId eventId, @Param("cutoff") Instant cutoff);
+
+    @Modifying
+    @Query("""
+        DELETE FROM DraftCaseDataEntity d
+        WHERE d.eventId = :eventId
+          AND d.lastModifiedAt < :cutoff
+        """)
+    int deleteByEventIdAndLastModifiedBefore(@Param("eventId") EventId eventId, @Param("cutoff") Instant cutoff);
 
     @Modifying
     @Query("""
