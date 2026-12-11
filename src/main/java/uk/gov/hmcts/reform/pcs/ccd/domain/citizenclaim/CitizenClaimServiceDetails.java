@@ -14,8 +14,8 @@ import static uk.gov.hmcts.ccd.sdk.type.FieldType.MultiSelectList;
 /**
  * How a document was served on the contract holder in Wales: the written terms of the occupation contract, the energy
  * performance certificate, the gas safety report or the EICR. It offers the same ways as serving notice
- * ({@link CitizenClaimNotice}) and shares its dates and details ({@link CitizenClaimServiceMethodDetails}), so the frontend
- * asks them with the same question.
+ * ({@link CitizenClaimNotice}) and shares its dates and details ({@link CitizenClaimServiceMethodDetails}), so the
+ * frontend asks them with the same question.
  */
 @SuperBuilder(toBuilder = true)
 @Data
