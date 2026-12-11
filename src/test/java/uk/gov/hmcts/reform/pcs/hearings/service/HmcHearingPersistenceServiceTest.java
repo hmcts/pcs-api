@@ -474,6 +474,87 @@ class HmcHearingPersistenceServiceTest {
     }
 
     @Test
+    void shouldSaveTheRestOfTheHearingWhenHmcLeftOutTheHearingType() {
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.empty());
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(pcsCase));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(any()))
+            .thenReturn(Optional.empty());
+        GetHearingResponse noType = reply();
+        noType.getHearingDetails().setHearingType(null);
+
+        underTest.save(notification(CASE_REFERENCE), noType, IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        verify(hearingRepository).save(any(HearingEntity.class));
+        verify(hearingRequirementsRepository, never()).save(any());
+        verify(plannedHearingRepository).save(any());
+    }
+
+    @Test
+    void shouldSaveNoRequestWhenHmcLeftOutThePriority() {
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.empty());
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(pcsCase));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(any()))
+            .thenReturn(Optional.empty());
+        GetHearingResponse noPriority = reply();
+        noPriority.getHearingDetails().setHearingPriorityType(null);
+
+        underTest.save(notification(CASE_REFERENCE), noPriority, IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        verify(hearingRequirementsRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldSaveNoRequestWhenHmcLeftOutTheRequestDetails() {
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.empty());
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(pcsCase));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(any()))
+            .thenReturn(Optional.empty());
+        GetHearingResponse noRequestDetails = reply();
+        noRequestDetails.setRequestDetails(null);
+
+        underTest.refresh(CASE_REFERENCE, HEARING_ID, noRequestDetails, IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        verify(hearingRequirementsRepository, never()).existsByHearingAndHmcHearingRequestVersion(any(), any());
+        verify(hearingRequirementsRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldRefreshAHearingKeepingTheSavedStatusWhenTheReplyHasNone() {
+        HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID)
+            .hmcHearingStatus("LISTED").build();
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
+            .thenReturn(Optional.empty());
+
+        underTest.refresh(CASE_REFERENCE, HEARING_ID, reply(), IDEMPOTENCY_KEY);
+        SystemEventResult result = runTheEvent();
+
+        assertThat(result.eventId()).isEqualTo("hmcHearingUpdated");
+        assertThat(existing.getHmcHearingStatus()).isEqualTo("LISTED");
+        verify(hearingRequirementsRepository).save(any());
+        verify(plannedHearingRepository).save(any());
+    }
+
+    @Test
+    void shouldRefreshAHearingTakingTheStatusFromTheReply() {
+        HearingEntity existing = HearingEntity.builder().pcsCase(pcsCase).hmcHearingId(HEARING_ID)
+            .hmcHearingStatus("AWAITING_LISTING").build();
+        when(hearingRepository.findByHmcHearingId(HEARING_ID)).thenReturn(Optional.of(existing));
+        when(plannedHearingRepository.findFirstByHearingOrderByPcsPlannedHearingVersionDesc(existing))
+            .thenReturn(Optional.empty());
+        GetHearingResponse listed = reply();
+        listed.getRequestDetails().setStatus("LISTED");
+
+        underTest.refresh(CASE_REFERENCE, HEARING_ID, listed, IDEMPOTENCY_KEY);
+        runTheEvent();
+
+        assertThat(existing.getHmcHearingStatus()).isEqualTo("LISTED");
+    }
+
+    // Has the executor run the action as part of save, as the real one does, so save can report what it added.
     void shouldRejectAReplyWithNoRequestDetails() {
         GetHearingResponse reply = reply();
         reply.setRequestDetails(null);

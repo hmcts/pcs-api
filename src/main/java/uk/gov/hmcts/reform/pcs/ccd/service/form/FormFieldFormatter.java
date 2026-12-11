@@ -26,6 +26,8 @@ public final class FormFieldFormatter {
     }
 
     private static final DateTimeFormatter LONG_DATE_FORMAT = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK);
+    private static final DateTimeFormatter WELSH_LONG_DATE_FORMAT =
+        DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("cy"));
     private static final DateTimeFormatter TIME_WITH_MINUTES = DateTimeFormatter.ofPattern("h:mma", Locale.UK);
     private static final DateTimeFormatter TIME_ON_THE_HOUR = DateTimeFormatter.ofPattern("ha", Locale.UK);
     private static final DateTimeFormatter MONTH_AND_YEAR = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK);
@@ -69,6 +71,11 @@ public final class FormFieldFormatter {
     // Long date, e.g. "10 January 2024". Null-safe.
     public static String formatLongDate(LocalDate date) {
         return date == null ? null : date.format(LONG_DATE_FORMAT);
+    }
+
+    // Long date with the Welsh month, e.g. "10 Hydref 2026". Null-safe.
+    public static String formatWelshLongDate(LocalDate date) {
+        return date == null ? null : date.format(WELSH_LONG_DATE_FORMAT);
     }
 
     // Short time, e.g. "3:40pm", or "10am" on the hour

@@ -24,6 +24,23 @@ public class DurationFormatter {
         return String.join(" ", durationParts);
     }
 
+    // A Welsh noun stays singular after a number, e.g. "2 awr 15 munud"
+    public String formatWelsh(Integer days, Integer hours, Integer minutes) {
+        List<String> durationParts = new ArrayList<>();
+
+        if (days != null && days > 0) {
+            durationParts.add(days + " diwrnod");
+        }
+        if (hours != null && hours > 0) {
+            durationParts.add(hours + " awr");
+        }
+        if (minutes != null && minutes > 0) {
+            durationParts.add(minutes + " munud");
+        }
+
+        return String.join(" ", durationParts);
+    }
+
     private String buildDurationLabel(int value, String label) {
         String suffix = value == 1 ? "" : "s";
         return value + " " + label + suffix;

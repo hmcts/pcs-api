@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ActivityDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityStatus;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.GenerationDetails;
@@ -24,7 +25,9 @@ import java.util.UUID;
 /**
  * Records claim-form generation outcomes in the claim_activity_log table. Failure rows carry
  * {@link GenerationDetails} in the {@code details} column; which document a success created is
- * derivable from the document table's owning pointers, not stored on the log.
+ * derivable from the document table's owning pointers, not stored on the log, except a new hearing notice's
+ * success, which carries {@link uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.HearingNoticeIssuedDetails}
+ * as its audit record.
  *
  * <p>Success is written in the caller's transaction, so it commits atomically with the document
  * attach. Failure is written in its own transaction ({@code REQUIRES_NEW}) so the row survives the
@@ -52,6 +55,11 @@ public class ClaimActivityLogService {
         record(pcsCase, party, ClaimActivityStatus.SUCCESS, null);
     }
 
+    @Transactional
+    public void logGenerationSuccess(PcsCaseEntity pcsCase, PartyEntity party, ActivityDetails details) {
+        record(pcsCase, party, ClaimActivityStatus.SUCCESS, details);
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void logGenerationFailure(long caseReference, GenerationDetails details) {
         PcsCaseEntity pcsCase = pcsCaseService.loadCase(caseReference);
@@ -65,7 +73,7 @@ public class ClaimActivityLogService {
     }
 
     private void record(PcsCaseEntity pcsCase, PartyEntity party,
-                        ClaimActivityStatus status, GenerationDetails details) {
+                        ClaimActivityStatus status, ActivityDetails details) {
         claimActivityLogRepository.save(
             ClaimActivityLogEntity.builder()
                 .pcsCase(pcsCase)
@@ -76,7 +84,7 @@ public class ClaimActivityLogService {
                 .build());
     }
 
-    private String toJson(GenerationDetails details) {
+    private String toJson(ActivityDetails details) {
         if (details == null) {
             return null;
         }
@@ -84,7 +92,7 @@ public class ClaimActivityLogService {
             return objectMapper.writeValueAsString(details);
         } catch (JsonProcessingException e) {
             // Never fail the activity write over its detail payload; the row itself is the important record.
-            log.error("Failed to serialise generation details {}", details, e);
+            log.error("Failed to serialise activity details {}", details, e);
             return null;
         }
     }

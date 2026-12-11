@@ -1,5 +1,8 @@
 java:
   environment:
+    # From HDPI-9922: HMC's pending_requests.deployment_id is varchar(20), so keep this to 20 characters or fewer.
+    # It must match XUI's PREVIEW_DEPLOYMENT_ID and the hmctsDeploymentId filter below.
+    HMC_DEPLOYMENT_ID: pcs-${CHANGE_ID}
     HEARINGS_SERVICEBUS_SUBSCRIPTION: pcs-api-pr-${CHANGE_ID}-servicebus-pcs
 servicebus:
   enabled: true
@@ -20,4 +23,5 @@ servicebus:
               - name: "hmctsServiceId"
                 value: "AAA3"
               - name: "hmctsDeploymentId"
-                value: "deployment-${SERVICE_NAME}"
+                # From HDPI-9922: must match HMC_DEPLOYMENT_ID above (20 characters or fewer).
+                value: "pcs-${CHANGE_ID}"

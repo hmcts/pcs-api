@@ -13,6 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityStatus;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.FailureReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.GenerationDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.HearingNoticeIssuedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimActivityLogEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -22,7 +23,9 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -132,6 +135,28 @@ class ClaimActivityLogServiceTest {
         when(claim.getClaimParties()).thenReturn(List.of(claimParty));
         when(claimParty.getRole()).thenReturn(PartyRole.CLAIMANT);
         when(claimParty.getParty()).thenReturn(claimant);
+    }
+
+    @Test
+    void logsHearingNoticeIssuedSuccessWithItsAuditDetails() throws Exception {
+        ObjectMapper appMapper = new JacksonConfiguration().getMapper();
+        ClaimActivityLogService underTest = new ClaimActivityLogService(pcsCaseService, claimActivityLogRepository,
+            partyRepository, appMapper);
+        PcsCaseEntity pcsCase = PcsCaseEntity.builder().caseReference(CASE_REFERENCE).build();
+        PartyEntity recipient = mock(PartyEntity.class);
+        HearingNoticeIssuedDetails audit = new HearingNoticeIssuedDetails("2000000123", 2, 1,
+            UUID.fromString("0f0e0d0c-0000-1111-2222-333344445555"), "Hearing Notice 1 - Defendant 1",
+            Instant.parse("2026-12-07T10:00:00Z"), HearingNoticeIssuedDetails.DeliveryMethod.CASE_FILE_VIEW);
+
+        underTest.logGenerationSuccess(pcsCase, recipient, audit);
+
+        ClaimActivityLogEntity saved = captureSaved();
+        assertThat(saved.getActivityType()).isEqualTo(ClaimActivityType.DOCUMENTS_CREATED);
+        assertThat(saved.getStatus()).isEqualTo(ClaimActivityStatus.SUCCESS);
+        assertThat(saved.getParty()).isSameAs(recipient);
+        assertThat(appMapper.readValue(saved.getDetails(), HearingNoticeIssuedDetails.class)).isEqualTo(audit);
+        assertThat(saved.getDetails()).contains("\"generatedAt\":\"2026-12-07T10:00:00Z\"",
+            "\"deliveryMethod\":\"CASE_FILE_VIEW\"");
     }
 
     private ClaimActivityLogEntity captureSaved() {
