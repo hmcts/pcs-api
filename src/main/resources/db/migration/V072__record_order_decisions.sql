@@ -1,3 +1,9 @@
+-- An application closes when an issued order disposes of it. Close those already disposed of.
+UPDATE general_application
+SET state = 'GEN_APP_CLOSED'
+WHERE state = 'GEN_APP_ISSUED'
+  AND id IN (SELECT gen_app_id FROM order_gen_app WHERE decision = 'DISPOSED');
+
 -- An issued order records what it decided about an application, where the judge's answers say: dismissed, struck out,
 -- or granted by adjourning the hearing or suspending enforcement. One whose own wording alone says how it is dealt
 -- with stays DISPOSED. Every decision but listing it for a hearing disposes of the application, once.
