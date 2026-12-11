@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Reads the definition written by {@code generateCCDConfig} and pins what HDPI-9534 relies on:
  * one tab per topic, and field permissions deciding who sees it. Runs from the {@code definitionTest} task.
  */
-//@Tag("ccd-definition")
+@Tag("ccd-definition")
 class GeneratedDefinitionTest {
 
     private static final Path DEFINITION_DIR = Path.of("build/definitions", CaseType.getCaseType());
