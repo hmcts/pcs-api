@@ -75,20 +75,39 @@ public class ExportService {
     }
 
     public ExportResult exportClaims() {
+        return runExport(ExportMode.DELTA, sdpClaimSnapshotJdbcRepository.findIdsForExport());
+    }
+
+    /**
+     * Full export of every claim's latest state. Same chunked reads and version increment
+     * as delta. Requires upload to be enabled; bookmarks are upserted only after a successful
+     * upload so SDP receives the file first.
+     */
+    public ExportResult exportAllClaims() {
+        requireUploader();
+        List<UUID> ids = sdpClaimSnapshotJdbcRepository.findAllClaimIds();
+        log.info("SDP claim snapshot full export selecting {} claim id(s)", ids.size());
+        return runExport(ExportMode.FULL, ids);
+    }
+
+    private void requireUploader() {
+        if (blobUploader.isEmpty()) {
+            throw new IllegalStateException(
+                "SDP full export requires sdp.export.upload-enabled=true");
+        }
+    }
+
+    private ExportResult runExport(ExportMode mode, List<UUID> ids) {
         String extractDate = LocalDate.now(utcClock).minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
-        List<UUID> ids = sdpClaimSnapshotJdbcRepository.findIdsForExport();
-        log.info("SDP claim snapshot export started: {} claim(s)", ids.size());
+        log.info("SDP claim snapshot export started: {} claim(s) ({})", ids.size(), mode);
         final String publishedDate = Instant.now(utcClock).toString();
         LocalDateTime now = LocalDateTime.now(utcClock);
-        String filename = snapshotFilename(extractDate);
+        String filename = snapshotFilename(mode, extractDate);
         Path snapshotFile = createSnapshotFile();
         try {
             List<SdpClaimSnapshotEntity> changed = writeSnapshotFile(
                 snapshotFile, ids, extractDate, publishedDate, now);
-            if (!changed.isEmpty()) {
-                blobUploader.ifPresent(uploader -> uploader.upload(filename, snapshotFile));
-                sdpClaimSnapshotJdbcRepository.upsertSnapshots(changed);
-            }
+            persistExport(filename, snapshotFile, changed);
             log.info("SDP claim snapshot export complete: {} record(s) -> {}", changed.size(), filename);
             return new ExportResult(filename, changed.size());
         } finally {
@@ -96,8 +115,18 @@ public class ExportService {
         }
     }
 
-    private String snapshotFilename(String extractDate) {
-        return filenamePrefix + extractDate + JSON_EXTENSION;
+    private void persistExport(String filename,
+                               Path snapshotFile,
+                               List<SdpClaimSnapshotEntity> changed) {
+        if (changed.isEmpty()) {
+            return;
+        }
+        blobUploader.ifPresent(uploader -> uploader.upload(filename, snapshotFile));
+        sdpClaimSnapshotJdbcRepository.upsertSnapshots(changed);
+    }
+
+    private String snapshotFilename(ExportMode mode, String extractDate) {
+        return filenamePrefix + mode.filenameSegment() + extractDate + JSON_EXTENSION;
     }
 
     private List<SdpClaimSnapshotEntity> writeSnapshotFile(Path snapshotFile,
@@ -159,7 +188,7 @@ public class ExportService {
                                 List<SdpClaimSnapshotEntity> changed) throws IOException {
         ClaimSnapshotRecord snapshotRecord = mapClaim(header, parties, payments, grounds, responses,
             extractDate, publishedDate);
-        int version = header.snapshotVersion() == null ? 1 : header.snapshotVersion() + 1;
+        int version = nextSnapshotVersion(header.snapshotVersion());
         changed.add(SdpClaimSnapshotEntity.builder()
             .claimId(header.claimId())
             .snapshotVersion(version)
@@ -167,6 +196,10 @@ public class ExportService {
             .build());
         snapshotRecord.getClaim().setSnapshotVersion(version);
         claimSnapshotFileWriter.writeRecord(generator, snapshotRecord);
+    }
+
+    private static int nextSnapshotVersion(Integer currentVersion) {
+        return currentVersion == null ? 1 : currentVersion + 1;
     }
 
     private static Path createSnapshotFile() {

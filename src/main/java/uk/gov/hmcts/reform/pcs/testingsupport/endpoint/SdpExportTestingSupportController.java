@@ -39,4 +39,16 @@ public class SdpExportTestingSupportController {
             "recordCount", result.recordCount()
         ));
     }
+
+    @PostMapping("/sdp/export-claim-snapshots-full")
+    public ResponseEntity<Map<String, Object>> exportClaimSnapshotsFull() {
+        if (!featureToggleService.isEnabled(FeatureFlag.SDP_EXPORT)) {
+            return ResponseEntity.status(HttpStatus.PRECONDITION_FAILED).build();
+        }
+        ExportResult result = exportService.exportAllClaims();
+        return ResponseEntity.ok(Map.of(
+            "filename", result.filename(),
+            "recordCount", result.recordCount()
+        ));
+    }
 }
