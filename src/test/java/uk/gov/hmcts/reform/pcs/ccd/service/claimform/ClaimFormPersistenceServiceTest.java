@@ -8,7 +8,12 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
@@ -20,6 +25,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.citizenclaim.CitizenClaimSubmissionEnt
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimApplicableAnswers;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
@@ -28,6 +34,7 @@ import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -63,6 +70,9 @@ class ClaimFormPersistenceServiceTest {
     private RentStatementBuilder rentStatementBuilder = new RentStatementBuilder();
     @Spy
     private ObjectMapper objectMapper = new JacksonConfiguration().draftCaseDataObjectMapper();
+    @Spy
+    private CitizenPossessionClaimApplicableAnswers applicableAnswers =
+        new CitizenPossessionClaimApplicableAnswers(new JacksonConfiguration().draftCaseDataObjectMapper());
 
     @InjectMocks
     private ClaimFormPersistenceService underTest;
@@ -118,7 +128,7 @@ class ClaimFormPersistenceServiceTest {
         when(loaded.getClaims()).thenReturn(List.of(claim));
         when(claim.getClaimFormDocument()).thenReturn(DocumentEntity.builder().build());
 
-        underTest.attach(CASE_REFERENCE, DM_STORE_URL);
+        assertThat(underTest.attach(CASE_REFERENCE, DM_STORE_URL)).isFalse();
 
         verify(claim, never()).setClaimFormDocument(any());
         verifyNoInteractions(documentImportService, claimActivityLogService);
@@ -139,7 +149,7 @@ class ClaimFormPersistenceServiceTest {
             CASE_REFERENCE, RENT_URL, CaseFileCategory.PROPERTY_DOCUMENTS)).thenReturn(rentStatement);
         when(documentRepository.save(rentStatement)).thenReturn(rentStatement);
 
-        underTest.attach(CASE_REFERENCE, DM_STORE_URL, RENT_URL);
+        assertThat(underTest.attach(CASE_REFERENCE, DM_STORE_URL, RENT_URL)).isTrue();
 
         assertThat(claimForm.getType()).isEqualTo(DocumentType.CLAIM);
         assertThat(rentStatement.getType()).isEqualTo(DocumentType.RENT_STATEMENT);
@@ -157,7 +167,7 @@ class ClaimFormPersistenceServiceTest {
         when(loaded.getClaims()).thenReturn(List.of(claim));
         when(claim.getClaimFormDocument()).thenReturn(DocumentEntity.builder().build());
 
-        underTest.attach(CASE_REFERENCE, DM_STORE_URL, RENT_URL);
+        assertThat(underTest.attach(CASE_REFERENCE, DM_STORE_URL, RENT_URL)).isFalse();
 
         verifyNoInteractions(documentImportService, claimActivityLogService);
     }
@@ -183,6 +193,16 @@ class ClaimFormPersistenceServiceTest {
         // a citizen who switched from creating a statement to uploading one still has the rows stored
         CitizenClaimSubmissionEntity stored = submission(claim, rentArrears(
             CitizenClaimRentProofType.UPLOAD_STATEMENT, rows()));
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(stored));
+
+        assertThat(underTest.buildRentStatementPayload(CASE_REFERENCE)).isEmpty();
+    }
+
+    @Test
+    void buildsNoRentStatementWhenTheRentArrearsGroundWasRemovedAfterTheTableWasBuilt() throws Exception {
+        ClaimEntity claim = citizenClaim();
+        CitizenClaimSubmissionEntity stored = submission(claim, rentArrears(
+            CitizenClaimRentProofType.TABLE, rows()), false);
         when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(stored));
 
         assertThat(underTest.buildRentStatementPayload(CASE_REFERENCE)).isEmpty();
@@ -230,8 +250,21 @@ class ClaimFormPersistenceServiceTest {
 
     private CitizenClaimSubmissionEntity submission(ClaimEntity claim, CitizenClaimRentArrears rentArrears)
         throws Exception {
-        String stored = objectMapper.writeValueAsString(
-            CitizenPossessionClaim.builder().rentArrears(rentArrears).build());
+        return submission(claim, rentArrears, true);
+    }
+
+    private CitizenClaimSubmissionEntity submission(ClaimEntity claim, CitizenClaimRentArrears rentArrears,
+                                                    boolean withRentArrearsGround) throws Exception {
+        CitizenClaimGrounds grounds = new CitizenClaimGrounds();
+        if (withRentArrearsGround) {
+            grounds.setHasExcludedGrounds(VerticalYesNo.YES);
+            grounds.setExcludedGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS));
+        }
+        String stored = objectMapper.writeValueAsString(CitizenPossessionClaim.builder()
+            .tenancy(CitizenClaimTenancy.builder().tenancyType(CitizenClaimTenancyType.EXCLUDED).build())
+            .grounds(grounds)
+            .rentArrears(rentArrears)
+            .build());
         return CitizenClaimSubmissionEntity.builder().claim(claim).submittedClaim(stored).build();
     }
 

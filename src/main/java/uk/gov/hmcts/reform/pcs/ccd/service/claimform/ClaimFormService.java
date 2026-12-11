@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.pcs.document.model.rentstatement.RentStatementPayload
 
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Generates the claim form and attaches it to the claim, where it shows under "Statements of case".
@@ -55,19 +56,39 @@ public class ClaimFormService {
         String rentStatementUrl = null;
         try {
             if (rentStatement.isPresent()) {
-                rentStatementUrl = rentStatementGenerator.generate(rentStatement.get());
+                rentStatementUrl = renderRentStatement(caseReference, rentStatement.get());
             }
             String statementUrl = rentStatementUrl;
+            AtomicBoolean attached = new AtomicBoolean();
             systemEventExecutor.execute(caseReference, UUID.randomUUID(), context -> {
-                persistenceService.attach(caseReference, dmStoreUrl, statementUrl);
+                attached.set(persistenceService.attach(caseReference, dmStoreUrl, statementUrl));
                 return SystemEventResult.withoutStateTransition("claimFormGenerated", "Claim form generated");
             });
-        } catch (Exception e) {
-            deleteOrphanedDocument(caseReference, dmStoreUrl);
-            if (rentStatementUrl != null) {
-                deleteOrphanedDocument(caseReference, rentStatementUrl);
+            if (!attached.get()) {
+                // A concurrent run or an earlier commit got there first, so these renders belong to no case
+                log.info("Claim form already attached for case {}, deleting the duplicate renders", caseReference);
+                deleteRenderedDocuments(caseReference, dmStoreUrl, statementUrl);
             }
+        } catch (Exception e) {
+            deleteRenderedDocuments(caseReference, dmStoreUrl, rentStatementUrl);
             throw e;
+        }
+    }
+
+    private String renderRentStatement(long caseReference, RentStatementPayload payload) {
+        try {
+            return rentStatementGenerator.generate(payload);
+        } catch (RuntimeException e) {
+            log.error("Rent statement rendering failed for case {}, so the claim form is not attached either",
+                      caseReference, e);
+            throw e;
+        }
+    }
+
+    private void deleteRenderedDocuments(long caseReference, String claimFormUrl, String rentStatementUrl) {
+        deleteOrphanedDocument(caseReference, claimFormUrl);
+        if (rentStatementUrl != null) {
+            deleteOrphanedDocument(caseReference, rentStatementUrl);
         }
     }
 
