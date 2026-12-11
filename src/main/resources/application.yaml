@@ -23,7 +23,7 @@ globalsearch:
   caseManagementCategory: Property Possession Claims
 
 hmcts:
-  hmctsOrgId: AAA3
+  serviceId: AAA3
 
 springdoc:
   swagger-ui:
@@ -46,6 +46,9 @@ security:
 spring:
   config:
     import: "optional:configtree:/mnt/secrets/pcs/"
+  http:
+    converters:
+      preferred-json-mapper: jackson2
   application:
     name: pcs api
   cloud:
@@ -113,6 +116,8 @@ flyway:
   noop:
     strategy: ${FLYWAY_NOOP_STRATEGY:false}
 idam:
+  client:
+    secret: ${IDAM_CLIENT_SECRET:}
   api:
     url: ${IDAM_API_URL:http://localhost:5062}
   s2s-auth:
@@ -175,6 +180,7 @@ notify:
     make-a-claim-defendant-made-counterclaim: ${NOTIFY_TEMPLATE_MAKE_A_CLAIM_DEFENDANT_MADE_COUNTERCLAIM:1b9a51dc-dabc-4cad-a9f2-76181266b9fd}
     make-a-claim-defendant-response-received: ${NOTIFY_TEMPLATE_MAKE_A_CLAIM_DEFENDANT_RESPONSE_RECEIVED:33696528-2c19-462b-b879-b7546184953e}
     make-a-claim-claim-issued: ${NOTIFY_TEMPLATE_MAKE_A_CLAIM_ISSUED:18835d17-afbe-409d-8f03-e89dfd51c7f9}
+    citizen-claim-saved-for-later: ${NOTIFY_TEMPLATE_CITIZEN_CLAIM_SAVED_FOR_LATER:477919e2-30c3-41fb-9b05-e6f11a43e407}
     general-application-received: ${NOTIFY_TEMPLATE_GENERAL_APPLICATION_RECEIVED:fa721ba0-18ab-4018-a2fa-e55056f2c847}
     counterclaim-not-submitted-yet: ${NOTIFY_TEMPLATE_COUNTERCLAIM_NOT_SUBMITTED_YET:6cef5d05-3ae3-4487-8eec-75029bc4bfe2}
     notice-of-change-completed: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_COMPLETED:fc9416ba-9b8e-43ce-ab11-9e9a07946e61}
@@ -182,6 +188,8 @@ notify:
     notice-of-change-no-longer-representing: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_NO_LONGER_REPRESENTING:b5223559-6419-4849-a609-aac606b17a86}
     notice-of-change-other-party-represented: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_OTHER_PARTY_REPRESENTED:f7963e8e-c868-42fe-9367-0038552ca851}
     notice-of-hearing: ${NOTIFY_TEMPLATE_NOTICE_OF_HEARING:f2025c6f-0287-4d9d-a447-d7815d33f608}
+    writ-of-possession: ${NOTIFY_TEMPLATE_WRIT_OF_POSSESSION:e9fa05ec-928f-40e5-a353-2912b1999219}
+    warrant-of-possession: ${NOTIFY_TEMPLATE_WARRANT_OF_POSSESSION:c97a7dba-2c44-427a-b1d0-a2ca12e195c9}
     hearing-change-notice: ${NOTIFY_TEMPLATE_HEARING_CHANGE_NOTICE:f6d18c5a-4a6c-4ecf-aef7-3a298773db0c}
     order-issued: ${NOTIFY_TEMPLATE_ORDER_ISSUED:3b781b38-23ad-44b9-9c24-d865ac199fa2}
     eviction-date-scheduled: ${NOTIFY_TEMPLATE_EVICTION_DATE_SCHEDULED:f0487a6e-3df9-4b14-8d97-bc615e07110a}
@@ -197,6 +205,7 @@ notify:
     make-a-claim-defendant-made-counterclaim: 6f583b02-6857-4207-a7ae-8c73d2310a80
     make-a-claim-defendant-response-received: 64a6cfbd-9797-4110-9a44-b9b04f1e2c53
     make-a-claim-claim-issued: 0ea3d807-8ebb-484e-8cd5-72364c9b527f
+    citizen-claim-saved-for-later: ${NOTIFY_TEMPLATE_CITIZEN_CLAIM_SAVED_FOR_LATER:477919e2-30c3-41fb-9b05-e6f11a43e407}
     general-application-received: e5daba0d-5c66-4c76-9e0f-06646200dc89
     counterclaim-not-submitted-yet: 1fb10077-f302-4159-abce-18a861518d24
     notice-of-change-completed: fdc826c0-21e2-4039-a450-19ae3ffb93fa
@@ -328,13 +337,15 @@ access-code:
     backoff-delay-seconds: ${ACCESS_CODE_BACKOFF_DELAY_SECONDS:3600s}
 
 bulk-print:
-  schedule: ${BULK_PRINT_SCHEDULE:DAILY|02:00}
+  schedule: ${BULK_PRINT_SCHEDULE:DAILY|15:00|Europe/London}
   worker:
     # Whether this instance runs the bulk print sweep. On everywhere by default; where the pcs-bundle-worker
     # release runs (cnp-flux-config), the API release turns it off so packs are built on the worker.
     enabled: ${BULK_PRINT_WORKER_ENABLED:true}
   # Claim packs for claims where the claimant said a gen app would follow are held for this long after issue.
   claim-pack-gen-app-expected-hold: ${CLAIM_PACK_GEN_APP_EXPECTED_HOLD:24h}
+  # A defendant claim pack longer than this goes without the claimant's evidence: one envelope's worth for Xerox.
+  claim-pack-max-pages: ${BULK_PRINT_CLAIM_PACK_MAX_PAGES:150}
   blank-forms:
     defence-form: classpath:forms/ONC-002R-defence-form.pdf
     counterclaim-form: classpath:forms/ONC-003-counterclaim.pdf
@@ -348,6 +359,11 @@ bulk-print:
     max-age-days: ${LETTER_STATUS_SYNC_MAX_AGE_DAYS:90}
     # Letters sent before PCS recorded recipients get them from Send Letter, which deletes PCS letters at 6 months.
     recipient-max-age-days: ${LETTER_STATUS_SYNC_RECIPIENT_MAX_AGE_DAYS:180}
+
+# Candidate selection for PcsRetainAndDisposePolicy (SDK retain-and-dispose marks these cases).
+expired-case-deletion:
+  discard-after-days: ${EXPIRED_CASE_DELETION_DISCARD_AFTER_DAYS:30}
+  sql-limit: ${EXPIRED_CASE_DELETION_SQL_LIMIT:200}
 
 case-bundle-cleanup:
   # Off switch. Any instance can run the clean-up, so turn it off on both pcs-api and pcs-bundle-worker.
@@ -409,6 +425,21 @@ hearing-notice:
     max-retries: ${HEARING_NOTICE_MAX_RETRIES:5}
     backoff-delay-seconds: ${HEARING_NOTICE_BACKOFF_DELAY_SECONDS:3600s}
 
+writ-of-possession:
+  request:
+    max-retries: ${WRIT_OF_POSSESSION_MAX_RETRIES:5}
+    backoff-delay-seconds: ${WRIT_OF_POSSESSION_BACKOFF_DELAY_SECONDS:3600s}
+
+warrant-of-possession:
+  request:
+    max-retries: ${WARRANT_OF_POSSESSION_MAX_RETRIES:5}
+    backoff-delay-seconds: ${WARRANT_OF_POSSESSION_BACKOFF_DELAY_SECONDS:3600s}
+
+risk-assessment:
+  request:
+    max-retries: ${RISK_ASSESSMENT_MAX_RETRIES:5}
+    backoff-delay-seconds: ${RISK_ASSESSMENT_BACKOFF_DELAY_SECONDS:3600s}
+
 role-assignment:
   request:
     max-retries: ${ROLE_ASSIGNMENT_MAX_RETRIES:5}
@@ -439,7 +470,7 @@ payments:
     callback-url: ${PAY_CALLBACK_URL:http://host.docker.internal:3206/payment-update}
   params:
     organisationUrn: Mortgage and Landlord Possession Claims
-    hmctsOrgId: ${hmcts.hmctsOrgId}
+    hmctsOrgId: ${hmcts.serviceId}
 
 core_case_data:
   api:
@@ -467,7 +498,22 @@ shutter:
   service: ${SHUTTER_SERVICE:false}
 
 ccd:
+  # PCS publishes no CCD case event messages and ships no definition snapshots.
+  messaging:
+    enabled: false
   decentralised-runtime:
+    retain-and-dispose:
+      # off | dry-run | live. Prefer dry-run in preview before enabling live.
+      mode: ${CCD_RETAIN_AND_DISPOSE_MODE:off}
+      cron: ${CCD_RETAIN_AND_DISPOSE_CRON:0 0 2 * * *}
+      zone: ${CCD_RETAIN_AND_DISPOSE_ZONE:UTC}
+      maximum-candidate-percentage: ${CCD_RETAIN_AND_DISPOSE_MAXIMUM_CANDIDATE_PERCENTAGE:5}
+      maximum-candidate-percentage-by-state:
+        AWAITING_SUBMISSION_TO_HMCTS: ${CCD_RETAIN_AND_DISPOSE_MAX_PCT_AWAITING_SUBMISSION:5}
+        PENDING_CASE_ISSUED: ${CCD_RETAIN_AND_DISPOSE_MAX_PCT_PENDING_CASE_ISSUED:5}
+      system-user:
+        username: ${PCS_IDAM_SYSTEM_USERNAME:pcs-system-user@localhost}
+        password: ${PCS_IDAM_SYSTEM_PASSWORD:password}
     noc:
       enabled: true
     system-user:
@@ -507,24 +553,19 @@ docweave:
     allowed-services: ${DOCWEAVE_TEMPLATES_ALLOWED_SERVICES:pcs_frontend}
 
 service-hearing-values:
-  hmcts-service-id: AAA3
-  case-additional-security-flag: false
-  case-restricted-flag: false
-  auto-list-flag: false
-  hearing-in-welsh-flag: false
-  private-hearing-required-flag: false
-  hearing-is-linked-flag: false
-  location-type: court
-  role-types:
-      - "24"
-      - "45"
-  preferred-hearing-channel: INTER
-  number-of-days-offset: 57
-  number-of-days-start-offset: 27
-  hearing-type: AAA3-FPH
-  hearing-channels:
-    - INTER
-  hearing-priority: Standard
-  case-type-category: caseType
-  case-sub-type-category: caseSubType
-
+  case-additional-security-flag: ${HEARINGS_CASE_ADDITIONAL_SECURITY_FLAG:false}
+  case-restricted-flag: ${HEARINGS_CASE_RESTRICTED_FLAG:false}
+  auto-list-flag: ${HEARINGS_AUTO_LIST_FLAG:false}
+  hearing-in-welsh-flag: ${HEARINGS_HEARING_IN_WELSH_FLAG:false}
+  private-hearing-required-flag: ${HEARINGS_PRIVATE_HEARING_REQUIRED_FLAG:false}
+  hearing-is-linked-flag: ${HEARINGS_HEARING_IS_LINKED_FLAG:false}
+  location-type: ${HEARINGS_LOCATION_TYPE:court}
+  role-types: ${HEARINGS_ROLE_TYPES:24,45}
+  preferred-hearing-channel: ${HEARINGS_PREFERRED_HEARING_CHANNEL:INTER}
+  number-of-days-offset: ${HEARINGS_NUMBER_OF_DAYS_OFFSET:57}
+  number-of-days-start-offset: ${HEARINGS_NUMBER_OF_DAYS_START_OFFSET:27}
+  hearing-type: ${HEARINGS_HEARING_TYPE:AAA3-FPH}
+  hearing-channels: ${HEARINGS_HEARING_CHANNELS:INTER}
+  hearing-priority: ${HEARINGS_HEARING_PRIORITY:Standard}
+  case-type-category: ${HEARINGS_CASE_TYPE_CATEGORY:caseType}
+  case-sub-type-category: ${HEARINGS_CASE_SUB_TYPE_CATEGORY:caseSubType}

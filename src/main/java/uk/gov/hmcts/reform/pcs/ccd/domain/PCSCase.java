@@ -21,6 +21,7 @@ import uk.gov.hmcts.ccd.sdk.type.FlagLauncher;
 import uk.gov.hmcts.ccd.sdk.type.Flags;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.SearchCriteria;
+import uk.gov.hmcts.ccd.sdk.type.TTL;
 import uk.gov.hmcts.ccd.sdk.type.WaysToPay;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AcaSystemUserAccess;
@@ -55,6 +56,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.bailiff.WarrantReturn;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.AddPartyDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.DefendantPaperResponseRequest;
+import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnforcementDecision;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnterGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.RemovePartyDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.UpdatePartyDetails;
@@ -609,6 +611,9 @@ public class PCSCase {
     private DynamicList correspondenceDocuments;
 
     @CCD(searchable = false, typeOverride = DynamicRadioList)
+    private DynamicList enforcementDocuments;
+
+    @CCD(searchable = false, typeOverride = DynamicRadioList)
     private DynamicList uncategorisedDocuments;
 
     @CCD(
@@ -655,6 +660,10 @@ public class PCSCase {
 
     @JsonUnwrapped
     private EnforcementOrder enforcementOrder;
+
+    @JsonUnwrapped(prefix = "enfDecision_")
+    @CCD(searchable = false)
+    private EnforcementDecision enforcementDecision;
 
     @JsonUnwrapped
     private LegalRepDocumentUploadDetails legalRepDocumentUploadDetails;
@@ -746,7 +755,7 @@ public class PCSCase {
      * only to a user who can see it in the case, so the case view returns them. Not shown in any tab.
      */
     @CCD(access = DraftUploadAccess.class)
-    private List<ListValue<DraftUpload>> draftUploads;
+    private List<ListValue<UnlistedDocument>> draftUploads;
 
     @CCD(
         label = "Case file view",
@@ -1100,11 +1109,11 @@ public class PCSCase {
     private CaseDetailsTab caseDetailsTab;
 
     /**
-     * Every version of the case bundle, newest first. In no tab: it is here so CDAM serves each version to whoever
-     * can read it, and the case title links the newest.
+     * The case bundle's readable versions, newest first. In no tab, nor case file view: it is here so CDAM serves
+     * each version to whoever can read it, and the case title links the newest.
      */
     @CCD(label = "Case bundles", searchable = false, access = {BundleReadAccess.class})
-    private List<ListValue<Document>> caseBundles;
+    private List<ListValue<UnlistedDocument>> caseBundles;
 
     @CCD(
         label = NOTE_LABEL,
@@ -1310,17 +1319,6 @@ public class PCSCase {
         + "to view the details in the future.", searchable = false)
     private YesOrNo deleteDraftResponse;
 
-    @CCD(searchable = false, access = {DefendantSolicitorAccess.class})
-    private YesOrNo hasDraftResponse;
-    @CCD(
-        typeOverride = CasePaymentHistoryViewer,
-        access = {PaymentHistoryTabAccess.class}
-    )
-    private String casePaymentHistoryViewer;
-
-    @CCD(searchable = false)
-    private YesOrNo hasUnsubmittedEnforcementData;
-
     @CCD(
         access = {BailiffAccess.class},
         searchable = false
@@ -1333,8 +1331,33 @@ public class PCSCase {
     )
     private EnforcementEventShowConditions enfShowConditions;
 
+    @CCD(searchable = false, access = {DefendantSolicitorAccess.class})
+    private YesOrNo hasDraftResponse;
+    @CCD(
+        typeOverride = CasePaymentHistoryViewer,
+        access = {PaymentHistoryTabAccess.class}
+    )
+    private String casePaymentHistoryViewer;
+
+    @CCD(searchable = false)
+    private YesOrNo hasUnsubmittedEnforcementData;
+
+    @JsonProperty("TTL")
+    @CCD(
+        typeOverride = FieldType.TTL
+    )
+    private TTL ttl;
+
+    @CCD(label = "Are you sure you want to permanently delete this case? You will no longer be able to view "
+            + "the details in the future.")
+    private YesOrNo deleteDraftClaim;
+    
     public boolean caseManagementR2Enabled() {
         return featureFlags != null && featureFlags.getCaseManagementR2Enabled() == VerticalYesNo.YES;
+    }
+
+    public boolean manageHearingR2Enabled() {
+        return featureFlags != null && featureFlags.getManageHearingR2Enabled() == VerticalYesNo.YES;
     }
 
     public boolean hearingAndNotificationTabsEnabled() {
