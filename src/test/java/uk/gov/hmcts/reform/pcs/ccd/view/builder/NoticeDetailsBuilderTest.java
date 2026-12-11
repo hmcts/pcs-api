@@ -405,4 +405,5 @@ class NoticeDetailsBuilderTest {
                 Arguments.of(NoticeServiceMethod.OTHER, NoticeServiceMethod.OTHER.getLabel())
         );
     }
+
 }

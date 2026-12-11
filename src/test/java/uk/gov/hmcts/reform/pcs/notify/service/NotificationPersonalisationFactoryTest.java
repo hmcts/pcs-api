@@ -9,8 +9,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import org.springframework.test.util.ReflectionTestUtils;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -135,6 +139,34 @@ class NotificationPersonalisationFactoryTest {
         }
 
         @Test
+        @DisplayName("Should greet a client claimant by display name as an organisation")
+        void shouldGreetAClientClaimantAsAnOrganisation() {
+            PartyEntity claimantParty = stubClaimantParty();
+            ClaimEntity claim = createClaim(claimantParty);
+            claim.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
+
+            Map<String, Object> map = factory.forClaimant(claim).toMap();
+
+            assertThat(map)
+                .containsEntry("firstName", "Jane Smith")
+                .containsEntry("lastName", "")
+                .containsEntry("claimantName", "JANE SMITH");
+        }
+
+        @Test
+        @DisplayName("Should greet a client claimant by the firm name stored on the claim")
+        void shouldGreetAClientClaimantByTheFirmName() {
+            PartyEntity claimantParty = stubClaimantParty();
+            ClaimEntity claim = createClaim(claimantParty);
+            claim.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
+            claim.setLegalRepOrganisationName("Firm LLP");
+
+            assertThat(factory.forClaimant(claim).toMap())
+                .containsEntry("firstName", "Firm LLP")
+                .containsEntry("claimantName", "JANE SMITH");
+        }
+
+        @Test
         @DisplayName("Should use PERSONS UNKNOWN when defendant name is not known")
         void shouldUsePersonsUnknownWhenDefendantNameNotKnown() {
             PartyEntity claimantParty = stubClaimantParty();
@@ -200,6 +232,17 @@ class NotificationPersonalisationFactoryTest {
         }
 
         @Test
+        @DisplayName("Should greet a client claimant by their own name when the claim has no firm name")
+        void shouldGreetAClientClaimantByTheirNameWithoutAFirmName() {
+            PartyEntity claimantParty = stubClaimantParty();
+            ClaimEntity claim = createClaim(claimantParty);
+            claim.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
+            claim.setLegalRepOrganisationName(" ");
+
+            assertThat(factory.forClaimant(claim).toMap()).containsEntry("firstName", "Jane Smith");
+        }
+
+        @Test
         @DisplayName("Should use PERSONS UNKNOWN when defendant name is not known")
         void shouldUsePersonsUnknownWhenDefendantNameNotKnown() {
             PartyEntity claimantParty = stubClaimantParty();
@@ -230,6 +273,90 @@ class NotificationPersonalisationFactoryTest {
                 .containsEntry("claimantName", "JANE SMITH")
                 .containsEntry("primaryDefendantName", "JOHN DOE")
                 .containsEntry("nextStepUrl", "manageCaseUrl/cases/case-details/PCS/PCS/1234567890#Next%20steps");
+        }
+
+        @Test
+        @DisplayName("Should address the firm and name the client when the claim is made for a client")
+        void shouldAddressTheFirmAndNameTheClientWhenTheClaimIsForAClient() {
+            PCSCase pcsCase = createPcsCase(VerticalYesNo.YES, "Firm name", null);
+            pcsCase.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
+            pcsCase.setClientClaimantDetails(ClientClaimantDetails.builder()
+                                                 .clientClaimantType(ClientClaimantType.ORGANISATION)
+                                                 .organisationName("Acme Lettings Ltd")
+                                                 .build());
+
+            ClaimantBasePersonalisation result = factory.forClaimant(CASE_REFERENCE, pcsCase);
+
+            assertThat(result.toMap())
+                .containsEntry("toLineClaimantName", "Firm name")
+                .containsEntry("caseName", "Acme Lettings Ltd vs John Doe")
+                .containsEntry("claimantName", "ACME LETTINGS LTD");
+        }
+
+        @Test
+        @DisplayName("Should address the firm by the fallback name the claim was started with")
+        void shouldAddressTheFirmByTheFallbackName() {
+            PCSCase pcsCase = createPcsCase(VerticalYesNo.YES, "Firm name", null);
+            pcsCase.getClaimantInformation().setOrgNameFound(YesOrNo.NO);
+            pcsCase.getClaimantInformation().setFallbackClaimantName("Typed Firm");
+            pcsCase.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
+            pcsCase.setClientClaimantDetails(ClientClaimantDetails.builder()
+                                                 .clientClaimantType(ClientClaimantType.ORGANISATION)
+                                                 .organisationName("Acme Lettings Ltd")
+                                                 .build());
+
+            assertThat(factory.forClaimant(CASE_REFERENCE, pcsCase).toMap())
+                .containsEntry("toLineClaimantName", "Typed Firm")
+                .containsEntry("claimantName", "ACME LETTINGS LTD");
+        }
+
+        @Test
+        @DisplayName("Should address the firm by the client name when there is no firm name")
+        void shouldFallBackToTheClientNameWhenTheFirmNameIsNotFound() {
+            PCSCase pcsCase = createPcsCase(VerticalYesNo.YES, "Firm name", null);
+            pcsCase.setClaimantInformation(null);
+            pcsCase.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
+            pcsCase.setClientClaimantDetails(ClientClaimantDetails.builder()
+                                                 .clientClaimantType(ClientClaimantType.ORGANISATION)
+                                                 .organisationName("Acme Lettings Ltd")
+                                                 .build());
+
+            assertThat(factory.forClaimant(CASE_REFERENCE, pcsCase).toMap())
+                .containsEntry("toLineClaimantName", "Acme Lettings Ltd");
+        }
+
+        @Test
+        @DisplayName("Should not fail for a draft with no client name and no claimant information")
+        void shouldNotFailWithoutAnyClaimantName() {
+            PCSCase pcsCase = createPcsCase(VerticalYesNo.YES, "Firm name", null);
+            pcsCase.setClaimantInformation(null);
+
+            assertThat(factory.forClaimant(CASE_REFERENCE, pcsCase).toMap())
+                .containsEntry("claimantName", "");
+        }
+
+        @Test
+        @DisplayName("Should keep the firm name out of a client draft that has no client name yet")
+        void shouldKeepTheFirmNameOutOfAClientDraftWithoutAClientName() {
+            PCSCase pcsCase = createPcsCase(VerticalYesNo.YES, "Firm name", null);
+            pcsCase.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
+
+            assertThat(factory.forClaimant(CASE_REFERENCE, pcsCase).toMap())
+                .containsEntry("toLineClaimantName", "Firm name")
+                .containsEntry("claimantName", "")
+                .doesNotContainEntry("caseName", "Firm name vs John Doe");
+        }
+
+        @Test
+        @DisplayName("Should use the fallback claimant name when the My HMCTS organisation was not found")
+        void shouldUseTheFallbackNameWhenTheOrganisationWasNotFound() {
+            PCSCase pcsCase = createPcsCase(null, null, null);
+            pcsCase.getClaimantInformation().setOrgNameFound(YesOrNo.NO);
+            pcsCase.getClaimantInformation().setFallbackClaimantName("Typed Name");
+
+            assertThat(factory.forClaimant(CASE_REFERENCE, pcsCase).toMap())
+                .containsEntry("toLineClaimantName", "Typed Name")
+                .containsEntry("claimantName", "TYPED NAME");
         }
 
         @Test

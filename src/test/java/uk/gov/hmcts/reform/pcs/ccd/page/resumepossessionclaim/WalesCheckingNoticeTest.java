@@ -7,6 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
@@ -158,5 +159,66 @@ class WalesCheckingNoticeTest extends BasePageTest {
         // Then
         assertThat(response.getData()).isSameAs(caseData);
         verify(textAreaValidationService, never()).validateSingleTextArea(anyString(), anyString(), anyInt());
+    }
+
+    @Test
+    void shouldClearAPrivateLandlordsNoticeTypeAndNoticeDetailsWhenNoticeWasNotServed() {
+        WalesNoticeDetails walesNoticeDetails = WalesNoticeDetails.builder()
+            .noticeServed(YesOrNo.NO)
+            .typeOfNoticeServed("RHW20")
+            .noticeStatement("I am a landlord under a tenancy")
+            .build();
+        PCSCase caseData = PCSCase.builder()
+            .claimantTypePrivateLandlord(YesOrNo.YES)
+            .walesNoticeDetails(walesNoticeDetails)
+            .noticeServedDetails(NoticeServedDetails.builder().personName("J Smith").build())
+            .build();
+        when(textAreaValidationService.validateSingleTextArea(any(), anyString(), anyInt()))
+            .thenReturn(Collections.emptyList());
+
+        callMidEventHandler(caseData);
+
+        assertThat(walesNoticeDetails.getTypeOfNoticeServed()).isNull();
+        assertThat(walesNoticeDetails.getNoticeStatement()).isEqualTo("I am a landlord under a tenancy");
+        assertThat(caseData.getNoticeServedDetails()).isEqualTo(new NoticeServedDetails());
+        verify(textAreaValidationService).validateSingleTextArea("I am a landlord under a tenancy",
+            WalesNoticeDetails.NOTICE_STATEMENT_LABEL, TextAreaValidationService.MEDIUM_TEXT_LIMIT);
+    }
+
+    @Test
+    void shouldClearAPrivateLandlordsStatementWhenNoticeWasServed() {
+        WalesNoticeDetails walesNoticeDetails = WalesNoticeDetails.builder()
+            .noticeServed(YesOrNo.YES)
+            .typeOfNoticeServed("RHW20")
+            .noticeStatement("Old statement")
+            .build();
+        PCSCase caseData = PCSCase.builder()
+            .claimantTypePrivateLandlord(YesOrNo.YES)
+            .walesNoticeDetails(walesNoticeDetails)
+            .build();
+
+        callMidEventHandler(caseData);
+
+        assertThat(walesNoticeDetails.getNoticeStatement()).isNull();
+        assertThat(walesNoticeDetails.getTypeOfNoticeServed()).isEqualTo("RHW20");
+    }
+
+    @Test
+    void shouldKeepASocialLandlordsAnswers() {
+        NoticeServedDetails noticeServedDetails = NoticeServedDetails.builder().personName("J Smith").build();
+        WalesNoticeDetails walesNoticeDetails = WalesNoticeDetails.builder()
+            .noticeServed(YesOrNo.YES)
+            .typeOfNoticeServed("RHW20")
+            .noticeStatement("Old statement")
+            .build();
+        PCSCase caseData = PCSCase.builder()
+            .walesNoticeDetails(walesNoticeDetails)
+            .noticeServedDetails(noticeServedDetails)
+            .build();
+
+        callMidEventHandler(caseData);
+
+        assertThat(walesNoticeDetails.getNoticeStatement()).isEqualTo("Old statement");
+        assertThat(caseData.getNoticeServedDetails()).isSameAs(noticeServedDetails);
     }
 }

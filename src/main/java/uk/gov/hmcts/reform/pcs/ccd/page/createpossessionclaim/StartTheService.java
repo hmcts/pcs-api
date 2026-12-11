@@ -5,7 +5,10 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagNotEnabled;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagsEnabled;
 import static uk.gov.hmcts.reform.pcs.ccd.util.FeeApplier.UNABLE_TO_RETRIEVE;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM;
 
 /**
  * CCD page configuration for making a housing possession claim online.
@@ -21,22 +24,37 @@ public class StartTheService implements CcdPageConfiguration {
     private static final String LIST_ITEM = "govuk-list govuk-!-font-size-19";
     private static final String PADDING_TOP_0 = "govuk-!-padding-top-0";
 
+    private static final String HEADING =
+        "<h2 class=\"" + HEADING_L + "\">Make a housing possession claim online</h2>";
+    private static final String WELSH =
+        "<p class=\"" + BODY + "\"> This service is also available in Welsh (Cymraeg). "
+            + "Select the 'Cymraeg' option in the top right corner of this screen to use this service in Welsh."
+            + "</p>";
+
     @Override
     public void addTo(PageBuilder pageBuilder) {
         pageBuilder
             .page("startTheService")
             .readonly(PCSCase::getFeeAmount, NEVER_SHOW, true)
+            .readonly(PCSCase::getFeatureFlags, NEVER_SHOW, true)
             .label("mainContentTop",
-               "<h2 class=\"" + HEADING_L + "\">Make a housing possession claim online</h2>"
+               HEADING
                    + "<p class=\"" + BODY + "\">You can use this online service if you’re a registered provider of "
                    + "social housing or a community landlord and the property you want to claim possession of is in "
                    + "England or Wales.</p>"
                    + "<p class=\"" + BODY + "\">Solicitors or legal representatives must continue to submit claims "
                    + "using Possession Claim Online (PCOL) or by using a claim form with the relevant particulars "
                    + "of claim form.</p>"
-                   + "<p class=\"" + BODY + "\"> This service is also available in Welsh (Cymraeg). "
-                   + "Select the 'Cymraeg' option in the top right corner of this screen to use this service in Welsh."
-                   + "</p>"
+                   + WELSH,
+               featureFlagNotEnabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM)
+            )
+            .label("mainContentTopPrivateLandlord",
+               HEADING
+                   + "<p class=\"" + BODY + "\">You can use this online service if you’re a registered provider of "
+                   + "social housing, a community landlord or a private landlord, or their legal representative, "
+                   + "and the property you want to claim possession of is in England or Wales.</p>"
+                   + WELSH,
+               featureFlagsEnabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM)
             )
             .label("feePaymentWithAmount",
             "<p class=\"" + BODY + "\">The claim fee is ${feeAmount}. "

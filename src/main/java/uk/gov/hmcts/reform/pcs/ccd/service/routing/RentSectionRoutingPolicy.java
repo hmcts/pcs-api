@@ -2,7 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.routing;
 
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 
 /**
  * Policy interface for determining whether Rent Details page should be shown
@@ -24,6 +24,6 @@ public interface RentSectionRoutingPolicy {
      * @param tenancyType the tenancy type to check
      * @return true if this policy can handle the tenancy type, false otherwise
      */
-    boolean supports(TenancyLicenceType tenancyType);
+    boolean supports(CombinedLicenceType tenancyType);
 }
 

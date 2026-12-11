@@ -15,6 +15,9 @@ import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 import java.util.ArrayList;
 import java.util.List;
 
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
+
 @AllArgsConstructor
 @Component
 public class SuspensionOfRightToBuyOrderReason implements CcdPageConfiguration {
@@ -26,7 +29,7 @@ public class SuspensionOfRightToBuyOrderReason implements CcdPageConfiguration {
         pageBuilder
             .page("suspensionOfRightToBuyOrderReason", this::midEvent)
             .pageLabel("Reasons for requesting a suspension of right to buy")
-            .showCondition("alternativesToPossession=\"SUSPENSION_OF_RIGHT_TO_BUY\"")
+            .showCondition(and("alternativesToPossession=\"SUSPENSION_OF_RIGHT_TO_BUY\"", NOT_PRIVATE_LANDLORD))
             .label("suspensionOfRightToBuyOrderReason-info", "---")
                 .complex(PCSCase::getSuspensionOfRightToBuy)
                 .mandatory(SuspensionOfRightToBuy::getReason)

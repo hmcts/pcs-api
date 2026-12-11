@@ -28,6 +28,7 @@ import uk.gov.hmcts.reform.sendletter.api.model.v3.LetterV3;
 
 import java.util.Base64;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -66,6 +67,8 @@ class BulkPrintServiceTest {
     private BlankClaimPackFormsProvider blankClaimPackFormsProvider;
     @Mock
     private PdfMerger pdfMerger;
+    @Mock
+    private HlpasLeafletProvider hlpasLeafletProvider;
 
     @InjectMocks
     private BulkPrintService underTest;
@@ -448,6 +451,84 @@ class BulkPrintServiceTest {
     }
 
     @Test
+    @DisplayName("Puts the HLPAS leaflet after the blank forms when the pack asks for it")
+    void shouldPutTheHlpasLeafletAfterTheBlankForms() {
+        final byte[] coversheetBytes = "coversheet".getBytes();
+        final byte[] claimFormBytes = "claim-form".getBytes();
+        final byte[] tenancyBytes = "tenancy".getBytes();
+        final byte[] pinBytes = "pin".getBytes();
+        final byte[] defenceBytes = "defence".getBytes();
+        final byte[] counterclaimBytes = "counterclaim".getBytes();
+        final byte[] leafletBytes = "hlpas-leaflet".getBytes();
+        final DocumentEntity claimForm = document();
+        final DocumentEntity tenancy = document();
+        final DocumentEntity pin = document();
+        stubSend(coversheetBytes);
+        when(letterDocumentFetcher.fetchBytes(claimForm.getDocumentId())).thenReturn(claimFormBytes);
+        when(letterDocumentFetcher.fetchBytes(tenancy.getDocumentId())).thenReturn(tenancyBytes);
+        when(letterDocumentFetcher.fetchBytes(pin.getDocumentId())).thenReturn(pinBytes);
+        when(blankClaimPackFormsProvider.getBlankResponseForm()).thenReturn(defenceBytes);
+        when(blankClaimPackFormsProvider.getBlankCounterclaimForm()).thenReturn(counterclaimBytes);
+        when(hlpasLeafletProvider.getLeaflet()).thenReturn(Optional.of(leafletBytes));
+        when(letterAssembler.assemble(any(), eq(coversheetBytes), any())).thenReturn("merged".getBytes());
+
+        underTest.sendPack(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK, "John Doe", address(),
+            List.of(claimForm, tenancy, pin), List.of(), true);
+
+        verify(letterAssembler).assemble(any(), eq(coversheetBytes), documentsCaptor.capture());
+        assertThat(documentsCaptor.getValue()).satisfiesExactly(
+            document -> assertThat(document.content()).isEqualTo(claimFormBytes),
+            document -> assertThat(document.content()).isEqualTo(tenancyBytes),
+            document -> assertThat(document.content()).isEqualTo(pinBytes),
+            document -> assertThat(document.content()).isEqualTo(defenceBytes),
+            document -> assertThat(document.content()).isEqualTo(counterclaimBytes),
+            document -> assertThat(document.content()).isEqualTo(leafletBytes)
+        );
+    }
+
+    @Test
+    @DisplayName("Posts the pack without the HLPAS leaflet while none is configured")
+    void shouldPostWithoutTheHlpasLeafletWhileNoneIsConfigured() {
+        final byte[] coversheetBytes = "coversheet".getBytes();
+        final byte[] claimFormBytes = "claim-form".getBytes();
+        final byte[] defenceBytes = "defence".getBytes();
+        final byte[] counterclaimBytes = "counterclaim".getBytes();
+        final DocumentEntity claimForm = document();
+        stubSend(coversheetBytes);
+        when(letterDocumentFetcher.fetchBytes(claimForm.getDocumentId())).thenReturn(claimFormBytes);
+        when(blankClaimPackFormsProvider.getBlankResponseForm()).thenReturn(defenceBytes);
+        when(blankClaimPackFormsProvider.getBlankCounterclaimForm()).thenReturn(counterclaimBytes);
+        when(hlpasLeafletProvider.getLeaflet()).thenReturn(Optional.empty());
+        when(letterAssembler.assemble(any(), eq(coversheetBytes), any())).thenReturn("merged".getBytes());
+
+        UUID letterId = underTest.sendPack(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK, "John Doe",
+            address(), List.of(claimForm), List.of(), true).letterId();
+
+        assertThat(letterId).isEqualTo(LETTER_ID);
+        verify(letterAssembler).assemble(any(), eq(coversheetBytes), documentsCaptor.capture());
+        assertThat(documentsCaptor.getValue()).satisfiesExactly(
+            document -> assertThat(document.content()).isEqualTo(claimFormBytes),
+            document -> assertThat(document.content()).isEqualTo(defenceBytes),
+            document -> assertThat(document.content()).isEqualTo(counterclaimBytes)
+        );
+    }
+
+    @Test
+    @DisplayName("Leaves the HLPAS leaflet out of a pack that does not ask for it")
+    void shouldLeaveTheHlpasLeafletOutByDefault() {
+        final byte[] coversheetBytes = "coversheet".getBytes();
+        final DocumentEntity claimForm = document();
+        stubSend(coversheetBytes);
+        when(letterDocumentFetcher.fetchBytes(claimForm.getDocumentId())).thenReturn("claim-form".getBytes());
+        when(letterAssembler.assemble(any(), eq(coversheetBytes), any())).thenReturn("merged".getBytes());
+
+        underTest.sendPack(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK, "John Doe", address(),
+            List.of(claimForm));
+
+        verifyNoInteractions(hlpasLeafletProvider);
+    }
+
+    @Test
     @DisplayName("With only the claim pack evidence flag, makes a defendant claim pack print-ready")
     void shouldMakeDefendantClaimPackPrintReadyWithTheClaimPackEvidenceFlag() {
         when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)).thenReturn(false);
@@ -520,7 +601,7 @@ class BulkPrintServiceTest {
             .addressLine1("1 High Street").postTown("London").postCode("W1 1AA").build();
 
         assertThatThrownBy(() -> underTest.sendPack(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK,
-            "Jane Doe", address, List.of(claimForm, evidence), List.of(evidence))).isSameAs(transientFailure);
+            "Jane Doe", address, List.of(claimForm, evidence), List.of(evidence), false)).isSameAs(transientFailure);
         verify(sendLetterApi, never()).sendLetter(any(), any(LetterV3.class));
     }
 

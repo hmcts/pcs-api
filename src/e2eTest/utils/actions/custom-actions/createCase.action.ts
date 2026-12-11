@@ -1460,7 +1460,7 @@ export class CreateCaseAction implements IAction {
         break;
 
       case 'Applications':
-        caseSummary.set(`Are you planning to make an application at the same time as your claim?`, formatWord(submitPayLoad.applicationWithClaim));
+        caseSummary.set(`Do you need to make a general application?`, formatWord(submitPayLoad.applicationWithClaim));
         break;
 
       case 'Demotion of tenancy':

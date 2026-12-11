@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.entity;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.PossessionAlternativesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
@@ -10,6 +11,8 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -125,4 +128,49 @@ class ClaimEntityTest {
         assertThat(claimParties.get(2).getRank()).isEqualTo(2);
     }
 
+    @Test
+    void shouldBeAPrivateLandlordCitizenClaimWhenTheCreatorHasAnIdamIdAndNoOrganisation() {
+        PcsCaseEntity pcsCase = caseCreatedBy("citizen-idam-id", null);
+        underTest.setClaimantType(ClaimantType.PRIVATE_LANDLORD);
+        pcsCase.addClaim(underTest);
+
+        assertThat(underTest.isCitizenClaim()).isTrue();
+        assertThat(underTest.isPrivateLandlordClaim()).isTrue();
+    }
+
+    @Test
+    void shouldBeAPrivateLandlordClaimWhenTheCreatorHasAnOrganisation() {
+        PcsCaseEntity pcsCase = caseCreatedBy(null, "ORG1");
+        underTest.setClaimantType(ClaimantType.PRIVATE_LANDLORD);
+        pcsCase.addClaim(underTest);
+
+        assertThat(underTest.isCitizenClaim()).isFalse();
+        assertThat(underTest.isPrivateLandlordClaim()).isTrue();
+    }
+
+    @Test
+    void shouldNotBeAPrivateLandlordClaimForASocialLandlordLegalRepClaim() {
+        PcsCaseEntity pcsCase = caseCreatedBy(null, "ORG1");
+        underTest.setClaimantType(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING);
+        pcsCase.addClaim(underTest);
+
+        assertThat(underTest.isCitizenClaim()).isFalse();
+        assertThat(underTest.isPrivateLandlordClaim()).isFalse();
+    }
+
+    @Test
+    void shouldNotBeACitizenClaimWithoutACase() {
+        underTest.setClaimantType(ClaimantType.PRIVATE_LANDLORD);
+
+        assertThat(underTest.isCitizenClaim()).isFalse();
+    }
+
+    private static PcsCaseEntity caseCreatedBy(String idamId, String organisationId) {
+        PcsCaseEntity pcsCase = new PcsCaseEntity();
+        pcsCase.setParties(new HashSet<>());
+        pcsCase.setClaims(new ArrayList<>());
+        pcsCase.addParty(PartyEntity.builder()
+                             .idamId(idamId).organisationId(organisationId).claimCreator(true).build());
+        return pcsCase;
+    }
 }

@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service;
 
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -29,6 +30,22 @@ public final class DailyRentCalculator {
         };
 
         return rentAmount.divide(divisor, 2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * The rent amount per day when rent is paid every {@code count} {@code unit}s, to two decimal places.
+     * A month is the same 30.44 days as {@link RentPaymentFrequency#MONTHLY}, so every one month gives the
+     * same figure as monthly rent.
+     */
+    public static BigDecimal calculate(BigDecimal rentAmount, int count, CitizenClaimRentIntervalUnit unit) {
+        BigDecimal daysPerUnit = switch (unit) {
+            case DAYS -> BigDecimal.ONE;
+            case WEEKS -> new BigDecimal("7.0");
+            case MONTHS -> new BigDecimal("30.44");
+            case YEARS -> new BigDecimal("365");
+        };
+
+        return rentAmount.divide(daysPerUnit.multiply(BigDecimal.valueOf(count)), 2, RoundingMode.HALF_UP);
     }
 
     /**

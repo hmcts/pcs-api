@@ -31,6 +31,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.DefenceCorrespondenceAddressResolver;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
+import uk.gov.hmcts.reform.pcs.ccd.util.PersonNames;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.document.model.defenceform.DefenceFormAmountRow;
@@ -382,7 +383,7 @@ public class DefenceFormPayloadBuilder {
         if (isPopulated(assertedName)) {
             try {
                 JsonNode node = objectMapper.readTree(assertedName);
-                String name = joinName(text(node, "firstName"), text(node, "lastName"));
+                String name = PersonNames.joinName(text(node, "firstName"), text(node, "lastName"));
                 if (isPopulated(name)) {
                     return name;
                 }
@@ -412,11 +413,7 @@ public class DefenceFormPayloadBuilder {
         if (isPopulated(party.getOrgName())) {
             return party.getOrgName();
         }
-        return joinName(party.getFirstName(), party.getLastName());
-    }
-
-    private static String joinName(String firstName, String lastName) {
-        return PartyDisplayMapper.joinName(firstName, lastName);
+        return PersonNames.joinName(party.getFirstName(), party.getLastName());
     }
 
     private static String text(JsonNode node, String field) {

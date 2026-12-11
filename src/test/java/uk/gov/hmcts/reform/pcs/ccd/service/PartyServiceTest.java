@@ -16,8 +16,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.UnderlesseeMortgageeDetails;
@@ -632,6 +635,19 @@ class PartyServiceTest {
         }
 
         @Test
+        void shouldRejectAClientClaimWithoutClientClaimantDetails() {
+            when(pcsCase.getClaimMadeFor()).thenReturn(ClaimMadeFor.A_CLIENT);
+            when(pcsCase.getClientClaimantDetails()).thenReturn(null);
+
+            Throwable throwable = catchThrowable(() -> underTest
+                .createAllParties(pcsCase, pcsCaseEntity, claimEntity));
+
+            assertThat(throwable)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Client claimant details must be provided");
+        }
+
+        @Test
         void shouldKeepTheOrganisationCapturedAtCreationWhenSubmitCannotReadIt() {
             // Given
             PartyEntity initialisedClaimant = new PartyEntity();
@@ -777,6 +793,186 @@ class PartyServiceTest {
                     YesOrNo.NO
                 )
             );
+        }
+
+        @ParameterizedTest
+        @MethodSource("clientClaimantScenarios")
+        void shouldMakeTheClientTheClaimantAndKeepTheServiceAddress(ClaimMadeFor claimMadeFor,
+                                                                   ClientClaimantDetails client,
+                                                                   String expectedOrgName,
+                                                                   String expectedFirstName,
+                                                                   String expectedLastName) {
+            // Given
+            AddressUK serviceAddress = mock(AddressUK.class);
+            AddressEntity mappedServiceAddress = mock(AddressEntity.class);
+            when(addressMapper.toCorrespondenceAddressEntity(serviceAddress)).thenReturn(mappedServiceAddress);
+            AddressEntity mappedRegisteredAddress = mock(AddressEntity.class);
+            when(addressMapper.toCorrespondenceAddressEntity(client.getRegisteredAddress()))
+                .thenReturn(mappedRegisteredAddress);
+
+            when(pcsCase.getClaimMadeFor()).thenReturn(claimMadeFor);
+            when(pcsCase.getClientClaimantDetails()).thenReturn(client);
+            when(pcsCase.getClaimantContactPreferences()).thenReturn(ClaimantContactPreferences.builder()
+                                                                         .organisationAddress(serviceAddress)
+                                                                         .claimantContactEmail("firm@test.com")
+                                                                         .claimantProvidePhoneNumber(VerticalYesNo.NO)
+                                                                         .build());
+
+            // When
+            underTest.createAllParties(pcsCase, pcsCaseEntity, claimEntity);
+
+            // Then
+            verify(claimEntity).addParty(partyEntityCaptor.capture(), eq(PartyRole.CLAIMANT));
+            PartyEntity claimant = partyEntityCaptor.getValue();
+
+            assertThat(claimant.getOrgName()).isEqualTo(expectedOrgName);
+            assertThat(claimant.getFirstName()).isEqualTo(expectedFirstName);
+            assertThat(claimant.getLastName()).isEqualTo(expectedLastName);
+            assertThat(claimant.getNameOverridden()).isNull();
+            assertThat(claimant.getRegisteredAddress()).isSameAs(mappedRegisteredAddress);
+            assertThat(claimant.getAddress()).isSameAs(mappedServiceAddress);
+            assertThat(claimant.getEmailAddress()).isEqualTo("firm@test.com");
+            assertThat(claimant.getOrganisationId()).isEqualTo(ORG_ID);
+        }
+
+        private static Stream<Arguments> clientClaimantScenarios() {
+            ClientClaimantDetails individual = ClientClaimantDetails.builder()
+                .clientClaimantType(ClientClaimantType.INDIVIDUAL)
+                .firstName("Jo")
+                .lastName("Smith")
+                .registeredAddress(AddressUK.builder().addressLine1("1 Client Street").build())
+                .build();
+            ClientClaimantDetails organisation = ClientClaimantDetails.builder()
+                .clientClaimantType(ClientClaimantType.ORGANISATION)
+                .organisationName("Acme Lettings Ltd")
+                .registeredAddress(AddressUK.builder().addressLine1("2 Client Street").build())
+                .build();
+
+            ClientClaimantDetails paddedOrganisation = ClientClaimantDetails.builder()
+                .clientClaimantType(ClientClaimantType.ORGANISATION)
+                .organisationName("  Acme Lettings Ltd  ")
+                .registeredAddress(AddressUK.builder().addressLine1("2 Client Street").build())
+                .build();
+
+            return Stream.of(
+                argumentSet("client, individual", ClaimMadeFor.A_CLIENT, individual, null, "Jo", "Smith"),
+                argumentSet("client, organisation name with surrounding spaces", ClaimMadeFor.A_CLIENT,
+                            paddedOrganisation, "Acme Lettings Ltd", null, null),
+                argumentSet("client, organisation", ClaimMadeFor.A_CLIENT, organisation,
+                            "Acme Lettings Ltd", null, null)
+            );
+        }
+
+        @Test
+        void shouldStoreTheFirmNameOnTheClaimForALegalRepresentativeClaim() {
+            // Given
+            when(organisationService.getOrganisationDetailsForCurrentUser()).thenReturn(
+                OrganisationDetailsResponse.builder()
+                    .organisationIdentifier(ORG_ID)
+                    .organisationProfileIds(List.of("SOLICITOR_PROFILE"))
+                    .name("Firm LLP")
+                    .build());
+            stubMyOrganisationClaim("Other name");
+
+            // When
+            underTest.createAllParties(pcsCase, pcsCaseEntity, claimEntity);
+
+            // Then
+            verify(claimEntity).setLegalRepOrganisationName("Firm LLP");
+        }
+
+        @Test
+        void shouldStoreTheClaimantInformationNameWhenMyHmctsHasNoOrganisationName() {
+            // Given
+            stubMyOrganisationClaim("Started With LLP");
+
+            // When
+            underTest.createAllParties(pcsCase, pcsCaseEntity, claimEntity);
+
+            // Then
+            verify(claimEntity).setLegalRepOrganisationName("Started With LLP");
+        }
+
+        @Test
+        void shouldStoreNoFirmNameWhenNeitherSourceHasOne() {
+            // Given
+            stubMyOrganisationClaim(null);
+
+            // When
+            underTest.createAllParties(pcsCase, pcsCaseEntity, claimEntity);
+
+            // Then
+            verify(claimEntity).setLegalRepOrganisationName(null);
+        }
+
+        private void stubMyOrganisationClaim(String claimantInformationName) {
+            when(pcsCase.getClaimMadeFor()).thenReturn(ClaimMadeFor.MY_ORGANISATION);
+            when(pcsCase.getClaimantInformation()).thenReturn(ClaimantInformation.builder()
+                                                                  .orgNameFound(YesOrNo.YES)
+                                                                  .claimantName(claimantInformationName)
+                                                                  .isClaimantNameCorrect(VerticalYesNo.YES)
+                                                                  .build());
+            when(pcsCase.getClaimantContactPreferences()).thenReturn(ClaimantContactPreferences.builder()
+                                                                         .claimantContactEmail("firm@test.com")
+                                                                         .claimantProvidePhoneNumber(VerticalYesNo.NO)
+                                                                         .build());
+        }
+
+        @Test
+        void shouldUseTheOrganisationNameAndNoRegisteredAddressForMyOrganisation() {
+            // Given
+            when(pcsCase.getClaimMadeFor()).thenReturn(ClaimMadeFor.MY_ORGANISATION);
+            when(pcsCase.getClaimantInformation()).thenReturn(ClaimantInformation.builder()
+                                                                  .orgNameFound(YesOrNo.YES)
+                                                                  .claimantName("Firm name")
+                                                                  .isClaimantNameCorrect(VerticalYesNo.YES)
+                                                                  .build());
+            when(pcsCase.getClaimantContactPreferences()).thenReturn(ClaimantContactPreferences.builder()
+                                                                         .claimantContactEmail("firm@test.com")
+                                                                         .claimantProvidePhoneNumber(VerticalYesNo.NO)
+                                                                         .build());
+
+            // When
+            underTest.createAllParties(pcsCase, pcsCaseEntity, claimEntity);
+
+            // Then
+            verify(claimEntity).addParty(partyEntityCaptor.capture(), eq(PartyRole.CLAIMANT));
+            PartyEntity claimant = partyEntityCaptor.getValue();
+
+            assertThat(claimant.getOrgName()).isEqualTo("Firm name");
+            assertThat(claimant.getFirstName()).isNull();
+            assertThat(claimant.getNameOverridden()).isEqualTo(YesOrNo.NO);
+            assertThat(claimant.getRegisteredAddress()).isNull();
+        }
+
+        @Test
+        void shouldClearClientDataWhenAPartyFirstFilledForAClientIsMadeForMyOrganisation() {
+            // Given
+            PartyEntity stub = new PartyEntity();
+            stub.setClaimCreator(true);
+            stub.setFirstName("Jo");
+            stub.setLastName("Smith");
+            stub.setRegisteredAddress(mock(AddressEntity.class));
+            when(pcsCaseEntity.getParties()).thenReturn(Set.of(stub));
+            when(pcsCase.getClaimMadeFor()).thenReturn(ClaimMadeFor.MY_ORGANISATION);
+            when(pcsCase.getClaimantInformation()).thenReturn(ClaimantInformation.builder()
+                                                                  .orgNameFound(YesOrNo.YES)
+                                                                  .claimantName("Firm name")
+                                                                  .isClaimantNameCorrect(VerticalYesNo.YES)
+                                                                  .build());
+            when(pcsCase.getClaimantContactPreferences()).thenReturn(ClaimantContactPreferences.builder()
+                                                                         .claimantContactEmail("firm@test.com")
+                                                                         .claimantProvidePhoneNumber(VerticalYesNo.NO)
+                                                                         .build());
+
+            // When
+            underTest.createAllParties(pcsCase, pcsCaseEntity, claimEntity);
+
+            // Then
+            assertThat(stub.getOrgName()).isEqualTo("Firm name");
+            assertThat(stub.getFirstName()).isNull();
+            assertThat(stub.getLastName()).isNull();
+            assertThat(stub.getRegisteredAddress()).isNull();
         }
 
         @Test

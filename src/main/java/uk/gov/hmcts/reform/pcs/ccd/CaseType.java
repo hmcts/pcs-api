@@ -298,7 +298,8 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field("requiredDocumentsHeading", "detailsTab_RequiredDocumentsDetails!=\"\"")
             .field("detailsTab_RequiredDocumentsDetails")
             .field("documentsYouveUploadedHeading", "detailsTab_UploadedDocumentsChecklistDetails!=\"\"")
-            .field("detailsTab_UploadedDocumentsChecklistDetails");
+            .field("detailsTab_UploadedDocumentsChecklistDetails")
+            .field("detailsTab_StatementOfTruthDetails");
     }
 
     private void buildCaseListView(ConfigBuilder<PCSCase, State, AccessProfile> builder) {

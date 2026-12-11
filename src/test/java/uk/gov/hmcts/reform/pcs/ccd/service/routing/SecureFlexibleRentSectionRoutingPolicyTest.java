@@ -36,18 +36,18 @@ class SecureFlexibleRentSectionRoutingPolicyTest {
 
     @Test
     void shouldSupportSecureTenancy() {
-        assertThat(policy.supports(SECURE_TENANCY)).isTrue();
+        assertThat(policy.supports(SECURE_TENANCY.getCombinedLicenceType())).isTrue();
     }
 
     @Test
     void shouldSupportFlexibleTenancy() {
-        assertThat(policy.supports(FLEXIBLE_TENANCY)).isTrue();
+        assertThat(policy.supports(FLEXIBLE_TENANCY.getCombinedLicenceType())).isTrue();
     }
 
     @Test
     void shouldNotSupportOtherTenancyTypes() {
-        assertThat(policy.supports(TenancyLicenceType.ASSURED_TENANCY)).isFalse();
-        assertThat(policy.supports(TenancyLicenceType.INTRODUCTORY_TENANCY)).isFalse();
+        assertThat(policy.supports(TenancyLicenceType.ASSURED_TENANCY.getCombinedLicenceType())).isFalse();
+        assertThat(policy.supports(TenancyLicenceType.INTRODUCTORY_TENANCY.getCombinedLicenceType())).isFalse();
     }
 
     @ParameterizedTest

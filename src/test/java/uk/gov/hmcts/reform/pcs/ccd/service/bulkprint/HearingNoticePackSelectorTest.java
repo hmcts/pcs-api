@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -97,6 +98,36 @@ class HearingNoticePackSelectorTest {
             });
         assertThat(candidates).filteredOn(candidate -> candidate.recipient() == claimant).singleElement()
             .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(claimantNotice));
+    }
+
+    @Test
+    void postsAFirmActingForClientsOnePackNotOnePerCoOwner() {
+        PartyEntity coOwner = party();
+        claim.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
+        claim.getClaimParties().add(
+            ClaimPartyEntity.builder().party(coOwner).role(PartyRole.CLAIMANT).rank(2).build());
+        HearingEntity hearing = hearing(1, NEXT_MONTH, 1);
+        DocumentEntity claimantNotice = notice(hearing, claimant, "Notice of hearing 1 - Claimant.pdf", 1);
+        notice(hearing, coOwner, "Notice of hearing 1 - Claimant 2.pdf", 1);
+
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).singleElement()
+            .satisfies(candidate -> {
+                assertThat(candidate.recipient()).isSameAs(claimant);
+                assertThat(candidate.documents()).containsExactly(claimantNotice);
+            });
+    }
+
+    @Test
+    void postsEachCoOwnerTheirOwnNoticeWhenTheyAreNotRepresentedByAFirm() {
+        PartyEntity coOwner = party();
+        claim.getClaimParties().add(
+            ClaimPartyEntity.builder().party(coOwner).role(PartyRole.CLAIMANT).rank(2).build());
+        HearingEntity hearing = hearing(1, NEXT_MONTH, 1);
+        notice(hearing, claimant, "Notice of hearing 1 - Claimant.pdf", 1);
+        notice(hearing, coOwner, "Notice of hearing 1 - Claimant 2.pdf", 1);
+
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).extracting(HearingNoticePackCandidate::recipient)
+            .containsExactlyInAnyOrder(claimant, coOwner);
     }
 
     @Test

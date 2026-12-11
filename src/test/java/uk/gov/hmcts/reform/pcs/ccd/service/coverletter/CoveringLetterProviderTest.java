@@ -7,6 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
@@ -62,8 +63,9 @@ class CoveringLetterProviderTest {
 
     @Test
     void shouldResolveCourtThenGenerateAndFetch() {
-        PartyEntity claimant = PartyEntity.builder().firstName("Sarah").lastName("Freeman").build();
-        PartyEntity recipient = PartyEntity.builder()
+        PartyEntity claimant = PartyEntity.builder().id(UUID.randomUUID())
+            .firstName("Sarah").lastName("Freeman").build();
+        PartyEntity recipient = PartyEntity.builder().id(UUID.randomUUID())
             .firstName("Jane").lastName("Doe").nameKnown(VerticalYesNo.YES).build();
         PcsCaseEntity pcsCase = caseWith(42, claimant, recipient);
         AddressUK address = AddressUK.builder().addressLine1("1 High Street").build();
@@ -76,13 +78,64 @@ class CoveringLetterProviderTest {
         when(caseNameFormatter.formatCaseName(pcsCase)).thenReturn("Sarah Freeman vs Jane Doe");
         when(coveringLetterPayloadBuilder.build(
             recipient, "Jane Doe", address, "1234-5678-9012-3456", "Sarah Freeman vs Jane Doe",
-            court, LocalDate.of(2026, 10, 15))).thenReturn(payload);
+            court, LocalDate.of(2026, 10, 15), false, null)).thenReturn(payload);
         when(coveringLetterDocumentGenerator.generate(payload)).thenReturn("http://dm-store/documents/letter");
         when(documentIdExtractor.extractDocumentId("http://dm-store/documents/letter")).thenReturn(letterId);
         when(letterDocumentFetcher.fetchBytes(letterId)).thenReturn(letter);
 
         assertThat(underTest.render(pcsCase, recipient, "Jane Doe", address, "1234-5678-9012-3456"))
             .isSameAs(letter);
+    }
+
+    @Test
+    void shouldTellTheBuilderWhenTheRecipientIsAClientClaimant() {
+        PartyEntity claimant = PartyEntity.builder().id(UUID.randomUUID()).firstName("Jo").lastName("Smith").build();
+        PartyEntity defendant = PartyEntity.builder().id(UUID.randomUUID()).firstName("Jane").lastName("Doe").build();
+        PcsCaseEntity pcsCase = caseWith(42, claimant, defendant);
+        pcsCase.getClaims().getFirst().setClaimMadeFor(ClaimMadeFor.A_CLIENT);
+        pcsCase.getClaims().getFirst().setLegalRepOrganisationName("Smith & Co Solicitors");
+        AddressUK address = AddressUK.builder().addressLine1("1 Firm Street").build();
+        CourtVenue court = mock(CourtVenue.class);
+        CoveringLetterPayload payload = CoveringLetterPayload.builder().build();
+        UUID letterId = UUID.randomUUID();
+
+        when(locationReferenceService.getCourtVenues(List.of(42))).thenReturn(List.of(court));
+        when(caseNameFormatter.formatCaseName(pcsCase)).thenReturn("Jo Smith vs Jane Doe");
+        when(coveringLetterPayloadBuilder.build(
+            claimant, "Jo Smith", address, "1234-5678-9012-3456", "Jo Smith vs Jane Doe",
+            court, LocalDate.of(2026, 10, 15), true, "Smith & Co Solicitors")).thenReturn(payload);
+        when(coveringLetterDocumentGenerator.generate(payload)).thenReturn("http://dm-store/documents/letter");
+        when(documentIdExtractor.extractDocumentId("http://dm-store/documents/letter")).thenReturn(letterId);
+        when(letterDocumentFetcher.fetchBytes(letterId)).thenReturn("letter".getBytes());
+
+        assertThat(underTest.render(pcsCase, claimant, "Jo Smith", address, "1234-5678-9012-3456")).isNotNull();
+    }
+
+    @Test
+    void shouldRecogniseAClientClaimantByPartyIdRatherThanInstance() {
+        UUID claimantId = UUID.randomUUID();
+        PartyEntity claimant = PartyEntity.builder().id(claimantId).firstName("Jo").lastName("Smith").build();
+        PartyEntity sameClaimantReloaded = PartyEntity.builder().id(claimantId).firstName("Jo").lastName("Smith")
+            .build();
+        PartyEntity defendant = PartyEntity.builder().id(UUID.randomUUID()).firstName("Jane").lastName("Doe").build();
+        PcsCaseEntity pcsCase = caseWith(42, claimant, defendant);
+        pcsCase.getClaims().getFirst().setClaimMadeFor(ClaimMadeFor.A_CLIENT);
+        AddressUK address = AddressUK.builder().addressLine1("1 Firm Street").build();
+        CourtVenue court = mock(CourtVenue.class);
+        CoveringLetterPayload payload = CoveringLetterPayload.builder().build();
+        UUID letterId = UUID.randomUUID();
+
+        when(locationReferenceService.getCourtVenues(List.of(42))).thenReturn(List.of(court));
+        when(caseNameFormatter.formatCaseName(pcsCase)).thenReturn("Jo Smith vs Jane Doe");
+        when(coveringLetterPayloadBuilder.build(
+            sameClaimantReloaded, "Jo Smith", address, "1234-5678-9012-3456", "Jo Smith vs Jane Doe",
+            court, LocalDate.of(2026, 10, 15), true, null)).thenReturn(payload);
+        when(coveringLetterDocumentGenerator.generate(payload)).thenReturn("http://dm-store/documents/letter");
+        when(documentIdExtractor.extractDocumentId("http://dm-store/documents/letter")).thenReturn(letterId);
+        when(letterDocumentFetcher.fetchBytes(letterId)).thenReturn("letter".getBytes());
+
+        assertThat(underTest.render(pcsCase, sameClaimantReloaded, "Jo Smith", address, "1234-5678-9012-3456"))
+            .isNotNull();
     }
 
     @Test

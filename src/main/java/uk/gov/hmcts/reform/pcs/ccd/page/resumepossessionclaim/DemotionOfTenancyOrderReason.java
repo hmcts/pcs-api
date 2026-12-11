@@ -15,6 +15,9 @@ import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 import java.util.ArrayList;
 import java.util.List;
 
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
+
 @AllArgsConstructor
 @Component
 public class DemotionOfTenancyOrderReason implements CcdPageConfiguration {
@@ -26,7 +29,7 @@ public class DemotionOfTenancyOrderReason implements CcdPageConfiguration {
         pageBuilder
             .page("demotionOfTenancyOrderReason", this::midEvent)
             .pageLabel("Reasons for requesting a demotion of tenancy")
-            .showCondition("demotionOfTenancy_ShowHousingActsPage=\"Yes\"")
+            .showCondition(and("demotionOfTenancy_ShowHousingActsPage=\"Yes\"", NOT_PRIVATE_LANDLORD))
             .label("demotionOfTenancyOrderReason-info", "---")
                 .complex(PCSCase::getDemotionOfTenancy)
                 .mandatory(DemotionOfTenancy::getReason)

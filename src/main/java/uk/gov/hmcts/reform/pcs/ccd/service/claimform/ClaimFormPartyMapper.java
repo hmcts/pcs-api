@@ -7,6 +7,8 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
+import uk.gov.hmcts.reform.pcs.ccd.util.PersonNames;
+import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormAdditionalClaimantRow;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormAddress;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormAddressRow;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormDefendantRow;
@@ -17,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormUnderlesseeRow;
 import java.util.ArrayList;
 import java.util.List;
 
+import static uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimFormFormatter.formatAdditionalClaimantHeading;
 import static uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimFormFormatter.formatDefendantHeading;
 import static uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimFormFormatter.formatUnderlesseeHeading;
 import static uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimFormFormatter.isNo;
@@ -44,6 +47,17 @@ class ClaimFormPartyMapper {
         payloadBuilder.hasClaimantAddressLine2(address != null && isPopulated(address.getAddressLine2()));
         payloadBuilder.hasClaimantAddressLine3(address != null && isPopulated(address.getAddressLine3()));
         payloadBuilder.hasClaimantCounty(address != null && isPopulated(address.getCounty()));
+
+        AddressEntity registeredAddress = claimants.getFirst().getRegisteredAddress();
+        payloadBuilder.claimantRegisteredAddress(toClaimFormAddress(registeredAddress));
+        payloadBuilder.showClaimantRegisteredAddress(registeredAddress != null);
+
+        List<ClaimFormAdditionalClaimantRow> additionalClaimants = new ArrayList<>(claimants.size() - 1);
+        for (int index = 1; index < claimants.size(); index++) {
+            additionalClaimants.add(toAdditionalClaimantRow(claimants.get(index), index));
+        }
+        payloadBuilder.additionalClaimants(additionalClaimants);
+        payloadBuilder.showAdditionalClaimants(!additionalClaimants.isEmpty());
     }
 
     void mapDefendants(List<PartyEntity> defendants, AddressEntity propertyAddress,
@@ -74,6 +88,17 @@ class ClaimFormPartyMapper {
         List<Party> claimantParties = claimants.stream().map(ClaimFormPartyMapper::toDomainParty).toList();
         List<Party> defendantParties = defendants.stream().map(ClaimFormPartyMapper::toDomainParty).toList();
         payloadBuilder.caseName(caseNameFormatter.formatCaseName(claimantParties, defendantParties));
+    }
+
+    private ClaimFormAdditionalClaimantRow toAdditionalClaimantRow(PartyEntity claimant, int number) {
+        ClaimFormAdditionalClaimantRow row = ClaimFormAdditionalClaimantRow.builder()
+            .claimantNumber(number)
+            .heading(formatAdditionalClaimantHeading(number))
+            .displayName(derivePartyDisplayName(claimant))
+            .build();
+        AddressEntity registeredAddress = claimant.getRegisteredAddress();
+        applyAddress(row, registeredAddress != null ? registeredAddress : claimant.getAddress());
+        return row;
     }
 
     // A defendant with no address of their own falls back to the property address
@@ -149,7 +174,7 @@ class ClaimFormPartyMapper {
         if (isNo(party.getNameKnown())) {
             return "Persons unknown";
         }
-        String name = PartyDisplayMapper.joinName(party.getFirstName(), party.getLastName());
+        String name = PersonNames.joinName(party.getFirstName(), party.getLastName());
         return name.isEmpty() ? "Persons unknown" : name;
     }
 }

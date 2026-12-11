@@ -5,16 +5,19 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageConfigurer;
 import uk.gov.hmcts.reform.pcs.ccd.page.makeaclaim.StatementOfTruth;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AdditionalClaimantsPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AdditionalReasonsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AlternativesToPossessionOptions;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AssuredNoArrearsGroundsForPossessionPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.CheckingNotice;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimMadeForPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimTypeNotEligibleEngland;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimTypeNotEligibleWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimantCircumstancesPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimantInformationPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimantTypeNotEligibleEngland;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimantTypeNotEligibleWales;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClientClaimantDetailsPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.CompletingYourClaim;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.DefendantCircumstancesPage;
@@ -27,6 +30,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.GroundsForPossessi
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.IntroductoryDemotedOrOtherGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.IntroductoryDemotedOtherGroundsReasons;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.LanguageUsed;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.LitigationFriendNotEligible;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.MediationAndSettlement;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.MoneyJudgment;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.NoRentArrearsGroundsForPossessionReason;
@@ -54,10 +58,18 @@ import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.UnderlesseeOrMortg
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.UploadAdditionalDocumentsDetails;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.WalesCheckingNotice;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.WantToUploadDocuments;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.privatelandlord.PrivateLandlordAssuredAdditionalGroundsPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.privatelandlord.PrivateLandlordAssuredGroundsReasonsPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.privatelandlord.PrivateLandlordAssuredNoArrearsGroundsPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.privatelandlord.PrivateLandlordRegulatedGroundsPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.privatelandlord.PrivateLandlordRegulatedGroundsReasonsPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.privatelandlord.PrivateLandlordRegulatedOwedRentPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.ASBQuestionsWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.DocumentsYouveUploadedChecklistPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.GroundsForPossessionWalesPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.OccupationLicenceDetailsWalesPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.PrivateLandlordOtherContractGroundsWalesPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.PrivateLandlordOtherContractReasonsWalesPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.ProhibitedConductWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.ReasonsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.SecureContractGroundsForPossessionWalesPage;
@@ -68,6 +80,9 @@ import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.UploadRequir
 public class ResumePossessionClaimConfigurer implements PageConfigurer {
 
     private final ResumeClaim resumeClaim;
+    private final ClaimMadeForPage claimMadeForPage;
+    private final ClientClaimantDetailsPage clientClaimantDetailsPage;
+    private final AdditionalClaimantsPage additionalClaimantsPage;
     private final SelectClaimantType selectClaimantType;
     private final NoticeDetails noticeDetails;
     private final UploadAdditionalDocumentsDetails uploadAdditionalDocumentsDetails;
@@ -107,11 +122,22 @@ public class ResumePossessionClaimConfigurer implements PageConfigurer {
     private final PreActionProtocol preActionProtocol;
     private final WantToUploadDocuments wantToUploadDocuments;
     private final DocumentsYouveUploadedChecklistPage documentsYouveUploadedChecklistPage;
+    private final GroundsForPossession groundsForPossession;
+    private final PrivateLandlordOtherContractGroundsWalesPage privateLandlordOtherContractGroundsWalesPage;
+    private final PrivateLandlordOtherContractReasonsWalesPage privateLandlordOtherContractReasonsWalesPage;
+    private final PrivateLandlordAssuredAdditionalGroundsPage privateLandlordAssuredAdditionalGroundsPage;
+    private final PrivateLandlordAssuredNoArrearsGroundsPage privateLandlordAssuredNoArrearsGroundsPage;
+    private final PrivateLandlordAssuredGroundsReasonsPage privateLandlordAssuredGroundsReasonsPage;
+    private final PrivateLandlordRegulatedGroundsPage privateLandlordRegulatedGroundsPage;
+    private final PrivateLandlordRegulatedOwedRentPage privateLandlordRegulatedOwedRentPage;
+    private final PrivateLandlordRegulatedGroundsReasonsPage privateLandlordRegulatedGroundsReasonsPage;
 
     @Override
     public void configurePages(PageBuilder pageBuilder) {
         pageBuilder
             .add(resumeClaim)
+            .add(claimMadeForPage)
+            .add(new LitigationFriendNotEligible())
             .add(claimantInformationPage)
             .add(selectClaimantType)
             .add(new ClaimantTypeNotEligibleEngland())
@@ -119,6 +145,8 @@ public class ResumePossessionClaimConfigurer implements PageConfigurer {
             .add(new SelectClaimType())
             .add(new ClaimTypeNotEligibleEngland())
             .add(new ClaimTypeNotEligibleWales())
+            .add(clientClaimantDetailsPage)
+            .add(additionalClaimantsPage)
             .add(exemptLandlord)
             .add(contactPreferences)
             .add(defendantsDetails)
@@ -126,6 +154,8 @@ public class ResumePossessionClaimConfigurer implements PageConfigurer {
             .add(occupationLicenceDetailsWalesPage)
             .add(groundsForPossessionWales)
             .add(secureContractGroundsForPossessionWales)
+            .add(privateLandlordOtherContractGroundsWalesPage)
+            .add(privateLandlordOtherContractReasonsWalesPage)
             .add(reasonsForPossessionWales)
             .add(asbQuestionsWales)
             .add(new SecureOrFlexibleGroundsForPossession())
@@ -133,12 +163,18 @@ public class ResumePossessionClaimConfigurer implements PageConfigurer {
             .add(secureOrFlexibleGroundsForPossessionReasons)
             .add(introductoryDemotedOrOtherGroundsForPossession)
             .add(introductoryDemotedOtherGroundsReasons)
-            .add(new GroundsForPossession())
+            .add(groundsForPossession)
             .add(rentArrearsGroundsForPossessionPage)
             .add(rentArrearsGroundForPossessionAdditionalGrounds)
+            .add(privateLandlordAssuredAdditionalGroundsPage)
             .add(rentArrearsGroundsForPossessionReasons)
             .add(noRentArrearsGroundsForPossessionOptions)
+            .add(privateLandlordAssuredNoArrearsGroundsPage)
             .add(noRentArrearsGroundsForPossessionReason)
+            .add(privateLandlordAssuredGroundsReasonsPage)
+            .add(privateLandlordRegulatedGroundsPage)
+            .add(privateLandlordRegulatedOwedRentPage)
+            .add(privateLandlordRegulatedGroundsReasonsPage)
             .add(preActionProtocol)
             .add(mediationAndSettlement)
             .add(checkingNotice)

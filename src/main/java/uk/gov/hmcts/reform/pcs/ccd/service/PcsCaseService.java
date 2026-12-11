@@ -10,6 +10,7 @@ import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PartySupport;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -21,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.ClaimPartyOrga
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.RentSectionRoutingService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
@@ -67,6 +69,8 @@ public class PcsCaseService {
     private final SecurityContextService securityContextService;
     private final DefendantSupportEligibilityResolver defendantSupportEligibilityResolver;
     private final FeatureToggleService featureToggleService;
+    private final PrivateLandlordTenancyAnswersCleaner privateLandlordTenancyAnswersCleaner;
+    private final RentSectionRoutingService rentSectionRoutingService;
 
     public PcsCaseEntity createCase(long caseReference, AddressUK propertyAddress,
                                     LegislativeCountry legislativeCountry) {
@@ -86,6 +90,10 @@ public class PcsCaseService {
 
     @Transactional
     public void createMainClaimOnCase(long caseReference, PCSCase pcsCase) {
+        if (pcsCase.isPrivateLandlordCase()) {
+            privateLandlordTenancyAnswersCleaner.clearStaleAnswers(pcsCase, rentSectionRoutingService);
+            recordNoUnderlesseeOrMortgagee(pcsCase);
+        }
         PcsCaseEntity pcsCaseEntity = loadCase(caseReference);
         ClaimEntity claimEntity = claimService.createMainClaimEntity(pcsCase);
         List<DocumentEntity> documentEntities = documentService.createAllDocuments(pcsCase);
@@ -108,6 +116,14 @@ public class PcsCaseService {
         pcsCaseRepository.save(pcsCaseEntity);
     }
     
+    // Manage Case drops answers on hidden pages at submit, so the No is recorded here, not by a mid-event.
+    private void recordNoUnderlesseeOrMortgagee(PCSCase pcsCase) {
+        pcsCase.setHasUnderlesseeOrMortgagee(VerticalYesNo.NO);
+        pcsCase.setUnderlesseeOrMortgagee1(null);
+        pcsCase.setAddAdditionalUnderlesseeOrMortgagee(null);
+        pcsCase.setAdditionalUnderlesseeOrMortgagee(null);
+    }
+
     public void patchCaseFlags(long caseReference, PCSCase pcsCase) {
         if (pcsCase == null) {
             throw new IllegalArgumentException("PCSCase cannot be null");

@@ -28,6 +28,14 @@ class ClaimantInformationPageTest extends BasePageTest {
     }
 
     @Test
+    void shouldShowWithTheFlagOffOrWhenTheClaimIsForMyOrganisation() {
+        assertThat(event.getFields().getPageShowConditions())
+            .containsEntry("claimantInformation",
+                           "featureFlags.lrPrivateLandlordMakeAClaimEnabled!=\"YES\""
+                               + " OR claimMadeFor=\"MY_ORGANISATION\"");
+    }
+
+    @Test
     void shouldUseFallbackNameForPossessiveWhenOrgNameNotFound() {
         // Given
         String fallbackName = "fallback name";

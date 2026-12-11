@@ -21,13 +21,14 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsOrBreachOfTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleGroundsReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexiblePossessionGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.NoRentArrearsGroundsReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.ground.PrivateLandlordClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesSecureClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesStandardClaimGroundService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
@@ -53,6 +54,7 @@ public class ClaimGroundService {
 
     private final WalesSecureClaimGroundService walesSecureClaimGroundService;
     private final WalesStandardClaimGroundService walesStandardClaimGroundService;
+    private final PrivateLandlordClaimGroundService privateLandlordClaimGroundService;
 
     public List<ClaimGroundEntity> createClaimGroundEntities(PCSCase pcsCase) {
 
@@ -67,14 +69,19 @@ public class ClaimGroundService {
         }
 
         TenancyLicenceDetails tenancyDetails = pcsCase.getTenancyLicenceDetails();
-        TenancyLicenceType tenancyLicenceType = tenancyDetails.getTypeOfTenancyLicence();
+        CombinedLicenceType tenancyLicenceType = tenancyDetails.combinedLicenceType();
 
         return switch (tenancyLicenceType) {
-            case ASSURED_TENANCY -> getAssuredTenancyGroundsWithReason(pcsCase);
-            case INTRODUCTORY_TENANCY, DEMOTED_TENANCY, OTHER ->
+            case ASSURED_TENANCY -> pcsCase.isPrivateLandlordCase()
+                ? privateLandlordClaimGroundService.assuredGrounds(pcsCase)
+                : getAssuredTenancyGroundsWithReason(pcsCase);
+            case REGULATED_TENANCY -> privateLandlordClaimGroundService.regulatedGrounds(pcsCase);
+            case INTRODUCTORY_TENANCY, DEMOTED_TENANCY, EXCLUDED_TENANCY, OTHER ->
                 getIntroductoryDemotedOtherTenancyGroundsWithReason(pcsCase);
             case SECURE_TENANCY, FLEXIBLE_TENANCY ->
                 getSecureFlexibleTenancyGroundsWithReason(pcsCase);
+            case SECURE_CONTRACT, STANDARD_CONTRACT -> throw new IllegalStateException(
+                "Tenancy type " + tenancyLicenceType + " is for a property in Wales");
         };
     }
 

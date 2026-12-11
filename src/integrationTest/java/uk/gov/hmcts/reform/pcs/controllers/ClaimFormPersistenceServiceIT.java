@@ -3,8 +3,12 @@ package uk.gov.hmcts.reform.pcs.controllers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.reform.ccd.client.CaseAssignmentApi;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimDocumentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
@@ -36,6 +40,7 @@ import static org.mockito.Mockito.verify;
 @DisplayName("Claim form generation - document and DOCUMENTS_CREATED are written atomically")
 class ClaimFormPersistenceServiceIT extends AbstractPostgresContainerIT {
 
+    private static final String RENT_STATEMENT_URL = "http://dm-store/documents/22222222-2222-2222-2222-222222222222";
     private static final String DM_STORE_URL = "http://dm-store/documents/11111111-1111-1111-1111-111111111111";
 
     @Autowired
@@ -44,6 +49,8 @@ class ClaimFormPersistenceServiceIT extends AbstractPostgresContainerIT {
     private CaseCreationHelper caseCreationHelper;
     @Autowired
     private ClaimRepository claimRepository;
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     @Autowired
     private DocumentImportService documentImportService;
@@ -90,6 +97,56 @@ class ClaimFormPersistenceServiceIT extends AbstractPostgresContainerIT {
             .extracting(DocumentEntity::getCategoryId)
             .isEqualTo(CaseFileCategory.STATEMENTS_OF_CASE.getId());
         verify(claimActivityLogService).logGenerationSuccess(caseReference);
+    }
+
+    @Test
+    @DisplayName("attaches the claim form and the rent statement together, the statement as a claim document")
+    void attachesTheRentStatementAsARentStatementClaimDocument() {
+        long caseReference = 1781000000000013L;
+        final PcsCaseEntity caseEntity = caseCreationHelper.createTestCaseWithParty(
+            caseReference, UUID.randomUUID().toString(), PartyRole.CLAIMANT);
+        doReturn(importedDocument()).when(documentImportService)
+            .addDocumentToCase(eq(caseReference), eq(DM_STORE_URL), any());
+        doReturn(importedDocument()).when(documentImportService)
+            .addDocumentToCase(eq(caseReference), eq(RENT_STATEMENT_URL), any());
+
+        claimFormPersistenceService.attach(caseReference, DM_STORE_URL, RENT_STATEMENT_URL);
+
+        UUID claimId = caseEntity.getClaims().getFirst().getId();
+        transactionTemplate.executeWithoutResult(status -> {
+            ClaimEntity claim = claimRepository.findById(claimId).orElseThrow();
+            assertThat(claim.getClaimFormDocument()).isNotNull();
+            assertThat(claim.getClaimDocuments()).singleElement()
+                .extracting(ClaimDocumentEntity::getDocument)
+                .satisfies(document -> {
+                    assertThat(document.getType()).isEqualTo(DocumentType.RENT_STATEMENT);
+                    assertThat(document.getDocumentId()).isNotNull();
+                    assertThat(document.getClaim().getId()).isEqualTo(claimId);
+                });
+        });
+        verify(claimActivityLogService).logGenerationSuccess(caseReference);
+    }
+
+    @Test
+    @DisplayName("rolls back the claim form and the rent statement together when the DOCUMENTS_CREATED write fails")
+    void bothDocumentsRolledBackWhenActivityLogWriteFails() {
+        long caseReference = 1781000000000014L;
+        final PcsCaseEntity caseEntity = caseCreationHelper.createTestCaseWithParty(
+            caseReference, UUID.randomUUID().toString(), PartyRole.CLAIMANT);
+        doReturn(importedDocument()).when(documentImportService)
+            .addDocumentToCase(eq(caseReference), anyString(), any());
+        doThrow(new RuntimeException("activity log write failed"))
+            .when(claimActivityLogService).logGenerationSuccess(caseReference);
+
+        assertThrows(RuntimeException.class,
+            () -> claimFormPersistenceService.attach(caseReference, DM_STORE_URL, RENT_STATEMENT_URL));
+
+        UUID claimId = caseEntity.getClaims().getFirst().getId();
+        transactionTemplate.executeWithoutResult(status -> {
+            ClaimEntity claim = claimRepository.findById(claimId).orElseThrow();
+            assertThat(claim.getClaimFormDocument()).isNull();
+            assertThat(claim.getClaimDocuments()).isEmpty();
+        });
     }
 
     private static DocumentEntity importedDocument() {

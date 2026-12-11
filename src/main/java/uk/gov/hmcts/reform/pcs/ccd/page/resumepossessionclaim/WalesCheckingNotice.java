@@ -7,6 +7,7 @@ import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
@@ -83,6 +84,10 @@ public class WalesCheckingNotice implements CcdPageConfiguration {
         PCSCase caseData = details.getData();
         caseData.setShowRentSectionPage(walesRentSectionRoutingService.shouldShowRentSection(caseData));
 
+        if (caseData.isPrivateLandlordCase()) {
+            clearPrivateLandlordAnswersNoLongerNeeded(caseData);
+        }
+
         if (caseData.getWalesNoticeDetails() != null
             && YesOrNo.NO == caseData.getWalesNoticeDetails().getNoticeServed()) {
             List<String> validationErrors = textAreaValidationService.validateSingleTextArea(
@@ -99,5 +104,18 @@ public class WalesCheckingNotice implements CcdPageConfiguration {
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
                 .data(caseData)
                 .build();
+    }
+
+    private static void clearPrivateLandlordAnswersNoLongerNeeded(PCSCase caseData) {
+        WalesNoticeDetails walesNoticeDetails = caseData.getWalesNoticeDetails();
+        if (walesNoticeDetails == null) {
+            return;
+        }
+        if (walesNoticeDetails.getNoticeServed() == YesOrNo.YES) {
+            walesNoticeDetails.setNoticeStatement(null);
+        } else if (walesNoticeDetails.getNoticeServed() == YesOrNo.NO) {
+            walesNoticeDetails.setTypeOfNoticeServed(null);
+            caseData.setNoticeServedDetails(new NoticeServedDetails());
+        }
     }
 }

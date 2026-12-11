@@ -138,6 +138,22 @@ class PartiesViewTest {
     }
 
     @Test
+    void shouldMapAClaimantsRegisteredAddress() {
+        when(securityContextService.getCurrentUserDetails()).thenReturn(userInfo);
+        when(userInfo.getRoles()).thenReturn(List.of("caseworker-pcs"));
+        PartyEntity claimant = buildParty(null, "Jo", "Smith", null, null, null);
+        AddressEntity registered = AddressEntity.builder().addressLine1("2 Client Street").build();
+        claimant.setRegisteredAddress(registered);
+        AddressUK mapped = AddressUK.builder().addressLine1("2 Client Street").build();
+        when(modelMapper.map(registered, AddressUK.class)).thenReturn(mapped);
+        when(claimEntity.getClaimParties()).thenReturn(List.of(buildClaimPartyEntity(claimant, PartyRole.CLAIMANT)));
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        assertThat(pcsCase.getAllClaimants().getFirst().getValue().getRegisteredAddress()).isEqualTo(mapped);
+    }
+
+    @Test
     void shouldMapAllParties() {
         when(securityContextService.getCurrentUserDetails()).thenReturn(userInfo);
         when(userInfo.getRoles()).thenReturn(List.of("caseworker-pcs"));

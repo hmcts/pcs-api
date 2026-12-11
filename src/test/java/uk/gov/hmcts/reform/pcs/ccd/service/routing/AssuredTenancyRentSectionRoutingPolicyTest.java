@@ -36,14 +36,14 @@ class AssuredTenancyRentSectionRoutingPolicyTest {
 
     @Test
     void shouldSupportAssuredTenancy() {
-        assertThat(policy.supports(ASSURED_TENANCY)).isTrue();
+        assertThat(policy.supports(ASSURED_TENANCY.getCombinedLicenceType())).isTrue();
     }
 
     @Test
     void shouldNotSupportOtherTenancyTypes() {
-        assertThat(policy.supports(TenancyLicenceType.SECURE_TENANCY)).isFalse();
-        assertThat(policy.supports(TenancyLicenceType.FLEXIBLE_TENANCY)).isFalse();
-        assertThat(policy.supports(TenancyLicenceType.INTRODUCTORY_TENANCY)).isFalse();
+        assertThat(policy.supports(TenancyLicenceType.SECURE_TENANCY.getCombinedLicenceType())).isFalse();
+        assertThat(policy.supports(TenancyLicenceType.FLEXIBLE_TENANCY.getCombinedLicenceType())).isFalse();
+        assertThat(policy.supports(TenancyLicenceType.INTRODUCTORY_TENANCY.getCombinedLicenceType())).isFalse();
     }
 
     @Test

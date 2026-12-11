@@ -6,6 +6,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuyDemotionOfTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
+
 public class SuspensionToBuyDemotionOfTenancyActs implements CcdPageConfiguration {
 
     @Override
@@ -13,7 +16,7 @@ public class SuspensionToBuyDemotionOfTenancyActs implements CcdPageConfiguratio
         pageBuilder
             .page("suspensionToBuyDemotionOfTenancyActs")
             .pageLabel("Housing Act")
-            .showCondition("suspensionToBuyDemotionOfTenancyPages=\"Yes\"")
+            .showCondition(and("suspensionToBuyDemotionOfTenancyPages=\"Yes\"", NOT_PRIVATE_LANDLORD))
             .label("suspensionToBuyDemotionOfTenancyActs-info", """
                 ---
                   <ul tabindex="0">

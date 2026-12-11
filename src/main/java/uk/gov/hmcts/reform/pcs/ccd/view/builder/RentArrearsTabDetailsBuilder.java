@@ -12,17 +12,27 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.ClaimGroundSummary;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.RentArrearsTabDetails;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.math.BigDecimal;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Optional;
+
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER;
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.NO_ANSWER;
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.SUMMARY_DATE_FORMATTER;
 
 @Component
 public class RentArrearsTabDetailsBuilder {
 
-    private static final String NO_ANSWER = " ";
 
-    public RentArrearsTabDetails buildRentArrearsTabDetails(PCSCase pcsCase) {
+    public RentArrearsTabDetails buildRentArrearsTabDetails(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         if (hasCurrentGroundSummariesWithoutRentArrears(pcsCase)) {
             return null;
         }
@@ -45,13 +55,15 @@ public class RentArrearsTabDetailsBuilder {
             return null;
         }
 
-        return RentArrearsTabDetails.builder()
+        RentArrearsTabDetails summary = RentArrearsTabDetails.builder()
             .rentAmount(rentAmount)
             .calculationFrequency(calculationFrequency)
             .dailyRate(dailyRate)
             .arrearsTotal(arrearsTotal)
             .judgmentRequested(judgmentRequested)
             .build();
+        addRecordedArrears(summary, pcsCaseEntity, SUMMARY_DATE_FORMATTER, false);
+        return summary;
     }
 
     private boolean hasCurrentGroundSummariesWithoutRentArrears(PCSCase pcsCase) {
@@ -75,7 +87,11 @@ public class RentArrearsTabDetailsBuilder {
         return hasRentArrearsFlag;
     }
 
-    public RentArrearsTabDetails buildDetailedRentArrearsTabDetails(PCSCase pcsCase, boolean isSubmitted) {
+    public RentArrearsTabDetails buildDetailedRentArrearsTabDetails(
+        PCSCase pcsCase,
+        PcsCaseEntity pcsCaseEntity,
+        boolean isSubmitted
+    ) {
         if (pcsCase.getShowRentSectionPage() != YesOrNo.YES) {
             return null;
         }
@@ -147,7 +163,36 @@ public class RentArrearsTabDetailsBuilder {
             rentArrearsTabDetails.setArrearsTotal(NO_ANSWER);
         }
 
+        addRecordedArrears(rentArrearsTabDetails, pcsCaseEntity, DATE_FORMATTER, true);
         return rentArrearsTabDetails;
+    }
+
+    /**
+     * Adds what a citizen claim records and the case data has no field for: the date of the arrears total, the
+     * arrears on the date notice was served and, on the details tab, how the arrears are proved.
+     */
+    private void addRecordedArrears(RentArrearsTabDetails rentArrearsTabDetails, PcsCaseEntity pcsCaseEntity,
+                                    DateTimeFormatter dateFormatter, boolean withProofType) {
+        Optional<ClaimEntity> claim = mainClaim(pcsCaseEntity);
+        Optional<RentArrearsEntity> rentArrears = claim.map(ClaimEntity::getRentArrears);
+        if (rentArrears.isEmpty()) {
+            return;
+        }
+        RentArrearsEntity rentArrearsEntity = rentArrears.get();
+
+        if (rentArrearsEntity.getTotalRentArrearsDate() != null) {
+            rentArrearsTabDetails.setArrearsTotalDate(
+                rentArrearsEntity.getTotalRentArrearsDate().format(dateFormatter));
+        }
+        if (rentArrearsEntity.getArrearsAtNoticeDate() != null) {
+            rentArrearsTabDetails.setArrearsAtNoticeDate(formatMoney(rentArrearsEntity.getArrearsAtNoticeDate()));
+            claim.map(ClaimEntity::getNoticeOfPossession)
+                .map(NoticeOfPossessionEntity::getServedDate)
+                .ifPresent(date -> rentArrearsTabDetails.setArrearsAtNoticeServedDate(date.format(dateFormatter)));
+        }
+        if (withProofType && rentArrearsEntity.getProofType() != null) {
+            rentArrearsTabDetails.setProofType(rentArrearsEntity.getProofType().getLabel());
+        }
     }
 
     private String getDailyRate(RentDetails rentDetails) {

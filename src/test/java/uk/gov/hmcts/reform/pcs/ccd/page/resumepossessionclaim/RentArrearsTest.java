@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.api.DisplayContext;
+import uk.gov.hmcts.ccd.sdk.api.Field;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
@@ -45,6 +47,17 @@ public class RentArrearsTest extends BasePageTest {
         }).when(textAreaValidationService).createValidationResponse(any(), anyList());
         setPageUnderTest(new RentArrears(textAreaValidationService,
             DocumentTestData.restrictionEnabledFileUploadValidationService()));
+    }
+
+    @Test
+    void shouldRequireTheRentStatement() {
+        Field statement = event.getFields().getFields().stream()
+            .map(Field.FieldBuilder::build)
+            .filter(field -> "rentArrears_StatementDocuments".equals(field.getId()))
+            .findFirst()
+            .orElseThrow();
+
+        assertThat(statement.getContext()).isEqualTo(DisplayContext.Mandatory);
     }
 
     @Test

@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.DefendantRespon
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
+import uk.gov.hmcts.reform.pcs.ccd.util.PersonNames;
 import uk.gov.hmcts.reform.pcs.document.model.counterclaimform.CounterClaimFormPayload;
 
 import java.time.Clock;
@@ -141,7 +142,7 @@ public class CounterClaimFormPayloadBuilder {
         if (StringUtils.hasText(party.getOrgName())) {
             return party.getOrgName();
         }
-        return PartyDisplayMapper.joinName(party.getFirstName(), party.getLastName());
+        return PersonNames.joinName(party.getFirstName(), party.getLastName());
     }
 
 }

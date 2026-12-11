@@ -19,15 +19,20 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
 
 /**
  * Selects claim-pack envelopes per recipient. The claim form goes to every defendant and, while release flag 1.4 is
- * off, the claimant too. When release flag 1.4 is on, only defendants will receive the claim pack.
+ * off, the claimant too. When release flag 1.4 is on, only defendants will receive the claim pack. A citizen
+ * claimant is never posted a claim pack; they follow the claim on their dashboard.
  * Defendants also get their own access code once it exists (on a Wales case, both the English and the Welsh
- * letter). Only documents not covered by a {@code PACK_SENT}
+ * letter). On a citizen claim the defendant's pack leads with the claim form, then the documents the claimant
+ * uploaded with the claim, then the access-code letter, and is posted with the HLPAS legal advice leaflet.
+ * Those uploads are always posted, never left out; only the claimant evidence of other claims may be dropped.
+ * Only documents not covered by a {@code PACK_SENT}
  * success row are included, so a failed access-code letter self-heals without re-sending the claim form.
  * When bulk print 2 is on, English and Welsh defendants also receive the application uploads, after
  * the claim form, on that same send.
@@ -38,6 +43,10 @@ public class ClaimPackSelector {
 
     private static final String MDC_CASE_REFERENCE = "caseReference";
     private static final String MDC_PARTY_ID = "partyId";
+    private static final List<DocumentType> UPLOAD_ORDER = List.of(
+        DocumentType.TENANCY_AGREEMENT, DocumentType.OCCUPATION_LICENCE, DocumentType.ENERGY_PERFORMANCE_CERTIFICATE,
+        DocumentType.GAS_SAFETY_CERTIFICATE, DocumentType.EICR_REPORT, DocumentType.POSSESSION_NOTICE,
+        DocumentType.RENT_STATEMENT);
 
     private final ClaimActivityLogRepository claimActivityLogRepository;
     private final SentPackDocuments sentPackDocuments;
@@ -70,10 +79,12 @@ public class ClaimPackSelector {
         Set<String> sent =
             sentPackDocuments.sentDocumentKeys(claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId()));
         List<ClaimPackCandidate> candidates = new ArrayList<>();
-        if (!packSkipRules.shouldExcludeClaimant()) {
+        boolean citizenClaim = pcsCase.isCitizenClaim();
+        if (!citizenClaim && !packSkipRules.shouldExcludeClaimant()) {
             addClaimantCandidate(candidates, claim, claimForm, sent);
         }
-        addDefendantCandidates(candidates, pcsCase, claim, claimForm, sent);
+        List<DocumentEntity> uploads = citizenClaim ? claimantUploads(claim) : List.of();
+        addDefendantCandidates(candidates, pcsCase, claim, new DefendantPack(claimForm, uploads, citizenClaim), sent);
         return candidates;
     }
 
@@ -90,10 +101,10 @@ public class ClaimPackSelector {
     }
 
     private void addDefendantCandidates(List<ClaimPackCandidate> candidates, PcsCaseEntity pcsCase, ClaimEntity claim,
-                                        DocumentEntity claimForm, Set<String> sent) {
+                                        DefendantPack pack, Set<String> sent) {
         boolean wales = pcsCase.getLegislativeCountry() == LegislativeCountry.WALES;
         for (PartyEntity defendant : partiesByRole(claim, PartyRole.DEFENDANT)) {
-            ClaimPackCandidate candidate = defendantCandidate(pcsCase, claim, defendant, claimForm, sent, wales);
+            ClaimPackCandidate candidate = defendantCandidate(pcsCase, claim, defendant, pack, sent, wales);
             if (candidate != null) {
                 candidates.add(candidate);
             }
@@ -113,7 +124,7 @@ public class ClaimPackSelector {
     }
 
     private ClaimPackCandidate defendantCandidate(PcsCaseEntity pcsCase, ClaimEntity claim, PartyEntity defendant,
-                                                  DocumentEntity claimForm, Set<String> sent, boolean wales) {
+                                                  DefendantPack pack, Set<String> sent, boolean wales) {
         DocumentEntity accessCode = accessCodeDocument(pcsCase, defendant, false);
         if (accessCode == null) {
             withCaseContext(pcsCase, defendant, () -> log.debug(
@@ -124,19 +135,26 @@ public class ClaimPackSelector {
         // Both letters are saved together, so a Wales defendant with no Welsh letter got their access code
         // before Welsh packs existed. It can never be made now, so they get the English pack.
         DocumentEntity welshAccessCode = wales ? accessCodeDocument(pcsCase, defendant, true) : null;
-        List<DocumentEntity> unsent = new ArrayList<>();
-        if (!sent.contains(key(defendant, accessCode))) {
-            unsent.add(accessCode);
+        List<DocumentEntity> ordered = new ArrayList<>();
+        if (pack.citizenClaim()) {
+            ordered.add(pack.claimForm());
+            ordered.addAll(pack.uploads());
         }
-        if (welshAccessCode != null && !sent.contains(key(defendant, welshAccessCode))) {
-            unsent.add(welshAccessCode);
+        ordered.add(accessCode);
+        if (welshAccessCode != null) {
+            ordered.add(welshAccessCode);
         }
-        List<DocumentEntity> evidence = List.of();
-        if (!sent.contains(key(defendant, claimForm))) {
-            unsent.add(claimForm);
-            evidence = unsentEvidence(pcsCase, claim, defendant, sent);
-            unsent.addAll(evidence);
+        // A citizen claim posts the claimant's uploads whatever their size, so none of them is droppable evidence.
+        List<DocumentEntity> evidence = pack.citizenClaim() || sent.contains(key(defendant, pack.claimForm()))
+            ? List.of()
+            : unsentEvidence(pcsCase, claim, defendant, sent);
+        if (!pack.citizenClaim()) {
+            ordered.add(pack.claimForm());
+            ordered.addAll(evidence);
         }
+        List<DocumentEntity> unsent = ordered.stream()
+            .filter(document -> !sent.contains(key(defendant, document)))
+            .toList();
         if (unsent.isEmpty()) {
             return null;
         }
@@ -145,7 +163,26 @@ public class ClaimPackSelector {
                 "No Welsh access-code letter, sending the English pack - case: {}, party: {}",
                 pcsCase.getCaseReference(), defendant.getId()));
         }
-        return new ClaimPackCandidate(PartyRole.DEFENDANT, defendant, unsent, welshAccessCode != null, evidence);
+        return new ClaimPackCandidate(PartyRole.DEFENDANT, defendant, unsent, welshAccessCode != null,
+            evidence, pack.citizenClaim());
+    }
+
+    // The claim's own documents are those submitted with it; documents uploaded after issue are case-level.
+    private static List<DocumentEntity> claimantUploads(ClaimEntity claim) {
+        return claim.getClaimDocuments().stream()
+            .map(ClaimDocumentEntity::getDocument)
+            .filter(Objects::nonNull)
+            .filter(document -> document.getDocumentId() != null)
+            .sorted(Comparator.comparingInt(ClaimPackSelector::uploadRank))
+            .toList();
+    }
+
+    private static int uploadRank(DocumentEntity document) {
+        int rank = UPLOAD_ORDER.indexOf(document.getType());
+        return rank < 0 ? UPLOAD_ORDER.size() : rank;
+    }
+
+    private record DefendantPack(DocumentEntity claimForm, List<DocumentEntity> uploads, boolean citizenClaim) {
     }
 
     private List<DocumentEntity> unsentEvidence(PcsCaseEntity pcsCase, ClaimEntity claim, PartyEntity defendant,

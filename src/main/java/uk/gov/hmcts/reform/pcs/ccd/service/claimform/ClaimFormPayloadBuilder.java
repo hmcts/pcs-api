@@ -3,10 +3,12 @@ package uk.gov.hmcts.reform.pcs.ccd.service.claimform;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsOrBreachOfTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
@@ -27,6 +29,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormGround;
+import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormNoticeMethodRow;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.time.Clock;
@@ -71,6 +74,7 @@ public class ClaimFormPayloadBuilder {
     private static final Set<CombinedLicenceType> INTRO_DEMOTED_OTHER_TYPES = Set.of(
         CombinedLicenceType.INTRODUCTORY_TENANCY,
         CombinedLicenceType.DEMOTED_TENANCY,
+        CombinedLicenceType.EXCLUDED_TENANCY,
         CombinedLicenceType.OTHER
     );
 
@@ -99,8 +103,8 @@ public class ClaimFormPayloadBuilder {
         partyMapper.mapDefendants(defendants, pcsCase.getPropertyAddress(), payloadBuilder);
         partyMapper.mapUnderlessees(partiesByRole(claim, PartyRole.UNDERLESSEE_OR_MORTGAGEE), payloadBuilder);
 
-        mapGrounds(claim.getClaimGrounds(), payloadBuilder);
-        mapNotice(claim.getNoticeOfPossession(), payloadBuilder);
+        mapGrounds(claim.getClaimGrounds(), pcsCase.getTenancyLicence(), payloadBuilder);
+        mapNotice(claim.getNoticeOfPossession(), claim.isCitizenClaim(), payloadBuilder);
         mapTenancyLicence(pcsCase.getTenancyLicence(), payloadBuilder);
         mapRentArrears(claim.getRentArrears(), payloadBuilder);
         mapAsbProhibitedConduct(claim.getAsbProhibitedConductEntity(), payloadBuilder);
@@ -133,23 +137,70 @@ public class ClaimFormPayloadBuilder {
         // England-only: Wales "Other" shares CombinedLicenceType.OTHER, but the grounds yes/no
         // question belongs to the England intro/demoted/other journey, not the Wales flow.
         payloadBuilder.showGroundsYesNoQuestion(isEngland && isIntroDemotedOther);
-        // "Description of grounds" covers any England "Other" ground (intro/demoted/other or assured).
-        payloadBuilder.showDescriptionOfGrounds(isEngland && hasOtherGround);
-        payloadBuilder.showAsbSection(isWales && hasWalesAsbGround);
-        payloadBuilder.showNoticeType(isWales && noticeServedYes);
-        payloadBuilder.showPcscSection(isWales);
-        payloadBuilder.showRequiredDocumentsSection(isWales);
+        // "Description of grounds" covers any England "Other" ground (intro/demoted/other or assured), and the
+        // "Others" ground of a private landlord's Wales claim, which social landlord Wales claims have no
+        // equivalent of.
+        payloadBuilder.showDescriptionOfGrounds(
+            (isEngland || claim.isPrivateLandlordClaim()) && hasOtherGround);
+        payloadBuilder.showAsbSection(isWales && hasWalesAsbGround
+            && (!claim.isCitizenClaim() || claim.getAsbProhibitedConductEntity() != null));
+        // ExUI England claims never record a notice type, so only citizen claims show it in England.
+        boolean hasNoticeType = claim.getNoticeOfPossession() != null
+            && isPopulated(claim.getNoticeOfPossession().getNoticeType());
+        payloadBuilder.showNoticeType(noticeServedYes && (isWales || hasNoticeType));
+        // The Wales-only sections show only when the claimant was asked them: a citizen claim for a property in
+        // Wales is not, and would otherwise print their headings above empty rows.
+        payloadBuilder.showPcscSection(isWales && pcscAnswered(claim.getAsbProhibitedConductEntity()));
+        payloadBuilder.showRequiredDocumentsSection(isWales && requiredDocumentsAnswered(claim));
         // The exempt-landlord question comes from the Housing (Wales) Act 2014, so it is Wales-only.
-        payloadBuilder.showExemptLandlordQuestion(isWales);
+        payloadBuilder.showExemptLandlordQuestion(isWales && claim.getIsExemptLandlord() != null);
         // Tenancy-copy rows are England-only (Wales never captures the answer) and show only when
         // the claimant answered, so an unanswered question hides the row instead of a blank value.
         TenancyLicenceEntity tenancyLicence = pcsCase.getTenancyLicence();
         boolean tenancyCopyAnswered = tenancyLicence != null && tenancyLicence.getHasCopyOfTenancyLicence() != null;
         payloadBuilder.showTenancyUploadedQuestion(isEngland && tenancyCopyAnswered);
+        mapPrivateLandlordGroundFlags(claim, grounds, payloadBuilder);
+    }
+
+    private static void mapPrivateLandlordGroundFlags(ClaimEntity claim, List<ClaimGroundEntity> grounds,
+                                                      ClaimFormPayload.ClaimFormPayloadBuilder payloadBuilder) {
+        payloadBuilder.isPrivateLandlordClaim(claim.isPrivateLandlordClaim());
+        payloadBuilder.showPrivateLandlordAssuredGrounds(grounds.stream().anyMatch(
+            g -> g.getCategory() == ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_MANDATORY
+                || g.getCategory() == ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_DISCRETIONARY));
+        payloadBuilder.showRegulatedGrounds(grounds.stream().anyMatch(
+            g -> g.getCategory() == ClaimGroundCategory.PRIVATE_LANDLORD_REGULATED_MANDATORY
+                || g.getCategory() == ClaimGroundCategory.PRIVATE_LANDLORD_REGULATED_DISCRETIONARY));
+        // Ground 1 of a regulated tenancy is held as a rent arrears ground only when the claimant is owed rent.
+        Optional<ClaimGroundEntity> regulatedGround1 = grounds.stream()
+            .filter(g -> g.getCategory() == ClaimGroundCategory.PRIVATE_LANDLORD_REGULATED_DISCRETIONARY
+                && PrivateLandlordRegulatedGround.REGULATED_GROUND_1.name().equals(g.getCode()))
+            .findFirst();
+        payloadBuilder.showRegulatedOwedRent(regulatedGround1.isPresent());
+        payloadBuilder.regulatedOwedRentYesNo(regulatedGround1
+            .map(g -> Boolean.TRUE.equals(g.getIsRentArrears()) ? VerticalYesNo.YES : VerticalYesNo.NO)
+            .map(VerticalYesNo::getLabel)
+            .orElse(null));
+    }
+
+    private static boolean pcscAnswered(AsbProhibitedConductEntity asb) {
+        return asb != null && (asb.getClaimingStandardContract() != null || asb.getPeriodicContractAgreed() != null);
+    }
+
+    private static boolean requiredDocumentsAnswered(ClaimEntity claim) {
+        return claim.getEnergyPerformanceCertificateProvided() != null
+            || claim.getGasSafetyReportProvided() != null
+            || claim.getElectricalInstallationConditionProvided() != null;
     }
 
     private static boolean isWalesClaim(PcsCaseEntity pcsCase) {
         return pcsCase.getLegislativeCountry() == LegislativeCountry.WALES;
+    }
+
+    // A regulated tenancy is claimed on its own list of grounds, so it is never asked whether there are grounds.
+    private static String groundsYesNoLabel(TenancyLicenceEntity tenancy, VerticalYesNo answer) {
+        boolean regulated = tenancy != null && tenancy.getType() == CombinedLicenceType.REGULATED_TENANCY;
+        return regulated ? null : answer.getLabel();
     }
 
     private static boolean isIntroDemotedOtherTenancy(TenancyLicenceEntity tenancy) {
@@ -296,6 +347,8 @@ public class ClaimFormPayloadBuilder {
         return grounds.stream().anyMatch(g -> code.equals(g.getCode()));
     }
 
+
+
     private static boolean isNoticeServedYes(NoticeOfPossessionEntity notice) {
         return notice != null && notice.getNoticeServed() == YesOrNo.YES;
     }
@@ -325,6 +378,8 @@ public class ClaimFormPayloadBuilder {
 
         VerticalYesNo preActionFollowed = claim.getPreActionProtocolFollowed();
         payloadBuilder.preActionProtocolFollowedYesNo(toLabel(preActionFollowed));
+        // Citizen claims are not asked it.
+        payloadBuilder.showPreActionProtocolFollowed(preActionFollowed != null);
         String preActionReason = claim.getPreActionProtocolIncompleteExplanation();
         // Hide the "why not followed" row unless a reason exists (Wales doesn't capture one).
         payloadBuilder.showPreActionProtocolNotFollowedReason(isNo(preActionFollowed) && isPopulated(preActionReason));
@@ -356,6 +411,7 @@ public class ClaimFormPayloadBuilder {
     }
 
     private void mapGrounds(Set<ClaimGroundEntity> allGrounds,
+                            TenancyLicenceEntity tenancy,
                             ClaimFormPayload.ClaimFormPayloadBuilder payloadBuilder) {
         List<ClaimGroundEntity> grounds = groundsExcludingNoGroundsSentinel(allGrounds);
         if (grounds.isEmpty()) {
@@ -364,7 +420,7 @@ public class ClaimFormPayloadBuilder {
             // no-grounds reason rides whyClaimingPossessionGrounds (rendered as "(No grounds)") instead.
             payloadBuilder.grounds(Collections.emptyList());
             payloadBuilder.groundsWithReasons(Collections.emptyList());
-            payloadBuilder.hasGroundsYesNo(VerticalYesNo.NO.getLabel());
+            payloadBuilder.hasGroundsYesNo(groundsYesNoLabel(tenancy, VerticalYesNo.NO));
             payloadBuilder.showGroundsList(false);
             payloadBuilder.hasRentArrearsGround(false);
             payloadBuilder.hasAsbGround(false);
@@ -387,7 +443,7 @@ public class ClaimFormPayloadBuilder {
             .flatMap(g -> toClaimFormGrounds(g).stream())
             .filter(ClaimFormGround::isHasReason)
             .toList());
-        payloadBuilder.hasGroundsYesNo(VerticalYesNo.YES.getLabel());
+        payloadBuilder.hasGroundsYesNo(groundsYesNoLabel(tenancy, VerticalYesNo.YES));
         payloadBuilder.showGroundsList(true);
 
         boolean hasRentArrears = grounds.stream()
@@ -407,7 +463,7 @@ public class ClaimFormPayloadBuilder {
         payloadBuilder.isNoOrAbsoluteOrOtherGrounds(hasAbsolute || hasOther);
     }
 
-    private void mapNotice(NoticeOfPossessionEntity notice,
+    private void mapNotice(NoticeOfPossessionEntity notice, boolean citizenClaim,
                             ClaimFormPayload.ClaimFormPayloadBuilder payloadBuilder) {
         if (notice == null) {
             return;
@@ -418,7 +474,7 @@ public class ClaimFormPayloadBuilder {
         payloadBuilder.noticeNotServedDisplayed(notServed && isPopulated(notice.getNoticeStatement()));
         payloadBuilder.noticeServedYes(isYes(noticeServedEnum));
 
-        LocalDate servedDate = servedDate(notice);
+        LocalDate servedDate = notice.getServedDate();
         LocalTime servedTime = servedTime(notice);
         payloadBuilder.showNoticeServedOn(servedDate != null);
         payloadBuilder.noticeServedOn(formatLongDate(servedDate));
@@ -434,14 +490,42 @@ public class ClaimFormPayloadBuilder {
         }
 
         routeNoticeDetailByMethod(method, notice.getNoticeDetails(), payloadBuilder);
-        clearUnsourcedNoticeUploadFlags(payloadBuilder);
+
+        List<ClaimFormNoticeMethodRow> serviceMethods = noticeServiceMethodRows(notice);
+        payloadBuilder.noticeServiceMethods(serviceMethods.isEmpty() ? null : serviceMethods);
+        payloadBuilder.showNoticeServiceMethods(isYes(noticeServedEnum) && !serviceMethods.isEmpty());
+
+        if (citizenClaim) {
+            mapNoticeUpload(notice, noticeServedEnum, payloadBuilder);
+        } else {
+            clearNoticeUploadFlags(payloadBuilder);
+        }
     }
 
-    private static LocalDate servedDate(NoticeOfPossessionEntity notice) {
-        if (notice.getNoticeDate() != null) {
-            return notice.getNoticeDate();
+    private static List<ClaimFormNoticeMethodRow> noticeServiceMethodRows(NoticeOfPossessionEntity notice) {
+        if (notice.getServiceMethods() == null) {
+            return List.of();
         }
-        return notice.getNoticeDateTime() != null ? notice.getNoticeDateTime().toLocalDate() : null;
+        return notice.getServiceMethods().stream()
+            .filter(row -> row.getMethod() != null)
+            .map(row -> ClaimFormNoticeMethodRow.builder()
+                .methodLabel(row.getMethod().getLabel())
+                .servedOn(formatLongDate(row.getServedDate()))
+                .hasServedOn(row.getServedDate() != null)
+                .details(row.getDetails())
+                .hasDetails(isPopulated(row.getDetails()))
+                .build())
+            .toList();
+    }
+
+    private void mapNoticeUpload(NoticeOfPossessionEntity notice, VerticalYesNo noticeServed,
+                                 ClaimFormPayload.ClaimFormPayloadBuilder payloadBuilder) {
+        VerticalYesNo uploaded = yesOrNoToVertical(notice.getIsAbleToUploadDocument());
+        payloadBuilder.showNoticeUploadQuestion(isYes(noticeServed) && uploaded != null);
+        payloadBuilder.noticeUploadedYesNo(uploaded);
+        payloadBuilder.noticeUploadedYes(isYes(uploaded));
+        payloadBuilder.noticeUploadedNo(isNo(uploaded));
+        payloadBuilder.noticeNotUploadedReason(isNo(uploaded) ? notice.getUnableToUploadReason() : null);
     }
 
     private static LocalTime servedTime(NoticeOfPossessionEntity notice) {
@@ -476,10 +560,8 @@ public class ClaimFormPayloadBuilder {
         }
     }
 
-    // The "can you upload the notice?" answer has no data source yet, so hide the whole row instead
-    // of printing a label with a blank value. Set showNoticeUploadQuestion from the answer once an
-    // entity field exists.
-    private void clearUnsourcedNoticeUploadFlags(ClaimFormPayload.ClaimFormPayloadBuilder payloadBuilder) {
+    // The ExUI claim form does not print the "can you upload the notice?" answer, though ExUI records it.
+    private void clearNoticeUploadFlags(ClaimFormPayload.ClaimFormPayloadBuilder payloadBuilder) {
         payloadBuilder.showNoticeUploadQuestion(false);
         payloadBuilder.noticeUploadedYes(false);
         payloadBuilder.noticeUploadedNo(false);
@@ -492,6 +574,8 @@ public class ClaimFormPayloadBuilder {
         }
         if (tenancy.getType() != null) {
             payloadBuilder.isIntroDemotedOtherTenancy(INTRO_DEMOTED_OTHER_TYPES.contains(tenancy.getType()));
+            payloadBuilder.isRegulatedTenancy(tenancy.getType() == CombinedLicenceType.REGULATED_TENANCY);
+            payloadBuilder.isExcludedTenancy(tenancy.getType() == CombinedLicenceType.EXCLUDED_TENANCY);
             payloadBuilder.tenancyTypeLabel(formatTenancyLabel(tenancy));
         }
         payloadBuilder.tenancyStartDate(formatLongDate(tenancy.getStartDate()));
@@ -543,6 +627,14 @@ public class ClaimFormPayloadBuilder {
         payloadBuilder.hasPreviousStepsYesNo(toLabel(prevStepsEnum));
         payloadBuilder.showPreviousStepsFreeText(isYes(prevStepsEnum));
         payloadBuilder.previousStepsFreeText(rent.getRecoveryAttemptDetails());
+
+        payloadBuilder.arrearsAtNoticeDate(formatGbp(rent.getArrearsAtNoticeDate()));
+        payloadBuilder.showArrearsAtNoticeDate(rent.getArrearsAtNoticeDate() != null);
+        payloadBuilder.currentArrearsDate(formatLongDate(rent.getTotalRentArrearsDate()));
+        payloadBuilder.showCurrentArrearsDate(rent.getTotalRentArrearsDate() != null);
+        CitizenClaimRentProofType proofType = rent.getProofType();
+        payloadBuilder.rentProofTypeLabel(proofType != null ? proofType.getLabel() : null);
+        payloadBuilder.showRentProofType(proofType != null);
     }
 
     private void mapAsbProhibitedConduct(AsbProhibitedConductEntity asb,

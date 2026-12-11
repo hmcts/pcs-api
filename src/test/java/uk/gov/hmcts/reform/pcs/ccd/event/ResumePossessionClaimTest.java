@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -21,8 +22,10 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CompletionNextStep;
+import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.page.builder.SavingPageBuilder;
@@ -313,6 +316,25 @@ class ResumePossessionClaimTest extends BaseEventTest {
                 .toList();
 
             assertThat(actualClaimantTypeCodes).isEqualTo(expectedClaimantTypeCodes);
+        }
+
+        @ParameterizedTest
+        @EnumSource(VerticalYesNo.class)
+        void shouldOfferPrivateLandlordWhateverTheFlagSays(VerticalYesNo privateLandlordFlag) {
+            // Given
+            PCSCase caseData = PCSCase.builder()
+                .propertyAddress(mock(AddressUK.class))
+                .legislativeCountry(ENGLAND)
+                .featureFlags(FeatureFlags.builder().lrPrivateLandlordMakeAClaimEnabled(privateLandlordFlag).build())
+                .build();
+
+            // When
+            PCSCase updatedCaseData = callStartHandler(caseData);
+
+            // Then
+            assertThat(updatedCaseData.getClaimantType().getListItems())
+                .extracting(DynamicStringListElement::getCode)
+                .contains(ClaimantType.PRIVATE_LANDLORD.name());
         }
 
         private static Stream<Arguments> claimantTypeScenarios() {

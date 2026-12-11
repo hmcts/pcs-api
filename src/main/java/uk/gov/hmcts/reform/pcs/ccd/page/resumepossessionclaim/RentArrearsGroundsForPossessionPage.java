@@ -21,7 +21,8 @@ public class RentArrearsGroundsForPossessionPage implements CcdPageConfiguration
                 .page("groundForPossessionRentArrears")
                 .pageLabel("Grounds for possession")
                 .showCondition("claimDueToRentArrears=\"Yes\""
-                               +  " AND tenancy_TypeOfTenancyLicence=\"ASSURED_TENANCY\""
+                               + " AND (tenancy_TypeOfTenancyLicence=\"ASSURED_TENANCY\""
+                               + " OR tenancy_PrivateLandlordTypeOfTenancyLicence=\"ASSURED_TENANCY\")"
                                + " AND " + ENGLAND)
                 .complex(PCSCase::getAssuredRentArrearsPossessionGrounds)
                 .label("groundForPossessionRentArrears-info", """

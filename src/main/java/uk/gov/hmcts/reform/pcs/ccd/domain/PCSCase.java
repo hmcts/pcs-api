@@ -126,6 +126,7 @@ public class PCSCase {
 
     // Field label constants - shared between domain annotations and validation
     public static final String NOTICE_EMAIL_EXPLANATION_LABEL = "Explain how it was served by email";
+    public static final String NOTICE_NOT_SERVED_REASON_LABEL = "Why haven’t you served notice?";
     public static final String NOTICE_OTHER_EXPLANATION_LABEL = "Explain what the other means were";
     public static final String OTHER_GROUND_DESCRIPTION_LABEL = "Enter your grounds for possession";
     public static final String PRE_ACTION_PROTOCOL_INCOMPLETE_EXPLANATION_LABEL =
@@ -155,6 +156,17 @@ public class PCSCase {
 
     @JsonUnwrapped
     private ClaimantInformation claimantInformation;
+
+    @CCD(
+        label = "Select who you’re making this claim for",
+        typeOverride = FieldType.FixedRadioList,
+        typeParameterOverride = "ClaimMadeFor",
+        searchable = false
+    )
+    private ClaimMadeFor claimMadeFor;
+
+    @CCD(searchable = false)
+    private ClientClaimantDetails clientClaimantDetails;
 
     @CCD(access = {ClaimantAccess.class, DefendantAccess.class})
     private List<ListValue<Party>> allClaimants;
@@ -311,6 +323,14 @@ public class PCSCase {
     )
     private YesOrNo noticeServed;
 
+    @CCD(
+        label = NOTICE_NOT_SERVED_REASON_LABEL,
+        hint = "You can enter up to 500 characters",
+        typeOverride = TextArea,
+        access = {CitizenAccess.class, DefendantReadAccess.class}
+    )
+    private String noticeNotServedReason;
+
     @JsonUnwrapped(prefix = "notice_")
     @CCD(access = {ClaimantAccess.class, CitizenAccess.class, DefendantReadAccess.class})
     private NoticeServedDetails noticeServedDetails;
@@ -335,6 +355,12 @@ public class PCSCase {
 
     @CCD(searchable = false)
     private YesOrNo showClaimantTypeNotEligibleWales;
+
+    /**
+     * Set from the claimant type so that page show conditions can hide the social and community landlord pages.
+     */
+    @CCD(searchable = false)
+    private YesOrNo claimantTypePrivateLandlord;
 
     @CCD(
         label = "Is your claim a trespass claim?"
@@ -496,6 +522,9 @@ public class PCSCase {
     @JsonUnwrapped(prefix = "assuredNoArrearsReasons_")
     private NoRentArrearsGroundsReasons noRentArrearsGroundsReasons;
 
+    @JsonUnwrapped
+    private PrivateLandlordClaim privateLandlordClaim;
+
     private YesOrNo showRentSectionPage;
 
     @CCD(searchable = false)
@@ -609,8 +638,8 @@ public class PCSCase {
     private DynamicList uncategorisedDocuments;
 
     @CCD(
-        label = "Are you planning to make an application at the same time as your claim?",
-        hint = "After you’ve submitted your claim, there will be instructions on how to make an application"
+        label = "Do you need to make a general application?",
+        hint = "There will be instructions on how to make a general application after you’ve submitted this claim"
     )
     private VerticalYesNo applicationWithClaim;
 
@@ -725,6 +754,37 @@ public class PCSCase {
     @JsonIgnore
     public Stream<HasDraftVersion> draftVersionedAnswers() {
         return Stream.of(possessionClaimResponse, citizenPossessionClaim).filter(Objects::nonNull);
+    }
+
+    /**
+     * Whether this is a private landlord claim, made by a legal representative or a citizen. Defendant roles cannot
+     * read {@link #claimantTypePrivateLandlord}, so code building tabs for a submitted claim decides from the claim.
+     */
+    @JsonIgnore
+    public boolean isPrivateLandlordCase() {
+        return claimantTypePrivateLandlord == YesOrNo.YES;
+    }
+
+    /**
+     * Whether notice was served, from the answer for the case's country.
+     */
+    @JsonIgnore
+    public YesOrNo noticeServedForCountry() {
+        if (legislativeCountry == LegislativeCountry.WALES) {
+            return walesNoticeDetails != null ? walesNoticeDetails.getNoticeServed() : null;
+        }
+        return noticeServed;
+    }
+
+    /**
+     * The private landlord answers, created when the case has none yet.
+     */
+    @JsonIgnore
+    public PrivateLandlordClaim privateLandlordClaim() {
+        if (privateLandlordClaim == null) {
+            privateLandlordClaim = new PrivateLandlordClaim();
+        }
+        return privateLandlordClaim;
     }
 
     @JsonUnwrapped

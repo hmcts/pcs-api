@@ -11,14 +11,22 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService.ConditionalDocumentUpload;
 import uk.gov.hmcts.reform.pcs.ccd.service.NoticeDetailsService;
+import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 
 import java.util.List;
 
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.fieldContains;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.fieldEquals;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.or;
 import static uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService.NOTICE_DOCUMENT_REQUIRED;
 
 @Component
@@ -30,6 +38,8 @@ public class NoticeDetails implements CcdPageConfiguration {
     private final FileUploadValidationService fileUploadValidationService;
 
     private static final String NOTICE_SERVICE_METHOD_CONDITION = "notice_ServiceMethod=\"";
+    private static final String NOTICE_SERVICE_METHODS_FIELD = "notice_ServiceMethods";
+    private static final String PRIVATE_LANDLORD_UPLOAD_FIELD = "notice_PrivateLandlordAbleToUploadDocument";
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -40,92 +50,112 @@ public class NoticeDetails implements CcdPageConfiguration {
                                + " OR walesNoticeServed=\"Yes\"")
             .label("noticeDetails-separator", "---")
             .complex(PCSCase::getNoticeServedDetails)
-            .mandatory(NoticeServedDetails::getServiceMethod)
+            .mandatory(NoticeServedDetails::getServiceMethod, NOT_PRIVATE_LANDLORD)
+            .mandatory(NoticeServedDetails::getServiceMethods, PRIVATE_LANDLORD)
 
             // First class post
             .label("noticeDetails-firstClassPost-section", """
                 <h3 class="govuk-heading-s">By first class post or other service which provides for
                 delivery on the next business day</h3>
-                """, NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.FIRST_CLASS_POST + "\"")
-            .optional(
-                NoticeServedDetails::getPostedDate,
-                NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.FIRST_CLASS_POST + "\""
-            )
+                """, methodChosen(NoticeServiceMethod.FIRST_CLASS_POST))
+            .optional(NoticeServedDetails::getPostedDate, methodChosen(NoticeServiceMethod.FIRST_CLASS_POST))
 
             // Delivered to permitted place
             .label("noticeDetails-deliveredPermittedPlace-section", """
                 <h3 class="govuk-heading-s">By delivering it to or leaving it at a permitted place</h3>
-                """, NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.DELIVERED_PERMITTED_PLACE + "\"")
+                """, methodChosen(NoticeServiceMethod.DELIVERED_PERMITTED_PLACE))
             .optional(
                 NoticeServedDetails::getDeliveredDate,
-                NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.DELIVERED_PERMITTED_PLACE + "\""
+                methodChosen(NoticeServiceMethod.DELIVERED_PERMITTED_PLACE)
             )
 
             // Personally handed
             .label("noticeDetails-personallyHanded-section", """
                 <h3 class="govuk-heading-s">By personally handing it to or leaving it with someone</h3>
-                """, NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.PERSONALLY_HANDED + "\"")
-            .optional(
-                NoticeServedDetails::getPersonName,
-                NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.PERSONALLY_HANDED + "\""
-            )
+                """, methodChosen(NoticeServiceMethod.PERSONALLY_HANDED))
+            .optional(NoticeServedDetails::getPersonName, methodChosen(NoticeServiceMethod.PERSONALLY_HANDED))
             .optional(
                 NoticeServedDetails::getHandedOverDateTime,
-                NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.PERSONALLY_HANDED + "\""
+                singleChosen(NoticeServiceMethod.PERSONALLY_HANDED)
+            )
+            .mandatory(
+                NoticeServedDetails::getHandedOverDate,
+                methodTicked(NoticeServiceMethod.PERSONALLY_HANDED)
             )
 
             // Email
             .label("noticeDetails-email-section", """
                 <h3 class="govuk-heading-s">By email</h3>
-                """, NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.EMAIL + "\"")
-            .optional(
-                NoticeServedDetails::getEmailAddress,
-                NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.EMAIL + "\""
-            )
+                """, methodChosen(NoticeServiceMethod.EMAIL))
+            .optional(NoticeServedDetails::getEmailAddress, methodChosen(NoticeServiceMethod.EMAIL))
             .optional(
                 NoticeServedDetails::getEmailSentDateTime,
-                NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.EMAIL + "\""
+                singleChosen(NoticeServiceMethod.EMAIL)
             )
+            .mandatory(NoticeServedDetails::getEmailSentDate, methodTicked(NoticeServiceMethod.EMAIL))
 
             // Other electronic method
             .label("noticeDetails-otherElectronic-section", """
                 <h3 class="govuk-heading-s">By other electronic method</h3>
-                """, NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.OTHER_ELECTRONIC + "\"")
+                """, methodChosen(NoticeServiceMethod.OTHER_ELECTRONIC))
             .optional(
                 NoticeServedDetails::getOtherElectronicExplanation,
-                NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.OTHER_ELECTRONIC + "\""
+                methodChosen(NoticeServiceMethod.OTHER_ELECTRONIC)
             )
             .optional(
                 NoticeServedDetails::getOtherElectronicDateTime,
-                NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.OTHER_ELECTRONIC + "\""
+                singleChosen(NoticeServiceMethod.OTHER_ELECTRONIC)
+            )
+            .mandatory(
+                NoticeServedDetails::getOtherElectronicDate,
+                methodTicked(NoticeServiceMethod.OTHER_ELECTRONIC)
             )
 
             // Other
             .label("noticeDetails-other-section", """
                 <h3 class="govuk-heading-s">Other</h3>
-                """, NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.OTHER + "\"")
-            .optional(
-                NoticeServedDetails::getOtherExplanation,
-                NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.OTHER + "\""
-            )
+                """, methodChosen(NoticeServiceMethod.OTHER))
+            .optional(NoticeServedDetails::getOtherExplanation, methodChosen(NoticeServiceMethod.OTHER))
             .optional(
                 NoticeServedDetails::getOtherDateTime,
-                NOTICE_SERVICE_METHOD_CONDITION + NoticeServiceMethod.OTHER + "\""
+                singleChosen(NoticeServiceMethod.OTHER)
             )
+            .mandatory(NoticeServedDetails::getOtherDate, methodTicked(NoticeServiceMethod.OTHER))
 
             // Document upload section
             .label("noticeDetails-document-separator", "---")
-            .mandatory(NoticeServedDetails::getAbleToUploadDocument)
-            .optional(NoticeServedDetails::getDocuments,
-                    "notice_AbleToUploadDocument=\"Yes\"")
+            .mandatory(NoticeServedDetails::getAbleToUploadDocument, NOT_PRIVATE_LANDLORD)
+            .mandatory(NoticeServedDetails::getPrivateLandlordAbleToUploadDocument, PRIVATE_LANDLORD)
+            .mandatory(NoticeServedDetails::getDocuments,
+                    or("notice_AbleToUploadDocument=\"Yes\"",
+                       fieldEquals(PRIVATE_LANDLORD_UPLOAD_FIELD, VerticalYesNo.YES)))
             .mandatory(NoticeServedDetails::getUnableToUploadReason,
-                    "notice_AbleToUploadDocument=\"No\"")
+                    or("notice_AbleToUploadDocument=\"No\"",
+                       fieldEquals(PRIVATE_LANDLORD_UPLOAD_FIELD, VerticalYesNo.NO)))
             .label("noticeDetails-saveAndReturn", CommonPageContent.SAVE_AND_RETURN);
+    }
+
+    private static String methodTicked(NoticeServiceMethod method) {
+        return and(PRIVATE_LANDLORD, fieldContains(NOTICE_SERVICE_METHODS_FIELD, method));
+    }
+
+    private static String singleChosen(NoticeServiceMethod method) {
+        return and(NOT_PRIVATE_LANDLORD, NOTICE_SERVICE_METHOD_CONDITION + method + "\"");
+    }
+
+    // CCD rejects an OR of AND groups, so the shared fields show on either model's answer. Changing the claimant
+    // type clears the other model's answers (SelectClaimantType), so only one of them can be set.
+    private static String methodChosen(NoticeServiceMethod method) {
+        return or(NOTICE_SERVICE_METHOD_CONDITION + method + "\"", fieldContains(NOTICE_SERVICE_METHODS_FIELD, method));
     }
 
     private AboutToStartOrSubmitResponse<PCSCase, State> midEvent(CaseDetails<PCSCase, State> details,
                                                                   CaseDetails<PCSCase, State> detailsBefore) {
         PCSCase caseData = details.getData();
+
+        if (caseData.isPrivateLandlordCase()) {
+            return privateLandlordMidEvent(caseData);
+        }
 
         NoticeServedDetails noticeServedDetails = caseData.getNoticeServedDetails();
         boolean ableToUploadDocument =
@@ -136,6 +166,32 @@ public class NoticeDetails implements CcdPageConfiguration {
         }
 
         List<String> validationErrors = noticeDetailsService.validateNoticeDetails(caseData);
+
+        if (ableToUploadDocument) {
+            validationErrors.addAll(
+                fileUploadValidationService.validateConditionalDocuments(List.of(
+                    new ConditionalDocumentUpload(true, noticeServedDetails.getDocuments(),
+                        NOTICE_DOCUMENT_REQUIRED)))
+            );
+        }
+
+        return textAreaValidationService.createValidationResponse(caseData, validationErrors);
+    }
+
+    private AboutToStartOrSubmitResponse<PCSCase, State> privateLandlordMidEvent(PCSCase caseData) {
+        NoticeServedDetails noticeServedDetails = caseData.getNoticeServedDetails();
+        PrivateLandlordNoticeMethods.clearUntickedMethods(noticeServedDetails);
+
+        boolean ableToUploadDocument =
+            noticeServedDetails.getPrivateLandlordAbleToUploadDocument() == VerticalYesNo.YES;
+        if (ableToUploadDocument) {
+            noticeServedDetails.setUnableToUploadReason(null);
+        } else if (noticeServedDetails.getPrivateLandlordAbleToUploadDocument() == VerticalYesNo.NO) {
+            noticeServedDetails.setDocuments(null);
+        }
+
+        List<String> validationErrors =
+            noticeDetailsService.validatePrivateLandlordNoticeDetails(noticeServedDetails);
 
         if (ableToUploadDocument) {
             validationErrors.addAll(

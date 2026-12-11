@@ -37,7 +37,9 @@ public class IntroductoryDemotedOrOtherGroundsForPossession implements CcdPageCo
             .showCondition(
                 "tenancy_TypeOfTenancyLicence=\"INTRODUCTORY_TENANCY\" "
                   + "OR tenancy_TypeOfTenancyLicence=\"DEMOTED_TENANCY\" "
-                  + "OR tenancy_TypeOfTenancyLicence=\"OTHER\""
+                  + "OR tenancy_TypeOfTenancyLicence=\"OTHER\" "
+                  + "OR tenancy_PrivateLandlordTypeOfTenancyLicence=\"EXCLUDED_TENANCY\" "
+                  + "OR tenancy_PrivateLandlordTypeOfTenancyLicence=\"OTHER\""
                   + " AND " + ENGLAND)
             .readonly(PCSCase::getShowIntroductoryDemotedOtherGroundReasonPage, NEVER_SHOW)
             .complex(PCSCase::getIntroductoryDemotedOrOtherGroundsForPossession)

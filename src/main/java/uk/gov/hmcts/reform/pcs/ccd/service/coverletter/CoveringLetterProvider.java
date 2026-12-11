@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterDocumentFetcher;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentIdExtractor;
@@ -48,7 +49,9 @@ public class CoveringLetterProvider {
         CourtVenue court = resolveOwningCourt(pcsCase);
         CoveringLetterPayload payload = coveringLetterPayloadBuilder.build(
             recipient, recipientName, address, caseReference,
-            caseNameFormatter.formatCaseName(pcsCase), court, LocalDate.now(ukClock));
+            caseNameFormatter.formatCaseName(pcsCase), court, LocalDate.now(ukClock),
+            PartyDisplayMapper.isClientClaimant(pcsCase, recipient),
+            PartyDisplayMapper.clientClaimantFirmName(pcsCase, recipient));
         String letterUrl = coveringLetterDocumentGenerator.generate(payload);
         return letterDocumentFetcher.fetchBytes(documentIdExtractor.extractDocumentId(letterUrl));
     }

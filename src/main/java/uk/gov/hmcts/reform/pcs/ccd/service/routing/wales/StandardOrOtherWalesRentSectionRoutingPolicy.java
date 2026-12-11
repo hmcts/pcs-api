@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.routing.wales;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
@@ -19,11 +20,18 @@ public class StandardOrOtherWalesRentSectionRoutingPolicy implements WalesRentSe
 
     @Override
     public YesOrNo shouldShowRentSection(PCSCase caseData) {
+        if (caseData.isPrivateLandlordCase()
+            && caseData.privateLandlordClaim().getShowPrivateLandlordOtherContractGroundsWales() == YesOrNo.YES) {
+            Set<IntroductoryDemotedOrOtherGrounds> otherContractGrounds =
+                caseData.privateLandlordClaim().getPrivateLandlordOtherContractGroundsWales();
+            return YesOrNo.from(otherContractGrounds != null
+                                    && otherContractGrounds.contains(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS));
+        }
         GroundsForPossessionWales grounds = caseData.getGroundsForPossessionWales();
         if (grounds == null) {
             return YesOrNo.NO;
         }
-        Set<DiscretionaryGroundWales> discretionary = grounds.getDiscretionaryGrounds();
+        Set<DiscretionaryGroundWales> discretionary = grounds.chosenDiscretionaryGrounds();
         Set<MandatoryGroundWales> mandatory = grounds.getMandatoryGrounds();
         boolean rentArrearsDiscretionary = discretionary != null
                 && discretionary.contains(RENT_ARREARS_S157);

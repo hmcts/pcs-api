@@ -1,16 +1,30 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.claimform;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.citizenclaim.CitizenClaimSubmissionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimApplicableAnswers;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
+import uk.gov.hmcts.reform.pcs.document.model.rentstatement.RentStatementPayload;
 
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -27,15 +41,30 @@ public class ClaimFormPersistenceService {
     private final ClaimFormPayloadBuilder payloadBuilder;
     private final DocumentImportService documentImportService;
     private final ClaimActivityLogService claimActivityLogService;
+    private final CitizenClaimSubmissionRepository submissionRepository;
+    private final RentStatementBuilder rentStatementBuilder;
+    private final DocumentRepository documentRepository;
+    private final ObjectMapper objectMapper;
+    private final CitizenPossessionClaimApplicableAnswers applicableAnswers;
 
     public ClaimFormPersistenceService(PcsCaseService pcsCaseService,
                                        ClaimFormPayloadBuilder payloadBuilder,
                                        DocumentImportService documentImportService,
-                                       ClaimActivityLogService claimActivityLogService) {
+                                       ClaimActivityLogService claimActivityLogService,
+                                       CitizenClaimSubmissionRepository submissionRepository,
+                                       RentStatementBuilder rentStatementBuilder,
+                                       DocumentRepository documentRepository,
+                                       @Qualifier("draftCaseDataObjectMapper") ObjectMapper objectMapper,
+                                       CitizenPossessionClaimApplicableAnswers applicableAnswers) {
         this.pcsCaseService = pcsCaseService;
         this.payloadBuilder = payloadBuilder;
         this.documentImportService = documentImportService;
         this.claimActivityLogService = claimActivityLogService;
+        this.submissionRepository = submissionRepository;
+        this.rentStatementBuilder = rentStatementBuilder;
+        this.documentRepository = documentRepository;
+        this.objectMapper = objectMapper;
+        this.applicableAnswers = applicableAnswers;
     }
 
     @Transactional(readOnly = true)
@@ -47,16 +76,68 @@ public class ClaimFormPersistenceService {
         return Optional.of(payloadBuilder.build(pcsCase));
     }
 
+    /**
+     * The rent statement the citizen created in the journey, rendered from the answers stored at submission.
+     * Empty unless this is a citizen claim whose proof of arrears is the created statement and it has rows.
+     */
+    @Transactional(readOnly = true)
+    public Optional<RentStatementPayload> buildRentStatementPayload(long caseReference) {
+        ClaimEntity claim = pcsCaseService.loadCase(caseReference).getClaims().getFirst();
+        if (!claim.isCitizenClaim()) {
+            return Optional.empty();
+        }
+        return submissionRepository.findByClaimId(claim.getId()).stream()
+            .findFirst()
+            .map(CitizenClaimSubmissionEntity::getSubmittedClaim)
+            .map(this::readClaim)
+            // only what applied at submission: no rent arrears ground means no statement
+            .map(applicableAnswers::of)
+            .map(CitizenPossessionClaim::getRentArrears)
+            .filter(rentArrears -> rentArrears.getProofType() == CitizenClaimRentProofType.TABLE)
+            .map(CitizenClaimRentArrears::getRentHistoryTable)
+            .map(table -> table.stream().filter(Objects::nonNull).map(ListValue::getValue).toList())
+            .flatMap(rentStatementBuilder::build);
+    }
+
+    private CitizenPossessionClaim readClaim(String submittedClaim) {
+        try {
+            return objectMapper.readValue(submittedClaim, CitizenPossessionClaim.class);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Unable to read the submitted citizen claim", e);
+        }
+    }
+
     @Transactional
-    public void attach(long caseReference, String dmStoreUrl) {
+    public boolean attach(long caseReference, String dmStoreUrl) {
+        return attach(caseReference, dmStoreUrl, null);
+    }
+
+    /**
+     * Attaches the claim form and, when there is one, the rent statement, in one transaction so they land or
+     * fail together. The statement is attached as a claim document of type RENT_STATEMENT in the same category
+     * an uploaded rent statement gets, so the claim pack picks it up like an upload.
+     *
+     * @return false when the claim already had a claim form, so nothing was attached
+     */
+    @Transactional
+    public boolean attach(long caseReference, String dmStoreUrl, String rentStatementDmStoreUrl) {
         ClaimEntity claim = pcsCaseService.loadCase(caseReference).getClaims().getFirst();
         if (claim.getClaimFormDocument() != null) {
-            return;
+            return false;
         }
         DocumentEntity document = documentImportService.addDocumentToCase(
             caseReference, dmStoreUrl, CaseFileCategory.STATEMENTS_OF_CASE);
         document.setType(DocumentType.CLAIM);
         claim.setClaimFormDocument(document);
+        if (rentStatementDmStoreUrl != null) {
+            DocumentEntity rentStatement = documentImportService.addDocumentToCase(
+                caseReference, rentStatementDmStoreUrl, CaseFileCategory.PROPERTY_DOCUMENTS);
+            rentStatement.setType(DocumentType.RENT_STATEMENT);
+            rentStatement.setClaim(claim);
+            // Saved first, as the submit flow saves uploads, so the claim_document key has its document id
+            claim.addClaimDocuments(List.of(documentRepository.save(rentStatement)));
+        }
         claimActivityLogService.logGenerationSuccess(caseReference);
+        return true;
     }
 }

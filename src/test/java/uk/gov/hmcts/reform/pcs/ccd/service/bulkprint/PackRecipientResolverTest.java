@@ -12,11 +12,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
@@ -27,6 +30,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.form.RecipientAddressResolver;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -308,7 +312,45 @@ class PackRecipientResolverTest {
             assertThat(recipient.letterType()).isEqualTo(LetterType.DEFENDANT_CLAIM_PACK);
             assertThat(recipient.letterType().getCode()).isEqualTo("CPD-01-IN1");
             assertThat(recipient.documents()).containsExactly(englishPin, claimForm);
+            assertThat(recipient.includesHlpasLeaflet()).isFalse();
         });
+    }
+
+    @Test
+    @DisplayName("Carries the HLPAS leaflet onto a citizen claim's defendant pack")
+    void shouldCarryTheHlpasLeafletFromTheCandidate() {
+        DocumentEntity englishPin = DocumentEntity.builder().id(UUID.randomUUID()).build();
+        stubClaimCandidate(caseIn(LegislativeCountry.ENGLAND),
+            new ClaimPackCandidate(PartyRole.DEFENDANT, defendant, List.of(claimForm, englishPin), false,
+                List.of(), true));
+
+        List<ResolvedRecipient> resolved = underTest.resolveClaimRecipients(CASE_ID);
+
+        assertThat(resolved).singleElement().satisfies(recipient -> {
+            assertThat(recipient.letterType()).isEqualTo(LetterType.DEFENDANT_CLAIM_PACK);
+            assertThat(recipient.documents()).containsExactly(claimForm, englishPin);
+            assertThat(recipient.includesHlpasLeaflet()).isTrue();
+        });
+    }
+
+    @Test
+    @DisplayName("Addresses a client claimant's coversheet to the firm when its name is stored")
+    void shouldUseTheFirmNameForAClientClaimantCoversheet() {
+        ClaimEntity claim = ClaimEntity.builder()
+            .claimMadeFor(ClaimMadeFor.A_CLIENT)
+            .legalRepOrganisationName("Smith & Co Solicitors")
+            .claimParties(List.of(
+                ClaimPartyEntity.builder().party(claimant).role(PartyRole.CLAIMANT).rank(1).build()))
+            .build();
+        PcsCaseEntity clientCase = PcsCaseEntity.builder()
+            .caseReference(1234567890123456L).claims(new ArrayList<>(List.of(claim))).build();
+        when(pcsCaseRepository.findById(CASE_ID)).thenReturn(Optional.of(clientCase));
+        when(claimPackSelector.findClaimPackCandidates(clientCase))
+            .thenReturn(List.of(new ClaimPackCandidate(PartyRole.CLAIMANT, claimant, List.of(claimForm))));
+        when(recipientAddressResolver.resolveDisplayName(claimant)).thenReturn("Jo Smith");
+
+        assertThat(underTest.resolveClaimRecipients(CASE_ID)).singleElement()
+            .satisfies(recipient -> assertThat(recipient.recipientName()).isEqualTo("Smith & Co Solicitors"));
     }
 
     @Test

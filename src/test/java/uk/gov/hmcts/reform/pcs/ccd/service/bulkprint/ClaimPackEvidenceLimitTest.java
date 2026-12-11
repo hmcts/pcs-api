@@ -73,6 +73,8 @@ class ClaimPackEvidenceLimitTest {
     private FeatureToggleService featureToggleService;
     @Mock
     private BlankClaimPackFormsProvider blankClaimPackFormsProvider;
+    @Mock
+    private HlpasLeafletProvider hlpasLeafletProvider;
 
     @Captor
     private ArgumentCaptor<LetterV3> letterCaptor;
@@ -90,7 +92,7 @@ class ClaimPackEvidenceLimitTest {
         underTest = new BulkPrintService(coversheetProvider, coveringLetterProvider, letterDocumentFetcher,
             new BulkPrintLetterAssembler(DocToolkit.builder().tempDirectory(tempDir).build()), new PdfMerger(),
             sendLetterApi, authTokenGenerator, caseReferenceFormatter, featureToggleService,
-            blankClaimPackFormsProvider);
+            blankClaimPackFormsProvider, hlpasLeafletProvider);
         ReflectionTestUtils.setField(underTest, "claimPackMaxPages", MAX_PAGES);
         lenient().when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
         when(authTokenGenerator.generate()).thenReturn("s2s");
@@ -153,7 +155,7 @@ class ClaimPackEvidenceLimitTest {
 
     private SentLetter send(DocumentEntity evidence) {
         return underTest.sendPack(pcsCase, defendant, LetterType.DEFENDANT_CLAIM_PACK, "Jane Doe", address,
-            List.of(claimForm, evidence), List.of(evidence));
+            List.of(claimForm, evidence), List.of(evidence), false);
     }
 
     private int postedPages() throws IOException {

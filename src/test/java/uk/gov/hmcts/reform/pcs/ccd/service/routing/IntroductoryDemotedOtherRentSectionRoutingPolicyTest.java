@@ -40,24 +40,24 @@ class IntroductoryDemotedOtherRentSectionRoutingPolicyTest {
 
     @Test
     void shouldSupportIntroductoryTenancy() {
-        assertThat(policy.supports(INTRODUCTORY_TENANCY)).isTrue();
+        assertThat(policy.supports(INTRODUCTORY_TENANCY.getCombinedLicenceType())).isTrue();
     }
 
     @Test
     void shouldSupportDemotedTenancy() {
-        assertThat(policy.supports(DEMOTED_TENANCY)).isTrue();
+        assertThat(policy.supports(DEMOTED_TENANCY.getCombinedLicenceType())).isTrue();
     }
 
     @Test
     void shouldSupportOtherTenancy() {
-        assertThat(policy.supports(OTHER)).isTrue();
+        assertThat(policy.supports(OTHER.getCombinedLicenceType())).isTrue();
     }
 
     @Test
     void shouldNotSupportOtherTenancyTypes() {
-        assertThat(policy.supports(ASSURED_TENANCY)).isFalse();
-        assertThat(policy.supports(SECURE_TENANCY)).isFalse();
-        assertThat(policy.supports(FLEXIBLE_TENANCY)).isFalse();
+        assertThat(policy.supports(ASSURED_TENANCY.getCombinedLicenceType())).isFalse();
+        assertThat(policy.supports(SECURE_TENANCY.getCombinedLicenceType())).isFalse();
+        assertThat(policy.supports(FLEXIBLE_TENANCY.getCombinedLicenceType())).isFalse();
     }
 
     @ParameterizedTest
@@ -132,6 +132,15 @@ class IntroductoryDemotedOtherRentSectionRoutingPolicyTest {
         YesOrNo result = policy.shouldShowRentSection(caseData);
 
         assertThat(result).isEqualTo(YesOrNo.NO);
+    }
+
+    @Test
+    void shouldReturnNoWhenNoGroundsAnswersAreHeldAtAll() {
+        PCSCase caseData = PCSCase.builder()
+            .tenancyLicenceDetails(TenancyLicenceDetails.builder().typeOfTenancyLicence(INTRODUCTORY_TENANCY).build())
+            .build();
+
+        assertThat(policy.shouldShowRentSection(caseData)).isEqualTo(YesOrNo.NO);
     }
 
     @Test

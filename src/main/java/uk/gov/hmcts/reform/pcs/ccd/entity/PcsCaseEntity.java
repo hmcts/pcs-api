@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,6 +18,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.apache.commons.lang3.StringUtils;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
@@ -195,6 +197,18 @@ public class PcsCaseEntity {
         genApp.setRank(rank);
         genApps.add(genApp);
         genApp.setPcsCase(this);
+    }
+
+    /**
+     * Whether the claimant made the claim themselves: its creator signed in with their own IDAM account and has
+     * no organisation. A legal representative's claim is created for their organisation.
+     */
+    @JsonIgnore
+    public boolean isCitizenClaim() {
+        return parties != null && parties.stream()
+            .filter(PartyEntity::isClaimCreator)
+            .anyMatch(creator -> StringUtils.isNotBlank(creator.getIdamId())
+                && StringUtils.isBlank(creator.getOrganisationId()));
     }
 
     public void addParty(PartyEntity party) {

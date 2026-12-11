@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -14,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -137,5 +139,31 @@ class NoticeDetailsServiceTest {
                 Arguments.of(NoticeServiceMethod.OTHER, today, false, FUTURE_DATE_TIME_ERROR_MESSAGE),
                 Arguments.of(NoticeServiceMethod.OTHER, future, false, FUTURE_DATE_TIME_ERROR_MESSAGE)
         );
+    }
+
+    @Test
+    void shouldAskForAMethodWhenAPrivateLandlordHasNoNoticeDetails() {
+        List<String> errors = noticeDetailsService.validatePrivateLandlordNoticeDetails(null);
+
+        assertThat(errors).containsExactly("Select how you served the notice");
+    }
+
+    @Test
+    void shouldNameEachMethodWhoseDateIsTodayOrLaterForAPrivateLandlord() {
+        NoticeServedDetails details = NoticeServedDetails.builder()
+                .serviceMethods(EnumSet.of(NoticeServiceMethod.FIRST_CLASS_POST, NoticeServiceMethod.EMAIL,
+                                           NoticeServiceMethod.OTHER))
+                .postedDate(LocalDate.now())
+                .emailSentDate(LocalDate.now().minusDays(1))
+                .otherDate(LocalDate.now().plusDays(2))
+                .emailAddress("a@b.com")
+                .otherExplanation("by courier")
+                .build();
+
+        List<String> errors = noticeDetailsService.validatePrivateLandlordNoticeDetails(details);
+
+        assertThat(errors).containsExactly(
+                "The date the notice was posted cannot be today or in the future",
+                "The date the notice was served cannot be today or in the future");
     }
 }

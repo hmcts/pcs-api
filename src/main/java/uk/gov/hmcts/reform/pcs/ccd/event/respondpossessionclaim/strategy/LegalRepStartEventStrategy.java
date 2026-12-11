@@ -9,11 +9,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.CaseDetailsTab;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.LegalRepPartySelectionService;
+import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.ClaimantProvidedCaseFieldsHydrator;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.LegalRepForDefendantAccessValidator;
-import uk.gov.hmcts.reform.pcs.ccd.view.NoticeOfPossessionView;
-import uk.gov.hmcts.reform.pcs.ccd.view.RentArrearsView;
-import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.NoticeDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 
@@ -28,9 +26,7 @@ public class LegalRepStartEventStrategy implements RespondPossessionClaimStartEv
     private final LegalRepForDefendantAccessValidator legalRepForDefendantAccessValidator;
     private final LegalRepPartySelectionService legalRepPartySelectionService;
     private final OrganisationService organisationService;
-    private final TenancyLicenceView tenancyLicenceView;
-    private final NoticeOfPossessionView noticeOfPossessionView;
-    private final RentArrearsView rentArrearsView;
+    private final ClaimantProvidedCaseFieldsHydrator claimantProvidedCaseFieldsHydrator;
     private final NoticeDetailsBuilder noticeDetailsBuilder;
 
     @Override
@@ -67,10 +63,7 @@ public class LegalRepStartEventStrategy implements RespondPossessionClaimStartEv
     }
 
     private PCSCase hydrateClaimantProvidedCaseFields(PcsCaseEntity caseEntity, PCSCase pcsCase) {
-        tenancyLicenceView.setCaseFields(pcsCase, caseEntity);
-        noticeOfPossessionView.setCaseFields(pcsCase, caseEntity);
-        rentArrearsView.setCaseFields(pcsCase, caseEntity);
-        pcsCase.setLegislativeCountry(caseEntity.getLegislativeCountry());
+        claimantProvidedCaseFieldsHydrator.hydrate(pcsCase, caseEntity);
 
         CaseDetailsTab existingCaseDetailsTab = pcsCase.getCaseDetailsTab();
         CaseDetailsTab caseDetailsTab = existingCaseDetailsTab == null ? new CaseDetailsTab() : existingCaseDetailsTab;

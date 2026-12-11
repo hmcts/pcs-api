@@ -15,6 +15,7 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.UploadedDocumentChecklistType;
@@ -59,6 +60,16 @@ class ClaimViewTest {
     void setUp() {
         pcsCase = PCSCase.builder().build();
         underTest = new ClaimView(uploadTimestampProvider, addressFormatter);
+    }
+
+    @Test
+    void shouldMapWhoTheClaimWasMadeFor() {
+        when(pcsCaseEntity.getClaims()).thenReturn(List.of(claimEntity));
+        when(claimEntity.getClaimMadeFor()).thenReturn(ClaimMadeFor.A_CLIENT);
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        assertThat(pcsCase.getClaimMadeFor()).isEqualTo(ClaimMadeFor.A_CLIENT);
     }
 
     @Test
@@ -294,6 +305,29 @@ class ClaimViewTest {
         assertThat(pcsCase.getDefendantCircumstances()).isNull();
         assertThat(pcsCase.getAdditionalReasonsForPossession()).isNull();
         assertThat(pcsCase.getClaimantType()).isNull();
+    }
+
+    @Test
+    void shouldMarkAPrivateLandlordClaim() {
+        when(pcsCaseEntity.getClaims()).thenReturn(List.of(claimEntity));
+        when(claimEntity.isPrivateLandlordClaim()).thenReturn(true);
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        assertThat(pcsCase.getClaimantTypePrivateLandlord()).isEqualTo(YesOrNo.YES);
+        assertThat(pcsCase.isPrivateLandlordCase()).isTrue();
+    }
+
+    @Test
+    void shouldNotMarkAClaimThatIsNotAPrivateLandlordClaim() {
+        when(pcsCaseEntity.getClaims()).thenReturn(List.of(claimEntity));
+        when(claimEntity.getClaimantType()).thenReturn(ClaimantType.PRIVATE_LANDLORD);
+        when(claimEntity.isPrivateLandlordClaim()).thenReturn(false);
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        assertThat(pcsCase.getClaimantTypePrivateLandlord()).isNull();
+        assertThat(pcsCase.isPrivateLandlordCase()).isFalse();
     }
 
     @Test

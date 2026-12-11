@@ -37,6 +37,13 @@ class RentArrearsServiceTest {
     }
 
     @Test
+    void shouldReturnNullIfThereIsNoRentArrearsSection() {
+        when(pcsCase.getRentArrears()).thenReturn(null);
+
+        assertThat(underTest.createRentArrearsEntity(pcsCase)).isNull();
+    }
+
+    @Test
     void shouldReturnNullIfRentArrearsTotalIsNull() {
         // Given
         when(rentArrears.getTotal()).thenReturn(null);

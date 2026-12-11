@@ -40,6 +40,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.ground.PrivateLandlordClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesSecureClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesStandardClaimGroundService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
@@ -72,7 +73,8 @@ class ClaimGroundServiceTest {
 
     @BeforeEach
     void setUp() {
-        underTest = new ClaimGroundService(walesSecureClaimGroundService, walesStandardClaimGroundService);
+        underTest = new ClaimGroundService(walesSecureClaimGroundService, walesStandardClaimGroundService,
+                                           new PrivateLandlordClaimGroundService());
     }
 
     @ParameterizedTest

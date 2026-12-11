@@ -17,10 +17,12 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.LegalRepPartySelectionService;
+import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.ClaimantProvidedCaseFieldsHydrator;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.LegalRepForDefendantAccessValidator;
 import uk.gov.hmcts.reform.pcs.ccd.view.NoticeOfPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.RentArrearsView;
+import uk.gov.hmcts.reform.pcs.ccd.view.RentDetailsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
 import uk.gov.hmcts.reform.pcs.ccd.view.UploadTimestampProvider;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.NoticeDetailsBuilder;
@@ -69,9 +71,11 @@ class LegalRepStartEventHydrationVerificationTest {
             legalRepForDefendantAccessValidator,
             legalRepPartySelectionService,
             organisationService,
-            new TenancyLicenceView(uploadTimestampProvider),
-            new NoticeOfPossessionView(),
-            new RentArrearsView(uploadTimestampProvider),
+            new ClaimantProvidedCaseFieldsHydrator(
+                new TenancyLicenceView(uploadTimestampProvider),
+                new NoticeOfPossessionView(),
+                new RentDetailsView(),
+                new RentArrearsView(uploadTimestampProvider)),
             noticeDetailsBuilder
         );
         lenient().when(noticeDetailsBuilder.buildNoticeTabDetails(
