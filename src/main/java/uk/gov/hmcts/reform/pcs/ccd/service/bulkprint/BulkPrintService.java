@@ -9,6 +9,7 @@ import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.service.coverletter.CoveringLetterProvider;
 import uk.gov.hmcts.reform.pcs.ccd.service.coversheet.CoversheetProvider;
 import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -57,6 +58,7 @@ public class BulkPrintService {
     private final CaseReferenceFormatter caseReferenceFormatter;
     private final FeatureToggleService featureToggleService;
     private final BlankClaimPackFormsProvider blankClaimPackFormsProvider;
+    private final LetterContentsStore letterContentsStore;
 
     // Xerox posts at most this many pages in one envelope; a claim pack with more goes without its evidence.
     @Value("${bulk-print.claim-pack-max-pages:150}")
@@ -71,7 +73,8 @@ public class BulkPrintService {
                             AuthTokenGenerator authTokenGenerator,
                             CaseReferenceFormatter caseReferenceFormatter,
                             FeatureToggleService featureToggleService,
-                            BlankClaimPackFormsProvider blankClaimPackFormsProvider) {
+                            BlankClaimPackFormsProvider blankClaimPackFormsProvider,
+                            LetterContentsStore letterContentsStore) {
         this.coversheetProvider = coversheetProvider;
         this.coveringLetterProvider = coveringLetterProvider;
         this.letterDocumentFetcher = letterDocumentFetcher;
@@ -82,6 +85,7 @@ public class BulkPrintService {
         this.caseReferenceFormatter = caseReferenceFormatter;
         this.featureToggleService = featureToggleService;
         this.blankClaimPackFormsProvider = blankClaimPackFormsProvider;
+        this.letterContentsStore = letterContentsStore;
     }
 
     public SentLetter sendPack(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
@@ -105,11 +109,12 @@ public class BulkPrintService {
             String reason = oversizeEvidence(evidence);
             if (reason == null) {
                 try {
-                    BulkPrintLetterAssembler.AssembledLetter letter = letterAssembler.assembleLetter(title,
-                        coversheet, letterDocuments(pcsCase, recipient, letterType, recipientName, address,
-                            caseReference, documents));
+                    BulkPrintLetterAssembler.AssembledLetter letter = printReadyLetter(title, coversheet,
+                        letterDocuments(pcsCase, recipient, letterType, recipientName, address, caseReference,
+                            documents));
                     if (letter.pageCount() <= claimPackMaxPages) {
-                        return post(letterType, caseReference, recipientName, address, letter.pdf(), List.of());
+                        return post(pcsCase, letterType, caseReference, recipientName, address, letter,
+                            List.of());
                     }
                     reason = letter.pageCount() + " pages, over the " + claimPackMaxPages + " page limit";
                 } catch (BulkPrintMergeException e) {
@@ -122,43 +127,97 @@ public class BulkPrintService {
             log.warn("Sending the claim pack without its evidence - case: {}, party: {}, letterType: {}: {}",
                 pcsCase.getCaseReference(), recipient.getId(), letterType.getCode(), reason);
             List<DocumentEntity> withoutEvidence = documents.stream().filter(d -> !evidence.contains(d)).toList();
-            byte[] letterPdf = letterAssembler.assemble(title, coversheet, letterDocuments(pcsCase, recipient,
-                letterType, recipientName, address, caseReference, withoutEvidence));
-            return post(letterType, caseReference, recipientName, address, letterPdf, evidence);
+            BulkPrintLetterAssembler.AssembledLetter letter = printReadyLetterWithoutPageCount(title, coversheet,
+                letterDocuments(pcsCase, recipient, letterType, recipientName, address, caseReference,
+                    withoutEvidence));
+            return post(pcsCase, letterType, caseReference, recipientName, address, letter, evidence);
         }
-        List<BulkPrintLetterAssembler.LetterDocument> letterDocuments = letterDocuments(pcsCase, recipient,
-            letterType, recipientName, address, caseReference, documents);
-        byte[] letterPdf = printReady(letterType)
-            ? letterAssembler.assemble(title, coversheet, letterDocuments)
-            : mergeAsUploaded(coversheet, letterDocuments);
-        return post(letterType, caseReference, recipientName, address, letterPdf, List.of());
+        LetterDocuments letterDocuments = letterDocuments(pcsCase, recipient, letterType, recipientName, address,
+            caseReference, documents);
+        BulkPrintLetterAssembler.AssembledLetter letter = printReady(letterType)
+            ? printReadyLetterWithoutPageCount(title, coversheet, letterDocuments)
+            : new BulkPrintLetterAssembler.AssembledLetter(mergeAsUploaded(coversheet, letterDocuments.all()), 0);
+        return post(pcsCase, letterType, caseReference, recipientName, address, letter, List.of());
     }
 
-    private List<BulkPrintLetterAssembler.LetterDocument> letterDocuments(
+    /**
+     * The print-ready letter. With {@link FeatureFlag#KEEP_LETTER_CONTENTS} it is built so that what follows the
+     * coversheet, covering letter and access code letters can be kept on the case: those are never in it.
+     */
+    private BulkPrintLetterAssembler.AssembledLetter printReadyLetter(String title, byte[] coversheet,
+                                                                     LetterDocuments letterDocuments) {
+        return keepingContents()
+            ? letterAssembler.assembleKeepingContents(title, coversheet, letterDocuments.withheld(),
+                letterDocuments.contents())
+            : letterAssembler.assembleLetter(title, coversheet, letterDocuments.all());
+    }
+
+    // As printReadyLetter, for letters posted whatever their length.
+    private BulkPrintLetterAssembler.AssembledLetter printReadyLetterWithoutPageCount(
+        String title, byte[] coversheet, LetterDocuments letterDocuments) {
+        return keepingContents()
+            ? printReadyLetter(title, coversheet, letterDocuments)
+            : new BulkPrintLetterAssembler.AssembledLetter(
+                letterAssembler.assemble(title, coversheet, letterDocuments.all()), 0);
+    }
+
+    private boolean keepingContents() {
+        return featureToggleService.isEnabled(FeatureFlag.KEEP_LETTER_CONTENTS);
+    }
+
+    /**
+     * The letter's documents in order: first the covering letter and access code letters, which are posted but
+     * never kept, then the rest. An access code letter always comes before the pack's other documents.
+     */
+    private LetterDocuments letterDocuments(
         PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType, String recipientName,
         AddressUK address, String caseReference, List<DocumentEntity> documents) {
-        List<BulkPrintLetterAssembler.LetterDocument> letterDocuments = new ArrayList<>();
+        List<BulkPrintLetterAssembler.LetterDocument> withheld = new ArrayList<>();
+        List<BulkPrintLetterAssembler.LetterDocument> contents = new ArrayList<>();
         if (letterType.includesCoveringLetter()
             && featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)) {
-            letterDocuments.add(new BulkPrintLetterAssembler.LetterDocument(
+            withheld.add(new BulkPrintLetterAssembler.LetterDocument(
                 "covering-letter.pdf", APPLICATION_PDF,
                 coveringLetterProvider.render(pcsCase, recipient, recipientName, address, caseReference)));
         }
-        documents.forEach(document -> letterDocuments.add(new BulkPrintLetterAssembler.LetterDocument(
-            document.getFileName(), document.getContentType(),
-            letterDocumentFetcher.fetchBytes(document.getDocumentId()))));
-        addBlankForms(letterDocuments, letterType);
-        return letterDocuments;
+        for (DocumentEntity document : documents) {
+            boolean accessCode = document.getType() == DocumentType.DEFENDANT_ACCESS_CODE;
+            if (accessCode && !contents.isEmpty()) {
+                throw new IllegalStateException("An access code letter must come before the pack's other documents");
+            }
+            (accessCode ? withheld : contents).add(new BulkPrintLetterAssembler.LetterDocument(
+                document.getFileName(), document.getContentType(),
+                letterDocumentFetcher.fetchBytes(document.getDocumentId())));
+        }
+        addBlankForms(contents, letterType);
+        return new LetterDocuments(withheld, contents);
     }
 
-    private SentLetter post(LetterType letterType, String caseReference, String recipientName, AddressUK address,
-                            byte[] letterPdf, List<DocumentEntity> leftOut) {
-        Document mergedLetter = new Document(Base64.getEncoder().encodeToString(letterPdf), SINGLE_COPY);
+    private record LetterDocuments(List<BulkPrintLetterAssembler.LetterDocument> withheld,
+                                   List<BulkPrintLetterAssembler.LetterDocument> contents) {
+
+        List<BulkPrintLetterAssembler.LetterDocument> all() {
+            List<BulkPrintLetterAssembler.LetterDocument> all = new ArrayList<>(withheld);
+            all.addAll(contents);
+            return all;
+        }
+    }
+
+    /**
+     * Posts the letter. Contents the letter was built to keep are stored first, so a letter is never posted
+     * without them; they are attached to the case only once Send Letter has accepted the letter.
+     */
+    private SentLetter post(PcsCaseEntity pcsCase, LetterType letterType, String caseReference,
+                            String recipientName, AddressUK address, BulkPrintLetterAssembler.AssembledLetter letter,
+                            List<DocumentEntity> leftOut) {
+        LetterContents contents = letter.contents() == null ? null
+            : letterContentsStore.store(pcsCase.getCaseReference(), letterType, letter.pdf(), letter.contents());
+        Document mergedLetter = new Document(Base64.getEncoder().encodeToString(letter.pdf()), SINGLE_COPY);
         List<String> addressLines = addressLines(address);
-        LetterV3 letter = new LetterV3(letterType.getCode(), List.of(mergedLetter),
+        LetterV3 letterV3 = new LetterV3(letterType.getCode(), List.of(mergedLetter),
             additionalData(caseReference, recipientName, addressLines));
-        UUID letterId = sendLetterApi.sendLetter(authTokenGenerator.generate(), letter).letterId;
-        return new SentLetter(letterId, recipientName, addressLines, leftOut);
+        UUID letterId = sendLetterApi.sendLetter(authTokenGenerator.generate(), letterV3).letterId;
+        return new SentLetter(letterId, recipientName, addressLines, leftOut, contents);
     }
 
     // Evidence the letter could never hold is not downloaded: the stored size alone puts it over the letter cap.
@@ -202,7 +261,8 @@ public class BulkPrintService {
     }
 
     // Blank forms always go last, however many documents come before them; each Welsh form follows its English one.
-    private void addBlankForms(List<BulkPrintLetterAssembler.LetterDocument> letterDocuments, LetterType letterType) {
+    private void addBlankForms(List<BulkPrintLetterAssembler.LetterDocument> letterDocuments,
+                               LetterType letterType) {
         if (letterType == LetterType.DEFENDANT_CLAIM_PACK) {
             addBlankForm(letterDocuments, BLANK_RESPONSE_FORM_NAME,
                 blankClaimPackFormsProvider.getBlankResponseForm());

@@ -54,7 +54,7 @@ public class DocumentsView {
 
     /** What an internal user sees in case file view. The case bundle holds the same documents. */
     public static boolean isVisibleToInternalReaders(DocumentEntity document) {
-        if (document.getType() == DocumentType.DEFENDANT_ACCESS_CODE) {
+        if (DocumentType.isPostalRecord(document.getType())) {
             return false;
         }
         GenAppEntity genApp = document.getGeneralApplication();
@@ -112,8 +112,9 @@ public class DocumentsView {
     private boolean isDocumentVisibleToUser(DocumentEntity documentEntity, PcsCaseEntity pcsCaseEntity,
                                             UserRoles userRoles, String organisationId,
                                             Map<UUID, List<PartyEntity>> recipients) {
-        // Access code letters are only for bulk print, which finds them in systemDocuments.
-        if (documentEntity.getType() == DocumentType.DEFENDANT_ACCESS_CODE) {
+        // Access code letters are only for bulk print, which finds them in systemDocuments; letter contents are
+        // only a record of what was posted.
+        if (DocumentType.isPostalRecord(documentEntity.getType())) {
             return false;
         }
 

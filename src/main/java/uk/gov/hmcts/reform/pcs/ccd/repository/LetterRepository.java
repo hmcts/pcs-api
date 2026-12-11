@@ -40,13 +40,18 @@ public interface LetterRepository extends JpaRepository<LetterEntity, UUID> {
      */
     @Modifying
     @Query(nativeQuery = true, value = "INSERT INTO letter "
-        + "(letter_id, claim_activity_log_id, status, recipient_name, recipient_address) "
-        + "VALUES (:letterId, :claimActivityLogId, 'CREATED', :recipientName, :recipientAddress) "
+        + "(letter_id, claim_activity_log_id, status, recipient_name, recipient_address, contents_document_id, "
+        + "letter_sha256, contents_sha256) "
+        + "VALUES (:letterId, :claimActivityLogId, 'CREATED', :recipientName, :recipientAddress, "
+        + ":contentsDocumentId, :letterSha256, :contentsSha256) "
         + "ON CONFLICT (letter_id) DO NOTHING")
     void createIfAbsent(@Param("letterId") UUID letterId,
                         @Param("claimActivityLogId") Integer claimActivityLogId,
                         @Param("recipientName") String recipientName,
-                        @Param("recipientAddress") String[] recipientAddress);
+                        @Param("recipientAddress") String[] recipientAddress,
+                        @Param("contentsDocumentId") UUID contentsDocumentId,
+                        @Param("letterSha256") String letterSha256,
+                        @Param("contentsSha256") String contentsSha256);
 
     List<LetterEntity> findAllByClaimActivity_PcsCase_Id(UUID caseId);
 

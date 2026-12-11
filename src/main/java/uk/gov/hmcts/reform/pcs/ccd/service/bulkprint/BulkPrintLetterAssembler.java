@@ -14,6 +14,7 @@ import uk.gov.hmcts.ccd.sdk.doctoolkit.PrintOptions;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -48,9 +49,37 @@ public class BulkPrintLetterAssembler {
      * As {@link #assemble}, with the letter's page count.
      */
     public AssembledLetter assembleLetter(String title, byte[] coversheet, List<LetterDocument> documents) {
+        return render(title, coversheet, documents, MAX_LETTER_BYTES);
+    }
+
+    /**
+     * As {@link #assembleLetter}, built in two steps so the letter's contents can be kept without what must not
+     * be: {@code contents} are made print-ready on their own, then joined unchanged behind the coversheet and
+     * {@code withheld}. Nothing in {@code withheld} (such as an access code letter) is ever in the contents, and
+     * every page of the contents is posted exactly as kept. The letter is laid out as {@link #assembleLetter}
+     * lays out the same documents in the same order.
+     */
+    public AssembledLetter assembleKeepingContents(String title, byte[] coversheet, List<LetterDocument> withheld,
+                                                   List<LetterDocument> contents) {
+        if (contents.isEmpty()) {
+            return render(title, coversheet, withheld, MAX_LETTER_BYTES);
+        }
+        // The contents leave room for what goes in front of them, so the letter as a whole keeps to the limit.
+        long inFront = coversheet.length + withheld.stream().mapToLong(document -> document.content().length).sum();
+        byte[] kept = render(title, null, contents, MAX_LETTER_BYTES - inFront).pdf();
+        List<LetterDocument> letter = new ArrayList<>(withheld);
+        letter.add(new LetterDocument("contents.pdf", "application/pdf", kept));
+        AssembledLetter assembled = render(title, coversheet, letter, MAX_LETTER_BYTES);
+        return new AssembledLetter(assembled.pdf(), assembled.pageCount(), kept);
+    }
+
+    private AssembledLetter render(String title, byte[] coversheet, List<LetterDocument> documents, long maxBytes) {
         PdfRequest.Builder request = PdfRequest.builder(title)
-            .document(PdfPart.builder(DocSource.bytes(coversheet, "coversheet.pdf")).unchanged().build())
-            .print(printOptions);
+            .print(maxBytes == MAX_LETTER_BYTES ? printOptions : printOptions.toBuilder().maxOutputBytes(maxBytes)
+                .build());
+        if (coversheet != null) {
+            request.document(PdfPart.builder(DocSource.bytes(coversheet, "coversheet.pdf")).unchanged().build());
+        }
         for (int i = 0; i < documents.size(); i++) {
             LetterDocument document = documents.get(i);
             DocSource source = DocSource.bytes(document.content(), nameOf(document, i), document.contentType());
@@ -96,25 +125,32 @@ public class BulkPrintLetterAssembler {
     }
 
     /**
-     * An assembled letter and how many pages it has.
+     * An assembled letter, how many pages it has and, when it was built to keep them, its contents: the pages
+     * posted after the coversheet and anything withheld, as one print-ready PDF.
      */
-    public record AssembledLetter(byte[] pdf, int pageCount) {
+    public record AssembledLetter(byte[] pdf, int pageCount, byte[] contents) {
+
+        public AssembledLetter(byte[] pdf, int pageCount) {
+            this(pdf, pageCount, null);
+        }
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof AssembledLetter(byte[] otherPdf, int otherPageCount)
+            return other instanceof AssembledLetter(byte[] otherPdf, int otherPageCount, byte[] otherContents)
                 && pageCount == otherPageCount
-                && Arrays.equals(pdf, otherPdf);
+                && Arrays.equals(pdf, otherPdf)
+                && Arrays.equals(contents, otherContents);
         }
 
         @Override
         public int hashCode() {
-            return 31 * Integer.hashCode(pageCount) + Arrays.hashCode(pdf);
+            return 31 * (31 * Integer.hashCode(pageCount) + Arrays.hashCode(pdf)) + Arrays.hashCode(contents);
         }
 
         @Override
         public String toString() {
-            return "AssembledLetter[pageCount=" + pageCount + ", " + (pdf == null ? 0 : pdf.length) + " bytes]";
+            return "AssembledLetter[pageCount=" + pageCount + ", " + (pdf == null ? 0 : pdf.length) + " bytes"
+                + (contents == null ? "" : ", contents " + contents.length + " bytes") + "]";
         }
     }
 

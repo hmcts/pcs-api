@@ -168,7 +168,7 @@ public class TranslationWAService {
     }
 
     private boolean isPartyDocument(DocumentEntity document, PartyEntity partyEntity) {
-        if (document.getType() == DocumentType.DEFENDANT_ACCESS_CODE
+        if (DocumentType.isPostalRecord(document.getType())
             || document.getType() == DocumentType.COUNTERCLAIM) {
             return false;
         }
