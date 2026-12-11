@@ -211,8 +211,7 @@ sdp:
     account-url: ${SDP_EXPORT_ACCOUNT_URL:}
     container-name: ${SDP_EXPORT_CONTAINER_NAME:sdp-export}
     environment: ${SDP_EXPORT_ENVIRONMENT:local}
-    filename-prefix: ${SDP_EXPORT_FILENAME_PREFIX:claim_snapshot_delta_}
-    full-filename-prefix: ${SDP_EXPORT_FULL_FILENAME_PREFIX:claim_snapshot_full_}
+    filename-prefix: ${SDP_EXPORT_FILENAME_PREFIX:claim_snapshot_}
     full-run-at: ${SDP_EXPORT_FULL_RUN_AT:}
 
 access-code-form:

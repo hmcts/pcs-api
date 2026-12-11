@@ -53,7 +53,6 @@ public class ExportService {
     private final Clock utcClock;
     private final String environment;
     private final String filenamePrefix;
-    private final String fullFilenamePrefix;
     static final int EXPORT_CHUNK_SIZE = 200;
     private static final String JSON_EXTENSION = ".json";
 
@@ -64,8 +63,7 @@ public class ExportService {
                          ObjectMapper objectMapper,
                          @Qualifier("utcClock") Clock utcClock,
                          @Value("${sdp.export.environment}") String environment,
-                         @Value("${sdp.export.filename-prefix}") String filenamePrefix,
-                         @Value("${sdp.export.full-filename-prefix}") String fullFilenamePrefix) {
+                         @Value("${sdp.export.filename-prefix}") String filenamePrefix) {
         this.sdpClaimSnapshotJdbcRepository = sdpClaimSnapshotJdbcRepository;
         this.claimSnapshotMapper = claimSnapshotMapper;
         this.claimSnapshotFileWriter = claimSnapshotFileWriter;
@@ -74,14 +72,10 @@ public class ExportService {
         this.utcClock = utcClock;
         this.environment = environment;
         this.filenamePrefix = filenamePrefix;
-        this.fullFilenamePrefix = fullFilenamePrefix;
     }
 
     public ExportResult exportClaims() {
-        return runExport(
-            ExportMode.DELTA,
-            filenamePrefix,
-            sdpClaimSnapshotJdbcRepository.findIdsForExport());
+        return runExport(ExportMode.DELTA, sdpClaimSnapshotJdbcRepository.findIdsForExport());
     }
 
     /**
@@ -93,7 +87,7 @@ public class ExportService {
         requireUploader();
         List<UUID> ids = sdpClaimSnapshotJdbcRepository.findAllClaimIds();
         log.info("SDP claim snapshot full export selecting {} claim id(s)", ids.size());
-        return runExport(ExportMode.FULL, fullFilenamePrefix, ids);
+        return runExport(ExportMode.FULL, ids);
     }
 
     private void requireUploader() {
@@ -103,12 +97,12 @@ public class ExportService {
         }
     }
 
-    private ExportResult runExport(ExportMode mode, String exportFilenamePrefix, List<UUID> ids) {
+    private ExportResult runExport(ExportMode mode, List<UUID> ids) {
         String extractDate = LocalDate.now(utcClock).minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
         log.info("SDP claim snapshot export started: {} claim(s) ({})", ids.size(), mode);
         final String publishedDate = Instant.now(utcClock).toString();
         LocalDateTime now = LocalDateTime.now(utcClock);
-        String filename = snapshotFilename(exportFilenamePrefix, extractDate);
+        String filename = snapshotFilename(mode, extractDate);
         Path snapshotFile = createSnapshotFile();
         try {
             List<SdpClaimSnapshotEntity> changed = writeSnapshotFile(
@@ -131,8 +125,8 @@ public class ExportService {
         sdpClaimSnapshotJdbcRepository.upsertSnapshots(changed);
     }
 
-    private String snapshotFilename(String exportFilenamePrefix, String extractDate) {
-        return exportFilenamePrefix + extractDate + JSON_EXTENSION;
+    private String snapshotFilename(ExportMode mode, String extractDate) {
+        return filenamePrefix + mode.filenameSegment() + extractDate + JSON_EXTENSION;
     }
 
     private List<SdpClaimSnapshotEntity> writeSnapshotFile(Path snapshotFile,

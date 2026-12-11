@@ -79,17 +79,10 @@ class ExportServiceTest {
     }
 
     private ExportService exportService(Optional<BlobUploader> uploader) {
-        return exportService(uploader, "local", "claim_snapshot_delta_", "claim_snapshot_full_");
+        return exportService(uploader, "local", "claim_snapshot_");
     }
 
     private ExportService exportService(Optional<BlobUploader> uploader, String environment, String filenamePrefix) {
-        return exportService(uploader, environment, filenamePrefix, "claim_snapshot_full_");
-    }
-
-    private ExportService exportService(Optional<BlobUploader> uploader,
-                                        String environment,
-                                        String filenamePrefix,
-                                        String fullFilenamePrefix) {
         ObjectMapper objectMapper = new JacksonConfiguration().getMapper();
         return new ExportService(
             sdpClaimSnapshotJdbcRepository,
@@ -99,8 +92,7 @@ class ExportServiceTest {
             objectMapper,
             FIXED_CLOCK,
             environment,
-            filenamePrefix,
-            fullFilenamePrefix
+            filenamePrefix
         );
     }
 
@@ -169,8 +161,8 @@ class ExportServiceTest {
 
         ExportResult result = exportService.exportClaims();
 
-        assertThat(result.filename()).isEqualTo("claim_snapshot_preview_2026-03-08.json");
-        verify(blobUploader).upload(eq("claim_snapshot_preview_2026-03-08.json"), any(Path.class));
+        assertThat(result.filename()).isEqualTo("claim_snapshot_preview_delta_2026-03-08.json");
+        verify(blobUploader).upload(eq("claim_snapshot_preview_delta_2026-03-08.json"), any(Path.class));
     }
 
     @Test
