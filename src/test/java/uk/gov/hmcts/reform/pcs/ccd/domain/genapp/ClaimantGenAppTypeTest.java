@@ -22,6 +22,7 @@ class ClaimantGenAppTypeTest {
         return Stream.of(
             Arguments.arguments(ClaimantGenAppType.ADJOURN, GenAppType.ADJOURN),
             Arguments.arguments(ClaimantGenAppType.SET_ASIDE, GenAppType.SET_ASIDE),
+            Arguments.arguments(ClaimantGenAppType.TRANSFER_TO_HIGH_COURT, GenAppType.TRANSFER_TO_HIGH_COURT),
             Arguments.arguments(ClaimantGenAppType.SOMETHING_ELSE, GenAppType.SOMETHING_ELSE)
         );
     }

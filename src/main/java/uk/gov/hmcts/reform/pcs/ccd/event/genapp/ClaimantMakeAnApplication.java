@@ -20,6 +20,8 @@ import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.ReasonsNotToSh
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.StartAdjourn;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.StartSetAside;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.StartSomethingElse;
+import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.StartTransferToHighCourt;
+import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhyMakingApplication;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.StatementOfTruth;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.UploadSupportingDocuments;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhatOrderWanted;
@@ -65,6 +67,8 @@ public class ClaimantMakeAnApplication implements CCDConfig<PCSCase, State, User
             .add(new StartAdjourn())
             .add(new StartSetAside())
             .add(new StartSomethingElse())
+            .add(new StartTransferToHighCourt())
+            .add(new WhyMakingApplication())
             .add(new HearingInNext14Days())
             .add(new OtherPartiesAgreed())
             .add(new ReasonsNotToShare())

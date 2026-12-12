@@ -86,6 +86,8 @@ class ConfirmationScreenFactoryTest {
             arguments(GenAppType.SUSPEND, "We have received your request to suspend the eviction"),
             arguments(GenAppType.ADJOURN, "We have received your request to adjourn (delay) the court hearing"),
             arguments(GenAppType.SET_ASIDE, "We have received your request to set aside (cancel) the order"),
+            arguments(GenAppType.TRANSFER_TO_HIGH_COURT,
+                "We have received your request to transfer enforcement of your possession order to the High Court"),
             arguments(GenAppType.SOMETHING_ELSE, "We have received your request to ask the court to make an order")
         );
     }

@@ -123,6 +123,7 @@ class TaskDescriptionServiceTest {
                 Arguments.arguments(GenAppType.ADJOURN, "review-adjourn-gen-app"),
                 Arguments.arguments(GenAppType.SET_ASIDE, "review-set-aside-gen-app"),
                 Arguments.arguments(GenAppType.SUSPEND, "review-gen-app"),
+                Arguments.arguments(GenAppType.TRANSFER_TO_HIGH_COURT, "review-gen-app"),
                 Arguments.arguments(GenAppType.SOMETHING_ELSE, "review-gen-app")
             );
         }
