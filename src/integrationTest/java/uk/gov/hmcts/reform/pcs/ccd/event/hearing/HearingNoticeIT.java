@@ -103,7 +103,8 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
 
     @AfterEach
     void tearDown() {
-        setFlags(false);
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(true));
+        flags.update(flags.flag(FeatureFlag.RELEASE_1_DOT_4.key()).variationForAll(false));
         jdbc.update("DELETE FROM scheduled_tasks WHERE task_name IN (?, 'send-email-task')",
             HEARING_NOTICE_TASK_DESCRIPTOR.getTaskName());
     }
@@ -160,7 +161,7 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
     }
 
     private void setFlags(boolean on) {
-        flags.update(flags.flag(FeatureFlag.RELEASE_1B.key()).variationForAll(on));
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(on));
         flags.update(flags.flag(FeatureFlag.RELEASE_1_DOT_4.key()).variationForAll(on));
     }
 }

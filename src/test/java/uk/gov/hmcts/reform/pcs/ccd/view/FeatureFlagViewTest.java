@@ -30,6 +30,7 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.BAILIFF_MANAGEMENT;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.DEFENDANT_GENERAL_APPLICATIONS_R_2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.DELETE_UNISSUED_CLAIM;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.HEARING_AND_NOTIFICATION_TABS;
@@ -38,7 +39,6 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MANAGE_HEARING_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_4;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1B;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.WALES_MAKE_A_CLAIM;
 
 @ExtendWith(MockitoExtension.class)
@@ -48,7 +48,7 @@ class FeatureFlagViewTest {
         Map.entry(CASEWORKER_EVENTS, FeatureFlags::getCaseWorkerEventsEnabled),
         Map.entry(RELEASE_1_DOT_2, FeatureFlags::getRelease1dot2Enabled),
         Map.entry(RELEASE_1_DOT_3, FeatureFlags::getRelease1dot3Enabled),
-        Map.entry(RELEASE_1B, FeatureFlags::getRelease1bEnabled),
+        Map.entry(DEFENDANT_GENERAL_APPLICATIONS_R_2, FeatureFlags::getDefendantGeneralApplicationsR2Enabled),
         Map.entry(RELEASE_1_DOT_4, FeatureFlags::getRelease1dot4Enabled),
         Map.entry(WALES_MAKE_A_CLAIM, FeatureFlags::getWalesMakeAClaimEnabled),
         Map.entry(CUI_RESPOND_TO_CLAIM_LR, FeatureFlags::getCuiRespondToClaimLrEnabled),

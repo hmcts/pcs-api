@@ -20,6 +20,7 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.BAILIFF_MANAGEMENT;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.DEFENDANT_GENERAL_APPLICATIONS_R_2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.DELETE_UNISSUED_CLAIM;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.HEARING_AND_NOTIFICATION_TABS;
@@ -28,7 +29,6 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MANAGE_HEARING_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_4;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1B;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.WALES_MAKE_A_CLAIM;
 
 class ShowConditionsTest {
@@ -36,7 +36,7 @@ class ShowConditionsTest {
     private static final Map<FeatureFlag, String> CCD_FIELDS_BY_FLAG = Map.ofEntries(
         Map.entry(RELEASE_1_DOT_2, "featureFlags.release1dot2Enabled"),
         Map.entry(RELEASE_1_DOT_3, "featureFlags.release1dot3Enabled"),
-        Map.entry(RELEASE_1B, "featureFlags.release1bEnabled"),
+        Map.entry(DEFENDANT_GENERAL_APPLICATIONS_R_2, "featureFlags.defendantGeneralApplicationsR2Enabled"),
         Map.entry(RELEASE_1_DOT_4, "featureFlags.release1dot4Enabled"),
         Map.entry(CASEWORKER_EVENTS, "featureFlags.caseWorkerEventsEnabled"),
         Map.entry(WALES_MAKE_A_CLAIM, "featureFlags.walesMakeAClaimEnabled"),

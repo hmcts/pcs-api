@@ -99,9 +99,9 @@ public class EnterGenApp implements CCDConfig<PCSCase, State, UserRole> {
     }
 
     private DynamicStringList buildApplicationTypeList() {
-        boolean release1bEnabled = featureToggleService.isEnabled(FeatureFlag.RELEASE_1B);
+        boolean suspendEnabled = featureToggleService.isEnabled(FeatureFlag.DEFENDANT_GENERAL_APPLICATIONS_R_2);
         List<DynamicStringListElement> listItems = Arrays.stream(EnterGenAppType.values())
-            .filter(value -> release1bEnabled || value != EnterGenAppType.SUSPEND)
+            .filter(value -> suspendEnabled || value != EnterGenAppType.SUSPEND)
             .map(value -> DynamicStringListElement.builder()
                 .code(value.name())
                 .label(value.getLabel())

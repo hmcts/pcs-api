@@ -135,7 +135,7 @@ class EnterGenAppTest extends BaseEventTest {
         when(partyService.getPartyLabel(claimEntity, claimantId)).thenReturn("Claimant 1");
         when(partyService.getPartyLabel(claimEntity, defendant1Id)).thenReturn("Defendant 1");
         when(partyService.getPartyLabel(claimEntity, defendant2Id)).thenReturn("Defendant 2");
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)).thenReturn(false);
+        when(featureToggleService.isEnabled(FeatureFlag.DEFENDANT_GENERAL_APPLICATIONS_R_2)).thenReturn(false);
 
         PCSCase caseData = PCSCase.builder()
             .enterGenAppRequest(EnterGenAppRequest.builder().build())
@@ -155,10 +155,10 @@ class EnterGenAppTest extends BaseEventTest {
     }
 
     @Test
-    void shouldExcludeSuspendApplicationTypeWhenRelease1bIsDisabled() {
+    void shouldExcludeSuspendApplicationTypeWhenDefendantGeneralApplicationsR2IsDisabled() {
         // Given
         givenCaseWithClaimParties(List.of());
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)).thenReturn(false);
+        when(featureToggleService.isEnabled(FeatureFlag.DEFENDANT_GENERAL_APPLICATIONS_R_2)).thenReturn(false);
 
         // When
         PCSCase result = callStartHandler(PCSCase.builder().build());
@@ -174,10 +174,10 @@ class EnterGenAppTest extends BaseEventTest {
     }
 
     @Test
-    void shouldIncludeSuspendApplicationTypeWhenRelease1bIsEnabled() {
+    void shouldIncludeSuspendApplicationTypeWhenDefendantGeneralApplicationsR2IsEnabled() {
         // Given
         givenCaseWithClaimParties(List.of());
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)).thenReturn(true);
+        when(featureToggleService.isEnabled(FeatureFlag.DEFENDANT_GENERAL_APPLICATIONS_R_2)).thenReturn(true);
 
         // When
         PCSCase result = callStartHandler(PCSCase.builder().build());

@@ -44,7 +44,7 @@ class HearingNoticeSchedulerTest {
     @BeforeEach
     void setUp() {
         scheduler = new HearingNoticeScheduler(schedulerClient, featureToggleService);
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)).thenReturn(true);
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(true);
     }
 
     @Test
@@ -103,10 +103,15 @@ class HearingNoticeSchedulerTest {
     }
 
     @Test
-    void doesNotScheduleWhenRelease1bDisabled() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)).thenReturn(false);
+    void doesNotScheduleWhenCaseManagementR2Disabled() {
+        when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(false);
 
         scheduler.scheduleHearingNoticeGeneration(CASE_REFERENCE, HEARING, true);
+        scheduler.scheduleHearingNoticeGeneration(CASE_REFERENCE, HEARING, false);
+        scheduler.scheduleNoticeOfHearingFor(CASE_REFERENCE, HEARING, List.of());
+        scheduler.scheduleHearingChangeNotice(CASE_REFERENCE,
+            new HearingChangeNotice(HEARING_ID, HearingChange.ADJOURNED, 2,
+                LocalDateTime.of(2030, 1, 2, 10, 0), List.of()));
 
         verifyNoInteractions(schedulerClient);
     }

@@ -130,7 +130,7 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
 
     @BeforeEach
     void setUp() {
-        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.RELEASE_1B);
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.CASE_MANAGEMENT_R2);
         doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.RELEASE_1_DOT_4);
         locationReference.stubFor(get(urlPathEqualTo("/refdata/location/court-venues"))
             .willReturn(okJson("[{\"court_name\": \"" + COURT + "\"}]")));
@@ -236,7 +236,7 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    @DisplayName("an ordinary edit, or any edit with the flag off, sends a notice of hearing as before")
+    @DisplayName("an ordinary edit sends a notice; switching case management off stops further notices")
     void ordinaryEditsSendANoticeOfHearing() {
         int hearing = listHearingWithNotice(ORIGINAL, null);
         edit(hearing, HearingNoticeWording.TPL, REPLACEMENT, null);
@@ -247,8 +247,7 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
 
         doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.CASE_MANAGEMENT_R2);
         edit(hearing, HearingNoticeWording.ADJ, ORIGINAL, null);
-        assertThat(changeJobs()).isEmpty();
-        assertThat(noticeOfHearingJobs()).hasSize(1);
+        assertThat(noticeJobs()).isEmpty();
     }
 
     @Test
@@ -350,21 +349,16 @@ class HearingChangeNoticeIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    @DisplayName("with the flag off, an edit while the notice job runs is left to that job, as before")
-    void flagOffEditWhileTheNoticeJobRunsKeepsTheExistingJob() {
+    @DisplayName("with case management off, adding or editing a hearing schedules no notice")
+    void flagOffAddingAndEditingAHearingSchedulesNoNotice() {
         doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.CASE_MANAGEMENT_R2);
-        int hearing = listHearingWithNotice(ORIGINAL, null);
+        int hearing = listHearing(ORIGINAL, VerticalYesNo.NO);
+        assertThat(noticeJobs()).isEmpty();
+
         edit(hearing, HearingNoticeWording.TPL, REPLACEMENT, null);
-        HearingNoticeTaskData running = noticeOfHearingJobs().getFirst();
-        assertThat(running.getNoticeNumber()).isNull();
-        markRunning(hearing);
 
-        edit(hearing, HearingNoticeWording.TPL, LATER, null);
-
-        assertThat(noticeOfHearingJobs()).isEmpty();
-        hearingNoticeService.generateAndAttach(running);
-        assertThat(noticesOfHearing(courtStaff()))
-            .contains("Notice of hearing 3 - Claimant 1.pdf", "Notice of hearing 3 - Defendant 1.pdf");
+        assertThat(noticeJobs()).isEmpty();
+        assertThat(noticesOfHearing(courtStaff())).isEmpty();
     }
 
     @Test

@@ -36,7 +36,7 @@ public class HearingNoticeScheduler {
      */
     public void scheduleHearingNoticeGeneration(long caseReference, HearingEntity hearing,
                                                 boolean changeNoticesEnabled) {
-        if (!featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)) {
+        if (!featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)) {
             return;
         }
         if (!changeNoticesEnabled) {
@@ -56,7 +56,7 @@ public class HearingNoticeScheduler {
      * adjournment adds to a without-notice hearing, who are told of the new listing but not the one it replaced.
      */
     public void scheduleNoticeOfHearingFor(long caseReference, HearingEntity hearing, List<UUID> recipientPartyIds) {
-        if (!featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)) {
+        if (!featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)) {
             return;
         }
         scheduleNumberedNoticeOfHearing(HearingNoticeTaskData.builder()
@@ -119,7 +119,7 @@ public class HearingNoticeScheduler {
      */
     public void scheduleHearingChangeNotice(long caseReference, HearingChangeNotice notice) {
         Integer hearingId = notice.hearingId();
-        if (!featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)) {
+        if (!featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)) {
             return;
         }
         withdrawPendingNoticeOfHearing(hearingId);
