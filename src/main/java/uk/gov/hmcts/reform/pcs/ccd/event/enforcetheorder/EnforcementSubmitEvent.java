@@ -40,9 +40,13 @@ public class EnforcementSubmitEvent implements Submit<PCSCase, State> {
     private final PcsCaseService pcsCaseService;
     private final PartyService partyService;
     private final FeeService feeService;
+    private final EnforcementFlagGuard enforcementFlagGuard;
 
     @Override
     public SubmitResponse<State> submit(EventPayload<PCSCase, State> payload) {
+        if (enforcementFlagGuard.isOff()) {
+            return enforcementFlagGuard.refused();
+        }
         long caseReference = payload.caseReference();
         PCSCase pcsCase = payload.caseData();
         EnforcementOrder enforcementOrder = pcsCase.getEnforcementOrder();
