@@ -212,12 +212,12 @@ class DocumentsViewTest {
     }
 
     @Test
-    void shouldKeepPostedLetterContentsOutOfTheCaseFileAndTheBundle() {
-        DocumentEntity letterContents = DocumentEntity.builder()
+    void shouldKeepPostedPostedEvidenceOutOfTheCaseFileAndTheBundle() {
+        DocumentEntity postedEvidence = DocumentEntity.builder()
             .id(UUID.randomUUID())
-            .fileName("CPD-01-IN1-contents.pdf")
-            .url("contents-url")
-            .type(DocumentType.LETTER_CONTENTS)
+            .fileName("CPD-01-IN1-evidence.pdf")
+            .url("evidence-url")
+            .type(DocumentType.POSTED_EVIDENCE)
             .build();
         DocumentEntity visibleDocument = DocumentEntity.builder()
             .id(UUID.randomUUID())
@@ -225,25 +225,25 @@ class DocumentsViewTest {
             .url("claim-url")
             .categoryId("category")
             .build();
-        when(pcsCaseEntity.getDocuments()).thenReturn(List.of(letterContents, visibleDocument));
+        when(pcsCaseEntity.getDocuments()).thenReturn(List.of(postedEvidence, visibleDocument));
 
         underTest.setCaseFields(pcsCase, pcsCaseEntity, ORGANISATION_ID);
 
         assertThat(pcsCase.getAllDocuments()).singleElement()
             .satisfies(document -> assertThat(document.getValue().getFilename()).isEqualTo("claim.pdf"));
         // What internal users see is also what goes in the case bundle.
-        assertThat(DocumentsView.isVisibleToInternalReaders(letterContents)).isFalse();
+        assertThat(DocumentsView.isVisibleToInternalReaders(postedEvidence)).isFalse();
     }
 
     @Test
-    void shouldLeavePostedLetterContentsOutOfTheSystemUsersDocuments() {
-        DocumentEntity letterContents = DocumentEntity.builder()
+    void shouldLeavePostedPostedEvidenceOutOfTheSystemUsersDocuments() {
+        DocumentEntity postedEvidence = DocumentEntity.builder()
             .id(UUID.randomUUID())
-            .fileName("CPD-01-IN1-contents.pdf")
-            .url("contents-url")
-            .type(DocumentType.LETTER_CONTENTS)
+            .fileName("CPD-01-IN1-evidence.pdf")
+            .url("evidence-url")
+            .type(DocumentType.POSTED_EVIDENCE)
             .build();
-        when(pcsCaseEntity.getDocuments()).thenReturn(List.of(letterContents));
+        when(pcsCaseEntity.getDocuments()).thenReturn(List.of(postedEvidence));
         when(securityContextService.isIdamSystemUser()).thenReturn(true);
 
         underTest.setCaseFields(pcsCase, pcsCaseEntity, ORGANISATION_ID);

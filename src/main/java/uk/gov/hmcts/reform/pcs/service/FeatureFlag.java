@@ -15,7 +15,7 @@ public enum FeatureFlag {
     // Claimant's evidence in defendant claim packs only (HDPI-9548), without the rest of bulk print v2.
     CLAIM_PACK_EVIDENCE("claim-pack-evidence-enabled", false),
     // Keeps on the case what each print-ready letter carried after its coversheet, never its access code letter.
-    KEEP_LETTER_CONTENTS("keep-letter-contents-enabled", false),
+    KEEP_POSTED_EVIDENCE("keep-posted-evidence-enabled", false),
     SDP_EXPORT("sdp-export-enabled", false),
     CASEWORKER_EVENTS("caseworker-events-enabled", true),
     CUI_RESPOND_TO_CLAIM_LR("cui-respond-to-claim-lr-enabled", true),

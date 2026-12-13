@@ -74,7 +74,7 @@ class ClaimPackEvidenceLimitTest {
     @Mock
     private BlankClaimPackFormsProvider blankClaimPackFormsProvider;
     @Mock
-    private LetterContentsStore letterContentsStore;
+    private PostedEvidenceStore postedEvidenceStore;
 
     @Captor
     private ArgumentCaptor<LetterV3> letterCaptor;
@@ -92,7 +92,7 @@ class ClaimPackEvidenceLimitTest {
         underTest = new BulkPrintService(coversheetProvider, coveringLetterProvider, letterDocumentFetcher,
             new BulkPrintLetterAssembler(DocToolkit.builder().tempDirectory(tempDir).build()), new PdfMerger(),
             sendLetterApi, authTokenGenerator, caseReferenceFormatter, featureToggleService,
-            blankClaimPackFormsProvider, letterContentsStore);
+            blankClaimPackFormsProvider, postedEvidenceStore);
         ReflectionTestUtils.setField(underTest, "claimPackMaxPages", MAX_PAGES);
         lenient().when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
         when(authTokenGenerator.generate()).thenReturn("s2s");

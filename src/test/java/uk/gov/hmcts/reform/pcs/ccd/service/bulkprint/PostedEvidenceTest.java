@@ -54,11 +54,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * A defendant claim pack built by the real SDK converter, keeping its contents: what is kept is exactly what is
- * posted after the coversheet and access code letter, and the access code letter is never in it.
+ * A defendant claim pack built by the real SDK converter, keeping its evidence: what is kept is exactly the evidence
+ * pages posted, and nothing else of the letter, such as the access code letter, is ever in it.
  */
 @ExtendWith(MockitoExtension.class)
-class LetterContentsTest {
+class PostedEvidenceTest {
 
     private static final String ACCESS_CODE = "ABCD1234EFGH";
 
@@ -82,7 +82,7 @@ class LetterContentsTest {
     @Mock
     private BlankClaimPackFormsProvider blankClaimPackFormsProvider;
     @Mock
-    private LetterContentsStore letterContentsStore;
+    private PostedEvidenceStore postedEvidenceStore;
 
     private BulkPrintService underTest;
 
@@ -93,13 +93,14 @@ class LetterContentsTest {
     private final DocumentEntity accessCode = document("access-code.pdf", DocumentType.DEFENDANT_ACCESS_CODE);
     private final DocumentEntity claimForm = document("claim-form.pdf", DocumentType.CLAIM);
     private final DocumentEntity rentStatement = document("rent-statement.pdf", DocumentType.RENT_STATEMENT);
+    private final DocumentEntity tenancyAgreement = document("tenancy.pdf", DocumentType.TENANCY_AGREEMENT);
 
     @BeforeEach
     void setUp() throws IOException {
         underTest = new BulkPrintService(coversheetProvider, coveringLetterProvider, letterDocumentFetcher,
             new BulkPrintLetterAssembler(DocToolkit.builder().tempDirectory(tempDir).build()), new PdfMerger(),
             sendLetterApi, authTokenGenerator, caseReferenceFormatter, featureToggleService,
-            blankClaimPackFormsProvider, letterContentsStore);
+            blankClaimPackFormsProvider, postedEvidenceStore);
         lenient().when(featureToggleService.isEnabled(any())).thenReturn(false);
         lenient().when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
         lenient().when(authTokenGenerator.generate()).thenReturn("s2s");
@@ -114,44 +115,51 @@ class LetterContentsTest {
         when(letterDocumentFetcher.fetchBytes(claimForm.getDocumentId())).thenReturn(pdfSaying("Claim form"));
         when(letterDocumentFetcher.fetchBytes(rentStatement.getDocumentId()))
             .thenReturn(pdfSaying("Rent statement"));
+        when(letterDocumentFetcher.fetchBytes(tenancyAgreement.getDocumentId()))
+            .thenReturn(pdfSaying("Tenancy agreement"));
     }
 
     @Test
-    @DisplayName("Keeps every page posted after the access code letter, and never the access code letter")
-    void shouldKeepWhatFollowsTheAccessCodeLetterAsPosted() throws IOException {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_LETTER_CONTENTS)).thenReturn(true);
-        when(letterContentsStore.store(anyLong(), any(), any(), any())).thenReturn(contents());
+    @DisplayName("Keeps the evidence pages exactly as posted, and nothing else of the letter")
+    void shouldKeepOnlyTheEvidenceAsPosted() throws IOException {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_POSTED_EVIDENCE)).thenReturn(true);
+        when(postedEvidenceStore.store(anyLong(), any(), any(), any())).thenReturn(postedEvidence());
 
         SentLetter sent = send();
 
         ArgumentCaptor<byte[]> letter = ArgumentCaptor.forClass(byte[].class);
         ArgumentCaptor<byte[]> kept = ArgumentCaptor.forClass(byte[].class);
-        verify(letterContentsStore).store(eq(1234567890123456L), eq(LetterType.DEFENDANT_CLAIM_PACK),
+        verify(postedEvidenceStore).store(eq(1234567890123456L), eq(LetterType.DEFENDANT_CLAIM_PACK),
             letter.capture(), kept.capture());
         assertThat(letter.getValue()).isEqualTo(posted());
-        assertThat(sent.contents()).isEqualTo(contents());
+        assertThat(sent.postedEvidence()).isEqualTo(postedEvidence());
 
         List<String> postedPages = pages(letter.getValue());
         List<String> keptPages = pages(kept.getValue());
-        // Coversheet and access code letter, each on its own sheet, then the kept contents page for page.
+        // Coversheet, access code letter and claim form, each on its own sheet, then the kept evidence page for
+        // page, then the blank forms.
         assertThat(postedPages.get(0)).contains("Jane Doe, 1 High Street");
         assertThat(postedPages.get(2)).contains(ACCESS_CODE);
-        assertThat(postedPages.subList(4, postedPages.size())).isEqualTo(keptPages);
+        assertThat(postedPages.get(4)).contains("Claim form");
+        assertThat(postedPages.subList(6, 6 + keptPages.size())).isEqualTo(keptPages);
+        assertThat(postedPages.get(6 + keptPages.size())).contains("Blank defence form");
         assertThat(String.join("\n", keptPages))
+            .contains("Rent statement", "Tenancy agreement")
             .doesNotContain(ACCESS_CODE)
             .doesNotContain("Jane Doe")
-            .contains("Claim form", "Rent statement", "Blank defence form", "Blank counterclaim");
+            .doesNotContain("Claim form")
+            .doesNotContain("Blank");
     }
 
     @Test
-    @DisplayName("Lays the letter out as it is laid out without keeping its contents")
-    void shouldPostTheSamePagesWhetherOrNotTheContentsAreKept() throws IOException {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_LETTER_CONTENTS)).thenReturn(false);
+    @DisplayName("Lays the letter out as it is laid out without keeping its evidence")
+    void shouldPostTheSamePagesWhetherOrNotTheEvidenceIsKept() throws IOException {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_POSTED_EVIDENCE)).thenReturn(false);
         send();
         final List<String> withoutKeeping = pages(posted());
 
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_LETTER_CONTENTS)).thenReturn(true);
-        when(letterContentsStore.store(anyLong(), any(), any(), any())).thenReturn(contents());
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_POSTED_EVIDENCE)).thenReturn(true);
+        when(postedEvidenceStore.store(anyLong(), any(), any(), any())).thenReturn(postedEvidence());
         send();
         List<String> keeping = pages(posted());
 
@@ -159,10 +167,10 @@ class LetterContentsTest {
     }
 
     @Test
-    @DisplayName("Stores the contents before posting, and posts nothing when they cannot be stored")
-    void shouldPostNothingWhenTheContentsCannotBeStored() {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_LETTER_CONTENTS)).thenReturn(true);
-        when(letterContentsStore.store(anyLong(), any(), any(), any()))
+    @DisplayName("Posts nothing when the evidence cannot be stored")
+    void shouldPostNothingWhenTheEvidenceCannotBeStored() {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_POSTED_EVIDENCE)).thenReturn(true);
+        when(postedEvidenceStore.store(anyLong(), any(), any(), any()))
             .thenThrow(new IllegalStateException("CDAM unavailable"));
 
         assertThatThrownBy(this::send).hasMessage("CDAM unavailable");
@@ -171,32 +179,32 @@ class LetterContentsTest {
     }
 
     @Test
-    @DisplayName("Stores the contents before Send Letter is asked to post the letter")
-    void shouldStoreTheContentsBeforePosting() {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_LETTER_CONTENTS)).thenReturn(true);
-        when(letterContentsStore.store(anyLong(), any(), any(), any())).thenReturn(contents());
+    @DisplayName("Stores the evidence before Send Letter is asked to post the letter")
+    void shouldStoreTheEvidenceBeforePosting() {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_POSTED_EVIDENCE)).thenReturn(true);
+        when(postedEvidenceStore.store(anyLong(), any(), any(), any())).thenReturn(postedEvidence());
 
         send();
 
-        InOrder order = inOrder(letterContentsStore, sendLetterApi);
-        order.verify(letterContentsStore).store(anyLong(), any(), any(), any());
+        InOrder order = inOrder(postedEvidenceStore, sendLetterApi);
+        order.verify(postedEvidenceStore).store(anyLong(), any(), any(), any());
         order.verify(sendLetterApi).sendLetter(eq("s2s"), any(LetterV3.class));
     }
 
     @Test
     @DisplayName("Keeps nothing while the flag is off")
     void shouldKeepNothingWithTheFlagOff() {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_LETTER_CONTENTS)).thenReturn(false);
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_POSTED_EVIDENCE)).thenReturn(false);
 
         SentLetter sent = send();
 
-        assertThat(sent.contents()).isNull();
-        verify(letterContentsStore, never()).store(anyLong(), any(), any(), any());
+        assertThat(sent.postedEvidence()).isNull();
+        verify(postedEvidenceStore, never()).store(anyLong(), any(), any(), any());
     }
 
     private SentLetter send() {
         return underTest.sendPack(pcsCase, defendant, LetterType.DEFENDANT_CLAIM_PACK, "Jane Doe", address,
-            List.of(accessCode, claimForm, rentStatement), List.of(rentStatement));
+            List.of(accessCode, claimForm, rentStatement, tenancyAgreement), List.of(rentStatement, tenancyAgreement));
     }
 
     private byte[] posted() {
@@ -205,9 +213,9 @@ class LetterContentsTest {
         return Base64.getDecoder().decode(letter.getValue().documents.getFirst().content);
     }
 
-    private static LetterContents contents() {
-        return new LetterContents(UUID.fromString("00000000-0000-0000-0000-000000000001"), "url", "binary",
-            "CPD-01-IN1-contents.pdf", 1L, "a".repeat(64), "b".repeat(64));
+    private static PostedEvidence postedEvidence() {
+        return new PostedEvidence(UUID.fromString("00000000-0000-0000-0000-000000000001"), "url", "binary",
+            "CPD-01-IN1-evidence.pdf", 1L, "a".repeat(64), "b".repeat(64));
     }
 
     private static List<String> pages(byte[] pdf) throws IOException {

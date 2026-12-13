@@ -7,10 +7,10 @@ import java.util.UUID;
 
 /**
  * A letter Send Letter accepted, with the name and address lines it was sent to, any evidence the pack was
- * sent without and, when they were kept, the letter's contents.
+ * sent without and, when it was kept, the evidence as posted.
  */
 public record SentLetter(UUID letterId, String recipientName, List<String> recipientAddress,
-                         List<DocumentEntity> leftOut, LetterContents contents) {
+                         List<DocumentEntity> leftOut, PostedEvidence postedEvidence) {
 
     public SentLetter(UUID letterId, String recipientName, List<String> recipientAddress) {
         this(letterId, recipientName, recipientAddress, List.of(), null);

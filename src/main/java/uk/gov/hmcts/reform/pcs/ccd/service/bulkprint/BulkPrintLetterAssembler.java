@@ -53,24 +53,30 @@ public class BulkPrintLetterAssembler {
     }
 
     /**
-     * As {@link #assembleLetter}, built in two steps so the letter's contents can be kept without what must not
-     * be: {@code contents} are made print-ready on their own, then joined unchanged behind the coversheet and
-     * {@code withheld}. Nothing in {@code withheld} (such as an access code letter) is ever in the contents, and
-     * every page of the contents is posted exactly as kept. The letter is laid out as {@link #assembleLetter}
-     * lays out the same documents in the same order.
+     * As {@link #assembleLetter}, with the evidence made print-ready on its own so that what was posted of it can be
+     * kept: {@code evidence} is rendered alone, then joined unchanged between {@code before} and {@code after}.
+     * Only the evidence is kept, since it is the only part of the letter changed for printing; nothing else (such as
+     * an access code letter) is ever in it, and every kept page is posted exactly as kept. The letter is laid out as
+     * {@link #assembleLetter} lays out the same documents in the same order.
      */
-    public AssembledLetter assembleKeepingContents(String title, byte[] coversheet, List<LetterDocument> withheld,
-                                                   List<LetterDocument> contents) {
-        if (contents.isEmpty()) {
-            return render(title, coversheet, withheld, MAX_LETTER_BYTES);
+    public AssembledLetter assembleKeepingEvidence(String title, byte[] coversheet, List<LetterDocument> before,
+                                                   List<LetterDocument> evidence, List<LetterDocument> after) {
+        List<LetterDocument> letter = new ArrayList<>(before);
+        if (evidence.isEmpty()) {
+            letter.addAll(after);
+            return render(title, coversheet, letter, MAX_LETTER_BYTES);
         }
-        // The contents leave room for what goes in front of them, so the letter as a whole keeps to the limit.
-        long inFront = coversheet.length + withheld.stream().mapToLong(document -> document.content().length).sum();
-        byte[] kept = render(title, null, contents, MAX_LETTER_BYTES - inFront).pdf();
-        List<LetterDocument> letter = new ArrayList<>(withheld);
-        letter.add(new LetterDocument("contents.pdf", "application/pdf", kept));
+        // The evidence leaves room for the rest of the letter, so the letter as a whole keeps to the limit.
+        long rest = coversheet.length + bytes(before) + bytes(after);
+        byte[] kept = render(title, null, evidence, MAX_LETTER_BYTES - rest).pdf();
+        letter.add(new LetterDocument("evidence.pdf", "application/pdf", kept));
+        letter.addAll(after);
         AssembledLetter assembled = render(title, coversheet, letter, MAX_LETTER_BYTES);
         return new AssembledLetter(assembled.pdf(), assembled.pageCount(), kept);
+    }
+
+    private static long bytes(List<LetterDocument> documents) {
+        return documents.stream().mapToLong(document -> document.content().length).sum();
     }
 
     private AssembledLetter render(String title, byte[] coversheet, List<LetterDocument> documents, long maxBytes) {
@@ -125,10 +131,10 @@ public class BulkPrintLetterAssembler {
     }
 
     /**
-     * An assembled letter, how many pages it has and, when it was built to keep them, its contents: the pages
-     * posted after the coversheet and anything withheld, as one print-ready PDF.
+     * An assembled letter, how many pages it has and, when it was built to keep it, its evidence as posted, as one
+     * print-ready PDF.
      */
-    public record AssembledLetter(byte[] pdf, int pageCount, byte[] contents) {
+    public record AssembledLetter(byte[] pdf, int pageCount, byte[] evidence) {
 
         public AssembledLetter(byte[] pdf, int pageCount) {
             this(pdf, pageCount, null);
@@ -136,21 +142,21 @@ public class BulkPrintLetterAssembler {
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof AssembledLetter(byte[] otherPdf, int otherPageCount, byte[] otherContents)
+            return other instanceof AssembledLetter(byte[] otherPdf, int otherPageCount, byte[] otherEvidence)
                 && pageCount == otherPageCount
                 && Arrays.equals(pdf, otherPdf)
-                && Arrays.equals(contents, otherContents);
+                && Arrays.equals(evidence, otherEvidence);
         }
 
         @Override
         public int hashCode() {
-            return 31 * (31 * Integer.hashCode(pageCount) + Arrays.hashCode(pdf)) + Arrays.hashCode(contents);
+            return 31 * (31 * Integer.hashCode(pageCount) + Arrays.hashCode(pdf)) + Arrays.hashCode(evidence);
         }
 
         @Override
         public String toString() {
             return "AssembledLetter[pageCount=" + pageCount + ", " + (pdf == null ? 0 : pdf.length) + " bytes"
-                + (contents == null ? "" : ", contents " + contents.length + " bytes") + "]";
+                + (evidence == null ? "" : ", evidence " + evidence.length + " bytes") + "]";
         }
     }
 

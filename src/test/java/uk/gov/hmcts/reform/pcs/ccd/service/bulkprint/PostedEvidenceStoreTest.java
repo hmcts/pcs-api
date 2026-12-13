@@ -25,7 +25,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class LetterContentsStoreTest {
+class PostedEvidenceStoreTest {
 
     // SHA-256 of "letter"
     private static final String LETTER_SHA256 = "f80105efab6d863fd8fc243d269094469e2277e8f12e5a0a9f401e88494f7b4b";
@@ -38,33 +38,33 @@ class LetterContentsStoreTest {
     private IdamTokenProvider systemUpdateUserTokenProvider;
 
     @Test
-    void shouldStoreTheContentsAsARestrictedPcsDocumentAndHashBothFiles() throws IOException {
+    void shouldStoreTheEvidenceAsARestrictedPcsDocumentAndHashBothFiles() throws IOException {
         UUID id = UUID.randomUUID();
         when(systemUpdateUserTokenProvider.getAuthToken()).thenReturn("Bearer system");
         when(authTokenGenerator.generate()).thenReturn("s2s");
         when(caseDocumentClientApi.uploadDocuments(eq("Bearer system"), eq("s2s"),
             any())).thenReturn(response(id));
-        LetterContentsStore underTest = new LetterContentsStore(caseDocumentClientApi, authTokenGenerator,
+        PostedEvidenceStore underTest = new PostedEvidenceStore(caseDocumentClientApi, authTokenGenerator,
             systemUpdateUserTokenProvider, new DocumentIdExtractor());
 
-        LetterContents stored = underTest.store(1234567890123456L, LetterType.DEFENDANT_CLAIM_PACK,
-            "letter".getBytes(StandardCharsets.UTF_8), "contents".getBytes(StandardCharsets.UTF_8));
+        PostedEvidence stored = underTest.store(1234567890123456L, LetterType.DEFENDANT_CLAIM_PACK,
+            "letter".getBytes(StandardCharsets.UTF_8), "evidence".getBytes(StandardCharsets.UTF_8));
 
         ArgumentCaptor<DocumentUploadRequest> request = ArgumentCaptor.forClass(DocumentUploadRequest.class);
         verify(caseDocumentClientApi).uploadDocuments(eq("Bearer system"), eq("s2s"), request.capture());
         assertThat(request.getValue().getClassification()).isEqualTo("RESTRICTED");
         assertThat(request.getValue().getCaseTypeId()).isEqualTo("PCS");
         assertThat(request.getValue().getFiles()).singleElement().satisfies(file -> {
-            assertThat(file.getOriginalFilename()).isEqualTo("CPD-01-IN1-contents.pdf");
+            assertThat(file.getOriginalFilename()).isEqualTo("CPD-01-IN1-evidence.pdf");
             assertThat(file.getContentType()).isEqualTo("application/pdf");
-            assertThat(new String(file.getBytes(), StandardCharsets.UTF_8)).isEqualTo("contents");
+            assertThat(new String(file.getBytes(), StandardCharsets.UTF_8)).isEqualTo("evidence");
         });
         assertThat(stored.documentId()).isEqualTo(id);
         assertThat(stored.url()).isEqualTo("http://dm-store/documents/" + id);
         assertThat(stored.binaryUrl()).isEqualTo("http://dm-store/documents/" + id + "/binary");
         assertThat(stored.size()).isEqualTo(8);
         assertThat(stored.letterSha256()).isEqualTo(LETTER_SHA256);
-        assertThat(stored.contentsSha256()).hasSize(64).isNotEqualTo(LETTER_SHA256);
+        assertThat(stored.evidenceSha256()).hasSize(64).isNotEqualTo(LETTER_SHA256);
     }
 
     private static UploadResponse response(UUID id) {

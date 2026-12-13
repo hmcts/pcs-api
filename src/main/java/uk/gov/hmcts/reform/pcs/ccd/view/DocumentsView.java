@@ -112,8 +112,8 @@ public class DocumentsView {
     private boolean isDocumentVisibleToUser(DocumentEntity documentEntity, PcsCaseEntity pcsCaseEntity,
                                             UserRoles userRoles, String organisationId,
                                             Map<UUID, List<PartyEntity>> recipients) {
-        // Access code letters are only for bulk print, which finds them in systemDocuments; letter contents are
-        // only a record of what was posted.
+        // Access code letters are only for bulk print, which finds them in systemDocuments; posted evidence is
+        // only a record of what was printed.
         if (DocumentType.isPostalRecord(documentEntity.getType())) {
             return false;
         }

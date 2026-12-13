@@ -507,9 +507,9 @@ public class DocumentService {
                 Optional.of(CaseFileCategory.ENFORCEMENT);
             case NOTICE_SERVED,
                  POLICE_REPORT,
-                 // Defendant access-code letters and posted letter contents aren't shown on the case file
+                 // Defendant access-code letters and posted evidence aren't shown on the case file
                  DEFENDANT_ACCESS_CODE,
-                 LETTER_CONTENTS,
+                 POSTED_EVIDENCE,
                  DOCUMENTS_SUPPORTING_A_COUNTERCLAIM,
                  OTHER ->
                 Optional.empty();

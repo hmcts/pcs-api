@@ -33,7 +33,7 @@ public enum DocumentType implements HasLabel {
     CLAIM("Claim"),
     DEFENDANT_ACCESS_CODE("Defendant access code"),
     // What a print-ready letter carried after its coversheet and access code letters, as posted.
-    LETTER_CONTENTS("Letter contents as posted"),
+    POSTED_EVIDENCE("Evidence as posted"),
     DOCUMENTS_SUPPORTING_A_COUNTERCLAIM("Documents supporting a Counterclaim"),
     GAS_SAFETY_REPORT("Gas safety report"),
     ELECTRICAL_INSTALLATION_CONDITION("Electrical installation condition"),
@@ -55,9 +55,9 @@ public enum DocumentType implements HasLabel {
 
     /**
      * Documents kept for posting or as a record of what was posted, which no user sees in case file view: access
-     * code letters and the contents of posted letters.
+     * code letters and the evidence of posted letters as printed.
      */
     public static boolean isPostalRecord(DocumentType type) {
-        return type == DEFENDANT_ACCESS_CODE || type == LETTER_CONTENTS;
+        return type == DEFENDANT_ACCESS_CODE || type == POSTED_EVIDENCE;
     }
 }

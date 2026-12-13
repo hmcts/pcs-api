@@ -22,11 +22,11 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Stores a print-ready letter's contents in CDAM, unattached: CDAM deletes it after its time to live unless the
- * letter is posted and the contents attached to the case.
+ * Stores a print-ready letter's evidence in CDAM, unattached: CDAM deletes it after its time to live unless the
+ * letter is posted and the evidence attached to the case.
  */
 @Service
-public class LetterContentsStore {
+public class PostedEvidenceStore {
 
     private static final String RESTRICTED = "RESTRICTED";
 
@@ -35,7 +35,7 @@ public class LetterContentsStore {
     private final IdamTokenProvider systemUpdateUserTokenProvider;
     private final DocumentIdExtractor documentIdExtractor;
 
-    public LetterContentsStore(CaseDocumentClientApi caseDocumentClientApi,
+    public PostedEvidenceStore(CaseDocumentClientApi caseDocumentClientApi,
                                AuthTokenGenerator authTokenGenerator,
                                @Qualifier("systemUpdateUserTokenProvider") IdamTokenProvider
                                    systemUpdateUserTokenProvider,
@@ -46,17 +46,17 @@ public class LetterContentsStore {
         this.documentIdExtractor = documentIdExtractor;
     }
 
-    public LetterContents store(long caseReference, LetterType letterType, byte[] letter, byte[] contents) {
-        String fileName = letterType.getCode() + "-contents.pdf";
+    public PostedEvidence store(long caseReference, LetterType letterType, byte[] letter, byte[] evidence) {
+        String fileName = letterType.getCode() + "-evidence.pdf";
         Document stored = caseDocumentClientApi.uploadDocuments(
             systemUpdateUserTokenProvider.getAuthToken(),
             authTokenGenerator.generate(),
             new DocumentUploadRequest(RESTRICTED, CaseType.getCaseType(), CaseType.getJurisdictionId(),
-                List.of(new PdfFile(fileName, contents)))
+                List.of(new PdfFile(fileName, evidence)))
         ).getDocuments().getFirst();
         String url = stored.links.self.href;
-        return new LetterContents(documentIdExtractor.extractDocumentId(url), url, stored.links.binary.href,
-            fileName, contents.length, sha256(letter), sha256(contents));
+        return new PostedEvidence(documentIdExtractor.extractDocumentId(url), url, stored.links.binary.href,
+            fileName, evidence.length, sha256(letter), sha256(evidence));
     }
 
     static String sha256(byte[] bytes) {

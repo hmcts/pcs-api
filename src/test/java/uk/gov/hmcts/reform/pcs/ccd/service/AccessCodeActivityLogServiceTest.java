@@ -21,7 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.LetterRepository;
-import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterContents;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PostedEvidence;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.SentLetter;
 
 import java.util.List;
@@ -87,13 +87,13 @@ class AccessCodeActivityLogServiceTest {
     }
 
     @Test
-    void shouldKeepTheLetterContentsAsADocumentOnTheCaseAndLinkThemToTheLetter() {
+    void shouldKeepThePostedEvidenceAsADocumentOnTheCaseAndLinkThemToTheLetter() {
         PcsCaseEntity pcsCase = PcsCaseEntity.builder().id(UUID.randomUUID()).build();
         PartyEntity party = PartyEntity.builder().id(UUID.randomUUID()).build();
         UUID letterId = UUID.randomUUID();
         UUID storedId = UUID.randomUUID();
-        LetterContents contents = new LetterContents(storedId, "http://dm-store/documents/" + storedId,
-            "http://dm-store/documents/" + storedId + "/binary", "CPD-01-IN1-contents.pdf", 1234L, "a".repeat(64),
+        PostedEvidence evidence = new PostedEvidence(storedId, "http://dm-store/documents/" + storedId,
+            "http://dm-store/documents/" + storedId + "/binary", "CPD-01-IN1-evidence.pdf", 1234L, "a".repeat(64),
             "b".repeat(64));
         when(claimActivityLogRepository.save(any())).thenAnswer(call -> {
             ClaimActivityLogEntity activity = call.getArgument(0);
@@ -108,16 +108,16 @@ class AccessCodeActivityLogServiceTest {
         });
 
         underTest.recordPackSent(pcsCase, party, null,
-            new SentLetter(letterId, "Jane Doe", List.of("1 High Street"), List.of(), contents));
+            new SentLetter(letterId, "Jane Doe", List.of("1 High Street"), List.of(), evidence));
 
         ArgumentCaptor<DocumentEntity> kept = ArgumentCaptor.forClass(DocumentEntity.class);
         verify(documentRepository).save(kept.capture());
         assertThat(kept.getValue()).satisfies(document -> {
-            assertThat(document.getType()).isEqualTo(DocumentType.LETTER_CONTENTS);
+            assertThat(document.getType()).isEqualTo(DocumentType.POSTED_EVIDENCE);
             assertThat(document.getPcsCase()).isEqualTo(pcsCase);
             assertThat(document.getParty()).isEqualTo(party);
             assertThat(document.getDocumentId()).isEqualTo(storedId);
-            assertThat(document.getUrl()).isEqualTo(contents.url());
+            assertThat(document.getUrl()).isEqualTo(evidence.url());
             assertThat(document.getSize()).isEqualTo(1234L);
         });
         verify(letterRepository).createIfAbsent(eq(letterId), eq(7), eq("Jane Doe"), any(),
@@ -125,17 +125,17 @@ class AccessCodeActivityLogServiceTest {
     }
 
     @Test
-    void shouldNotKeepContentsAgainForALetterSendLetterAlreadyAccepted() {
+    void shouldNotKeepEvidenceAgainForALetterSendLetterAlreadyAccepted() {
         PcsCaseEntity pcsCase = PcsCaseEntity.builder().id(UUID.randomUUID()).build();
         PartyEntity party = PartyEntity.builder().id(UUID.randomUUID()).build();
         UUID letterId = UUID.randomUUID();
         when(claimActivityLogRepository.save(any())).thenAnswer(call -> call.getArgument(0));
         when(letterRepository.existsById(letterId)).thenReturn(true);
-        LetterContents contents = new LetterContents(UUID.randomUUID(), "url", "binary", "contents.pdf", 1L,
+        PostedEvidence evidence = new PostedEvidence(UUID.randomUUID(), "url", "binary", "evidence.pdf", 1L,
             "a".repeat(64), "b".repeat(64));
 
         underTest.recordPackSent(pcsCase, party, null,
-            new SentLetter(letterId, "Jane Doe", List.of("1 High Street"), List.of(), contents));
+            new SentLetter(letterId, "Jane Doe", List.of("1 High Street"), List.of(), evidence));
 
         verifyNoInteractions(documentRepository);
         verify(letterRepository).createIfAbsent(eq(letterId), any(), eq("Jane Doe"), any(), isNull(), isNull(),

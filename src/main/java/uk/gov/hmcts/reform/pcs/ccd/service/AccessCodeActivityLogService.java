@@ -20,7 +20,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.LetterRepository;
-import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterContents;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PostedEvidence;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.SentLetter;
 
 /**
@@ -65,17 +65,17 @@ public class AccessCodeActivityLogService {
      * One pack dispatch to a recipient succeeded; {@link PackDetails} records the pack type and contents
      * and is the bulk-print dedup source, so it commits in its own transaction: the post is irreversible,
      * and the send runs outside any caller transaction. The letter Send Letter accepted is recorded in the
-     * same transaction, so the status sync can follow it, with the letter's contents when they were kept: they
-     * become a document on the case, which attaches them in CDAM, and no user sees them in case file view.
+     * same transaction, so the status sync can follow it, with the letter's evidence as posted when it was kept: it
+     * becomes a document on the case, which attaches it in CDAM, and no user sees them in case file view.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordPackSent(PcsCaseEntity pcsCase, PartyEntity recipient, PackDetails details,
                                SentLetter sent) {
         ClaimActivityLogEntity activity =
             save(pcsCase, recipient, ClaimActivityType.PACK_SENT, ClaimActivityStatus.SUCCESS, details);
-        LetterContents contents = sent.contents();
-        // Send Letter answers an identical request with the earlier letter, whose contents are already kept.
-        if (contents == null || letterRepository.existsById(sent.letterId())) {
+        PostedEvidence evidence = sent.postedEvidence();
+        // Send Letter answers an identical request with the earlier letter, whose evidence is already kept.
+        if (evidence == null || letterRepository.existsById(sent.letterId())) {
             letterRepository.createIfAbsent(sent.letterId(), activity.getId(), sent.recipientName(),
                 sent.recipientAddress().toArray(String[]::new), null, null, null);
             return;
@@ -83,17 +83,17 @@ public class AccessCodeActivityLogService {
         DocumentEntity document = documentRepository.save(DocumentEntity.builder()
             .pcsCase(pcsCase)
             .party(recipient)
-            .type(DocumentType.LETTER_CONTENTS)
-            .documentId(contents.documentId())
-            .url(contents.url())
-            .binaryUrl(contents.binaryUrl())
-            .fileName(contents.fileName())
+            .type(DocumentType.POSTED_EVIDENCE)
+            .documentId(evidence.documentId())
+            .url(evidence.url())
+            .binaryUrl(evidence.binaryUrl())
+            .fileName(evidence.fileName())
             .contentType("application/pdf")
-            .size(contents.size())
+            .size(evidence.size())
             .build());
         letterRepository.createIfAbsent(sent.letterId(), activity.getId(), sent.recipientName(),
-            sent.recipientAddress().toArray(String[]::new), document.getId(), contents.letterSha256(),
-            contents.contentsSha256());
+            sent.recipientAddress().toArray(String[]::new), document.getId(), evidence.letterSha256(),
+            evidence.evidenceSha256());
     }
 
     /**
