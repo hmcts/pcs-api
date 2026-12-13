@@ -7,6 +7,8 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.rendering.ImageType;
+import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -33,6 +35,7 @@ import uk.gov.hmcts.reform.sendletter.api.SendLetterApi;
 import uk.gov.hmcts.reform.sendletter.api.SendLetterResponse;
 import uk.gov.hmcts.reform.sendletter.api.model.v3.LetterV3;
 
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -43,6 +46,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -203,6 +207,60 @@ class PostedEvidenceTest {
 
         assertThat(sent.postedEvidence()).isNull();
         verify(postedEvidenceStore, never()).store(anyLong(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("Fits evidence PDFs onto A4 portrait clear of the edges, without rendering them")
+    void shouldFitEvidencePdfsClearOfTheEdges() throws IOException {
+        when(postedEvidenceStore.store(anyLong(), any(), any(), any())).thenReturn(postedEvidence());
+        when(letterDocumentFetcher.fetchBytes(tenancyAgreement.getDocumentId())).thenReturn(blackLandscapePage());
+
+        send();
+
+        List<String> postedPages = pages(posted());
+        // Coversheet, access code letter and claim form on a sheet each, then the rent statement on its own sheet.
+        int black = 8;
+        try (PDDocument letter = Loader.loadPDF(posted())) {
+            PDPage page = letter.getPage(black);
+            assertThat(page.getMediaBox().getWidth()).isCloseTo(PDRectangle.A4.getWidth(), within(1f));
+            assertThat(page.getMediaBox().getHeight()).isCloseTo(PDRectangle.A4.getHeight(), within(1f));
+            BufferedImage image = new PDFRenderer(letter).renderImage(black, 1f, ImageType.GRAY);
+            // 19 mm at 72 dpi: the 20 mm margin, less a point for anti-aliasing.
+            int band = Math.round(19 / 25.4f * 72);
+            assertThat(darkPixelsWithin(image, band)).isZero();
+            // The page itself is still there, shrunk inside the margin.
+            assertThat(darkPixelsWithin(image, image.getWidth())).isPositive();
+        }
+        // Still text, not an image of it.
+        assertThat(postedPages).contains("Rent statement");
+    }
+
+    // Dark pixels within band pixels of the page's edges.
+    private static int darkPixelsWithin(BufferedImage image, int band) {
+        int dark = 0;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                boolean inBand = x < band || y < band || x >= image.getWidth() - band || y >= image.getHeight() - band;
+                if (inBand && (image.getRaster().getSample(x, y, 0) < 128)) {
+                    dark++;
+                }
+            }
+        }
+        return dark;
+    }
+
+    private static byte[] blackLandscapePage() throws IOException {
+        try (PDDocument document = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDRectangle landscape = new PDRectangle(PDRectangle.A4.getHeight(), PDRectangle.A4.getWidth());
+            PDPage page = new PDPage(landscape);
+            document.addPage(page);
+            try (PDPageContentStream content = new PDPageContentStream(document, page)) {
+                content.addRect(0, 0, landscape.getWidth(), landscape.getHeight());
+                content.fill();
+            }
+            document.save(out);
+            return out.toByteArray();
+        }
     }
 
     private SentLetter send() {
