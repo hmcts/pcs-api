@@ -127,7 +127,7 @@ public class BulkPrintService {
             log.warn("Sending the claim pack without its evidence - case: {}, party: {}, letterType: {}: {}",
                 pcsCase.getCaseReference(), recipient.getId(), letterType.getCode(), reason);
             List<DocumentEntity> withoutEvidence = documents.stream().filter(d -> !evidence.contains(d)).toList();
-            BulkPrintLetterAssembler.AssembledLetter letter = printReadyLetterWithoutPageCount(title, coversheet,
+            BulkPrintLetterAssembler.AssembledLetter letter = printReadyLetter(title, coversheet,
                 letterDocuments(pcsCase, recipient, letterType, recipientName, address, caseReference,
                     withoutEvidence, List.of()));
             return post(pcsCase, letterType, caseReference, recipientName, address, letter, evidence);
@@ -135,34 +135,21 @@ public class BulkPrintService {
         LetterDocuments letterDocuments = letterDocuments(pcsCase, recipient, letterType, recipientName, address,
             caseReference, documents, evidence);
         BulkPrintLetterAssembler.AssembledLetter letter = printReady(letterType)
-            ? printReadyLetterWithoutPageCount(title, coversheet, letterDocuments)
+            ? printReadyLetter(title, coversheet, letterDocuments)
             : new BulkPrintLetterAssembler.AssembledLetter(mergeAsUploaded(coversheet, letterDocuments.all()), 0);
         return post(pcsCase, letterType, caseReference, recipientName, address, letter, List.of());
     }
 
     /**
-     * The print-ready letter. With {@link FeatureFlag#KEEP_POSTED_EVIDENCE} its evidence, the only part changed for
-     * printing, is made print-ready on its own so that it can be kept on the case as posted.
+     * The print-ready letter. Its evidence, the only part changed for printing, is made print-ready on its own so
+     * that whenever evidence is posted it is kept on the case as posted.
      */
     private BulkPrintLetterAssembler.AssembledLetter printReadyLetter(String title, byte[] coversheet,
                                                                      LetterDocuments letterDocuments) {
-        return keepingEvidence()
-            ? letterAssembler.assembleKeepingEvidence(title, coversheet, letterDocuments.before(),
-                letterDocuments.evidence(), letterDocuments.after())
-            : letterAssembler.assembleLetter(title, coversheet, letterDocuments.all());
-    }
-
-    // As printReadyLetter, for letters posted whatever their length.
-    private BulkPrintLetterAssembler.AssembledLetter printReadyLetterWithoutPageCount(
-        String title, byte[] coversheet, LetterDocuments letterDocuments) {
-        return keepingEvidence()
-            ? printReadyLetter(title, coversheet, letterDocuments)
-            : new BulkPrintLetterAssembler.AssembledLetter(
-                letterAssembler.assemble(title, coversheet, letterDocuments.all()), 0);
-    }
-
-    private boolean keepingEvidence() {
-        return featureToggleService.isEnabled(FeatureFlag.KEEP_POSTED_EVIDENCE);
+        return letterDocuments.evidence().isEmpty()
+            ? letterAssembler.assembleLetter(title, coversheet, letterDocuments.all())
+            : letterAssembler.assembleKeepingEvidence(title, coversheet, letterDocuments.before(),
+                letterDocuments.evidence(), letterDocuments.after());
     }
 
     /**

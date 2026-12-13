@@ -113,16 +113,15 @@ class PostedEvidenceTest {
         when(letterDocumentFetcher.fetchBytes(accessCode.getDocumentId()))
             .thenReturn(pdfSaying("Your access code is " + ACCESS_CODE));
         when(letterDocumentFetcher.fetchBytes(claimForm.getDocumentId())).thenReturn(pdfSaying("Claim form"));
-        when(letterDocumentFetcher.fetchBytes(rentStatement.getDocumentId()))
+        lenient().when(letterDocumentFetcher.fetchBytes(rentStatement.getDocumentId()))
             .thenReturn(pdfSaying("Rent statement"));
-        when(letterDocumentFetcher.fetchBytes(tenancyAgreement.getDocumentId()))
+        lenient().when(letterDocumentFetcher.fetchBytes(tenancyAgreement.getDocumentId()))
             .thenReturn(pdfSaying("Tenancy agreement"));
     }
 
     @Test
     @DisplayName("Keeps the evidence pages exactly as posted, and nothing else of the letter")
     void shouldKeepOnlyTheEvidenceAsPosted() throws IOException {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_POSTED_EVIDENCE)).thenReturn(true);
         when(postedEvidenceStore.store(anyLong(), any(), any(), any())).thenReturn(postedEvidence());
 
         SentLetter sent = send();
@@ -152,24 +151,30 @@ class PostedEvidenceTest {
     }
 
     @Test
-    @DisplayName("Lays the letter out as it is laid out without keeping its evidence")
-    void shouldPostTheSamePagesWhetherOrNotTheEvidenceIsKept() throws IOException {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_POSTED_EVIDENCE)).thenReturn(false);
-        send();
-        final List<String> withoutKeeping = pages(posted());
-
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_POSTED_EVIDENCE)).thenReturn(true);
+    @DisplayName("Lays the letter out as one call over all its documents would")
+    void shouldPostTheSamePagesAsTheLetterBuiltInOneCall() throws IOException {
         when(postedEvidenceStore.store(anyLong(), any(), any(), any())).thenReturn(postedEvidence());
         send();
-        List<String> keeping = pages(posted());
+        final List<String> posted = pages(posted());
 
-        assertThat(keeping).isEqualTo(withoutKeeping);
+        List<BulkPrintLetterAssembler.LetterDocument> all = new ArrayList<>();
+        for (DocumentEntity document : List.of(accessCode, claimForm, rentStatement, tenancyAgreement)) {
+            all.add(new BulkPrintLetterAssembler.LetterDocument(document.getFileName(), document.getContentType(),
+                letterDocumentFetcher.fetchBytes(document.getDocumentId())));
+        }
+        all.add(new BulkPrintLetterAssembler.LetterDocument("blank-response.pdf", "application/pdf",
+            blankClaimPackFormsProvider.getBlankResponseForm()));
+        all.add(new BulkPrintLetterAssembler.LetterDocument("blank-counterclaim.pdf", "application/pdf",
+            blankClaimPackFormsProvider.getBlankCounterclaimForm()));
+        byte[] inOneCall = new BulkPrintLetterAssembler(DocToolkit.builder().tempDirectory(tempDir).build())
+            .assemble("CPD-01-IN1 1234-5678-9012-3456", pdfSaying("Jane Doe, 1 High Street"), all);
+
+        assertThat(posted).isEqualTo(pages(inOneCall));
     }
 
     @Test
     @DisplayName("Posts nothing when the evidence cannot be stored")
     void shouldPostNothingWhenTheEvidenceCannotBeStored() {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_POSTED_EVIDENCE)).thenReturn(true);
         when(postedEvidenceStore.store(anyLong(), any(), any(), any()))
             .thenThrow(new IllegalStateException("CDAM unavailable"));
 
@@ -181,7 +186,6 @@ class PostedEvidenceTest {
     @Test
     @DisplayName("Stores the evidence before Send Letter is asked to post the letter")
     void shouldStoreTheEvidenceBeforePosting() {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_POSTED_EVIDENCE)).thenReturn(true);
         when(postedEvidenceStore.store(anyLong(), any(), any(), any())).thenReturn(postedEvidence());
 
         send();
@@ -192,11 +196,10 @@ class PostedEvidenceTest {
     }
 
     @Test
-    @DisplayName("Keeps nothing while the flag is off")
-    void shouldKeepNothingWithTheFlagOff() {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.KEEP_POSTED_EVIDENCE)).thenReturn(false);
-
-        SentLetter sent = send();
+    @DisplayName("Keeps nothing when the pack carries no evidence")
+    void shouldKeepNothingWithoutEvidence() {
+        SentLetter sent = underTest.sendPack(pcsCase, defendant, LetterType.DEFENDANT_CLAIM_PACK, "Jane Doe",
+            address, List.of(accessCode, claimForm), List.of());
 
         assertThat(sent.postedEvidence()).isNull();
         verify(postedEvidenceStore, never()).store(anyLong(), any(), any(), any());
