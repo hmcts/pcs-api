@@ -36,7 +36,7 @@ test.beforeEach(async ({ page, context }) => {
 
   await performAction('skipTestIfFlagOff', LD_FLAGS.MAKE_AN_ORDER);
   await test.step(`Given the user creates a case and completes the payment via API,`, async () => {
-    submitPayload = submitCaseApiData.submitCasePayloadCaseFileView();
+    submitPayload = submitCaseApiData.submitCasePayloadCaseSummary();
     await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
     await performAction('submitCaseAPI', { data: submitPayload });
     await performAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
