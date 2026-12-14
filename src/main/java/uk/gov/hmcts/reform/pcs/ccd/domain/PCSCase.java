@@ -581,7 +581,7 @@ public class PCSCase {
     private WalesDocuments requiredDocumentsWales;
 
     @CCD(
-        access = DefendantAccess.class,
+        access = {DefendantAccess.class, CitizenClaimantAccess.class},
         searchable = false
     )
     private List<ListValue<UploadedDocument>> uploadedAdditionalDocuments;
@@ -829,7 +829,7 @@ public class PCSCase {
     private XuiGenAppRequest xuiGenAppRequest;
 
     @CCD(
-        access = DefendantAccess.class,
+        access = {DefendantAccess.class, CitizenClaimantAccess.class},
         searchable = false
     )
     private CitizenGenAppRequest citizenGenAppRequest;
