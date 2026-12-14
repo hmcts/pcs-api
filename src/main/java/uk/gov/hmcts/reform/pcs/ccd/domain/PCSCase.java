@@ -53,6 +53,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.WAAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.AddPartyDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.DefendantPaperResponseRequest;
+import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnforcementDecision;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnterGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.RemovePartyDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.UpdatePartyDetails;
@@ -606,6 +607,9 @@ public class PCSCase {
     private DynamicList correspondenceDocuments;
 
     @CCD(searchable = false, typeOverride = DynamicRadioList)
+    private DynamicList enforcementDocuments;
+
+    @CCD(searchable = false, typeOverride = DynamicRadioList)
     private DynamicList uncategorisedDocuments;
 
     @CCD(
@@ -652,6 +656,10 @@ public class PCSCase {
 
     @JsonUnwrapped
     private EnforcementOrder enforcementOrder;
+
+    @JsonUnwrapped(prefix = "enfDecision_")
+    @CCD(searchable = false)
+    private EnforcementDecision enforcementDecision;
 
     @JsonUnwrapped
     private LegalRepDocumentUploadDetails legalRepDocumentUploadDetails;
@@ -1316,6 +1324,10 @@ public class PCSCase {
         typeOverride = FieldType.TTL
     )
     private TTL ttl;
+
+    @CCD(label = "Are you sure you want to permanently delete this case? You will no longer be able to view "
+            + "the details in the future.")
+    private YesOrNo deleteDraftClaim;
     
     public boolean caseManagementR2Enabled() {
         return featureFlags != null && featureFlags.getCaseManagementR2Enabled() == VerticalYesNo.YES;
