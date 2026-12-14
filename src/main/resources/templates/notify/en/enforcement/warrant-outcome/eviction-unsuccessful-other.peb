@@ -4,7 +4,7 @@ Dear {{ salutationName }}
 
 The bailiff could not complete the eviction. They have provided the following comments to explain why:
 
-{{ bailiffComments}}
+{{ bailiffComments | inset }}
 
 The warrant has been closed as it could not be executed.
 

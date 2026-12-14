@@ -6,6 +6,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import uk.gov.hmcts.reform.pcs.ccd.config.PebbleFiltersExtension;
+import uk.gov.hmcts.reform.pcs.notify.pebble.EmailMarkDownEscapingStrategy;
+import uk.gov.hmcts.reform.pcs.notify.pebble.EmailPebbleFiltersExtension;
 
 @Configuration
 public class PebbleConfiguration {
@@ -30,7 +32,9 @@ public class PebbleConfiguration {
         return new PebbleEngine.Builder()
             .newLineTrimming(false)
             .loader(loader)
-            .extension(new PebbleFiltersExtension())
+            .addEscapingStrategy("email-markdown", new EmailMarkDownEscapingStrategy())
+            .defaultEscapingStrategy("email-markdown")
+            .extension(new EmailPebbleFiltersExtension())
             .build();
     }
 
