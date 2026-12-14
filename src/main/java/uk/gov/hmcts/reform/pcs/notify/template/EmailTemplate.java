@@ -22,6 +22,7 @@ public enum EmailTemplate {
 
     // Citizen Make a Claim Email Templates
     CITIZEN_CLAIM_SAVED_FOR_LATER("citizen-claim-saved-for-later"),
+    CITIZEN_CLAIM_ISSUED("citizen-claim-issued"),
 
     // Gen App Email Templates
     GENERAL_APPLICATION_RECEIVED("general-application-received"),

@@ -256,6 +256,34 @@ class NotificationPersonalisationFactoryTest {
     }
 
     @Nested
+    @DisplayName("forCitizenClaimant (ClaimEntity)")
+    class ForCitizenClaimantTests {
+        @Test
+        @DisplayName("Should link a citizen claimant to their claim's dashboard in the citizen service")
+        void shouldLinkToClaimantDashboard() {
+            ClaimEntity claim = createClaim(stubClaimantParty());
+
+            Map<String, Object> map = factory.forCitizenClaimant(claim).toMap();
+
+            assertThat(map)
+                .containsEntry("firstName", "Jane")
+                .containsEntry("lastName", "Smith")
+                .containsEntry("caseNumber", "1234-5678-90")
+                .containsEntry("nextStepUrl", "frontEndUrl/case/1234567890/claimant-dashboard");
+        }
+
+        @Test
+        @DisplayName("Should link a citizen claimant to their dashboard whether or not release 1.4 is on")
+        void shouldLinkToClaimantDashboardWithoutRelease14() {
+            when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
+            ClaimEntity claim = createClaim(stubClaimantParty());
+
+            assertThat(factory.forCitizenClaimant(claim).toMap())
+                .containsEntry("nextStepUrl", "frontEndUrl/case/1234567890/claimant-dashboard");
+        }
+    }
+
+    @Nested
     @DisplayName("forClaimant (caseReference, PCSCase)")
     class ForClaimantPcsCaseTests {
         @Test

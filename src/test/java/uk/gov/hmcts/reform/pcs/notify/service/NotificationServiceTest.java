@@ -686,6 +686,73 @@ class NotificationServiceTest {
         }
 
         @Test
+        @DisplayName("Should send a citizen claimant the citizen claim issued email")
+        void shouldSendCitizenClaimantTheCitizenClaimIssuedEmail() {
+            PartyEntity claimantParty = new PartyEntity();
+            claimantParty.setEmailAddress(TEST_EMAIL);
+            when(partyService.getPrimaryClaimantPartyEntity(any())).thenReturn(claimantParty);
+            when(partyService.canSendEmailNotification(any(), any())).thenReturn(true);
+            when(templateConfiguration.isConfigured(EmailTemplate.CITIZEN_CLAIM_ISSUED)).thenReturn(true);
+            when(templateConfiguration.getTemplateId(EmailTemplate.CITIZEN_CLAIM_ISSUED)).thenReturn(TEMPLATE_ID);
+            when(notificationPersonalisationFactory.forCitizenClaimant(any(ClaimEntity.class)))
+                .thenReturn(ClaimBasePersonalisation.builder()
+                    .base(BasePersonalisation.builder()
+                              .firstName("Jane")
+                              .lastName("Smith")
+                              .caseNumber("1234567890")
+                              .caseName("Jane Smith vs John Doe")
+                              .claimantName("JANE SMITH")
+                              .primaryDefendantName("JOHN DOE")
+                              .build())
+                    .nextStepUrl("frontEndUrl/case/1234567890/claimant-dashboard")
+                    .build());
+            when(notificationRepository.save(any())).thenReturn(createCaseNotification());
+            when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
+
+            ClaimEntity claim = citizenClaim();
+            EmailNotificationResponse response = notificationService.sendClaimantClaimIssuedEmailNotification(claim);
+
+            assertThat(response).isNotNull();
+            verify(templateConfiguration).getTemplateId(EmailTemplate.CITIZEN_CLAIM_ISSUED);
+            verify(templateConfiguration, never()).getTemplateId(EmailTemplate.MAKE_A_CLAIM_CLAIM_ISSUED);
+            verify(notificationPersonalisationFactory).forCitizenClaimant(claim);
+            verify(notificationPersonalisationFactory, never()).forClaimant(any(ClaimEntity.class));
+        }
+
+        @Test
+        @DisplayName("Should send a citizen claimant nothing while the citizen claim issued template has no id")
+        void shouldSkipCitizenClaimIssuedEmailWhenTemplateNotConfigured() {
+            when(templateConfiguration.isConfigured(EmailTemplate.CITIZEN_CLAIM_ISSUED)).thenReturn(false);
+            // Everything the professional email needs is in place, so only the guard stops a send
+            PartyEntity claimantParty = new PartyEntity();
+            claimantParty.setEmailAddress(TEST_EMAIL);
+            lenient().when(partyService.getPrimaryClaimantPartyEntity(any())).thenReturn(claimantParty);
+            lenient().when(partyService.canSendEmailNotification(any(), any())).thenReturn(true);
+            lenient().when(templateConfiguration.getTemplateId(any())).thenReturn(TEMPLATE_ID);
+
+            EmailNotificationResponse response =
+                notificationService.sendClaimantClaimIssuedEmailNotification(citizenClaim());
+
+            assertThat(response).isNull();
+            verify(templateConfiguration).isConfigured(EmailTemplate.CITIZEN_CLAIM_ISSUED);
+            verify(templateConfiguration, never()).getTemplateId(any());
+            verifyNoInteractions(notificationRepository);
+            verifyNoInteractions(schedulerClient);
+        }
+
+        private ClaimEntity citizenClaim() {
+            PartyEntity creator = new PartyEntity();
+            creator.setClaimCreator(true);
+            creator.setIdamId(UUID.randomUUID().toString());
+            PcsCaseEntity pcsCase = new PcsCaseEntity();
+            pcsCase.setCaseReference(CASE_REFERENCE);
+            pcsCase.addParty(creator);
+            ClaimEntity claim = defendantResponse.getClaim();
+            claim.setPcsCase(pcsCase);
+            return claim;
+        }
+
+        @Test
         @DisplayName("Should throw PartyNotFoundException when claimant is null in claimantRecipient")
         void shouldThrowPartyNotFoundExceptionWhenClaimantIsNullInClaimantRecipient() {
             when(partyService.getPrimaryClaimantPartyEntity(any())).thenReturn(null);
