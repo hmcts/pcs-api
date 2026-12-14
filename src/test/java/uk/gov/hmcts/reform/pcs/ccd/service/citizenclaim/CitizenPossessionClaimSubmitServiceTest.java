@@ -182,7 +182,8 @@ class CitizenPossessionClaimSubmitServiceTest {
         when(claimRepository.save(any(ClaimEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(partyRepository.save(any(PartyEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(partyRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        lenient().when(documentService.createAllDocuments(any(PCSCase.class))).thenReturn(List.of());
+        lenient().when(documentService.createAllDocuments(any(PCSCase.class), any(PcsCaseEntity.class)))
+            .thenReturn(List.of());
         lenient().when(addressMapper.toAddressEntityAndNormalise(any())).thenAnswer(invocation -> new AddressEntity());
         lenient().when(addressMapper.toAddressUK(pcsCaseEntity.getPropertyAddress())).thenReturn(CASE_ADDRESS);
         lenient().when(feeService.getFee(FeeType.CASE_ISSUE_FEE)).thenReturn(caseIssueFee);
@@ -645,7 +646,7 @@ class CitizenPossessionClaimSubmitServiceTest {
         assertThat(claim.getGasSafetyReportProvided()).isEqualTo(VerticalYesNo.NO);
         assertThat(claim.getNoGasSafetyReportReason()).isEqualTo("The property has no gas supply");
         assertThat(claim.getElectricalInstallationConditionProvided()).isEqualTo(VerticalYesNo.YES);
-        verify(documentService).createAllDocuments(documentCaseCaptor.capture());
+        verify(documentService).createAllDocuments(documentCaseCaptor.capture(), any(PcsCaseEntity.class));
         WalesDocuments documents = documentCaseCaptor.getValue().getRequiredDocumentsWales();
         assertThat(documents.getEnergyPerformance()).hasSize(1);
         assertThat(documents.getGasSafetyReport()).isNull();
@@ -661,7 +662,7 @@ class CitizenPossessionClaimSubmitServiceTest {
 
         verify(claimRepository).save(claimCaptor.capture());
         assertThat(claimCaptor.getValue().getGasSafetyReportProvided()).isNull();
-        verify(documentService).createAllDocuments(documentCaseCaptor.capture());
+        verify(documentService).createAllDocuments(documentCaseCaptor.capture(), any(PcsCaseEntity.class));
         assertThat(documentCaseCaptor.getValue().getRequiredDocumentsWales()).isNull();
     }
 
@@ -883,13 +884,13 @@ class CitizenPossessionClaimSubmitServiceTest {
 
         submit(claim);
 
-        verify(documentService).createAllDocuments(documentCaseCaptor.capture());
+        verify(documentService).createAllDocuments(documentCaseCaptor.capture(), any(PcsCaseEntity.class));
         assertThat(documentCaseCaptor.getValue().getRentArrears().getStatementDocuments()).hasSize(1);
     }
 
     @Test
     void shouldKeepTheOriginalDocumentNamesInTheSubmittedAnswers() {
-        when(documentService.createAllDocuments(any(PCSCase.class))).thenAnswer(invocation -> {
+        when(documentService.createAllDocuments(any(PCSCase.class), any())).thenAnswer(invocation -> {
             PCSCase documentCase = invocation.getArgument(0);
             documentCase.getTenancyLicenceDetails().getTenancyLicenceDocuments()
                 .forEach(item -> item.getValue().setFilename("tenancy - Claimant 1.pdf"));
@@ -944,7 +945,7 @@ class CitizenPossessionClaimSubmitServiceTest {
         assertThat(claimCaptor.getValue().getDueToRentArrears()).isEqualTo(YesOrNo.NO);
         assertThat(pcsCaseEntity.getTenancyLicence().getRentAmount()).isNull();
         assertThat(pcsCaseEntity.getTenancyLicence().getRentFrequency()).isNull();
-        verify(documentService).createAllDocuments(documentCaseCaptor.capture());
+        verify(documentService).createAllDocuments(documentCaseCaptor.capture(), any(PcsCaseEntity.class));
         assertThat(documentCaseCaptor.getValue().getRentArrears()).isNull();
 
         verify(submissionRepository).save(submissionCaptor.capture());
@@ -964,7 +965,7 @@ class CitizenPossessionClaimSubmitServiceTest {
         assertThat(notice.getNoticeType()).isNull();
         assertThat(notice.getServingMethod()).isNull();
         assertThat(notice.getNoticeDate()).isNull();
-        verify(documentService).createAllDocuments(documentCaseCaptor.capture());
+        verify(documentService).createAllDocuments(documentCaseCaptor.capture(), any(PcsCaseEntity.class));
         assertThat(documentCaseCaptor.getValue().getNoticeServedDetails()).isNull();
 
         verify(submissionRepository).save(submissionCaptor.capture());
@@ -1119,7 +1120,7 @@ class CitizenPossessionClaimSubmitServiceTest {
         assertThat(tenancy.getOtherTypeDetails()).isEqualTo(expectedDetails);
         assertThat(tenancy.getStartDate()).isEqualTo(LocalDate.of(2023, 4, 1));
         assertThat(tenancy.getHasCopyOfTenancyLicence()).isEqualTo(VerticalYesNo.YES);
-        verify(documentService).createAllDocuments(documentCaseCaptor.capture());
+        verify(documentService).createAllDocuments(documentCaseCaptor.capture(), any(PcsCaseEntity.class));
         PCSCase documentCase = documentCaseCaptor.getValue();
         assertThat(documentCase.getTenancyLicenceDetails()).isNull();
         assertThat(documentCase.getOccupationLicenceDetailsWales().getLicenceDocuments()).hasSize(1);
@@ -1144,7 +1145,7 @@ class CitizenPossessionClaimSubmitServiceTest {
     void shouldPassTheClaimDocumentsToTheDocumentService() {
         submit(CitizenPossessionClaimFixtures.completeClaim());
 
-        verify(documentService).createAllDocuments(documentCaseCaptor.capture());
+        verify(documentService).createAllDocuments(documentCaseCaptor.capture(), any(PcsCaseEntity.class));
         PCSCase documentCase = documentCaseCaptor.getValue();
         assertThat(documentCase.getTenancyLicenceDetails().getTenancyLicenceDocuments()).hasSize(1);
         assertThat(documentCase.getNoticeServedDetails().getDocuments()).hasSize(1);

@@ -142,7 +142,8 @@ class EnforceTheOrderTest extends BaseEventTest {
     @Test
     void shouldConfigureEventForCaseIssuedWithEnforcementFeatureFlagAndCorrectGrants() {
         assertConfiguredForStates(State.CASE_ISSUED);
-        assertConfiguredShowConditions(and(featureFlagsEnabled(ENFORCEMENT), "hasUnsubmittedEnforcementData=\"No\""));
+        assertConfiguredShowConditions(and(featureFlagsEnabled(ENFORCEMENT), "hasUnsubmittedEnforcementData=\"No\"",
+            "hasActiveBreathingSpace=\"No\""));
         assertGrants(PCS_SOLICITOR, Permission.CRUD);
         assertGrants(GA_CLAIMANT_SOLICITOR, Permission.CRUD);
         assertGrants(CLAIMANT, Permission.CRUD);

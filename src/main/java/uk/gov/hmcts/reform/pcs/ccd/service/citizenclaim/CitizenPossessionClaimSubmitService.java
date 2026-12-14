@@ -196,7 +196,7 @@ public class CitizenPossessionClaimSubmitService {
         pcsCaseEntity.addClaim(newClaim);
         ClaimEntity claimEntity = claimRepository.save(newClaim);
 
-        List<DocumentEntity> documents = documentService.createAllDocuments(claimCase);
+        List<DocumentEntity> documents = documentService.createAllDocuments(claimCase, pcsCaseEntity);
         documents.forEach(document -> document.setClaim(claimEntity));
         pcsCaseEntity.addDocuments(documents);
         claimEntity.addClaimDocuments(documents);

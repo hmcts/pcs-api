@@ -72,7 +72,7 @@ public class TenancyLicenceDetailsPage implements CcdPageConfiguration {
             .label("tenancyLicenceDetails-doc-section", "---")
             .complex(PCSCase::getTenancyLicenceDetails)
                 .mandatory(TenancyLicenceDetails::getHasCopyOfTenancyLicence)
-                .optional(
+                .mandatory(
                     TenancyLicenceDetails::getTenancyLicenceDocuments,
                     "tenancy_HasCopyOfTenancyLicence=\"YES\""
                 )

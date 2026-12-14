@@ -44,6 +44,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherTenancyGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRegulatedGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
@@ -369,6 +370,31 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("saves the other documents, other reasons and general application answers, and reads them back")
+    void shouldSaveTheOtherInformationAndReadItBack() {
+        long caseReference = newDraftCase();
+        CitizenPossessionClaim withOther = CitizenPossessionClaim.builder()
+            .draftVersion(startedVersion(caseReference))
+            .otherInformation(CitizenClaimOtherInformation.builder()
+                .otherDocuments(List.of(ListValue.<Document>builder().id("doc-1").value(
+                    Document.builder().url("http://dm-store/documents/3")
+                        .binaryUrl("http://dm-store/documents/3/binary").filename("letters.pdf").build()).build()))
+                .hasOtherReasons(VerticalYesNo.YES)
+                .otherReasonsDetail("The tenant has refused access for repairs.")
+                .generalApplicationIntent(VerticalYesNo.NO)
+                .build())
+            .build();
+
+        assertThat(saveDraft(caseReference, withOther).getErrors()).isNullOrEmpty();
+
+        CitizenClaimOtherInformation other = caseService.loadDraft(caseReference).orElseThrow().getOtherInformation();
+        assertThat(other.getOtherDocuments().getFirst().getValue().getFilename()).isEqualTo("letters.pdf");
+        assertThat(other.getHasOtherReasons()).isEqualTo(VerticalYesNo.YES);
+        assertThat(other.getOtherReasonsDetail()).isEqualTo("The tenant has refused access for repairs.");
+        assertThat(other.getGeneralApplicationIntent()).isEqualTo(VerticalYesNo.NO);
+    }
+
+    @Test
     @DisplayName("A draft patch leaves confirmed sections it does not mention alone and clears them when sent empty")
     void shouldPatchConfirmedSectionsOnlyWhenSent() {
         long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
@@ -682,11 +708,13 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     private static DocumentEntity packDocument(PcsCaseEntity pcsCase, DocumentType type, PartyEntity party) {
+        UUID documentId = UUID.randomUUID();
         return DocumentEntity.builder()
             .pcsCase(pcsCase)
             .party(party)
             .type(type)
-            .documentId(UUID.randomUUID())
+            .documentId(documentId)
+            .url("http://dm-store/documents/" + documentId)
             .fileName(type.name() + ".pdf")
             .build();
     }

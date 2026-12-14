@@ -26,7 +26,7 @@ public class CitizenClaimOtherInformation {
 
     private List<ListValue<Document>> otherDocuments;
 
-    // Wales only: the documents the claimant says they have uploaded. Content TBC with the designer.
+    // Wales only: the documents the claimant says they have uploaded. Content TBC with the designer (HDPI-10550).
     @CCD(typeOverride = MultiSelectList, typeParameterOverride = "UploadedDocumentChecklistType")
     private Set<UploadedDocumentChecklistType> uploadedDocumentChecklist;
 

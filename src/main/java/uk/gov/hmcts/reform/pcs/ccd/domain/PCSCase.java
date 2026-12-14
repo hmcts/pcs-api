@@ -87,6 +87,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaim
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.CaseDetailsTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.parties.CasePartiesTab;
+import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.BreathingSpaceTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.SummaryTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.ASBQuestionsDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
@@ -297,25 +298,9 @@ public class PCSCase {
     private VerticalYesNo mediationAttempted;
 
     @CCD(
-        label = "Give details about the attempted mediation and what the outcome was",
-        hint = "You can enter up to 250 characters",
-        typeOverride = TextArea
-    )
-    @Deprecated
-    private String mediationAttemptedDetails;
-
-    @CCD(
         label = "Have you tried to reach a settlement with the defendants?"
     )
     private VerticalYesNo settlementAttempted;
-
-    @CCD(
-        label = "Explain what steps you’ve taken to reach a settlement",
-        hint = "You can enter up to 250 characters",
-        typeOverride = TextArea
-    )
-    @Deprecated
-    private String settlementAttemptedDetails;
 
     @CCD(
         label = "Have you served notice to the defendants?",
@@ -505,6 +490,9 @@ public class PCSCase {
     @JsonUnwrapped(prefix = "wales")
     @CCD
     private GroundsReasonsWales groundsReasonsWales;
+
+    @CCD(searchable = false)
+    private YesOrNo hasActiveBreathingSpace;
 
     @JsonUnwrapped
     @CCD
@@ -1148,6 +1136,13 @@ public class PCSCase {
     @JsonUnwrapped(prefix = "summaryTab_")
     @CCD(searchable = false, access = {PartyVisibleTabAccess.class})
     private SummaryTab summaryTab;
+
+    @CCD(
+        label = "Breathing space details",
+        searchable = false,
+        access = {InternalTabAccess.class}
+    )
+    private BreathingSpaceTabDetails breathingSpaceSummaryDetails;
 
     @JsonUnwrapped(prefix = "detailsTab_")
     @CCD(access = {PartyVisibleTabAccess.class})

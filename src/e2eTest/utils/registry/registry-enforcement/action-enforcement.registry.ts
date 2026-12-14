@@ -16,6 +16,7 @@ import { ClickLinkAndVerifyNewTabTitleAction } from '@utils/actions/element-acti
 import { RetryOnCallBackError } from '@utils/actions/element-actions/reTryOnCallBackError.action';
 import { ErrorValidationAction } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcementErrorValidation.action';
 import { RemoveFileAction } from '@utils/actions/element-actions/removeFile.action';
+import { BreathingSpaceCaseworkerAction } from '@utils/actions/custom-actions/custom-actions-enforcement/breathingSpaceCaseworker.action';
 
 export class ActionEnforcementRegistry {
   private static actions: Map<string, IAction> = new Map<string, IAction>([
@@ -112,6 +113,9 @@ export class ActionEnforcementRegistry {
     ['verifyFeeStatusInServiceTab', new EnforcementAction()],
     ['selectPaymentByCard', new EnforcementAction()],
     ['enterPaymentDetails', new EnforcementAction()],
+    ['enterBreathingSpaceAsCaseworkerInNewSession', new BreathingSpaceCaseworkerAction()],
+    ['validateBreathingSpaceConfirmation', new BreathingSpaceCaseworkerAction()],
+    ['validateBreathingSpaceSummaryDetails', new BreathingSpaceCaseworkerAction()],
   ]);
 
   static getAction(actionName: string): IAction {
