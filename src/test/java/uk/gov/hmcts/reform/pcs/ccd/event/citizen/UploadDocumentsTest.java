@@ -7,10 +7,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.api.Permission;
+import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.UploadedDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentupload.DocumentUploadCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentupload.DocumentUploadDetails;
@@ -22,10 +26,12 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEnt
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventStates;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenClaimantEventAccess;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppVisibilityService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.CounterClaimVisibilityService;
+import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
@@ -39,10 +45,12 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -63,13 +71,16 @@ class UploadDocumentsTest extends BaseEventTest {
     private CounterClaimVisibilityService counterClaimVisibilityService;
     @Mock
     private OrganisationService organisationService;
+    @Mock
+    private CitizenClaimantEventAccess citizenClaimantEventAccess;
 
     @BeforeEach
     void setUp() {
         UploadDocuments underTest = new UploadDocuments(pcsCaseService, partyService, organisationService,
                                                         securityContextService, documentService,
                                                         genAppVisibilityService,
-                                                        counterClaimVisibilityService);
+                                                        counterClaimVisibilityService,
+                                                        citizenClaimantEventAccess);
         setEventUnderTest(underTest);
 
         // Default: no counterclaim on the case. Tests that need one override this.
@@ -93,6 +104,13 @@ class UploadDocumentsTest extends BaseEventTest {
     @Test
     void shouldBeConfiguredAsNeverShow() {
         assertConfiguredAsNeverShow();
+    }
+
+    @Test
+    void shouldGrantDefendantsAndTheClaimCreator() {
+        assertGrants(UserRole.DEFENDANT, Permission.CRU);
+        assertGrants(UserRole.GA_DEFENDANT_SOLICITOR, Permission.CRU);
+        assertGrants(UserRole.CREATOR, Permission.CRU);
     }
 
     @Nested
@@ -336,6 +354,18 @@ class UploadDocumentsTest extends BaseEventTest {
             callSubmitHandler(caseData);
 
             verify(documentService).linkAdditionalDocumentsToCase(null, pcsCaseEntity, currentParty, null, null);
+        }
+
+        @Test
+        void shouldRefuseTheUploadWithoutSavingWhenTheClaimantAccessRefusesIt() {
+            given(organisationService.getOrganisationIdForCurrentUser()).willReturn("CLAIMANT_FIRM");
+            given(citizenClaimantEventAccess.refusal(pcsCaseEntity, "CLAIMANT_FIRM"))
+                .willReturn(Optional.of("CASE_ACCESS_DENIED"));
+
+            SubmitResponse<State> response = callSubmitHandler(PCSCase.builder().build());
+
+            assertThat(response.getErrors()).containsExactly("CASE_ACCESS_DENIED");
+            verify(documentService, never()).linkAdditionalDocumentsToCase(any(), any(), any(), any(), any());
         }
 
         private PartyEntity stubCurrentUserParty() {
@@ -608,6 +638,18 @@ class UploadDocumentsTest extends BaseEventTest {
             assertThat(result.getDocumentUploadDetails().getRelatedApplicationOptions()).isEmpty();
             assertThat(result.getDocumentUploadDetails().getShowRelatedApplicationsPage())
                 .isEqualTo(YesOrNo.NO);
+        }
+
+        @Test
+        void shouldRefuseToStartWhenTheClaimantAccessRefusesIt() {
+            given(organisationService.getOrganisationIdForCurrentUser()).willReturn("CLAIMANT_FIRM");
+            given(citizenClaimantEventAccess.refusal(pcsCaseEntity, "CLAIMANT_FIRM"))
+                .willReturn(Optional.of("CASE_ACCESS_DENIED"));
+            PCSCase caseData = PCSCase.builder().build();
+
+            assertThatThrownBy(() -> callStartHandler(caseData))
+                .isInstanceOf(CaseAccessException.class)
+                .hasMessage("CASE_ACCESS_DENIED");
         }
 
         @Test

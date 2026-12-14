@@ -1,0 +1,294 @@
+package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.common.collect.ImmutableSet;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Transactional;
+import uk.gov.hmcts.ccd.sdk.ConfigBuilderImpl;
+import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
+import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
+import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
+import uk.gov.hmcts.ccd.sdk.api.Event;
+import uk.gov.hmcts.ccd.sdk.api.EventPayload;
+import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
+import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
+import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
+import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.ccd.sdk.type.Document;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.UploadedDocument;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
+import uk.gov.hmcts.reform.pcs.ccd.domain.documentupload.DocumentUploadDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.CitizenGenAppRequest;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
+import uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim;
+import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
+import uk.gov.hmcts.reform.pcs.ccd.event.citizen.UploadDocuments;
+import uk.gov.hmcts.reform.pcs.ccd.event.genapp.GenAppWaTaskService;
+import uk.gov.hmcts.reform.pcs.ccd.event.genapp.MakeAnApplication;
+import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppDocumentGenerator;
+import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
+import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
+import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeService;
+import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
+import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
+import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
+
+import java.io.InputStream;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenCreatePossessionClaim.SERVICE_NOT_AVAILABLE;
+
+@SpringBootTest
+@ActiveProfiles("integration")
+@Transactional
+@DisplayName("Citizen private landlord claimant: make an application and upload additional documents")
+class CitizenClaimantApplicationIT extends AbstractPostgresContainerIT {
+
+    private static final String CLAIMANT_ID = UUID.randomUUID().toString();
+    private static final String COMPLETE_CLAIM_JSON = "/citizenclaim/complete-citizen-possession-claim.json";
+    private static final AddressUK PROPERTY_ADDRESS = AddressUK.builder()
+        .addressLine1("1 Test Street").postTown("London").postCode("SW1A 1AA").build();
+
+    @Autowired
+    private CitizenPossessionClaimCaseService caseService;
+    @Autowired
+    private CitizenMakePossessionClaim citizenMakePossessionClaim;
+    @Autowired
+    private MakeAnApplication makeAnApplication;
+    @Autowired
+    private UploadDocuments uploadDocuments;
+    @Autowired
+    private PcsCaseRepository pcsCaseRepository;
+    @Autowired
+    private PartyService partyService;
+    @Autowired
+    private EntityManager entityManager;
+    @Autowired
+    @Qualifier("draftCaseDataObjectMapper")
+    private ObjectMapper draftObjectMapper;
+
+    @MockitoBean
+    private SecurityContextService securityContextService;
+    @MockitoBean
+    private FeeService feeService;
+    @MockitoBean
+    private PaymentService paymentService;
+    @MockitoBean
+    private LocationReferenceService locationReferenceService;
+    @MockitoBean
+    private FeatureToggleService featureToggleService;
+    @MockitoBean
+    private GenAppDocumentGenerator genAppDocumentGenerator;
+    @MockitoBean
+    private GenAppWaTaskService genAppWaTaskService;
+
+    @BeforeEach
+    void setUp() {
+        UserInfo citizen = UserInfo.builder().uid(CLAIMANT_ID).roles(List.of("citizen")).build();
+        when(securityContextService.getCurrentUserDetails()).thenReturn(citizen);
+        when(securityContextService.getCurrentUserId()).thenReturn(CLAIMANT_ID);
+        when(securityContextService.toUserId(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(feeService.getFee(any()))
+            .thenReturn(FeeDetails.builder().code("FEE0001").version(1).feeAmount(new BigDecimal("100.00")).build());
+        when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(true);
+    }
+
+    @Test
+    @DisplayName("The citizen who made the claim makes an application as the claimant once it is issued")
+    void shouldMakeAnApplicationAsTheClaimant() throws Exception {
+        long caseReference = issuedCitizenClaim();
+        Event<PCSCase, UserRole, State> event = configuredEvent(makeAnApplication, EventId.makeAnApplication);
+
+        PCSCase started = event.getStartHandler().start(new EventPayload<>(
+            caseReference, PCSCase.builder().xuiGenAppRequest(XuiGenAppRequest.builder().build()).build(), null));
+        assertThat(started.getXuiGenAppRequest().getShowHwfScreens()).isEqualTo(VerticalYesNo.YES);
+
+        SubmitResponse<State> submitted = event.getSubmitHandler().submit(new EventPayload<>(
+            caseReference, PCSCase.builder().citizenGenAppRequest(adjournRequest()).build(), null));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(submitted.getErrors()).isNullOrEmpty();
+        GenAppEntity genApp = loadCase(caseReference).getGenApps().stream().findFirst().orElseThrow();
+        assertThat(genApp.getParty().getIdamId()).isEqualTo(CLAIMANT_ID);
+        assertThat(partyService.getPartyRole(genApp.getParty())).isEqualTo(PartyRole.CLAIMANT);
+        verify(genAppDocumentGenerator).createSubmissionDocument(anyLong(), any());
+        verify(genAppWaTaskService).createReviewGenAppTask(anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("The citizen who made the claim uploads additional documents to their application")
+    void shouldUploadAdditionalDocumentsAsTheClaimant() throws Exception {
+        long caseReference = issuedCitizenClaim();
+        configuredEvent(makeAnApplication, EventId.makeAnApplication).getSubmitHandler().submit(new EventPayload<>(
+            caseReference, PCSCase.builder().citizenGenAppRequest(adjournRequest()).build(), null));
+        entityManager.flush();
+        entityManager.clear();
+        UUID genAppId = loadCase(caseReference).getGenApps().stream().findFirst().orElseThrow().getId();
+        Event<PCSCase, UserRole, State> event = configuredEvent(uploadDocuments, EventId.uploadDocuments);
+
+        PCSCase started = event.getStartHandler()
+            .start(new EventPayload<>(caseReference, PCSCase.builder().build(), null));
+        assertThat(started.getDocumentUploadDetails().getShowRelatedApplicationsPage()).isEqualTo(YesOrNo.YES);
+        assertThat(started.getDocumentUploadDetails().getRelatedApplicationOptions())
+            .extracting(option -> option.getValue().getGenAppId())
+            .containsExactly(genAppId.toString());
+
+        PCSCase upload = PCSCase.builder()
+            .documentUploadDetails(DocumentUploadDetails.builder()
+                                       .selectedRelatedApplicationId(genAppId.toString())
+                                       .build())
+            .uploadedAdditionalDocuments(List.of(ListValue.<UploadedDocument>builder()
+                .id("1")
+                .value(UploadedDocument.builder()
+                           .document(Document.builder()
+                                         .url("http://dm-store/documents/" + UUID.randomUUID())
+                                         .binaryUrl("http://dm-store/documents/binary")
+                                         .filename("rent-statement.pdf")
+                                         .build())
+                           .build())
+                .build()))
+            .build();
+        SubmitResponse<State> submitted = event.getSubmitHandler()
+            .submit(new EventPayload<>(caseReference, upload, null));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(submitted.getErrors()).isNullOrEmpty();
+        List<DocumentEntity> uploaded = loadCase(caseReference).getDocuments().stream()
+            .filter(document -> document.getGeneralApplication() != null)
+            .toList();
+        assertThat(uploaded).singleElement().satisfies(document -> {
+            assertThat(document.getParty().getIdamId()).isEqualTo(CLAIMANT_ID);
+            assertThat(document.getGeneralApplication().getId()).isEqualTo(genAppId);
+        });
+    }
+
+    @Test
+    @DisplayName("The citizen who made the claim cannot start either event while the private landlord journey is off")
+    void shouldRefuseTheClaimantWhileThePrivateLandlordJourneyIsOff() throws Exception {
+        long caseReference = issuedCitizenClaim();
+        when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(false);
+
+        Event<PCSCase, UserRole, State> application = configuredEvent(makeAnApplication, EventId.makeAnApplication);
+        assertThatThrownBy(() -> application.getStartHandler().start(new EventPayload<>(
+            caseReference, PCSCase.builder().xuiGenAppRequest(XuiGenAppRequest.builder().build()).build(), null)))
+            .isInstanceOf(CaseAccessException.class)
+            .hasMessage(SERVICE_NOT_AVAILABLE);
+        Event<PCSCase, UserRole, State> upload = configuredEvent(uploadDocuments, EventId.uploadDocuments);
+        assertThatThrownBy(() -> upload.getStartHandler()
+            .start(new EventPayload<>(caseReference, PCSCase.builder().build(), null)))
+            .isInstanceOf(CaseAccessException.class)
+            .hasMessage(SERVICE_NOT_AVAILABLE);
+    }
+
+    private static CitizenGenAppRequest adjournRequest() {
+        return CitizenGenAppRequest.builder()
+            .applicationType(GenAppType.ADJOURN)
+            .within14Days(VerticalYesNo.NO)
+            .otherPartiesAgreed(VerticalYesNo.YES)
+            .withoutNotice(VerticalYesNo.NO)
+            .hasSupportingDocuments(VerticalYesNo.NO)
+            .languageUsed(LanguageUsed.ENGLISH)
+            .sotAccepted(VerticalYesNo.YES)
+            .sotFullName("Lee Landlord")
+            .build();
+    }
+
+    /** A citizen claim submitted with Help with Fees, which issues it straight away. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private long issuedCitizenClaim() throws Exception {
+        long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
+        caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
+            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND);
+        Event<PCSCase, UserRole, State> event = configuredEvent(citizenMakePossessionClaim,
+                                                                EventId.citizenMakePossessionClaim);
+
+        CitizenPossessionClaim answers = completeClaim();
+        answers.setDraftVersion(caseService.loadOrInitialiseDraft(loadCase(caseReference)).getDraftVersion());
+        answers.setHelpWithFees(CitizenClaimHelpWithFees.builder()
+                                    .needHwf(VerticalYesNo.YES)
+                                    .appliedForHwf(VerticalYesNo.YES)
+                                    .hwfReference("HWF-A1B-23C")
+                                    .build());
+        MidEvent midEvent = event.getFields().getPagesToMidEvent().values().iterator().next();
+        AboutToStartOrSubmitResponse<PCSCase, State> saved = (AboutToStartOrSubmitResponse<PCSCase, State>)
+            midEvent.handle(CaseDetails.<PCSCase, State>builder()
+                                .id(caseReference)
+                                .data(PCSCase.builder().citizenPossessionClaim(answers).build())
+                                .build(), null);
+        assertThat(saved.getErrors()).isNullOrEmpty();
+        PCSCase reviewed = PCSCase.builder()
+            .citizenPossessionClaim(CitizenPossessionClaim.builder()
+                                        .draftVersion(saved.getData().getCitizenPossessionClaim().getDraftVersion())
+                                        .build())
+            .build();
+
+        SubmitResponse<State> submitted = event.getSubmitHandler()
+            .submit(new EventPayload<>(caseReference, reviewed, null));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(submitted.getErrors()).isNullOrEmpty();
+        assertThat(submitted.getState()).isEqualTo(State.CASE_ISSUED);
+        return caseReference;
+    }
+
+    private PcsCaseEntity loadCase(long caseReference) {
+        return pcsCaseRepository.findByCaseReference(caseReference).orElseThrow();
+    }
+
+    private CitizenPossessionClaim completeClaim() throws Exception {
+        try (InputStream json = getClass().getResourceAsStream(COMPLETE_CLAIM_JSON)) {
+            return draftObjectMapper.readValue(json, PCSCase.class).getCitizenPossessionClaim();
+        }
+    }
+
+    private static Event<PCSCase, UserRole, State> configuredEvent(CCDConfig<PCSCase, State, UserRole> config,
+                                                                   EventId eventId) {
+        ConfigBuilderImpl<PCSCase, State, UserRole> configBuilder = new ConfigBuilderImpl<>(
+            new ResolvedCCDConfig<>(PCSCase.class, State.class, UserRole.class, Map.of(), ImmutableSet.of()));
+        config.configureDecentralised(configBuilder);
+        return configBuilder.build().getEvents().get(eventId.name());
+    }
+}
