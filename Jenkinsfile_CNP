@@ -565,6 +565,8 @@ def setPreviewChartUrls() {
   env.AAT_FEES_URL = internalUrl('fees-register-api', 'aat')
   env.AAT_DOC_ASSEMBLY_URL = internalUrl('dg-docassembly', 'aat')
   env.AAT_SEND_LETTER_URL = internalUrl('rpe-send-letter-service', 'aat')
+  env.AAT_RD_JUDICIAL_URL = internalUrl('rd-judicial-api', 'aat')
+  env.AAT_LAU_CASE_BACKEND_URL = internalUrl('lau-case-backend', 'aat')
   env.AAT_OIDC_ISSUER = idamIssuer('aat', 'hmcts')
   env.AAT2_OIDC_ISSUER = idamIssuer('aat2', 'realms/root/realms/hmcts')
 }
