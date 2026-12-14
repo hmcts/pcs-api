@@ -22,16 +22,12 @@
       "name": "webhook",
       "parameters": {
         "method": "PUT",
-        "delay": {
-          "type": "fixed",
-          "milliseconds": 2000
-        },
         "url": "http://host.docker.internal:3206/payment-update",
         "headers": {
           "Content-Type": "application/json",
           "ServiceAuthorization": "Bearer pcs_api"
         },
-        "body": "{\"service_request_reference\": \"{{originalRequest.path.serviceRequestReference}}\", \"service_request_status\": \"Paid\", \"payment\": {\"payment_reference\": \"RC-{{date format='yyyy'}}-{{randomValue length=4 type='NUMERIC'}}-{{randomValue length=4 type='NUMERIC'}}\", \"payment_method\": \"payment by account\"}}"
+        "body": "{\"service_request_reference\": \"{{originalRequest.path.serviceRequestReference}}\", \"service_request_status\": \"Paid\", \"payment\": {\"payment_reference\": \"RC-{{originalRequest.path.serviceRequestReference}}\", \"payment_method\": \"payment by account\"}}"
       }
     }
   ]
