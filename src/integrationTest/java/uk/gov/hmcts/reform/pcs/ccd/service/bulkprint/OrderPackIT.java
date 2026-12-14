@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.camunda.TaskType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TranslationUpload;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest;
@@ -200,10 +201,11 @@ class OrderPackIT extends OrderEventIT {
 
         var unit = events.registerActor("Welsh", "Translator", "caseworker-pcs");
         var pending = events.start(caseReference, "uploadTranslation").as(unit).startExpectingSuccess()
-            .caseData().getTranslationList();
+            .caseData().getTranslation().getTranslationList();
         pending.setValue(pending.getListItems().getFirst());
-        events.event(caseReference, "uploadTranslation", PCSCase.builder().translationList(pending)
-            .translationUpload(events.documents().store("Gorchymyn.pdf")).build()).as(unit).submitExpectingSuccess();
+        PCSCase upload = PCSCase.builder().translation(TranslationUpload.builder().translationList(pending)
+            .translationUpload(events.documents().store("Gorchymyn.pdf")).build()).build();
+        events.event(caseReference, "uploadTranslation", upload).as(unit).submitExpectingSuccess();
 
         verify(camundaService).cancelMessageTask(caseReference, pending.getValueCode(), TaskType.TRANSLATE_DOCUMENT);
         assertThat(orderEmails()).containsExactlyInAnyOrder("claimant@example.com", "jane@example.com");

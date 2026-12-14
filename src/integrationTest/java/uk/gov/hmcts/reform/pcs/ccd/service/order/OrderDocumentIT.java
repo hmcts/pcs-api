@@ -21,6 +21,7 @@ import uk.gov.hmcts.reform.docassembly.domain.OutputType;
 import uk.gov.hmcts.reform.pcs.camunda.TaskType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TranslationUpload;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentamend.DocumentAmendDetails;
@@ -246,9 +247,10 @@ class OrderDocumentIT extends OrderEventIT {
             Map.of("additional_properties", Map.of("messageId", translation.toString())))));
         PCSCase form = events.start(caseReference, "uploadTranslation").as(unit).withClientContext(fromTask)
             .startExpectingSuccess().caseData();
-        assertThat(form.getTranslationDocumentName()).isEqualTo("Order (adjournment).pdf");
-        PCSCase upload = PCSCase.builder().translationTaskId(form.getTranslationTaskId())
-            .translationUpload(events.documents().store("Gorchymyn.pdf")).build();
+        assertThat(form.getTranslation().getTranslationDocumentName()).isEqualTo("Order (adjournment).pdf");
+        PCSCase upload = PCSCase.builder().translation(TranslationUpload.builder()
+            .translationTaskId(form.getTranslation().getTranslationTaskId())
+            .translationUpload(events.documents().store("Gorchymyn.pdf")).build()).build();
         events.event(caseReference, "uploadTranslation", upload).as(unit).submitExpectingSuccess();
 
         assertThat(documents(caseReference, defendant)).extracting(Document::getFilename)

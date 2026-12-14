@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TranslationUpload;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentTranslationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentTranslationService;
@@ -62,10 +63,12 @@ public class UploadTranslation implements CCDConfig<PCSCase, State, UserRole> {
         new PageBuilder(eventBuilder)
             .page("uploadTranslation")
             .pageLabel("Upload a translation")
-            .readonly(PCSCase::getTranslationTaskId, ShowConditions.NEVER_SHOW, true)
-            .readonly(PCSCase::getTranslationDocumentName, "translationTaskId=\"*\"")
-            .mandatory(PCSCase::getTranslationList, "translationTaskId!=\"*\"")
-            .mandatory(PCSCase::getTranslationUpload);
+            .complex(PCSCase::getTranslation)
+            .readonly(TranslationUpload::getTranslationTaskId, ShowConditions.NEVER_SHOW, true)
+            .readonly(TranslationUpload::getTranslationDocumentName, "translationTaskId=\"*\"")
+            .mandatory(TranslationUpload::getTranslationList, "translationTaskId!=\"*\"")
+            .mandatory(TranslationUpload::getTranslationUpload)
+            .done();
     }
 
     private PCSCase start(EventPayload<PCSCase, State> eventPayload) {
@@ -74,29 +77,31 @@ public class UploadTranslation implements CCDConfig<PCSCase, State, UserRole> {
         // XUI can keep a task's context after the user has left it, so only this case's pending translations count.
         Optional<DocumentTranslationEntity> tasks = eventPayload.clientContext().as(JsonNode.class)
             .flatMap(context -> find(pending, context.at(TASK_TRANSLATION_ID).asText()));
-        caseData.setTranslationTaskId(tasks.map(translation -> translation.getId().toString()).orElse(null));
-        caseData.setTranslationDocumentName(tasks.map(translation -> translation.getDocument().getFileName())
-            .orElse(null));
-        caseData.setTranslationList(DynamicList.builder().listItems(pending.stream()
-            .map(translation -> DynamicListElement.builder().code(translation.getId())
-                .label(translation.getDocument().getFileName()).build())
-            .toList()).build());
+        caseData.setTranslation(TranslationUpload.builder()
+            .translationTaskId(tasks.map(translation -> translation.getId().toString()).orElse(null))
+            .translationDocumentName(tasks.map(translation -> translation.getDocument().getFileName()).orElse(null))
+            .translationList(DynamicList.builder().listItems(pending.stream()
+                .map(translation -> DynamicListElement.builder().code(translation.getId())
+                    .label(translation.getDocument().getFileName()).build())
+                .toList()).build())
+            .build());
         return caseData;
     }
 
     private SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
         PCSCase caseData = eventPayload.caseData();
         long caseReference = eventPayload.caseReference();
-        boolean fromItsTask = StringUtils.isNotBlank(caseData.getTranslationTaskId());
-        DynamicList choice = caseData.getTranslationList();
-        String id = fromItsTask ? caseData.getTranslationTaskId()
+        TranslationUpload form = Optional.ofNullable(caseData.getTranslation()).orElseGet(TranslationUpload::new);
+        boolean fromItsTask = StringUtils.isNotBlank(form.getTranslationTaskId());
+        DynamicList choice = form.getTranslationList();
+        String id = fromItsTask ? form.getTranslationTaskId()
             : String.valueOf(choice == null ? null : choice.getValueCode());
         // The event holds the case's lock, so a document is only ever sent once.
         Optional<DocumentTranslationEntity> translation = find(pending(caseReference), id);
         if (translation.isEmpty()) {
             return SubmitResponse.<State>builder().errors(List.of(NOT_PENDING)).build();
         }
-        documentTranslationService.complete(translation.get(), caseData.getTranslationUpload(), fromItsTask);
+        documentTranslationService.complete(translation.get(), form.getTranslationUpload(), fromItsTask);
         return SubmitResponse.<State>builder()
             .confirmationHeader("# Translation uploaded")
             .confirmationBody("The document and its translation have been sent out.")

@@ -861,18 +861,8 @@ public class PCSCase {
     @CCD(searchable = false)
     private String messageTaskMessageId;
 
-    /** The pending translation whose task the upload was started from, if it was. */
-    @CCD(searchable = false)
-    private String translationTaskId;
-
-    @CCD(label = "Document you have translated", searchable = false)
-    private String translationDocumentName;
-
-    @CCD(label = "Which document have you translated?", searchable = false)
-    private DynamicList translationList;
-
-    @CCD(label = "Upload the translation", searchable = false)
-    private Document translationUpload;
+    @JsonUnwrapped
+    private TranslationUpload translation;
 
     /** The subject of the message being replied to, which the reply page and check your answers show. */
     @CCD(label = "Message subject", searchable = false)
