@@ -11,6 +11,7 @@ import uk.gov.hmcts.ccd.sdk.api.Field;
 import uk.gov.hmcts.ccd.sdk.api.Field.FieldBuilder;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
+import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
@@ -114,6 +115,17 @@ class ReleasePackTest extends BaseEventTest {
 
         assertThat(selection.getPage()).isEqualTo("releasePackWhichPacks");
         assertThat(selection.getContext()).isEqualTo(DisplayContext.Mandatory);
+    }
+
+    @Test
+    void shouldCarryHasHeldPacksSoItsRolesCanReadTheShowCondition() {
+        Field<?, ?, ?, ?> hasHeldPacks = eventFields()
+            .filter(field -> "hasHeldPacks".equals(field.getId()))
+            .findFirst()
+            .orElseThrow();
+
+        assertThat(hasHeldPacks.getContext()).isEqualTo(DisplayContext.ReadOnly);
+        assertThat(hasHeldPacks.getShowCondition()).isEqualTo(ShowConditions.NEVER_SHOW);
     }
 
     @Test
