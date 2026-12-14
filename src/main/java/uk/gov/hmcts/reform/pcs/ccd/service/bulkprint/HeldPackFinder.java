@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
@@ -13,8 +14,12 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
+import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -28,22 +33,22 @@ import java.util.stream.Stream;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
 
 /**
- * Finds the documents the bulk print sweep is holding back, for court staff to release with the Release Pack event.
+ * Finds what the bulk print sweep is holding back, for court staff to release with the Release Pack event.
  * It asks {@link PackSkipRules}, so the list matches what the sweep holds: the claim form while the claim pack is
  * held, each submitted defence form and issued counterclaim while the defence pack is held, and each gen app the
- * gen-app sweep would post that is held for translation. Issued without-notice gen apps are listed too: the sweep
- * never posts them, but their notifications are withheld by the nature of the application. A document already
- * posted to anyone is not held. Documents are listed as Case File View shows them: by category, then by date.
+ * gen-app sweep would post that is held for translation. Two more are listed though the sweep never holds them:
+ * issued without-notice gen apps, whose notifications are withheld by the nature of the application, and pending
+ * counterclaims with a Help with Fees reference, which wait for court staff to check the Help with Fees covers the
+ * fee. A document already posted to anyone is not held. They are listed as Case File View shows documents: by
+ * category, then by date.
  */
 @Service
 public class HeldPackFinder {
 
     private static final Comparator<HeldPack> CASE_FILE_VIEW_ORDER = Comparator
-        .comparingInt((HeldPack heldPack) -> categoryOrder(heldPack.document()))
-        .thenComparing(heldPack -> heldPack.document().getSubmittedDate(),
-                       Comparator.nullsLast(Comparator.naturalOrder()))
-        .thenComparing(heldPack -> heldPack.document().getFileName(),
-                       Comparator.nullsLast(Comparator.naturalOrder()));
+        .comparingInt(HeldPackFinder::categoryOrder)
+        .thenComparing(HeldPackFinder::submittedDate, Comparator.nullsLast(Comparator.naturalOrder()))
+        .thenComparing(HeldPack::label, Comparator.nullsLast(Comparator.naturalOrder()));
 
     private final ClaimActivityLogRepository claimActivityLogRepository;
     private final SentPackDocuments sentPackDocuments;
@@ -72,6 +77,7 @@ public class HeldPackFinder {
         List<HeldPack> candidates = new ArrayList<>();
         addClaimPack(candidates, pcsCase, claim);
         addDefencePacks(candidates, pcsCase);
+        addHelpWithFeesCounterClaims(candidates, pcsCase);
         addGenAppPacks(candidates, pcsCase, claim);
         if (candidates.isEmpty()) {
             return List.of();
@@ -79,7 +85,7 @@ public class HeldPackFinder {
 
         Set<UUID> sentDocumentIds = sentDocumentIds(pcsCase);
         return candidates.stream()
-            .filter(heldPack -> !sentDocumentIds.contains(heldPack.document().getId()))
+            .filter(heldPack -> heldPack.document() == null || !sentDocumentIds.contains(heldPack.document().getId()))
             .sorted(CASE_FILE_VIEW_ORDER)
             .toList();
     }
@@ -102,6 +108,13 @@ public class HeldPackFinder {
                 candidates.add(new HeldPack(HeldPackType.COUNTERCLAIM, document));
             }
         }
+    }
+
+    // No form exists until the counterclaim is issued, so the counterclaim itself is what is held.
+    private void addHelpWithFeesCounterClaims(List<HeldPack> candidates, PcsCaseEntity pcsCase) {
+        streamOf(pcsCase.getCounterClaims())
+            .filter(HeldPackFinder::isPendingWithHelpWithFees)
+            .forEach(counterClaim -> candidates.add(HeldPack.pendingCounterClaim(counterClaim)));
     }
 
     private void addGenAppPacks(List<HeldPack> candidates, PcsCaseEntity pcsCase, ClaimEntity claim) {
@@ -127,6 +140,11 @@ public class HeldPackFinder {
                 || document.getCounterClaim().getStatus() == CounterClaimState.COUNTER_CLAIM_ISSUED);
     }
 
+    private static boolean isPendingWithHelpWithFees(CounterClaimEntity counterClaim) {
+        return counterClaim.getStatus() == CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED
+            && StringUtils.isNotBlank(counterClaim.getHwfReferenceNumber());
+    }
+
     private boolean isIssuedWithoutNotice(GenAppEntity genApp) {
         return genApp.getState() == GenAppState.GEN_APP_ISSUED
             && genApp.getSubmissionDocument() != null
@@ -145,12 +163,24 @@ public class HeldPackFinder {
             .collect(Collectors.toSet());
     }
 
-    private static int categoryOrder(DocumentEntity document) {
+    // A counterclaim form is filed under statements of case, so a pending counterclaim sorts with them.
+    private static int categoryOrder(HeldPack heldPack) {
+        String categoryId = heldPack.document() == null
+            ? CaseFileCategory.STATEMENTS_OF_CASE.getId()
+            : heldPack.document().getCategoryId();
         return Arrays.stream(CaseFileCategory.values())
-            .filter(category -> category.getId().equals(document.getCategoryId()))
+            .filter(category -> category.getId().equals(categoryId))
             .mapToInt(CaseFileCategory::getDisplayOrder)
             .findFirst()
             .orElse(Integer.MAX_VALUE);
+    }
+
+    private static Instant submittedDate(HeldPack heldPack) {
+        if (heldPack.document() != null) {
+            return heldPack.document().getSubmittedDate();
+        }
+        LocalDateTime submitted = heldPack.pendingCounterClaim().getClaimSubmittedDate();
+        return submitted == null ? null : submitted.toInstant(ZoneOffset.UTC);
     }
 
     private static <T> Stream<T> streamOf(Collection<T> values) {

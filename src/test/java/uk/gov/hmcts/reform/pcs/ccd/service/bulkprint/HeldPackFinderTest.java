@@ -6,6 +6,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -227,6 +230,54 @@ class HeldPackFinderTest {
     }
 
     @Test
+    @DisplayName("Lists a pending counterclaim with a Help with Fees reference, though it has no form yet")
+    void shouldListPendingCounterClaimWithHelpWithFees() {
+        PcsCaseEntity pcsCase = caseWith(claim(LanguageUsed.ENGLISH, claimForm()));
+        CounterClaimEntity counterClaim = pendingCounterClaim(pcsCase, "HWF-A1B-2C3");
+        pcsCase.setCounterClaims(List.of(counterClaim));
+
+        assertThat(underTest.findHeldPacks(pcsCase)).containsExactly(HeldPack.pendingCounterClaim(counterClaim));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = " ")
+    @DisplayName("Does not list a pending counterclaim waiting for its fee to be paid")
+    void shouldNotListPendingCounterClaimAwaitingPayment(String hwfReference) {
+        PcsCaseEntity pcsCase = caseWith(claim(LanguageUsed.ENGLISH, claimForm()));
+        pcsCase.setCounterClaims(List.of(pendingCounterClaim(pcsCase, hwfReference)));
+
+        assertThat(underTest.findHeldPacks(pcsCase)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Does not list an issued counterclaim for its Help with Fees reference alone")
+    void shouldNotListIssuedCounterClaimForHelpWithFeesAlone() {
+        PcsCaseEntity pcsCase = caseWith(claim(LanguageUsed.ENGLISH, claimForm()));
+        CounterClaimEntity counterClaim = pendingCounterClaim(pcsCase, "HWF-A1B-2C3");
+        counterClaim.setStatus(CounterClaimState.COUNTER_CLAIM_ISSUED);
+        pcsCase.setCounterClaims(List.of(counterClaim));
+
+        assertThat(underTest.findHeldPacks(pcsCase)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Lists a pending Help with Fees counterclaim with the statements of case, by date submitted")
+    void shouldListPendingCounterClaimWithStatementsOfCase() {
+        DocumentEntity claimForm = claimForm();
+        DocumentEntity genAppForm = document(DocumentType.GENERAL_APPLICATION, CaseFileCategory.APPLICATIONS, 1);
+        GenAppEntity genApp = genApp(claimant, VerticalYesNo.YES, LanguageUsed.ENGLISH, genAppForm);
+        PcsCaseEntity pcsCase = caseWith(claim(LanguageUsed.WELSH, claimForm), genApp);
+        CounterClaimEntity counterClaim = pendingCounterClaim(pcsCase, "HWF-A1B-2C3");
+        pcsCase.setCounterClaims(List.of(counterClaim));
+
+        assertThat(underTest.findHeldPacks(pcsCase)).containsExactly(
+            new HeldPack(HeldPackType.CLAIM, claimForm),
+            HeldPack.pendingCounterClaim(counterClaim),
+            new HeldPack(HeldPackType.GEN_APP, genAppForm));
+    }
+
+    @Test
     @DisplayName("Lists documents in Case File View order: by category, then by date")
     void shouldListInCaseFileViewOrder() {
         DocumentEntity claimForm = claimForm();
@@ -280,6 +331,18 @@ class HeldPackFinderTest {
 
     private CounterClaimEntity counterClaim(CounterClaimState status) {
         return CounterClaimEntity.builder().status(status).languageUsed(LanguageUsed.ENGLISH).build();
+    }
+
+    private CounterClaimEntity pendingCounterClaim(PcsCaseEntity pcsCase, String hwfReference) {
+        return CounterClaimEntity.builder()
+            .id(UUID.randomUUID())
+            .pcsCase(pcsCase)
+            .party(defendant)
+            .status(CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED)
+            .languageUsed(LanguageUsed.ENGLISH)
+            .hwfReferenceNumber(hwfReference)
+            .claimSubmittedDate(LocalDateTime.ofInstant(NOW, ZoneOffset.UTC).minusDays(5))
+            .build();
     }
 
     private DocumentEntity claimForm() {

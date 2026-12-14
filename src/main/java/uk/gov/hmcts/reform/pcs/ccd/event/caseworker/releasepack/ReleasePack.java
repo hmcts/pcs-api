@@ -82,8 +82,8 @@ public class ReleasePack implements CCDConfig<PCSCase, State, UserRole> {
 
         List<DynamicStringListElement> heldPacks = heldPackFinder.findHeldPacks(pcsCaseEntity).stream()
             .map(heldPack -> DynamicStringListElement.builder()
-                .code(heldPack.document().getId().toString())
-                .label(heldPack.document().getFileName())
+                .code(heldPack.code())
+                .label(heldPack.label())
                 .build())
             .toList();
 
