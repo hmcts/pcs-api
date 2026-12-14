@@ -8,7 +8,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -170,22 +169,6 @@ class ShowConditionsTest {
         RED,
         GREEN,
         BLUE
-    }
-
-    private static Map<FeatureFlag, String> getFeatureFlagFieldMap() {
-        Map<FeatureFlag, String> flagToFieldMap = new HashMap<>();
-        flagToFieldMap.put(RELEASE_1_DOT_2, "featureFlags.release1dot2Enabled");
-        flagToFieldMap.put(RELEASE_1_DOT_3, "featureFlags.release1dot3Enabled");
-        flagToFieldMap.put(RELEASE_1B, "featureFlags.release1bEnabled");
-        flagToFieldMap.put(RELEASE_1_DOT_4, "featureFlags.release1dot4Enabled");
-        flagToFieldMap.put(CASEWORKER_EVENTS, "featureFlags.caseWorkerEventsEnabled");
-        flagToFieldMap.put(WALES_MAKE_A_CLAIM, "featureFlags.walesMakeAClaimEnabled");
-        flagToFieldMap.put(CUI_RESPOND_TO_CLAIM_LR, "featureFlags.cuiRespondToClaimLrEnabled");
-        flagToFieldMap.put(MAKE_ORDER, "featureFlags.makeOrderEnabled");
-        flagToFieldMap.put(ENFORCEMENT, "featureFlags.enforcementEnabled");
-        flagToFieldMap.put(CASE_MANAGEMENT_R2, "featureFlags.caseManagementR2Enabled");
-        flagToFieldMap.put(BAILIFF_MANAGEMENT, "featureFlags.bailiffManagementEnabled");
-        return flagToFieldMap;
     }
 
 }

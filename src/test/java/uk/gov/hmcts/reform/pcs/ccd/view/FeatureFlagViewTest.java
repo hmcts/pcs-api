@@ -15,7 +15,6 @@ import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -121,22 +120,6 @@ class FeatureFlagViewTest {
     private static Stream<FeatureFlag> unsupportedFeatureFlags() {
         return Arrays.stream(FeatureFlag.values())
             .filter(flag -> !FLAG_GETTERS.containsKey(flag));
-    }
-
-    private static Map<FeatureFlag, Function<FeatureFlags, VerticalYesNo>> createFlagGetterMap() {
-        Map<FeatureFlag, Function<FeatureFlags, VerticalYesNo>> getterMap = new HashMap<>();
-        getterMap.put(CASEWORKER_EVENTS, FeatureFlags::getCaseWorkerEventsEnabled);
-        getterMap.put(RELEASE_1_DOT_2, FeatureFlags::getRelease1dot2Enabled);
-        getterMap.put(RELEASE_1_DOT_3, FeatureFlags::getRelease1dot3Enabled);
-        getterMap.put(RELEASE_1B, FeatureFlags::getRelease1bEnabled);
-        getterMap.put(RELEASE_1_DOT_4, FeatureFlags::getRelease1dot4Enabled);
-        getterMap.put(WALES_MAKE_A_CLAIM, FeatureFlags::getWalesMakeAClaimEnabled);
-        getterMap.put(CUI_RESPOND_TO_CLAIM_LR, FeatureFlags::getCuiRespondToClaimLrEnabled);
-        getterMap.put(MAKE_ORDER, FeatureFlags::getMakeOrderEnabled);
-        getterMap.put(ENFORCEMENT, FeatureFlags::getEnforcementEnabled);
-        getterMap.put(CASE_MANAGEMENT_R2, FeatureFlags::getCaseManagementR2Enabled);
-        getterMap.put(BAILIFF_MANAGEMENT, FeatureFlags::getBailiffManagementEnabled);
-        return getterMap;
     }
 
 }
