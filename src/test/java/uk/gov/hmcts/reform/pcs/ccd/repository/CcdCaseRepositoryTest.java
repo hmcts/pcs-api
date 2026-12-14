@@ -50,4 +50,26 @@ class CcdCaseRepositoryTest {
         assertThat(sql).contains("fp.status = 'PAID'");
         assertThat(sql).contains("NOT EXISTS");
     }
+
+    @Test
+    void shouldExcludeCasesWithAGeneralApplicationFromExpiredDraftCandidates() {
+        CcdCaseRepository underTest = new CcdCaseRepository(jdbcTemplate, namedParameterJdbcTemplate);
+        when(namedParameterJdbcTemplate.query(
+            anyString(),
+            any(SqlParameterSource.class),
+            ArgumentMatchers.<RowMapper<Long>>any()
+        )).thenReturn(List.of(1L));
+
+        underTest.findExpiredDraftCases(30, 200);
+
+        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(namedParameterJdbcTemplate).query(
+            sqlCaptor.capture(),
+            any(SqlParameterSource.class),
+            ArgumentMatchers.<RowMapper<Long>>any()
+        );
+
+        assertThat(sqlCaptor.getValue())
+            .contains("INNER JOIN public.general_application ga ON ga.case_id = pc.id");
+    }
 }
