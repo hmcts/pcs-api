@@ -52,23 +52,52 @@ submission with several documents gives the WLU several tasks; that is open for 
 - **Uploads nobody asked for** (the ticket's "Next steps" event): a row created already translated, against the
   chosen case document, or with a description for "Other".
 
-## Upload by link
+## The translation workspace and its links
 
-ExUI passes only `?tid=` from an event's URL into the client context it sends CCD. pcs-api cannot see any other
-parameter, and does not know WA task ids. So:
+Uploads happen in pcs-frontend's translation workspace, an external event (`ext:uploadTranslation`) built like make
+order and confirm order review.
 
-- **From the task**: `.../trigger/uploadTranslation?tid=${[id]}`. ExUI puts the task, with its row id, in the client
-  context. The upload is for that row, with no choice to make.
-- **From anywhere else** (a list of pending translations, a document): see the PR description for the option chosen.
+- **Left**: one entry per `document_translation` row. Each shows its Case File View name, its date (the date made, for
+  an order), who it is for, the languages and its status (waiting, uploaded or cancelled). Selecting one previews
+  its source PDF, which the frontend fetches from the case document store as the user, and only for rows pcs-api sent.
+- **Right**: the selected document's upload: one PDF, submitted on its own as one event, which completes its row and
+  task. A large batch can be done in sittings. "Something not listed" takes a description (up to 75 characters) and
+  a language, and has no source document.
+- **Links**: the task, the Translations tab and Next steps all open the workspace. A link naming a translation
+  selects it.
+
+```
+WA task / Translations tab link
+  {frontendUrl}/cases/{ref}/event/ext:uploadTranslation?expected_sub=..&translationId=..[&taskId=${[id]}]
+    -> pcs-frontend checks expected_sub is the signed-in user and hands translationId and taskId on
+    -> /case/{ref}/translations?translationId=..&taskId=..
+         starts ext:uploadTranslation with Client-Context {"translationId": ..}
+         pcs-api's start returns the case's rows, the selected one and whether this user may upload
+Next steps -> XUI redirects ext: events to pcs-frontend with expected_sub -> the same page, nothing selected
+```
+
+Why this flow: ExUI passes only `?tid=` into the client context it sends CCD, so a link outside a task cannot tell an
+ExUI event which document it is for, and pcs-api does not know WA task ids. An `ext:` event's start, made by
+pcs-frontend, carries its own client context. This is the existing make order pattern, and it keeps no server-side
+state.
+
+Authority stays in pcs-api. The CCD grant limits the event to the Welsh Language Unit and hearing centre roles
+(`wlu-admin`, `wlu-team-leader`, `hearing-centre-admin`, `hearing-centre-team-leader`). The start says whether this
+user may upload, from their role assignments, and the submit checks again. The frontend shows only what it is told.
+The upload is attached to the case with the document store's hash token, as draft uploads are. A task is completed
+as the user when the upload came from its link; otherwise it is cancelled by its row id.
+
+Before the flag, a task links to the ExUI `uploadTranslation` event with `?tid=`, as on #3411.
 
 ## Replacing the `*_TRANSLATED` types and radios
 
-The ticket's "What does the translation relate to?" radios (main claim, applications, counterclaims, responses,
-Other) and "What have you translated?" radios (form or supporting document) record a submission and a
-`*_TRANSLATED` type, but not which document. Here the user chooses the document itself. The choices are the case's
-documents, named as Case File View names them, orders with their order date, plus "Other". Started from a task or
-link, the document is already known. Language, PDF only, up to 25 files, the roles and the feature flag stay as the
-ticket has them.
+The ticket's radios record a submission and a `*_TRANSLATED` type, but not which document. "What does the
+translation relate to?" offers the main claim, applications, counterclaims, responses and Other. "What have you
+translated?" offers a form or a supporting document. Here every document needing translation is a row, so staff
+choose the document itself. They pick it from the workspace's list, or arrive with it chosen from a task or the tab.
+A translation is identified by its row, never by its type. The ticket's other rules are kept: language, PDF only, one
+file per translation, the roles, the 75-character "Other" description and the feature flag. The 25-file limit does
+not apply, as each upload is an event of its own.
 
 ## Migrating master's translate tasks
 
