@@ -93,15 +93,5 @@ export const recordWarrantReturn = {
       { type: `empty`, input: `empty`, errMessage: `Return date and time is required`, errInlineMessage: `Return date and time is required` },
       { type: `invalid`, dateTime: invalidDateTime, errMessage: `The data entered is not valid for Return date and time`, errInlineMessage: `The data entered is not valid for Return date and time` },
     ],
-
-    errorBailiffDateField3: [
-      { type: `empty`, input: `empty`, errMessage: `Return date and time is required`, errInlineMessage: `Return date and time is required` },
-      { type: `invalid`, dateTime: invalidDateTime, errMessage: `The data entered is not valid for Return date and time`, errInlineMessage: `The data entered is not valid for Return date and time` },
-    ],
-
-    errorBailiffDateField4: [
-      { type: `empty`, input: `empty`, errMessage: `Return date and time is required`, errInlineMessage: `Return date and time is required` },
-      { type: `invalid`, dateTime: invalidDateTime, errMessage: `The data entered is not valid for Return date and time`, errInlineMessage: `The data entered is not valid for Return date and time` },
-    ],
   },
 };

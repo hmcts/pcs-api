@@ -406,7 +406,7 @@ export class ErrorValidationAction implements IAction {
 
       await performAction('inputErrorValidation', {
         validationType: recordWarrantReturn.errorValidationType.six,
-        inputArray: recordWarrantReturn.errorValidationField.errorBailiffDateField3,
+        inputArray: recordWarrantReturn.errorValidationField.errorBailiffDateField2,
         header: recordWarrantReturn.thereIsProbErrorMessageHeader,
         question: recordWarrantReturn.returnDateTimeHiddenQuestion,
         drpDownQuestion: recordWarrantReturn.outcomeSelectHiddenLabel,
@@ -416,7 +416,7 @@ export class ErrorValidationAction implements IAction {
 
       await performAction('inputErrorValidation', {
         validationType: recordWarrantReturn.errorValidationType.six,
-        inputArray: recordWarrantReturn.errorValidationField.errorBailiffDateField4,
+        inputArray: recordWarrantReturn.errorValidationField.errorBailiffDateField2,
         header: recordWarrantReturn.thereIsProbErrorMessageHeader,
         question: recordWarrantReturn.returnDateTimeHiddenQuestion,
         drpDownQuestion: recordWarrantReturn.returnSelectLabel,
