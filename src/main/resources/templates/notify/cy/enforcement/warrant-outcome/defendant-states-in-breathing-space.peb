@@ -25,12 +25,12 @@ Annwyl {{ salutationName }}
 
 Ni fydd y beili yn troi allan oherwydd bod y diffynyddion wedi hysbysu'r llys eu bod mewn Moratoriwm Lle i Anadlu neu Foratoriwm Argyfwng Iechyd Meddwl.
 
-Os nad ydych yn credu bod hyn yn gywir, cysylltwch ‚'r llys o fewn 7 diwrnod. Gallwch naill ai:
+Os nad ydych yn credu bod hyn yn gywir, cysylltwch â'r llys o fewn 7 diwrnod. Gallwch naill ai:
 
 * anfon e-bost neu lythyr gan ddefnyddio'r manylion cyswllt isod
 * uwchlwytho gwybodaeth ychwanegol yn eich cyfrif ar-lein a'i chategoreiddio fel 'gohebiaeth orfodi'
 
-Mewngofnodwch iích cyfrif ar-lein yn: {{ caseOverviewUrl}}
+Mewngofnodwch i’ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
 
 Ni fydd troi allan yn cael ei drefnu tra bo'r moratoriwm yn mynd rhagddo a bydd unrhyw gamau yn cael eu hatal.
 

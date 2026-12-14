@@ -20,7 +20,7 @@ Annwyl {{ salutationName }}
 
 {% include "notify/cy/includes/case-number-and-name" %}
 
-Nid oedd y beili yn gallu cwblhau'r troi allan gan nad oeddent yn gallu mynd i mewn i'r eiddo.  Roedd mynediad naill ai drwy gi‚t, yn cael ei reoli gan system ddiogelwch neu wedi'i gyfyngu.
+Nid oedd y beili yn gallu cwblhau'r troi allan gan nad oeddent yn gallu mynd i mewn i'r eiddo. Roedd mynediad naill ai drwy giât, yn cael ei reoli gan system ddiogelwch neu wedi'i gyfyngu.
 
 Mae'r warant wedi'i chau gan nad oedd modd ei gweithredu.
 
