@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PartySupport;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.PartyFlagDuplicateValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -38,9 +40,12 @@ class ManageSupportTest extends BaseEventTest {
     @InjectMocks
     private ManageSupport underTest;
 
+    private final PcsCaseEntity storedCase = new PcsCaseEntity();
+
     @BeforeEach
     void setUp() {
         setEventUnderTest(underTest);
+        lenient().when(pcsCaseService.loadCase(TEST_CASE_REFERENCE)).thenReturn(storedCase);
     }
 
     @Test
@@ -68,7 +73,7 @@ class ManageSupportTest extends BaseEventTest {
         // Given
         PCSCase pcsCase = PCSCase.builder().build();
         List<String> duplicateErrors = List.of("More than one of the same flag cannot be added");
-        when(partyFlagDuplicateValidator.validatePartySupportFlags(pcsCase.getPartySupport()))
+        when(partyFlagDuplicateValidator.validatePartySupportFlags(pcsCase.getPartySupport(), storedCase.getParties()))
             .thenReturn(duplicateErrors);
 
         // When
@@ -83,7 +88,7 @@ class ManageSupportTest extends BaseEventTest {
     void shouldSaveSupportFlagsWhenThereAreNoDuplicateFlagErrors() {
         // Given
         PCSCase pcsCase = PCSCase.builder().build();
-        when(partyFlagDuplicateValidator.validatePartySupportFlags(pcsCase.getPartySupport()))
+        when(partyFlagDuplicateValidator.validatePartySupportFlags(pcsCase.getPartySupport(), storedCase.getParties()))
             .thenReturn(List.of());
 
         // When

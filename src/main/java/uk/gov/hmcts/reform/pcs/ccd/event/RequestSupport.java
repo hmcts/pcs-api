@@ -66,7 +66,8 @@ public class RequestSupport implements CCDConfig<PCSCase, State, UserRole> {
 
         log.debug("External user requested support for {}", caseReference);
 
-        List<String> errors = partyFlagDuplicateValidator.validatePartySupportFlags(pcsCase.getPartySupport());
+        List<String> errors = partyFlagDuplicateValidator.validatePartySupportFlags(
+            pcsCase.getPartySupport(), pcsCaseService.loadCase(caseReference).getParties());
         if (!errors.isEmpty()) {
             return SubmitResponse.<State>builder().errors(errors).build();
         }

@@ -32,7 +32,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.RecurrenceFrequ
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
 import uk.gov.hmcts.reform.pcs.ccd.page.respondpossessionclaim.page.RespondToPossessionDraftSavePage;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.PartyFlagDuplicateValidator;
+import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
@@ -72,20 +74,29 @@ class RespondToPossessionDraftSavePageTest extends BasePageTest {
     private OrganisationService organisationService;
     @Mock
     private PartyFlagDuplicateValidator partyFlagDuplicateValidator;
+    @Mock
+    private PartyService partyService;
     @Captor
     private ArgumentCaptor<PCSCase> pcsCaseCaptor;
+
+    private static final String CITIZEN_IDAM_ID = "citizen-idam-id";
+    private final PartyEntity citizenParty = PartyEntity.builder().id(UUID.randomUUID()).build();
 
     @BeforeEach
     void setUp() {
         lenient().when(securityContextService.getCurrentUserDetails()).thenReturn(userInfo);
+        lenient().when(securityContextService.getCurrentUserId()).thenReturn(CITIZEN_IDAM_ID);
         lenient().when(userInfo.getRoles()).thenReturn(List.of(UserRole.CITIZEN.getRole()));
-        lenient().when(partyFlagDuplicateValidator.validateSubmittedFlags(any())).thenReturn(List.of());
+        lenient().when(partyService.getPartyEntityByIdamId(CITIZEN_IDAM_ID, TEST_CASE_REFERENCE))
+            .thenReturn(citizenParty);
+        lenient().when(partyFlagDuplicateValidator.validateAgainstStoredFlags(any(), any())).thenReturn(List.of());
         setPageUnderTest(new RespondToPossessionDraftSavePage(
             draftCaseDataService,
             securityContextService,
             legalRepPartySelectionService,
             organisationService,
-            partyFlagDuplicateValidator
+            partyFlagDuplicateValidator,
+            partyService
         ));
     }
 
@@ -133,7 +144,7 @@ class RespondToPossessionDraftSavePageTest extends BasePageTest {
         PCSCase caseData = buildCaseData(PossessionClaimResponse.builder()
                                              .defendantFlags(defendantFlags)
                                              .build());
-        when(partyFlagDuplicateValidator.validateSubmittedFlags(defendantFlags))
+        when(partyFlagDuplicateValidator.validateAgainstStoredFlags(citizenParty, defendantFlags))
             .thenReturn(List.of(DUPLICATE_FLAG_ERROR));
 
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
@@ -142,6 +153,46 @@ class RespondToPossessionDraftSavePageTest extends BasePageTest {
         verify(draftCaseDataService, never()).saveUnsubmittedEventData(
             anyLong(), any(), eq(respondPossessionClaim), isNull()
         );
+    }
+
+    @Test
+    void shouldCheckLegalRepresentativeFlagsAgainstTheRepresentedParty() {
+        UUID representedPartyId = UUID.randomUUID();
+        PartyEntity representedParty = PartyEntity.builder().id(representedPartyId).build();
+        when(userInfo.getRoles()).thenReturn(List.of(UserRole.DEFENDANT_SOLICITOR.getRole()));
+        when(organisationService.getOrganisationIdForCurrentUser()).thenReturn("org");
+        when(legalRepPartySelectionService.getRespondingPartyId(TEST_CASE_REFERENCE, "org"))
+            .thenReturn(Optional.of(representedPartyId));
+        when(partyService.getPartyEntityById(representedPartyId, TEST_CASE_REFERENCE)).thenReturn(representedParty);
+        Flags defendantFlags = Flags.builder()
+            .details(List.of(
+                ListValue.<FlagDetail>builder()
+                    .value(FlagDetail.builder().flagCode("RA0042").status("Requested").build())
+                    .build()
+            ))
+            .build();
+        PCSCase caseData = buildCaseData(PossessionClaimResponse.builder()
+                                             .defendantFlags(defendantFlags)
+                                             .build());
+        when(partyFlagDuplicateValidator.validateAgainstStoredFlags(representedParty, defendantFlags))
+            .thenReturn(List.of(DUPLICATE_FLAG_ERROR));
+
+        AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
+
+        assertThat(response.getErrors()).containsExactly(DUPLICATE_FLAG_ERROR);
+        verify(draftCaseDataService, never()).saveUnsubmittedEventData(
+            anyLong(), any(), any(), any(), any(), any()
+        );
+    }
+
+    @Test
+    void shouldNotLoadThePartyWhenTheDraftHasNoFlags() {
+        PCSCase caseData = buildCaseData(PossessionClaimResponse.builder().build());
+
+        AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
+
+        assertThat(response.getErrors()).isNull();
+        verify(partyService, never()).getPartyEntityByIdamId(any(), anyLong());
     }
 
     @Test

@@ -18,14 +18,19 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.DefendantContactDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.DefendantResponses;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.AddressValidator;
+import uk.gov.hmcts.reform.pcs.ccd.service.PartyFlagDuplicateValidator;
 import uk.gov.hmcts.reform.pcs.ccd.util.PostcodeValidator;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
+import uk.gov.hmcts.ccd.sdk.type.Flags;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class SubmitResponseFactoryTest {
@@ -33,14 +38,44 @@ class SubmitResponseFactoryTest {
 
     @Mock
     private FeatureToggleService featureToggleService;
+    @Mock
+    private PartyFlagDuplicateValidator partyFlagDuplicateValidator;
 
     private SubmitResponseFactory submitResponseFactory;
 
     @BeforeEach
     void setUp() {
         submitResponseFactory = new SubmitResponseFactory(
-            new AddressValidator(new PostcodeValidator(), featureToggleService)
+            new AddressValidator(new PostcodeValidator(), featureToggleService),
+            partyFlagDuplicateValidator
         );
+    }
+
+    @Test
+    void shouldRejectSubmitWhenSupportFlagsDuplicateAFlagSavedOnTheParty() {
+        Flags defendantFlags = Flags.builder().build();
+        PossessionClaimResponse storedDraft = PossessionClaimResponse.builder().defendantFlags(defendantFlags).build();
+        PartyEntity defendantParty = PartyEntity.builder().build();
+        when(partyFlagDuplicateValidator.validateAgainstStoredFlags(defendantParty, defendantFlags))
+            .thenReturn(List.of(PartyFlagDuplicateValidator.DUPLICATE_FLAG_ERROR));
+
+        Optional<SubmitResponse<State>> result =
+            submitResponseFactory.validateNoDuplicateFlags(storedDraft, defendantParty, CASE_REFERENCE);
+
+        assertThat(result).isPresent();
+        assertThat(result.get().getErrors()).containsExactly(PartyFlagDuplicateValidator.DUPLICATE_FLAG_ERROR);
+    }
+
+    @Test
+    void shouldAllowSubmitWhenSupportFlagsHaveNoDuplicates() {
+        PossessionClaimResponse storedDraft = PossessionClaimResponse.builder().build();
+        PartyEntity defendantParty = PartyEntity.builder().build();
+        when(partyFlagDuplicateValidator.validateAgainstStoredFlags(defendantParty, null)).thenReturn(List.of());
+
+        Optional<SubmitResponse<State>> result =
+            submitResponseFactory.validateNoDuplicateFlags(storedDraft, defendantParty, CASE_REFERENCE);
+
+        assertThat(result).isEmpty();
     }
 
     @Test

@@ -71,6 +71,12 @@ public class CitizenSubmissionEventStrategy implements RespondPossessionClaimSub
 
         PartyEntity defendantParty = partyService.getPartyEntityByIdamId(currentUserIdamId, caseReference);
 
+        Optional<SubmitResponse<State>> duplicateFlagResponse =
+            submitResponseFactory.validateNoDuplicateFlags(responseDraftData, defendantParty, caseReference);
+        if (duplicateFlagResponse.isPresent()) {
+            return duplicateFlagResponse.get();
+        }
+
         RespondPossessionClaimSubmitPersistenceResult persistenceResult = respondPossessionClaimSubmitService
             .persistFinalSubmit(caseReference, responseDraftData, defendantParty, JourneyType.CITIZEN);
 

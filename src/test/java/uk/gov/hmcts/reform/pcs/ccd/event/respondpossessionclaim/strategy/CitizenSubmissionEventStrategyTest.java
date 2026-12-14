@@ -116,6 +116,30 @@ class CitizenSubmissionEventStrategyTest {
     }
 
     @Test
+    void shouldNotSaveTheResponseWhenSupportFlagsDuplicateAFlagSavedOnTheParty() {
+        DefendantResponses responses = DefendantResponses.builder()
+            .tenancyTypeConfirmation(YesNoNotSure.YES)
+            .build();
+        PCSCase caseData = createDraftSaveCaseData(responses);
+        final SubmitResponse<State> duplicateFlagResponse = SubmitResponse.<State>builder()
+            .errors(List.of("More than one of the same flag cannot be added"))
+            .build();
+
+        stubDraft(caseData);
+        when(securityContextService.getCurrentUserId()).thenReturn(TEST_IDAM_ID);
+        when(eventPayload.caseReference()).thenReturn(CASE_REFERENCE);
+        when(partyService.getPartyEntityByIdamId(TEST_IDAM_ID, CASE_REFERENCE)).thenReturn(defendantParty);
+        when(submitResponseFactory.validateNoDuplicateFlags(
+            caseData.getPossessionClaimResponse(), defendantParty, CASE_REFERENCE))
+            .thenReturn(Optional.of(duplicateFlagResponse));
+
+        SubmitResponse<State> result = underTest.process(eventPayload);
+
+        assertThat(result).isSameAs(duplicateFlagResponse);
+        verify(respondPossessionClaimSubmitService, never()).persistFinalSubmit(anyLong(), any(), any(), any());
+    }
+
+    @Test
     void shouldThrowExceptionWhenNoDraftFound() {
         when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, respondPossessionClaim))
             .thenReturn(Optional.empty());

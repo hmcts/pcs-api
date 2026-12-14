@@ -14,6 +14,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PartySupport;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.entity.CasePartyFlagEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.FlagRefDataEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -158,7 +161,7 @@ class PartyFlagDuplicateValidatorTest {
     void shouldRejectDuplicateSupportFlags() {
         List<String> errors = underTest.validatePartySupportFlags(List.of(
             partySupport(flags(flag(SIGN_LANGUAGE_FLAG_CODE, "Active"), flag(SIGN_LANGUAGE_FLAG_CODE, "Requested")))
-        ));
+        ), List.of());
 
         assertThat(errors).containsExactly(DUPLICATE_FLAG_ERROR);
     }
@@ -167,9 +170,94 @@ class PartyFlagDuplicateValidatorTest {
     void shouldAllowMultipleOtherSupportFlags() {
         List<String> errors = underTest.validatePartySupportFlags(List.of(
             partySupport(flags(flag(OTHER_FLAG_CODE, "Active"), flag(OTHER_FLAG_CODE, "Active")))
+        ), List.of());
+
+        assertThat(errors).isEmpty();
+    }
+
+    @Test
+    void shouldRejectSupportFlagThatDuplicatesAFlagSavedOnTheParty() {
+        PartyEntity storedParty = storedParty(storedFlag(SIGN_LANGUAGE_FLAG_CODE, "Active"));
+
+        List<String> errors = underTest.validatePartySupportFlags(List.of(
+            partySupport(storedParty.getId(), flags(flag(SIGN_LANGUAGE_FLAG_CODE, "Requested")))
+        ), List.of(storedParty));
+
+        assertThat(errors).containsExactly(DUPLICATE_FLAG_ERROR);
+    }
+
+    @Test
+    void shouldOnlyCompareSupportFlagsWithTheirOwnParty() {
+        PartyEntity otherParty = storedParty(storedFlag(SIGN_LANGUAGE_FLAG_CODE, "Active"));
+        PartyEntity supportedParty = storedParty();
+
+        List<String> errors = underTest.validatePartySupportFlags(List.of(
+            partySupport(supportedParty.getId(), flags(flag(SIGN_LANGUAGE_FLAG_CODE, "Requested")))
+        ), List.of(otherParty, supportedParty));
+
+        assertThat(errors).isEmpty();
+    }
+
+    @Test
+    void shouldRejectARequestedFlagWhenTheSameFlagIsActiveOnTheParty() {
+        PartyEntity storedParty = storedParty(storedFlag(SIGN_LANGUAGE_FLAG_CODE, "Active"));
+
+        List<String> errors = underTest.validateAgainstStoredFlags(
+            storedParty, flags(flag(SIGN_LANGUAGE_FLAG_CODE, "Requested")));
+
+        assertThat(errors).containsExactly(DUPLICATE_FLAG_ERROR);
+    }
+
+    @Test
+    void shouldCountASavedFlagThatIsSentBackOnlyOnce() {
+        CasePartyFlagEntity savedFlag = storedFlag(SIGN_LANGUAGE_FLAG_CODE, "Requested");
+        PartyEntity storedParty = storedParty(savedFlag);
+
+        List<String> errors = underTest.validateAgainstStoredFlags(
+            storedParty, flags(flag(savedFlag.getId(), SIGN_LANGUAGE_FLAG_CODE, "Requested")));
+
+        assertThat(errors).isEmpty();
+    }
+
+    @Test
+    void shouldUseTheSubmittedStatusOfASavedFlagThatIsSentBack() {
+        CasePartyFlagEntity savedFlag = storedFlag(SIGN_LANGUAGE_FLAG_CODE, "Requested");
+        PartyEntity storedParty = storedParty(savedFlag);
+
+        List<String> errors = underTest.validateAgainstStoredFlags(storedParty, flags(
+            flag(savedFlag.getId(), SIGN_LANGUAGE_FLAG_CODE, "Inactive"),
+            flag(SIGN_LANGUAGE_FLAG_CODE, "Requested")
         ));
 
         assertThat(errors).isEmpty();
+    }
+
+    @Test
+    void shouldAllowAFlagWhenTheSavedOneIsInactive() {
+        PartyEntity storedParty = storedParty(storedFlag(SIGN_LANGUAGE_FLAG_CODE, "Inactive"));
+
+        List<String> errors = underTest.validateAgainstStoredFlags(
+            storedParty, flags(flag(SIGN_LANGUAGE_FLAG_CODE, "Requested")));
+
+        assertThat(errors).isEmpty();
+    }
+
+    @Test
+    void shouldAllowOtherWhenOtherIsAlreadySavedOnTheParty() {
+        PartyEntity storedParty = storedParty(storedFlag(OTHER_FLAG_CODE, "Active"));
+
+        List<String> errors = underTest.validateAgainstStoredFlags(
+            storedParty, flags(flag(OTHER_FLAG_CODE, "Requested")));
+
+        assertThat(errors).isEmpty();
+    }
+
+    @Test
+    void shouldCheckSubmittedFlagsWhenThereIsNoSavedParty() {
+        assertThat(underTest.validateAgainstStoredFlags(null, flags(
+            flag(SIGN_LANGUAGE_FLAG_CODE, "Requested"), flag(SIGN_LANGUAGE_FLAG_CODE, "Requested")
+        ))).containsExactly(DUPLICATE_FLAG_ERROR);
+        assertThat(underTest.validateAgainstStoredFlags(null, null)).isEmpty();
     }
 
     @Test
@@ -239,10 +327,29 @@ class PartyFlagDuplicateValidatorTest {
     }
 
     private ListValue<PartySupport> partySupport(Flags supportFlags) {
+        return partySupport(UUID.randomUUID(), supportFlags);
+    }
+
+    private ListValue<PartySupport> partySupport(UUID partyId, Flags supportFlags) {
         return ListValue.<PartySupport>builder()
-            .id(UUID.randomUUID().toString())
+            .id(partyId.toString())
             .value(PartySupport.builder().supportFlags(supportFlags).build())
             .build();
+    }
+
+    private PartyEntity storedParty(CasePartyFlagEntity... savedFlags) {
+        return PartyEntity.builder()
+            .id(UUID.randomUUID())
+            .defendantFlags(new ArrayList<>(Arrays.asList(savedFlags)))
+            .build();
+    }
+
+    private CasePartyFlagEntity storedFlag(String flagCode, String status) {
+        CasePartyFlagEntity savedFlag = new CasePartyFlagEntity();
+        savedFlag.setId(UUID.randomUUID());
+        savedFlag.setFlagRefData(FlagRefDataEntity.builder().flagCode(flagCode).build());
+        savedFlag.setDefaultStatus(status);
+        return savedFlag;
     }
 
     @SafeVarargs
@@ -253,8 +360,12 @@ class PartyFlagDuplicateValidatorTest {
     }
 
     private ListValue<FlagDetail> flag(String flagCode, String status) {
+        return flag(UUID.randomUUID(), flagCode, status);
+    }
+
+    private ListValue<FlagDetail> flag(UUID id, String flagCode, String status) {
         return ListValue.<FlagDetail>builder()
-            .id(UUID.randomUUID().toString())
+            .id(id.toString())
             .value(FlagDetail.builder()
                        .flagCode(flagCode)
                        .status(status)

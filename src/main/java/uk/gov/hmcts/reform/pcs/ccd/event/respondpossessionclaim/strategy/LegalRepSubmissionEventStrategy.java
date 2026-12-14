@@ -98,6 +98,12 @@ public class LegalRepSubmissionEventStrategy implements RespondPossessionClaimSu
 
         PartyEntity defendantParty = partyService.getPartyEntityById(representedPartyId, caseReference);
 
+        Optional<SubmitResponse<State>> duplicateFlagResponse =
+            submitResponseFactory.validateNoDuplicateFlags(responseDraftData, defendantParty, caseReference);
+        if (duplicateFlagResponse.isPresent()) {
+            return duplicateFlagResponse.get();
+        }
+
         RespondPossessionClaimSubmitPersistenceResult persistenceResult = respondPossessionClaimSubmitService
             .persistFinalSubmit(caseReference, responseDraftData, defendantParty, JourneyType.LEGAL_REPRESENTATIVE);
 
