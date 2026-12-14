@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimActivityLogEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimDocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
 
@@ -67,13 +69,14 @@ public class ClaimPackSelector {
             return List.of();
         }
 
-        Set<String> sent =
-            sentPackDocuments.sentDocumentKeys(claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId()));
+        List<ClaimActivityLogEntity> activityLog = claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId());
+        Set<String> sent = sentPackDocuments.sentDocumentKeys(activityLog);
+        Set<UUID> held = sentPackDocuments.heldPartyIds(activityLog);
         List<ClaimPackCandidate> candidates = new ArrayList<>();
         if (!packSkipRules.shouldExcludeClaimant()) {
             addClaimantCandidate(candidates, claim, claimForm, sent);
         }
-        addDefendantCandidates(candidates, pcsCase, claim, claimForm, sent);
+        addDefendantCandidates(candidates, pcsCase, claim, claimForm, sent, held);
         return candidates;
     }
 
@@ -90,9 +93,15 @@ public class ClaimPackSelector {
     }
 
     private void addDefendantCandidates(List<ClaimPackCandidate> candidates, PcsCaseEntity pcsCase, ClaimEntity claim,
-                                        DocumentEntity claimForm, Set<String> sent) {
+                                        DocumentEntity claimForm, Set<String> sent, Set<UUID> held) {
         boolean wales = pcsCase.getLegislativeCountry() == LegislativeCountry.WALES;
         for (PartyEntity defendant : partiesByRole(claim, PartyRole.DEFENDANT)) {
+            if (held.contains(defendant.getId())) {
+                withCaseContext(pcsCase, defendant, () -> log.info(
+                    "Claim pack held, its evidence cannot be printed - case: {}, party: {}",
+                    pcsCase.getCaseReference(), defendant.getId()));
+                continue;
+            }
             ClaimPackCandidate candidate = defendantCandidate(pcsCase, claim, defendant, claimForm, sent, wales);
             if (candidate != null) {
                 candidates.add(candidate);

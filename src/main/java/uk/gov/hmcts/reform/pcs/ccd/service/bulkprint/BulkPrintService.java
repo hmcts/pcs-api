@@ -92,7 +92,7 @@ public class BulkPrintService {
     /**
      * Sends the pack. Evidence, a subset of {@code documents}, goes in a print-ready letter only while the letter
      * stays within {@link #claimPackMaxPages} pages and every piece of evidence can be printed; otherwise the pack
-     * goes without it, as it did before evidence was posted, and the returned letter says what was left out.
+     * is held with an {@link EvidenceUnprintableException}, never posted without its evidence.
      */
     public SentLetter sendPack(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
                                String recipientName, AddressUK address, List<DocumentEntity> documents,
@@ -109,7 +109,7 @@ public class BulkPrintService {
                         coversheet, letterDocuments(pcsCase, recipient, letterType, recipientName, address,
                             caseReference, documents));
                     if (letter.pageCount() <= claimPackMaxPages) {
-                        return post(letterType, caseReference, recipientName, address, letter.pdf(), List.of());
+                        return post(letterType, caseReference, recipientName, address, letter.pdf());
                     }
                     reason = letter.pageCount() + " pages, over the " + claimPackMaxPages + " page limit";
                 } catch (BulkPrintMergeException e) {
@@ -119,19 +119,14 @@ public class BulkPrintService {
                     reason = e.getMessage();
                 }
             }
-            log.warn("Sending the claim pack without its evidence - case: {}, party: {}, letterType: {}: {}",
-                pcsCase.getCaseReference(), recipient.getId(), letterType.getCode(), reason);
-            List<DocumentEntity> withoutEvidence = documents.stream().filter(d -> !evidence.contains(d)).toList();
-            byte[] letterPdf = letterAssembler.assemble(title, coversheet, letterDocuments(pcsCase, recipient,
-                letterType, recipientName, address, caseReference, withoutEvidence));
-            return post(letterType, caseReference, recipientName, address, letterPdf, evidence);
+            throw new EvidenceUnprintableException("The claim pack's evidence cannot be printed: " + reason);
         }
         List<BulkPrintLetterAssembler.LetterDocument> letterDocuments = letterDocuments(pcsCase, recipient,
             letterType, recipientName, address, caseReference, documents);
         byte[] letterPdf = printReady(letterType)
             ? letterAssembler.assemble(title, coversheet, letterDocuments)
             : mergeAsUploaded(coversheet, letterDocuments);
-        return post(letterType, caseReference, recipientName, address, letterPdf, List.of());
+        return post(letterType, caseReference, recipientName, address, letterPdf);
     }
 
     private List<BulkPrintLetterAssembler.LetterDocument> letterDocuments(
@@ -152,13 +147,13 @@ public class BulkPrintService {
     }
 
     private SentLetter post(LetterType letterType, String caseReference, String recipientName, AddressUK address,
-                            byte[] letterPdf, List<DocumentEntity> leftOut) {
+                            byte[] letterPdf) {
         Document mergedLetter = new Document(Base64.getEncoder().encodeToString(letterPdf), SINGLE_COPY);
         List<String> addressLines = addressLines(address);
         LetterV3 letter = new LetterV3(letterType.getCode(), List.of(mergedLetter),
             additionalData(caseReference, recipientName, addressLines));
         UUID letterId = sendLetterApi.sendLetter(authTokenGenerator.generate(), letter).letterId;
-        return new SentLetter(letterId, recipientName, addressLines, leftOut);
+        return new SentLetter(letterId, recipientName, addressLines);
     }
 
     // Evidence the letter could never hold is not downloaded: the stored size alone puts it over the letter cap.

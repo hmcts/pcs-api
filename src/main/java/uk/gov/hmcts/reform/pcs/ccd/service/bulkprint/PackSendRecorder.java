@@ -22,8 +22,8 @@ import java.util.function.Supplier;
  * Runs one recipient's send and records the outcome, shared by both pack senders. Sets the MDC context,
  * invokes the send, and writes one pack-grained {@code PACK_SENT}/{@code PACK_FAILED} row per dispatch —
  * SUCCESS with the documents it carried (the bulk-print dedup source), or FAILURE (terminal for a missing
- * address, retryable otherwise, so it self-heals on the next sweep). Per-document detail goes to the app
- * log / App Insights only.
+ * address or evidence that cannot be printed, retryable otherwise, so it self-heals on the next sweep).
+ * Per-document detail goes to the app log / App Insights only.
  */
 @Service
 @Slf4j
@@ -51,15 +51,13 @@ public class PackSendRecorder {
             SentLetter sent = sendAction.get();
             UUID letterId = sent.letterId();
             MDC.put(MDC_LETTER_ID, String.valueOf(letterId));
-            // Only what went in the envelope is recorded, so evidence the pack went without is never marked sent.
-            List<DocumentEntity> carried = documents.stream().filter(d -> !sent.leftOut().contains(d)).toList();
             accessCodeActivityLogService.recordPackSent(pcsCase, recipient,
-                PackDetails.sent(letterType, packDocumentRefs(pcsCase, recipient, carried), letterId), sent);
+                PackDetails.sent(letterType, packDocumentRefs(pcsCase, recipient, documents), letterId), sent);
             log.info("Pack sent - case: {}, party: {}, letterType: {}, letterId: {}, documents: {}",
                 pcsCase.getCaseReference(), recipient.getId(), letterType.getCode(), letterId,
-                documentSummary(carried));
-            carried.forEach(document -> logDocumentSent(pcsCase, recipient, document, letterType, letterId));
-        } catch (MissingPostalAddressException e) {
+                documentSummary(documents));
+            documents.forEach(document -> logDocumentSent(pcsCase, recipient, document, letterType, letterId));
+        } catch (MissingPostalAddressException | EvidenceUnprintableException e) {
             recordFailure(pcsCase, recipient, letterType, documents, e, true);
         } catch (Exception e) {
             recordFailure(pcsCase, recipient, letterType, documents, e, false);

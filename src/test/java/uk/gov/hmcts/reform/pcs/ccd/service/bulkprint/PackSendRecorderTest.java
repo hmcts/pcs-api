@@ -11,6 +11,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.FailureReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDocumentRef;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
@@ -70,21 +71,26 @@ class PackSendRecorderTest {
     }
 
     @Test
-    @DisplayName("Records only what went in the envelope, so evidence the pack went without stays unsent")
-    void shouldNotRecordEvidenceThePackWasSentWithout() {
+    @DisplayName("Records a held claim pack as a terminal failure, with every document still unsent")
+    void shouldRecordHeldPackAsTerminalFailure() {
         DocumentEntity claimForm = DocumentEntity.builder().id(UUID.randomUUID()).type(DocumentType.CLAIM).build();
         DocumentEntity statement = DocumentEntity.builder()
             .id(UUID.randomUUID()).type(DocumentType.WITNESS_STATEMENT).build();
-        Supplier<SentLetter> sendAction =
-            () -> new SentLetter(UUID.randomUUID(), "Recipient", List.of(), List.of(statement));
+        Supplier<SentLetter> sendAction = () -> {
+            throw new EvidenceUnprintableException("The claim pack's evidence cannot be printed: 301 pages");
+        };
 
         underTest.sendAndRecord(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK, List.of(claimForm, statement),
             sendAction);
 
         verify(accessCodeActivityLogService)
-            .recordPackSent(eq(pcsCase), eq(recipient), packDetailsCaptor.capture(), any());
-        assertThat(packDetailsCaptor.getValue().documents()).singleElement()
-            .satisfies(ref -> assertThat(ref.id()).isEqualTo(claimForm.getId()));
+            .recordPackFailed(eq(pcsCase), eq(recipient), packDetailsCaptor.capture());
+        verify(accessCodeActivityLogService, never()).recordPackSent(any(), any(), any(), any());
+        PackDetails details = packDetailsCaptor.getValue();
+        assertThat(details.terminal()).isTrue();
+        assertThat(details.failureReason()).isEqualTo(FailureReason.EVIDENCE_UNPRINTABLE);
+        assertThat(details.documents()).extracting(PackDocumentRef::id)
+            .containsExactly(claimForm.getId(), statement.getId());
     }
 
     @Test

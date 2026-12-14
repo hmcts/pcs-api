@@ -18,6 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.AccessCodeActivityLogService;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterType;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.EvidenceUnprintableException;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.MissingPostalAddressException;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.SentLetter;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
@@ -120,6 +121,29 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
             .doesNotContain("William Wright")
             .doesNotContain("Defence pack", "\n");
         assertThat(html.indexOf("Defendant claim pack")).isLessThan(html.indexOf("possessions@example.com"));
+    }
+
+    @Test
+    void showsAClaimPackHeldBecauseItsEvidenceCannotBePrinted() {
+        PcsCaseEntity pcsCase = newCase();
+        PartyEntity defendant = PartyEntity.builder().firstName("Billy").lastName("Wright").build();
+        pcsCase.addParty(defendant);
+        DocumentEntity claimForm = DocumentEntity.builder().type(DocumentType.CLAIM).fileName("Claim form.pdf")
+            .url("http://dm-store/documents/" + UUID.randomUUID()).build();
+        DocumentEntity photos = DocumentEntity.builder().type(DocumentType.WITNESS_STATEMENT).fileName("photos.pdf")
+            .url("http://dm-store/documents/" + UUID.randomUUID()).build();
+        pcsCase.addDocument(claimForm);
+        pcsCase.addDocument(photos);
+        pcsCaseRepository.saveAndFlush(pcsCase);
+        List<PackDocumentRef> pack = List.of(new PackDocumentRef(claimForm.getId(), DocumentType.CLAIM, 1, false),
+            new PackDocumentRef(photos.getId(), DocumentType.WITNESS_STATEMENT, null, false));
+
+        accessCodeActivityLogService.recordPackFailed(pcsCase, defendant, PackDetails.failed(
+            LetterType.DEFENDANT_CLAIM_PACK, pack, new EvidenceUnprintableException("cannot be printed")));
+
+        assertThat(render(pcsCase.getId()))
+            .contains("Defendant claim pack", "Billy Wright", "Claim form.pdf", "photos.pdf",
+                      "Not sent: print and post it", "Its evidence cannot be printed by bulk print");
     }
 
     private String render(UUID caseId) {

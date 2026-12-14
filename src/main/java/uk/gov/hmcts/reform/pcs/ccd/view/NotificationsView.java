@@ -10,6 +10,8 @@ import uk.gov.hmcts.ccd.sdk.bankholidays.Division;
 import uk.gov.hmcts.ccd.sdk.bankholidays.UnknownBankHolidaysException;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.StaffTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.FailureReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDocumentRef;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimActivityLogEntity;
@@ -32,6 +34,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -46,7 +49,8 @@ import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
 /**
  * The Notifications tab: the emails and letters sent on the case, newest first. Letters are those Send Letter
- * accepted for bulk print; a send that failed before that is not shown.
+ * accepted for bulk print, and claim packs held because their evidence cannot be printed, which the court posts
+ * itself; any other send that failed before Send Letter accepted it is not shown.
  */
 @Slf4j
 @Component
@@ -87,10 +91,12 @@ public class NotificationsView {
             .findAllByPcsCase_Id(pcsCaseEntity.getId()).stream()
             .collect(Collectors.toMap(ClaimActivityLogEntity::getId, Function.identity()));
 
-        List<Notification> notifications = Stream.concat(
+        List<Notification> notifications = Stream.of(
                 notificationRepository.findAllByPcsCase_Id(pcsCaseEntity.getId()).stream().map(this::email),
                 letterRepository.findAllByClaimActivity_PcsCase_Id(pcsCaseEntity.getId()).stream()
-                    .map(letter -> letter(letter, activities.get(letter.getClaimActivity().getId()), documents)))
+                    .map(letter -> letter(letter, activities.get(letter.getClaimActivity().getId()), documents)),
+                heldPacks(activities.values(), documents))
+            .flatMap(Function.identity())
             .sorted(Comparator.comparing(Notification::when, Comparator.nullsLast(Comparator.reverseOrder())))
             .toList();
 
@@ -126,6 +132,22 @@ public class NotificationsView {
         String packType = pack == null || pack.packType() == null ? null : humanise(pack.packType().name());
         return new Notification(fromUtc(sent.getCreatedAt()), to, address, "Post", packType,
             documentList(pack, documents), null, letterStatus(letter), printing(letter), letterColour(letter));
+    }
+
+    private Stream<Notification> heldPacks(Collection<ClaimActivityLogEntity> activities,
+                                           Map<UUID, DocumentEntity> documents) {
+        return activities.stream()
+            .filter(activity -> activity.getActivityType() == ClaimActivityType.PACK_FAILED)
+            .flatMap(activity -> {
+                PackDetails pack = packDetails(activity);
+                if (pack == null || pack.failureReason() != FailureReason.EVIDENCE_UNPRINTABLE) {
+                    return Stream.empty();
+                }
+                String packType = pack.packType() == null ? null : humanise(pack.packType().name());
+                return Stream.of(new Notification(fromUtc(activity.getCreatedAt()), partyName(activity.getParty()),
+                    null, "Post", packType, documentList(pack, documents), null, "Not sent: print and post it",
+                    "Its evidence cannot be printed by bulk print", "red"));
+            });
     }
 
     // When the letter was printed and, from that, when it is treated as received; until then, when Send Letter

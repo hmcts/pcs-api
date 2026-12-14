@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityStatus;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.FailureReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimActivityLogEntity;
 
@@ -36,6 +37,30 @@ public class SentPackDocuments {
             .filter(entry -> entry.getParty() != null && entry.getDetails() != null)
             .forEach(entry -> addKeys(keys, entry));
         return keys;
+    }
+
+    /**
+     * The parties whose pack is held because its evidence cannot be printed. The court prints and posts a held
+     * pack itself, so the sweep must never send it.
+     */
+    public Set<UUID> heldPartyIds(List<ClaimActivityLogEntity> activityLog) {
+        Set<UUID> held = new HashSet<>();
+        activityLog.stream()
+            .filter(entry -> entry.getActivityType() == ClaimActivityType.PACK_FAILED)
+            .filter(entry -> entry.getParty() != null && entry.getDetails() != null)
+            .filter(this::evidenceUnprintable)
+            .forEach(entry -> held.add(entry.getParty().getId()));
+        return held;
+    }
+
+    private boolean evidenceUnprintable(ClaimActivityLogEntity entry) {
+        try {
+            PackDetails details = objectMapper.readValue(entry.getDetails(), PackDetails.class);
+            return details.failureReason() == FailureReason.EVIDENCE_UNPRINTABLE;
+        } catch (Exception e) {
+            log.error("Unreadable PACK_FAILED details on activity row {} - not treated as held", entry.getId(), e);
+            return false;
+        }
     }
 
     public static String key(UUID partyId, UUID documentId) {

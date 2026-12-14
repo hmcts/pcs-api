@@ -26,6 +26,8 @@ public enum FailureReason {
     SEND_LETTER_UNAVAILABLE(false),
     /** Recipient has no usable postal address — retrying cannot succeed. */
     MISSING_ADDRESS(true),
+    /** The claim pack's evidence cannot be printed: the pack is held for the court to print and post. */
+    EVIDENCE_UNPRINTABLE(true),
     UNKNOWN(false);
 
     private final boolean terminal;

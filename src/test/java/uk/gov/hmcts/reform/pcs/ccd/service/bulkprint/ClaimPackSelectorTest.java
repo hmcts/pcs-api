@@ -118,6 +118,24 @@ class ClaimPackSelectorTest {
     }
 
     @Test
+    @DisplayName("Never selects a defendant whose claim pack is held for the court to print, but retries others")
+    void shouldNotSelectHeldClaimPack() {
+        DocumentEntity pinA = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA);
+        DocumentEntity pinB = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantB);
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of(
+            failed(defendantA, new EvidenceUnprintableException("evidence cannot be printed")),
+            failed(defendantB, new BulkPrintMergeException("merge failed", null))));
+        PcsCaseEntity pcsCase = caseWith(claimForm, List.of(pinA, pinB), List.of(
+            claimParty(claimant, PartyRole.CLAIMANT, 1),
+            claimParty(defendantA, PartyRole.DEFENDANT, 1),
+            claimParty(defendantB, PartyRole.DEFENDANT, 2)));
+
+        List<ClaimPackCandidate> result = underTest.findClaimPackCandidates(pcsCase);
+
+        assertThat(result).extracting(ClaimPackCandidate::party).containsExactly(claimant, defendantB);
+    }
+
+    @Test
     @DisplayName("Leaves application evidence out when bulk print 2 is off")
     void shouldLeaveEvidenceOutWhenBulkPrint2IsOff() {
         DocumentEntity pinA = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA);
@@ -776,6 +794,19 @@ class ClaimPackSelectorTest {
             return ClaimActivityLogEntity.builder()
                 .party(party).details(details)
                 .activityType(ClaimActivityType.PACK_SENT).status(ClaimActivityStatus.SUCCESS).build();
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private ClaimActivityLogEntity failed(PartyEntity party, RuntimeException cause) {
+        try {
+            String details = new ObjectMapper().writeValueAsString(PackDetails.failed(
+                LetterType.DEFENDANT_CLAIM_PACK,
+                List.of(new PackDocumentRef(claimForm.getId(), claimForm.getType(), 1, false)), cause));
+            return ClaimActivityLogEntity.builder()
+                .party(party).details(details)
+                .activityType(ClaimActivityType.PACK_FAILED).status(ClaimActivityStatus.FAILURE).build();
         } catch (JsonProcessingException e) {
             throw new IllegalStateException(e);
         }

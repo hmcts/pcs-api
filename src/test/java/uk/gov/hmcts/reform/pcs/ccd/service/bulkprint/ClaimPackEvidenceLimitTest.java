@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
@@ -93,14 +94,14 @@ class ClaimPackEvidenceLimitTest {
             blankClaimPackFormsProvider);
         ReflectionTestUtils.setField(underTest, "claimPackMaxPages", MAX_PAGES);
         lenient().when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
-        when(authTokenGenerator.generate()).thenReturn("s2s");
-        when(caseReferenceFormatter.formatCaseReferenceWithDashes(any())).thenReturn("1234-5678-9012-3456");
-        when(coversheetProvider.render(any(), any(), any())).thenReturn(pdfOfPages(1));
-        when(blankClaimPackFormsProvider.getBlankResponseForm()).thenReturn(pdfOfPages(1));
-        when(blankClaimPackFormsProvider.getBlankCounterclaimForm()).thenReturn(pdfOfPages(1));
-        when(sendLetterApi.sendLetter(eq("s2s"), any(LetterV3.class)))
+        lenient().when(authTokenGenerator.generate()).thenReturn("s2s");
+        lenient().when(caseReferenceFormatter.formatCaseReferenceWithDashes(any())).thenReturn("1234-5678-9012-3456");
+        lenient().when(coversheetProvider.render(any(), any(), any())).thenReturn(pdfOfPages(1));
+        lenient().when(blankClaimPackFormsProvider.getBlankResponseForm()).thenReturn(pdfOfPages(1));
+        lenient().when(blankClaimPackFormsProvider.getBlankCounterclaimForm()).thenReturn(pdfOfPages(1));
+        lenient().when(sendLetterApi.sendLetter(eq("s2s"), any(LetterV3.class)))
             .thenReturn(new SendLetterResponse(UUID.randomUUID()));
-        when(letterDocumentFetcher.fetchBytes(claimForm.getDocumentId())).thenReturn(pdfOfPages(1));
+        lenient().when(letterDocumentFetcher.fetchBytes(claimForm.getDocumentId())).thenReturn(pdfOfPages(1));
     }
 
     @Test
@@ -109,46 +110,40 @@ class ClaimPackEvidenceLimitTest {
         DocumentEntity statement = document("statement.pdf", null);
         when(letterDocumentFetcher.fetchBytes(statement.getDocumentId())).thenReturn(pdfOfPages(12));
 
-        SentLetter sent = send(statement);
+        send(statement);
 
-        assertThat(sent.leftOut()).isEmpty();
         assertThat(postedPages()).isEqualTo(MAX_PAGES);
     }
 
     @Test
-    @DisplayName("Sends the pack without its evidence when the evidence takes it over the page limit")
-    void shouldSendWithoutEvidenceOverThePageLimit() throws IOException {
+    @DisplayName("Holds the pack, posting nothing, when the evidence takes it over the page limit")
+    void shouldHoldThePackOverThePageLimit() throws IOException {
         DocumentEntity statement = document("statement.pdf", null);
         when(letterDocumentFetcher.fetchBytes(statement.getDocumentId())).thenReturn(pdfOfPages(13));
 
-        SentLetter sent = send(statement);
-
-        assertThat(sent.leftOut()).containsExactly(statement);
-        assertThat(postedPages()).isEqualTo(PAGES_WITHOUT_EVIDENCE);
+        assertThatThrownBy(() -> send(statement)).isInstanceOf(EvidenceUnprintableException.class)
+            .hasMessageContaining("over the " + MAX_PAGES + " page limit");
+        verify(sendLetterApi, never()).sendLetter(any(), any(LetterV3.class));
     }
 
     @Test
-    @DisplayName("Sends the pack without evidence stored over the letter size cap, never downloading it")
-    void shouldSendWithoutOversizeEvidenceWithoutDownloadingIt() throws IOException {
+    @DisplayName("Holds the pack when evidence is stored over the letter size cap, never downloading it")
+    void shouldHoldThePackForOversizeEvidenceWithoutDownloadingIt() {
         DocumentEntity photos = document("photos.pdf", BulkPrintLetterAssembler.MAX_LETTER_BYTES + 1);
 
-        SentLetter sent = send(photos);
-
-        assertThat(sent.leftOut()).containsExactly(photos);
-        assertThat(postedPages()).isEqualTo(PAGES_WITHOUT_EVIDENCE);
+        assertThatThrownBy(() -> send(photos)).isInstanceOf(EvidenceUnprintableException.class);
+        verify(sendLetterApi, never()).sendLetter(any(), any(LetterV3.class));
         verify(letterDocumentFetcher, never()).fetchBytes(photos.getDocumentId());
     }
 
     @Test
-    @DisplayName("Sends the pack without evidence that cannot be printed")
-    void shouldSendWithoutEvidenceThatCannotBePrinted() throws IOException {
+    @DisplayName("Holds the pack when its evidence cannot be printed")
+    void shouldHoldThePackWhenEvidenceCannotBePrinted() throws IOException {
         DocumentEntity corrupt = document("statement.pdf", null);
         when(letterDocumentFetcher.fetchBytes(corrupt.getDocumentId())).thenReturn("%PDF-1.7 not a pdf".getBytes());
 
-        SentLetter sent = send(corrupt);
-
-        assertThat(sent.leftOut()).containsExactly(corrupt);
-        assertThat(postedPages()).isEqualTo(PAGES_WITHOUT_EVIDENCE);
+        assertThatThrownBy(() -> send(corrupt)).isInstanceOf(EvidenceUnprintableException.class);
+        verify(sendLetterApi, never()).sendLetter(any(), any(LetterV3.class));
     }
 
     private SentLetter send(DocumentEntity evidence) {
