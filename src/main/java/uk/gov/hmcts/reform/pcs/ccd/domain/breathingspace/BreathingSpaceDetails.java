@@ -38,7 +38,7 @@ public class BreathingSpaceDetails {
     )
     private BreathingSpaceType type;
 
-    @CCD(label = "Type of breathing space")
+    @CCD(label = "Which type of breathing space is it?")
     private String typeDisplay;
 
     @CCD(

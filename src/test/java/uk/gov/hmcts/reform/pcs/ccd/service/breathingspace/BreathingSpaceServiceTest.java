@@ -19,10 +19,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderServi
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Optional;
 import java.time.ZoneId;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -64,8 +62,13 @@ class BreathingSpaceServiceTest {
     @Captor
     private ArgumentCaptor<BreathingSpaceEntity> breathingSpaceEntityCaptor;
 
-    @InjectMocks
     private BreathingSpaceService underTest;
+
+    @BeforeEach
+    void setUp() {
+        underTest = new BreathingSpaceService(
+            pcsCaseService, breathingSpaceRepository, enforcementOrderService, UK_CLOCK);
+    }
 
     @Test
     void shouldSaveBreathingSpaceAgainstPcsCase() {
