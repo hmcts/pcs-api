@@ -827,7 +827,7 @@ export class CreateCaseAPIAction implements IAction {
     await api.get(`/cases/${process.env.CASE_NUMBER}/event-triggers/respondPossessionClaim`);
     await api.post(
       respondPossessionClaimCitizenApiData.midEventApiEndPoint(),
-      typeof midEvent === 'object' && 'data' in midEvent ? midEvent.data : midEvent
+      await withUploadedTestDocuments(typeof midEvent === 'object' && 'data' in midEvent ? midEvent.data : midEvent)
     );
   }
 
@@ -835,7 +835,7 @@ export class CreateCaseAPIAction implements IAction {
     const api = Axios.create(respondPossessionClaimCitizenApiData.eventTokenApiInstance());
     const startEvent = (await api.get(respondPossessionClaimCitizenApiData.eventTokenApiEndPoint())).data;
     await api.post(`/cases/${process.env.CASE_NUMBER}/events`,
-      respondPossessionClaimCitizenApiData.submitPayload(startEvent.token, startEvent.case_details?.case_data?.possessionClaimResponse?.draftVersion ?? 1));
+      await withUploadedTestDocuments(respondPossessionClaimCitizenApiData.submitPayload(startEvent.token, startEvent.case_details?.case_data?.possessionClaimResponse?.draftVersion ?? 1)));
   }
 
   private async submitPossessionClaimResponseLRAPI(rtac: actionRecord): Promise<void> {
