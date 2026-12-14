@@ -7,6 +7,7 @@ import uk.gov.hmcts.ccd.sdk.api.DecentralisedConfigBuilder;
 import uk.gov.hmcts.ccd.sdk.api.Event.EventBuilder;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
+import uk.gov.hmcts.ccd.sdk.api.external.ExternalRejection;
 import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
@@ -16,6 +17,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.StartTransferToHighCourt;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhyMakingApplication;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
@@ -28,11 +31,14 @@ public class ClaimantTransferToHighCourt implements CCDConfig<PCSCase, State, Us
 
     private final StartEventHandler startEventHandler;
     private final SubmitEventHandler submitEventHandler;
+    private final FeatureToggleService featureToggleService;
 
     public ClaimantTransferToHighCourt(@Qualifier("genAppStartEventHandler") StartEventHandler startEventHandler,
-                                       @Qualifier("genAppSubmitEventHandler") SubmitEventHandler submitEventHandler) {
+                                       @Qualifier("genAppSubmitEventHandler") SubmitEventHandler submitEventHandler,
+                                       FeatureToggleService featureToggleService) {
         this.startEventHandler = startEventHandler;
         this.submitEventHandler = submitEventHandler;
+        this.featureToggleService = featureToggleService;
     }
 
     @Override
@@ -65,6 +71,11 @@ public class ClaimantTransferToHighCourt implements CCDConfig<PCSCase, State, Us
     }
 
     PCSCase start(EventPayload<PCSCase, State> eventPayload) {
+
+        if (!featureToggleService.isEnabled(FeatureFlag.ENFORCEMENT)) {
+            throw ExternalRejection.because("Not Available");
+        }
+
         PCSCase caseData = startEventHandler.start(eventPayload);
         caseData.getXuiGenAppRequest().setApplicationType(GenAppType.TRANSFER_TO_HIGH_COURT);
         return caseData;
