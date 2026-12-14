@@ -9,7 +9,7 @@ import uk.gov.hmcts.reform.pcs.notify.PebbleEmailTemplate;
 public enum WarrantOutcomeEmailTemplate implements PebbleEmailTemplate {
 
     WARRANT_OUTCOME_WITHDRAWN(
-        "Warrant withdrawn", "Warant wedi'i dynnu'n Ùl",
+        "Warrant withdrawn", "Warant wedi'i dynnu'n ôl",
         "enforcement/warrant-outcome/warrant-withdrawn"
     ),
     WARRANT_OUTCOME_SUSPENDED(
@@ -65,8 +65,7 @@ public enum WarrantOutcomeEmailTemplate implements PebbleEmailTemplate {
         "enforcement/warrant-outcome/application-unsuccessful"
     ),
     WARRANT_OUTCOME_ADDITIONAL_INFORMATION_REQUEST(
-        "Address for eviction could not be located",
-        "Address for eviction could not be located / Ni ellir dod o hyd i'r cyfeiriad ar gyfer troi allan",
+        "Address for eviction could not be located", "Ni ellir dod o hyd i'r cyfeiriad ar gyfer troi allan",
         "enforcement/warrant-outcome/additional-information-request"
     ),
     WARRANT_OUTCOME_OTHER_INTERIM_RETURN(
