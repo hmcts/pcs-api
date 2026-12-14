@@ -45,3 +45,4 @@ export * from './enterBreathingSpacecheckYourAnswers.page.data';
 export * from './decideEnforcement.page.data';
 export * from './checkYourAnswersDecideEnforcement.page.data';
 export * from './confirmEnforcementDecision.page.data';
+export * from './makeAnOrder.page.data';

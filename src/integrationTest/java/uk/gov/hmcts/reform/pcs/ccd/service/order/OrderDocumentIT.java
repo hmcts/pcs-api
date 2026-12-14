@@ -28,6 +28,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.Issue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.IssuedOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.HearingChange;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.OrderChange;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart.Order;
@@ -50,6 +51,7 @@ import uk.gov.hmcts.reform.pcs.document.model.order.OrderDocumentPayload.OrderPa
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.Map;
@@ -151,6 +153,32 @@ class OrderDocumentIT extends OrderEventIT {
         orderDocumentService.generateAndAttach(job);
         verify(docAssemblyService).generateDocument(any(), anyString(), any(), anyString());
         assertThat(documents(caseReference, caseworker)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("gives the next judge the issued order's document under the hearing it was made at")
+    void linksTheDocumentUnderItsHearing() {
+        long caseReference = cases.issue();
+        int hearingId = cases.hearing(caseReference, LocalDateTime.of(2026, 9, 1, 10, 0), false);
+        Actor judge = events.registerActor("Sarah", "Hughes", "caseworker-pcs", "judiciary");
+        ExternalEvent<OrderStart, MakeOrderRequest> asJudge = events.external(caseReference, MAKE_ORDER).as(judge);
+        asJudge.submitExpectingSuccess(new MakeOrderRequest(SUBMIT_FOR_REVIEW,
+            new OrderChange(null, 0, OrderType.OUTRIGHT_POSSESSION, Map.of(), WORDING), null,
+            new HearingChange(hearingId, null, null, null)));
+        UUID orderId = asJudge.start().caseContext().hearings().getFirst().orders().getFirst().id();
+        var asCaseworker = events.external(caseReference, CONFIRM_ORDER_REVIEW)
+            .as(events.registerActor("Tom", "Baker", "caseworker-pcs"))
+            .withClientContext(Map.of("orderId", orderId.toString()));
+        Order submitted = asCaseworker.start().order();
+        Document stored = events.documents().store("Order for possession.pdf");
+        when(docAssemblyService.generateDocument(any(), anyString(), any(), anyString())).thenReturn(stored.getUrl());
+        asCaseworker.submitExpectingSuccess(issue(submitted, true, List.of()));
+
+        orderDocumentService.generateAndAttach(scheduledGeneration());
+
+        assertThat(asJudge.start().caseContext().hearings().getFirst().orders()).singleElement()
+            .satisfies(made -> assertThat(made.documentId().toString()).isEqualTo(
+                stored.getUrl().substring(stored.getUrl().lastIndexOf('/') + 1)));
     }
 
     @Test
