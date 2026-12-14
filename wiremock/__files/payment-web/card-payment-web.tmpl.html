@@ -60,6 +60,7 @@
         <form id="card-details" method="POST" action="/payment-web/card-payment" novalidate>
           <input type="hidden" name="return" value="{{#if request.query.return}}{{replace (replace (replace (replace (replace request.query.return '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}">
           <input type="hidden" name="amount" value="{{#if request.query.amount}}{{replace (replace (replace (replace (replace request.query.amount '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}">
+          <input type="hidden" name="sr" value="{{#if request.query.sr}}{{replace (replace (replace (replace (replace request.query.sr '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}">
           <div class="govuk-form-group" data-field="card-no">
             <label class="govuk-label govuk-label--s" for="card-no" id="card-no-lbl">Card number</label>
             <div class="govuk-hint" id="card-no-hint">Accepted credit and debit card types: Visa, Mastercard, American Express, JCB, Diners Club, Discover</div>
