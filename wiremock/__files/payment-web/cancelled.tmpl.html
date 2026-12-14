@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/payment-web/assets/govuk-frontend.min.css">
   <style>
     .payment-summary { border-top: 5px solid #1d70b8; background: #f3f2f1; padding: 15px 20px; margin-bottom: 30px; }
-    .hidden { display: none; }
+    
   </style>
 </head>
 <body class="govuk-template__body govuk-frontend-supported">
@@ -36,7 +36,7 @@
 
         <h1 class="govuk-heading-l user-cancel">Your payment has been cancelled</h1>
         <p class="govuk-body-l lede">No money has been taken from your account.</p>
-        <p class="govuk-body-l lede"><a id="return-url" role="button" class="govuk-button" href="{{request.query.return}}/internal-ref-for-Failed/confirmation">Continue</a></p>
+        <p class="govuk-body-l lede"><a id="return-url" role="button" class="govuk-button" href="{{#if request.query.return}}{{replace (replace (replace (replace (replace request.query.return '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}/internal-ref-for-Failed/confirmation">Continue</a></p>
       </main>
     </div>
   </div>

@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/payment-web/assets/govuk-frontend.min.css">
   <style>
     .payment-summary { border-top: 5px solid #1d70b8; background: #f3f2f1; padding: 15px 20px; margin-bottom: 30px; }
-    .hidden { display: none; }
+    
   </style>
 </head>
 <body class="govuk-template__body govuk-frontend-supported">
@@ -47,10 +47,10 @@
           <p id="payment-description" class="govuk-body">card payment</p>
           <p class="govuk-body govuk-!-margin-bottom-0">
             Total amount:
-            <span id="amount" class="govuk-!-font-size-36 govuk-!-font-weight-bold">£{{request.query.amount}}</span>
+            <span id="amount" class="govuk-!-font-size-36 govuk-!-font-weight-bold">£{{#if request.query.amount}}{{replace (replace (replace (replace (replace request.query.amount '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}</span>
           </p>
         </div>
-        <div id="error-summary" class="govuk-error-summary hidden" data-module="govuk-error-summary" tabindex="-1">
+        <div id="error-summary" class="govuk-error-summary" hidden data-module="govuk-error-summary" tabindex="-1">
           <div role="alert">
             <h2 class="govuk-error-summary__title">The following fields are missing or contain errors</h2>
             <div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list" id="error-list"></ul></div>
@@ -58,19 +58,19 @@
         </div>
         <h1 class="govuk-heading-l">Enter card details</h1>
         <form id="card-details" method="POST" action="/payment-web/card-payment" novalidate>
-          <input type="hidden" name="return" value="{{request.query.return}}">
-          <input type="hidden" name="amount" value="{{request.query.amount}}">
+          <input type="hidden" name="return" value="{{#if request.query.return}}{{replace (replace (replace (replace (replace request.query.return '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}">
+          <input type="hidden" name="amount" value="{{#if request.query.amount}}{{replace (replace (replace (replace (replace request.query.amount '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}">
           <div class="govuk-form-group" data-field="card-no">
             <label class="govuk-label govuk-label--s" for="card-no" id="card-no-lbl">Card number</label>
             <div class="govuk-hint" id="card-no-hint">Accepted credit and debit card types: Visa, Mastercard, American Express, JCB, Diners Club, Discover</div>
-            <p class="govuk-error-message hidden" id="error-card-no"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+            <p class="govuk-error-message" hidden id="error-card-no"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
             <input class="govuk-input govuk-!-width-three-quarters" id="card-no" name="cardNo" type="text" inputmode="numeric" autocomplete="cc-number" spellcheck="false">
           </div>
           <div class="govuk-form-group" data-field="expiry-month">
             <fieldset class="govuk-fieldset" role="group" aria-describedby="expiry-date-hint">
               <legend class="govuk-fieldset__legend govuk-fieldset__legend--s" id="expiry-month-lbl">Expiry date</legend>
               <div class="govuk-hint" id="expiry-date-hint">For example, 10/{{now format='yy' offset='3 years'}}</div>
-              <p class="govuk-error-message hidden" id="error-expiry-month"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+              <p class="govuk-error-message" hidden id="error-expiry-month"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
               <div class="govuk-date-input">
                 <div class="govuk-date-input__item">
                   <div class="govuk-form-group">
@@ -89,13 +89,13 @@
           </div>
           <div class="govuk-form-group" data-field="cardholder-name">
             <label class="govuk-label govuk-label--s" for="cardholder-name" id="cardholder-name-lbl">Name on card</label>
-            <p class="govuk-error-message hidden" id="error-cardholder-name"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+            <p class="govuk-error-message" hidden id="error-cardholder-name"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
             <input class="govuk-input govuk-!-width-three-quarters" id="cardholder-name" name="cardholderName" type="text" autocomplete="cc-name" spellcheck="false">
           </div>
           <div class="govuk-form-group" data-field="cvc">
             <label class="govuk-label govuk-label--s" for="cvc" id="cvc-lbl">Card security code</label>
             <div class="govuk-hint" id="cvc-hint">The last 3 digits on the back of the card</div>
-            <p class="govuk-error-message hidden" id="error-cvc"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+            <p class="govuk-error-message" hidden id="error-cvc"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
             <input class="govuk-input govuk-input--width-4" id="cvc" name="cvc" type="text" inputmode="numeric" autocomplete="cc-csc" maxlength="4">
           </div>
           <div class="govuk-!-width-three-quarters govuk-!-padding-top-4 govuk-!-margin-top-8">
@@ -115,22 +115,22 @@
               </div>
           <div class="govuk-form-group" data-field="address-line-1">
             <label class="govuk-label" for="address-line-1" id="address-line-1-lbl">Address line 1</label>
-            <p class="govuk-error-message hidden" id="error-address-line-1"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+            <p class="govuk-error-message" hidden id="error-address-line-1"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
             <input class="govuk-input govuk-!-width-full" id="address-line-1" name="addressLine1" type="text" autocomplete="billing address-line1">
           </div>
           <div class="govuk-form-group" data-field="address-line-2">
             <label class="govuk-label" for="address-line-2" id="address-line-2-lbl">Address line 2 (optional)</label>
-            <p class="govuk-error-message hidden" id="error-address-line-2"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+            <p class="govuk-error-message" hidden id="error-address-line-2"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
             <input class="govuk-input govuk-!-width-full" id="address-line-2" name="addressLine2" type="text" autocomplete="billing address-line2">
           </div>
           <div class="govuk-form-group" data-field="address-city">
             <label class="govuk-label" for="address-city" id="address-city-lbl">Town or city</label>
-            <p class="govuk-error-message hidden" id="error-address-city"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+            <p class="govuk-error-message" hidden id="error-address-city"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
             <input class="govuk-input govuk-!-width-three-quarters" id="address-city" name="addressCity" type="text" autocomplete="billing address-level2">
           </div>
           <div class="govuk-form-group" data-field="address-postcode">
             <label class="govuk-label" for="address-postcode" id="address-postcode-lbl">Postcode</label>
-            <p class="govuk-error-message hidden" id="error-address-postcode"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+            <p class="govuk-error-message" hidden id="error-address-postcode"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
             <input class="govuk-input govuk-input--width-10" id="address-postcode" name="addressPostcode" type="text" autocomplete="billing postal-code">
           </div>
             </fieldset>
@@ -141,7 +141,7 @@
           <div class="govuk-form-group" data-field="email">
             <label class="govuk-label" for="email" id="email-lbl">Email</label>
             <div class="govuk-hint" id="email-hint">We’ll send your payment confirmation here</div>
-            <p class="govuk-error-message hidden" id="error-email"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+            <p class="govuk-error-message" hidden id="error-email"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
             <input class="govuk-input govuk-!-width-full" id="email" name="email" type="email" autocomplete="email" spellcheck="false">
           </div>
             </fieldset>
@@ -228,7 +228,7 @@
       var result = check();
       document.querySelectorAll('[data-field]').forEach(function (group) {
         group.classList.remove('govuk-form-group--error');
-        group.querySelector('.govuk-error-message').classList.add('hidden');
+        group.querySelector('.govuk-error-message').setAttribute('hidden', '');
       });
       var list = document.getElementById('error-list');
       list.innerHTML = '';
@@ -242,7 +242,7 @@
         group.classList.add('govuk-form-group--error');
         var message = document.getElementById('error-' + error[0]);
         message.querySelector('.msg').textContent = error[1];
-        message.classList.remove('hidden');
+        message.removeAttribute('hidden');
         var item = document.createElement('li');
         var link = document.createElement('a');
         link.href = '#' + error[0];
@@ -251,7 +251,7 @@
         list.appendChild(item);
       });
       var summary = document.getElementById('error-summary');
-      summary.classList.remove('hidden');
+      summary.removeAttribute('hidden');
       summary.focus();
     });
   })();

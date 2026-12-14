@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/payment-web/assets/govuk-frontend.min.css">
   <style>
     .payment-summary { border-top: 5px solid #1d70b8; background: #f3f2f1; padding: 15px 20px; margin-bottom: 30px; }
-    .hidden { display: none; }
+    
   </style>
 </head>
 <body class="govuk-template__body govuk-frontend-supported">
@@ -48,20 +48,18 @@
           <p id="payment-description" class="govuk-body">card payment</p>
           <p class="govuk-body govuk-!-margin-bottom-0">
             Total amount:
-            <span id="amount" class="govuk-!-font-size-36 govuk-!-font-weight-bold">£{{form.amount}}</span>
+            <span id="amount" class="govuk-!-font-size-36 govuk-!-font-weight-bold">£{{#if form.amount}}{{replace (replace (replace (replace (replace form.amount '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}</span>
           </p>
         </div>
         <h2 class="govuk-heading-m">Card details</h2>
         <dl class="govuk-summary-list">
           <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Card number</dt><dd class="govuk-summary-list__value" id="card-number">{{regexExtract form.cardNo '(\d{4})$' 'last'}}************{{last.0}}</dd></div>
-          <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Expiry date</dt><dd class="govuk-summary-list__value" id="expiry-date">{{form.expiryMonth}}/{{form.expiryYear}}</dd></div>
-          <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Name on card</dt><dd class="govuk-summary-list__value" id="cardholder-name">{{form.cardholderName}}</dd></div>
-          <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Billing address</dt><dd class="govuk-summary-list__value" id="address">{{form.addressLine1}}, {{#if form.addressLine2}}{{form.addressLine2}}, {{/if}}{{form.addressCity}}, {{form.addressPostcode}}, {{form.addressCountry}}</dd></div>
-          <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Confirmation email</dt><dd class="govuk-summary-list__value" id="email">{{form.email}}</dd></div>
+          <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Expiry date</dt><dd class="govuk-summary-list__value" id="expiry-date">{{#if form.expiryMonth}}{{replace (replace (replace (replace (replace form.expiryMonth '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}/{{#if form.expiryYear}}{{replace (replace (replace (replace (replace form.expiryYear '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}</dd></div>
+          <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Name on card</dt><dd class="govuk-summary-list__value" id="cardholder-name">{{#if form.cardholderName}}{{replace (replace (replace (replace (replace form.cardholderName '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}</dd></div>
+          <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Billing address</dt><dd class="govuk-summary-list__value" id="address">{{#if form.addressLine1}}{{replace (replace (replace (replace (replace form.addressLine1 '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}, {{#if form.addressLine2}}{{replace (replace (replace (replace (replace form.addressLine2 '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}{{#if form.addressLine2}}, {{/if}}{{#if form.addressCity}}{{replace (replace (replace (replace (replace form.addressCity '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}, {{#if form.addressPostcode}}{{replace (replace (replace (replace (replace form.addressPostcode '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}, {{#if form.addressCountry}}{{replace (replace (replace (replace (replace form.addressCountry '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}</dd></div>
+          <div class="govuk-summary-list__row"><dt class="govuk-summary-list__key">Confirmation email</dt><dd class="govuk-summary-list__value" id="email">{{#if form.email}}{{replace (replace (replace (replace (replace form.email '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}</dd></div>
         </dl>
-        <form method="GET" action="{{form.return}}/internal-ref-for-Success/confirmation">
-          <button type="submit" class="govuk-button" data-module="govuk-button" id="confirm">Confirm payment</button>
-        </form>
+        <p class="govuk-body"><a href="{{#if form.return}}{{replace (replace (replace (replace (replace form.return '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}/internal-ref-for-Success/confirmation" id="confirm" role="button" draggable="false" class="govuk-button" data-module="govuk-button">Confirm payment</a></p>
         <p class="govuk-body"><a class="govuk-link" id="cancel-payment" href="/payment-web/card-payment/cancel?return={{urlEncode form.return}}&amount={{urlEncode form.amount}}">Cancel payment</a></p>
       </main>
     </div>
