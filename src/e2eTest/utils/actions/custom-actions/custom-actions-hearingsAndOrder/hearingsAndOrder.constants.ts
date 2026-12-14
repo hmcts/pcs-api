@@ -29,6 +29,9 @@ export type PillDays = (typeof PILL_DAYS)[number];
 /** Picks one of the quick-date pills at random. */
 export const randomPillDays = (): PillDays => PILL_DAYS[Math.floor(Math.random() * PILL_DAYS.length)];
 
+/** Picks a random money amount (2 decimal places) between min and max inclusive, as a string. */
+export const randomAmount = (min = 100, max = 1000): string => (Math.random() * (max - min) + min).toFixed(2);
+
 /** The quick-date pills offered on order date fields. */
 export const ORDER_PILL_DAYS = [10, 14, 28] as const;
 export type OrderPillDays = (typeof ORDER_PILL_DAYS)[number];

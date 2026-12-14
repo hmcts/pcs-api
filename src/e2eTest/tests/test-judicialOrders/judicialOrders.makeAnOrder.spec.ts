@@ -14,7 +14,7 @@ import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { calendarDaysFromToday } from '@utils/actions/custom-actions/custom-actions-hearingsAndOrder/hearingAndOrdersUtils.action';
-import { randomPillDays } from '@utils/actions/custom-actions/custom-actions-hearingsAndOrder/hearingsAndOrder.constants';
+import { randomAmount, randomPillDays } from '@utils/actions/custom-actions/custom-actions-hearingsAndOrder/hearingsAndOrder.constants';
 
 
 test.use({ storageState: undefined })
@@ -200,7 +200,7 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
           adjournment: {
             type: 'Adjourned for further hearing',
             when: makeAnOrder.specificDateOption,
-            date: { pillDays: 28 },
+            date: { pillDays: randomPillDays() },
             time: '10:30',
             timeEstimate: { days: '1', hours: '0', minutes: '45' },
             hearingFormat: makeAnOrder.hearingFormatOptions[1],
@@ -293,9 +293,9 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
           adjournment: {
             type: 'Adjourned generally',
             currentRent: true,
-            oneOff: { amount: '250.50', date: { pillDays: randomPillDays() } },
-            regular: { amount: '1250', frequency: makeAnOrder.paymentFrequencyOptions[1], date: { pillDays: randomPillDays() } },
-            restore: { date: { pillDays: 42 } },
+            oneOff: { amount: randomAmount(), date: { pillDays: randomPillDays() } },
+            regular: { amount: randomAmount(), frequency: makeAnOrder.paymentFrequencyOptions[1], date: { pillDays: randomPillDays() } },
+            restore: { date: { pillDays: randomPillDays() } },
           }
         });
       });
@@ -555,9 +555,9 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
       await test.step(`And the user suspends possession on payment of the arrears by a one-off payment and fortnightly payments`, async () => {
         await performAction('makeAnOrderSuspendedPossession', {
           suspended: {
-            arrears: '1250.55',
-            oneOff: { amount: '300', date: { pillDays: randomPillDays() } },
-            instalments: { amount: '45.5', frequency: makeAnOrder.paymentFrequencyOptions[1], date: { pillDays: randomPillDays() } },
+            arrears: randomAmount(),
+            oneOff: { amount: randomAmount(), date: { pillDays: randomPillDays() } },
+            instalments: { amount: randomAmount(), frequency: makeAnOrder.paymentFrequencyOptions[1], date: { pillDays: randomPillDays() } },
           },
         });
       });
@@ -577,7 +577,7 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
         await performAction('makeAnOrderCostsSection', {
           question: makeAnOrder.claimantCostsQuestion,
           option: makeAnOrder.claimantCostsRadioOption[0],
-          amount: '125.75',
+          amount: randomAmount(),
           sameTerms: true,
         });
       });
@@ -800,10 +800,10 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
         await performAction('makeAnOrderOutrightPossession', {
           outright: {
             moneyJudgment: {
-              arrears: { arrears: '1250.55', interest: '45.10' },
+              arrears: { arrears: randomAmount(1000,1500), interest: randomAmount(100,150) },
               paidBy: {
-                initial: { amount: '300', date: { pillDays: randomPillDays() }, balance: { date: { pillDays: randomPillDays() } } },
-                regular: { amount: '45.5', frequency: makeAnOrder.paymentFrequencyOptions[1], date: { pillDays: randomPillDays() } },
+                initial: { amount: randomAmount(300,500), date: { pillDays: randomPillDays() }, balance: { date: { pillDays: randomPillDays() } } },
+                regular: { amount: randomAmount(50,100), frequency: makeAnOrder.paymentFrequencyOptions[1], date: { pillDays: randomPillDays() } },
               },
             },
           },
@@ -813,7 +813,7 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
       await test.step(`And the user orders damages for unlawful occupation from a historic date and transfers the order to the High Court`, async () => {
         await performAction('makeAnOrderOutrightPossession', {
           outright: {
-            useOccupation: { rate: '12.34', from: calendarDaysFromToday(-30) },
+            useOccupation: { rate: randomAmount(10,50), from: calendarDaysFromToday(-30) },
             transferToHighCourt: { limitToBailiffsFees: true },
           },
         });
@@ -823,7 +823,7 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
         await performAction('makeAnOrderCostsSection', {
           question: makeAnOrder.claimantCostsQuestion,
           option: makeAnOrder.claimantCostsRadioOption[0],
-          amount: '125.75',
+          amount: randomAmount(100,150),
         });
       });
 
@@ -1064,7 +1064,7 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
         await performAction('makeAnOrderCostsSection', {
           question: makeAnOrder.claimantCostsQuestion,
           option: makeAnOrder.claimantCostsRadioOption[0],
-          amount: '125.75',
+          amount: randomAmount(),
         });
         await performAction('makeAnOrderStaffMessage', { message: 'a'.repeat(makeAnOrder.staffMessageMaxLength + 1) });
         await performAction('validateMakeAnOrderErrors', {
