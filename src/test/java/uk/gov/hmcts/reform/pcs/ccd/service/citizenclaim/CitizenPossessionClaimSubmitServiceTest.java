@@ -31,6 +31,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
@@ -1172,6 +1173,51 @@ class CitizenPossessionClaimSubmitServiceTest {
 
         assertThat(submitted.serviceRequestReference()).isEqualTo("2026-1762441234567");
         assertThat(submitted.feeDetails()).isSameAs(caseIssueFee);
+    }
+
+    @Test
+    void shouldMakeNoServiceRequestAndKeepTheReferenceWhenHelpWithFeesCoversTheFee() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim().toBuilder()
+            .helpWithFees(CitizenClaimHelpWithFees.builder()
+                              .needHwf(VerticalYesNo.YES)
+                              .appliedForHwf(VerticalYesNo.YES)
+                              .hwfReference(" HWF-A1B-23C ")
+                              .build())
+            .build();
+
+        CitizenPossessionClaimSubmitService.SubmittedClaim submitted = submit(claim);
+
+        assertThat(submitted.paymentRequired()).isFalse();
+        assertThat(submitted.serviceRequestReference()).isNull();
+        verifyNoInteractions(paymentService, feeService);
+        verify(claimRepository).save(claimCaptor.capture());
+        assertThat(claimCaptor.getValue().getFeePayments()).singleElement().satisfies(payment -> {
+            assertThat(payment.getClaim()).isSameAs(claimCaptor.getValue());
+            assertThat(payment.getParty()).isSameAs(claimantStub);
+            assertThat(payment.getPaymentCallbackHandlerType()).isEqualTo(PaymentCallbackHandlerType.CLAIM);
+            assertThat(payment.getServiceRequestReference()).isNull();
+            assertThat(payment.getHelpWithFees().getHwfReference()).isEqualTo("HWF-A1B-23C");
+        });
+        verify(submissionRepository).save(submissionCaptor.capture());
+        assertThat(submissionCaptor.getValue().getSubmittedClaim()).contains("HWF-A1B-23C");
+    }
+
+    @Test
+    void shouldStillRaiseTheServiceRequestWhenHelpWithFeesIsNotNeeded() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim().toBuilder()
+            .helpWithFees(CitizenClaimHelpWithFees.builder()
+                              .needHwf(VerticalYesNo.NO)
+                              .appliedForHwf(VerticalYesNo.YES)
+                              .hwfReference("HWF-A1B-23C")
+                              .build())
+            .build();
+
+        CitizenPossessionClaimSubmitService.SubmittedClaim submitted = submit(claim);
+
+        assertThat(submitted.paymentRequired()).isTrue();
+        verify(paymentService).createServiceRequest(any());
+        verify(claimRepository).save(claimCaptor.capture());
+        assertThat(claimCaptor.getValue().getFeePayments()).isEmpty();
     }
 
     @Test

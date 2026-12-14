@@ -7,6 +7,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
@@ -47,6 +48,44 @@ class CitizenPossessionClaimApplicableAnswersTest {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
 
         assertThat(underTest.of(claim)).isEqualTo(claim);
+    }
+
+    @Test
+    void shouldDropTheHelpWithFeesAnswersThatNoLongerApply() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.setHelpWithFees(CitizenClaimHelpWithFees.builder()
+                                  .needHwf(VerticalYesNo.NO)
+                                  .appliedForHwf(VerticalYesNo.YES)
+                                  .hwfReference("HWF-A1B-23C")
+                                  .build());
+
+        assertThat(underTest.of(claim).getHelpWithFees())
+            .isEqualTo(CitizenClaimHelpWithFees.builder().needHwf(VerticalYesNo.NO).build());
+
+        claim.setHelpWithFees(CitizenClaimHelpWithFees.builder()
+                                  .needHwf(VerticalYesNo.YES)
+                                  .appliedForHwf(VerticalYesNo.NO)
+                                  .hwfReference("HWF-A1B-23C")
+                                  .build());
+
+        assertThat(underTest.of(claim).getHelpWithFees())
+            .isEqualTo(CitizenClaimHelpWithFees.builder()
+                           .needHwf(VerticalYesNo.YES)
+                           .appliedForHwf(VerticalYesNo.NO)
+                           .build());
+    }
+
+    @Test
+    void shouldKeepTheHelpWithFeesReferenceOfAClaimantWhoAppliedForIt() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        CitizenClaimHelpWithFees helpWithFees = CitizenClaimHelpWithFees.builder()
+            .needHwf(VerticalYesNo.YES)
+            .appliedForHwf(VerticalYesNo.YES)
+            .hwfReference("HWF-A1B-23C")
+            .build();
+        claim.setHelpWithFees(helpWithFees);
+
+        assertThat(underTest.of(claim).getHelpWithFees()).isEqualTo(helpWithFees);
     }
 
     @Test

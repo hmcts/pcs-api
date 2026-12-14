@@ -8,6 +8,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
@@ -66,6 +67,7 @@ public class CitizenPossessionClaimApplicableAnswers {
         applicable.setNotice(reduceNotice(applicable.getNotice(), applicable.isWales()));
         reduceArrearsAtNoticeDate(applicable);
         reduceOtherInformation(applicable.getOtherInformation(), applicable.isWales());
+        reduceHelpWithFees(applicable.getHelpWithFees());
 
         return applicable;
     }
@@ -532,6 +534,18 @@ public class CitizenPossessionClaimApplicableAnswers {
         CitizenClaimNotice notice = claim.getNotice();
         if (claim.getRentArrears() != null && (notice == null || notice.getNoticeServed() != VerticalYesNo.YES)) {
             claim.getRentArrears().setArrearsAtNoticeDate(null);
+        }
+    }
+
+    private static void reduceHelpWithFees(CitizenClaimHelpWithFees helpWithFees) {
+        if (helpWithFees == null) {
+            return;
+        }
+        if (helpWithFees.getNeedHwf() != VerticalYesNo.YES) {
+            helpWithFees.setAppliedForHwf(null);
+        }
+        if (helpWithFees.getAppliedForHwf() != VerticalYesNo.YES) {
+            helpWithFees.setHwfReference(null);
         }
     }
 

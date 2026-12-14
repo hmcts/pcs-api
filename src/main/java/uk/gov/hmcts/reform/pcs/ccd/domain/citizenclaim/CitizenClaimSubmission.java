@@ -32,4 +32,7 @@ public class CitizenClaimSubmission {
 
     private String paymentStatus;
 
+    // Read only: set when the claim fee is covered by Help with Fees, in which case no fee is requested
+    private String helpWithFeesReference;
+
 }

@@ -8,6 +8,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.HelpWithFeesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -18,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -71,6 +73,38 @@ class CitizenPossessionClaimViewTest {
         assertThat(submission.getServiceRequestReference()).isEqualTo("2026-1");
         assertThat(submission.getFeeAmount()).isEqualByComparingTo("404.00");
         assertThat(submission.getPaymentStatus()).isEqualTo("NOT_PAID");
+    }
+
+    @Test
+    void shouldGiveTheClaimingCitizenTheHelpWithFeesReferenceThatCoversTheFee() {
+        when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(true);
+        when(caseService.isCurrentUserClaimCreator(pcsCaseEntity)).thenReturn(true);
+        pcsCaseEntity.getClaims().getFirst().setFeePayments(new ArrayList<>());
+        pcsCaseEntity.getClaims().getFirst().addFeePayment(
+            FeePaymentEntity.builder()
+                .id(2)
+                .paymentCallbackHandlerType(PaymentCallbackHandlerType.CLAIM)
+                .helpWithFees(HelpWithFeesEntity.builder().hwfReference("HWF-A1B-23C").build())
+                .build());
+        PCSCase pcsCase = PCSCase.builder().build();
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        CitizenClaimSubmission submission = pcsCase.getCitizenPossessionClaim().getSubmission();
+        assertThat(submission.getHelpWithFeesReference()).isEqualTo("HWF-A1B-23C");
+        assertThat(submission.getServiceRequestReference()).isNull();
+        assertThat(submission.getPaymentStatus()).isNull();
+    }
+
+    @Test
+    void shouldNotGiveAServiceRequestsClaimAHelpWithFeesReference() {
+        when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(true);
+        when(caseService.isCurrentUserClaimCreator(pcsCaseEntity)).thenReturn(true);
+        PCSCase pcsCase = PCSCase.builder().build();
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        assertThat(pcsCase.getCitizenPossessionClaim().getSubmission().getHelpWithFeesReference()).isNull();
     }
 
     @Test

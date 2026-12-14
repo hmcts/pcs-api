@@ -41,6 +41,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherTenancyGroundReason;
@@ -115,6 +116,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest
@@ -227,6 +231,58 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
 
         assertThat(submitted.getErrors()).isNullOrEmpty();
         assertThat(submitted.getState()).isEqualTo(State.PENDING_CASE_ISSUED);
+    }
+
+    @Test
+    @DisplayName("A submit with a Help with Fees reference makes no service request, keeps it and issues the claim")
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void shouldIssueAClaimWhoseFeeIsCoveredByHelpWithFeesWithoutAServiceRequest() throws Exception {
+        long caseReference = newDraftCase();
+        Event<PCSCase, UserRole, State> event = configuredEvent();
+        CitizenPossessionClaim answers = completeClaim();
+        answers.setDraftVersion(startedVersion(caseReference));
+        answers.setHelpWithFees(CitizenClaimHelpWithFees.builder()
+                                    .needHwf(VerticalYesNo.YES)
+                                    .appliedForHwf(VerticalYesNo.YES)
+                                    .hwfReference("HWF-A1B-23C")
+                                    .build());
+        MidEvent midEvent = event.getFields().getPagesToMidEvent().values().iterator().next();
+        AboutToStartOrSubmitResponse<PCSCase, State> saved =
+            (AboutToStartOrSubmitResponse<PCSCase, State>) midEvent.handle(
+                draftSaveDetails(caseReference, answers), null);
+        assertThat(saved.getErrors()).isNullOrEmpty();
+        PCSCase reviewed = PCSCase.builder()
+            .citizenPossessionClaim(CitizenPossessionClaim.builder()
+                                        .draftVersion(saved.getData().getCitizenPossessionClaim().getDraftVersion())
+                                        .build())
+            .build();
+
+        SubmitResponse<State> submitted = event.getSubmitHandler()
+            .submit(new EventPayload<>(caseReference, reviewed, null));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(submitted.getErrors()).isNullOrEmpty();
+        assertThat(submitted.getState()).isEqualTo(State.CASE_ISSUED);
+        JsonNode body = objectMapper.readTree(submitted.getConfirmationBody());
+        assertThat(body.get("paymentRequired").asBoolean()).isFalse();
+        assertThat(body.hasNonNull("serviceRequestReference")).isFalse();
+        verify(paymentService, never()).createServiceRequest(any());
+        verifyNoInteractions(feeService);
+
+        PcsCaseEntity pcsCase = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow();
+        ClaimEntity claim = pcsCase.getClaims().getFirst();
+        assertThat(claim.getClaimIssuedDate()).isNotNull();
+        assertThat(claim.getFeePayments()).singleElement().satisfies(payment -> {
+            assertThat(payment.getServiceRequestReference()).isNull();
+            assertThat(payment.getHelpWithFees().getHwfReference()).isEqualTo("HWF-A1B-23C");
+        });
+        assertThat(jdbcTemplate.queryForList(
+            "select hwf_reference from help_with_fees where id in (select hwf_id from fee_payment "
+                + "where possession_claim_id = ?)", String.class, claim.getId()))
+            .containsExactly("HWF-A1B-23C");
+        assertThat(submissionRepository.findByClaimId(claim.getId())).singleElement()
+            .satisfies(row -> assertThat(row.getSubmittedClaim()).contains("HWF-A1B-23C"));
     }
 
     @Test

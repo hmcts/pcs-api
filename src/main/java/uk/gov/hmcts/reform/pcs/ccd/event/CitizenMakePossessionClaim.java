@@ -30,6 +30,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCa
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimSubmitService;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimSubmitService.SubmittedClaim;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimValidator;
+import uk.gov.hmcts.reform.pcs.feesandpay.event.ClaimIssuePayment;
 
 import java.util.List;
 import java.util.Optional;
@@ -56,6 +57,7 @@ public class CitizenMakePossessionClaim implements CCDConfig<PCSCase, State, Use
     private final CitizenPossessionClaimApplicableAnswers citizenPossessionClaimApplicableAnswers;
     private final CitizenPossessionClaimSubmitService citizenPossessionClaimSubmitService;
     private final CitizenMakePossessionClaimDraftSavePage draftSavePage;
+    private final ClaimIssuePayment claimIssuePayment;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -127,9 +129,14 @@ public class CitizenMakePossessionClaim implements CCDConfig<PCSCase, State, Use
         }
         citizenPossessionClaimCaseService.deleteDraft(caseReference);
 
+        // As a general application with a Help with Fees reference is, the claim is issued without a payment
+        if (!submitted.paymentRequired()) {
+            claimIssuePayment.issueClaim(caseReference);
+        }
+
         return SubmitResponse.<State>builder()
             .confirmationBody(confirmationBody(submitted))
-            .state(State.PENDING_CASE_ISSUED)
+            .state(submitted.paymentRequired() ? State.PENDING_CASE_ISSUED : State.CASE_ISSUED)
             .build();
     }
 
@@ -143,10 +150,13 @@ public class CitizenMakePossessionClaim implements CCDConfig<PCSCase, State, Use
 
 
     private String confirmationBody(SubmittedClaim submitted) {
-        CitizenPossessionClaimSubmitResponse response = CitizenPossessionClaimSubmitResponse.builder()
-            .serviceRequestReference(submitted.serviceRequestReference())
-            .feeAmount(submitted.feeDetails().getFeeAmount().movePointRight(2).toBigInteger().toString())
-            .build();
+        CitizenPossessionClaimSubmitResponse response = submitted.paymentRequired()
+            ? CitizenPossessionClaimSubmitResponse.builder()
+                .paymentRequired(true)
+                .serviceRequestReference(submitted.serviceRequestReference())
+                .feeAmount(submitted.feeDetails().getFeeAmount().movePointRight(2).toBigInteger().toString())
+                .build()
+            : CitizenPossessionClaimSubmitResponse.builder().paymentRequired(false).build();
         try {
             return objectMapper.writeValueAsString(response);
         } catch (JsonProcessingException e) {

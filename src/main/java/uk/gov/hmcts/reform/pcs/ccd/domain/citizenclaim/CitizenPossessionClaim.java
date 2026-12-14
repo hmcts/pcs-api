@@ -57,6 +57,8 @@ public class CitizenPossessionClaim implements HasDraftVersion {
 
     private CitizenClaimOtherInformation otherInformation;
 
+    private CitizenClaimHelpWithFees helpWithFees;
+
     private CitizenClaimSubmission submission;
 
     // Draft only: the sections whose check your answers page the claimant has continued from

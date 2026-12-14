@@ -24,6 +24,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
@@ -281,6 +282,7 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
                                   .languageUsed(LanguageUsed.ENGLISH)
                                   .generalApplicationIntent(VerticalYesNo.NO)
                                   .build())
+            .helpWithFees(CitizenClaimHelpWithFees.builder().needHwf(VerticalYesNo.NO).build())
             .submission(CitizenClaimSubmission.builder()
                             .statementOfTruthAgreed(VerticalYesNo.YES)
                             .statementOfTruthFullName("Jane Landlord")

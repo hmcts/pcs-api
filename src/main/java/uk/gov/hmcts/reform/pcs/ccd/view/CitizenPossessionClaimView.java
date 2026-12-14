@@ -17,7 +17,8 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import java.util.Comparator;
 
 /**
- * Gives the citizen who made a claim the claim fee's service request, so the pay step can be resumed.
+ * Gives the citizen who made a claim the claim fee's service request, so the pay step can be resumed, or the Help
+ * with Fees reference that covers the fee.
  * Only citizen-created cases have a claim-creator party with an IDAM id.
  */
 @Component
@@ -39,7 +40,7 @@ public class CitizenPossessionClaimView {
         ClaimEntity mainClaim = pcsCaseEntity.getClaims().getFirst();
         mainClaim.getFeePayments().stream()
             .filter(payment -> payment.getPaymentCallbackHandlerType() == PaymentCallbackHandlerType.CLAIM)
-            .filter(payment -> payment.getServiceRequestReference() != null)
+            .filter(payment -> payment.getServiceRequestReference() != null || payment.getHelpWithFees() != null)
             .max(Comparator.comparing(FeePaymentEntity::getId))
             .ifPresent(payment -> pcsCase.setCitizenPossessionClaim(
                 CitizenPossessionClaim.builder()
@@ -48,6 +49,8 @@ public class CitizenPossessionClaimView {
                                     .feeAmount(payment.getAmount())
                                     .paymentStatus(payment.getPaymentStatus() != null
                                                        ? payment.getPaymentStatus().name() : null)
+                                    .helpWithFeesReference(payment.getHelpWithFees() != null
+                                                               ? payment.getHelpWithFees().getHwfReference() : null)
                                     .build())
                     .build()));
     }

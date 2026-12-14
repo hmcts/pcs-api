@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
@@ -53,6 +54,7 @@ public class CitizenPossessionClaimValidator {
     public static final String RENT_ARREARS_GROUND_NOT_ALLOWED = "RENT_ARREARS_GROUND_NOT_ALLOWED";
 
     public static final String BLOCKED_PREFIX = "BLOCKED:";
+    public static final String MUST_APPLY_FOR_HELP_WITH_FEES = "MUST_APPLY_FOR_HELP_WITH_FEES";
 
     private static final int NAME_MAX = 60;
     private static final int RENT_SMART_WALES_NUMBER_MAX = 40;
@@ -96,6 +98,7 @@ public class CitizenPossessionClaimValidator {
         validateNotice(claim.getNotice(), claim.isWales(), errors);
         validateRentArrears(claim, errors);
         validateCircumstances(claim.getCircumstances(), errors);
+        validateHelpWithFees(claim.getHelpWithFees(), errors);
         validateOtherInformation(claim.getOtherInformation(), errors);
         validateSubmission(claim.getSubmission(), errors);
         // A Wales claim that cannot go ahead: the frontend stops the claimant first, this stops a submit that slips by
@@ -696,6 +699,24 @@ public class CitizenPossessionClaimValidator {
                   circumstances.getDefendantCircumstances(), CIRCUMSTANCES_MAX);
         maxLength(errors, "circumstances.claimantCircumstances",
                   circumstances.getClaimantCircumstances(), CIRCUMSTANCES_MAX);
+    }
+
+    private static void validateHelpWithFees(CitizenClaimHelpWithFees helpWithFees, List<String> errors) {
+        if (helpWithFees == null || helpWithFees.getNeedHwf() == null) {
+            errors.add(required("helpWithFees.needHwf"));
+            return;
+        }
+        if (helpWithFees.getNeedHwf() != VerticalYesNo.YES) {
+            return;
+        }
+        if (helpWithFees.getAppliedForHwf() == null) {
+            errors.add(required("helpWithFees.appliedForHwf"));
+        } else if (helpWithFees.getAppliedForHwf() == VerticalYesNo.NO) {
+            errors.add(MUST_APPLY_FOR_HELP_WITH_FEES);
+        } else {
+            requireText(errors, "helpWithFees.hwfReference", helpWithFees.getHwfReference(),
+                        CitizenClaimHelpWithFees.HWF_REFERENCE_MAX);
+        }
     }
 
     private static void validateOtherInformation(CitizenClaimOtherInformation otherInformation, List<String> errors) {

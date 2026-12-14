@@ -20,6 +20,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimCircumstances
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
@@ -34,12 +35,14 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.HelpWithFeesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.citizenclaim.CitizenClaimSubmissionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
@@ -149,7 +152,18 @@ public class CitizenPossessionClaimSubmitService {
         this.utcClock = utcClock;
     }
 
+    /**
+     * The outcome of a submit: the fee's service request, or none when Help with Fees covers the claim fee.
+     */
     public record SubmittedClaim(String serviceRequestReference, FeeDetails feeDetails) {
+
+        public static SubmittedClaim withHelpWithFees() {
+            return new SubmittedClaim(null, null);
+        }
+
+        public boolean paymentRequired() {
+            return serviceRequestReference != null;
+        }
     }
 
     /**
@@ -208,7 +222,27 @@ public class CitizenPossessionClaimSubmitService {
                                       .build());
         pcsCaseRepository.flush();
 
+        CitizenClaimHelpWithFees helpWithFees = applicable.getHelpWithFees();
+        if (helpWithFees != null && helpWithFees.isReferenceProvided()) {
+            return recordHelpWithFees(claimEntity, claimant, helpWithFees.getHwfReference());
+        }
         return createClaimServiceRequest(caseReference, claimant);
+    }
+
+    /**
+     * As for a general application with a Help with Fees reference, no service request is made. The reference is kept
+     * in the help_with_fees table, linked from a fee payment on the claim that has no service request.
+     */
+    private SubmittedClaim recordHelpWithFees(ClaimEntity claimEntity, PartyEntity claimant, String hwfReference) {
+        HelpWithFeesEntity helpWithFeesEntity = new HelpWithFeesEntity();
+        helpWithFeesEntity.setHwfReference(hwfReference.trim());
+        claimEntity.addFeePayment(FeePaymentEntity.builder()
+                                      .party(claimant)
+                                      .paymentCallbackHandlerType(CLAIM)
+                                      .helpWithFees(helpWithFeesEntity)
+                                      .build());
+        pcsCaseRepository.flush();
+        return SubmittedClaim.withHelpWithFees();
     }
 
     private SubmittedClaim createClaimServiceRequest(long caseReference, PartyEntity claimant) {

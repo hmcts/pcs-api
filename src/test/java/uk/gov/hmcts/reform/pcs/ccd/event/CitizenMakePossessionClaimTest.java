@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.event;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,8 @@ import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFixtures;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -25,6 +28,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCa
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimSubmitService;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimSubmitService.SubmittedClaim;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimValidator;
+import uk.gov.hmcts.reform.pcs.feesandpay.event.ClaimIssuePayment;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
@@ -45,6 +49,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim.CASE_
 import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim.DRAFT_CHANGED;
 import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim.DRAFT_NOT_FOUND;
 import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim.PAYMENT_SERVICE_UNAVAILABLE;
+import static uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimValidator.MUST_APPLY_FOR_HELP_WITH_FEES;
 
 @ExtendWith(MockitoExtension.class)
 class CitizenMakePossessionClaimTest extends BaseEventTest {
@@ -60,6 +65,8 @@ class CitizenMakePossessionClaimTest extends BaseEventTest {
     private CitizenPossessionClaimSubmitService submitService;
     @Mock
     private CitizenMakePossessionClaimDraftSavePage draftSavePage;
+    @Mock
+    private ClaimIssuePayment claimIssuePayment;
 
     @BeforeEach
     void setUp() {
@@ -67,7 +74,7 @@ class CitizenMakePossessionClaimTest extends BaseEventTest {
             caseService, new CitizenPossessionClaimValidator(),
             new CitizenPossessionClaimApplicableAnswers(CitizenPossessionClaimFixtures.draftObjectMapper()),
             submitService,
-            draftSavePage, objectMapper));
+            draftSavePage, claimIssuePayment, objectMapper));
     }
 
     @Test
@@ -169,9 +176,52 @@ class CitizenMakePossessionClaimTest extends BaseEventTest {
         Map<String, String> body = objectMapper.readValue(response.getConfirmationBody(), new TypeReference<>() {
         });
         assertThat(body).containsOnly(
+            Map.entry("paymentRequired", "true"),
             Map.entry("serviceRequestReference", "2026-1234"),
             Map.entry("feeAmount", "40400"));
         verify(caseService).deleteDraft(TEST_CASE_REFERENCE);
+        verifyNoInteractions(claimIssuePayment);
+    }
+
+    @Test
+    void shouldIssueTheClaimWithoutAServiceRequestWhenHelpWithFeesCoversTheFee() throws Exception {
+        whenCaseIsIn(LegislativeCountry.ENGLAND);
+        CitizenPossessionClaim draft = savedDraft();
+        draft.setHelpWithFees(CitizenClaimHelpWithFees.builder()
+                                  .needHwf(VerticalYesNo.YES)
+                                  .appliedForHwf(VerticalYesNo.YES)
+                                  .hwfReference("HWF-A1B-23C")
+                                  .build());
+        when(caseService.loadDraft(TEST_CASE_REFERENCE)).thenReturn(Optional.of(draft));
+        when(submitService.submit(eq(pcsCaseEntity), eq(draft), any()))
+            .thenReturn(SubmittedClaim.withHelpWithFees());
+
+        SubmitResponse<State> response = callSubmitHandler(reviewed(DRAFT_VERSION));
+
+        assertThat(response.getErrors()).isNullOrEmpty();
+        assertThat(response.getState()).isEqualTo(State.CASE_ISSUED);
+        JsonNode body = objectMapper.readTree(response.getConfirmationBody());
+        assertThat(body.get("paymentRequired").asBoolean()).isFalse();
+        assertThat(body.get("serviceRequestReference").isNull()).isTrue();
+        verify(claimIssuePayment).issueClaim(TEST_CASE_REFERENCE);
+        verify(caseService).deleteDraft(TEST_CASE_REFERENCE);
+    }
+
+    @Test
+    void shouldRefuseAClaimNeedingHelpWithFeesThatIsNotAppliedFor() {
+        whenCaseIsIn(LegislativeCountry.ENGLAND);
+        CitizenPossessionClaim draft = savedDraft();
+        draft.setHelpWithFees(CitizenClaimHelpWithFees.builder()
+                                  .needHwf(VerticalYesNo.YES)
+                                  .appliedForHwf(VerticalYesNo.NO)
+                                  .build());
+        when(caseService.loadDraft(TEST_CASE_REFERENCE)).thenReturn(Optional.of(draft));
+
+        SubmitResponse<State> response = callSubmitHandler(reviewed(DRAFT_VERSION));
+
+        assertThat(response.getErrors()).containsExactly(MUST_APPLY_FOR_HELP_WITH_FEES);
+        verify(submitService, never()).submit(any(), any(), any());
+        verifyNoInteractions(claimIssuePayment);
     }
 
     @Test

@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalCla
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
@@ -52,6 +53,64 @@ class CitizenPossessionClaimValidatorTest {
         assertThat(validate(CitizenPossessionClaimFixtures.completeClaim())).isEmpty();
     }
 
+    private static CitizenPossessionClaim withHelpWithFees(
+        VerticalYesNo need, VerticalYesNo applied, String reference) {
+        return CitizenPossessionClaimFixtures.completeClaim().toBuilder()
+            .helpWithFees(CitizenClaimHelpWithFees.builder()
+                              .needHwf(need)
+                              .appliedForHwf(applied)
+                              .hwfReference(reference)
+                              .build())
+            .build();
+    }
+
+    @Test
+    void shouldRequireTheHelpWithFeesQuestion() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.setHelpWithFees(null);
+
+        assertThat(validate(claim)).containsExactly("REQUIRED:helpWithFees.needHwf");
+    }
+
+    @Test
+    void shouldAcceptAClaimNeedingNoHelpWithFees() {
+        assertThat(validate(withHelpWithFees(VerticalYesNo.NO, null, null))).isEmpty();
+    }
+
+    @Test
+    void shouldIgnoreAnAppliedAnswerAndReferenceLeftOverFromNeedingHelp() {
+        assertThat(validate(withHelpWithFees(VerticalYesNo.NO, VerticalYesNo.NO, "x".repeat(200)))).isEmpty();
+    }
+
+    @Test
+    void shouldAcceptAHelpWithFeesReference() {
+        assertThat(validate(withHelpWithFees(VerticalYesNo.YES, VerticalYesNo.YES, "HWF-A1B-23C"))).isEmpty();
+    }
+
+    @Test
+    void shouldRequireWhetherTheClaimantHasAppliedForHelpWithFees() {
+        assertThat(validate(withHelpWithFees(VerticalYesNo.YES, null, null)))
+            .containsExactly("REQUIRED:helpWithFees.appliedForHwf");
+    }
+
+    @Test
+    void shouldRefuseAClaimantWhoNeedsHelpWithFeesButHasNotAppliedForIt() {
+        assertThat(validate(withHelpWithFees(VerticalYesNo.YES, VerticalYesNo.NO, null)))
+            .containsExactly(CitizenPossessionClaimValidator.MUST_APPLY_FOR_HELP_WITH_FEES);
+    }
+
+    @Test
+    void shouldRequireTheHelpWithFeesReferenceOnceAppliedFor() {
+        assertThat(validate(withHelpWithFees(VerticalYesNo.YES, VerticalYesNo.YES, "  ")))
+            .containsExactly("REQUIRED:helpWithFees.hwfReference");
+    }
+
+    @Test
+    void shouldRefuseAHelpWithFeesReferenceLongerThanTheColumn() {
+        assertThat(validate(withHelpWithFees(VerticalYesNo.YES, VerticalYesNo.YES, "x".repeat(61))))
+            .containsExactly("TOO_LONG:helpWithFees.hwfReference");
+    }
+
     @Test
     void shouldNotRequireAnyConfirmedSections() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
@@ -71,6 +130,7 @@ class CitizenPossessionClaimValidatorTest {
             "REQUIRED:tenancy.tenancyType",
             "REQUIRED:grounds",
             "REQUIRED:notice.noticeServed",
+            "REQUIRED:helpWithFees.needHwf",
             "REQUIRED:otherInformation.languageUsed",
             "REQUIRED:submission.statementOfTruthAgreed"
         );

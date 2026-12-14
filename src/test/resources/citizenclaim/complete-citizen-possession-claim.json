@@ -182,6 +182,9 @@
       "generalApplicationIntent": "NO",
       "languageUsed": "ENGLISH"
     },
+    "helpWithFees": {
+      "needHwf": "NO"
+    },
     "submission": {
       "statementOfTruthAgreed": "YES",
       "statementOfTruthFullName": "Jane Landlord"
