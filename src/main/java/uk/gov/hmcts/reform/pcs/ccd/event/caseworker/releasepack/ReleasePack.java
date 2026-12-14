@@ -19,6 +19,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldPackFinder;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
+import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,8 +40,11 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_PACK;
 @AllArgsConstructor
 public class ReleasePack implements CCDConfig<PCSCase, State, UserRole> {
 
+    static final String NOT_AVAILABLE = "Releasing packs is not available";
+
     private final PcsCaseService pcsCaseService;
     private final HeldPackFinder heldPackFinder;
+    private final FeatureToggleService featureToggleService;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -68,6 +73,10 @@ public class ReleasePack implements CCDConfig<PCSCase, State, UserRole> {
     }
 
     private PCSCase start(EventPayload<PCSCase, State> eventPayload) {
+        // The show condition only hides the event in XUI, so the handlers check the flag too.
+        if (!featureToggleService.isEnabled(RELEASE_PACK)) {
+            throw new CaseAccessException(NOT_AVAILABLE);
+        }
         PCSCase pcsCase = eventPayload.caseData();
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(eventPayload.caseReference());
 
@@ -86,6 +95,9 @@ public class ReleasePack implements CCDConfig<PCSCase, State, UserRole> {
     }
 
     private SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
+        if (!featureToggleService.isEnabled(RELEASE_PACK)) {
+            return SubmitResponse.<State>builder().errors(List.of(NOT_AVAILABLE)).build();
+        }
         return SubmitResponse.defaultResponse();
     }
 }

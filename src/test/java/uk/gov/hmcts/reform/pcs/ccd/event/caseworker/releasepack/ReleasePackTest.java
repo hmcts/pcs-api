@@ -20,12 +20,20 @@ import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldPackFinder;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldPackType;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
+import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -37,6 +45,8 @@ class ReleasePackTest extends BaseEventTest {
     private HeldPackFinder heldPackFinder;
     @Mock
     private PcsCaseEntity pcsCaseEntity;
+    @Mock
+    private FeatureToggleService featureToggleService;
     @InjectMocks
     private ReleasePack releasePack;
 
@@ -64,12 +74,10 @@ class ReleasePackTest extends BaseEventTest {
     void shouldOnlyLetHearingCentreStaffRunTheEvent() {
         assertGrants(UserRole.HEARING_CENTRE_TEAM_LEADER, Permission.CRUD);
         assertGrants(UserRole.HEARING_CENTRE_ADMIN, Permission.CRUD);
-        assertThat(configuredEvent.getGrants().asMap())
-            .allSatisfy((role, permissions) -> {
-                if (role != UserRole.HEARING_CENTRE_TEAM_LEADER && role != UserRole.HEARING_CENTRE_ADMIN) {
-                    assertThat(permissions).doesNotContain(Permission.C);
-                }
-            });
+        assertThat(configuredEvent.getGrants().asMap().entrySet())
+            .filteredOn(grant -> grant.getValue().contains(Permission.C))
+            .extracting(Map.Entry::getKey)
+            .containsExactlyInAnyOrder(UserRole.HEARING_CENTRE_TEAM_LEADER, UserRole.HEARING_CENTRE_ADMIN);
     }
 
     @Test
@@ -86,6 +94,7 @@ class ReleasePackTest extends BaseEventTest {
     @Test
     void shouldListHeldPacksForSelectionOnStart() {
         // Given
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_PACK)).thenReturn(true);
         DocumentEntity claimForm = document("Claim form.pdf");
         DocumentEntity genAppForm = document("General application.pdf");
         when(pcsCaseService.loadCase(TEST_CASE_REFERENCE)).thenReturn(pcsCaseEntity);
@@ -108,11 +117,40 @@ class ReleasePackTest extends BaseEventTest {
 
     @Test
     void shouldLeaveCaseUnchangedOnSubmit() {
+        // Given
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_PACK)).thenReturn(true);
+
         // When
         SubmitResponse<State> response = callSubmitHandler(PCSCase.builder().build());
 
         // Then
+        assertThat(response.getErrors()).isNullOrEmpty();
         assertThat(response.getState()).isNull();
+    }
+
+    @Test
+    void shouldRefuseToStartWhileFlagIsOff() {
+        // Given
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_PACK)).thenReturn(false);
+        PCSCase caseData = PCSCase.builder().build();
+
+        // When / Then
+        assertThatThrownBy(() -> callStartHandler(caseData))
+            .isInstanceOf(CaseAccessException.class)
+            .hasMessage(ReleasePack.NOT_AVAILABLE);
+        verify(heldPackFinder, never()).findHeldPacks(any());
+    }
+
+    @Test
+    void shouldRefuseToSubmitWhileFlagIsOff() {
+        // Given
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_PACK)).thenReturn(false);
+
+        // When
+        SubmitResponse<State> response = callSubmitHandler(PCSCase.builder().build());
+
+        // Then
+        assertThat(response.getErrors()).containsExactly(ReleasePack.NOT_AVAILABLE);
     }
 
     private static DocumentEntity document(String fileName) {
