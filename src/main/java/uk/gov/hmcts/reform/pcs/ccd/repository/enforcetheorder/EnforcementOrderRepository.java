@@ -6,7 +6,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
-import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -22,36 +21,48 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrd
     );
 
     @Query("""
-        SELECT DISTINCT pcsCase.caseReference
+        SELECT application.id
         FROM EnforcementOrderEntity application
-        JOIN application.pcsCase pcsCase
         WHERE application.state = :state
           AND application.lastModifiedAt < :cutoff
         """)
-    List<Long> findCaseReferencesByStateAndLastModifiedAtBefore(
+    List<UUID> findIdsByStateAndLastModifiedAtBefore(
         @Param("state") EnforcementState state,
         @Param("cutoff") Instant cutoff
     );
 
+    @Query("""
+        SELECT application.draftCaseData.id
+        FROM EnforcementOrderEntity application
+        WHERE application.id IN (:ids)
+          AND application.draftCaseData IS NOT NULL
+        """)
+    List<Integer> findDraftCaseDataIdsByIdIn(@Param("ids") Collection<UUID> ids);
+
+    /**
+     * Discards applications whose own draft has not been updated since the cutoff. An application with no
+     * draft (the journey was started but nothing was saved) is judged on its own last update instead.
+     */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
         UPDATE EnforcementOrderEntity application
         SET application.state = :newState,
             application.lastModifiedAt = CURRENT_TIMESTAMP
-        WHERE application.state = :state
-          AND EXISTS (
-              SELECT draft.id
-              FROM DraftCaseDataEntity draft
-              WHERE draft.caseReference = application.pcsCase.caseReference
-                AND draft.eventId = :eventId
-                AND draft.lastModifiedAt < :cutoff
+        WHERE application.state = :currentState
+          AND (
+              EXISTS (
+                  SELECT draft.id
+                  FROM DraftCaseDataEntity draft
+                  WHERE draft.id = application.draftCaseData.id
+                    AND draft.lastModifiedAt < :cutoff
+              )
+              OR (application.draftCaseData IS NULL AND application.lastModifiedAt < :cutoff)
           )
         """)
     int updateStateForExpiredUnsubmittedDrafts(
             @Param("cutoff") Instant cutoff,
-            @Param("state") EnforcementState state,
-            @Param("newState") EnforcementState newState,
-            @Param("eventId") EventId eventId
+            @Param("currentState") EnforcementState currentState,
+            @Param("newState") EnforcementState newState
     );
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
@@ -73,11 +84,11 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrd
         UPDATE EnforcementOrderEntity application
         SET application.state = :newState,
             application.lastModifiedAt = CURRENT_TIMESTAMP
-        WHERE application.pcsCase.caseReference IN (:caseReferences)
+        WHERE application.id IN (:ids)
           AND application.state = :currentState
         """)
-    int updateStateByCaseReferenceInAndState(
-        @Param("caseReferences") Collection<Long> caseReferences,
+    int updateStateByIdInAndState(
+        @Param("ids") Collection<UUID> ids,
         @Param("currentState") EnforcementState currentState,
         @Param("newState") EnforcementState newState
     );

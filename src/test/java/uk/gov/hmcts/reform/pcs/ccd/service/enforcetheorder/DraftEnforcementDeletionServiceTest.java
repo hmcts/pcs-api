@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRe
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -55,8 +56,7 @@ class DraftEnforcementDeletionServiceTest {
         verify(enforcementOrderRepository).updateStateForExpiredUnsubmittedDrafts(
                 cutoffCaptor.capture(),
                 eq(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS),
-                eq(EnforcementState.DRAFT_DISCARDED),
-                eq(EventId.enforceTheOrder)
+                eq(EnforcementState.DRAFT_DISCARDED)
         );
         ArgumentCaptor<Instant> pendingCutoffCaptor = ArgumentCaptor.forClass(Instant.class);
         verify(enforcementOrderRepository).updateStateForExpiredSubmittedDrafts(
@@ -86,8 +86,7 @@ class DraftEnforcementDeletionServiceTest {
         verify(enforcementOrderRepository).updateStateForExpiredUnsubmittedDrafts(
                 cutoffCaptor.capture(),
                 eq(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS),
-                eq(EnforcementState.DRAFT_DISCARDED),
-                eq(EventId.enforceTheOrder)
+                eq(EnforcementState.DRAFT_DISCARDED)
         );
         ArgumentCaptor<Instant> pendingCutoffCaptor = ArgumentCaptor.forClass(Instant.class);
         verify(enforcementOrderRepository).updateStateForExpiredSubmittedDrafts(
@@ -117,8 +116,7 @@ class DraftEnforcementDeletionServiceTest {
         verify(enforcementOrderRepository).updateStateForExpiredUnsubmittedDrafts(
                 cutoffCaptor.capture(),
                 eq(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS),
-                eq(EnforcementState.DRAFT_DISCARDED),
-                eq(EventId.enforceTheOrder)
+                eq(EnforcementState.DRAFT_DISCARDED)
         );
         ArgumentCaptor<Instant> pendingCutoffCaptor = ArgumentCaptor.forClass(Instant.class);
         verify(enforcementOrderRepository).updateStateForExpiredSubmittedDrafts(
@@ -135,15 +133,17 @@ class DraftEnforcementDeletionServiceTest {
     }
 
     @Test
-    void shouldDeleteDraftDataAndMarkRequestedApplicationsAsDiscardedAfterExpiry() {
-        List<Long> caseReferences = List.of(1001L, 1002L);
+    void shouldDeleteOwnDraftsAndMarkRequestedApplicationsAsDiscardedAfterExpiry() {
+        List<UUID> applicationIds = List.of(UUID.randomUUID(), UUID.randomUUID());
+        List<Integer> draftIds = List.of(11, 12);
         int discardDays = 30;
         final Instant beforeInvocation = Instant.now();
-        when(enforcementOrderRepository.findCaseReferencesByStateAndLastModifiedAtBefore(
+        when(enforcementOrderRepository.findIdsByStateAndLastModifiedAtBefore(
             eq(EnforcementState.REQUESTED_FOR_DELETION),
             any(Instant.class)
         ))
-                .thenReturn(caseReferences);
+                .thenReturn(applicationIds);
+        when(enforcementOrderRepository.findDraftCaseDataIdsByIdIn(applicationIds)).thenReturn(draftIds);
 
         underTest.markCasesRequestedForDeletionAsDraftDiscarded(discardDays);
 
@@ -151,16 +151,13 @@ class DraftEnforcementDeletionServiceTest {
         ArgumentCaptor<Instant> cutoffCaptor = ArgumentCaptor.forClass(Instant.class);
         var deletionOrder = inOrder(enforcementOrderRepository, draftCaseDataRepository);
         deletionOrder.verify(enforcementOrderRepository)
-            .findCaseReferencesByStateAndLastModifiedAtBefore(
+            .findIdsByStateAndLastModifiedAtBefore(
                 eq(EnforcementState.REQUESTED_FOR_DELETION),
                 cutoffCaptor.capture()
             );
-        deletionOrder.verify(draftCaseDataRepository).deleteByEventIdAndCaseReferenceIn(
-                EventId.enforceTheOrder,
-                caseReferences
-        );
-        deletionOrder.verify(enforcementOrderRepository).updateStateByCaseReferenceInAndState(
-                caseReferences,
+        deletionOrder.verify(draftCaseDataRepository).deleteAllByIdInBatch(draftIds);
+        deletionOrder.verify(enforcementOrderRepository).updateStateByIdInAndState(
+                applicationIds,
                 EnforcementState.REQUESTED_FOR_DELETION,
                 EnforcementState.DRAFT_DISCARDED
         );
@@ -170,8 +167,28 @@ class DraftEnforcementDeletionServiceTest {
     }
 
     @Test
+    void shouldMarkRequestedApplicationsAsDiscardedWhenTheyHaveNoDraft() {
+        List<UUID> applicationIds = List.of(UUID.randomUUID());
+        when(enforcementOrderRepository.findIdsByStateAndLastModifiedAtBefore(
+            eq(EnforcementState.REQUESTED_FOR_DELETION),
+            any(Instant.class)
+        ))
+                .thenReturn(applicationIds);
+        when(enforcementOrderRepository.findDraftCaseDataIdsByIdIn(applicationIds)).thenReturn(List.of());
+
+        underTest.markCasesRequestedForDeletionAsDraftDiscarded(30);
+
+        verify(draftCaseDataRepository, never()).deleteAllByIdInBatch(anyCollection());
+        verify(enforcementOrderRepository).updateStateByIdInAndState(
+                applicationIds,
+                EnforcementState.REQUESTED_FOR_DELETION,
+                EnforcementState.DRAFT_DISCARDED
+        );
+    }
+
+    @Test
     void shouldNotDeleteDraftDataWhenNoDeletionRequestsHaveExpired() {
-        when(enforcementOrderRepository.findCaseReferencesByStateAndLastModifiedAtBefore(
+        when(enforcementOrderRepository.findIdsByStateAndLastModifiedAtBefore(
             eq(EnforcementState.REQUESTED_FOR_DELETION),
             any(Instant.class)
         ))
@@ -179,11 +196,8 @@ class DraftEnforcementDeletionServiceTest {
 
         underTest.markCasesRequestedForDeletionAsDraftDiscarded(30);
 
-        verify(draftCaseDataRepository, never()).deleteByEventIdAndCaseReferenceIn(
-                eq(EventId.enforceTheOrder),
-                anyCollection()
-        );
-        verify(enforcementOrderRepository, never()).updateStateByCaseReferenceInAndState(
+        verify(draftCaseDataRepository, never()).deleteAllByIdInBatch(anyCollection());
+        verify(enforcementOrderRepository, never()).updateStateByIdInAndState(
                 anyCollection(),
                 eq(EnforcementState.REQUESTED_FOR_DELETION),
                 eq(EnforcementState.DRAFT_DISCARDED)
@@ -194,7 +208,7 @@ class DraftEnforcementDeletionServiceTest {
     void shouldDeleteDraftDataAndApplicationsMarkedAsDiscarded() {
         underTest.deleteCasesMarkedAsDraftDiscarded(30);
 
-        verify(draftCaseDataRepository).deleteByEventIdAndCutoff(
+        verify(draftCaseDataRepository).deleteByEventIdAndLastModifiedBefore(
                 eq(EventId.enforceTheOrder),
                 any(Instant.class)
         );

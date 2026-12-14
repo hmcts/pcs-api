@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRe
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.DRAFT_DISCARDED;
@@ -33,8 +34,7 @@ public class DraftEnforcementDeletionService {
         int expiredUnsubmittedDraftApplications = enforcementOrderRepository.updateStateForExpiredUnsubmittedDrafts(
                 cutoff,
                 AWAITING_SUBMISSION_TO_HMCTS,
-                DRAFT_DISCARDED,
-                enforceTheOrder
+                DRAFT_DISCARDED
         );
         int expiredSubmittedDraftApplications = enforcementOrderRepository.updateStateForExpiredSubmittedDrafts(
                 cutoff,
@@ -51,22 +51,23 @@ public class DraftEnforcementDeletionService {
     @Transactional
     public void markCasesRequestedForDeletionAsDraftDiscarded(int discardDays) {
         Instant cutoff = Instant.now().minus(discardDays, ChronoUnit.DAYS);
-        List<Long> caseReferences = enforcementOrderRepository.findCaseReferencesByStateAndLastModifiedAtBefore(
+        List<UUID> applicationIds = enforcementOrderRepository.findIdsByStateAndLastModifiedAtBefore(
             REQUESTED_FOR_DELETION,
             cutoff
         );
-        if (caseReferences.isEmpty()) {
+        if (applicationIds.isEmpty()) {
             log.info("No enforcement applications are marked for deletion.");
             return;
         }
 
-        int numberRemoved = draftCaseDataRepository.deleteByEventIdAndCaseReferenceIn(
-                enforceTheOrder,
-                caseReferences
-        );
-        log.info("Removed {} enforcement drafts marked for deletion.", numberRemoved);
-        int numberUpdated = enforcementOrderRepository.updateStateByCaseReferenceInAndState(
-                caseReferences,
+        // Only each application's own draft: a newer draft on the same case belongs to another application.
+        List<Integer> draftIds = enforcementOrderRepository.findDraftCaseDataIdsByIdIn(applicationIds);
+        if (!draftIds.isEmpty()) {
+            draftCaseDataRepository.deleteAllByIdInBatch(draftIds);
+        }
+        log.info("Removed {} enforcement drafts marked for deletion.", draftIds.size());
+        int numberUpdated = enforcementOrderRepository.updateStateByIdInAndState(
+                applicationIds,
                 REQUESTED_FOR_DELETION,
                 DRAFT_DISCARDED
         );
@@ -84,7 +85,7 @@ public class DraftEnforcementDeletionService {
         Instant cutoff = Instant.now().minus(discardDays, ChronoUnit.DAYS);
         log.info("Running deletion of Enforcement Drafts at a cut off of {}", cutoff);
         int numberRemoved = draftCaseDataRepository
-                .deleteByEventIdAndCutoff(enforceTheOrder, cutoff);
+                .deleteByEventIdAndLastModifiedBefore(enforceTheOrder, cutoff);
         log.info("Removed: {} draft cases.", numberRemoved);
     }
 }
