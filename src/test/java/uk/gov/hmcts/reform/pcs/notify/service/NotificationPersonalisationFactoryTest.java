@@ -269,16 +269,7 @@ class NotificationPersonalisationFactoryTest {
                 .containsEntry("firstName", "Jane")
                 .containsEntry("lastName", "Smith")
                 .containsEntry("caseNumber", "1234-5678-90")
-                .containsEntry("nextStepUrl", "frontEndUrl/case/1234567890/claimant-dashboard");
-        }
-
-        @Test
-        @DisplayName("Should link a citizen claimant to their dashboard whether or not release 1.4 is on")
-        void shouldLinkToClaimantDashboardWithoutRelease14() {
-            when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
-            ClaimEntity claim = createClaim(stubClaimantParty());
-
-            assertThat(factory.forCitizenClaimant(claim).toMap())
+                .containsEntry("caseName", "Jane Smith vs John Doe")
                 .containsEntry("nextStepUrl", "frontEndUrl/case/1234567890/claimant-dashboard");
         }
     }

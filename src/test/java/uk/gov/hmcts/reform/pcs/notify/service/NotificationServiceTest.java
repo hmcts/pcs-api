@@ -720,24 +720,25 @@ class NotificationServiceTest {
         }
 
         @Test
-        @DisplayName("Should send a citizen claimant nothing while the citizen claim issued template has no id")
-        void shouldSkipCitizenClaimIssuedEmailWhenTemplateNotConfigured() {
+        @DisplayName("Should send a citizen claimant the usual claim issued email while the citizen template has no id")
+        void shouldFallBackToClaimIssuedEmailWhenCitizenTemplateNotConfigured() {
             when(templateConfiguration.isConfigured(EmailTemplate.CITIZEN_CLAIM_ISSUED)).thenReturn(false);
-            // Everything the professional email needs is in place, so only the guard stops a send
             PartyEntity claimantParty = new PartyEntity();
             claimantParty.setEmailAddress(TEST_EMAIL);
-            lenient().when(partyService.getPrimaryClaimantPartyEntity(any())).thenReturn(claimantParty);
-            lenient().when(partyService.canSendEmailNotification(any(), any())).thenReturn(true);
-            lenient().when(templateConfiguration.getTemplateId(any())).thenReturn(TEMPLATE_ID);
+            when(partyService.getPrimaryClaimantPartyEntity(any())).thenReturn(claimantParty);
+            when(partyService.canSendEmailNotification(any(), any())).thenReturn(true);
+            when(templateConfiguration.getTemplateId(EmailTemplate.MAKE_A_CLAIM_CLAIM_ISSUED)).thenReturn(TEMPLATE_ID);
+            when(notificationRepository.save(any())).thenReturn(createCaseNotification());
+            when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
 
-            EmailNotificationResponse response =
-                notificationService.sendClaimantClaimIssuedEmailNotification(citizenClaim());
+            ClaimEntity claim = citizenClaim();
+            EmailNotificationResponse response = notificationService.sendClaimantClaimIssuedEmailNotification(claim);
 
-            assertThat(response).isNull();
+            assertThat(response).isNotNull();
             verify(templateConfiguration).isConfigured(EmailTemplate.CITIZEN_CLAIM_ISSUED);
-            verify(templateConfiguration, never()).getTemplateId(any());
-            verifyNoInteractions(notificationRepository);
-            verifyNoInteractions(schedulerClient);
+            verify(templateConfiguration, never()).getTemplateId(EmailTemplate.CITIZEN_CLAIM_ISSUED);
+            verify(notificationPersonalisationFactory).forClaimant(claim);
+            verify(notificationPersonalisationFactory, never()).forCitizenClaimant(any());
         }
 
         private ClaimEntity citizenClaim() {

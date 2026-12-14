@@ -276,16 +276,12 @@ public class NotificationService {
 
     /**
      * Emails the claimant that their claim is issued. A claimant who made the claim in the citizen service gets the
-     * citizen template, which links to their claim's dashboard there, because they can't open Manage Case. Nothing
-     * is sent to them while that template has no id for the current release.
+     * citizen template, which links to their claim's dashboard there, because they can't open Manage Case. While
+     * that template has no id for the current release (it has none before release 1.4), they get the same email as
+     * any other claimant.
      */
     public EmailNotificationResponse sendClaimantClaimIssuedEmailNotification(ClaimEntity claim) {
-        if (claim.isCitizenClaim()) {
-            if (!templateConfiguration.isConfigured(EmailTemplate.CITIZEN_CLAIM_ISSUED)) {
-                log.warn("Skipping citizen claim issued email on case {}: no template is configured",
-                    claim.getPcsCase().getCaseReference());
-                return null;
-            }
+        if (claim.isCitizenClaim() && templateConfiguration.isConfigured(EmailTemplate.CITIZEN_CLAIM_ISSUED)) {
             return sendEmail(
                 claimantRecipient(claim),
                 EmailTemplate.CITIZEN_CLAIM_ISSUED,
