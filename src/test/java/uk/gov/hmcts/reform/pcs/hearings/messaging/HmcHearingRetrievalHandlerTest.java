@@ -7,6 +7,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
@@ -83,6 +86,20 @@ class HmcHearingRetrievalHandlerTest {
         // then
         assertThat(repeat).isEqualTo(first);
         assertThat(other).isNotEqualTo(first);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = " ")
+    void shouldGiveEachMessageWithNoIdItsOwnKey(String missingId) {
+        // when
+        UUID first = HmcHearingRetrievalHandler.idempotencyKey(missingId);
+        UUID second = HmcHearingRetrievalHandler.idempotencyKey(missingId);
+
+        // then
+        assertThat(second).isNotEqualTo(first);
+        assertThat(logAppender.list).hasSize(2)
+            .allSatisfy(event -> assertThat(event.getFormattedMessage()).contains("no message ID"));
     }
 
     @Test
