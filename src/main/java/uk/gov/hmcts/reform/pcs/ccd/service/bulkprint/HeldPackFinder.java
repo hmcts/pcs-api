@@ -39,14 +39,10 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentNameService.G
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
 
 /**
- * Finds what the bulk print sweep is holding back, for court staff to release with the Release Pack event.
- * It asks {@link PackSkipRules}, so the list matches what the sweep holds: the claim form while the claim pack is
- * held, each submitted defence form and issued counterclaim while the defence pack is held, and each gen app the
- * gen-app sweep would post that is held for translation. Two more are listed though the sweep never holds them:
- * issued without-notice gen apps, whose notifications are withheld by the nature of the application, and pending
- * counterclaims with a Help with Fees reference, which wait for court staff to check the Help with Fees covers the
- * fee. A document already posted to anyone is not held. They are listed as Case File View shows documents: by
- * category, then by date.
+ * Finds the packs held back on a case, for court staff to release with the Release Pack event.
+ * Uses {@link PackSkipRules} so the list matches what the bulk print sweep holds, plus issued without-notice gen apps
+ * and pending counterclaims with a Help with Fees reference. Anything already posted is left out. Sorted as Case File
+ * View sorts: by category, then by date.
  */
 @Service
 @RequiredArgsConstructor

@@ -18,23 +18,19 @@ public record HeldPack(HeldPackType type, DocumentEntity document, CounterClaimE
         this(type, document, null, null);
     }
 
-    /**
-     * A counterclaim with no form yet. Name its form with
-     * {@link uk.gov.hmcts.reform.pcs.ccd.service.counterclaimform.CounterClaimFormDocumentGenerator
-     * #counterClaimFormFilename}, as the generator does, so the option matches the document it becomes.
-     */
+    // A counterclaim with no form yet. Name the form same as the generator does.
     public static HeldPack pendingCounterClaim(CounterClaimEntity counterClaim, String formFileName) {
         return new HeldPack(HeldPackType.COUNTERCLAIM, null, counterClaim, formFileName);
     }
 
-    /** The option's code in the Release Pack list: the document id, or the counterclaim id with a prefix. */
+    // The option's code in the Release Pack list: the document id, or the counterclaim id with a prefix.
     public String code() {
         return pendingCounterClaim == null
             ? document.getId().toString()
             : PENDING_COUNTER_CLAIM_CODE_PREFIX + pendingCounterClaim.getId();
     }
 
-    /** The option's label: the document's file name, or the name the counterclaim's form will have. */
+    // The option's label: the document's file name, or the name the counterclaim's form will have.
     public String label() {
         return pendingCounterClaim == null
             ? document.getFileName()

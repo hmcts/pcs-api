@@ -15,7 +15,6 @@ import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 @Component
 public class WhichPacksPage implements CcdPageConfiguration {
 
-    // Wording and warning from the prototype's screen 01 (manually-notify-packs, iteration 4).
     static final String INTRO_MARKDOWN = """
         <p class="govuk-body">
         Use this event to release packs related to the case, including claim packs, applications, responses,
