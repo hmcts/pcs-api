@@ -317,6 +317,19 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    void redoingTheBundlesQueuesBehindCaseEventsUntilTheCaseHasAnEvent() {
+        long reference = issued();
+        jdbc.update("delete from bundling.doc_job where case_reference = ?", reference);
+
+        assertThat(redo(reference)).isEqualTo(CaseJobOutcome.applied());
+        assertThat(priority(reference)).isEqualTo(1);
+
+        // An event that leaves the bundle as it is still moves the case's pending rebuild forward.
+        event(reference, pcsCase -> { });
+        assertThat(priority(reference)).isEqualTo(0);
+    }
+
+    @Test
     void redoingABundleAtTheSameRevisionReplacesIt() throws Exception {
         long reference = issued();
         render(reference);
@@ -344,6 +357,11 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
         assertThat(ids(reference)).containsExactly(second.getId());
         assertThat(isStored(first)).isFalse();
         assertThat(isStored(second)).isTrue();
+    }
+
+    private int priority(long reference) {
+        return jdbc.queryForObject("select priority from bundling.doc_job where case_reference = ?", Integer.class,
+                                   reference);
     }
 
     private CaseJobOutcome redo(long reference) {
