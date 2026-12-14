@@ -41,10 +41,10 @@ export class CaseFlagAction implements IAction {
       ['canManageCaseLevelFlag', () => this.canManageCaseLevelFlag(fieldName as actionRecord, page)],
       ['canManagePartyLevelFlag', () => this.canManagePartyLevelFlag(fieldName as actionRecord, page)],
       ['canViewCaseAndPartyFlag', () => this.canViewCaseAndPartyFlag(fieldName as actionData, page)],
-      ['handleJudgeBookingPageForCaseFlags', () => this.handleJudgeBookingPageForCaseFlags(page)], 
-      ['handleChallengedAccess', () => this.handleChallengedAccess(fieldName as actionRecord, page)], 
-      ['selectLanguageForFlag', () => this.selectLanguageForFlag(fieldName as actionRecord, page)], 
-      ['errorVerificationForLanguageFlag', () => this.canViewCaseAndPartyFlag(fieldName as actionData, page)],
+      ['handleJudgeBookingPageForCaseFlags', () => this.handleJudgeBookingPageForCaseFlags(page)],
+      ['handleChallengedAccess', () => this.handleChallengedAccess(fieldName as actionRecord, page)],
+      ['selectLanguageForFlag', () => this.selectLanguageForFlag(fieldName as actionRecord, page)],
+      ['errorVerificationForLanguageFlag', () => this.errorVerificationForLanguageFlag(fieldName as actionData, page)],
     ]);
 
     const actionToPerform = actionsMap.get(action);
@@ -334,6 +334,6 @@ export class CaseFlagAction implements IAction {
   }
 
   private async errorVerificationForLanguageFlag(error: actionData, page: Page) {
-    await expect(page.locator('.error-summary')).toContainText(String(error));
+    await expect(page.locator('.error-summary').filter({ hasText: String(error) }).first()).toBeVisible();
   }
 }
