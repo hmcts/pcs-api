@@ -1,6 +1,8 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
@@ -103,6 +105,19 @@ class CitizenPossessionClaimValidatorTest {
     void shouldRequireTheHelpWithFeesReferenceOnceAppliedFor() {
         assertThat(validate(withHelpWithFees(VerticalYesNo.YES, VerticalYesNo.YES, "  ")))
             .containsExactly("REQUIRED:helpWithFees.hwfReference");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"HWF-A1B-23C", "hwf-a1b-23c", "HWFA1B23C", "HWF-A1B23C", " HWF-A1B-23C ", "HWF A1B 23C"})
+    void shouldAcceptAHelpWithFeesReferenceInTheHelpWithFeesFormat(String reference) {
+        assertThat(validate(withHelpWithFees(VerticalYesNo.YES, VerticalYesNo.YES, reference))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"12345", "HWF-A1B-23", "HWF-A1B-23CD", "HWF--A1B-23C", "ABC-A1B-23C", "HWF-A1B-2_C"})
+    void shouldRefuseAHelpWithFeesReferenceNotInTheHelpWithFeesFormat(String reference) {
+        assertThat(validate(withHelpWithFees(VerticalYesNo.YES, VerticalYesNo.YES, reference)))
+            .containsExactly("INVALID_FORMAT:helpWithFees.hwfReference");
     }
 
     @Test

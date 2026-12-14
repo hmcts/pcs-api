@@ -56,10 +56,10 @@ class MakeAnApplicationTest extends BaseEventTest {
     }
 
     @Test
-    void shouldNotBeAvailableBeforeTheClaimIsIssued() {
+    void shouldBeAvailableOnceTheClaimIsSubmittedIncludingWhileItAwaitsPayment() {
         assertThat(EventStates.makeAnApplication())
-            .doesNotContain(State.AWAITING_SUBMISSION_TO_HMCTS, State.PENDING_CASE_ISSUED)
-            .contains(State.CASE_ISSUED);
+            .doesNotContain(State.AWAITING_SUBMISSION_TO_HMCTS)
+            .contains(State.PENDING_CASE_ISSUED, State.CASE_ISSUED);
     }
 
     @Test

@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
@@ -109,8 +110,9 @@ class CitizenPossessionClaimCaseServiceTest {
         when(securityContextService.getCurrentUserId()).thenReturn(USER_ID);
         CitizenClaimEligibility eligibility = CitizenClaimEligibility.builder()
             .claimantType(ClaimantType.PRIVATE_LANDLORD).build();
+        CitizenClaimHelpWithFees helpWithFees = CitizenClaimHelpWithFees.builder().needHwf(VerticalYesNo.NO).build();
 
-        underTest.createCase(CASE_REFERENCE, ADDRESS, eligibility, country);
+        underTest.createCase(CASE_REFERENCE, ADDRESS, eligibility, country, helpWithFees);
 
         verify(pcsCaseRepository).save(caseCaptor.capture());
         PcsCaseEntity created = caseCaptor.getValue();
@@ -128,6 +130,7 @@ class CitizenPossessionClaimCaseServiceTest {
         assertThat(draftCaptor.getValue().getCitizenPossessionClaim().getEligibility())
             .isEqualTo(eligibility.toBuilder().legislativeCountry(country).build());
         assertThat(draftCaptor.getValue().getCitizenPossessionClaim().getPropertyAddress()).isEqualTo(ADDRESS);
+        assertThat(draftCaptor.getValue().getCitizenPossessionClaim().getHelpWithFees()).isEqualTo(helpWithFees);
     }
 
     @Test

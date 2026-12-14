@@ -206,7 +206,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     void shouldAcceptASubmitEchoingTheVersionAnUnversionedSaveReturned() {
         long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
         caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
-            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND);
+            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND, null);
         Event<PCSCase, UserRole, State> event = configuredEvent();
 
         CitizenPossessionClaim answers = completeClaimOrThrow();
@@ -286,12 +286,60 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("The Help with Fees answers given before the claim existed are in its first draft")
+    void shouldKeepTheHelpWithFeesAnswersGivenBeforeTheClaimInItsFirstDraft() {
+        long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
+        CitizenClaimHelpWithFees helpWithFees = CitizenClaimHelpWithFees.builder()
+            .needHwf(VerticalYesNo.YES)
+            .appliedForHwf(VerticalYesNo.YES)
+            .hwfReference("HWF-A1B-23C")
+            .build();
+
+        caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
+            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND, helpWithFees);
+
+        assertThat(caseService.loadOrInitialiseDraft(pcsCaseService.loadCase(caseReference)).getHelpWithFees())
+            .isEqualTo(helpWithFees);
+    }
+
+    @Test
+    @DisplayName("A submit with a Help with Fees reference not in the Help with Fees format is refused")
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void shouldRefuseASubmitWithAHelpWithFeesReferenceNotInTheHelpWithFeesFormat() {
+        long caseReference = newDraftCase();
+        Event<PCSCase, UserRole, State> event = configuredEvent();
+        CitizenPossessionClaim answers = completeClaimOrThrow();
+        answers.setDraftVersion(startedVersion(caseReference));
+        answers.setHelpWithFees(CitizenClaimHelpWithFees.builder()
+                                    .needHwf(VerticalYesNo.YES)
+                                    .appliedForHwf(VerticalYesNo.YES)
+                                    .hwfReference("12345")
+                                    .build());
+        MidEvent midEvent = event.getFields().getPagesToMidEvent().values().iterator().next();
+        AboutToStartOrSubmitResponse<PCSCase, State> saved =
+            (AboutToStartOrSubmitResponse<PCSCase, State>) midEvent.handle(
+                draftSaveDetails(caseReference, answers), null);
+        assertThat(saved.getErrors()).isNullOrEmpty();
+        PCSCase reviewed = PCSCase.builder()
+            .citizenPossessionClaim(CitizenPossessionClaim.builder()
+                                        .draftVersion(saved.getData().getCitizenPossessionClaim().getDraftVersion())
+                                        .build())
+            .build();
+
+        SubmitResponse<State> submitted = event.getSubmitHandler()
+            .submit(new EventPayload<>(caseReference, reviewed, null));
+
+        assertThat(submitted.getErrors()).containsExactly("INVALID_FORMAT:helpWithFees.hwfReference");
+        verify(paymentService, never()).createServiceRequest(any());
+    }
+
+    @Test
     @DisplayName("Confirmed sections survive a draft save and reload, and an emptied set saves as empty")
     @SuppressWarnings({"unchecked", "rawtypes"})
     void shouldRoundTripConfirmedSectionsThroughTheDraftSave() {
         long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
         caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
-            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND);
+            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND, null);
         MidEvent midEvent = configuredEvent().getFields().getPagesToMidEvent().values().iterator().next();
 
         CitizenPossessionClaim started = caseService.loadOrInitialiseDraft(pcsCaseService.loadCase(caseReference));
@@ -325,7 +373,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     void shouldPatchConfirmedSectionsOnlyWhenSent() {
         long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
         caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
-            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND);
+            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND, null);
 
         draftCaseDataService.patchUnsubmittedEventData(caseReference, draftWithSections(
             Set.of(CitizenClaimSection.CLAIMANT)), EventId.citizenMakePossessionClaim);
@@ -401,7 +449,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     private long newDraftCase() {
         long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
         caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
-            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND);
+            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND, null);
         return caseReference;
     }
 
@@ -525,7 +573,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         CitizenClaimEligibility eligibility = CitizenClaimEligibility.builder()
             .claimantType(ClaimantType.PRIVATE_LANDLORD).build();
 
-        caseService.createCase(caseReference, PROPERTY_ADDRESS, eligibility, LegislativeCountry.ENGLAND);
+        caseService.createCase(caseReference, PROPERTY_ADDRESS, eligibility, LegislativeCountry.ENGLAND, null);
         PcsCaseEntity createdCase = pcsCaseService.loadCase(caseReference);
         assertThat(caseService.isCurrentUserClaimCreator(createdCase)).isTrue();
         CitizenPossessionClaim started = caseService.loadOrInitialiseDraft(createdCase);
@@ -603,7 +651,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     void shouldPostTheCitizenClaimPackToDefendantsOnly() throws Exception {
         long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
         caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
-            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND);
+            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND, null);
         CitizenPossessionClaim answers = completeClaim();
         submitService.submit(pcsCaseService.loadCase(caseReference), answers, applicableAnswers.of(answers));
 
@@ -655,7 +703,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
         caseService.createCase(caseReference, PROPERTY_ADDRESS,
                                CitizenClaimEligibility.builder().claimantType(ClaimantType.PRIVATE_LANDLORD).build(),
-                               LegislativeCountry.ENGLAND);
+                               LegislativeCountry.ENGLAND, null);
 
         CitizenPossessionClaim answers = completeClaim();
         answers.getNotice().setNoticeMethods(Set.of(CitizenClaimNoticeMethod.EMAIL,
@@ -716,7 +764,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
         caseService.createCase(caseReference, PROPERTY_ADDRESS,
                                CitizenClaimEligibility.builder().claimantType(ClaimantType.PRIVATE_LANDLORD).build(),
-                               LegislativeCountry.ENGLAND);
+                               LegislativeCountry.ENGLAND, null);
         CitizenPossessionClaim answers = completeClaim();
         answers.getClaimant().setMultipleClaimants(VerticalYesNo.YES);
         answers.setAdditionalClaimants(List.of(ListValue.<CitizenClaimAdditionalClaimant>builder()
@@ -751,7 +799,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
             caseService.createCase(caseReference, PROPERTY_ADDRESS,
                                    CitizenClaimEligibility.builder().claimantType(ClaimantType.PRIVATE_LANDLORD)
                                        .build(),
-                                   LegislativeCountry.ENGLAND);
+                                   LegislativeCountry.ENGLAND, null);
             CitizenPossessionClaim answers = completeClaim();
             answers.getTenancy().setTenancyType(CitizenClaimTenancyType.EXCLUDED);
             boolean hasGrounds = caseReference == withGrounds;
@@ -787,7 +835,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     void shouldSubmitAWelshClaimWithItsOccupationContract() throws Exception {
         long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
         caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
-            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.WALES);
+            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.WALES, null);
         PcsCaseEntity createdCase = pcsCaseService.loadCase(caseReference);
         assertThat(caseService.loadOrInitialiseDraft(createdCase).getEligibility().getLegislativeCountry())
             .isEqualTo(LegislativeCountry.WALES);
@@ -887,7 +935,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     void shouldSaveAndSubmitAWelshSecureContractClaim() throws Exception {
         long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
         caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
-            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.WALES);
+            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.WALES, null);
         PcsCaseEntity createdCase = pcsCaseService.loadCase(caseReference);
 
         CitizenPossessionClaim answers =
@@ -991,7 +1039,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     void shouldSaveAndSubmitAnOtherTenancyClaimWithAReasonForEachGround() throws Exception {
         long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
         caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
-            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND);
+            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND, null);
         PcsCaseEntity createdCase = pcsCaseService.loadCase(caseReference);
 
         CitizenPossessionClaim answers = completeClaim();
@@ -1065,7 +1113,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     void shouldSaveAndSubmitARegulatedTenancyClaimWithItsOwnGrounds() throws Exception {
         long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
         caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
-            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND);
+            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND, null);
         PcsCaseEntity createdCase = pcsCaseService.loadCase(caseReference);
 
         CitizenPossessionClaim answers = completeClaim();
@@ -1161,7 +1209,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         assertThat(caseService.checkProperty(nonPilotProperty, null))
             .isEqualTo(CitizenPropertyCheck.accepted(LegislativeCountry.ENGLAND));
         caseService.createCase(caseReference, nonPilotProperty, CitizenClaimEligibility.builder()
-            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND);
+            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND, null);
         when(locationReferenceService.getCourtVenues(List.of(144641)))
             .thenReturn(List.of(draftObjectMapper.readValue("{\"region_id\": \"4\"}", CourtVenue.class)));
 

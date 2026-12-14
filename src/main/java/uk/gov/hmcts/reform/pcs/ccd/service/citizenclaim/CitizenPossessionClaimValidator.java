@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Final-submit checks for a citizen claim. Errors are stable codes the frontend routes on.
@@ -67,6 +68,9 @@ public class CitizenPossessionClaimValidator {
     private static final int OTHER_REASONS_MAX = 6400;
     private static final int ADDRESS_LINE_MAX = 100;
     private static final int POSTCODE_MAX = 14;
+    // For example HWF-A1B-23C; the hyphens are optional
+    private static final Pattern HWF_REFERENCE =
+        Pattern.compile("^HWF-?[A-Z0-9]{3}-?[A-Z0-9]{3}$", Pattern.CASE_INSENSITIVE);
 
     public List<String> validateEligibility(CitizenClaimEligibility eligibility) {
         List<String> errors = new ArrayList<>();
@@ -716,6 +720,15 @@ public class CitizenPossessionClaimValidator {
         } else {
             requireText(errors, "helpWithFees.hwfReference", helpWithFees.getHwfReference(),
                         CitizenClaimHelpWithFees.HWF_REFERENCE_MAX);
+            requireHwfReferenceFormat(errors, helpWithFees.getHwfReference());
+        }
+    }
+
+    private static void requireHwfReferenceFormat(List<String> errors, String reference) {
+        if (StringUtils.isNotBlank(reference)
+            && reference.length() <= CitizenClaimHelpWithFees.HWF_REFERENCE_MAX
+            && !HWF_REFERENCE.matcher(StringUtils.deleteWhitespace(reference)).matches()) {
+            errors.add("INVALID_FORMAT:helpWithFees.hwfReference");
         }
     }
 

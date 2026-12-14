@@ -96,7 +96,8 @@ public class CitizenCreatePossessionClaim implements CCDConfig<PCSCase, State, U
         }
 
         citizenPossessionClaimCaseService.createCase(
-            eventPayload.caseReference(), claim.getPropertyAddress(), eligibility, property.legislativeCountry());
+            eventPayload.caseReference(), claim.getPropertyAddress(), eligibility, property.legislativeCountry(),
+            claim.getHelpWithFees());
 
         return SubmitResponse.defaultResponse();
     }
