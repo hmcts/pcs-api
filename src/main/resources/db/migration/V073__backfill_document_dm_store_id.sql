@@ -55,5 +55,3 @@ ALTER TABLE document
     ALTER COLUMN document_id SET NOT NULL,
     ALTER COLUMN url SET NOT NULL,
     ALTER COLUMN case_id SET NOT NULL;
-
-CREATE INDEX IF NOT EXISTS idx_document_document_id ON document (document_id);
