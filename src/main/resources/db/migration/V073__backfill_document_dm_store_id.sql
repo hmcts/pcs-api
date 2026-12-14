@@ -50,8 +50,3 @@ WHERE cd.document_id = b.id;
 DELETE FROM document d
 USING blank_document b
 WHERE d.id = b.id;
-
-ALTER TABLE document
-    ALTER COLUMN document_id SET NOT NULL,
-    ALTER COLUMN url SET NOT NULL,
-    ALTER COLUMN case_id SET NOT NULL;
