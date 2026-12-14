@@ -38,7 +38,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.toDoma
  */
 @Component
 @AllArgsConstructor
-class OrderCaseContext {
+public class OrderCaseContext {
 
     private final AddressMapper addressMapper;
     private final PartyService partyService;

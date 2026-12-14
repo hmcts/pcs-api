@@ -425,6 +425,11 @@ public class CaseFlagService {
     }
 
     public boolean isWelshCommunicationsPreference(BaseCaseFlag flagEntity) {
+        return isActiveWelshCommunications(flagEntity);
+    }
+
+    /** Whether the flag is an active request for communications in Welsh. */
+    public static boolean isActiveWelshCommunications(BaseCaseFlag flagEntity) {
         return flagEntity.getFlagRefData() != null
             && WELSH_COMMUNICATIONS_FLAG_CODE.equals(flagEntity.getFlagRefData().getFlagCode())
             && ACTIVE_STATUS.equals(flagEntity.getDefaultStatus());

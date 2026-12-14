@@ -47,6 +47,7 @@ import uk.gov.hmcts.reform.pcs.ccd.view.GenAppsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.HearingView;
 import uk.gov.hmcts.reform.pcs.ccd.view.JudicialNoteView;
 import uk.gov.hmcts.reform.pcs.ccd.view.MessagesView;
+import uk.gov.hmcts.reform.pcs.ccd.view.TranslationsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.NotificationsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.NoticeOfPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.PartiesView;
@@ -166,6 +167,8 @@ class PCSCaseViewTest {
 
     @Mock
     private MessagesView messagesView;
+    @Mock
+    private TranslationsView translationsView;
 
     @Mock
     private NotificationsView notificationsView;
@@ -194,7 +197,8 @@ class PCSCaseViewTest {
                                     defendantResponseView, draftResponseView, featureFlagView,
                                     caseFileDocumentDeduplicationService,
                                     hearingView, legalRepresentativeSummaryService, organisationService,
-                                    messagesView, notificationsView, judicialNoteView, enforcementOrderView,
+                                    messagesView, translationsView, notificationsView, judicialNoteView,
+                                    enforcementOrderView,
                                     breathingSpaceSummaryView
         );
     }

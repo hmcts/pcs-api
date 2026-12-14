@@ -12,9 +12,9 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
-import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PackSkipRules;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentNameService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentTranslationService;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.WelshParties;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
@@ -42,7 +42,6 @@ public class TranslationWAService {
     private final DocumentNameService documentNameService;
     private final FeatureToggleService featureToggleService;
     private final DocumentTranslationService documentTranslationService;
-    private final PackSkipRules packSkipRules;
 
     /**
      * Records each of a party's submitted documents as needing translation into English, with a task each, rather than
@@ -70,7 +69,7 @@ public class TranslationWAService {
         if (isTranslationRequired(languageUsed)) {
             documentTranslationService.request(form, languageUsed, LanguageUsed.ENGLISH);
         }
-        if (languageUsed != LanguageUsed.WELSH && packSkipRules.othersWantWelsh(form.getPcsCase(), party)) {
+        if (languageUsed != LanguageUsed.WELSH && WelshParties.othersWantWelsh(form.getPcsCase(), party)) {
             documentTranslationService.request(form, LanguageUsed.ENGLISH, LanguageUsed.WELSH);
         }
     }

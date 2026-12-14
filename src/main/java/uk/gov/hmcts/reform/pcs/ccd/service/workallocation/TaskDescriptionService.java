@@ -8,6 +8,7 @@ import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentTranslationEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.TranslationLinks;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
@@ -35,6 +36,7 @@ public class TaskDescriptionService {
     private final PartyService partyService;
     private final PebbleEngine pebbleEngine;
     private final ClaimRepository claimRepository;
+    private final TranslationLinks translationLinks;
 
     public String createReviewGenAppDescription(long caseReference,
                                                 GenAppEntity genAppEntity) {
@@ -235,6 +237,7 @@ public class TaskDescriptionService {
             "language", translation.getToLanguage().getLabel(),
             "caseReference", caseReference,
             "documentId", document.getDocumentId(),
+            "uploadUrl", translationLinks.fromTask(caseReference, translation.getId()),
             // XUI adds to a task's links at each closing bracket in its description, which breaks them.
             "filename", document.getFileName().replaceAll("[()]", "")
         ));

@@ -174,6 +174,11 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field("notificationsMarkdownLabel")
             .field("notificationsMarkdown", NEVER_SHOW);
 
+        builder.tab("translations", "Translations")
+            .showCondition(ShowConditions.featureFlagsEnabled(FeatureFlag.TRANSLATION_REQUESTS))
+            .field("translationsMarkdownLabel")
+            .field("translationsMarkdown", NEVER_SHOW);
+
         builder.tab("orders", "Orders")
             .showCondition(ShowConditions.featureFlagsEnabled(FeatureFlag.MAKE_ORDER))
             .field("orderListMarkdownLabel")

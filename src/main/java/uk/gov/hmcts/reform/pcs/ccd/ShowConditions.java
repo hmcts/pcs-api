@@ -77,6 +77,7 @@ public class ShowConditions {
             case BAILIFF_MANAGEMENT -> "bailiffManagementEnabled";
             case HEARING_AND_NOTIFICATION_TABS -> "hearingAndNotificationTabsEnabled";
             case MANAGE_HEARING_R2 -> "manageHearingR2Enabled";
+            case TRANSLATION_REQUESTS -> "translationRequestsEnabled";
             default -> throw new IllegalArgumentException("Flag %s does not have a CCD field yet"
                                                               .formatted(featureFlag.name()));
         };

@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.workallocation;
 
+import uk.gov.hmcts.reform.pcs.ccd.service.document.TranslationLinks;
 import io.pebbletemplates.pebble.PebbleEngine;
 import io.pebbletemplates.pebble.template.PebbleTemplate;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,13 +65,16 @@ class TaskDescriptionServiceTest {
     @Captor
     private ArgumentCaptor<Map<String, Object>> contextMapCaptor;
 
+    @Mock
+    private TranslationLinks translationLinks;
+
     private TaskDescriptionService underTest;
 
     @BeforeEach
     void setUp() {
         when(claimRepository.findClaimByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(mainClaim));
 
-        underTest = new TaskDescriptionService(partyService, pebbleEngine, claimRepository);
+        underTest = new TaskDescriptionService(partyService, pebbleEngine, claimRepository, translationLinks);
     }
 
     @Nested

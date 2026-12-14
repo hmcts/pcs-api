@@ -1,0 +1,33 @@
+{# XUI renders this tab as markdown and fills in ${...} as case fields, so names and descriptions go through
+   plaintext, with those characters escaped, so they show as typed and cannot break the tab. #}
+<div class="govuk-width-container">
+  <h2 class="govuk-heading-m">Translations</h2>
+  {% if otherUrl is not null %}<p class="govuk-body"><a class="govuk-link" href="{{ otherUrl }}">Upload a translation of something not listed</a></p>{% endif %}
+  {% if rows is empty %}
+  <p class="govuk-body">No documents on this case need translating.</p>
+  {% else %}
+  <table class="govuk-table">
+    <caption class="govuk-table__caption govuk-visually-hidden">Documents translated or waiting for translation</caption>
+    <thead class="govuk-table__head">
+      <tr class="govuk-table__row">
+        <th scope="col" class="govuk-table__header">Document</th>
+        <th scope="col" class="govuk-table__header">Date</th>
+        <th scope="col" class="govuk-table__header">For</th>
+        <th scope="col" class="govuk-table__header">Translation</th>
+        <th scope="col" class="govuk-table__header">Status</th>
+      </tr>
+    </thead>
+    <tbody class="govuk-table__body">
+      {% for row in rows %}
+      <tr class="govuk-table__row">
+        <td class="govuk-table__cell">{{ row.translation.name | plaintext }}{% if row.translation.translated is not null %}<br><span class="govuk-body-s">Translation: {{ row.translation.translated.filename | plaintext }}</span>{% endif %}</td>
+        <td class="govuk-table__cell">{% if row.translation.date is not null %}{% if row.translation.dateLabel == "Order date" %}Order date {% endif %}{{ row.translation.date | date("d MMMM yyyy") }}{% endif %}</td>
+        <td class="govuk-table__cell">{{ row.translation.recipient | plaintext }}</td>
+        <td class="govuk-table__cell">{% if row.translation.from is not null %}{{ row.translation.from.label }} to {% endif %}{{ row.translation.to.label }}</td>
+        <td class="govuk-table__cell">{% if row.translation.status == "PENDING" %}<strong class="govuk-tag govuk-tag--yellow">Waiting</strong>{% if row.uploadUrl is not null %} <a class="govuk-link" href="{{ row.uploadUrl }}">Upload<span class="govuk-visually-hidden"> the translation of {{ row.translation.name | plaintext }}</span></a>{% endif %}{% elseif row.translation.status == "UPLOADED" %}<strong class="govuk-tag govuk-tag--green">Uploaded</strong>{% else %}<strong class="govuk-tag govuk-tag--grey">Cancelled</strong>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
