@@ -87,7 +87,7 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
       tag: ['@HO, @regression'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
-        
+
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-6375` },
       ],
     },
@@ -161,7 +161,7 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
       tag: ['@HO, @regression'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
-        
+
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-6375` },
       ],
     },
@@ -254,7 +254,7 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
       tag: ['@HO, @regression'],
       annotation: [
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
-        
+
         { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-6375` },
       ],
     },
@@ -609,28 +609,31 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
         await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
       });
 
-      await test.step(`Given the hearing centre admin logs in to the Manage Cases application`, async () => {
-        await clearBrowserSession(page, context);
-        await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
-        await page.context().pages()[0].bringToFront();
-        await dismissCookieBanner(page, 'additional');
-        await performAction('login', user.hearingCenterAdmin);
-        await dismissCookieBanner(page, 'analytics');
-      });
+      if (makeAnOrder.runE2E === 'YES') {
 
-      await test.step(`And the user navigates to the case summary page`, async () => {
-        await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
-        await performValidation('mainHeader', home.caseSummary);
-      });
+        await test.step(`Given the hearing centre admin logs in to the Manage Cases application`, async () => {
+          await clearBrowserSession(page, context);
+          await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
+          await page.context().pages()[0].bringToFront();
+          await dismissCookieBanner(page, 'additional');
+          await performAction('login', user.hearingCenterAdmin);
+          await dismissCookieBanner(page, 'analytics');
+        });
 
-      await test.step(`When the user assigns the "Confirm order review" task created for the order to themselves`, async () => {
-        await performAction('clickTab', home.tasks);
-        await performAction('assignTaskToMe', 'Confirm order review');
-      });
+        await test.step(`And the user navigates to the case summary page`, async () => {
+          await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
+          await performValidation('mainHeader', home.caseSummary);
+        });
 
-      await test.step(`Then the user reviews the suspended possession order the judge sent`, async () => {
-        await performAction('reviewOrderAndValidate', 'Confirm order review');
-      });
+        await test.step(`When the user assigns the "Confirm order review" task created for the order to themselves`, async () => {
+          await performAction('clickTab', home.tasks);
+          await performAction('assignTaskToMe', 'Confirm order review');
+        });
+
+        await test.step(`Then the user reviews the suspended possession order the judge sent`, async () => {
+          await performAction('reviewOrderAndValidate', 'Confirm order review');
+        });
+      }
     });
 
   test('Judicial Orders - Judge sees errors for missing or invalid answers on the Suspended possession tab',
@@ -851,28 +854,30 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
         await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
       });
 
-      await test.step(`Given the hearing centre admin logs in to the Manage Cases application`, async () => {
-        await clearBrowserSession(page, context);
-        await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
-        await page.context().pages()[0].bringToFront();
-        await dismissCookieBanner(page, 'additional');
-        await performAction('login', user.hearingCenterAdmin);
-        await dismissCookieBanner(page, 'analytics');
-      });
+      if (makeAnOrder.runE2E === 'YES') {
+        await test.step(`Given the hearing centre admin logs in to the Manage Cases application`, async () => {
+          await clearBrowserSession(page, context);
+          await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
+          await page.context().pages()[0].bringToFront();
+          await dismissCookieBanner(page, 'additional');
+          await performAction('login', user.hearingCenterAdmin);
+          await dismissCookieBanner(page, 'analytics');
+        });
 
-      await test.step(`And the user navigates to the case summary page`, async () => {
-        await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
-        await performValidation('mainHeader', home.caseSummary);
-      });
+        await test.step(`And the user navigates to the case summary page`, async () => {
+          await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
+          await performValidation('mainHeader', home.caseSummary);
+        });
 
-      await test.step(`When the user assigns the "Confirm order review" task created for the order to themselves`, async () => {
-        await performAction('clickTab', home.tasks);
-        await performAction('assignTaskToMe', 'Confirm order review');
-      });
+        await test.step(`When the user assigns the "Confirm order review" task created for the order to themselves`, async () => {
+          await performAction('clickTab', home.tasks);
+          await performAction('assignTaskToMe', 'Confirm order review');
+        });
 
-      await test.step(`Then the user reviews the outright possession order the judge sent`, async () => {
-        await performAction('reviewOrderAndValidate', 'Confirm order review');
-      });
+        await test.step(`Then the user reviews the outright possession order the judge sent`, async () => {
+          await performAction('reviewOrderAndValidate', 'Confirm order review');
+        });
+      }
     });
 
   test('Judicial Orders - Judge sees errors for missing or invalid answers on the Outright possession tab',
@@ -1096,29 +1101,30 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
       await test.step(`And the user sees the "Order sent to caseworker for review" confirmation`, async () => {
         await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
       });
+      if (makeAnOrder.runE2E === 'YES') {
+        await test.step(`Given the hearing centre admin logs in to the Manage Cases application`, async () => {
+          await clearBrowserSession(page, context);
+          await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
+          await page.context().pages()[0].bringToFront();
+          await dismissCookieBanner(page, 'additional');
+          await performAction('login', user.hearingCenterAdmin);
+          await dismissCookieBanner(page, 'analytics');
+        });
 
-      await test.step(`Given the hearing centre admin logs in to the Manage Cases application`, async () => {
-        await clearBrowserSession(page, context);
-        await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
-        await page.context().pages()[0].bringToFront();
-        await dismissCookieBanner(page, 'additional');
-        await performAction('login', user.hearingCenterAdmin);
-        await dismissCookieBanner(page, 'analytics');
-      });
+        await test.step(`And the user navigates to the case summary page`, async () => {
+          await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
+          await performValidation('mainHeader', home.caseSummary);
+        });
 
-      await test.step(`And the user navigates to the case summary page`, async () => {
-        await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
-        await performValidation('mainHeader', home.caseSummary);
-      });
+        await test.step(`When the user assigns the "Confirm order review" task created for the order to themselves`, async () => {
+          await performAction('clickTab', home.tasks);
+          await performAction('assignTaskToMe', 'Confirm order review');
+        });
 
-      await test.step(`When the user assigns the "Confirm order review" task created for the order to themselves`, async () => {
-        await performAction('clickTab', home.tasks);
-        await performAction('assignTaskToMe', 'Confirm order review');
-      });
-
-      await test.step(`Then the user reviews the strike out/dismiss order the judge sent`, async () => {
-        await performAction('reviewOrderAndValidate', 'Confirm order review');
-      });
+        await test.step(`Then the user reviews the strike out/dismiss order the judge sent`, async () => {
+          await performAction('reviewOrderAndValidate', 'Confirm order review');
+        });
+      }
     });
 
 });

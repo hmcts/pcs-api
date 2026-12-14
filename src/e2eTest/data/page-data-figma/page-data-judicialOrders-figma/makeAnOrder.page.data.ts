@@ -71,6 +71,7 @@ export const makeAnOrder = {
   reviewOrderHeader: `Review the order`,
   orderToIssueHeader: `Order to issue`,
   finalOrderHiddenDoc: `Order adjournment.pdf`,
+  runE2E: `YES`,
 
   // Adjournment order tab on the claim (HDPI-6375)
   adjournmentTab: `Adjournment`,
