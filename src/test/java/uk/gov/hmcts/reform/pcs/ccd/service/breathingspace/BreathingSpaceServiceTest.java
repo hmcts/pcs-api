@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.domain.breathingspace.BreathingSpaceDetails;
@@ -18,6 +19,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderServi
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
 import java.time.ZoneId;
 import java.util.Optional;
 
@@ -27,6 +30,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.mockito.InOrder;
+import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
+
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.inOrder;
 import org.mockito.InOrder;
@@ -57,13 +64,8 @@ class BreathingSpaceServiceTest {
     @Captor
     private ArgumentCaptor<BreathingSpaceEntity> breathingSpaceEntityCaptor;
 
+    @InjectMocks
     private BreathingSpaceService underTest;
-
-    @BeforeEach
-    void setUp() {
-        underTest = new BreathingSpaceService(
-            pcsCaseService, breathingSpaceRepository, enforcementOrderService, UK_CLOCK);
-    }
 
     @Test
     void shouldSaveBreathingSpaceAgainstPcsCase() {

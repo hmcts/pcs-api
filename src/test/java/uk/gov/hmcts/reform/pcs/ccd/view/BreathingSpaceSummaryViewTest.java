@@ -19,6 +19,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 
 @ExtendWith(MockitoExtension.class)
 
@@ -90,6 +91,24 @@ class BreathingSpaceSummaryViewTest {
         assertThat(result.getExpectedEndDate()).isEqualTo("Not provided");
         assertThat(pcsCase.getBreathingSpaceDetails()).isEqualTo(details);
         assertThat(pcsCase.getHasActiveBreathingSpace()).isEqualTo(YesOrNo.YES);
+    }
+
+    @Test
+    void shouldNotDisplaySectionWhenNoRecordExists() {
+        // Given
+        PCSCase pcsCase = buildCase();
+
+        when(breathingSpaceService.getActiveBreathingSpace(CASE_REFERENCE))
+            .thenReturn(Optional.empty());
+
+        // When
+        underTest.setCaseFields(
+            pcsCase, CASE_REFERENCE
+        );
+
+        // Then
+        assertThat(pcsCase.getBreathingSpaceSummaryDetails())
+            .isNull();
     }
 
     @Test
