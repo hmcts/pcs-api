@@ -17,8 +17,7 @@ import uk.gov.hmcts.reform.pcs.hearings.model.ServiceHearingValues;
 @Component
 @ConfigurationProperties("service-hearing-values")
 public class ServiceHearingValuesConfiguration {
-    
-    private String hmctsServiceId;
+
     private boolean caseAdditionalSecurityFlag;
     private boolean caseRestrictedFlag;
     private boolean autoListFlag;
@@ -36,7 +35,7 @@ public class ServiceHearingValuesConfiguration {
     private String caseTypeCategory;
     private String caseSubTypeCategory;
 
-    public ServiceHearingValues getDefaultValues() {
+    public ServiceHearingValues getDefaultValues(String hmctsServiceId) {
         List<PartyDetails> parties = List.of(
             PartyDetails.builder()
                 .individualDetails(IndividualDetails.builder()
@@ -67,4 +66,6 @@ public class ServiceHearingValuesConfiguration {
             .parties(parties)
             .build();
     }
+
+
 }

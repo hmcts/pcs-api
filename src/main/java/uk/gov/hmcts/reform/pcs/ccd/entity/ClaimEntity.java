@@ -19,7 +19,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -53,7 +52,6 @@ import static jakarta.persistence.FetchType.LAZY;
 @Entity
 @Builder
 @Getter
-@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Table(name = "claim")
@@ -332,4 +330,155 @@ public class ClaimEntity {
             .count();
     }
 
+    public void setId(UUID id) {
+        this.id = id;
+    }
+
+    public void setPcsCase(PcsCaseEntity pcsCase) {
+        this.pcsCase = pcsCase;
+    }
+
+    public void setClaimantType(ClaimantType claimantType) {
+        this.claimantType = claimantType;
+    }
+
+    public void setClaimTypeKey(String claimTypeKey) {
+        this.claimTypeKey = claimTypeKey;
+    }
+
+    public void setAgainstTrespassers(VerticalYesNo againstTrespassers) {
+        this.againstTrespassers = againstTrespassers;
+    }
+
+    public void setDueToRentArrears(YesOrNo dueToRentArrears) {
+        this.dueToRentArrears = dueToRentArrears;
+    }
+
+    public void setPreActionProtocolFollowed(VerticalYesNo preActionProtocolFollowed) {
+        this.preActionProtocolFollowed = preActionProtocolFollowed;
+    }
+
+    public void setPreActionProtocolIncompleteExplanation(String preActionProtocolIncompleteExplanation) {
+        this.preActionProtocolIncompleteExplanation = preActionProtocolIncompleteExplanation;
+    }
+
+    public void setMediationAttempted(VerticalYesNo mediationAttempted) {
+        this.mediationAttempted = mediationAttempted;
+    }
+
+    public void setSettlementAttempted(VerticalYesNo settlementAttempted) {
+        this.settlementAttempted = settlementAttempted;
+    }
+
+    public void setClaimantCircumstancesProvided(VerticalYesNo claimantCircumstancesProvided) {
+        this.claimantCircumstancesProvided = claimantCircumstancesProvided;
+    }
+
+    public void setClaimantCircumstances(String claimantCircumstances) {
+        this.claimantCircumstances = claimantCircumstances;
+    }
+
+    public void setAdditionalDefendants(VerticalYesNo additionalDefendants) {
+        this.additionalDefendants = additionalDefendants;
+    }
+
+    public void setDefendantCircumstancesProvided(VerticalYesNo defendantCircumstancesProvided) {
+        this.defendantCircumstancesProvided = defendantCircumstancesProvided;
+    }
+
+    public void setDefendantCircumstances(String defendantCircumstances) {
+        this.defendantCircumstances = defendantCircumstances;
+    }
+
+    public void setAdditionalReasonsProvided(VerticalYesNo additionalReasonsProvided) {
+        this.additionalReasonsProvided = additionalReasonsProvided;
+    }
+
+    public void setAdditionalReasons(String additionalReasons) {
+        this.additionalReasons = additionalReasons;
+    }
+
+    public void setUnderlesseeOrMortgagee(VerticalYesNo underlesseeOrMortgagee) {
+        this.underlesseeOrMortgagee = underlesseeOrMortgagee;
+    }
+
+    public void setAdditionalUnderlesseesOrMortgagees(VerticalYesNo additionalUnderlesseesOrMortgagees) {
+        this.additionalUnderlesseesOrMortgagees = additionalUnderlesseesOrMortgagees;
+    }
+
+    public void setAdditionalDocsProvided(VerticalYesNo additionalDocsProvided) {
+        this.additionalDocsProvided = additionalDocsProvided;
+    }
+
+    public void setGenAppExpected(VerticalYesNo genAppExpected) {
+        this.genAppExpected = genAppExpected;
+    }
+
+    public void setLanguageUsed(LanguageUsed languageUsed) {
+        this.languageUsed = languageUsed;
+    }
+
+    public void setEnergyPerformanceCertificateProvided(VerticalYesNo energyPerformanceCertificateProvided) {
+        this.energyPerformanceCertificateProvided = energyPerformanceCertificateProvided;
+    }
+
+    public void setGasSafetyReportProvided(VerticalYesNo gasSafetyReportProvided) {
+        this.gasSafetyReportProvided = gasSafetyReportProvided;
+    }
+
+    public void setElectricalInstallationConditionProvided(VerticalYesNo electricalInstallationConditionProvided) {
+        this.electricalInstallationConditionProvided = electricalInstallationConditionProvided;
+    }
+
+    public void setNoEnergyPerformanceCertificateReason(String noEnergyPerformanceCertificateReason) {
+        this.noEnergyPerformanceCertificateReason = noEnergyPerformanceCertificateReason;
+    }
+
+    public void setNoGasSafetyReportReason(String noGasSafetyReportReason) {
+        this.noGasSafetyReportReason = noGasSafetyReportReason;
+    }
+
+    public void setNoElectricalInstallationConditionReason(String noElectricalInstallationConditionReason) {
+        this.noElectricalInstallationConditionReason = noElectricalInstallationConditionReason;
+    }
+
+    public void setClaimParties(List<ClaimPartyEntity> claimParties) {
+        this.claimParties = claimParties;
+    }
+
+    public void setClaimGrounds(Set<ClaimGroundEntity> claimGrounds) {
+        this.claimGrounds = claimGrounds;
+    }
+
+    public void setUploadedDocumentChecklist(Set<ClaimUploadedDocumentChecklistEntity> uploadedDocumentChecklist) {
+        this.uploadedDocumentChecklist = uploadedDocumentChecklist;
+    }
+
+    public void setClaimDocuments(List<ClaimDocumentEntity> claimDocuments) {
+        this.claimDocuments = claimDocuments;
+    }
+
+    public void setIsExemptLandlord(VerticalYesNo isExemptLandlord) {
+        this.isExemptLandlord = isExemptLandlord;
+    }
+
+    public void setClaimSubmittedDate(LocalDateTime claimSubmittedDate) {
+        this.claimSubmittedDate = claimSubmittedDate;
+    }
+
+    public void setClaimIssuedDate(LocalDateTime claimIssuedDate) {
+        this.claimIssuedDate = claimIssuedDate;
+    }
+
+    public void setLastModified(LocalDateTime lastModified) {
+        this.lastModified = lastModified;
+    }
+
+    public void setFeePayments(List<FeePaymentEntity> feePayments) {
+        this.feePayments = feePayments;
+    }
+
+    public void setClaimFormDocument(DocumentEntity claimFormDocument) {
+        this.claimFormDocument = claimFormDocument;
+    }
 }

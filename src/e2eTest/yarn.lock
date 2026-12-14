@@ -342,31 +342,31 @@
   resolved "https://registry.yarnpkg.com/@kwsites/promise-deferred/-/promise-deferred-1.1.1.tgz#8ace5259254426ccef57f3175bc64ed7095ed919"
   integrity sha512-GaHYm+c0O9MjZRu0ongGBRbinu8gVAMd2UZjji6jVmqKtZluZnptXGWhz1E8j8D2HJ3f/yMxKAUC0b+57wncIw==
 
-"@launchdarkly/eventsource@0.2.5":
-  version "0.2.5"
-  resolved "https://registry.yarnpkg.com/@launchdarkly/eventsource/-/eventsource-0.2.5.tgz#83b93a51fa37c0ab284f23b784f6b89a58996c1a"
-  integrity sha512-LXH/j6k3jg4vuppfpmSEaw6NgHZYVeNAEKo4o1aiAIJYY6PgNpEwIuCAnhHim6w0e/YKbMGgpaLBhOjOvU7EyQ==
+"@launchdarkly/eventsource@0.2.7":
+  version "0.2.7"
+  resolved "https://registry.yarnpkg.com/@launchdarkly/eventsource/-/eventsource-0.2.7.tgz#f689a65b074f292745702ad04aa4733f61c834f7"
+  integrity sha512-kZei8ttGbDk4mPJPNx4nZmxFi2ggtnXpqdCFk9r/C4G2qdYnSafcu68wGQZXVTCEdS8Hc3SUSVtWtoLbMc3n6Q==
 
-"@launchdarkly/js-sdk-common@2.32.3":
-  version "2.32.3"
-  resolved "https://registry.yarnpkg.com/@launchdarkly/js-sdk-common/-/js-sdk-common-2.32.3.tgz#c666bcc334306cdaf70266f5e8c05b0db1c4d3c5"
-  integrity sha512-Z7C5wXFuvK9uFEg8Zbg18K7btqlDrcUgNFzFn/stVt3zEM9pZr58hJnhhWM854Ru0nFr325Wak7LS+v878mAYA==
+"@launchdarkly/js-sdk-common@2.33.0":
+  version "2.33.0"
+  resolved "https://registry.yarnpkg.com/@launchdarkly/js-sdk-common/-/js-sdk-common-2.33.0.tgz#4649ff1095a842b66178123295af5d2a6bea5d1a"
+  integrity sha512-ov4m9nr3ITcuznvk3+arirV87jMWWPHy+6FfLKgY2ZGJ49o9JgR916wBjcxuAgu7lSCWWrUbGf2cuInkocSumA==
 
-"@launchdarkly/js-server-sdk-common@2.26.8":
-  version "2.26.8"
-  resolved "https://registry.yarnpkg.com/@launchdarkly/js-server-sdk-common/-/js-server-sdk-common-2.26.8.tgz#ad92e5dd9812a5bf68e34cea8c444ba6c924b1ab"
-  integrity sha512-5F6ocr5ZyIqfIR34xp5epC/vPxXulq5jI5rKW3Yw/1IIrsh1p4Q5npT7HmMd1phLv7+H377QzFEDjetcUyJ6ug==
+"@launchdarkly/js-server-sdk-common@2.27.1":
+  version "2.27.1"
+  resolved "https://registry.yarnpkg.com/@launchdarkly/js-server-sdk-common/-/js-server-sdk-common-2.27.1.tgz#13d6dfbb2244fe1fcad9c7816634af63678c8b45"
+  integrity sha512-ocf6H6qZ945naxpMvCailWCpbS9OwMfpt2zHcrfEZRjGnPnBC+Ju+r/7nPzSLjB7rwzAg2HfB6budErWkltH9A==
   dependencies:
-    "@launchdarkly/js-sdk-common" "2.32.3"
+    "@launchdarkly/js-sdk-common" "2.33.0"
     semver "7.5.4"
 
 "@launchdarkly/node-server-sdk@^9.17.1":
-  version "9.17.1"
-  resolved "https://registry.yarnpkg.com/@launchdarkly/node-server-sdk/-/node-server-sdk-9.17.1.tgz#839035d576567257207de7084db63a99b81f1205"
-  integrity sha512-htzxaCurBqTs9C3sNR+bKjmtmsV4gHunXj+2YHLDs1psAkDl89gI4mGKS1lQAxO9u9mrfpRFDEkQgqvc32PYCA==
+  version "9.17.3"
+  resolved "https://registry.yarnpkg.com/@launchdarkly/node-server-sdk/-/node-server-sdk-9.17.3.tgz#53fe7f6728fb2f13b9f1469f2fabc07b41b337a0"
+  integrity sha512-JJZaoauSUDc2yqMwZw9QnhIVDjRLnqGatyUXSwP6LWG/DMMOZu30R/lnU2RmdKHFUn7Z6YDkDgCgxhsnUOzGTg==
   dependencies:
-    "@launchdarkly/eventsource" "0.2.5"
-    "@launchdarkly/js-server-sdk-common" "2.26.8"
+    "@launchdarkly/eventsource" "0.2.7"
+    "@launchdarkly/js-server-sdk-common" "2.27.1"
     https-proxy-agent "^7.0.6"
 
 "@opentelemetry/api-logs@0.220.0":
