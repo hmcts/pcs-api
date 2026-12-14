@@ -129,7 +129,6 @@ public class CitizenMakePossessionClaim implements CCDConfig<PCSCase, State, Use
         }
         citizenPossessionClaimCaseService.deleteDraft(caseReference);
 
-        // As a general application with a Help with Fees reference is, the claim is issued without a payment
         if (!submitted.paymentRequired()) {
             claimIssuePayment.issueClaim(caseReference);
         }
