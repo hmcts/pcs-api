@@ -64,4 +64,12 @@ public interface DraftCaseDataRepository extends JpaRepository<DraftCaseDataEnti
         """)
     int deleteByEventIdAndCutoff(@Param("eventId") EventId eventId, @Param("cutoff") Instant cutoff);
 
+    @Modifying
+    @Query("""
+        DELETE FROM DraftCaseDataEntity d
+        WHERE d.eventId = :eventId
+          AND d.lastModifiedAt < :cutoff
+        """)
+    int deleteByEventIdAndLastModifiedBefore(@Param("eventId") EventId eventId, @Param("cutoff") Instant cutoff);
+
 }
