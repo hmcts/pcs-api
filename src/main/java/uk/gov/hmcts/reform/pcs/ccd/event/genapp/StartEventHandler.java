@@ -9,13 +9,18 @@ import uk.gov.hmcts.ccd.sdk.type.DynamicListElement;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.ClaimantGenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.DraftOrderWordingAccess;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.util.FeeApplier;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import uk.gov.hmcts.reform.pcs.service.LegalRepresentativeService;
+
+import java.util.Arrays;
 
 @Component("genAppStartEventHandler")
 @RequiredArgsConstructor
@@ -40,6 +45,7 @@ public class StartEventHandler implements Start<PCSCase, State> {
         applyApplicationFeeAmounts(caseData);
 
         caseData.getXuiGenAppRequest().setShowHwfScreens(VerticalYesNo.YES);
+        caseData.getXuiGenAppRequest().setClaimantGenAppType(buildClaimantGenAppTypeList());
 
         return caseData;
     }
@@ -59,6 +65,15 @@ public class StartEventHandler implements Start<PCSCase, State> {
             caseData.setCurrentRepresentedPartyId(soleRepresentedParty.getCode().toString());
             caseData.setCurrentRepresentedPartyName(soleRepresentedParty.getLabel());
         }
+    }
+
+    private DynamicStringList buildClaimantGenAppTypeList() {
+        boolean enforcementEnabled = featureToggleService.isEnabled(FeatureFlag.ENFORCEMENT);
+
+        return new DynamicStringList(null, Arrays.stream(ClaimantGenAppType.values())
+            .filter(type -> enforcementEnabled || type != ClaimantGenAppType.TRANSFER_TO_HIGH_COURT)
+            .map(type -> new DynamicStringListElement(type.name(), type.getLabel()))
+            .toList());
     }
 
     private void applyApplicationFeeAmounts(PCSCase caseData) {

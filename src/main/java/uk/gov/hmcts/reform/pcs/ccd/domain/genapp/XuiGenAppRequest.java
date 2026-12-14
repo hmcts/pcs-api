@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.AgreementClaimantLega
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.AgreementDefendantLegalRep;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthAgreementClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 
 import java.util.List;
 
@@ -38,8 +39,8 @@ public class XuiGenAppRequest implements GenAppRequest {
     @CCD(label = "What do you want to apply for?")
     private DefendantGenAppType defendantGenAppType;
 
-    @CCD(label = "What do you want to apply for?")
-    private ClaimantGenAppType claimantGenAppType;
+    @CCD(label = "What do you want to apply for?", typeOverride = FieldType.DynamicRadioList)
+    private DynamicStringList claimantGenAppType;
 
     @CCD(
         label = "Is the defendant’s court hearing in the next 14 days?",
