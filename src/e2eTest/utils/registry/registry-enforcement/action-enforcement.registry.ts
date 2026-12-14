@@ -116,6 +116,7 @@ export class ActionEnforcementRegistry {
     ['enterBreathingSpaceAsCaseworkerInNewSession', new BreathingSpaceCaseworkerAction()],
     ['validateBreathingSpaceConfirmation', new BreathingSpaceCaseworkerAction()],
     ['validateBreathingSpaceSummaryDetails', new BreathingSpaceCaseworkerAction()],
+    ['liftBreathingSpaceAsCaseworkerInNewSession', new BreathingSpaceCaseworkerAction()],
   ]);
 
   static getAction(actionName: string): IAction {

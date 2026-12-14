@@ -78,3 +78,14 @@ test.describe('[Enforcement - Breathing Space Caseworker] HDPI-6354 @nightly', a
     }
   );
 });
+
+test.describe('[Enforcement - Lift Breathing Space Caseworker] @nightly', async () => {
+    test('Caseworker lifts breathing space after entering it - Lift event, screen, Cancel and Save and continue @enforcement @regression',
+    async () => {
+      await performAction('enterBreathingSpaceAsCaseworkerInNewSession');
+      await performAction('liftBreathingSpaceAsCaseworkerInNewSession', {
+        claimantName: submitCaseApiData.submitCasePayload().claimantName,
+        firstDefendant: defendantDetails[0],
+      });
+    });
+});

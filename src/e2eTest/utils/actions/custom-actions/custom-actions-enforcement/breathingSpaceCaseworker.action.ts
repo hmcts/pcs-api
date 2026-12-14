@@ -7,6 +7,9 @@ import {
   enterBreathingSpacecheckYourAnswers,
 } from '@data/page-data-figma/page-data-caseManagement-figma';
 import { enterBreathingSpaceCaseworker } from '@data/page-data-figma/page-data-enforcement-figma/enterBreathingSpaceCaseworker.page.data';
+import { liftBreathingSpace } from '@data/page-data-figma/page-data-enforcement-figma/liftBreathingSpace.page.data';
+import { liftBreathingSpaceConfirm } from '@data/page-data-figma/page-data-enforcement-figma/liftBreathingSpaceConfirm.page.data';
+import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { addressInfo } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
@@ -30,6 +33,7 @@ export class BreathingSpaceCaseworkerAction implements IAction {
       ['enterBreathingSpaceAsCaseworkerInNewSession', () => this.enterBreathingSpaceAsCaseworkerInNewSession(page)],
       ['validateBreathingSpaceConfirmation', () => this.validateBreathingSpaceConfirmation(page)],
       ['validateBreathingSpaceSummaryDetails', () => this.validateBreathingSpaceSummaryDetails()],
+      ['liftBreathingSpaceAsCaseworkerInNewSession', () => this.liftBreathingSpaceAsCaseworkerInNewSession(page, _fieldName as actionRecord)],
     ]);
     const actionToPerform = actionsMap.get(action);
     if (!actionToPerform) throw new Error(`No action found for '${action}'`);
@@ -166,5 +170,167 @@ export class BreathingSpaceCaseworkerAction implements IAction {
       throw new Error(`Unexpected display date "${displayDate}"`);
     }
     return `${day.padStart(2, '0')}/${String(monthNumber).padStart(2, '0')}/${year}`;
+  }
+
+  // ---------- HDPI-6345: Lift breathing space (continues the Enter breathing space flow above) ----------
+
+  /**
+   * Runs the caseworker Lift breathing space journey in a separate, signed-out browser context (same pattern as
+   * enterBreathingSpaceAsCaseworkerInNewSession), so the shared LA storageState used by the calling spec is never
+   * signed out. Expects the case to be in breathing space already (enterBreathingSpaceAsCaseworkerInNewSession).
+   */
+  private async liftBreathingSpaceAsCaseworkerInNewSession(page: Page, data: actionRecord): Promise<void> {
+    const browser = page.context().browser();
+    if (!browser) {
+      throw new Error('liftBreathingSpaceAsCaseworkerInNewSession: no browser available to open a caseworker session.');
+    }
+    const caseworkerContext = await browser.newContext({
+      viewport: page.viewportSize(),
+      storageState: { cookies: [], origins: [] },
+    });
+    const caseworkerPage = await caseworkerContext.newPage();
+    this.switchExecutors(caseworkerPage);
+    try {
+      await this.liftBreathingSpaceAsCaseworker(caseworkerPage, data);
+    } finally {
+      await caseworkerContext.close();
+      this.switchExecutors(page);
+    }
+  }
+
+  private async liftBreathingSpaceAsCaseworker(page: Page, data: actionRecord): Promise<void> {
+    cyaStore.clearStore();
+    await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+    await dismissCookieBanner(page, 'additional');
+    await performAction('login', user.hearingCenterAdmin);
+    await dismissCookieBanner(page, 'analytics');
+    await performCaseManagementAction('navigateToSummaryPage');
+
+    // AC01: Lift breathing space is offered while the case is in breathing space
+    await this.validateLiftEventAvailability(true);
+
+    // AC02 - AC05: Lift breathing space screen (type entered by the Enter breathing space flow)
+    await this.openLiftBreathingSpace();
+    await this.validateLiftBreathingSpacePage(page, enterBreathingSpacecheckYourAnswers.happyPathConfig.typeDisplayText);
+
+    // AC07: Cancel returns to the case, nothing is saved, the case is still in breathing space
+    await performAction('clickButton', liftBreathingSpace.cancelLink);
+    await performValidation('mainHeader', caseSummary.mainHeader);
+    await this.reloadCaseSummaryPage();
+    await this.validateLiftEventAvailability(true);
+    await this.validateBreathingSpaceSummaryDetails();
+
+    // AC06: Save and continue lifts breathing space and shows "Breathing space will be lifted"
+    await this.openLiftBreathingSpace();
+    cyaStore.clearStore();
+    await performAction('clickButton', liftBreathingSpace.saveAndContinueButton);
+    await this.validateLiftBreathingSpaceConfirmation(page, data);
+
+    // Extra (HDPI-6347 behaviour): after closing, the case is no longer in breathing space
+    await performAction('clickButton', liftBreathingSpaceConfirm.closeAndReturnToCaseDetailsButton);
+    await this.reloadCaseSummaryPage();
+    await this.validateLiftEventAvailability(false);
+    await this.validateBreathingSpaceSummaryRemoved();
+  }
+
+  /**
+   * In breathing space: Lift is offered and Enter is not; otherwise the reverse.
+   * The event that is offered is checked first, so the Next step list has loaded before checking the other is absent.
+   */
+  private async validateLiftEventAvailability(inBreathingSpace: boolean): Promise<void> {
+    const offered = inBreathingSpace ? enterBreathingSpaceCaseworker.liftEvent : caseSummary.enterBreathingSpaceEvent;
+    const notOffered = inBreathingSpace ? caseSummary.enterBreathingSpaceEvent : enterBreathingSpaceCaseworker.liftEvent;
+    await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: offered, shouldBeAvailable: true });
+    await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: notOffered, shouldBeAvailable: false });
+  }
+
+  private async openLiftBreathingSpace(): Promise<void> {
+    await performAction('selectEventAndGo', {
+      eventType: enterBreathingSpaceCaseworker.liftEvent,
+      nextPage: liftBreathingSpace.mainHeader,
+    });
+  }
+
+  /**
+   * Full reload of the case Summary. A same-page #tab navigation does not fetch the case again, so the
+   * case list is loaded first, then the case.
+   */
+  private async reloadCaseSummaryPage(): Promise<void> {
+    await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+    await performAction(
+      'navigateToUrl',
+      `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`
+    );
+    await performValidation('mainHeader', caseSummary.mainHeader);
+  }
+
+  /** AC02 - AC05: the Lift breathing space screen. */
+  private async validateLiftBreathingSpacePage(page: Page, typeDisplay: string): Promise<void> {
+    // AC02: the Lift breathing space screen is open
+    await expect(page).toHaveURL(liftBreathingSpace.liftPageUrlHidden);
+    await performValidation('mainHeader', liftBreathingSpace.mainHeader);
+
+    // AC03: case number and property address from the case data
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `${liftBreathingSpace.caseNumberLabel}${caseInfo.fid}`,
+    });
+    await performValidation('text', {
+      elementType: 'paragraph',
+      text: `${liftBreathingSpace.propertyAddressLabel}${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`,
+    });
+
+    // AC04: breathing space type from the case data; the never-shown CCD field label stays hidden
+    await performValidation('text', { elementType: 'subHeader', text: liftBreathingSpace.whichTypeOfBreathingSpaceQuestion });
+    await performValidation('text', { elementType: 'paragraph', text: typeDisplay });
+    await performValidation('elementNotToBeVisible', liftBreathingSpace.typeOfBreathingSpaceHiddenLabel);
+
+    // AC03 / AC04: nothing on the screen can be edited. Scoped to <main> so the XUI header search box is excluded.
+    const main = page.locator('main');
+    for (const role of ['textbox', 'radio', 'checkbox', 'combobox'] as const) {
+      await expect(main.getByRole(role), `Lift breathing space screen should have no editable ${role}`).toHaveCount(0);
+    }
+
+    // AC05: TODO HDPI-6345 AC05 - the AC says Previous must not be displayed; the app shows it disabled
+    // (standard ExUI first page). Interim assertion until the BA confirms hidden vs disabled.
+    const previous = main.getByRole('button', { name: liftBreathingSpace.previousButton, exact: true });
+    await expect(previous).toBeVisible();
+    await expect(previous).toBeDisabled();
+
+    await expect(main.getByRole('button', { name: liftBreathingSpace.saveAndContinueButton, exact: true })).toBeVisible();
+    // ExUI renders Cancel as a button styled as a link.
+    await expect(main.getByRole('button', { name: liftBreathingSpace.cancelLink, exact: true })).toBeVisible();
+  }
+
+  /** AC06: the confirmation screen after Save and continue. */
+  private async validateLiftBreathingSpaceConfirmation(page: Page, data: actionRecord): Promise<void> {
+    await expect(page).toHaveURL(liftBreathingSpaceConfirm.confirmPageUrlHidden);
+    const panel = page.locator('.govuk-panel--confirmation').first();
+    await expect(panel).toContainText(liftBreathingSpaceConfirm.panelTitle);
+    await expect(panel).toContainText(`${liftBreathingSpaceConfirm.caseNumberPrefix}${caseInfo.fid}`);
+    // The confirmation panel uses the medium address format, which includes address line 2 when present
+    // (the Lift screen header uses the short format without it).
+    const panelAddress = [addressInfo.buildingStreet, addressInfo.addressLine2, addressInfo.townCity, addressInfo.engOrWalPostcode]
+      .filter((part) => part && String(part).trim())
+      .join(', ');
+    await expect(panel).toContainText(panelAddress);
+    // Extra (HDPI-6347 content): "<claimant> vs <first defendant>..."
+    await expect(panel).toContainText(
+      `${String(data.claimantName)}${liftBreathingSpaceConfirm.partiesJoiner}${String(data.firstDefendant)}`
+    );
+    await performValidation('text', { elementType: 'subHeader', text: liftBreathingSpaceConfirm.whatHappensNextHeader });
+    await performValidation('text', { elementType: 'paragraph', text: liftBreathingSpaceConfirm.whatHappensNextParagraph });
+  }
+
+  /** After the lift, the Summary tab no longer shows breathing space details. */
+  private async validateBreathingSpaceSummaryRemoved(): Promise<void> {
+    await performAction('clickTab', home.caseSummary);
+    await performValidation('mainHeader', caseSummary.mainHeader);
+    // Only labels unique to the breathing space section are checked ("Type", "Start date" and
+    // "Reference number" can appear in other Summary sections).
+    await performValidation('elementNotToBeVisible', '', [
+      enterBreathingSpaceCaseworker.breathingSpaceDetailsSection,
+      enterBreathingSpaceCaseworker.summaryLabels.expectedEndDate,
+    ]);
   }
 }
