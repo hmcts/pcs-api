@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.event.caseworker.manageparty;
 
 import com.google.common.collect.ImmutableSet;
+import org.hibernate.StaleObjectStateException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -11,6 +12,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.ccd.sdk.ConfigBuilderImpl;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
@@ -18,6 +20,7 @@ import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.ccd.sdk.type.DynamicList;
 import uk.gov.hmcts.ccd.sdk.type.DynamicListElement;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
@@ -26,6 +29,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.ManagePartyOptions;
+import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.PartyType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.UpdatePartyDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PartyAccessCodeEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -34,12 +38,14 @@ import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.manageparty.ManagePartyOption
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyAccessCodeRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.caseworker.manageparty.UpdatePartyService;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -61,6 +67,8 @@ class ManagePartyOptimisticLockingIT extends AbstractPostgresContainerIT {
     private PcsCaseService pcsCases;
     @Autowired
     private PartyRepository parties;
+    @Autowired
+    private UpdatePartyService updatePartyService;
     @Autowired
     private PartyAccessCodeRepository accessCodes;
     @Autowired
@@ -237,6 +245,41 @@ class ManagePartyOptimisticLockingIT extends AbstractPostgresContainerIT {
         parties.saveAndFlush(first);
 
         assertThatThrownBy(() -> parties.saveAndFlush(second)).isInstanceOf(OptimisticLockingFailureException.class);
+        assertThat(stored(firstDefendant).getEmailAddress()).isEqualTo("first@test.com");
+    }
+
+    @Test
+    void hibernateRejectsAnUpdateWhenAnotherTransactionChangedTheCachedParty() {
+        var otherTransaction = new TransactionTemplate(transaction.getTransactionManager());
+        otherTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+            PartyEntity cachedParty = parties.findById(firstDefendant).orElseThrow();
+            Integer formVersion = cachedParty.getVersion();
+
+            otherTransaction.executeWithoutResult(otherStatus -> {
+                PartyEntity concurrentParty = parties.findById(firstDefendant).orElseThrow();
+                concurrentParty.setEmailAddress("first@test.com");
+                parties.saveAndFlush(concurrentParty);
+            });
+
+            // The lookup still returns the cached version, so the form-version comparison will pass.
+            assertThat(parties.findById(firstDefendant).orElseThrow()).isSameAs(cachedParty);
+            assertThat(cachedParty.getVersion()).isEqualTo(formVersion);
+            UpdatePartyDetails details = UpdatePartyDetails.builder()
+                .partyToUpdate(DynamicList.builder()
+                    .value(DynamicListElement.builder().code(firstDefendant).build()).build())
+                .partyVersion(formVersion)
+                .partyType(PartyType.DEFENDANT)
+                .dateOfBirth(Optional.empty())
+                .email("overwritten@test.com")
+                .build();
+
+            updatePartyService.updateParty(details, reference);
+        }))
+            .isInstanceOf(OptimisticLockingFailureException.class)
+            .hasCauseInstanceOf(StaleObjectStateException.class);
+
         assertThat(stored(firstDefendant).getEmailAddress()).isEqualTo("first@test.com");
     }
 
