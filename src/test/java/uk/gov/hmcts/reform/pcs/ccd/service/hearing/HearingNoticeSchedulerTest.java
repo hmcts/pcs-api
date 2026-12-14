@@ -104,8 +104,10 @@ class HearingNoticeSchedulerTest {
 
     @Test
     void doesNotScheduleWhenCaseManagementR2Disabled() {
+        // Given
         when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(false);
 
+        // When
         scheduler.scheduleHearingNoticeGeneration(CASE_REFERENCE, HEARING, true);
         scheduler.scheduleHearingNoticeGeneration(CASE_REFERENCE, HEARING, false);
         scheduler.scheduleNoticeOfHearingFor(CASE_REFERENCE, HEARING, List.of());
@@ -113,6 +115,7 @@ class HearingNoticeSchedulerTest {
             new HearingChangeNotice(HEARING_ID, HearingChange.ADJOURNED, 2,
                 LocalDateTime.of(2030, 1, 2, 10, 0), List.of()));
 
+        // Then
         verifyNoInteractions(schedulerClient);
     }
 }
