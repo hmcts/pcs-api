@@ -16,8 +16,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * A case's judges' bundle, as the doc toolkit handed it over. Bundles are only ever added; the one with the highest
- * case revision is the bundle as it stands.
+ * A case's judges' bundle, as the doc toolkit handed it over. The one with the highest case revision, and the newest
+ * of those if it was rendered again at that revision, is the bundle as it stands; CaseBundleCleanupScheduledTask
+ * deletes the others a day after they are replaced.
  */
 @Entity
 @Immutable

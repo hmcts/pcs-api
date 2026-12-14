@@ -44,5 +44,5 @@ public class ServiceHearingValues {
     private PanelRequirements panelRequirements;
     private boolean hearingIsLinkedFlag;
     private List<PartyDetails> parties;
-
+    private CaseFlags caseFlags;
 }

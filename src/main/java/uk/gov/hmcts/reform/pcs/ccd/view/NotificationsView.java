@@ -23,8 +23,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
 import uk.gov.hmcts.reform.pcs.exception.TemplateRenderingException;
 import uk.gov.hmcts.reform.pcs.notify.entities.CaseNotification;
 import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.io.IOException;
 import java.io.StringWriter;
@@ -65,7 +63,6 @@ public class NotificationsView {
     private final LetterRepository letterRepository;
     private final BankHolidays bankHolidays;
     private final ObjectMapper objectMapper;
-    private final FeatureToggleService featureToggleService;
     private final UserRoleService userRoleService;
 
     /**
@@ -79,7 +76,7 @@ public class NotificationsView {
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         // Only court staff see the tab, so nobody else pays for building it.
-        if (!featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)
+        if (!pcsCase.hearingAndNotificationTabsEnabled()
             || !StaffTabAccess.canRead(userRoleService.getCurrentUserOrganisationalRoles().roles())) {
             return;
         }

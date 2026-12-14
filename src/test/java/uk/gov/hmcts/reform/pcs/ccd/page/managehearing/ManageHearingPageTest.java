@@ -64,7 +64,7 @@ class ManageHearingPageTest extends BasePageTest {
             .filteredOn(field -> "hearingSelection".equals(field.getId()))
             .singleElement().satisfies(field -> {
                 assertThat(field.getContext()).isEqualTo(DisplayContext.Mandatory);
-                assertThat(field.getShowCondition()).isEqualTo("featureFlags.caseManagementR2Enabled=\"YES\" AND "
+                assertThat(field.getShowCondition()).isEqualTo("featureFlags.manageHearingR2Enabled=\"YES\" AND "
                     + "(manageHearingOption=\"EDIT\" OR manageHearingOption=\"CANCEL\")");
             });
     }

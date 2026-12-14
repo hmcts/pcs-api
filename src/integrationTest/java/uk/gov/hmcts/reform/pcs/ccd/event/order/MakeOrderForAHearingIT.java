@@ -334,6 +334,8 @@ class MakeOrderForAHearingIT extends OrderEventIT {
             new HearingChange(firstHearing, null, null, null)));
         var staff = events.registerActor("Hearing", "Administrator", "caseworker-pcs");
         var cancellation = PCSCase.builder()
+            .caseNameHmctsInternal("Test case name")
+            .propertyAddress(cases.claim(ENGLAND).getPropertyAddress())
             .showManageHearingPage(VerticalYesNo.YES)
             .manageHearingOption(ManageHearingOption.CANCEL)
             .selectedHearingId(Integer.toString(firstHearing))

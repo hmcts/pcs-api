@@ -42,7 +42,6 @@ public class SelectDocumentToRemovePage implements CcdPageConfiguration {
             .label(PAGE_ID + "-separator", "---");
 
         page.complex(PCSCase::getDocumentRemovalDetails)
-                .readonly(DocumentRemovalDetails::getPropertyAddressSummary, NEVER_SHOW, true)
                 .mandatory(DocumentRemovalDetails::getSelectedFolder)
                 .label("emptyFolderDocumentError", "", NEVER_SHOW)
                 .label("selectedFolderEmptyErrorMessage", "", NEVER_SHOW)
@@ -131,6 +130,7 @@ public class SelectDocumentToRemovePage implements CcdPageConfiguration {
             case APPLICATIONS -> "applicationsDocuments";
             case APPEALS -> "appealsDocuments";
             case CORRESPONDENCE -> "correspondenceDocuments";
+            case ENFORCEMENT -> "enforcementDocuments";
             case UNCATEGORISED_DOCUMENTS -> "uncategorisedDocuments";
         };
     }

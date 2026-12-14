@@ -152,7 +152,7 @@ public class ManageHearingTest extends BaseEventTest {
             // Given
             PCSCase pcsCase = PCSCase.builder()
                 .caseManagementLocation(caseLocation)
-                .featureFlags(FeatureFlags.builder().caseManagementR2Enabled(VerticalYesNo.YES).build())
+                .featureFlags(FeatureFlags.builder().manageHearingR2Enabled(VerticalYesNo.YES).build())
                 .hearing(new Hearing())
                 .build();
 
@@ -443,7 +443,7 @@ public class ManageHearingTest extends BaseEventTest {
         @Test
         void shouldScheduleHearingChangeNoticeInsteadOfNoticeOfHearingForAdjournedHearing() {
             // Given
-            when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(true);
+            when(featureToggleService.isEnabled(FeatureFlag.MANAGE_HEARING_R2)).thenReturn(true);
             PCSCase pcsCase = PCSCase.builder()
                 .manageHearingOption(ManageHearingOption.EDIT)
                 .showManageHearingPage(VerticalYesNo.YES)
