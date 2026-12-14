@@ -42,6 +42,11 @@ public class SentPackDocuments {
         return partyId + ":" + documentId;
     }
 
+    // The document half of a key(partyId, documentId).
+    public static UUID documentIdOf(String key) {
+        return UUID.fromString(key.substring(key.indexOf(':') + 1));
+    }
+
     private void addKeys(Set<String> keys, ClaimActivityLogEntity entry) {
         try {
             PackDetails details = objectMapper.readValue(entry.getDetails(), PackDetails.class);

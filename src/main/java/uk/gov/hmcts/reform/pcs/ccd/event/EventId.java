@@ -49,5 +49,6 @@ public enum EventId {
     enforcementPayment,
     MarkForDisposal,
     ConfirmDisposal,
-    deleteThisCase
+    deleteThisCase,
+    releasePack
 }

@@ -29,6 +29,7 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_4;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1B;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_PACK;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.WALES_MAKE_A_CLAIM;
 
 class ShowConditionsTest {
@@ -47,7 +48,8 @@ class ShowConditionsTest {
         Map.entry(CASE_MANAGEMENT_R2, "featureFlags.caseManagementR2Enabled"),
         Map.entry(HEARING_AND_NOTIFICATION_TABS, "featureFlags.hearingAndNotificationTabsEnabled"),
         Map.entry(BAILIFF_MANAGEMENT, "featureFlags.bailiffManagementEnabled"),
-        Map.entry(MANAGE_HEARING_R2, "featureFlags.manageHearingR2Enabled")
+        Map.entry(MANAGE_HEARING_R2, "featureFlags.manageHearingR2Enabled"),
+        Map.entry(RELEASE_PACK, "featureFlags.releasePackEnabled")
     );
 
     @Test

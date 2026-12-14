@@ -35,6 +35,8 @@ public enum FeatureFlag {
     // Gives chosen users the updated Manage hearing before case management release 2, which gives it to all court
     // staff.
     MANAGE_HEARING_R2("manage-hearing-r-2-enabled", false, true),
+    // Gives court staff the Release Pack event for packs the bulk print sweep holds back (HDPI-9012).
+    RELEASE_PACK("release-pack-enabled", false),
     PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false);
 
     private final String key;

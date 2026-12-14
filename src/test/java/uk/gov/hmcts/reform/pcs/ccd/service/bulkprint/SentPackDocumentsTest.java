@@ -91,6 +91,15 @@ class SentPackDocumentsTest {
         assertThat(SentPackDocuments.key(partyId, documentId)).isEqualTo(partyId + ":" + documentId);
     }
 
+    @Test
+    @DisplayName("Reads the document id back out of a composite key")
+    void shouldReadDocumentIdFromCompositeKey() {
+        UUID documentId = UUID.randomUUID();
+
+        assertThat(SentPackDocuments.documentIdOf(SentPackDocuments.key(UUID.randomUUID(), documentId)))
+            .isEqualTo(documentId);
+    }
+
     private ClaimActivityLogEntity packRow(PartyEntity party, ClaimActivityType activityType,
                                            ClaimActivityStatus status, String details) {
         return ClaimActivityLogEntity.builder()
