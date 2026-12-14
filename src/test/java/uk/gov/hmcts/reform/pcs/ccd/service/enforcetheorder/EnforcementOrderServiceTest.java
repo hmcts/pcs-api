@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
@@ -114,6 +115,50 @@ class EnforcementOrderServiceTest {
     }
 
     @Test
+    void shouldNotReturnEnforcementOrderRequestedForDeletion() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
+        final EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
+            .enforcementOrder(buildEnforcementOrderWithSpecifiedType(WARRANT))
+            .state(REQUESTED_FOR_DELETION)
+            .build();
+        pcsCaseEntity.setEnforcementOrders(Set.of(enforcementOrderEntity));
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+
+        // When
+        EnforcementOrder retOrder = enforcementOrderService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
+
+        // Then
+        assertThat(retOrder).isNull();
+    }
+
+    @Test
+    void shouldCreateNewEnforcementOrderWhenExistingOneIsRequestedForDeletion() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
+        final EnforcementOrderEntity requestedForDeletion = EnforcementOrderEntity.builder()
+            .pcsCase(pcsCaseEntity)
+            .enforcementOrder(buildEnforcementOrderWithSpecifiedType(WARRANT))
+            .state(REQUESTED_FOR_DELETION)
+            .build();
+        pcsCaseEntity.setEnforcementOrders(new HashSet<>(Set.of(requestedForDeletion)));
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+
+        // When
+        enforcementOrderService.createEnforcementOrder(CASE_REFERENCE);
+
+        // Then
+        assertThat(requestedForDeletion.getState()).isEqualTo(REQUESTED_FOR_DELETION);
+        assertThat(pcsCaseEntity.getEnforcementOrders())
+            .hasSize(2)
+            .filteredOn(order -> order != requestedForDeletion)
+            .singleElement()
+            .satisfies(order -> assertThat(order.getState())
+                .isEqualTo(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS));
+        verify(enforcementOrderRepository, never()).save(requestedForDeletion);
+    }
+
+    @Test
     void shouldMarkAwaitingEnforcementOrderAsRequestedForDeletion() {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
@@ -205,6 +250,102 @@ class EnforcementOrderServiceTest {
         verify(draftCaseDataService).parseCaseDataJson(caseData);
     }
 
+    @Test
+    void shouldUpdateAllEligibleEnforcementApplications() {
+        // Given
+        final PcsCaseEntity pcsCase = buildPcsCaseEntity(pcsCaseId, claimId);
+
+        EnforcementOrderEntity liveApplication =
+            EnforcementOrderEntity.builder()
+                .pcsCase(pcsCase)
+                .state(EnforcementState.CASE_PROGRESSION)
+                .build();
+
+        EnforcementOrderEntity draftApplication =
+            EnforcementOrderEntity.builder()
+                .pcsCase(pcsCase)
+                .state(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS)
+                .build();
+
+        EnforcementOrderEntity pendingApplication =
+            EnforcementOrderEntity.builder()
+                .pcsCase(pcsCase)
+                .state(EnforcementState.PENDING_CASE_ISSUED)
+                .build();
+
+        pcsCase.setEnforcementOrders(Set.of(liveApplication, draftApplication, pendingApplication));
+
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCase);
+
+        // When
+        enforcementOrderService.updateStatesForBreathingSpace(CASE_REFERENCE);
+
+        // Then
+        assertThat(liveApplication.getState()).isEqualTo(EnforcementState.BREATHING_SPACE);
+        assertThat(draftApplication.getState()).isEqualTo(EnforcementState.REQUESTED_FOR_DELETION);
+        assertThat(pendingApplication.getState()).isEqualTo(EnforcementState.REQUESTED_FOR_DELETION);
+
+    }
+
+
+    @Test
+    void shouldHandleCaseWithNoEnforcementApplications() {
+        // Given
+        final PcsCaseEntity pcsCase = buildPcsCaseEntity(pcsCaseId, claimId);
+        pcsCase.setEnforcementOrders(Set.of());
+
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCase);
+
+        // When
+        enforcementOrderService.updateStatesForBreathingSpace(CASE_REFERENCE);
+
+        // Then
+        assertThat(pcsCase.getEnforcementOrders()).isEmpty();
+
+        verify(draftCaseDataService)
+            .discardAllUnsubmittedEventData(CASE_REFERENCE, EventId.enforceTheOrder);
+    }
+
+
+    @Test
+    void shouldHandleNullEnforcementApplications() {
+        // Given
+        final PcsCaseEntity pcsCase = buildPcsCaseEntity(pcsCaseId, claimId);
+        pcsCase.setEnforcementOrders(null);
+
+        when(pcsCaseService.loadCase(CASE_REFERENCE))
+            .thenReturn(pcsCase);
+
+        // When
+        enforcementOrderService.updateStatesForBreathingSpace(CASE_REFERENCE);
+
+        // Then
+        verify(pcsCaseService).loadCase(CASE_REFERENCE);
+    }
+
+
+    @Test
+    void shouldDiscardUnsubmittedEnforcementDraftsWhenEnteringBreathingSpace() {
+        // Given
+        PcsCaseEntity pcsCase = buildPcsCaseEntity(pcsCaseId, claimId);
+        pcsCase.setEnforcementOrders(Set.of());
+
+        when(pcsCaseService.loadCase(CASE_REFERENCE))
+            .thenReturn(pcsCase);
+
+        when(draftCaseDataService.discardAllUnsubmittedEventData(
+            CASE_REFERENCE, EventId.enforceTheOrder
+        )).thenReturn(2);
+
+        // When
+        enforcementOrderService.updateStatesForBreathingSpace(CASE_REFERENCE);
+
+        // Then
+        verify(draftCaseDataService).discardAllUnsubmittedEventData(
+            CASE_REFERENCE, EventId.enforceTheOrder
+        );
+    }
+
     @ParameterizedTest
     @MethodSource("enforcementOrderTypes")
     void shouldCreateAndSubmitEnforcementOrder(SelectEnforcementType enforcementType) {
@@ -246,6 +387,58 @@ class EnforcementOrderServiceTest {
         assertThat(savedEntity.getDraftCaseData()).isNull();
         assertThat(draftCaseData.getEnfApplication()).isNull();
         assertThat(result).isSameAs(savedEntity);
+    }
+
+    @ParameterizedTest
+    @MethodSource("breathingSpaceStateTransitions")
+    void shouldUpdateEnforcementStateForBreathingSpace(
+        EnforcementState initialState,
+        EnforcementState expectedState) {
+
+        // Given
+        final PcsCaseEntity pcsCase = buildPcsCaseEntity(pcsCaseId, claimId);
+
+        EnforcementOrderEntity enforcementState =
+            EnforcementOrderEntity.builder()
+                .pcsCase(pcsCase)
+                .state(initialState)
+                .build();
+
+        pcsCase.setEnforcementOrders(Set.of(enforcementState));
+
+        when(pcsCaseService.loadCase(CASE_REFERENCE))
+            .thenReturn(pcsCase);
+
+        // When
+        enforcementOrderService.updateStatesForBreathingSpace(CASE_REFERENCE);
+
+        // Then
+        assertThat(enforcementState.getState()).isEqualTo(expectedState);
+    }
+
+    private static Stream<Arguments> breathingSpaceStateTransitions() {
+        return Stream.of(
+            arguments(
+                EnforcementState.CASE_PROGRESSION,
+                EnforcementState.BREATHING_SPACE
+            ),
+            arguments(
+                EnforcementState.AWAITING_SUBMISSION_TO_HMCTS,
+                EnforcementState.REQUESTED_FOR_DELETION
+            ),
+            arguments(
+                EnforcementState.PENDING_CASE_ISSUED,
+                EnforcementState.REQUESTED_FOR_DELETION
+            ),
+            arguments(
+                EnforcementState.BREATHING_SPACE,
+                EnforcementState.BREATHING_SPACE
+            ),
+            arguments(
+                EnforcementState.REQUESTED_FOR_DELETION,
+                EnforcementState.REQUESTED_FOR_DELETION
+            )
+        );
     }
 
     @Test
