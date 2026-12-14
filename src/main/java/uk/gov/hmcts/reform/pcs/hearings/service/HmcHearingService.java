@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.hearings.service;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,9 @@ public class HmcHearingService {
     private final IdamTokenProvider systemUpdateUserTokenProvider;
     @Value("${hmc.deployment-id}")
     private String hmctsDeploymentId;
+    // Preview only: HMC reads the case from this CCD data store instead of its own. Null (header
+    // omitted) when not configured.
+    private String dataStoreUrl;
 
     public HmcHearingService(
         HmcHearingApi hmcHearingApi,
@@ -32,23 +36,28 @@ public class HmcHearingService {
         this.systemUpdateUserTokenProvider = systemUpdateUserTokenProvider;
     }
 
+    @Value("${hmc.data-store-url:}")
+    void setDataStoreUrl(String dataStoreUrl) {
+        this.dataStoreUrl = StringUtils.trimToNull(dataStoreUrl);
+    }
+
     public HearingResponse createHearing(@RequestBody HearingRequest hearingPayload) {
         return hmcHearingApi.createHearing(systemUpdateUserTokenProvider.getAuthToken(), authTokenGenerator.generate(),
-                                           hmctsDeploymentId, hearingPayload);
+                                           hmctsDeploymentId, dataStoreUrl, hearingPayload);
     }
 
     public HearingResponse updateHearing(String id, @RequestBody UpdateHearingRequest hearingPayload) {
         return hmcHearingApi.updateHearing(systemUpdateUserTokenProvider.getAuthToken(), authTokenGenerator.generate(),
-                                           hmctsDeploymentId, id, hearingPayload);
+                                           hmctsDeploymentId, dataStoreUrl, id, hearingPayload);
     }
 
     public HearingResponse deleteHearing(String id, @RequestBody DeleteHearingRequest hearingDeletePayload) {
         return hmcHearingApi.deleteHearing(systemUpdateUserTokenProvider.getAuthToken(), authTokenGenerator.generate(),
-                                           hmctsDeploymentId, id, hearingDeletePayload);
+                                           hmctsDeploymentId, dataStoreUrl, id, hearingDeletePayload);
     }
 
     public GetHearingsResponse getHearing(String id) {
         return hmcHearingApi.getHearing(systemUpdateUserTokenProvider.getAuthToken(), authTokenGenerator.generate(),
-                                        hmctsDeploymentId, id, null);
+                                        hmctsDeploymentId, dataStoreUrl, id, null);
     }
 }
