@@ -9,8 +9,8 @@
       "Content-Type": "application/json"
     },
     "jsonBody": {
-      "payment_reference": "payment-ref-{{request.path.serviceRequestReference}}",
-      "status": "Initiated",
+      "payment_reference": "RC-{{request.path.serviceRequestReference}}",
+      "status": "Success",
       "date_created": "2026-08-03T10:21:50.085Z"
     },
     "transformers": [
