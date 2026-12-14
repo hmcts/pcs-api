@@ -11,7 +11,9 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AcceptReject;
+import uk.gov.hmcts.reform.pcs.ccd.domain.EnforcementEventShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnforcementDecision;
@@ -29,6 +31,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.view.EnforcementEventShowConditionsView;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.WarrantNotFoundException;
@@ -41,6 +44,10 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.ThrowableAssert.catchThrowable;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -62,6 +69,8 @@ class DecideEnforcementTest extends BaseEventTest {
     private AcceptOrRejectPage acceptOrRejectPage;
     @Mock
     private PcsCaseEntity pcsCaseEntity;
+    @Mock
+    private EnforcementEventShowConditionsView enforcementEventShowConditionsView;
 
     @BeforeEach
     void setUp() {
@@ -71,7 +80,8 @@ class DecideEnforcementTest extends BaseEventTest {
             enforcementOrderMediator,
             warrantRepository,
             writRepository,
-            acceptOrRejectPage
+            acceptOrRejectPage,
+            enforcementEventShowConditionsView
         );
 
         setEventUnderTest(underTest);
@@ -102,8 +112,28 @@ class DecideEnforcementTest extends BaseEventTest {
         }
 
         @Test
+        void shouldThrowExceptionWhenDecideEnforcementNotAvailable() {
+            // Given
+            stubDecideEnforcementShowCondition(YesOrNo.NO);
+
+            PCSCase caseData = PCSCase.builder()
+                .enforcementDecision(EnforcementDecision.builder().build())
+                .build();
+
+            // When
+            Throwable throwable = catchThrowable(() -> callStartHandler(caseData));
+
+            // Then
+            assertThat(throwable)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Decide enforcement is not available for this case");
+            verifyNoInteractions(enforcementOrderMediator);
+        }
+
+        @Test
         void shouldThrowExceptionWhenNoEnforcementOrder() {
             // Given
+            stubDecideEnforcementShowCondition(YesOrNo.YES);
             when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)).thenReturn(Optional.empty());
 
             PCSCase caseData = PCSCase.builder().build();
@@ -120,6 +150,7 @@ class DecideEnforcementTest extends BaseEventTest {
         @Test
         void shouldThrowExceptionWhenNoWarrantOrWritForEnforcementOrder() {
             // Given
+            stubDecideEnforcementShowCondition(YesOrNo.YES);
             UUID enforcementOrderId = UUID.randomUUID();
             EnforcementOrderEntity enforcementOrder = EnforcementOrderEntity.builder()
                 .id(enforcementOrderId)
@@ -141,6 +172,7 @@ class DecideEnforcementTest extends BaseEventTest {
         @Test
         void shouldSetWarrantIdOnDecision() {
             // Given
+            stubDecideEnforcementShowCondition(YesOrNo.YES);
             int warrantEntityId = 1001;
             WarrantEntity warrantEntity = WarrantEntity.builder()
                 .id(warrantEntityId)
@@ -167,6 +199,7 @@ class DecideEnforcementTest extends BaseEventTest {
         @Test
         void shouldSetWritIdOnDecision() {
             // Given
+            stubDecideEnforcementShowCondition(YesOrNo.YES);
             int writEntityId = 1002;
             WritEntity writEntity = WritEntity.builder()
                 .id(writEntityId)
@@ -195,9 +228,36 @@ class DecideEnforcementTest extends BaseEventTest {
     @DisplayName("Submit Handler")
     class SubmitHandlerTests {
 
+        @BeforeEach
+        void setUp() {
+            when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+        }
+
+        @Test
+        void shouldReturnErrorWhenDecideEnforcementNotAvailable() {
+            // Given
+            stubDecideEnforcementShowCondition(YesOrNo.NO);
+
+            PCSCase caseData = PCSCase.builder()
+                .enforcementDecision(EnforcementDecision.builder()
+                                         .warrantId(1001)
+                                         .acceptReject(AcceptReject.ACCEPT)
+                                         .build())
+                .build();
+
+            // When
+            SubmitResponse<State> response = callSubmitHandler(caseData);
+
+            // Then
+            assertThat(response.getErrors()).containsExactly("Decide enforcement is not available for this case");
+            assertThat(response.getConfirmationBody()).isNull();
+            verifyNoInteractions(warrantRepository, writRepository);
+        }
+
         @Test
         void shouldThrowExceptionIfNoWarrantOrWritIdSet() {
             // Given
+            stubDecideEnforcementShowCondition(YesOrNo.YES);
             PCSCase caseData = PCSCase.builder()
                 .enforcementDecision(EnforcementDecision.builder().build())
                 .build();
@@ -214,6 +274,7 @@ class DecideEnforcementTest extends BaseEventTest {
         @Test
         void shouldThrowExceptionWhenUnknownWarrantId() {
             // Given
+            stubDecideEnforcementShowCondition(YesOrNo.YES);
             int warrantId = 2001;
             PCSCase caseData = PCSCase.builder()
                 .enforcementDecision(EnforcementDecision.builder()
@@ -235,6 +296,7 @@ class DecideEnforcementTest extends BaseEventTest {
         @Test
         void shouldThrowExceptionWhenUnknownWritId() {
             // Given
+            stubDecideEnforcementShowCondition(YesOrNo.YES);
             int writId = 2002;
             PCSCase caseData = PCSCase.builder()
                 .enforcementDecision(EnforcementDecision.builder()
@@ -256,6 +318,7 @@ class DecideEnforcementTest extends BaseEventTest {
         @Test
         void shouldAttachAcceptEnforcementDecisionToWarrantEntity() {
             // Given
+            stubDecideEnforcementShowCondition(YesOrNo.YES);
             int warrantId = 2001;
             EnforcementDecision enforcementDecision = EnforcementDecision.builder()
                 .warrantId(warrantId)
@@ -297,6 +360,7 @@ class DecideEnforcementTest extends BaseEventTest {
         @Test
         void shouldAttachAcceptEnforcementDecisionToWritEntity() {
             // Given
+            stubDecideEnforcementShowCondition(YesOrNo.YES);
             int writId = 2002;
             EnforcementDecision enforcementDecision = EnforcementDecision.builder()
                 .writId(writId)
@@ -341,6 +405,7 @@ class DecideEnforcementTest extends BaseEventTest {
                                                                   RejectionReason expectedRejectionReason,
                                                                   String expectedRejectionDetails) {
             // Given
+            stubDecideEnforcementShowCondition(YesOrNo.YES);
             int warrantId = 2001;
             enforcementDecision.setWarrantId(warrantId);
 
@@ -376,6 +441,7 @@ class DecideEnforcementTest extends BaseEventTest {
                                                                RejectionReason expectedRejectionReason,
                                                                String expectedRejectionDetails) {
             // Given
+            stubDecideEnforcementShowCondition(YesOrNo.YES);
             int writId = 2002;
             enforcementDecision.setWritId(writId);
 
@@ -517,6 +583,16 @@ class DecideEnforcementTest extends BaseEventTest {
                 )
             );
         }
+    }
+
+    private void stubDecideEnforcementShowCondition(YesOrNo decideEnforcement) {
+        doAnswer(invocation -> {
+            PCSCase pcsCase = invocation.getArgument(1);
+            pcsCase.setEnfShowConditions(EnforcementEventShowConditions.builder()
+                .decideEnforcement(decideEnforcement)
+                .build());
+            return null;
+        }).when(enforcementEventShowConditionsView).setCaseFields(eq(pcsCaseEntity), any(PCSCase.class));
     }
 
 }

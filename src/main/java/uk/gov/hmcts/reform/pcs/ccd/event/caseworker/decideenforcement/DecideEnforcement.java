@@ -27,9 +27,12 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.view.EnforcementEventShowConditionsView;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.WarrantNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.WritNotFoundException;
+
+import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
@@ -46,6 +49,9 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
     private final WarrantRepository warrantRepository;
     private final WritRepository writRepository;
     private final AcceptOrRejectPage acceptOrRejectPage;
+    private final EnforcementEventShowConditionsView enforcementEventShowConditionsView;
+
+    private static final String EVENT_NOT_AVAILABLE = "Decide enforcement is not available for this case";
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -65,6 +71,10 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
 
     private PCSCase start(EventPayload<PCSCase, State> eventPayload) {
         long caseReference = eventPayload.caseReference();
+        if (isEventUnavailable(caseReference)) {
+            throw new IllegalStateException(EVENT_NOT_AVAILABLE);
+        }
+
         PCSCase caseData = eventPayload.caseData();
         EnforcementDecision enforcementDecision = caseData.getEnforcementDecision();
 
@@ -88,6 +98,13 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
     }
 
     private SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
+        long caseReference = eventPayload.caseReference();
+        if (isEventUnavailable(caseReference)) {
+            return SubmitResponse.<State>builder()
+                .errors(List.of(EVENT_NOT_AVAILABLE))
+                .build();
+        }
+
         PCSCase caseData = eventPayload.caseData();
         EnforcementDecision enforcementDecision = caseData.getEnforcementDecision();
 
@@ -119,7 +136,7 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
         return SubmitResponse.<State>builder()
             .confirmationBody(buildConfirmationMarkdown(
                 caseData,
-                eventPayload.caseReference(),
+                caseReference,
                 caseData.getCaseNameHmctsInternal(),
                 enforcementDecision.getAcceptReject()
             ))
@@ -204,6 +221,13 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
                 """;
 
         }
+    }
+
+    private boolean isEventUnavailable(Long caseReference) {
+        PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
+        PCSCase pcsCase = PCSCase.builder().build();
+        enforcementEventShowConditionsView.setCaseFields(pcsCaseEntity, pcsCase);
+        return !pcsCase.getEnfShowConditions().getDecideEnforcement().toBoolean();
     }
 
 }
