@@ -38,6 +38,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherTenancyGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRegulatedGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
@@ -525,6 +526,28 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
         assertThat(notice.getEmailedTo()).isEqualTo("tenant@example.com");
         assertThat(notice.getNoticeDocuments().getFirst().getValue().getFilename()).isEqualTo("notice.pdf");
         assertThat(reread.getConfirmedSections()).containsExactly(CitizenClaimSection.NOTICE);
+    }
+
+    @Test
+    @DisplayName("saves the other documents, other reasons and general application answers, and reads them back")
+    void savesTheOtherInformation() {
+        CitizenPossessionClaim withOther = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        withOther.setOtherInformation(CitizenClaimOtherInformation.builder()
+            .otherDocuments(List.of(ListValue.<Document>builder().id("doc-1").value(
+                Document.builder().url("http://dm-store/documents/3")
+                    .binaryUrl("http://dm-store/documents/3/binary").filename("letters.pdf").build()).build()))
+            .hasOtherReasons(VerticalYesNo.YES)
+            .otherReasonsDetail("The tenant has refused access for repairs.")
+            .generalApplicationIntent(VerticalYesNo.NO)
+            .build());
+
+        assertThat(saveDraft(withOther).getErrors()).isNullOrEmpty();
+
+        CitizenClaimOtherInformation other = startedClaim().getOtherInformation();
+        assertThat(other.getOtherDocuments().getFirst().getValue().getFilename()).isEqualTo("letters.pdf");
+        assertThat(other.getHasOtherReasons()).isEqualTo(VerticalYesNo.YES);
+        assertThat(other.getOtherReasonsDetail()).isEqualTo("The tenant has refused access for repairs.");
+        assertThat(other.getGeneralApplicationIntent()).isEqualTo(VerticalYesNo.NO);
     }
 
     @Test
