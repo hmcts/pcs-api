@@ -118,8 +118,182 @@ wiremock:
           "proxyBaseUrl": "http://rd-professional-api-aat.service.core-compute-aat.internal"
         }
       }
+    hmc-get-hearing.json: |
+      {
+        "priority": 10,
+        "request": {
+          "method": "GET",
+          "urlPathPattern": "/hearing/[0-9]+"
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "transformers": [
+            "response-template"
+          ],
+          "jsonBody": {
+            "requestDetails": {
+              "hearingRequestID": "{{request.pathSegments.[1]}}",
+              "status": "LISTED",
+              "timestamp": "2026-12-01T09:00:00",
+              "versionNumber": 1
+            },
+            "hearingDetails": {
+              "autolistFlag": false,
+              "hearingType": "AAA3-FPH",
+              "duration": 60,
+              "hearingPriorityType": "Standard",
+              "hearingInWelshFlag": false,
+              "hearingLocations": [
+                {
+                  "locationType": "court",
+                  "locationId": "231596"
+                }
+              ],
+              "privateHearingRequiredFlag": false,
+              "hearingIsLinkedFlag": false,
+              "hearingChannels": [
+                "INTER"
+              ]
+            },
+            "caseDetails": {
+              "hmctsServiceCode": "AAA3",
+              "caseRef": "1234567890123456",
+              "hmctsInternalCaseName": "Mock Claimant v Mock Defendant",
+              "publicCaseName": "Mock Claimant v Mock Defendant",
+              "caseManagementLocationCode": "231596"
+            },
+            "partyDetails": [
+              {
+                "partyID": "P1",
+                "partyType": "IND",
+                "partyRole": "CLAI",
+                "individualDetails": {
+                  "firstName": "Mock",
+                  "lastName": "Claimant",
+                  "preferredHearingChannel": "INTER"
+                }
+              },
+              {
+                "partyID": "P2",
+                "partyType": "IND",
+                "partyRole": "DEFE",
+                "individualDetails": {
+                  "firstName": "Mock",
+                  "lastName": "Defendant",
+                  "preferredHearingChannel": "INTER"
+                }
+              }
+            ],
+            "hearingResponse": {
+              "listAssistTransactionID": "LA-MOCK-{{request.pathSegments.[1]}}",
+              "receivedDateTime": "2026-12-01T09:15:00",
+              "laCaseStatus": "LISTED",
+              "listingStatus": "FIXED",
+              "requestVersion": 1,
+              "hearingDaySchedule": [
+                {
+                  "hearingStartDateTime": "2027-01-11T10:00:00",
+                  "hearingEndDateTime": "2027-01-11T11:00:00",
+                  "hearingVenueId": "231596",
+                  "hearingRoomId": "Courtroom 1",
+                  "hearingJudgeId": "4925644",
+                  "attendees": [
+                    {
+                      "partyID": "P1",
+                      "hearingSubChannel": "INTER"
+                    },
+                    {
+                      "partyID": "P2",
+                      "hearingSubChannel": "INTER"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    hmc-get-hearing-not-found.json: |
+      {
+        "priority": 1,
+        "request": {
+          "method": "GET",
+          "urlPath": "/hearing/2000000404"
+        },
+        "response": {
+          "status": 404,
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "jsonBody": {
+            "status": "NOT_FOUND",
+            "errors": [
+              "No hearing found for reference: 2000000404"
+            ]
+          }
+        }
+      }
+    hmc-get-hearings.json: |
+      {
+        "priority": 10,
+        "request": {
+          "method": "GET",
+          "urlPathPattern": "/hearings/[0-9]+"
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "transformers": [
+            "response-template"
+          ],
+          "jsonBody": {
+            "hmctsServiceCode": "AAA3",
+            "caseRef": "{{request.pathSegments.[1]}}",
+            "caseHearings": [
+              {
+                "hearingID": "2000000001",
+                "hearingRequestDateTime": "2026-11-20T10:00:00",
+                "hearingType": "AAA3-FPH",
+                "hmcStatus": "LISTED",
+                "lastResponseReceivedDateTime": "2026-11-21T10:00:00",
+                "responseVersion": "1",
+                "hearingListingStatus": "FIXED",
+                "listAssistCaseStatus": "LISTED",
+                "hearingIsLinkedFlag": false,
+                "hearingGroupRequestId": null,
+                "hearingDaySchedule": [
+                  {
+                    "hearingStartDateTime": "2027-01-11T10:00:00",
+                    "hearingEndDateTime": "2027-01-11T11:00:00",
+                    "listAssistSessionID": null,
+                    "hearingVenueId": "231596",
+                    "hearingRoomId": "Courtroom 1",
+                    "hearingJudgeId": "4925644",
+                    "panelMemberIds": [],
+                    "attendees": []
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
 
 java:
   environment:
     FEES_REGISTER_API_URL: "https://wiremock-${SERVICE_NAME}.preview.platform.hmcts.net"
     RD_PROFESSIONAL_API_URL: "https://wiremock-${SERVICE_NAME}.preview.platform.hmcts.net"
+    HMC_API_URL: "https://wiremock-${SERVICE_NAME}.preview.platform.hmcts.net"
+
+# XUI's hearings tab calls HMC directly. Send those calls to wiremock; XUI's reference data
+# calls (common data, location, judicial) keep the AAT defaults from the xui-webapp chart.
+# Needs pr-values:ccd as well, which is what deploys xui-webapp.
+xui-webapp:
+  nodejs:
+    environment:
+      SERVICES_HMC_HEARINGS_COMPONENT_API: "https://wiremock-${SERVICE_NAME}.preview.platform.hmcts.net"
