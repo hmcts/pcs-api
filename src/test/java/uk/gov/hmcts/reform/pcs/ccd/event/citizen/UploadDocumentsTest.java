@@ -359,7 +359,7 @@ class UploadDocumentsTest extends BaseEventTest {
         @Test
         void shouldRefuseTheUploadWithoutSavingWhenTheClaimantAccessRefusesIt() {
             given(organisationService.getOrganisationIdForCurrentUser()).willReturn("CLAIMANT_FIRM");
-            given(citizenClaimantEventAccess.refusal(pcsCaseEntity, "CLAIMANT_FIRM"))
+            given(citizenClaimantEventAccess.refusal(pcsCaseEntity))
                 .willReturn(Optional.of("CASE_ACCESS_DENIED"));
 
             SubmitResponse<State> response = callSubmitHandler(PCSCase.builder().build());
@@ -643,7 +643,7 @@ class UploadDocumentsTest extends BaseEventTest {
         @Test
         void shouldRefuseToStartWhenTheClaimantAccessRefusesIt() {
             given(organisationService.getOrganisationIdForCurrentUser()).willReturn("CLAIMANT_FIRM");
-            given(citizenClaimantEventAccess.refusal(pcsCaseEntity, "CLAIMANT_FIRM"))
+            given(citizenClaimantEventAccess.refusal(pcsCaseEntity))
                 .willReturn(Optional.of("CASE_ACCESS_DENIED"));
             PCSCase caseData = PCSCase.builder().build();
 

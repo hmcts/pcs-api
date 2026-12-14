@@ -79,7 +79,7 @@ public class UploadDocuments implements CCDConfig<PCSCase, State, UserRole> {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         String currentUserId = securityContextService.getCurrentUserId();
         String organisationId = organisationService.getOrganisationIdForCurrentUser();
-        citizenClaimantEventAccess.refusal(pcsCaseEntity, organisationId).ifPresent(error -> {
+        citizenClaimantEventAccess.refusal(pcsCaseEntity).ifPresent(error -> {
             throw new CaseAccessException(error);
         });
 
@@ -164,7 +164,7 @@ public class UploadDocuments implements CCDConfig<PCSCase, State, UserRole> {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         String currentUserId = securityContextService.getCurrentUserId();
         String organisationId = organisationService.getOrganisationIdForCurrentUser();
-        Optional<String> refusal = citizenClaimantEventAccess.refusal(pcsCaseEntity, organisationId);
+        Optional<String> refusal = citizenClaimantEventAccess.refusal(pcsCaseEntity);
         if (refusal.isPresent()) {
             return SubmitResponse.<State>builder().errors(List.of(refusal.get())).build();
         }
