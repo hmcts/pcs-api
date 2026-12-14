@@ -5,9 +5,9 @@ import io.pebbletemplates.pebble.template.PebbleTemplate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
-import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentTranslationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
@@ -228,9 +228,11 @@ public class TaskDescriptionService {
         return renderTemplate(templateName, context);
     }
 
-    public String createTranslateDocumentDescription(long caseReference, DocumentEntity document, LanguageUsed to) {
+    /** Shows the task's translation: what it is of, and the language it is wanted in. */
+    public String createTranslateDocumentDescription(long caseReference, DocumentTranslationEntity translation) {
+        DocumentEntity document = translation.getDocument();
         return renderTemplate("translate-document", Map.of(
-            "language", to.getLabel(),
+            "language", translation.getToLanguage().getLabel(),
             "caseReference", caseReference,
             "documentId", document.getDocumentId(),
             // XUI adds to a task's links at each closing bracket in its description, which breaks them.

@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.defenceform;
 
+import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.TranslationWAService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
@@ -33,15 +34,18 @@ public class DefenceFormPersistenceService {
     private final DefenceFormPayloadBuilder payloadBuilder;
     private final DocumentImportService documentImportService;
     private final ClaimActivityLogService claimActivityLogService;
+    private final TranslationWAService translationWAService;
 
     public DefenceFormPersistenceService(DefendantResponseRepository defendantResponseRepository,
                                          DefenceFormPayloadBuilder payloadBuilder,
                                          DocumentImportService documentImportService,
-                                         ClaimActivityLogService claimActivityLogService) {
+                                         ClaimActivityLogService claimActivityLogService,
+                                         TranslationWAService translationWAService) {
         this.defendantResponseRepository = defendantResponseRepository;
         this.payloadBuilder = payloadBuilder;
         this.documentImportService = documentImportService;
         this.claimActivityLogService = claimActivityLogService;
+        this.translationWAService = translationWAService;
     }
 
     @Transactional(readOnly = true)
@@ -68,6 +72,7 @@ public class DefenceFormPersistenceService {
         // Both sides are independent FK columns (no mappedBy): the document-side link is what
         // DefencePackSelector matches on, so without it the defence pack is never dispatched.
         document.setDefendantResponse(response);
+        translationWAService.requestForGeneratedForm(document, response.getParty(), response.getLanguageUsed());
         claimActivityLogService.logGenerationSuccess(pcsCase, response.getParty());
     }
 

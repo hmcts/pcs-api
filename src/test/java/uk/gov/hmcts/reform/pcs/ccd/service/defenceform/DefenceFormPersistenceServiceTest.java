@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.defenceform;
 
+import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.TranslationWAService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -47,6 +48,8 @@ class DefenceFormPersistenceServiceTest {
     private DocumentImportService documentImportService;
     @Mock
     private ClaimActivityLogService claimActivityLogService;
+    @Mock
+    private TranslationWAService translationWAService;
 
     @InjectMocks
     private DefenceFormPersistenceService underTest;

@@ -1,5 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.claimform;
 
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.TranslationWAService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
@@ -27,15 +29,18 @@ public class ClaimFormPersistenceService {
     private final ClaimFormPayloadBuilder payloadBuilder;
     private final DocumentImportService documentImportService;
     private final ClaimActivityLogService claimActivityLogService;
+    private final TranslationWAService translationWAService;
 
     public ClaimFormPersistenceService(PcsCaseService pcsCaseService,
                                        ClaimFormPayloadBuilder payloadBuilder,
                                        DocumentImportService documentImportService,
-                                       ClaimActivityLogService claimActivityLogService) {
+                                       ClaimActivityLogService claimActivityLogService,
+                                       TranslationWAService translationWAService) {
         this.pcsCaseService = pcsCaseService;
         this.payloadBuilder = payloadBuilder;
         this.documentImportService = documentImportService;
         this.claimActivityLogService = claimActivityLogService;
+        this.translationWAService = translationWAService;
     }
 
     @Transactional(readOnly = true)
@@ -49,7 +54,8 @@ public class ClaimFormPersistenceService {
 
     @Transactional
     public void attach(long caseReference, String dmStoreUrl) {
-        ClaimEntity claim = pcsCaseService.loadCase(caseReference).getClaims().getFirst();
+        PcsCaseEntity pcsCase = pcsCaseService.loadCase(caseReference);
+        ClaimEntity claim = pcsCase.getClaims().getFirst();
         if (claim.getClaimFormDocument() != null) {
             return;
         }
@@ -57,6 +63,12 @@ public class ClaimFormPersistenceService {
             caseReference, dmStoreUrl, CaseFileCategory.STATEMENTS_OF_CASE);
         document.setType(DocumentType.CLAIM);
         claim.setClaimFormDocument(document);
+        translationWAService.requestForGeneratedForm(document, claimCreator(pcsCase), claim.getLanguageUsed());
         claimActivityLogService.logGenerationSuccess(caseReference);
+    }
+
+    private static PartyEntity claimCreator(PcsCaseEntity pcsCase) {
+        return pcsCase.getParties().stream().filter(PartyEntity::isClaimCreator).findFirst()
+            .orElse(null);
     }
 }

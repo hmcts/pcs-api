@@ -12,14 +12,18 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PackSkipRules;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentNameService;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentTranslationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimFormDocumentGenerator.expectedClaimFormFilename;
 import static uk.gov.hmcts.reform.pcs.ccd.service.counterclaimform.CounterClaimFormDocumentGenerator.counterClaimFormFilename;
@@ -37,10 +41,43 @@ public class TranslationWAService {
     private final PartyService partyService;
     private final DocumentNameService documentNameService;
     private final FeatureToggleService featureToggleService;
+    private final DocumentTranslationService documentTranslationService;
+    private final PackSkipRules packSkipRules;
+
+    /**
+     * Records each of a party's submitted documents as needing translation into English, with a task each, rather than
+     * a task listing them. A form is recorded once it is generated, so only the case's own documents count here.
+     */
+    private boolean requestedEach(List<DocumentEntity> documents, LanguageUsed from, LanguageUsed to) {
+        if (!featureToggleService.isEnabled(FeatureFlag.TRANSLATION_REQUESTS)) {
+            return false;
+        }
+        documents.stream()
+            .filter(document -> document.getId() != null)
+            .forEach(document -> documentTranslationService.request(document, from, to));
+        return true;
+    }
+
+    /**
+     * Records a generated form as needing translation: into English if its party wrote in Welsh, and into Welsh if
+     * another party on the case asked for Welsh. Before translation requests, the submission's task named the form by
+     * the name it would be generated with.
+     */
+    public void requestForGeneratedForm(DocumentEntity form, PartyEntity party, LanguageUsed languageUsed) {
+        if (!featureToggleService.isEnabled(FeatureFlag.TRANSLATION_REQUESTS)) {
+            return;
+        }
+        if (isTranslationRequired(languageUsed)) {
+            documentTranslationService.request(form, languageUsed, LanguageUsed.ENGLISH);
+        }
+        if (languageUsed != LanguageUsed.WELSH && packSkipRules.othersWantWelsh(form.getPcsCase(), party)) {
+            documentTranslationService.request(form, LanguageUsed.ENGLISH, LanguageUsed.WELSH);
+        }
+    }
 
     public void createTranslateDefendantSubmittedDocumentTask(PcsCaseEntity pcsCaseEntity, PartyEntity party,
                                                       List<DocumentEntity> documents) {
-        if (documents.isEmpty()) {
+        if (documents.isEmpty() || requestedEach(documents, LanguageUsed.WELSH, LanguageUsed.ENGLISH)) {
             return;
         }
 
@@ -55,7 +92,7 @@ public class TranslationWAService {
 
     public void createTranslateClaimantSubmittedDocumentTask(PcsCaseEntity pcsCaseEntity, PartyEntity party,
                                                      List<DocumentEntity> documents) {
-        if (documents.isEmpty()) {
+        if (documents.isEmpty() || requestedEach(documents, LanguageUsed.WELSH, LanguageUsed.ENGLISH)) {
             return;
         }
 
@@ -100,7 +137,9 @@ public class TranslationWAService {
                     .filter(document -> isPartyDocument(document, party))
                     .toList());
 
-                createTranslateClaimantSubmittedDocumentTask(pcsCaseEntity, party, documents);
+                if (!requestedEach(withGeneratedForms(documents, party), LanguageUsed.ENGLISH, LanguageUsed.WELSH)) {
+                    createTranslateClaimantSubmittedDocumentTask(pcsCaseEntity, party, documents);
+                }
             }
         }
     }
@@ -123,9 +162,35 @@ public class TranslationWAService {
                     .filter(document -> isPartyDocument(document, party))
                     .toList());
 
-                createTranslateDefendantSubmittedDocumentTask(pcsCaseEntity, party, documents);
+                if (!requestedEach(withGeneratedForms(documents, party), LanguageUsed.ENGLISH, LanguageUsed.WELSH)) {
+                    createTranslateDefendantSubmittedDocumentTask(pcsCaseEntity, party, documents);
+                }
             }
         }
+    }
+
+    /**
+     * The party's documents with their generated forms in place of the names they would be generated with. A form
+     * still to be generated is recorded when it is, as another party wants Welsh.
+     */
+    private static List<DocumentEntity> withGeneratedForms(List<DocumentEntity> documents, PartyEntity party) {
+        PcsCaseEntity pcsCase = party.getPcsCase();
+        List<DocumentEntity> forms = new ArrayList<>();
+        if (party.isClaimCreator() && !pcsCase.getClaims().isEmpty()) {
+            forms.add(pcsCase.getClaims().getFirst().getClaimFormDocument());
+        }
+        pcsCase.getDefendantResponses().stream()
+            .filter(response -> response.getParty() != null && response.getParty().getId().equals(party.getId()))
+            .forEach(response -> forms.add(response.getSubmissionDocument()));
+        pcsCase.getGenApps().stream()
+            .filter(genApp -> genApp.getParty() != null && genApp.getParty().getId().equals(party.getId()))
+            .forEach(genApp -> forms.add(genApp.getSubmissionDocument()));
+        pcsCase.getDocuments().stream()
+            .filter(document -> document.getType() == DocumentType.COUNTERCLAIM && document.getCounterClaim() != null
+                && document.getParty() != null && document.getParty().getId().equals(party.getId()))
+            .forEach(forms::add);
+        return Stream.concat(forms.stream().filter(Objects::nonNull),
+            documents.stream().filter(document -> document.getId() != null)).distinct().toList();
     }
 
     private DocumentEntity resolveGeneratedClaimForm() {

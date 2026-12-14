@@ -146,8 +146,10 @@ public class DocumentEntity {
 
     private LocalDateTime removedAt;
 
-    public boolean isAwaitingTranslation() {
-        return translations.stream().anyMatch(DocumentTranslationEntity::isPending);
+    /** Whether parties see the document only once a translation still pending arrives, as they do an order. */
+    public boolean isWithheldForTranslation() {
+        return translations.stream()
+            .anyMatch(translation -> translation.isPending() && translation.isWithholdsSource());
     }
 
     @PrePersist

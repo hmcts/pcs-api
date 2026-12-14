@@ -194,6 +194,15 @@ public class PackSkipRules {
         return streamOf(pcsCase.getCounterClaims());
     }
 
+    /** Whether the case, or a party on it other than the one given, has asked for Welsh communications. */
+    public boolean othersWantWelsh(PcsCaseEntity pcsCase, PartyEntity party) {
+        return hasActiveWelshCommunicationsFlag(pcsCase.getCaseFlags())
+            || partiesOnCase(pcsCase)
+                .filter(other -> party == null || !other.getId().equals(party.getId()))
+                .map(PartyEntity::getDefendantFlags)
+                .anyMatch(this::hasActiveWelshCommunicationsFlag);
+    }
+
     private boolean hasActiveTranslationFlag(PcsCaseEntity pcsCase) {
         if (hasActiveWelshCommunicationsFlag(pcsCase.getCaseFlags())) {
             return true;

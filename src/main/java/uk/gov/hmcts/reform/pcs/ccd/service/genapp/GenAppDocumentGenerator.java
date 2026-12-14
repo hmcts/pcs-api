@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.genapp;
 
+import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.TranslationWAService;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -54,6 +55,7 @@ public class GenAppDocumentGenerator {
     private final DocumentNameService documentNameService;
     private final DocumentImportService documentImportService;
     private final ClaimActivityLogService claimActivityLogService;
+    private final TranslationWAService translationWAService;
     private final ModelMapper modelMapper;
     private final Clock ukClock;
 
@@ -67,6 +69,7 @@ public class GenAppDocumentGenerator {
                                    DocumentNameService documentNameService,
                                    DocumentImportService documentImportService,
                                    ClaimActivityLogService claimActivityLogService,
+                                   TranslationWAService translationWAService,
                                    ModelMapper modelMapper,
                                    @Qualifier("ukClock") Clock ukClock) {
         this.pcsCaseService = pcsCaseService;
@@ -79,6 +82,7 @@ public class GenAppDocumentGenerator {
         this.documentNameService = documentNameService;
         this.documentImportService = documentImportService;
         this.claimActivityLogService = claimActivityLogService;
+        this.translationWAService = translationWAService;
         this.modelMapper = modelMapper;
         this.ukClock = ukClock;
     }
@@ -107,6 +111,8 @@ public class GenAppDocumentGenerator {
         importedDocumentEntity.setType(DocumentType.GENERAL_APPLICATION);
         importedDocumentEntity.setGeneralApplication(genAppEntity);
         genAppEntity.setSubmissionDocument(importedDocumentEntity);
+        translationWAService.requestForGeneratedForm(importedDocumentEntity, genAppEntity.getParty(),
+            genAppEntity.getLanguageUsed());
         claimActivityLogService.logGenerationSuccess(pcsCaseService.loadCase(caseReference), genAppEntity.getParty());
     }
 

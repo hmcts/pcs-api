@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.genapp;
 
+import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.TranslationWAService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -86,6 +87,8 @@ class GenAppDocumentGeneratorTest {
     @Mock
     private ClaimActivityLogService claimActivityLogService;
     @Mock
+    private TranslationWAService translationWAService;
+    @Mock
     private ModelMapper modelMapper;
     @Mock
     private Clock ukClock;
@@ -118,6 +121,7 @@ class GenAppDocumentGeneratorTest {
         underTest = new GenAppDocumentGenerator(pcsCaseService, partyService, docAssemblyService, addressMapper,
                                                 addressFormatter, caseReferenceFormatter, caseNameFormatter,
                                                 documentNameService, documentImportService, claimActivityLogService,
+                                                translationWAService,
                                                 modelMapper, ukClock);
     }
 

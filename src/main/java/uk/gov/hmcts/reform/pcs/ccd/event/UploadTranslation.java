@@ -79,10 +79,10 @@ public class UploadTranslation implements CCDConfig<PCSCase, State, UserRole> {
             .flatMap(context -> find(pending, context.at(TASK_TRANSLATION_ID).asText()));
         caseData.setTranslation(TranslationUpload.builder()
             .translationTaskId(tasks.map(translation -> translation.getId().toString()).orElse(null))
-            .translationDocumentName(tasks.map(translation -> translation.getDocument().getFileName()).orElse(null))
+            .translationDocumentName(tasks.map(translation -> translation.sourceName()).orElse(null))
             .translationList(DynamicList.builder().listItems(pending.stream()
                 .map(translation -> DynamicListElement.builder().code(translation.getId())
-                    .label(translation.getDocument().getFileName()).build())
+                    .label(translation.sourceName()).build())
                 .toList()).build())
             .build());
         return caseData;
@@ -109,10 +109,7 @@ public class UploadTranslation implements CCDConfig<PCSCase, State, UserRole> {
     }
 
     private List<DocumentTranslationEntity> pending(long caseReference) {
-        return pcsCaseService.loadCase(caseReference).getDocuments().stream()
-            .flatMap(document -> document.getTranslations().stream())
-            .filter(DocumentTranslationEntity::isPending)
-            .toList();
+        return documentTranslationService.pending(pcsCaseService.loadCase(caseReference));
     }
 
     private static Optional<DocumentTranslationEntity> find(List<DocumentTranslationEntity> pending, String id) {

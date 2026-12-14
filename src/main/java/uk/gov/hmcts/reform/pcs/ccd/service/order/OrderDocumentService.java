@@ -131,7 +131,7 @@ public class OrderDocumentService {
         document.setIssueDate(orderSteps.latest(order).getCreatedAt().atZone(UK_ZONE_ID).toLocalDate());
         order.setDocument(document);
         if (packSkipRules.orderNeedsTranslation(order.getPcsCase())) {
-            documentTranslationService.request(document, LanguageUsed.ENGLISH, LanguageUsed.WELSH);
+            documentTranslationService.withhold(document, LanguageUsed.ENGLISH, LanguageUsed.WELSH);
         } else {
             send(order);
         }

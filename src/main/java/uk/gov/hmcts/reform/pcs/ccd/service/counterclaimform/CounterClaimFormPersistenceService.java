@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.counterclaimform;
 
+import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.TranslationWAService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
@@ -27,17 +28,20 @@ public class CounterClaimFormPersistenceService {
     private final CounterClaimFormPayloadBuilder payloadBuilder;
     private final DocumentImportService documentImportService;
     private final ClaimActivityLogService claimActivityLogService;
+    private final TranslationWAService translationWAService;
 
     public CounterClaimFormPersistenceService(CounterClaimRepository counterClaimRepository,
                                               DocumentRepository documentRepository,
                                               CounterClaimFormPayloadBuilder payloadBuilder,
                                               DocumentImportService documentImportService,
-                                              ClaimActivityLogService claimActivityLogService) {
+                                              ClaimActivityLogService claimActivityLogService,
+                                              TranslationWAService translationWAService) {
         this.counterClaimRepository = counterClaimRepository;
         this.documentRepository = documentRepository;
         this.payloadBuilder = payloadBuilder;
         this.documentImportService = documentImportService;
         this.claimActivityLogService = claimActivityLogService;
+        this.translationWAService = translationWAService;
     }
 
     @Transactional(readOnly = true)
@@ -63,6 +67,10 @@ public class CounterClaimFormPersistenceService {
         document.setType(DocumentType.COUNTERCLAIM);
         document.setCounterClaim(counterClaim);
         document.setParty(counterClaim.getParty());
+        // A counterclaim is in the language of the response it is made with.
+        counterClaim.findAssociatedDefendantResponse().ifPresent(response ->
+            translationWAService.requestForGeneratedForm(document, counterClaim.getParty(),
+                response.getLanguageUsed()));
         claimActivityLogService.logGenerationSuccess(pcsCase, counterClaim.getParty());
     }
 

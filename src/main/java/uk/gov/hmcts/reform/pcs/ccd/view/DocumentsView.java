@@ -91,9 +91,9 @@ public class DocumentsView {
                 .toList());
 
         // A translation is seen by whoever sees what it translates.
-        Map<UUID, DocumentEntity> originals = pcsCaseEntity.getDocuments().stream()
-            .flatMap(document -> document.getTranslations().stream())
-            .filter(translation -> !translation.isPending())
+        // One of something not on the case has only its own visibility.
+        Map<UUID, DocumentEntity> originals = pcsCaseEntity.getTranslations().stream()
+            .filter(translation -> translation.getTranslatedDocumentId() != null && translation.getDocument() != null)
             .collect(Collectors.toMap(DocumentTranslationEntity::getTranslatedDocumentId,
                 DocumentTranslationEntity::getDocument));
 
@@ -126,7 +126,7 @@ public class DocumentsView {
             return false;
         }
 
-        if (documentEntity.isAwaitingTranslation()) {
+        if (documentEntity.isWithheldForTranslation()) {
             return GenAppVisibilityService.isInternalUser(userRoles.roles());
         }
 
