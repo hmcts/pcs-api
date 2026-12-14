@@ -67,8 +67,9 @@ class DecideApplicationIT extends OrderEventIT {
 
     private static final String WHAT_ORDER_WANTED = "The hearing on 14 October is adjourned to the first open date.";
     private static final String DRAFT_ORDER_WORDING = "<ol><li>The hearing is <strong>adjourned</strong>.</li></ol>";
-    private static final UUID FORM_ID = UUID.randomUUID();
-    private static final UUID WITNESS_STATEMENT_ID = UUID.randomUUID();
+    // Each test files the application on a new case, and each DM Store file is recorded once.
+    private final UUID formId = UUID.randomUUID();
+    private final UUID witnessStatementId = UUID.randomUUID();
 
     @Autowired
     private CcdEventTestSupport<PCSCase, State> events;
@@ -92,10 +93,10 @@ class DecideApplicationIT extends OrderEventIT {
                 .draftOrderWording(DRAFT_ORDER_WORDING)
                 .applicationSubmittedDate(LocalDateTime.of(2026, 10, 1, 9, 30)).build();
             // The application form is the submission document and filed with the application.
-            DocumentEntity form = document(pcsCase, genApp, FORM_ID, "application-form.pdf");
+            DocumentEntity form = document(pcsCase, genApp, formId, "application-form.pdf");
             genApp.setSubmissionDocument(form);
             genApp.getDocuments().add(form);
-            genApp.getDocuments().add(document(pcsCase, genApp, WITNESS_STATEMENT_ID, "witness-statement.pdf"));
+            genApp.getDocuments().add(document(pcsCase, genApp, witnessStatementId, "witness-statement.pdf"));
             pcsCase.addGenApp(genApp);
         });
         genAppId = jdbcTemplate.queryForObject("SELECT ga.id FROM general_application ga JOIN pcs_case pc "
@@ -144,8 +145,8 @@ class DecideApplicationIT extends OrderEventIT {
         assertThat(start.caseContext().applications().get(1).draftOrderWording()).isNull();
         assertThat(application.documents()).extracting(ApplicationDocument::id, ApplicationDocument::fileName)
             .containsExactly(
-                tuple(FORM_ID, "application-form.pdf"),
-                tuple(WITNESS_STATEMENT_ID, "witness-statement.pdf"));
+                tuple(formId, "application-form.pdf"),
+                tuple(witnessStatementId, "witness-statement.pdf"));
     }
 
     private static final String DECIDED_ELSEWHERE = "Another order has decided application GA1. ";

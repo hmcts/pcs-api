@@ -79,6 +79,9 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    placeholders:
+      # V076 cleans up shared test documents only in the environments it names.
+      deploymentEnvironment: ${PCS_API_ENV:unknown}
     postgresql:
       transactional-lock: false # Concurrent index builds need session-level migration locks.
   jms:
