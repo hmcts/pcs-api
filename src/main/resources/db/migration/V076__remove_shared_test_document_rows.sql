@@ -6,7 +6,7 @@ DO $$
 BEGIN
     IF NOT ('${deploymentEnvironment}' IN ('aat', 'demo', 'perftest', 'ithc', 'local')
             OR '${deploymentEnvironment}' LIKE 'pcs-api-pr-%') THEN
-        IF EXISTS (SELECT 1 FROM document GROUP BY document_id HAVING count(*) > 1) THEN
+        IF EXISTS (SELECT 1 FROM document WHERE document_id IS NOT NULL GROUP BY document_id HAVING count(*) > 1) THEN
             RAISE EXCEPTION 'document rows share a DM Store file in %; resolve them before V077',
                 '${deploymentEnvironment}';
         END IF;
@@ -18,6 +18,7 @@ BEGIN
     FROM (
         SELECT id, row_number() OVER (PARTITION BY document_id ORDER BY submitted_date, id) AS position
         FROM document
+        WHERE document_id IS NOT NULL
     ) d
     WHERE position > 1;
     ALTER TABLE shared_document ADD PRIMARY KEY (id);
