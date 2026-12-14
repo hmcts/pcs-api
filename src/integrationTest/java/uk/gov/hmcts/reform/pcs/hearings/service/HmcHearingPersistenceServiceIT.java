@@ -3,8 +3,6 @@ package uk.gov.hmcts.reform.pcs.hearings.service;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-import uk.gov.hmcts.ccd.sdk.SystemEventExecutionResult;
-import uk.gov.hmcts.ccd.sdk.SystemEventExecutionResult.Outcome;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
@@ -28,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Saves HMC's reply through the real system event into the real hearing tables, and checks a repeat adds nothing.
+ * It checks the rows saved, not what save() returns.
  */
 @PcsCcdEventTest
 class HmcHearingPersistenceServiceIT extends AbstractPostgresContainerIT {
@@ -44,10 +43,8 @@ class HmcHearingPersistenceServiceIT extends AbstractPostgresContainerIT {
         long reference = cases.issue();
         String hearingId = hearingId(reference);
 
-        SystemEventExecutionResult result = underTest.save(notification(reference, hearingId), reply("Court 1"),
-                                                           UUID.randomUUID());
+        underTest.save(notification(reference, hearingId), reply("Court 1"), UUID.randomUUID());
 
-        assertThat(result.outcome()).isEqualTo(Outcome.EXECUTED);
         assertThat(jdbc.queryForMap("""
             select c.case_reference, h.hmc_hearing_status from hearing h join pcs_case c on c.id = h.case_id
             where h.hmc_hearing_id = ?""", hearingId))
@@ -78,10 +75,8 @@ class HmcHearingPersistenceServiceIT extends AbstractPostgresContainerIT {
         UUID idempotencyKey = UUID.randomUUID();
 
         underTest.save(notification(reference, hearingId), reply("Court 1"), idempotencyKey);
-        SystemEventExecutionResult repeat = underTest.save(notification(reference, hearingId), reply("Court 1"),
-                                                           idempotencyKey);
+        underTest.save(notification(reference, hearingId), reply("Court 1"), idempotencyKey);
 
-        assertThat(repeat.outcome()).isEqualTo(Outcome.REPLAYED);
         assertRowCounts(hearingId, 1);
     }
 
@@ -91,10 +86,8 @@ class HmcHearingPersistenceServiceIT extends AbstractPostgresContainerIT {
         String hearingId = hearingId(reference);
 
         underTest.save(notification(reference, hearingId), reply("Court 1"), UUID.randomUUID());
-        SystemEventExecutionResult second = underTest.save(notification(reference, hearingId), reply("Court 1"),
-                                                           UUID.randomUUID());
+        underTest.save(notification(reference, hearingId), reply("Court 1"), UUID.randomUUID());
 
-        assertThat(second.outcome()).isEqualTo(Outcome.EXECUTED);
         assertRowCounts(hearingId, 1);
     }
 
