@@ -49,7 +49,7 @@ class ShowConditionsTest {
         Map.entry(CASE_MANAGEMENT_R2, "featureFlags.caseManagementR2Enabled"),
         Map.entry(HEARING_AND_NOTIFICATION_TABS, "featureFlags.hearingAndNotificationTabsEnabled"),
         Map.entry(BAILIFF_MANAGEMENT, "featureFlags.bailiffManagementEnabled"),
-        Map.entry(MANAGE_HEARING_R2, "featureFlags.manageHearingR2Enabled")
+        Map.entry(MANAGE_HEARING_R2, "featureFlags.manageHearingR2Enabled"),
         entry(DEFENDANT_GENERAL_APPLICATIONS_R_2, "featureFlags.defendantGeneralApplicationsR2Enabled")
     );
 
