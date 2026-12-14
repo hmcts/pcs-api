@@ -380,12 +380,46 @@ class PcsCaseServiceTest {
     }
 
     @Test
-    void shouldSetNullCaseTypeWhenClaimantIsNotSocialLandlord() {
+    void shouldSetPrivateLandlordRentArrearsCaseTypeWhenClaimHasRentArrearsGround() {
         // Given
         final PcsCaseEntity pcsCaseEntity = stubFindCase();
         ClaimEntity mainClaimEntity = stubClaimCreation();
         when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
         when(mainClaimEntity.getClaimantType()).thenReturn(ClaimantType.PRIVATE_LANDLORD);
+        when(mainClaimEntity.getClaimGrounds()).thenReturn(Set.of(claimGround(false), claimGround(true)));
+
+        // When
+        underTest.createMainClaimOnCase(CASE_REFERENCE, PCSCase.builder().build());
+
+        // Then
+        verify(pcsCaseEntity).setCaseTypeKey("AAA3-RA-PL");
+        verify(pcsCaseEntity).setCaseSubtypeKey("AAA3-RA-PL");
+    }
+
+    @Test
+    void shouldSetPrivateLandlordNonRentArrearsCaseTypeWhenClaimHasNoRentArrearsGround() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = stubFindCase();
+        ClaimEntity mainClaimEntity = stubClaimCreation();
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        when(mainClaimEntity.getClaimantType()).thenReturn(ClaimantType.PRIVATE_LANDLORD);
+        when(mainClaimEntity.getClaimGrounds()).thenReturn(Set.of(claimGround(false), claimGround(null)));
+
+        // When
+        underTest.createMainClaimOnCase(CASE_REFERENCE, PCSCase.builder().build());
+
+        // Then
+        verify(pcsCaseEntity).setCaseTypeKey("AAA3-RNA-PL");
+        verify(pcsCaseEntity).setCaseSubtypeKey("AAA3-RNA-PL");
+    }
+
+    @Test
+    void shouldSetNullCaseTypeWhenClaimantIsNotALandlord() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = stubFindCase();
+        ClaimEntity mainClaimEntity = stubClaimCreation();
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        when(mainClaimEntity.getClaimantType()).thenReturn(ClaimantType.MORTGAGE_LENDER);
 
         // When
         underTest.createMainClaimOnCase(CASE_REFERENCE, PCSCase.builder().build());
