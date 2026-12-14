@@ -87,11 +87,11 @@ class TranslatedDocumentServiceTest {
         assertThat(saved)
             .extracting(DocumentEntity::getFileName, DocumentEntity::getUrl, DocumentEntity::getBinaryUrl,
                         DocumentEntity::getDocumentId, DocumentEntity::getCategoryId, DocumentEntity::getLanguage,
-                        DocumentEntity::getType, DocumentEntity::getPcsCase)
+                        DocumentEntity::getType, DocumentEntity::getPcsCase, DocumentEntity::getDefendantResponse)
             .containsExactly(tuple("defence-cy.pdf", "http://dm/documents/defence-cy.pdf",
                                    "http://dm/documents/defence-cy.pdf/binary", DOCUMENT_ID, "uncategorisedDocuments",
                                    AccessCodeLetterLanguage.WELSH, DocumentType.DEFENDANT_RESPONSE_TRANSLATED,
-                                   pcsCase));
+                                   pcsCase, response));
         assertThat(pcsCase.getDocuments()).containsExactlyElementsOf(saved);
     }
 
