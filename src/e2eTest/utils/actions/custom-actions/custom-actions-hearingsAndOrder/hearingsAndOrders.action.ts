@@ -1,6 +1,7 @@
 import test, { expect, Locator, Page } from '@playwright/test';
 import { IAction, actionData, actionRecord } from '@utils/interfaces';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
+import { hasPageHeading, waitForSpinner } from '@utils/common/locator.utils';
 import { LONG_TIMEOUT, VERY_LONG_TIMEOUT } from 'playwright.config';
 import { caseSummary, home } from '@data/page-data';
 import { escapeRe, generateRandomString, getCurrentDate, getWorkingDate, normText } from "@utils/common/string.utils";
@@ -72,15 +73,29 @@ export class HearingsAndOrdersAction implements IAction {
     await actionToPerform();
 
   }
+  /**
+   * Under parallel load the case details page can come back blank (no heading) or still loading,
+   * and `.spinner-container` may not be attached yet, so waiting for it to detach proves nothing.
+   * Wait for the Summary heading itself, reloading the page if it does not render in time.
+   */
   private async navigateToSummaryPage(page: Page) {
-    await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
-    await expect(async () => {
-      await page.waitForURL(`${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`, { waitUntil: 'domcontentloaded' });
-    }).toPass({
-      timeout: VERY_LONG_TIMEOUT,
-    });
-    await page.waitForLoadState();
-    await page.locator('.spinner-container').waitFor({ state: 'detached' });
+    const summaryUrl = `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`;
+    const maxAttempts = 3;
+
+    await performAction('navigateToUrl', summaryUrl);
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      await page.waitForURL(summaryUrl, { waitUntil: 'domcontentloaded', timeout: VERY_LONG_TIMEOUT }).catch(() => undefined);
+      await page.waitForLoadState('load').catch(() => undefined);
+      await waitForSpinner(page);
+      if (await hasPageHeading(page, home.caseSummary, LONG_TIMEOUT)) {
+        break;
+      }
+      if (attempt < maxAttempts) {
+        console.warn(`[navigateToSummaryPage] "${home.caseSummary}" heading not rendered (attempt ${attempt}/${maxAttempts}); reloading the case page`);
+        // A reload can land off the case page (e.g. a redirect); go back to the case URL directly
+        await page.goto(summaryUrl, { waitUntil: 'domcontentloaded' }).catch(() => undefined);
+      }
+    }
     await performValidation('mainHeader', home.caseSummary);
   }
 
@@ -477,6 +492,8 @@ export class HearingsAndOrdersAction implements IAction {
     await performAction('clickRadioButton', { question: orderData.question, option: orderData.option });
 
     const appDecision = orderData.option as string;
+    // Which defendant made this application: the order names it after them ("the Second Defendant's application")
+    const defendantIndex = Number(orderData.defendantIndex ?? orderData.index ?? applicationSelections.length);
 
     const adjournType = makeAnOrder.adjournTypeHiddenOptions[Math.floor(Math.random() * makeAnOrder.adjournTypeHiddenOptions.length)];
     const listedForHearing = makeAnOrder.listedForHearingHiddenOptions[Math.floor(Math.random() * makeAnOrder.listedForHearingHiddenOptions.length)];
@@ -492,6 +509,7 @@ export class HearingsAndOrdersAction implements IAction {
         }
         applicationSelections.push({
           appType: orderData.appType as string,
+          defendantIndex,
           decision: appDecision,
           hearingDays,
           timeEstimate,
@@ -508,6 +526,7 @@ export class HearingsAndOrdersAction implements IAction {
         timeEstimate = await this.selectTimeEstimate(page, orderData.appType as string);
         applicationSelections.push({
           appType: orderData.appType as string,
+          defendantIndex,
           decision: appDecision,
           hearingDays,
           timeEstimate,
@@ -520,6 +539,7 @@ export class HearingsAndOrdersAction implements IAction {
         // Dismissed / Struck out / Not dealt with: no extra fields, but the decision still drives the preview
         applicationSelections.push({
           appType: orderData.appType as string,
+          defendantIndex,
           decision: appDecision,
         });
         break;
@@ -1390,9 +1410,9 @@ export class HearingsAndOrdersAction implements IAction {
       lines.push({ text: 'The Court records that:' }, { text: s.claimRecital });
     }
 
-    const ordinals = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
-    for (const [index] of defendantUserDetails.entries()) {
-      lines.push({ text: `AND UPON considering the ${ordinals[index]} Defendant's application dated ${getCurrentDate()}` });
+    // One recital per application the judge is deciding, named after the defendant who made it
+    for (const app of applicationSelections) {
+      lines.push({ text: `AND UPON considering the ${defendantLabel(app.defendantIndex)}'s application dated ${getCurrentDate()}` });
     }
 
     lines.push({ text: 'IT IS ORDERED THAT:' });
@@ -1429,9 +1449,9 @@ export class HearingsAndOrdersAction implements IAction {
       items.push(...transferToHighCourtItems(s.transferToHighCourt));
     }
 
-    for (const [index, app] of applicationSelections.entries()) {
+    for (const app of applicationSelections) {
       const container = page.locator('.pcs-application').filter({ has: page.locator(`h3:text-is("${app.appType}")`) });
-      const application = `${ORDINALS[index]} Defendant's application dated ${getCurrentDate()}`;
+      const application = `${defendantLabel(app.defendantIndex)}'s application dated ${getCurrentDate()}`;
       switch (app.decision) {
         case 'Listed for a hearing':
           items.push({ text: listedForHearingItem(application, await this.readListedForHearingDetails(container)) });
@@ -1921,3 +1941,14 @@ export class HearingsAndOrdersAction implements IAction {
   }
 }
 
+// The order names a sole defendant "the Defendant", and numbers them ("the First Defendant") only when there are several
+function defendantLabel(defendantIndex: number): string {
+  if (defendantUserDetails.length <= 1) {
+    return 'Defendant';
+  }
+  const ordinal = ORDINALS[defendantIndex];
+  if (!ordinal) {
+    throw new Error(`No ordinal for defendant index ${defendantIndex}: ORDINALS covers ${ORDINALS.length} defendants`);
+  }
+  return `${ordinal} Defendant`;
+}

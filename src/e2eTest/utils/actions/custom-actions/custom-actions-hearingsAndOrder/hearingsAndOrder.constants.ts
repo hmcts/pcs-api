@@ -14,6 +14,7 @@ export interface TimeEstimate {
 
 export interface ApplicationSelection {
   appType: string;
+  defendantIndex: number;       // position in defendantUserDetails of the defendant who made the application
   decision: string;
   hearingDays?: number;
   timeEstimate?: TimeEstimate;
