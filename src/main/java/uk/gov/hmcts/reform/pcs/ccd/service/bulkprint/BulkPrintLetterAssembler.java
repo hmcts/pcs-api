@@ -27,7 +27,8 @@ import java.util.Objects;
 public class BulkPrintLetterAssembler {
 
     private static final String PDF_HEADER = "%PDF-";
-    static final long MAX_LETTER_BYTES = 50L * 1024 * 1024;
+    // Send Letter accepts letters up to 150 MB.
+    static final long MAX_LETTER_BYTES = 150L * 1024 * 1024;
     // Applies to converted documents. Existing PDFs keep their original resolution.
     static final int LETTER_DPI = 200;
 
