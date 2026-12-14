@@ -7,6 +7,8 @@ public enum EventId {
     resumePossessionClaim,
     enforceTheOrder,
     enterBreathingSpace,
+    liftBreathingSpace,
+    decideEnforcement,
     respondPossessionClaim,
     submitDefendantResponse,
     makeAnApplication,
@@ -48,5 +50,6 @@ public enum EventId {
     enforcementPayment,
     MarkForDisposal,
     ConfirmDisposal,
-    uploadTranslatedDocument
+    uploadTranslatedDocument,
+    deleteThisCase
 }
