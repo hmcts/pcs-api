@@ -80,26 +80,22 @@ public class NotificationPersonalisationFactory {
             .build();
     }
 
+    /**
+     * A claimant who made their claim in the citizen service can't open Manage Case, so their email links to the
+     * claim's dashboard in the citizen service.
+     */
+    public ClaimBasePersonalisation forCitizenClaimant(ClaimEntity claim) {
+        return ClaimBasePersonalisation.builder()
+            .base(claimantBase(claim))
+            .nextStepUrl(claimantDashboardUrl(claim.getPcsCase().getCaseReference()))
+            .build();
+    }
+
     public ClaimBasePersonalisation forClaimant(ClaimEntity claim) {
         String nextStepUrl = manageCaseTabUrl(claim.getPcsCase().getCaseReference().toString(), "Case%20Parties");
 
-        PartyEntity claimant = partyService.getPrimaryClaimantPartyEntity(claim.getPcsCase());
-        // A client's claim email goes to the firm, so it is greeted as an organisation by the firm's name stored at
-        // submit, and otherwise by the claimant's name.
-        BasePersonalisation base = ClaimMadeFor.isForClient(claim.getClaimMadeFor())
-            ? buildPersonalisation(
-                StringUtils.defaultIfBlank(
-                    claim.getLegalRepOrganisationName(),
-                    PartyDisplayMapper.displayName(
-                        claimant.getOrgName(), claimant.getFirstName(), claimant.getLastName())),
-                "",
-                claim.getPcsCase(),
-                claimant)
-            : buildPersonalisation(recipientFirstName(claimant), Objects.toString(claimant.getLastName(), ""),
-                                   claim.getPcsCase(), claimant);
-
         return ClaimBasePersonalisation.builder()
-            .base(base)
+            .base(claimantBase(claim))
             .nextStepUrl(release14Enabled() ? nextStepUrl : "")
             .build();
     }
@@ -488,6 +484,27 @@ public class NotificationPersonalisationFactory {
 
     private String manageCaseTabUrl(String caseReference, String tab) {
         return String.format("%s/cases/case-details/PCS/PCS/%s#%s", manageCaseUrl, caseReference, tab);
+    }
+
+    private BasePersonalisation claimantBase(ClaimEntity claim) {
+        PartyEntity claimant = partyService.getPrimaryClaimantPartyEntity(claim.getPcsCase());
+        // A client's claim email goes to the firm, so it is greeted as an organisation by the firm's name stored at
+        // submit, and otherwise by the claimant's name.
+        return ClaimMadeFor.isForClient(claim.getClaimMadeFor())
+            ? buildPersonalisation(
+                StringUtils.defaultIfBlank(
+                    claim.getLegalRepOrganisationName(),
+                    PartyDisplayMapper.displayName(
+                        claimant.getOrgName(), claimant.getFirstName(), claimant.getLastName())),
+                "",
+                claim.getPcsCase(),
+                claimant)
+            : buildPersonalisation(recipientFirstName(claimant), Objects.toString(claimant.getLastName(), ""),
+                                   claim.getPcsCase(), claimant);
+    }
+
+    private String claimantDashboardUrl(Long caseReference) {
+        return String.format("%s/case/%d/claimant-dashboard", frontendUrl, caseReference);
     }
 
     private boolean release14Enabled() {
