@@ -51,12 +51,14 @@ public class PackSendRecorder {
             SentLetter sent = sendAction.get();
             UUID letterId = sent.letterId();
             MDC.put(MDC_LETTER_ID, String.valueOf(letterId));
+            // Only what went in the envelope is recorded, so evidence the pack went without is never marked sent.
+            List<DocumentEntity> carried = documents.stream().filter(d -> !sent.leftOut().contains(d)).toList();
             accessCodeActivityLogService.recordPackSent(pcsCase, recipient,
-                PackDetails.sent(letterType, packDocumentRefs(pcsCase, recipient, documents), letterId), sent);
+                PackDetails.sent(letterType, packDocumentRefs(pcsCase, recipient, carried), letterId), sent);
             log.info("Pack sent - case: {}, party: {}, letterType: {}, letterId: {}, documents: {}",
                 pcsCase.getCaseReference(), recipient.getId(), letterType.getCode(), letterId,
-                documentSummary(documents));
-            documents.forEach(document -> logDocumentSent(pcsCase, recipient, document, letterType, letterId));
+                documentSummary(carried));
+            carried.forEach(document -> logDocumentSent(pcsCase, recipient, document, letterType, letterId));
         } catch (MissingPostalAddressException e) {
             recordFailure(pcsCase, recipient, letterType, documents, e, true);
         } catch (Exception e) {
