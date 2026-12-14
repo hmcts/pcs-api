@@ -17,6 +17,7 @@ class NotificationClaimTypeTest {
             case NOTICE_OF_CHANGE -> "notice_of_change";
             case ENFORCEMENT -> "enforcement";
             case HEARING -> "hearing";
+            case ENFORCEMENT -> "enforcement";
             case ORDER -> "order";
         };
 

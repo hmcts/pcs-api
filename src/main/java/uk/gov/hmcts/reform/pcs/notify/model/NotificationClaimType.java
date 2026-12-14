@@ -11,6 +11,7 @@ public enum NotificationClaimType {
     NOTICE_OF_CHANGE("notice_of_change"),
     ENFORCEMENT("enforcement"),
     HEARING("hearing"),
+    ENFORCEMENT("enforcement"),
     ORDER("order");
 
     private final String value;
