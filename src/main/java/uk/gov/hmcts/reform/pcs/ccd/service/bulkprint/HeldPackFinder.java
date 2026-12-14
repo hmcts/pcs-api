@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
+import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
@@ -16,6 +17,8 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -30,6 +33,9 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static uk.gov.hmcts.reform.pcs.ccd.service.counterclaimform.CounterClaimFormDocumentGenerator.counterClaimFormFilename;
+import static uk.gov.hmcts.reform.pcs.ccd.service.counterclaimform.CounterClaimFormPersistenceService.defendantNumber;
+import static uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentNameService.GENERATED_DOC_EXTENSION;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
 
 /**
@@ -43,6 +49,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partie
  * category, then by date.
  */
 @Service
+@RequiredArgsConstructor
 public class HeldPackFinder {
 
     private static final Comparator<HeldPack> CASE_FILE_VIEW_ORDER = Comparator
@@ -54,16 +61,7 @@ public class HeldPackFinder {
     private final SentPackDocuments sentPackDocuments;
     private final PackSkipRules packSkipRules;
     private final GenAppPackSelector genAppPackSelector;
-
-    public HeldPackFinder(ClaimActivityLogRepository claimActivityLogRepository,
-                          SentPackDocuments sentPackDocuments,
-                          PackSkipRules packSkipRules,
-                          GenAppPackSelector genAppPackSelector) {
-        this.claimActivityLogRepository = claimActivityLogRepository;
-        this.sentPackDocuments = sentPackDocuments;
-        this.packSkipRules = packSkipRules;
-        this.genAppPackSelector = genAppPackSelector;
-    }
+    private final FeatureToggleService featureToggleService;
 
     public List<HeldPack> findHeldPacks(PcsCaseEntity pcsCase) {
         if (pcsCase.getClaims().isEmpty()) {
@@ -114,7 +112,17 @@ public class HeldPackFinder {
     private void addHelpWithFeesCounterClaims(List<HeldPack> candidates, PcsCaseEntity pcsCase) {
         streamOf(pcsCase.getCounterClaims())
             .filter(HeldPackFinder::isPendingWithHelpWithFees)
-            .forEach(counterClaim -> candidates.add(HeldPack.pendingCounterClaim(counterClaim)));
+            .forEach(counterClaim -> candidates.add(
+                HeldPack.pendingCounterClaim(counterClaim, expectedFormFileName(counterClaim))));
+    }
+
+    // Named as the generator will name the form, so the option matches the document it becomes.
+    private String expectedFormFileName(CounterClaimEntity counterClaim) {
+        return counterClaimFormFilename(
+            featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4),
+            counterClaim.getRank(),
+            defendantNumber(counterClaim)
+        ) + GENERATED_DOC_EXTENSION;
     }
 
     private void addGenAppPacks(List<HeldPack> candidates, PcsCaseEntity pcsCase, ClaimEntity claim) {

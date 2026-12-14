@@ -87,7 +87,7 @@ class HeldPackFinderTest {
         GenAppPackSelector genAppPackSelector =
             new GenAppPackSelector(claimActivityLogRepository, sentPackDocuments, packSkipRules);
         underTest = new HeldPackFinder(claimActivityLogRepository, sentPackDocuments, packSkipRules,
-                                       genAppPackSelector);
+                                       genAppPackSelector, featureToggleService);
     }
 
     @Test
@@ -236,7 +236,24 @@ class HeldPackFinderTest {
         CounterClaimEntity counterClaim = pendingCounterClaim(pcsCase, "HWF-A1B-2C3");
         pcsCase.setCounterClaims(List.of(counterClaim));
 
-        assertThat(underTest.findHeldPacks(pcsCase)).containsExactly(HeldPack.pendingCounterClaim(counterClaim));
+        assertThat(underTest.findHeldPacks(pcsCase)).containsExactly(
+            HeldPack.pendingCounterClaim(counterClaim, "Counterclaim - Defendant 1.pdf"));
+    }
+
+    @Test
+    @DisplayName("Names a pending counterclaim's form by its rank once release 1.4 names forms that way")
+    void shouldNamePendingCounterClaimFormByRankWithRelease14() {
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
+        PcsCaseEntity pcsCase = caseWith(claim(LanguageUsed.ENGLISH, claimForm()));
+        CounterClaimEntity first = pendingCounterClaim(pcsCase, "HWF-A1B-2C3");
+        first.setRank(1);
+        CounterClaimEntity second = pendingCounterClaim(pcsCase, "HWF-D4E-5F6");
+        second.setRank(2);
+        pcsCase.setCounterClaims(List.of(first, second));
+
+        assertThat(underTest.findHeldPacks(pcsCase)).extracting(HeldPack::label).containsExactly(
+            "Counterclaim CC1 - Defendant 1.pdf (Help with Fees)",
+            "Counterclaim CC2 - Defendant 1.pdf (Help with Fees)");
     }
 
     @ParameterizedTest
@@ -273,7 +290,7 @@ class HeldPackFinderTest {
 
         assertThat(underTest.findHeldPacks(pcsCase)).containsExactly(
             new HeldPack(HeldPackType.CLAIM, claimForm),
-            HeldPack.pendingCounterClaim(counterClaim),
+            HeldPack.pendingCounterClaim(counterClaim, "Counterclaim - Defendant 1.pdf"),
             new HeldPack(HeldPackType.GEN_APP, genAppForm));
     }
 

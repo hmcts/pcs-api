@@ -6,6 +6,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.api.DisplayContext;
+import uk.gov.hmcts.ccd.sdk.api.Field;
+import uk.gov.hmcts.ccd.sdk.api.Field.FieldBuilder;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
@@ -24,9 +27,11 @@ import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -92,6 +97,26 @@ class ReleasePackTest extends BaseEventTest {
     }
 
     @Test
+    void shouldAskWhichPacksBeforeWhoTheyGoTo() {
+        assertThat(eventFields()
+                       .sorted(Comparator.comparingInt(Field::getPageDisplayOrder))
+                       .map(Field::getPage)
+                       .distinct())
+            .containsExactly("releasePackWhichPacks", "releasePackRecipients");
+    }
+
+    @Test
+    void shouldRequireAPackToBeChosenBeforeContinuing() {
+        Field<?, ?, ?, ?> selection = eventFields()
+            .filter(field -> "releasePackSelection".equals(field.getId()))
+            .findFirst()
+            .orElseThrow();
+
+        assertThat(selection.getPage()).isEqualTo("releasePackWhichPacks");
+        assertThat(selection.getContext()).isEqualTo(DisplayContext.Mandatory);
+    }
+
+    @Test
     void shouldListHeldPacksForSelectionOnStart() {
         // Given
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_PACK)).thenReturn(true);
@@ -151,6 +176,12 @@ class ReleasePackTest extends BaseEventTest {
 
         // Then
         assertThat(response.getErrors()).containsExactly(ReleasePack.NOT_AVAILABLE);
+    }
+
+    private Stream<Field<?, ?, ?, ?>> eventFields() {
+        return configuredEvent.getFields().getFields().stream()
+            .map(FieldBuilder::build)
+            .map(field -> (Field<?, ?, ?, ?>) field);
     }
 
     private static DocumentEntity document(String fileName) {

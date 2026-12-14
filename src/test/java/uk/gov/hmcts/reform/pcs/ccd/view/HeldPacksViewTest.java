@@ -70,6 +70,21 @@ class HeldPacksViewTest {
     }
 
     @Test
+    void shouldHideTheEventRatherThanFailTheCaseLoadWhenHeldPacksCannotBeFound() {
+        // Given
+        PCSCase pcsCase = PCSCase.builder().build();
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_PACK)).thenReturn(true);
+        when(heldPackFinder.findHeldPacks(pcsCaseEntity))
+            .thenThrow(new IllegalStateException("No claimants found for claim"));
+
+        // When
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        // Then
+        assertThat(pcsCase.getHasHeldPacks()).isEqualTo(YesOrNo.NO);
+    }
+
+    @Test
     void shouldNotLookForHeldPacksWhileFlagIsOff() {
         // Given
         PCSCase pcsCase = PCSCase.builder().build();

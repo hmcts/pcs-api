@@ -430,6 +430,7 @@ class PCSCaseViewTest {
         verify(caseListView).setCaseFields(pcsCase);
         verify(genAppsView).setCaseFields(pcsCase, pcsCaseEntity, orgId);
         verify(featureFlagView).setCaseFields(pcsCase);
+        verify(heldPacksView).setCaseFields(pcsCase, pcsCaseEntity);
         verify(hearingView).setCaseFields(pcsCase, pcsCaseEntity);
         verify(judicialNoteView).setCaseFields(pcsCase, pcsCaseEntity);
         verify(legalRepresentativeSummaryService)
