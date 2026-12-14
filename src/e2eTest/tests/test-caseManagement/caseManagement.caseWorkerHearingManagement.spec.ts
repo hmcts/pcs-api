@@ -37,7 +37,6 @@ test.beforeEach(async ({ page, context }, testInfo) => {
   await performAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
   await performAction('updatePaymentAPI');
   await waitForClaimIssuance(1 + submitPayload.additionalDefendants.length);
-  await performAction('getCaseAPI', 'Link Solicitor');
   await performAction('getAllPartyDetails', {
     defendant1NameKnown: submitPayload.defendant1.nameKnown,
     additionalDefendants: submitPayload.addAnotherDefendant,

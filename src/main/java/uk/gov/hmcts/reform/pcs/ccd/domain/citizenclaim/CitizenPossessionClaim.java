@@ -37,10 +37,23 @@ public class CitizenPossessionClaim implements HasDraftVersion {
     // Draft only: the frontend's record of the claimant confirming there are no more defendants
     private VerticalYesNo defendantsConfirmed;
 
+    private CitizenClaimTenancy tenancy;
+
+    private CitizenClaimGrounds grounds;
+
+    private CitizenClaimNotice notice;
+
+    private CitizenClaimRentArrears rentArrears;
+
+    private CitizenClaimOtherInformation otherInformation;
+
     // Draft only: the sections whose check your answers page the claimant has continued from
     private Set<CitizenClaimSection> confirmedSections;
 
     // Version of the stored draft these answers were read from; a save or submit that echoes it is bound to it.
     private Long draftVersion;
+
+    // Request only: the frontend sets it on a save the claimant made with Save for later. It is never stored.
+    private VerticalYesNo saveForLater;
 
 }

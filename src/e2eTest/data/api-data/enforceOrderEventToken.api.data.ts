@@ -10,5 +10,5 @@ export const enforceOrderEventTokenApiData = {
     }
   }),
   enforceEventTokenApiEndPoint: () =>
-    `/cases/${process.env.CASE_NUMBER}/event-triggers/enforceTheOrder`,
+    `/cases/${process.env.CASE_NUMBER}/event-triggers/enforceTheOrder`,    
 };

@@ -44,10 +44,6 @@ public class DocumentAmendDetails implements DocumentSelectionDetails {
     @JsonProperty(PREFIX + "_SelectedFolder")
     private CaseFileCategory selectedFolder;
 
-    @CCD(searchable = false)
-    @JsonProperty(PREFIX + "_PropertyAddressSummary")
-    private String propertyAddressSummary;
-
     @CCD(
         label = "File name",
         hint = "File name should only be edited in exceptional circumstances, for example if it contains profanity",
@@ -97,6 +93,10 @@ public class DocumentAmendDetails implements DocumentSelectionDetails {
     @CCD(searchable = false)
     @JsonProperty(PREFIX + "_CorrespondenceEmpty")
     private YesOrNo correspondenceEmpty;
+
+    @CCD(searchable = false)
+    @JsonProperty(PREFIX + "_EnforcementEmpty")
+    private YesOrNo enforcementEmpty;
 
     @CCD(searchable = false)
     @JsonProperty(PREFIX + "_UncategorisedDocumentsEmpty")
@@ -194,6 +194,7 @@ public class DocumentAmendDetails implements DocumentSelectionDetails {
             case APPLICATIONS -> applicationsEmpty = empty;
             case APPEALS -> appealsEmpty = empty;
             case CORRESPONDENCE -> correspondenceEmpty = empty;
+            case ENFORCEMENT -> enforcementEmpty = empty;
             case UNCATEGORISED_DOCUMENTS -> uncategorisedDocumentsEmpty = empty;
         }
     }
