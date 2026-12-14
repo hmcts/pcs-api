@@ -129,6 +129,10 @@ export class ActionCMRegistry {
     ['confirmEnforcementDecision', new CaseManagementAction()],
     ['errorValidationDecideEnforcementPage', new ErrorValidationAction()],
     ['skipTestIfFlagOff', new LaunchDarklyAction()],
+    ['changeRecordWarrantOutcome', new CaseManagementAction()],
+    ['previousRecordWarrantOutcome', new CaseManagementAction()],
+    ['cancelRecordWarrantOutcome', new CaseManagementAction()],
+    ['confirmRecordWarrantOutcome', new CaseManagementAction()],
       ]);
 
   static getAction(actionName: string): IAction {

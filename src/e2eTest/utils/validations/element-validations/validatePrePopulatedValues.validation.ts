@@ -9,6 +9,7 @@ export class ValidatePrePopulatedValues implements IValidation {
       ['validateRadioButtonValues', () => this.validateRadioButtonValues(page, fieldName as validationRecord, data as validationRecord)],
       ['validateInputTextValues', () => this.validateInputTextValues(page, fieldName as validationRecord, data as validationRecord)],
       ['validateCheckBoxSelection', () => this.validateCheckBoxSelection(page, fieldName as validationRecord, data as validationRecord)],
+      ['validateLabelledFieldValue', () => this.validateLabelledFieldValue(page, fieldName as validationRecord, data as validationRecord)],
     ]);
 
     const validationToPerform = validationsMap.get(validation);
@@ -47,6 +48,22 @@ export class ValidatePrePopulatedValues implements IValidation {
     let retrievedText = await locator.inputValue();
     expect(retrievedText, `The PrePopulated value for the text field: ${fieldName.textLabel as string} is ${data.expected as string} and the retrieved value is: ${retrievedText}`).toEqual(data.expected as string);
 
+  }
+
+  /**
+   * The current value of the visible field whose <label> is exactly fieldName.label: the selected option's text
+   * for a <select>, otherwise the input/textarea value. Works with GOV.UK markup, where the label is not wrapped
+   * round a <span> (validateInputTextValues expects CCD markup). Hidden same-label fields (e.g. conditionally
+   * revealed dropdowns) are ignored.
+   */
+  private async validateLabelledFieldValue(page: Page, fieldName: validationRecord, data: validationRecord): Promise<void> {
+    const field = page.getByLabel(String(fieldName.label), { exact: true }).filter({ visible: true });
+    await expect(field, `Expected exactly one visible field labelled "${fieldName.label}"`).toHaveCount(1);
+    const tagName = await field.evaluate(element => element.tagName.toLowerCase());
+    const retrieved = tagName === 'select'
+      ? ((await field.locator('option:checked').textContent()) ?? '').trim()
+      : await field.inputValue();
+    expect(retrieved, `The PrePopulated value for the field: ${fieldName.label as string} is ${data.expected as string} and the retrieved value is: ${retrieved}`).toEqual(String(data.expected));
   }
 
   private async validateCheckBoxSelection(page: Page, fieldName: validationRecord, data: validationRecord): Promise<void> {

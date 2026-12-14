@@ -57,6 +57,7 @@ import {
 import path from 'path';
 import { compareMaps } from '@utils/common/compareMaps.util';
 import { manageHearingApiData } from "@data/api-data";
+import { checkYourAnswersRecordWarrantOutcome, confirmRecordWarrantOutcome } from '@data/page-data-figma/page-data-caseManagement-figma';
 export let addressInfo: { buildingStreet: string; addressLine2: string; townCity: string; country: string; engOrWalPostcode: string; };
 
 export let allPartyDetails: string[] = [];
@@ -127,6 +128,10 @@ export class CaseManagementAction implements IAction {
       ['cancelCheckYourAnswersAndValidate', () => this.cancelCheckYourAnswersAndValidate(fieldName as any)],
       ['decideEnforcementDecision', () => this.decideEnforcementDecision(fieldName as any)],
       ['confirmEnforcementDecision', () => this.confirmEnforcementDecision(page, fieldName as any)],
+      ['changeRecordWarrantOutcome', () => this.changeRecordWarrantOutcome(fieldName as actionRecord)],
+      ['previousRecordWarrantOutcome', () => this.previousRecordWarrantOutcome(fieldName as actionRecord)],
+      ['cancelRecordWarrantOutcome', () => this.cancelRecordWarrantOutcome()],
+      ['confirmRecordWarrantOutcome', () => this.confirmRecordWarrantOutcome(fieldName as actionRecord)],
     ]);
 
 
@@ -983,7 +988,7 @@ private async validateReferenceNumberLengthError() {
       await performAction('select', recordWarrantReturn.outcomeSelectLabel, warrantReturn.outcome);
     }
     if (warrantReturn.outcome === recordWarrantReturn.outcomeEvictionUnsuccessfulOption) {
-      // Eviction unsuccessful: pick a reason from Return name; there is no Eviction date and time.
+      // Eviction unsuccessful: pick a reason from Return name and give a Return date and time instead of an Eviction date and time.
       const returnName = (warrantReturn.returnName as string) ?? recordWarrantReturn.returnNameEvictionUnsuccessfulOption;
       await performAction('select', recordWarrantReturn.returnNameSelectLabel, returnName);
     } else {
@@ -991,19 +996,29 @@ private async validateReferenceNumberLengthError() {
         await performAction('select', recordWarrantReturn.returnNameSelectLabel, warrantReturn.returnName);
       }
       if (warrantReturn.evictionDateTime) {
-        await this.enterEvictionDateTime(page, warrantReturn.evictionDateTime as string);
+        await this.enterOutcomeDateTime(page, recordWarrantReturn.evictionDateTimeQuestion, warrantReturn.evictionDateTime as string);
       }
+    }
+    // Eviction unsuccessful and Interim returns ask for a Return date and time.
+    if (warrantReturn.returnDateTime) {
+      await this.enterOutcomeDateTime(page, recordWarrantReturn.returnDateTimeQuestion, warrantReturn.returnDateTime as string);
     }
     if (warrantReturn.additionalDetails) {
       await performAction('inputText', warrantReturn.label, warrantReturn.additionalDetails);
     }
-    await performAction('clickButton', recordWarrantReturn.continueButton);
+    if (warrantReturn.nextPage) {
+      await performAction('reTryOnCallBackError', recordWarrantReturn.continueButton, warrantReturn.nextPage as string);
+    } else {
+      await performAction('clickButton', recordWarrantReturn.continueButton);
+    }
   }
 
   // dateTime is DD/MM/YYYY/HH/mm, the same order as the Day, Month, Year, Hour and Minute inputs.
-  private async enterEvictionDateTime(page: Page, dateTime: string): Promise<void> {
+  // Direct locators: the shared inputDate action expects CCD markup (a <span> question), but pcs-frontend renders a
+  // <legend>, and the page keeps a hidden "Return date and time" group per return type (role queries skip hidden ones).
+  private async enterOutcomeDateTime(page: Page, question: string, dateTime: string): Promise<void> {
     const [day, month, year, hour, minute] = dateTime.split('/');
-    const group = page.getByRole('group', { name: recordWarrantReturn.evictionDateTimeQuestion });
+    const group = page.getByRole('group', { name: question });
     const fields: [string, string][] = [
       [recordWarrantReturn.dayTextLabel, day],
       [recordWarrantReturn.monthTextLabel, month],
@@ -1014,6 +1029,8 @@ private async validateReferenceNumberLengthError() {
     for (const [label, value] of fields) {
       await group.getByLabel(label, { exact: true }).fill(value);
     }
+    // These fields bypass the controller, so record the answer for the automatic Check your answers validation here.
+    CYAStore.getInstance().updateCapturedAnswer(question, CaseManagementCommonUtils.formatOutcomeDateTimeForDisplay(dateTime));
   }
 
   private async validateEvictionDetails(page: Page, evictionDetails: actionRecord): Promise<void> {
@@ -1653,6 +1670,49 @@ private async validateReferenceNumberLengthError() {
         await performValidation('text', { elementType: 'paragraph', text: `${payLoad.claimantName} vs ${await this.getDefendantClaimDetails(payLoad)}` });
       }
     })
+  }
+
+  // Back on Record warrant return (after Change or Previous): every earlier answer is still filled in.
+  private async validateRecordWarrantOutcomeRetained(answers: actionRecord): Promise<void> {
+    await performValidation('mainHeader', recordWarrantReturn.mainHeader);
+    for (const [label, expected] of Object.entries(answers as Record<string, string>)) {
+      await performValidation('validateLabelledFieldValue', { label }, { expected });
+    }
+  }
+
+  // Change link on Check your answers -> amend one dropdown -> back to Check your answers (answers re-validated by the CYA store).
+  private async changeRecordWarrantOutcome(change: actionRecord): Promise<void> {
+    await performAction('clickLink', `${recordWarrantReturn.changeLinkDynamic} ${String(change.cyaLabel).toLowerCase()}`);
+    await this.validateRecordWarrantOutcomeRetained(change.retainedAnswers as actionRecord);
+    await performAction('select', change.question, change.option);
+    CYAStore.getInstance().replaceCapturedAnswer(String(change.question), String(change.option));
+    await performAction('reTryOnCallBackError', recordWarrantReturn.continueButton, checkYourAnswersRecordWarrantOutcome.mainHeader);
+  }
+
+  // Previous on Check your answers -> amend Additional details -> back to Check your answers (answers re-validated by the CYA store).
+  private async previousRecordWarrantOutcome(previous: actionRecord): Promise<void> {
+    await performAction('clickButton', checkYourAnswersRecordWarrantOutcome.previousButton);
+    await this.validateRecordWarrantOutcomeRetained(previous.retainedAnswers as actionRecord);
+    await performAction('inputText', recordWarrantReturn.additionalDetailsTextLabel, previous.additionalDetails);
+    CYAStore.getInstance().replaceCapturedAnswer(recordWarrantReturn.additionalDetailsTextLabel, String(previous.additionalDetails));
+    await performAction('reTryOnCallBackError', recordWarrantReturn.continueButton, checkYourAnswersRecordWarrantOutcome.mainHeader);
+  }
+
+  // Cancel on Check your answers returns to the case summary without submitting the event.
+  private async cancelRecordWarrantOutcome(): Promise<void> {
+    await performAction('clickLink', checkYourAnswersRecordWarrantOutcome.cancelLink);
+    await performValidation('mainHeader', caseSummary.mainHeader);
+    // The cancelled answers are discarded, so they must not be expected on a later Check your answers page.
+    CYAStore.getInstance().clearStore();
+  }
+
+  private async confirmRecordWarrantOutcome(confirm: actionRecord): Promise<void> {
+    await performValidation('mainHeader', `${confirmRecordWarrantOutcome.outcomeRecordedAsHeaderDynamic} ${confirm.returnName}`);
+    await performValidation('text', { elementType: 'inlineText', text: confirmRecordWarrantOutcome.recordWarrantReturnCaption });
+    await this.validateCaseDetails(confirm.submitPayload);
+    await performValidation('text', { elementType: 'paragraph', text: `${confirmRecordWarrantOutcome.caseNumberParagraphDynamic} ${caseInfo.fid}` });
+    await performAction('clickButton', confirmRecordWarrantOutcome.closeAndReturnToCaseSummaryButton);
+    await performValidation('mainHeader', caseSummary.mainHeader);
   }
 
   private async confirmationPageValidation(submitPayLoad: any, validationText: string): Promise<void> {
