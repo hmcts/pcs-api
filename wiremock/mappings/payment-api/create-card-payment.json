@@ -11,7 +11,7 @@
     "jsonBody": {
       "payment_reference": "payment-ref-{{request.path.serviceRequestReference}}",
       "status": "Initiated",
-      "next_url": "{{request.baseUrl}}/payment-web/card-payment?return={{urlEncode (jsonPath request.body '$.return-url')}}"
+      "next_url": "{{request.baseUrl}}/payment-web/card-payment?return={{urlEncode (jsonPath request.body '$.return-url')}}&amount={{numberFormat (jsonPath request.body '$.amount') '#,##0.00'}}"
     },
     "transformers": ["response-template"]
   }
