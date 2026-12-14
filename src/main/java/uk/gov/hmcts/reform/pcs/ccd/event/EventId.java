@@ -7,6 +7,7 @@ public enum EventId {
     resumePossessionClaim,
     enforceTheOrder,
     enterBreathingSpace,
+    liftBreathingSpace,
     decideEnforcement,
     respondPossessionClaim,
     submitDefendantResponse,
