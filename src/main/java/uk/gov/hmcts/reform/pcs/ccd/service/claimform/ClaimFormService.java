@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.claimform;
 
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
 import uk.gov.hmcts.ccd.sdk.SystemEventResult;
@@ -14,11 +15,17 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import static uk.gov.hmcts.reform.pcs.ccd.task.ClaimFormGenerationComponent.MDC_FAILURE_REASON;
+import static uk.gov.hmcts.reform.pcs.ccd.task.ClaimFormGenerationComponent.MDC_TERMINAL_FAILURE;
+
 /**
  * Generates the claim form and attaches it to the claim, where it shows under "Statements of case".
  * For a citizen claim whose proof of arrears is the rent statement created in the journey, the rent statement
- * is rendered too and attached in the same system event. A rent statement that cannot be built or rendered
- * is retried with the claim form; only on the final attempt is the claim form attached without it.
+ * is rendered too and attached in the same system event. The rent statement is a soft failure: the claim form
+ * always attaches. A render that fails is retried in place (3 attempts); a statement that still cannot be
+ * rendered, or whose stored submission cannot be read or mapped, is skipped. Once the claim form has attached,
+ * the failure is recorded in the claim activity log and one error is logged. A failure of the database itself
+ * is not soft: it propagates so the task is retried as a whole.
  *
  * <p>Orchestration only: the Docmosis render runs outside any transaction, between a read-only
  * payload build and a short write transaction that attaches the document — see
@@ -28,6 +35,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @Service
 @Slf4j
 public class ClaimFormService {
+
+    private static final int RENDER_ATTEMPTS = 3;
+
+    /** Base pause between rent statement render attempts; doubled each retry. Package-private for tests. */
+    long retryPauseMillis = 2000;
 
     private final ClaimFormPersistenceService persistenceService;
     private final ClaimFormDocumentGenerator documentGenerator;
@@ -50,14 +62,7 @@ public class ClaimFormService {
         this.systemEventExecutor = systemEventExecutor;
     }
 
-    /**
-     * Renders the claim form and, when there is one, the rent statement, and attaches them to the claim.
-     *
-     * @param caseReference the case to generate for
-     * @param finalAttempt true when the task will not be retried after this run: only then is the claim form
-     *                     attached without a rent statement that cannot be generated
-     */
-    public void generateAndAttach(long caseReference, boolean finalAttempt) {
+    public void generateAndAttach(long caseReference) {
         Optional<ClaimFormPayload> payload = persistenceService.buildPayloadIfNotAttached(caseReference);
         if (payload.isEmpty()) {
             return;
@@ -67,7 +72,8 @@ public class ClaimFormService {
         String rentStatementUrl = null;
         try {
             dmStoreUrl = documentGenerator.generate(payload.get());
-            rentStatementUrl = renderRentStatementIfAny(caseReference, finalAttempt);
+            RentStatementResult statement = renderRentStatementIfAny(caseReference);
+            rentStatementUrl = statement.url();
             String claimFormUrl = dmStoreUrl;
             String statementUrl = rentStatementUrl;
             AtomicBoolean attached = new AtomicBoolean();
@@ -79,6 +85,9 @@ public class ClaimFormService {
                 // A concurrent run or an earlier commit got there first, so these renders belong to no case
                 log.info("Claim form already attached for case {}, deleting the duplicate renders", caseReference);
                 deleteRenderedDocuments(caseReference, dmStoreUrl, rentStatementUrl);
+            } else if (statement.failure() != null) {
+                // Only once the claim form is attached is the statement's absence real, so only now is it reported
+                reportRentStatementFailure(caseReference, statement.failure());
             }
         } catch (Exception e) {
             deleteRenderedDocuments(caseReference, dmStoreUrl, rentStatementUrl);
@@ -87,34 +96,82 @@ public class ClaimFormService {
     }
 
     /**
-     * Until the final attempt a failure to build or render the rent statement is rethrown so the task retries it
-     * with the claim form, because once the claim form is attached nothing would try the statement again. On the
-     * final attempt one error is logged, the failure is recorded in the claim activity log and the claim form
-     * is attached alone.
-     *
-     * @return the rendered statement's document URL, or null when there is none
+     * The rent statement is a soft failure. A stored submission that cannot be read or mapped
+     * ({@link IllegalStateException} or {@link IllegalArgumentException}) or a render that still fails after
+     * {@link #RENDER_ATTEMPTS} attempts is returned as the result's failure, and the claim form is attached
+     * alone. Anything else, such as a {@link org.springframework.dao.DataAccessException} when the database is
+     * down, propagates so the whole task fails and db-scheduler retries it.
      */
-    private String renderRentStatementIfAny(long caseReference, boolean finalAttempt) {
+    private RentStatementResult renderRentStatementIfAny(long caseReference) {
+        Optional<RentStatementPayload> rentStatement;
         try {
-            Optional<RentStatementPayload> rentStatement = persistenceService.buildRentStatementPayload(caseReference);
-            return rentStatement.isPresent() ? rentStatementGenerator.generate(rentStatement.get()) : null;
-        } catch (RuntimeException e) {
-            if (!finalAttempt) {
-                throw e;
+            rentStatement = persistenceService.buildRentStatementPayload(caseReference);
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            return RentStatementResult.failed(e);
+        }
+        if (rentStatement.isEmpty()) {
+            return RentStatementResult.none();
+        }
+
+        RuntimeException lastFailure = null;
+        for (int attempt = 1; attempt <= RENDER_ATTEMPTS; attempt++) {
+            try {
+                return RentStatementResult.rendered(rentStatementGenerator.generate(rentStatement.get()));
+            } catch (RuntimeException e) {
+                lastFailure = e;
+                if (attempt < RENDER_ATTEMPTS && !pauseBeforeRetry(attempt)) {
+                    break;
+                }
             }
-            log.error("Rent statement not generated for case {} after the final attempt, "
-                      + "attaching the claim form without it", caseReference, e);
-            recordRentStatementFailure(caseReference, e);
-            return null;
+        }
+        return RentStatementResult.failed(lastFailure);
+    }
+
+    /**
+     * Waits {@code retryPauseMillis} doubled for each earlier retry: 2s then 4s by default.
+     *
+     * @return false when interrupted, in which case the caller stops retrying
+     */
+    private boolean pauseBeforeRetry(int attempt) {
+        try {
+            Thread.sleep(retryPauseMillis << (attempt - 1));
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
         }
     }
 
-    private void recordRentStatementFailure(long caseReference, RuntimeException cause) {
+    private void reportRentStatementFailure(long caseReference, RuntimeException cause) {
         try {
             claimActivityLogService.logGenerationFailure(caseReference,
                 GenerationDetails.forFailure(DocumentType.RENT_STATEMENT, cause, true));
         } catch (Exception e) {
             log.error("Failed to record rent statement generation failure for case {}", caseReference, e);
+        }
+
+        MDC.put(MDC_TERMINAL_FAILURE, "true");
+        MDC.put(MDC_FAILURE_REASON, String.valueOf(cause.getMessage()));
+        try {
+            log.error("Rent statement not generated for case {}, claim form attached without it",
+                      caseReference, cause);
+        } finally {
+            MDC.remove(MDC_TERMINAL_FAILURE);
+            MDC.remove(MDC_FAILURE_REASON);
+        }
+    }
+
+    private record RentStatementResult(String url, RuntimeException failure) {
+        static RentStatementResult none() {
+            return new RentStatementResult(null, null);
+        }
+
+        static RentStatementResult rendered(String url) {
+            return new RentStatementResult(url, null);
+        }
+
+        static RentStatementResult failed(RuntimeException failure) {
+            return new RentStatementResult(null, failure);
         }
     }
 
