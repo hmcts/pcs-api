@@ -20,8 +20,9 @@ export const skipNormalization = new Set([
   'What does the message relate to?',
   'Reply',
   'Who is the reply for?',
-  'Do you need to reply?'
-
+  'Do you need to reply?',
+  'Discretionary grounds',
+  'Mandatory grounds',
   ]);
 
 export const ignoreAnswerInQuestions = [
@@ -29,5 +30,7 @@ export const ignoreAnswerInQuestions = [
   'type of document',
   'defendant’s first name',
   'defendant’s last name',
-  'do you know the defendant’s name? '
+  'do you know the defendant’s name? ',
+  'mandatory grounds (optional)',
+  'discretionary grounds (optional)'
 ];
