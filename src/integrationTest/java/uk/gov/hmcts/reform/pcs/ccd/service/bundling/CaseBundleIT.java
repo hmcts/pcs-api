@@ -127,16 +127,14 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
         CaseBundleEntity first = latest(reference);
         flags.update(flags.flag(FeatureFlag.CASE_BUNDLE_VIEW.key()).variationForAll(true));
         PCSCase judge = view(reference, "judge");
-        assertThat(judge.getCaseBundles()).singleElement().satisfies(bundle -> {
-            assertThat(bundle.getValue().getUrl()).isEqualTo(first.getUrl());
-            assertThat(bundle.getValue().getCategoryId()).isEqualTo(CaseBundleDefinition.FOLDER_ID);
-        });
+        assertThat(judge.getCaseBundles()).singleElement()
+            .satisfies(bundle -> assertThat(bundle.getValue().getDocumentUrl()).isEqualTo(first.getUrl()));
         assertThat(judge.getAllDocuments()).extracting(document -> document.getValue().getUrl())
             .doesNotContain(first.getUrl());
         for (String role : List.of("hearing-centre-admin", "hearing-centre-team-leader")) {
             PCSCase staff = view(reference, role);
             assertThat(staff.getCaseBundles()).singleElement()
-                .satisfies(bundle -> assertThat(bundle.getValue().getUrl()).isEqualTo(first.getUrl()));
+                .satisfies(bundle -> assertThat(bundle.getValue().getDocumentUrl()).isEqualTo(first.getUrl()));
             assertThat(staff.getCaseTitleMarkdown()).contains("/documentsv2/" + first.getDocumentId() + "/binary");
         }
         for (String role : List.of("bailiff-admin", "caseworker-pcs-solicitor", "citizen", "ctsc")) {
@@ -170,20 +168,14 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
         assertThat(text(latest(reference))).doesNotContain("Amended witness.pdf").doesNotContain("Content of");
 
         // Versions replaced within the last day stay in the case data, newest first, so CDAM keeps serving them.
-        assertThat(view(reference, "judge").getCaseBundles()).extracting(bundle -> bundle.getValue().getUrl())
+        assertThat(view(reference, "judge").getCaseBundles()).extracting(bundle -> bundle.getValue().getDocumentUrl())
             .containsExactlyElementsOf(versions(reference).stream().map(CaseBundleEntity::getUrl).toList())
             .allSatisfy(url -> assertThat(events.documents().stored()).extracting(Document::getUrl).contains(url));
-        // Named for Case File View by when each was made, the older ones marked as replaced.
-        List<String> names = view(reference, "judge").getCaseBundles().stream()
-            .map(bundle -> bundle.getValue().getFilename()).toList();
-        assertThat(names.getFirst()).matches("Case bundle \\d{8} \\d{4}\\.pdf");
-        assertThat(names.subList(1, names.size())).isNotEmpty()
-            .allSatisfy(name -> assertThat(name).matches("Case bundle \\d{8} \\d{4} \\(replaced\\)\\.pdf"));
 
         // A day after being replaced, a version is no longer served, so pages removed from the case go with it.
         jdbc.update("update case_bundles set created_at = created_at - interval '25 hours' where case_id = ?",
                     pcsCases.findByCaseReference(reference).orElseThrow().getId());
-        assertThat(view(reference, "judge").getCaseBundles()).extracting(bundle -> bundle.getValue().getUrl())
+        assertThat(view(reference, "judge").getCaseBundles()).extracting(bundle -> bundle.getValue().getDocumentUrl())
             .containsExactly(latest(reference).getUrl());
     }
 
@@ -256,6 +248,25 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    void includesAnIssuedCounterclaimsUploadSavedWithOnlyItsUrl() throws Exception {
+        long reference = issued();
+        event(reference, pcsCase -> {
+            var counterclaim = CounterClaimEntity.builder().party(pcsCase.getParties().iterator().next())
+                .status(CounterClaimState.COUNTER_CLAIM_ISSUED).build();
+            pcsCase.addCounterClaim(counterclaim);
+            // As a defendant's counterclaim attachments are saved: the DM Store URL, no document id.
+            var upload = document("Legal aid certificate CC1.pdf", CaseFileCategory.STATEMENTS_OF_CASE,
+                                  LocalDate.of(2026, 1, 1));
+            upload.setDocumentId(null);
+            upload.setCounterClaim(counterclaim);
+            pcsCase.addDocuments(List.of(upload));
+        });
+        render(reference);
+
+        assertThat(text(latest(reference))).contains("Legal aid certificate CC1.pdf");
+    }
+
+    @Test
     void rendersInBackgroundButOnlyTargetedBundleReadersReceiveBundleFields() throws Exception {
         long reference = issued();
         event(reference, pcsCase -> pcsCase.addDocuments(List.of(
@@ -306,6 +317,19 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    void redoingTheBundlesQueuesBehindCaseEventsUntilTheCaseHasAnEvent() {
+        long reference = issued();
+        jdbc.update("delete from bundling.doc_job where case_reference = ?", reference);
+
+        assertThat(redo(reference)).isEqualTo(CaseJobOutcome.applied());
+        assertThat(priority(reference)).isEqualTo(1);
+
+        // An event that leaves the bundle as it is still moves the case's pending rebuild forward.
+        event(reference, pcsCase -> { });
+        assertThat(priority(reference)).isEqualTo(0);
+    }
+
+    @Test
     void redoingABundleAtTheSameRevisionReplacesIt() throws Exception {
         long reference = issued();
         render(reference);
@@ -333,6 +357,11 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
         assertThat(ids(reference)).containsExactly(second.getId());
         assertThat(isStored(first)).isFalse();
         assertThat(isStored(second)).isTrue();
+    }
+
+    private int priority(long reference) {
+        return jdbc.queryForObject("select priority from bundling.doc_job where case_reference = ?", Integer.class,
+                                   reference);
     }
 
     private CaseJobOutcome redo(long reference) {

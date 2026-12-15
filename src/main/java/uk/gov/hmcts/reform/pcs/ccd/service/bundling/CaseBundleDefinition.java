@@ -45,9 +45,6 @@ import java.util.stream.Collectors;
 public class CaseBundleDefinition implements CaseEventHook {
 
     public static final String NAME = "case-bundle";
-    /** Case file view folder for generated bundles; not a CaseFileCategory, as those drive the upload journeys. */
-    public static final String FOLDER_ID = "bundles";
-    public static final String FOLDER_LABEL = "Bundles";
     static final String BUNDLE_TITLE = "Case bundle";
     private static final ZoneId UK = ZoneId.of("Europe/London");
 
@@ -73,6 +70,14 @@ public class CaseBundleDefinition implements CaseEventHook {
      * queued a render, false when the bundle is up to date, bundles are off, or there is no such case.
      */
     boolean submit(long caseReference) {
+        return submit(caseReference, DocJobs.Priority.NORMAL);
+    }
+
+    /**
+     * Submits as {@link #submit(long)} does, at {@code priority}: background work renders after bundles for case
+     * events.
+     */
+    boolean submit(long caseReference, DocJobs.Priority priority) {
         DocJobs docJobs = jobs.getIfAvailable();
         if (docJobs == null) {
             return false;
@@ -80,7 +85,8 @@ public class CaseBundleDefinition implements CaseEventHook {
         // The documents are queried rather than read from the case's list: an event can save or delete a document
         // without touching a list it has already loaded.
         return cases.findByCaseReference(caseReference).map(pcsCase -> docJobs.submit(
-            caseReference, NAME, build(pcsCase, documents.findByPcsCase_Id(pcsCase.getId())))).orElse(false);
+            caseReference, NAME, build(pcsCase, documents.findByPcsCase_Id(pcsCase.getId())), priority))
+            .orElse(false);
     }
 
     static PdfRequest build(PcsCaseEntity pcsCase, List<DocumentEntity> documents) {
@@ -96,7 +102,8 @@ public class CaseBundleDefinition implements CaseEventHook {
             .pageNumbers(PageNumbers.BOTTOM_CENTRE_N_OF_M)
             // A document that cannot be included gets a page saying so, rather than no bundle.
             .missingDocuments(MissingDocuments.PLACEHOLDER)
-            .category(FOLDER_ID);
+            // No longer a case file view folder. Kept because changing the request renders every case's bundle again.
+            .category("bundles");
         Arrays.stream(CaseFileCategory.values())
             .sorted(Comparator.comparingInt(CaseFileCategory::getDisplayOrder))
             .forEach(category -> bundle.section(folderSection(category, byFolder.getOrDefault(category, List.of()))));

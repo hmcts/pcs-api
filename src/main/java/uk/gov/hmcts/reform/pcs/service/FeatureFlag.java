@@ -12,6 +12,8 @@ public enum FeatureFlag {
     CASE_BUNDLE_VIEW("case-bundle-view-enabled", false),
     BULK_PRINT("bulk-print-enabled", false),
     BULK_PRINT_2("bulk-print-2-enabled", false), // Gates bulk print v2 work. See HDPI-10018 Jira ticket for details.
+    // Claimant's evidence in defendant claim packs only (HDPI-9548), without the rest of bulk print v2.
+    CLAIM_PACK_EVIDENCE("claim-pack-evidence-enabled", false),
     SDP_EXPORT("sdp-export-enabled", false),
     CASEWORKER_EVENTS("caseworker-events-enabled", true),
     CUI_RESPOND_TO_CLAIM_LR("cui-respond-to-claim-lr-enabled", true),
@@ -23,8 +25,10 @@ public enum FeatureFlag {
     CASEWORKER_WA("caseworker-wa-enabled", true),
     MAKE_ORDER("make-order-enabled", false, true),
     ENFORCEMENT("enforcement-enabled", false),
+    DELETE_UNISSUED_CLAIM("delete-unissued-claim-enabled", false),
     HMC_INTEGRATION("hmc-integration-enabled", false),
     CASE_MANAGEMENT_R2("case-management-r-2-enabled", false),
+    BAILIFF_MANAGEMENT("bailiff-management-enabled", false),
     // Shows chosen users the Case hearings and Notifications tabs before case management release 2, which shows them
     // to all court staff.
     HEARING_AND_NOTIFICATION_TABS("hearing-and-notification-tabs-enabled", false, true),
@@ -34,6 +38,7 @@ public enum FeatureFlag {
     BAILIFF_MANAGEMENT_ENABLED("bailiff-management-enabled", false),
     PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false),
     FEE_REFRESH("fee-refresh-enabled", false);
+    PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false);
 
     private final String key;
     private final boolean defaultValue;

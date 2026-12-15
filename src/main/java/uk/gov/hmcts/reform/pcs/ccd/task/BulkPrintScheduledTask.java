@@ -28,7 +28,7 @@ import java.util.UUID;
 /**
  * Recurring db-scheduler task that posts ready claim packs. Reads {@code claim_activity_log} for cases with
  * generated documents and sends any pack not yet sent. Gated by the {@code BULK_PRINT} feature flag; cadence is
- * environment-configurable via {@code BULK_PRINT_SCHEDULE} (nightly by default, faster on PR/AAT).
+ * environment-configurable via {@code BULK_PRINT_SCHEDULE} (daily at 15:00 UK time by default, faster on PR/AAT).
  *
  * <p>Building packs fetches and converts every document in them, so the sweep runs only on instances with
  * {@code BULK_PRINT_WORKER_ENABLED} on (the default). Where a separate worker release runs, the API release turns it
@@ -105,9 +105,9 @@ public class BulkPrintScheduledTask {
             sendPhase(caseId, "hearing notice pack",
                 () -> hearingNoticePackSender.sendHearingNoticePacks(caseId));
         }
-        if (featureToggleService.isEnabled(FeatureFlag.MAKE_ORDER)) {
-            sendPhase(caseId, "order pack", () -> orderPackSender.sendOrderPacks(caseId));
-        }
+        // Issued orders are posted whatever the make order flag says: only users it is on for can issue one, and the
+        // sweep has no user, so the flag would be checked for pcs-api, not for them.
+        sendPhase(caseId, "order pack", () -> orderPackSender.sendOrderPacks(caseId));
     }
 
     private void sendPhase(UUID caseId, String phase, PackSendPhase send) {

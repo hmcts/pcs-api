@@ -352,6 +352,8 @@ class ManageHearingReadinessIT extends AbstractPostgresContainerIT {
 
     private PCSCase hearingForm(long reference, HearingType type) {
         return PCSCase.builder()
+            .caseNameHmctsInternal("Test case name")
+            .propertyAddress(cases.claim(LegislativeCountry.ENGLAND).getPropertyAddress())
             .featureFlags(events.start(reference, "manageHearing").as(staff).startExpectingSuccess()
                 .caseData().getFeatureFlags())
             .showManageHearingPage(VerticalYesNo.YES)
@@ -367,6 +369,7 @@ class ManageHearingReadinessIT extends AbstractPostgresContainerIT {
     /** Moves the case as a caseworker would, with Change case state. */
     private void changeState(long reference, State state) {
         var form = PCSCase.builder()
+            .caseNameHmctsInternal("Test case name")
             .propertyAddress(cases.claim(LegislativeCountry.ENGLAND).getPropertyAddress())
             .targetState(CaseStateOption.valueOf(state.name()))
             .build();

@@ -150,6 +150,22 @@ class ClaimPackSelectorTest {
     }
 
     @Test
+    @DisplayName("Puts application evidence after the claim form with the claim pack evidence flag alone")
+    void shouldIncludeApplicationEvidenceWithTheClaimPackEvidenceFlag() {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
+        DocumentEntity pinA = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA);
+        DocumentEntity notice = evidence("notice.pdf", Instant.parse("2026-10-02T10:00:00Z"));
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
+        PcsCaseEntity pcsCase = englishCase(pinA);
+        attachEvidence(pcsCase, notice);
+
+        assertThat(defendantCandidates(pcsCase)).singleElement().satisfies(candidate -> {
+            assertThat(candidate.documents()).containsExactly(pinA, claimForm, notice);
+            assertThat(candidate.evidence()).containsExactly(notice);
+        });
+    }
+
+    @Test
     @DisplayName("Puts application evidence after the claim form in a Welsh defendant's bilingual pack")
     void shouldIncludeApplicationEvidenceInAWelshBilingualPack() {
         enableBulkPrint2();
