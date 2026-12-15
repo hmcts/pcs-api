@@ -1,11 +1,11 @@
 import { actionData, actionRecord, IAction } from '@utils/interfaces';
-import { Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 import { performAction, performValidation } from '@utils/controller';
 import { createCaseApiData } from "@data/api-data";
 import { formatTheCaseNumber } from "@utils/common/string.utils";
 import { caseSummary } from '@data/page-data';
 import { reviewSupport } from '@data/page-data-figma/page-data-common-component/reviewSupport.page.data';
-import { SHORT_TIMEOUT } from 'playwright.config';
+import { SHORT_TIMEOUT, VERY_LONG_TIMEOUT } from 'playwright.config';
 
 export class YourSupportAction implements IAction {
   async execute(page: Page, action: string, fieldName: actionData | actionRecord, data?: actionData): Promise<void> {
@@ -48,11 +48,14 @@ export class YourSupportAction implements IAction {
     await performAction('clientDetails', { firstName: details.firstName, lastName: details.lastName });
     await performAction('checkAndSubmit', { caseRefNo: details.caseRefNo, firstName: details.firstName, lastName: details.lastName });
     await performAction('noticeOfChangeSuccessful', { caseRefNo: details.caseFid });
-    // The legal rep's case access is applied asynchronously after Notice of Change; there is no UI state to wait on.
-    await page.waitForTimeout(SHORT_TIMEOUT);
     await performAction('clickLink', reviewSupport.viewThisCase);
-    await performValidation('mainHeader', reviewSupport.casePartiesHeader);
-    await performAction('navigateToCaseSummary');
+    // The legal rep's case access is applied asynchronously after Notice of Change, so the case can show
+    // "No results found" for a while. Poll by reopening the case summary until its event list loads
+    // (no shared action can retry a navigation until a state appears).
+    await expect(async () => {
+      await performAction('navigateToCaseSummary');
+      await expect(page.getByText(caseSummary.nextStepEventList, { exact: true }).first()).toBeVisible({ timeout: SHORT_TIMEOUT });
+    }).toPass({ timeout: VERY_LONG_TIMEOUT, intervals: [SHORT_TIMEOUT] });
   }
 
   // Request support: who the support is for -> support type -> support option -> comment -> submit.
