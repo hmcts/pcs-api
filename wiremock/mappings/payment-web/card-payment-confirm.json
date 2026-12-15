@@ -1,0 +1,29 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/payment-web/card-payment/confirm"
+  },
+  "response": {
+    "status": 303,
+    "headers": {
+      "Location": "{{request.query.return}}/internal-ref-for-Success/confirmation"
+    },
+    "transformers": [
+      "response-template"
+    ]
+  },
+  "serveEventListeners": [
+    {
+      "name": "webhook",
+      "parameters": {
+        "method": "PUT",
+        "url": "http://host.docker.internal:3206/payment-update",
+        "headers": {
+          "Content-Type": "application/json",
+          "ServiceAuthorization": "Bearer pcs_api"
+        },
+        "body": "{\"service_request_reference\": \"{{originalRequest.query.sr}}\", \"service_request_status\": \"Paid\", \"payment\": {\"payment_reference\": \"RC-{{originalRequest.query.sr}}\", \"payment_method\": \"card\"}}"
+      }
+    }
+  ]
+}
