@@ -8,6 +8,7 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
 
 //TODO: placeholder for testing, to be completed in HDPI-9719
 public class WhyMakingApplication implements CcdPageConfiguration {
@@ -21,7 +22,10 @@ public class WhyMakingApplication implements CcdPageConfiguration {
             .page("whyMakingApplication", this::midEvent)
             .pageLabel("Why are you making this application?")
             .showCondition(ShowConditions.fieldEquals("xui_genapp_ApplicationType", GenAppType.TRANSFER_TO_HIGH_COURT))
-            .label("cma-whyMakingApplication-lineSeparator", "---");
+            .label("cma-whyMakingApplication-lineSeparator", "---")
+            .complex(PCSCase::getXuiGenAppRequest)
+            .mandatory(XuiGenAppRequest::getStatementMethod)
+            .done();
     }
 
 

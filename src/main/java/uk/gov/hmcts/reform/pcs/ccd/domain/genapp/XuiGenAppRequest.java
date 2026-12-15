@@ -78,6 +78,9 @@ public class XuiGenAppRequest implements GenAppRequest {
     )
     private String withoutNoticeReason;
 
+    @CCD(label = "How do you want to tell us why you are making this application?")
+    private StatementMethod statementMethod;
+
     @CCD(
         label = "Explain what the defendant wants the court to do, and why",
         typeOverride = FieldType.TextArea,
