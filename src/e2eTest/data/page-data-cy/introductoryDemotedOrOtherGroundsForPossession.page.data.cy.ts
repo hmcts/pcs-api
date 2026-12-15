@@ -1,0 +1,22 @@
+export const introductoryDemotedOrOtherGroundsForPossession = {
+  mainHeader: `Seiliau dros feddiannu`,
+  absoluteGroundsHiddenCheckbox: `Seiliau absoliwt`,
+  antisocialBehaviourHiddenCheckbox: `Ymddygiad gwrthgymdeithasol`,
+  breachOfTheTenancyHiddenCheckbox: `Torri'r denantiaeth`,
+  cancelLink: `Canslo`,
+  continueButton: `Parhau`,
+  doYouHaveGroundsForPossessionQuestion: `A oes gennych chi seiliau ar gyfer meddiannu?`,
+  inSomeCasesAClaimantParagraph: `Mewn rhai achosion, gall hawlydd wneud hawliad ar gyfer cymryd meddiant o eiddo heb orfod dibynnu ar sail benodol. Os bydd eich hawliad yn bodloni'r gofynion hyn, gallwch ddewis nad oes gennych unrhyw seiliau ar gyfer meddiannu.`,
+  youMayHaveAlreadyGivenParagraph:`Efallai eich bod eisoes wedi cyflwyno hysbysiad i'r diffynnydd o'ch bwriad i ddechrau achos meddiannu. Os ydych wedi, dylech fod wedi ysgrifennu ar pa sail rydych yn gwneud eich hawliad. Dylech ddewis y seiliau hyn yma ac unrhyw seiliau ychwanegol yr hoffech eu hychwanegu at eich hawliad, os ydych angen.`,
+  moreInfoLink: `Mwy o wybodaeth am seiliau meddiant (yn agor mewn tab newydd)`,
+  makeAClaimCaption: `Gwneud hawliad`,
+  noRadioOption: `Nac ydw`,
+  otherHiddenCheckbox: `Arall`,
+  previousButton: `Yn ôl`,
+  rentArrearsHiddenCheckbox: `Ôl-ddyledion rhent`,
+  whatAreYourGroundsHiddenTextLabel: `Beth yw eich seiliau dros feddiannu?`,
+  yesRadioOption: `Ydw`,
+  enterYourGroundsHiddenTextLabel: `Nodwch eich seiliau ar gyfer meddiannu`,
+  youWillBeAbleToAddHiddenParagraph: `Gallwch egluro eich rhesymau dros hawlio meddiant o dan y seiliau hyn ar y sgrin nesaf`,
+  enterYourGroundsInput: `These are the grounds for possession`
+}
