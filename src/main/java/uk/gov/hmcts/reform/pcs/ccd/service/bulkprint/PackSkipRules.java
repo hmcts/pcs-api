@@ -133,7 +133,7 @@ public class PackSkipRules {
         UUID claimantId = claimants.getFirst().getId();
         LocalDateTime holdDeadline = claim.getClaimIssuedDate().plus(genAppExpectedHold);
         return pcsCase.getGenApps().stream()
-            .filter(genApp -> genApp.getState() == GenAppState.GEN_APP_ISSUED)
+            .filter(genApp -> GenAppState.isIssued(genApp.getState()))
             .filter(genApp -> genApp.getParty().getId().equals(claimantId))
             .anyMatch(genApp -> genApp.getApplicationSubmittedDate().isBefore(holdDeadline));
     }

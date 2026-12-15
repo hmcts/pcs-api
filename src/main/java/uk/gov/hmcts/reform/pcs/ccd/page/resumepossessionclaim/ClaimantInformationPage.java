@@ -30,6 +30,7 @@ public class ClaimantInformationPage implements CcdPageConfiguration {
         pageBuilder
             .page("claimantInformation", this::midEvent)
             .pageLabel("Claimant name")
+            .readonly(PCSCase::getFeatureFlags, NEVER_SHOW, true)
             .label("claimantInformation-separator", "---")
             .readonly(PCSCase::getRegionId, NEVER_SHOW, true)
             .readonly(PCSCase::getCaseManagementLocationNumber, NEVER_SHOW, true)
