@@ -10,15 +10,37 @@ import uk.gov.hmcts.reform.pcs.feesandpay.config.FeesConfiguration;
 import uk.gov.hmcts.reform.pcs.feesandpay.exception.FeeNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.math.BigDecimal;
+import java.util.EnumSet;
+import java.util.Set;
+
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.FEE_REFRESH;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class FeeService {
 
+    /**
+     * Flat fees with a single price, read from the cache when fee refresh is enabled.
+     * hearingFee is excluded: it has no fees.lookup entry.
+     * Ranged counterclaim fees are also excluded and are always read from the Fee Register.
+     */
+    static final Set<FeeType> CACHED_FLAT_FEES = EnumSet.of(
+        FeeType.CASE_ISSUE_FEE,
+        FeeType.GEN_APP_STANDARD_FEE,
+        FeeType.GEN_APP_MAX_FEE,
+        FeeType.GEN_APP_SUSPEND_FEE,
+        FeeType.COUNTER_CLAIM_FLAT_FEE,
+        FeeType.ENFORCEMENT_WARRANT_FEE,
+        FeeType.ENFORCEMENT_WRIT_FEE
+    );
+
     private final PCSFeesClient pcsFeesClient;
+    private final FeeRegisterCacheService feeRegisterCacheService;
+    private final FeatureToggleService featureToggleService;
 
     /**
      * Retrieves fee information from the Fees Register based on a configured fee type key.
@@ -34,6 +56,13 @@ public class FeeService {
 
     public FeeDetails getFee(FeeType feeType, BigDecimal amountOrVolume) {
         log.debug("Requesting fee of type: {} amountOrVolume={}", feeType, amountOrVolume);
+        if (CACHED_FLAT_FEES.contains(feeType) && featureToggleService.isEnabled(FEE_REFRESH)) {
+            return feeRegisterCacheService.getFlatFee(feeType);
+        }
+        return lookupLive(feeType, amountOrVolume);
+    }
+
+    private FeeDetails lookupLive(FeeType feeType, BigDecimal amountOrVolume) {
         try {
             FeeLookupResponseDto feeLookupResponse = pcsFeesClient.lookupFee(feeType, amountOrVolume);
             log.debug("Successfully retrieved fee: type={}, code={}, amount={}",
