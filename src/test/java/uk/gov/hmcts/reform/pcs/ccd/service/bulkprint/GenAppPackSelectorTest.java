@@ -536,6 +536,57 @@ class GenAppPackSelectorTest {
             .id(CASE_ID).caseReference(CASE_REF).claims(List.of(claim)).genApps(genAppSet).build();
     }
 
+    @Test
+    @DisplayName("An issued with-notice GA with a PDF, made by a defendant without the caseworker, is self-serve")
+    void shouldTreatIssuedWithNoticeDefendantGenAppAsSelfServe() {
+        GenAppEntity genApp = defendantSelfServeWithNoticeGa(withNoticePdf, defendant);
+
+        assertThat(underTest.isDefendantSelfServeWithNoticeAndDocument(genApp, Set.of(defendant.getId()))).isTrue();
+    }
+
+    @Test
+    @DisplayName("A without-notice GA is not self-serve with notice")
+    void shouldNotTreatWithoutNoticeGenAppAsSelfServeWithNotice() {
+        GenAppEntity genApp = withoutNoticeGa(withNoticePdf);
+        genApp.setParty(defendant);
+
+        assertThat(underTest.isDefendantSelfServeWithNoticeAndDocument(genApp, Set.of(defendant.getId()))).isFalse();
+    }
+
+    @Test
+    @DisplayName("A GA not yet issued is not self-serve with notice")
+    void shouldNotTreatPendingGenAppAsSelfServeWithNotice() {
+        GenAppEntity genApp = defendantSelfServeWithNoticeGa(withNoticePdf, defendant);
+        genApp.setState(GenAppState.PENDING_GEN_APP_ISSUED);
+
+        assertThat(underTest.isDefendantSelfServeWithNoticeAndDocument(genApp, Set.of(defendant.getId()))).isFalse();
+    }
+
+    @Test
+    @DisplayName("A GA with no submission PDF is not self-serve with notice")
+    void shouldNotTreatGenAppWithoutPdfAsSelfServeWithNotice() {
+        GenAppEntity genApp = defendantSelfServeWithNoticeGa(null, defendant);
+
+        assertThat(underTest.isDefendantSelfServeWithNoticeAndDocument(genApp, Set.of(defendant.getId()))).isFalse();
+    }
+
+    @Test
+    @DisplayName("A GA made by someone other than a defendant is not defendant self-serve")
+    void shouldNotTreatNonDefendantGenAppAsSelfServe() {
+        GenAppEntity genApp = defendantSelfServeWithNoticeGa(withNoticePdf, claimant);
+
+        assertThat(underTest.isDefendantSelfServeWithNoticeAndDocument(genApp, Set.of(defendant.getId()))).isFalse();
+    }
+
+    @Test
+    @DisplayName("A GA entered by a caseworker, with an application received date, is not self-serve")
+    void shouldNotTreatCaseworkerEnteredGenAppAsSelfServe() {
+        GenAppEntity genApp = defendantSelfServeWithNoticeGa(withNoticePdf, defendant);
+        genApp.setApplicationReceivedDate(LocalDate.now());
+
+        assertThat(underTest.isDefendantSelfServeWithNoticeAndDocument(genApp, Set.of(defendant.getId()))).isFalse();
+    }
+
     private GenAppEntity defendantSelfServeWithNoticeGa(DocumentEntity document, PartyEntity applicantDefendant) {
         return GenAppEntity.builder()
             .id(UUID.randomUUID())

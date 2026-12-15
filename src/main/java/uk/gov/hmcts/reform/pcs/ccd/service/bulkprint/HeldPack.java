@@ -1,39 +1,24 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
-import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
+import java.time.Instant;
 
 /**
  * Something the bulk print sweep is holding back, and the kind of pack it would go out in. Usually a document; a
- * counterclaim waiting on Help with Fees has no form yet, so it is held as the counterclaim itself, with the file name
- * its form will have.
+ * counterclaim waiting on Help with Fees has no form yet, so it is held as the counterclaim itself.
  */
-public record HeldPack(HeldPackType type, DocumentEntity document, CounterClaimEntity pendingCounterClaim,
-                       String pendingFormFileName) {
+public sealed interface HeldPack permits HeldDocument, HeldCounterClaim {
 
-    static final String PENDING_COUNTER_CLAIM_CODE_PREFIX = "counterclaim:";
-    static final String HELP_WITH_FEES_SUFFIX = " (Help with Fees)";
+    HeldPackType type();
 
-    public HeldPack(HeldPackType type, DocumentEntity document) {
-        this(type, document, null, null);
-    }
+    // The option's code in the Release Pack list.
+    String code();
 
-    // A counterclaim with no form yet. Name the form same as the generator does.
-    public static HeldPack pendingCounterClaim(CounterClaimEntity counterClaim, String formFileName) {
-        return new HeldPack(HeldPackType.COUNTERCLAIM, null, counterClaim, formFileName);
-    }
+    // The option's label in the Release Pack list.
+    String label();
 
-    // The option's code in the Release Pack list: the document id, or the counterclaim id with a prefix.
-    public String code() {
-        return pendingCounterClaim == null
-            ? document.getId().toString()
-            : PENDING_COUNTER_CLAIM_CODE_PREFIX + pendingCounterClaim.getId();
-    }
+    // The Case File View category it is filed under, for ordering the list.
+    String categoryId();
 
-    // The option's label: the document's file name, or the name the counterclaim's form will have.
-    public String label() {
-        return pendingCounterClaim == null
-            ? document.getFileName()
-            : pendingFormFileName + HELP_WITH_FEES_SUFFIX;
-    }
+    // When it was submitted, for ordering the list; may be null.
+    Instant submittedDate();
 }
