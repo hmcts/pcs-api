@@ -94,16 +94,9 @@ public class WritDetails {
     private LanguageUsed languageUsed;
 
     @CCD(
-        searchable = false,
-        label = "TEMPORARY TEST ONLY – Has the claim been transferred to the High Court?"
+        searchable = false
     )
     private YesOrNo hasClaimTransferredToHighCourt;
-
-    @CCD(
-        searchable = false,
-        label = "TEMPORARY TEST ONLY – Was the general application to transfer to the High Court successful?"
-    )
-    private YesOrNo wasGeneralApplicationToTransferToHighCourtSuccessful;
 
     @CCD(
         typeOverride = FieldType.MultiSelectList,

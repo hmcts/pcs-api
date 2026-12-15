@@ -62,7 +62,6 @@ class WritDetailsMapperTest {
         assertThat(entity.getCorrectNameAndAddress()).isEqualTo(VerticalYesNo.YES);
         assertThat(entity.getHasHiredHighCourtEnforcementOfficer()).isEqualTo(VerticalYesNo.YES);
         assertThat(entity.getHceoDetails()).isEqualTo("John Smith, Enforcement Ltd");
-        assertThat(entity.getHasClaimTransferredToHighCourt()).isEqualTo(YesOrNo.YES);
         assertThat(entity.getEnfApplication()).isSameAs(enforcementOrderEntity);
     }
 
@@ -104,7 +103,6 @@ class WritDetailsMapperTest {
                                            .build())
             .showChangeNameAddressPage(YesOrNo.NO)
             .hasHiredHighCourtEnforcementOfficer(VerticalYesNo.NO)
-            .hasClaimTransferredToHighCourt(YesOrNo.NO)
             .build();
 
         enforcementOrder.setWritDetails(noWritDetails);
@@ -115,7 +113,6 @@ class WritDetailsMapperTest {
         // Then
         assertThat(entity.getCorrectNameAndAddress()).isEqualTo(VerticalYesNo.NO);
         assertThat(entity.getHasHiredHighCourtEnforcementOfficer()).isEqualTo(VerticalYesNo.NO);
-        assertThat(entity.getHasClaimTransferredToHighCourt()).isEqualTo(YesOrNo.NO);
     }
 
     @Test
@@ -150,7 +147,6 @@ class WritDetailsMapperTest {
         // Given
         WritDetails partialWritDetails = WritDetails.builder()
             .hasHiredHighCourtEnforcementOfficer(VerticalYesNo.NO)
-            .hasClaimTransferredToHighCourt(YesOrNo.YES)
             .build();
         enforcementOrder.setWritDetails(partialWritDetails);
         // When
@@ -158,7 +154,6 @@ class WritDetailsMapperTest {
 
         // Then
         assertThat(entity.getHasHiredHighCourtEnforcementOfficer()).isEqualTo(VerticalYesNo.NO);
-        assertThat(entity.getHasClaimTransferredToHighCourt()).isEqualTo(YesOrNo.YES);
         assertThat(entity.getCorrectNameAndAddress()).isNull();
     }
 

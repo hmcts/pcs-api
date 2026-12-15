@@ -55,4 +55,6 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID> {
     @Query("select o.document.id, party from OrderEntity o join o.servedParties party "
         + "where o.document.id in :documentIds")
     List<Object[]> findServedPartyRows(Collection<UUID> documentIds);
+
+    boolean existsByPcsCaseCaseReferenceAndStateAndHighCourtEnforcementTrue(long caseReference, OrderState state);
 }

@@ -1,0 +1,1 @@
+ALTER TABLE enf_writ DROP COLUMN has_claim_transferred_to_high_court;

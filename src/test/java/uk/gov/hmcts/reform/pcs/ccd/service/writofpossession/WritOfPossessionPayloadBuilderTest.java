@@ -6,9 +6,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
-import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.YesNoNotSure;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
+import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.RecipientAddressResolver;
@@ -50,6 +51,8 @@ class WritOfPossessionPayloadBuilderTest {
     private AddressMapper addressMapper;
     @Mock
     private RecipientAddressResolver recipientAddressResolver;
+    @Mock
+    private OrderRepository orderRepository;
 
     private WritOfPossessionPayloadBuilder underTest;
 
@@ -64,7 +67,7 @@ class WritOfPossessionPayloadBuilderTest {
     @BeforeEach
     void setUp() {
         underTest = new WritOfPossessionPayloadBuilder(partyService, new CaseReferenceFormatter(),
-            caseNameFormatter, addressMapper, new AddressFormatter(), recipientAddressResolver);
+            caseNameFormatter, addressMapper, new AddressFormatter(), recipientAddressResolver, orderRepository);
 
         ClaimEntity claim = ClaimEntity.builder().claimParties(List.of(
             ClaimPartyEntity.builder().party(claimant).role(PartyRole.CLAIMANT).rank(1).build(),
@@ -88,11 +91,12 @@ class WritOfPossessionPayloadBuilderTest {
         when(caseNameFormatter.formatCaseName(pcsCase)).thenReturn("Acme Ltd v Bob Tenant");
         when(recipientAddressResolver.resolvePostalAddress(claimant, PartyRole.CLAIMANT, propertyAddress))
             .thenReturn(claimantAddress);
+        when(orderRepository.existsByPcsCaseCaseReferenceAndStateAndHighCourtEnforcementTrue(
+            CASE_REFERENCE, OrderState.ISSUED)).thenReturn(true);
         claimant.setPhoneNumber("01234 567890");
         claimant.setEmailAddress("claims@acme.test");
         WritEntity writ = WritEntity.builder()
             .defendantInBreathingSpace(YesNoNotSure.NO)
-            .hasClaimTransferredToHighCourt(YesOrNo.YES)
             .hasHiredHighCourtEnforcementOfficer(VerticalYesNo.YES)
             .hceoDetails("Jane Officer")
             .build();

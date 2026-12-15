@@ -21,7 +21,6 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.YesNoNotSure;
@@ -107,10 +106,6 @@ public class WritEntity {
     // MoneyOwedByDefendants
     private BigDecimal amountOwed;
 
-    // Direct fields
-    @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    private YesOrNo hasClaimTransferredToHighCourt;
 
     @JoinColumn(name = "enf_application_decision_id")
     @OneToOne(cascade = CascadeType.ALL, fetch = FetchType.LAZY)

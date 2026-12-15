@@ -2,7 +2,6 @@ package uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder;
 
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
-import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -15,13 +14,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.writ.WritDetails;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.WarrantOfRestitutionMapper;
-import uk.gov.hmcts.reform.pcs.ccd.testcasesupport.TestSupportEnvironment;
-
-import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent.SAVE_AND_RETURN;
-import static uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.ShowConditionsEnforcementType.WRIT_FLOW;
 
 @Component
 @AllArgsConstructor
@@ -29,12 +24,6 @@ public class EnforcementApplicationPage implements CcdPageConfiguration {
 
     private final EnforcementOrderService enforcementOrderService;
     private final WarrantOfRestitutionMapper warrantOfRestitutionMapper;
-
-    private static final String STUB_GA_SUCCESSFUL_CONDITION =
-        WRIT_FLOW + " AND writHasClaimTransferredToHighCourt=\"Yes\"";
-    private static final String ERROR_GA_TRANSFER_UNSUCCESSFUL =
-        "You cannot continue with this application because your "
-            + "application to transfer to the High Court was unsuccessful";
 
     public static final String ENFORCEMENT_TYPES_INFORMATION = """
                     <details class="govuk-details">
@@ -116,14 +105,7 @@ public class EnforcementApplicationPage implements CcdPageConfiguration {
             .readonly(EnforcementOrder::getWritFeeAmount, NEVER_SHOW, true)
             .readonly(EnforcementOrder::getWarrantOfRestitutionInfoText, NEVER_SHOW, true)
             .complex(EnforcementOrder::getWritDetails)
-            .mandatory(
-                WritDetails::getHasClaimTransferredToHighCourt,
-                claimTransferredShowCondition()
-            )
-            .mandatory(
-                WritDetails::getWasGeneralApplicationToTransferToHighCourtSuccessful,
-                gaSuccessfulShowCondition()
-            )
+            .readonly(WritDetails::getHasClaimTransferredToHighCourt, NEVER_SHOW, true)
             .done()
             .done()
             .label("enforcementApplication-clarification", ENFORCEMENT_TYPES_INFORMATION)
@@ -135,51 +117,20 @@ public class EnforcementApplicationPage implements CcdPageConfiguration {
         PCSCase data = details.getData();
         data.setHasUnsubmittedEnforcementData(YesOrNo.YES);
 
-        List<String> errors = validateWritTransfer(data);
         EnforcementOrder enforcementOrder = data.getEnforcementOrder();
-        if ((SelectEnforcementType.WARRANT_OF_RESTITUTION).name()
-                .equals(enforcementOrder.getChooseEnforcementType().getValueCode())) {
+        SelectEnforcementType type = SelectEnforcementType.valueOf(
+            enforcementOrder.getChooseEnforcementType().getValueCode());
+        if (type == SelectEnforcementType.WARRANT_OF_RESTITUTION) {
             populateWarrantRestDetails(enforcementOrder, details.getId());
+        } else if (type == SelectEnforcementType.WRIT) {
+            setClaimTransferredToHighCourt(enforcementOrder, details.getId());
         }
-        if (CollectionUtils.isEmpty(errors)) {
-            enforcementOrderService.createEnforcementOrder(details.getId());
-        }
+
+        enforcementOrderService.createEnforcementOrder(details.getId());
+
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .data(data)
-            .errorMessageOverride(errors.isEmpty() ? null : errors.getFirst())
             .build();
-    }
-
-    private static boolean toBoolean(YesOrNo yesOrNo) {
-        return yesOrNo != null && yesOrNo.toBoolean();
-    }
-
-    private List<String> validateWritTransfer(PCSCase pcsCase) {
-        EnforcementOrder enforcementOrder = pcsCase.getEnforcementOrder();
-        if (SelectEnforcementType.valueOf(
-            enforcementOrder.getChooseEnforcementType().getValueCode()) != SelectEnforcementType.WRIT) {
-            return List.of();
-        }
-
-        WritDetails writDetails = enforcementOrder.getWritDetails();
-        boolean claimTransferred = toBoolean(writDetails.getHasClaimTransferredToHighCourt());
-        boolean gaSuccessful = toBoolean(writDetails.getWasGeneralApplicationToTransferToHighCourtSuccessful());
-
-        if (claimTransferred && !gaSuccessful) {
-            return List.of(ERROR_GA_TRANSFER_UNSUCCESSFUL);
-        }
-
-        return List.of();
-    }
-
-    private String claimTransferredShowCondition() {
-        return TestSupportEnvironment.isNonProdTestSupportEnabled() ? WRIT_FLOW : NEVER_SHOW;
-    }
-
-    private String gaSuccessfulShowCondition() {
-        return TestSupportEnvironment.isNonProdTestSupportEnabled()
-            ? STUB_GA_SUCCESSFUL_CONDITION
-            : NEVER_SHOW;
     }
 
     private void populateWarrantRestDetails(EnforcementOrder currentEnforcementOrder, long caseReference) {
@@ -191,4 +142,13 @@ public class EnforcementApplicationPage implements CcdPageConfiguration {
         }
     }
 
+    private void setClaimTransferredToHighCourt(EnforcementOrder enforcementOrder, long caseReference) {
+        if (enforcementOrder.getWritDetails() == null) {
+            enforcementOrder.setWritDetails(WritDetails.builder().build());
+        }
+
+        enforcementOrder.getWritDetails().setHasClaimTransferredToHighCourt(
+            YesOrNo.from(enforcementOrderService.isTransferredToHighCourt(caseReference)));
+
+    }
 }

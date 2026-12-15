@@ -23,7 +23,6 @@ public class WritDetailsMapper {
             entity.setHasHiredHighCourtEnforcementOfficer(
                     convertToVerticalYesNo(writDetails.getHasHiredHighCourtEnforcementOfficer()));
             entity.setHceoDetails(writDetails.getHceoDetails());
-            entity.setHasClaimTransferredToHighCourt(convertYesOrNo(writDetails.getHasClaimTransferredToHighCourt()));
             entity.setLanguageUsed(writDetails.getLanguageUsed());
 
             breathingSpace(entity, writDetails);
