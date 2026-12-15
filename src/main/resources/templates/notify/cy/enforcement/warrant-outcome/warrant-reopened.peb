@@ -16,7 +16,7 @@ Annwyl {{ salutationName }}
 
 {% include "notify/cy/includes/case-number-and-name" %}
 
-Mae eich warant meddiannu wedi'i hailagor.
+Mae eich warant meddiannu wedi’i hailagor.
 
 ## What happens next
 

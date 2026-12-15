@@ -20,7 +20,7 @@ Annwyl {{ salutationName }}
 
 {% include "notify/cy/includes/case-number-and-name" %}
 
-Mae'r warant wedi dod i ben gan y cafodd ei chyflywno dros 12 mis yn ôl ac nid yw'r beili wedi gallu ei weithredu yn yr amser hwn.
+Mae’r warant wedi dod i ben gan y cafodd ei chyflywno dros 12 mis yn ôl ac nid yw’r beili wedi gallu ei weithredu yn yr amser hwn.
 
 Ni fydd y beili yn gallu trefnu troi allan ar y warant hon.
 
@@ -28,7 +28,7 @@ Ni fydd y beili yn gallu trefnu troi allan ar y warant hon.
 
 Gwneud cais am warant newydd.
 
-I wneud cais newydd, mewngofnodwch i'ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
+I wneud cais newydd, mewngofnodwch i’ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
 
 Gwasanaeth Llysoedd a Thribiwnlysoedd EF
 

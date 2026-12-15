@@ -16,11 +16,11 @@ Annwyl {{ salutationName }}
 
 {% include "notify/cy/includes/case-number-and-name" %}
 
-Nid oedd y beili yn gallu cwblhau'r troi allan gan bod plant wedi eu gadael heb neb yn gofalu amdanynt yn yr eiddo.
+Nid oedd y beili yn gallu cwblhau’r troi allan gan bod plant wedi eu gadael heb neb yn gofalu amdanynt yn yr eiddo.
 
 ## What happens next
 
-Byddwn yn cysylltu â chi gyda dyddiad y troi allan sydd wedi'i aildrefnu i gadarnhau a ydych ar gael.
+Byddwn yn cysylltu â chi gyda dyddiad y troi allan sydd wedi’i aildrefnu i gadarnhau a ydych ar gael.
 
 Gwasanaeth Llysoedd a Thribiwnlysoedd EF
 

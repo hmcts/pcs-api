@@ -14,9 +14,9 @@ Annwyl {{ salutationName }}
 
 {% include "notify/cy/includes/case-number-and-name" %}
 
-Mae eich warant meddiannu wedi'i dynnu'n ôl gan eich bod wedi gofyn am ddim camau pellach i'w orfodi.
+Mae eich warant meddiannu wedi’i dynnu’n ôl gan eich bod wedi gofyn am ddim camau pellach i’w orfodi.
 
-I gael warant newydd, mae'n rhaid i chi wneud cais eto.  I wneud cais eto, mewngofnodwch i'ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
+I gael warant newydd, mae’n rhaid i chi wneud cais eto.  I wneud cais eto, mewngofnodwch i’ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
 
 Gwasanaeth Llysoedd a Thribiwnlysoedd EF
 

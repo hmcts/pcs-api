@@ -16,11 +16,11 @@ Annwyl {{ salutationName }}
 
 {% include "notify/cy/includes/case-number-and-name" %}
 
-Mae eich warant meddiannu wedi'i atal
+Mae eich warant meddiannu wedi’i atal
 
 Mae barnwr wedi gwneud gorchymyn y dylech gyfeirio ato am fanylion pellach.
 
-I weld y gorchymyn, mewngofnodwch i'ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
+I weld y gorchymyn, mewngofnodwch i’ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
 
 Gwasanaeth Llysoedd a Thribiwnlysoedd EF
 

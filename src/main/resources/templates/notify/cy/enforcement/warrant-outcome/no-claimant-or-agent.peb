@@ -20,15 +20,15 @@ Annwyl {{ salutationName }}
 
 {% include "notify/cy/includes/case-number-and-name" %}
 
-Nid oedd y beili yn gallu cwblhau'r troi allan gan nad oeddech chi neu eich asiant yn bresennol.
+Nid oedd y beili yn gallu cwblhau’r troi allan gan nad oeddech chi neu eich asiant yn bresennol.
 
-Mae'r warant wedi'i chau gan nad oedd modd ei gweithredu.
+Mae’r warant wedi’i chau gan nad oedd modd ei gweithredu.
 
 ## Beth allwch chi ei wneud nesaf
 
 Gwneud cais am warant newydd.
 
-I wneud cais newydd, mewngofnodwch i'ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
+I wneud cais newydd, mewngofnodwch i’ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
 
 Gwasanaeth Llysoedd a Thribiwnlysoedd EF
 

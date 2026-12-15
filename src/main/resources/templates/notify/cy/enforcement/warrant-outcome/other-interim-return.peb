@@ -16,9 +16,9 @@ Annwyl {{ salutationName }}
 
 {% include "notify/cy/includes/case-number-and-name" %}
 
-Mae'r beili wedi gwneud 'dychwelyd y warant'. Mae hyn yn golygu eu bod wedi diweddaru'r warant gyda gwybodaeth.
+Mae’r beili wedi gwneud ’dychwelyd y warant’. Mae hyn yn golygu eu bod wedi diweddaru’r warant gyda gwybodaeth.
 
-Dylech adolygu sylwadau'r beili ar y warant. Gallwch weld y warant drwy fewngofnodi i'ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
+Dylech adolygu sylwadau’r beili ar y warant. Gallwch weld y warant drwy fewngofnodi i’ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
 
 Os oes arnoch angen gwybodaeth bellach, gallwch gysylltu â’r llys gan ddefnyddio’r manylion isod.
 

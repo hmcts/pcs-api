@@ -20,15 +20,15 @@ Annwyl {{ salutationName }}
 
 {% include "notify/cy/includes/case-number-and-name" %}
 
-Ni wnaethoch ymateb i'n cais am wybodaeth ychwanegol am leoliad yr eiddo.
+Ni wnaethoch ymateb i’n cais am wybodaeth ychwanegol am leoliad yr eiddo.
 
-Ni fydd dyddiad yn cael ei bennu ar gyfer troi allan ac mae'r warant wedi'i chau.
+Ni fydd dyddiad yn cael ei bennu ar gyfer troi allan ac mae’r warant wedi’i chau.
 
 ## Beth allwch chi ei wneud nesaf
 
 Gwneud cais am warant newydd.
 
-I wneud cais newydd, mewngofnodwch i'ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
+I wneud cais newydd, mewngofnodwch i’ch cyfrif ar-lein yn: {{ caseOverviewUrl}}
 
 Gwasanaeth Llysoedd a Thribiwnlysoedd EF
 
