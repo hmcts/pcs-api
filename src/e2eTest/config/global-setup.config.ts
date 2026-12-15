@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import {LONG_TIMEOUT} from "../playwright.config";
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { uploadTestDocuments } from '@utils/common/uploadDocument.utils';
+import { clearStaleAllureResults } from '@utils/common/allureResults.utils';
 
 const STORAGE_STATE_PATH = path.join(__dirname, '../.auth/storage-state.json');
 
@@ -35,6 +36,7 @@ function applyPlaywrightServiceUrls(): void {
 }
 
 async function globalSetupConfig(): Promise<void> {
+  clearStaleAllureResults();
   applyPlaywrightServiceUrls();
   await getAccessToken();
   await getS2SToken();
