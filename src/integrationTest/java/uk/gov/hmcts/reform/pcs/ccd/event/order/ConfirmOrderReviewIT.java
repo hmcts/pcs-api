@@ -21,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MoneyJudgment;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.OrderChange;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.HearingChange;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart.Order;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart.Party;
@@ -31,6 +32,7 @@ import uk.gov.hmcts.reform.pcs.config.OrderEventIT;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
@@ -243,6 +245,30 @@ class ConfirmOrderReviewIT extends OrderEventIT {
             .containsExactly("The order is no longer waiting for review");
         assertThat(asJudge.withClientContext(Map.of("orderId", order.id().toString())).startExpectingRejection())
             .containsExactly("The order is no longer waiting for you to change it");
+    }
+
+    @Test
+    @DisplayName("lists an issued order under its hearing as the caseworker issued it")
+    void listsAnIssuedOrderUnderItsHearing() {
+        int hearingId = cases.hearing(caseReference, LocalDateTime.of(2026, 9, 1, 10, 0), false);
+        UUID orderId = asJudge.withClientContext(Map.of("hearingId", String.valueOf(hearingId)))
+            .submitExpectingSuccess(new MakeOrderRequest(SUBMIT_FOR_REVIEW,
+                new OrderChange(null, 0, OrderType.ADJOURNMENT, Map.of(), WORDING), null,
+                new HearingChange(hearingId, null, null, null)))
+            .changed("orders", OrderRow.class).id();
+        choose(orderId);
+        Order order = asCaseworker.start().order();
+        asCaseworker.submitExpectingSuccess(new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(),
+            "staff-review", null, new Issue(new IssuedOrder(OrderType.SUSPENDED_POSSESSION, Map.of(), WORDING,
+                "the caseworker's wording"), List.of(), HIGH_COURT, true, List.of(), true, OTHER)));
+
+        assertThat(asJudge.start().caseContext().hearings()).singleElement()
+            .satisfies(hearing -> assertThat(hearing.orders()).singleElement().satisfies(made -> {
+                assertThat(made.id()).isEqualTo(orderId);
+                assertThat(made.orderType()).isEqualTo(OrderType.SUSPENDED_POSSESSION);
+                assertThat(made.state()).isEqualTo(ISSUED);
+                assertThat(made.documentId()).as("its document is made by a job").isNull();
+            }));
     }
 
     @Test

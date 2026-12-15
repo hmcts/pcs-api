@@ -1,0 +1,46 @@
+{
+  "priority": 10,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/hearings/[0-9]+"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "jsonBody": {
+      "hmctsServiceCode": "AAA3",
+      "caseRef": "{{request.pathSegments.[1]}}",
+      "caseHearings": [
+        {
+          "hearingID": "2000000001",
+          "hearingRequestDateTime": "2026-11-20T10:00:00",
+          "hearingType": "AAA3-FPH",
+          "hmcStatus": "LISTED",
+          "lastResponseReceivedDateTime": "2026-11-21T10:00:00",
+          "responseVersion": "1",
+          "hearingListingStatus": "FIXED",
+          "listAssistCaseStatus": "LISTED",
+          "hearingIsLinkedFlag": false,
+          "hearingGroupRequestId": null,
+          "hearingDaySchedule": [
+            {
+              "hearingStartDateTime": "2026-12-15T10:00:00",
+              "hearingEndDateTime": "2026-12-15T11:00:00",
+              "listAssistSessionID": null,
+              "hearingVenueId": "231596",
+              "hearingRoomId": null,
+              "hearingJudgeId": null,
+              "panelMemberIds": [],
+              "attendees": []
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
