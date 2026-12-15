@@ -27,9 +27,11 @@ import { caseNumber } from './createCase.action';
 import { performAction } from '@utils/controller';
 import { fetchCurrentUserTokenApiData } from '@data/api-data/fetchCurrentUser.api.data';
 import { formatDateTimeBST } from '@utils/common/string.utils';
+import { resolveLdFlagged } from './launchDarkly.action';
 import { IdamUtils } from '@hmcts/playwright-common';
 import { actionRetries, LONG_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, VERY_SHORT_TIMEOUT } from 'playwright.config';
 import { midEventLRRespondPossessionClaimApiData } from '@data/api-data/respondPossessionClaimMidEventLR.api.data';
+import { withUploadedTestDocuments } from '@utils/common/uploadDocument.utils';
 
 // Submit runs slow callbacks; with a 60s timeout, 5 attempts would block for ~6 minutes before failing.
 const SUBMIT_RETRIES = 2;
@@ -118,8 +120,10 @@ export class CreateCaseAPIAction implements IAction {
       ...submitCaseEventTokenApiData.submitCaseEventTokenApiInstance(),
       timeout: LONG_TIMEOUT,
     });
-    const submitCasePayloadData: any = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
+    let submitCasePayloadData: any;
     try {
+      submitCasePayloadData = await withUploadedTestDocuments(
+        await resolveLdFlagged(typeof caseData === "object" && "data" in caseData ? caseData.data : caseData));
       // Fetch a fresh event token on every attempt: a token used by a timed-out submit cannot be reused.
       const submitResponse = await this.apiRetry(async () => {
         const tokenSubmitResponse = await submitCaseApi.get(submitCaseEventTokenApiData.submitCaseEventTokenApiEndPoint());
@@ -128,7 +132,7 @@ export class CreateCaseAPIAction implements IAction {
           data: submitCasePayloadData,
           event: { id: submitCaseApiData.submitCaseEventName },
           event_token: process.env.SUBMIT_EVENT_TOKEN,
-        }, { timeout: VERY_LONG_TIMEOUT });
+        }, { timeout: LONG_TIMEOUT });
       }, SUBMIT_RETRIES);
       caseInfo.id = submitResponse.data.id;
       caseInfo.fid = submitResponse.data.id.replace(/(.{4})(?=.)/g, "$1-");
@@ -448,7 +452,8 @@ export class CreateCaseAPIAction implements IAction {
     let submitCasePayloadData: unknown;
     try {
       process.env.SUBMIT_EVENT_TOKEN = (await this.apiRetry(() => submitCaseApi.get(submitCaseEventTokenDynamicApiData.submitCaseEventTokenApiEndPoint()))).data.token;
-      submitCasePayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
+      submitCasePayloadData = await withUploadedTestDocuments(
+        await resolveLdFlagged(typeof caseData === "object" && "data" in caseData ? caseData.data : caseData));
       const submitResponse = await this.apiRetry(() => submitCaseApi.post(submitCaseApiData.submitCaseApiEndPoint(), {
         data: submitCasePayloadData,
         event: { id: submitCaseApiData.submitCaseEventName },
@@ -502,7 +507,8 @@ export class CreateCaseAPIAction implements IAction {
     try {
       const tokenGenAppResponse = await this.apiRetry(() => makeAnApplicationApi.get(makeAnApplicationEventTokenApiData.makeAnApplicationEventTokenApiEndPoint()));
       process.env.MAA_EVENT_TOKEN = tokenGenAppResponse.data.token;
-      makeAnApplicationPayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
+      makeAnApplicationPayloadData = await withUploadedTestDocuments(
+        typeof caseData === "object" && "data" in caseData ? caseData.data : caseData);
       const genAppResponse = await this.apiRetry(() => makeAnApplicationApi.post(makeAnApplicationApiData.makeAnApplicationApiEndPoint(), {
         data: makeAnApplicationPayloadData,
         event: { id: makeAnApplicationApiData.makeAnApplicationEventName },
@@ -761,7 +767,8 @@ export class CreateCaseAPIAction implements IAction {
     const makeAnApplicationApi = Axios.create(makeAnApplicationEventTokenApiData.makeAnApplicationEventTokenApiInstance());
     try {
       process.env.MAA_EVENT_TOKEN = (await this.apiRetry(() => makeAnApplicationApi.get(makeAnApplicationEventTokenApiData.makeAnApplicationEventTokenApiEndPoint()))).data.token;
-      makeAnApplicationPayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
+      makeAnApplicationPayloadData = await withUploadedTestDocuments(
+        typeof caseData === "object" && "data" in caseData ? caseData.data : caseData);
       const genAppResponse = await this.apiRetry(() => makeAnApplicationApi.post(makeAnApplicationApiData.makeAnApplicationApiEndPoint(), {
         data: makeAnApplicationPayloadData,
         event: { id: makeAnApplicationApiData.makeAnApplicationEventName },
@@ -802,7 +809,8 @@ export class CreateCaseAPIAction implements IAction {
       timeout: LONG_TIMEOUT,
     });
 
-    const midEventPayload = typeof midEvent === "object" && "data" in midEvent ? midEvent.data : midEvent;
+    const midEventPayload = await withUploadedTestDocuments(
+      typeof midEvent === "object" && "data" in midEvent ? midEvent.data : midEvent);
 
     try {
       // Start the event first so CCD has an event context for the mid-event validate call.
@@ -840,7 +848,7 @@ export class CreateCaseAPIAction implements IAction {
     await api.get(`/cases/${process.env.CASE_NUMBER}/event-triggers/respondPossessionClaim`);
     await api.post(
       respondPossessionClaimCitizenApiData.midEventApiEndPoint(),
-      typeof midEvent === 'object' && 'data' in midEvent ? midEvent.data : midEvent
+      await withUploadedTestDocuments(typeof midEvent === 'object' && 'data' in midEvent ? midEvent.data : midEvent)
     );
   }
 
@@ -848,7 +856,7 @@ export class CreateCaseAPIAction implements IAction {
     const api = Axios.create(respondPossessionClaimCitizenApiData.eventTokenApiInstance());
     const startEvent = (await api.get(respondPossessionClaimCitizenApiData.eventTokenApiEndPoint())).data;
     await api.post(`/cases/${process.env.CASE_NUMBER}/events`,
-      respondPossessionClaimCitizenApiData.submitPayload(startEvent.token, startEvent.case_details?.case_data?.possessionClaimResponse?.draftVersion ?? 1));
+      await withUploadedTestDocuments(respondPossessionClaimCitizenApiData.submitPayload(startEvent.token, startEvent.case_details?.case_data?.possessionClaimResponse?.draftVersion ?? 1)));
   }
 
   private async submitPossessionClaimResponseLRAPI(rtac: actionRecord): Promise<void> {
