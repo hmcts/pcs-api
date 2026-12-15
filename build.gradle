@@ -43,7 +43,7 @@ plugins {
   id 'org.flywaydb.flyway' version "$flywayVersion"
   id 'org.sonarqube' version '7.5.0.8588'
   id 'net.serenity-bdd.serenity-gradle-plugin' version "$serenityPluginVersion"
-  id 'hmcts.ccd.sdk' version 'doc-toolkit-fit-pdf-pages-241.1-27c6a2ed'
+  id 'hmcts.ccd.sdk' version 'doc-toolkit-fit-pdf-pages-244.1-aca3452b'
   id 'com.github.hmcts.rse-cft-lib' version '0.19.2632'
   id 'io.freefair.lombok' version '9.5.0'
   id 'au.com.dius.pact' version '4.7.7'
