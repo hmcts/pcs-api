@@ -86,20 +86,23 @@ public class TranslationWorkspace implements CCDConfig<PCSCase, State, UserRole>
             .externalEvent(UPLOAD_TRANSLATION, this::submit)
             .forStates(MANAGE_DOCUMENT_STATES)
             .name("Upload translations")
-            .showCondition(ShowConditions.featureFlagsEnabled(FeatureFlag.TRANSLATION_REQUESTS))
+            .showCondition(ShowConditions.featureFlagsEnabled(FeatureFlag.TRANSLATION_WORKSPACE))
             .grant(Permission.CRU, TranslationRoles.UPLOADERS)
             .onStart(this::start);
     }
 
     private ExternalStartResponse<TranslationStart> start(ExternalStartRequest start) {
         requireAvailable();
+        // CCD's grant keeps the event from anyone else; this refuses them if it ever lets one through.
+        if (!mayUpload()) {
+            throw ExternalRejection.because(NOT_PERMITTED);
+        }
         PcsCaseEntity pcsCase = pcsCaseService.loadCase(start.caseReference());
         TranslationLink link = start.clientContext().as(TranslationLink.class).orElse(TranslationLink.NONE);
         return ExternalStartResponse.started(new TranslationStart(
             orderCaseContext.of(pcsCase),
             translationRows.of(pcsCase),
             selected(pcsCase, link).map(DocumentTranslationEntity::getId).orElse(null),
-            mayUpload(),
             DESCRIPTION_LIMIT));
     }
 
@@ -154,7 +157,7 @@ public class TranslationWorkspace implements CCDConfig<PCSCase, State, UserRole>
     }
 
     private void requireAvailable() {
-        if (!featureToggleService.isEnabled(FeatureFlag.TRANSLATION_REQUESTS)) {
+        if (!featureToggleService.isEnabled(FeatureFlag.TRANSLATION_WORKSPACE)) {
             throw ExternalRejection.because(NOT_AVAILABLE);
         }
     }

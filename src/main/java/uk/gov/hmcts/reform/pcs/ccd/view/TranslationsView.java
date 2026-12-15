@@ -13,8 +13,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.TranslationLinks;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.TranslationRows;
 import uk.gov.hmcts.reform.pcs.exception.TemplateRenderingException;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.io.IOException;
 import java.io.StringWriter;
@@ -24,41 +22,46 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The Translations tab: the case's translations, pending ones first. Whoever may upload translations is linked to the
- * translation workspace, at each pending one and for something not listed.
+ * The Translations tab: the case's translations, waiting ones first. Whoever may upload translations is linked to each
+ * way of uploading that is on: pcs-frontend's workspace, at each waiting translation and for something not listed, and
+ * XUI's Upload translations event.
  */
 @Component
 @AllArgsConstructor
 public class TranslationsView {
 
     private final PebbleEngine pebbleEngine;
-    private final FeatureToggleService featureToggleService;
     private final TranslationRows translationRows;
     private final TranslationLinks translationLinks;
     private final UserRoleService userRoleService;
 
-    /** A translation as the tab shows it, with the link to upload it if this user may. */
+    /** A translation as the tab shows it, with the link to upload it in the workspace if this user may. */
     public record Row(TranslationStart.Translation translation, String uploadUrl) {
     }
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
-        if (!featureToggleService.isEnabled(FeatureFlag.TRANSLATION_REQUESTS)) {
+        boolean workspace = translationLinks.workspaceOn();
+        boolean event = translationLinks.eventOn();
+        if (!workspace && !event) {
             return;
         }
         long caseReference = pcsCaseEntity.getCaseReference();
-        // The links name the user, so the frontend signs in again anyone else whose session it holds.
+        // The workspace's links name the user, so the frontend signs in again anyone else whose session it holds.
         Optional<String> uploader = Optional.of(userRoleService.getCurrentUserOrganisationalRoles())
             .filter(roles -> TranslationRoles.mayUpload(roles.roles()))
             .map(UserRoles::userId);
         List<Row> rows = translationRows.of(pcsCaseEntity).stream()
             .map(translation -> new Row(translation, uploader
-                .filter(user -> translation.status() == TranslationStart.Status.PENDING)
-                .map(user -> translationLinks.forUser(caseReference, user, translation.id()))
+                .filter(user -> workspace && translation.status() == TranslationStart.Status.PENDING)
+                .map(user -> translationLinks.workspace(caseReference, user, translation.id()))
                 .orElse(null)))
             .toList();
         Map<String, Object> context = new HashMap<>();
         context.put("rows", rows);
-        uploader.ifPresent(user -> context.put("otherUrl", translationLinks.forUser(caseReference, user, null)));
+        uploader.filter(user -> workspace)
+            .ifPresent(user -> context.put("otherUrl", translationLinks.workspace(caseReference, user, null)));
+        uploader.filter(user -> event)
+            .ifPresent(user -> context.put("eventUrl", translationLinks.event(caseReference)));
         StringWriter writer = new StringWriter();
         try {
             pebbleEngine.getTemplate("tabs/translations").evaluate(writer, context);

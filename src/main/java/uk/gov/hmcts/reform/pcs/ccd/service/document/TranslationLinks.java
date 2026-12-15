@@ -8,12 +8,15 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import java.util.UUID;
 
 /**
- * Links that open the upload of one translation. With translation requests they go to pcs-frontend's translation
- * workspace, through its event route, which checks the user is the one the link was made for and hands the
- * translation on to the event's start; before them, to XUI's upload event, which takes the translation from the task.
+ * Links that open the upload of a translation, in whichever way of uploading is on: pcs-frontend's translation
+ * workspace, through its event route, which checks the user is the one the link was made for and hands the translation
+ * on to the event's start; XUI's Upload translations event; or, with neither, XUI's upload of one translation.
  */
 @Component
 public class TranslationLinks {
+
+    /** The XUI event, which lists every waiting translation, the task's first. */
+    public static final String UPLOAD_TRANSLATIONS = "uploadTranslations";
 
     private final String frontendUrl;
     private final FeatureToggleService featureToggleService;
@@ -25,17 +28,30 @@ public class TranslationLinks {
 
     /** The link in a translation's task, which names the task for the upload to complete. */
     public String fromTask(long caseReference, UUID translationId) {
-        if (!featureToggleService.isEnabled(FeatureFlag.TRANSLATION_REQUESTS)) {
-            return "/cases/case-details/%d/trigger/uploadTranslation?tid=${[id]}".formatted(caseReference);
+        if (workspaceOn()) {
+            return workspace(caseReference, "${[EXPECTED_SUB]}", translationId) + "&taskId=${[id]}";
         }
-        return "%s/cases/%d/event/ext:uploadTranslation?expected_sub=${[EXPECTED_SUB]}&translationId=%s&taskId=${[id]}"
-            .formatted(frontendUrl, caseReference, translationId);
+        String event = eventOn() ? UPLOAD_TRANSLATIONS : "uploadTranslation";
+        return "/cases/case-details/%d/trigger/%s?tid=${[id]}".formatted(caseReference, event);
     }
 
-    /** The link from the case, for the user viewing it, selecting the translation if one is given. */
-    public String forUser(long caseReference, String userId, UUID translationId) {
+    /** The workspace, for the user viewing the case, selecting the translation if one is given. */
+    public String workspace(long caseReference, String userId, UUID translationId) {
         String link = "%s/cases/%d/event/ext:uploadTranslation?expected_sub=%s".formatted(frontendUrl, caseReference,
             userId);
         return translationId == null ? link : link + "&translationId=" + translationId;
+    }
+
+    /** XUI's Upload translations event. */
+    public String event(long caseReference) {
+        return "/cases/case-details/%d/trigger/%s".formatted(caseReference, UPLOAD_TRANSLATIONS);
+    }
+
+    public boolean workspaceOn() {
+        return featureToggleService.isEnabled(FeatureFlag.TRANSLATION_WORKSPACE);
+    }
+
+    public boolean eventOn() {
+        return featureToggleService.isEnabled(FeatureFlag.TRANSLATION_UPLOAD_EVENT);
     }
 }

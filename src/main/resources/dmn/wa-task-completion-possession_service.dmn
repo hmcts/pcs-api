@@ -185,6 +185,17 @@
           <text>"Auto"</text>
         </outputEntry>
       </rule>
+      <rule id="DecisionRule_t7rnsl8">
+        <inputEntry id="UnaryTests_t7rnsl8">
+          <text>"uploadTranslations"</text>
+        </inputEntry>
+        <outputEntry id="LiteralExpression_t7rnsl8a">
+          <text>"TranslateDocument"</text>
+        </outputEntry>
+        <outputEntry id="LiteralExpression_t7rnsl8b">
+          <text>"Auto"</text>
+        </outputEntry>
+      </rule>
       <rule id="DecisionRule_0lcd9te">
         <description>No associated task</description>
         <inputEntry id="UnaryTests_1drz8vr">

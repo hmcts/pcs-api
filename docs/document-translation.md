@@ -52,19 +52,34 @@ submission with several documents gives the WLU several tasks; that is open for 
 - **Uploads nobody asked for** (the ticket's "Next steps" event): a row created already translated, against the
   chosen case document, or with a description for "Other".
 
-## The translation workspace and its links
+## Two ways to upload, for the team to compare
 
-Uploads happen in pcs-frontend's translation workspace, an external event (`ext:uploadTranslation`) built like make
-order and confirm order review.
+Both upload against the same rows, and each has its own event and flag, so both can be on together.
 
-- **Left**: one entry per `document_translation` row. Each shows its Case File View name, its date (the date made, for
-  an order), who it is for, the languages and its status (waiting, uploaded or cancelled). Selecting one previews
-  its source PDF, which the frontend fetches from the case document store as the user, and only for rows pcs-api sent.
-- **Right**: the selected document's upload: one PDF, submitted on its own as one event, which completes its row and
-  task. A large batch can be done in sittings. "Something not listed" takes a description (up to 75 characters) and
-  a language, and has no source document.
-- **Links**: the task, the Translations tab and Next steps all open the workspace. A link naming a translation
-  selects it.
+### 1. XUI: `uploadTranslations` (`translation-upload-event-enabled`)
+
+An ordinary CCD event in pcs-api. Its start lists every waiting row in a collection that cannot be added to or
+removed from (`#COLLECTION(allowUpdate)`). Each item shows the document's Case File View name, its date (the date
+made, for an order), who it is for and the languages, read-only. It also has the source `Document`, read-only, which
+XUI shows as a link to open or download, and an optional upload for the translated PDF. The item's id is the row's
+id. "Something not listed" is a second, normal collection: a description, a language and a PDF.
+
+Submitting completes every item filled in, and its task, and leaves the rest waiting. A task's link (`?tid=`) puts
+its row first. As XUI then completes that task on submit, the event refuses a submission that does not upload the
+task's row. Validation covers PDF only, at most 25 uploads per event and the "Other" description, both on the page
+and again on submit.
+
+### 2. pcs-frontend: `ext:uploadTranslation` (`translation-workspace-enabled`)
+
+pcs-frontend's translation workspace, an external event built like make order and confirm order review. Each
+waiting row is a pair. On the left: the document, its date, who it is for, the languages, its status, and a Download
+link. The frontend streams the file from the case document store with the user's token, in whatever format it is,
+showing its type and size. On the right: the translated PDF's upload, submitted on its own as one event, which
+completes that row and its task. A large batch can be done in sittings. "Something not listed" takes a description
+(up to 75 characters), a language and a PDF.
+
+The task, the Translations tab and Next steps all open the workspace. A link naming a translation, or a document,
+highlights its row and scrolls to it.
 
 ```
 WA task / Translations tab link
@@ -72,32 +87,39 @@ WA task / Translations tab link
     -> pcs-frontend checks expected_sub is the signed-in user and hands translationId and taskId on
     -> /case/{ref}/translations?translationId=..&taskId=..
          starts ext:uploadTranslation with Client-Context {"translationId": ..}
-         pcs-api's start returns the case's rows, the selected one and whether this user may upload
-Next steps -> XUI redirects ext: events to pcs-frontend with expected_sub -> the same page, nothing selected
+         pcs-api's start returns the case's rows, and the one the link names
+    -> /case/{ref}/translations?highlight=..#translation-..
+Next steps -> XUI redirects ext: events to pcs-frontend with expected_sub -> the same page, nothing highlighted
 ```
 
-Why this flow: ExUI passes only `?tid=` into the client context it sends CCD, so a link outside a task cannot tell an
-ExUI event which document it is for, and pcs-api does not know WA task ids. An `ext:` event's start, made by
-pcs-frontend, carries its own client context. This is the existing make order pattern, and it keeps no server-side
-state.
+Why the external event for links: ExUI passes only `?tid=` into the client context it sends CCD, so a link outside a
+task cannot tell an ExUI event which document it is for, and pcs-api does not know WA task ids. An `ext:` event's
+start, made by pcs-frontend, carries its own client context. This is the existing make order pattern, and it keeps
+no server-side state.
 
-Authority stays in pcs-api. The CCD grant limits the event to the Welsh Language Unit and hearing centre roles
-(`wlu-admin`, `wlu-team-leader`, `hearing-centre-admin`, `hearing-centre-team-leader`). The start says whether this
-user may upload, from their role assignments, and the submit checks again. The frontend shows only what it is told.
-The upload is attached to the case with the document store's hash token, as draft uploads are. A task is completed
-as the user when the upload came from its link; otherwise it is cancelled by its row id.
+### Who may upload
 
-Before the flag, a task links to the ExUI `uploadTranslation` event with `?tid=`, as on #3411.
+The CCD grant on both events is the Welsh Language Unit and hearing centre roles (`wlu-admin`, `wlu-team-leader`,
+`hearing-centre-admin`, `hearing-centre-team-leader`). The workspace's start and submit also refuse anyone else, from
+their role assignments. The frontend has no role logic: it starts the event with the user's token and shows a "no
+access" page when that is refused. An upload from the workspace is attached to the case with the document store's
+hash token, as draft uploads are.
+
+### Tasks and links
+
+A task's link goes to the workspace if it is on, else to the XUI event if that is on, else to #3411's single upload.
+An upload completes its own task: XUI completes the task it started from, the workspace completes as the user the
+task its link named, and any other row's task is cancelled by the row's id.
 
 ## Replacing the `*_TRANSLATED` types and radios
 
 The ticket's radios record a submission and a `*_TRANSLATED` type, but not which document. "What does the
 translation relate to?" offers the main claim, applications, counterclaims, responses and Other. "What have you
 translated?" offers a form or a supporting document. Here every document needing translation is a row, so staff
-choose the document itself. They pick it from the workspace's list, or arrive with it chosen from a task or the tab.
+choose the document itself, from either upload's list, or arrive with it chosen from a task or the tab.
 A translation is identified by its row, never by its type. The ticket's other rules are kept: language, PDF only, one
-file per translation, the roles, the 75-character "Other" description and the feature flag. The 25-file limit does
-not apply, as each upload is an event of its own.
+file per translation, the roles, the 75-character "Other" description and the feature flag. The 25-file limit applies
+to the XUI event. In the workspace each upload is an event of its own.
 
 ## Migrating master's translate tasks
 

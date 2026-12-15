@@ -78,6 +78,8 @@ public class ShowConditions {
             case HEARING_AND_NOTIFICATION_TABS -> "hearingAndNotificationTabsEnabled";
             case MANAGE_HEARING_R2 -> "manageHearingR2Enabled";
             case TRANSLATION_REQUESTS -> "translationRequestsEnabled";
+            case TRANSLATION_UPLOAD_EVENT -> "translationUploadEventEnabled";
+            case TRANSLATION_WORKSPACE -> "translationWorkspaceEnabled";
             default -> throw new IllegalArgumentException("Flag %s does not have a CCD field yet"
                                                               .formatted(featureFlag.name()));
         };

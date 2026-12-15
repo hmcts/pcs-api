@@ -26,6 +26,8 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.HEARING_AND_NOTIFICATI
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MANAGE_HEARING_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.TRANSLATION_REQUESTS;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.TRANSLATION_UPLOAD_EVENT;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.TRANSLATION_WORKSPACE;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_4;
@@ -49,7 +51,9 @@ class ShowConditionsTest {
         Map.entry(HEARING_AND_NOTIFICATION_TABS, "featureFlags.hearingAndNotificationTabsEnabled"),
         Map.entry(BAILIFF_MANAGEMENT, "featureFlags.bailiffManagementEnabled"),
         Map.entry(MANAGE_HEARING_R2, "featureFlags.manageHearingR2Enabled"),
-        Map.entry(TRANSLATION_REQUESTS, "featureFlags.translationRequestsEnabled")
+        Map.entry(TRANSLATION_REQUESTS, "featureFlags.translationRequestsEnabled"),
+        Map.entry(TRANSLATION_UPLOAD_EVENT, "featureFlags.translationUploadEventEnabled"),
+        Map.entry(TRANSLATION_WORKSPACE, "featureFlags.translationWorkspaceEnabled")
     );
 
     @Test

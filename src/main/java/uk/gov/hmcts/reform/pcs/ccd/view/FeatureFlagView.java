@@ -32,6 +32,8 @@ public class FeatureFlagView {
                                         chosenUsersOrRelease2(FeatureFlag.HEARING_AND_NOTIFICATION_TABS))
                                     .manageHearingR2Enabled(chosenUsersOrRelease2(FeatureFlag.MANAGE_HEARING_R2))
                                     .translationRequestsEnabled(getFlag(FeatureFlag.TRANSLATION_REQUESTS))
+                                    .translationUploadEventEnabled(getFlag(FeatureFlag.TRANSLATION_UPLOAD_EVENT))
+                                    .translationWorkspaceEnabled(getFlag(FeatureFlag.TRANSLATION_WORKSPACE))
                                     .build());
     }
 

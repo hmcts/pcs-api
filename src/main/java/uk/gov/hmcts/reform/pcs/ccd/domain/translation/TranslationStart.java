@@ -8,12 +8,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * What the translation workspace is sent when it opens: the case, each of its translations as staff know them, oldest
- * request first, the one the link opened, and whether this user may upload. pcs-api decides who may upload; the page
- * only shows what it is told.
+ * What the translation workspace is sent when it opens: the case, each of its translations as staff know them, waiting
+ * ones first, and the one the link opened. Only those who may upload translations are sent it.
  */
 public record TranslationStart(OrderStart.CaseContext caseContext, List<Translation> translations, UUID selected,
-                               boolean mayUpload, int descriptionLimit) {
+                               int descriptionLimit) {
 
     /** Pending until its translated document arrives, unless it is cancelled first. */
     public enum Status { PENDING, UPLOADED, CANCELLED }
@@ -29,6 +28,7 @@ public record TranslationStart(OrderStart.CaseContext caseContext, List<Translat
                               Document translated) {
     }
 
-    public record Document(String url, String binaryUrl, String filename) {
+    /** A document as the document store has it, with its type and size where they are known. */
+    public record Document(String url, String binaryUrl, String filename, String contentType, Long size) {
     }
 }

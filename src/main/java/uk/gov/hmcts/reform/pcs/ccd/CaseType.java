@@ -175,7 +175,8 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field("notificationsMarkdown", NEVER_SHOW);
 
         builder.tab("translations", "Translations")
-            .showCondition(ShowConditions.featureFlagsEnabled(FeatureFlag.TRANSLATION_REQUESTS))
+            .showCondition(ShowConditions.or(ShowConditions.featureFlagsEnabled(FeatureFlag.TRANSLATION_WORKSPACE),
+                ShowConditions.featureFlagsEnabled(FeatureFlag.TRANSLATION_UPLOAD_EVENT)))
             .field("translationsMarkdownLabel")
             .field("translationsMarkdown", NEVER_SHOW);
 

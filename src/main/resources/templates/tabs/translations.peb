@@ -2,6 +2,7 @@
    plaintext, with those characters escaped, so they show as typed and cannot break the tab. #}
 <div class="govuk-width-container">
   <h2 class="govuk-heading-m">Translations</h2>
+  {% if eventUrl is not null %}<p class="govuk-body"><a class="govuk-link" href="{{ eventUrl }}">Upload translations</a></p>{% endif %}
   {% if otherUrl is not null %}<p class="govuk-body"><a class="govuk-link" href="{{ otherUrl }}">Upload a translation of something not listed</a></p>{% endif %}
   {% if rows is empty %}
   <p class="govuk-body">No documents on this case need translating.</p>

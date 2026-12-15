@@ -95,6 +95,7 @@ public class TranslationRows {
 
     private static TranslationStart.Document document(DocumentEntity document) {
         return document == null ? null
-            : new TranslationStart.Document(document.getUrl(), document.getBinaryUrl(), document.getFileName());
+            : new TranslationStart.Document(document.getUrl(), document.getBinaryUrl(), document.getFileName(),
+                document.getContentType(), document.getSize());
     }
 }

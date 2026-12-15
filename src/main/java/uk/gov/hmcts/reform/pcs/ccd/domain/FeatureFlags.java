@@ -22,5 +22,7 @@ public class FeatureFlags {
     private VerticalYesNo hearingAndNotificationTabsEnabled;
     private VerticalYesNo manageHearingR2Enabled;
     private VerticalYesNo translationRequestsEnabled;
+    private VerticalYesNo translationUploadEventEnabled;
+    private VerticalYesNo translationWorkspaceEnabled;
 
 }

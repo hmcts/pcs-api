@@ -77,6 +77,7 @@ class TranslationWorkspaceIT extends OrderEventIT {
     @BeforeEach
     void translationRequestsOn() {
         doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.TRANSLATION_REQUESTS);
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.TRANSLATION_WORKSPACE);
         caseReference = cases.issue();
         unit = events.registerActor("Welsh", "Translator", "caseworker-pcs", "wlu-admin");
     }
@@ -97,7 +98,6 @@ class TranslationWorkspaceIT extends OrderEventIT {
         TranslationStart opened = workspace.start();
 
         assertThat(opened.selected()).isEqualTo(defence);
-        assertThat(opened.mayUpload()).isTrue();
         assertThat(opened.descriptionLimit()).isEqualTo(75);
         assertThat(opened.translations()).extracting(Translation::id, Translation::name, Translation::recipient,
                 Translation::from, Translation::to, Translation::status)
@@ -172,15 +172,13 @@ class TranslationWorkspaceIT extends OrderEventIT {
     }
 
     @Test
-    @DisplayName("tells the page a user who may not upload translations may not, and refuses their upload")
+    @DisplayName("refuses to open for a user who may not upload translations")
     void refusesAUserWhoMayNotUpload() {
-        UUID defence = request("Defence - Defendant 1.pdf");
+        request("Defence - Defendant 1.pdf");
         Actor judge = events.registerActor("Sarah", "Hughes", "caseworker-pcs", "judiciary");
         var asJudge = events.external(caseReference, UPLOAD_TRANSLATION).as(judge);
 
-        assertThat(asJudge.start().mayUpload()).isFalse();
-        assertThat(asJudge.submitExpectingRejection(new UploadTranslationRequest(defence, null, null,
-            upload("Amddiffyniad.pdf"), null)).errors()).containsExactly(NOT_PERMITTED);
+        assertThat(asJudge.startExpectingRejection()).containsExactly(NOT_PERMITTED);
     }
 
     @Test
@@ -199,9 +197,9 @@ class TranslationWorkspaceIT extends OrderEventIT {
     }
 
     @Test
-    @DisplayName("is not available without translation requests")
+    @DisplayName("is not available with the workspace off")
     void isNotAvailableWithoutTranslationRequests() {
-        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.TRANSLATION_REQUESTS);
+        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.TRANSLATION_WORKSPACE);
 
         assertThat(workspace().startExpectingRejection()).containsExactly(NOT_AVAILABLE);
     }
