@@ -2,6 +2,8 @@ package uk.gov.hmcts.reform.pcs.notify.service;
 
 import io.pebbletemplates.pebble.PebbleEngine;
 import io.pebbletemplates.pebble.template.PebbleTemplate;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,6 +16,8 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.quality.Strictness;
+import uk.gov.hmcts.reform.pcs.notify.PebbleEmailTemplate;
+import uk.gov.hmcts.reform.pcs.notify.exception.EmailServiceException;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationRecipient;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
@@ -28,6 +32,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -65,7 +70,7 @@ class EmailServiceTest {
     void shouldRenderTemplateSpecificToTemplateLanguage(EmailTemplateLanguage templateLanguage) throws IOException {
         NotificationRecipient recipient = mock(NotificationRecipient.class);
         TemplatePersonalisation personalisation = mock(TemplatePersonalisation.class);
-        WarrantOutcomeEmailTemplate emailTemplate = WARRANT_OUTCOME_OTHER_INTERIM_RETURN;
+        TestEmailTemplate emailTemplate = TestEmailTemplate.TEST_TEMPLATE;
 
         stubPebbleTemplate("some rendered content");
 
@@ -76,7 +81,7 @@ class EmailServiceTest {
         ArgumentCaptor<String> templateNameCaptor = ArgumentCaptor.forClass(String.class);
         verify(emailPebbleEngine).getTemplate(templateNameCaptor.capture());
         assertThat(templateNameCaptor.getValue())
-            .isEqualTo("notify/%s/%s", templateLanguage.getFolderName(), emailTemplate.getBodyTemplatePath());
+            .isEqualTo("notify/%s/test/template/path", templateLanguage.getFolderName());
     }
 
 
@@ -92,7 +97,7 @@ class EmailServiceTest {
         // When
         underTest.sendEmail(
             recipient,
-            WARRANT_OUTCOME_EXPIRED,
+            TestEmailTemplate.TEST_TEMPLATE,
             EmailTemplateLanguage.WELSH,
             personalisation,
             ENFORCEMENT
@@ -115,7 +120,7 @@ class EmailServiceTest {
         // When
         underTest.sendEmail(
             recipient,
-            WARRANT_OUTCOME_OTHER_INTERIM_RETURN,
+            TestEmailTemplate.TEST_TEMPLATE,
             EmailTemplateLanguage.WELSH,
             personalisation,
             notificationType
@@ -137,7 +142,7 @@ class EmailServiceTest {
     @ParameterizedTest
     @MethodSource("subjectLanguageScenarios")
     void shouldSetSubjectBasedOnTemplateLanguage(EmailTemplateLanguage templateLanguage,
-                                                 WarrantOutcomeEmailTemplate emailTemplate,
+                                                 PebbleEmailTemplate emailTemplate,
                                                  String expectedSubject) throws IOException {
 
         NotificationRecipient recipient = mock(NotificationRecipient.class);
@@ -167,17 +172,63 @@ class EmailServiceTest {
             .containsEntry("subject", expectedSubject);
     }
 
+    @ParameterizedTest
+    @EnumSource(value = TestEmailTemplate.class, names = {"NULL_ENGLISH_SUBJECT", "BLANK_ENGLISH_SUBJECT"})
+    void shouldThrowExceptionIfEnglishSubjectIsNullOrBlank(TestEmailTemplate emailTemplate) throws IOException {
+        NotificationRecipient recipient = mock(NotificationRecipient.class);
+        TemplatePersonalisation personalisation = mock(TemplatePersonalisation.class);
+
+        stubPebbleTemplate("some rendered content");
+
+        // When
+        Throwable throwable = catchThrowable(() -> underTest.sendEmail(
+            recipient,
+            emailTemplate,
+            EmailTemplateLanguage.ENGLISH,
+            personalisation,
+            ENFORCEMENT
+        ));
+
+        // Then
+        assertThat(throwable)
+            .isInstanceOf(EmailServiceException.class)
+            .hasMessage("No English email subject set for %s", emailTemplate.name());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = TestEmailTemplate.class, names = {"NULL_WELSH_SUBJECT", "BLANK_WELSH_SUBJECT"})
+    void shouldThrowExceptionIfWelshSubjectIsNullOrBlank(TestEmailTemplate emailTemplate) throws IOException {
+        NotificationRecipient recipient = mock(NotificationRecipient.class);
+        TemplatePersonalisation personalisation = mock(TemplatePersonalisation.class);
+
+        stubPebbleTemplate("some rendered content");
+
+        // When
+        Throwable throwable = catchThrowable(() -> underTest.sendEmail(
+            recipient,
+            emailTemplate,
+            EmailTemplateLanguage.WELSH,
+            personalisation,
+            ENFORCEMENT
+        ));
+
+        // Then
+        assertThat(throwable)
+            .isInstanceOf(EmailServiceException.class)
+            .hasMessage("No Welsh email subject set for %s", emailTemplate.name());
+    }
+
     private static Stream<Arguments> subjectLanguageScenarios() {
         return Stream.of(
             arguments(
                 EmailTemplateLanguage.ENGLISH,
-                WARRANT_OUTCOME_EXPIRED,
-                "Your warrant has expired"
+                TestEmailTemplate.TEST_TEMPLATE,
+                "Test English subject"
             ),
             arguments(
                 EmailTemplateLanguage.WELSH,
-                WARRANT_OUTCOME_EXPIRED,
-                "Your warrant has expired / Mae eich warant wedi dod i ben"
+                TestEmailTemplate.TEST_TEMPLATE,
+                "Test English subject / Test Welsh subject"
             )
         );
     }
@@ -193,4 +244,19 @@ class EmailServiceTest {
 
         return pebbleTemplate;
     }
+
+    @Getter
+    @RequiredArgsConstructor
+    private enum TestEmailTemplate implements PebbleEmailTemplate {
+        TEST_TEMPLATE("Test English subject", "Test Welsh subject", "test/template/path"),
+        NULL_ENGLISH_SUBJECT(null, "Test Welsh subject", "test/template/path"),
+        BLANK_ENGLISH_SUBJECT("", "Test Welsh subject", "test/template/path"),
+        NULL_WELSH_SUBJECT("Test English subject", null, "test/template/path"),
+        BLANK_WELSH_SUBJECT("Test English subject", "", "test/template/path");
+
+        final String englishSubject;
+        final String welshSubject;
+        final String bodyTemplatePath;
+    }
+
 }
