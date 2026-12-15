@@ -25,6 +25,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -69,6 +70,11 @@ public class ClaimEntity {
 
     @Enumerated(EnumType.STRING)
     private ClaimantType claimantType;
+
+    @Enumerated(EnumType.STRING)
+    private ClaimMadeFor claimMadeFor;
+
+    private String legalRepOrganisationName;
 
     private String claimTypeKey;
 
@@ -215,6 +221,11 @@ public class ClaimEntity {
     @JsonIgnore
     public boolean isCitizenClaim() {
         return pcsCase != null && pcsCase.isCitizenClaim();
+    }
+
+    @JsonIgnore
+    public boolean isPrivateLandlordClaim() {
+        return ClaimantType.isPrivateLandlord(claimantType);
     }
 
     public void addFeePayment(FeePaymentEntity feePayment) {
@@ -486,5 +497,13 @@ public class ClaimEntity {
 
     public void setClaimFormDocument(DocumentEntity claimFormDocument) {
         this.claimFormDocument = claimFormDocument;
+    }
+
+    public void setClaimMadeFor(ClaimMadeFor claimMadeFor) {
+        this.claimMadeFor = claimMadeFor;
+    }
+
+    public void setLegalRepOrganisationName(String legalRepOrganisationName) {
+        this.legalRepOrganisationName = legalRepOrganisationName;
     }
 }

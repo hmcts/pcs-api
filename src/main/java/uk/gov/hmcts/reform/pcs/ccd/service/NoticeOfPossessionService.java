@@ -6,14 +6,22 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.CanUploadNoticeServedDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+
+import java.util.List;
 
 @Service
 public class NoticeOfPossessionService {
 
     public NoticeOfPossessionEntity createNoticeOfPossessionEntity(PCSCase pcsCase) {
+
+        if (pcsCase.isPrivateLandlordCase()) {
+            return createPrivateLandlordNoticeOfPossessionEntity(pcsCase);
+        }
 
         NoticeOfPossessionEntity noticeOfPossessionEntity = new NoticeOfPossessionEntity();
 
@@ -61,6 +69,62 @@ public class NoticeOfPossessionService {
                 noticeOfPossessionEntity.setNoticeDateTime(noticeServedDetails.getOtherDateTime());
                 noticeOfPossessionEntity.setNoticeDetails(noticeServedDetails.getOtherExplanation());
             }
+        }
+
+        return noticeOfPossessionEntity;
+    }
+
+    private static NoticeOfPossessionEntity createPrivateLandlordNoticeOfPossessionEntity(PCSCase pcsCase) {
+        NoticeOfPossessionEntity noticeOfPossessionEntity = new NoticeOfPossessionEntity();
+        boolean wales = pcsCase.getLegislativeCountry() == LegislativeCountry.WALES;
+        WalesNoticeDetails walesNoticeDetails = pcsCase.getWalesNoticeDetails();
+
+        YesOrNo noticeServed = getNoticeServed(pcsCase);
+        noticeOfPossessionEntity.setNoticeServed(noticeServed);
+
+        if (noticeServed == YesOrNo.NO) {
+            noticeOfPossessionEntity.setNoticeStatement(wales
+                ? walesNoticeDetails.getNoticeStatement()
+                : pcsCase.getNoticeNotServedReason());
+            return noticeOfPossessionEntity;
+        }
+        if (noticeServed != YesOrNo.YES) {
+            return noticeOfPossessionEntity;
+        }
+
+        if (wales) {
+            noticeOfPossessionEntity.setNoticeType(walesNoticeDetails.getTypeOfNoticeServed());
+        }
+
+        NoticeServedDetails noticeServedDetails = pcsCase.getNoticeServedDetails();
+        if (noticeServedDetails == null) {
+            return noticeOfPossessionEntity;
+        }
+
+        VerticalYesNo ableToUpload = noticeServedDetails.getPrivateLandlordAbleToUploadDocument();
+        if (ableToUpload != null) {
+            noticeOfPossessionEntity.setIsAbleToUploadDocument(YesOrNo.from(ableToUpload.toBoolean()));
+        }
+        if (ableToUpload == VerticalYesNo.NO) {
+            noticeOfPossessionEntity.setUnableToUploadReason(noticeServedDetails.getUnableToUploadReason());
+        }
+
+        PrivateLandlordNoticeMethods.earliestMethod(noticeServedDetails).ifPresent(primary -> {
+            noticeOfPossessionEntity.setServingMethod(primary);
+            noticeOfPossessionEntity.setNoticeDate(PrivateLandlordNoticeMethods.dateFor(noticeServedDetails, primary));
+            noticeOfPossessionEntity.setNoticeDetails(
+                PrivateLandlordNoticeMethods.detailsFor(noticeServedDetails, primary));
+        });
+
+        List<NoticeServiceMethod> methods = PrivateLandlordNoticeMethods.tickedMethods(noticeServedDetails);
+        for (int i = 0; i < methods.size(); i++) {
+            NoticeServiceMethod method = methods.get(i);
+            noticeOfPossessionEntity.addServiceMethod(NoticeServiceMethodEntity.builder()
+                .method(method)
+                .servedDate(PrivateLandlordNoticeMethods.dateFor(noticeServedDetails, method))
+                .details(PrivateLandlordNoticeMethods.detailsFor(noticeServedDetails, method))
+                .displayOrder(i + 1)
+                .build());
         }
 
         return noticeOfPossessionEntity;

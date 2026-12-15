@@ -2,11 +2,14 @@ package uk.gov.hmcts.reform.pcs.ccd.service.ground;
 
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsReasonsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
 
@@ -24,12 +27,16 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales.SERI
 public class WalesStandardClaimGroundService {
 
     public List<ClaimGroundEntity> createClaimGroundEntities(PCSCase pcsCase) {
+        if (isPrivateLandlordOtherContract(pcsCase)) {
+            return otherContractGroundEntities(pcsCase);
+        }
+
         GroundsForPossessionWales possessionGrounds = pcsCase.getGroundsForPossessionWales();
 
         Set<MandatoryGroundWales> mandatoryGrounds
             = Objects.requireNonNullElse(possessionGrounds.getMandatoryGrounds(), Set.of());
-        Set<DiscretionaryGroundWales> discretionaryGrounds
-            = Objects.requireNonNullElse(possessionGrounds.getDiscretionaryGrounds(), Set.of());
+        Set<DiscretionaryGroundWales> discretionaryGrounds =
+            possessionGrounds.chosenDiscretionaryGrounds();
         Set<EstateManagementGroundsWales> estateGrounds
             = Objects.requireNonNullElse(possessionGrounds.getEstateManagementGrounds(), Set.of());
 
@@ -43,7 +50,46 @@ public class WalesStandardClaimGroundService {
             addEstateManagementGroundEntities(claimGroundEntities, estateGrounds, reasons);
         }
 
+        if (possessionGrounds.hasPrivateLandlordOthers()) {
+            claimGroundEntities.add(PrivateLandlordClaimGroundService.othersGround(
+                possessionGrounds.getPrivateLandlordOtherGroundsDetails()));
+        }
+
         return claimGroundEntities;
+    }
+
+    private static boolean isPrivateLandlordOtherContract(PCSCase pcsCase) {
+        return pcsCase.isPrivateLandlordCase()
+            && pcsCase.getOccupationLicenceDetailsWales() != null
+            && pcsCase.getOccupationLicenceDetailsWales().getOccupationLicenceTypeWales()
+                == OccupationLicenceTypeWales.OTHER;
+    }
+
+    /**
+     * A private landlord's "Other" contract grounds, held as England's short list holds them and as a citizen's
+     * claim holds them: each with its own reason, and rent arrears without one.
+     */
+    private static List<ClaimGroundEntity> otherContractGroundEntities(PCSCase pcsCase) {
+        IntroductoryDemotedOtherGroundReason reasons = Objects.requireNonNullElseGet(
+            pcsCase.privateLandlordClaim().getPrivateLandlordOtherContractReasonsWales(),
+            IntroductoryDemotedOtherGroundReason::new);
+        return Objects.requireNonNullElse(pcsCase.privateLandlordClaim().getPrivateLandlordOtherContractGroundsWales(),
+                                          Set.<IntroductoryDemotedOrOtherGrounds>of())
+            .stream()
+            .sorted()
+            .map(ground -> ClaimGroundEntity.builder()
+                .category(ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER)
+                .code(ground.name())
+                .reason(switch (ground) {
+                    case ANTI_SOCIAL -> reasons.getAntiSocialBehaviourGround();
+                    case BREACH_OF_THE_TENANCY -> reasons.getBreachOfTheTenancyGround();
+                    case ABSOLUTE_GROUNDS -> reasons.getAbsoluteGrounds();
+                    case OTHER -> reasons.getOtherGround();
+                    case RENT_ARREARS -> null;
+                })
+                .isRentArrears(ground == IntroductoryDemotedOrOtherGrounds.RENT_ARREARS)
+                .build())
+            .toList();
     }
 
     private static void addMandatoryGroundEntities(List<ClaimGroundEntity> claimGroundEntities,

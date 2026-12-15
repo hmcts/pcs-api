@@ -6,6 +6,8 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -69,10 +71,11 @@ public class CitizenPossessionClaimCaseService {
 
     /**
      * Creates the shell case for a citizen claimant. Unlike the ExUI claim there is no organisation:
-     * the citizen reaches the case through the [CREATOR] case role CCD grants on creation.
+     * the citizen reaches the case through the [CREATOR] case role CCD grants on creation. The first draft holds
+     * the answers given before the case existed: the property, the eligibility answers and Help with Fees.
      */
     public void createCase(long caseReference, AddressUK propertyAddress, CitizenClaimEligibility eligibility,
-                           LegislativeCountry legislativeCountry) {
+                           LegislativeCountry legislativeCountry, CitizenClaimHelpWithFees helpWithFees) {
         PcsCaseEntity pcsCaseEntity = new PcsCaseEntity();
         pcsCaseEntity.setCaseReference(caseReference);
         pcsCaseEntity.setPropertyAddress(addressMapper.toAddressEntityAndNormalise(propertyAddress));
@@ -90,6 +93,7 @@ public class CitizenPossessionClaimCaseService {
             .citizenPossessionClaim(CitizenPossessionClaim.builder()
                                         .propertyAddress(propertyAddress)
                                         .eligibility(withCountry(eligibility, legislativeCountry))
+                                        .helpWithFees(helpWithFees)
                                         .build())
             .build();
         draftCaseDataService.patchUnsubmittedEventData(caseReference, draft, citizenMakePossessionClaim);
@@ -190,11 +194,21 @@ public class CitizenPossessionClaimCaseService {
 
     /** The claim without what only pcs-api may set, and without what describes only the request that sent it. */
     public static CitizenPossessionClaim withoutServerOwnedFields(CitizenPossessionClaim claim) {
+        CitizenClaimSubmission submission = claim.getSubmission();
         return claim.toBuilder()
             .propertyAddress(null)
             .draftVersion(null)
+            .submission(submission == null ? null : submission.toBuilder()
+                .serviceRequestReference(null)
+                .feeAmount(null)
+                .paymentStatus(null)
+                .build())
             .saveForLater(null)
             .build();
+    }
+
+    public void deleteDraft(long caseReference) {
+        draftCaseDataService.deleteUnsubmittedCaseData(caseReference, citizenMakePossessionClaim);
     }
 
 }

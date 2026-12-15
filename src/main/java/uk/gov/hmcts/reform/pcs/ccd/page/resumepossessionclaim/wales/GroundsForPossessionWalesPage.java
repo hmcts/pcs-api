@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales;
 
+import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
@@ -14,7 +15,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PrivateLandlordDiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
+import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 import uk.gov.hmcts.reform.pcs.ccd.util.StringUtils;
 
 import java.util.ArrayList;
@@ -22,14 +25,22 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.PRIVATE_LANDLORD;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.WALES;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession.OTHER_GROUNDS_DETAILS_LABEL;
 
 // Grounds for possession Standard Contract and Other Contract
 @Component
 @Slf4j
+@AllArgsConstructor
 public class GroundsForPossessionWalesPage implements CcdPageConfiguration {
 
     private static final String DISCRETIONARY_GROUNDS = "possessionGroundsWales_DiscretionaryGrounds";
+    private static final String PRIVATE_LANDLORD_DISCRETIONARY_GROUNDS =
+        "possessionGroundsWales_PrivateLandlordDiscretionaryGrounds";
+
+    private final TextAreaValidationService textAreaValidationService;
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -37,7 +48,8 @@ public class GroundsForPossessionWalesPage implements CcdPageConfiguration {
             .page("groundsForPossessionWales", this::midEvent)
             .pageLabel("What are your grounds for possession?")
             .showCondition(WALES + " AND "
-                + "(occupationLicenceTypeWales=\"STANDARD_CONTRACT\" OR occupationLicenceTypeWales=\"OTHER\")")
+                + "(occupationLicenceTypeWales=\"STANDARD_CONTRACT\" OR occupationLicenceTypeWales=\"OTHER\")"
+                + " AND showPrivateLandlordOtherContractGroundsWales!=\"Yes\"")
             .label(
                 "groundsForPossessionWales-info",
                 """
@@ -52,12 +64,19 @@ public class GroundsForPossessionWalesPage implements CcdPageConfiguration {
                 """
             )
             .complex(PCSCase::getGroundsForPossessionWales)
-                .optional(GroundsForPossessionWales::getDiscretionaryGrounds)
+                .optional(GroundsForPossessionWales::getDiscretionaryGrounds, NOT_PRIVATE_LANDLORD, true)
+                .optional(GroundsForPossessionWales::getPrivateLandlordDiscretionaryGrounds, PRIVATE_LANDLORD)
+                .mandatory(GroundsForPossessionWales::getPrivateLandlordOtherGroundsDetails,
+                           ShowConditions.fieldContains(PRIVATE_LANDLORD_DISCRETIONARY_GROUNDS,
+                                                        PrivateLandlordDiscretionaryGroundWales.OTHERS))
                 .optional(
                     GroundsForPossessionWales::getEstateManagementGrounds,
-                    ShowConditions.fieldContains(DISCRETIONARY_GROUNDS,
-                                                 DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160
-                    )
+                    ShowConditions.or(
+                        ShowConditions.fieldContains(DISCRETIONARY_GROUNDS,
+                                                     DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160),
+                        ShowConditions.fieldContains(PRIVATE_LANDLORD_DISCRETIONARY_GROUNDS,
+                                                     PrivateLandlordDiscretionaryGroundWales
+                                                         .ESTATE_MANAGEMENT_GROUNDS_S160))
                 )
                 .optional(GroundsForPossessionWales::getMandatoryGrounds)
                 .done()
@@ -77,6 +96,15 @@ public class GroundsForPossessionWalesPage implements CcdPageConfiguration {
             data.setGroundsForPossessionWales(grounds);
         }
 
+        boolean privateLandlord = data.isPrivateLandlordCase();
+        if (privateLandlord) {
+            grounds.setDiscretionaryGrounds(grounds.getPrivateLandlordDiscretionaryGrounds() == null
+                                                ? null : grounds.chosenDiscretionaryGrounds());
+            if (!grounds.hasPrivateLandlordOthers()) {
+                grounds.setPrivateLandlordOtherGroundsDetails(null);
+            }
+        }
+
         Set<DiscretionaryGroundWales> discretionaryGrounds =
             Objects.requireNonNullElse(grounds.getDiscretionaryGrounds(), Set.of());
         Set<MandatoryGroundWales> mandatoryGrounds =
@@ -88,9 +116,13 @@ public class GroundsForPossessionWalesPage implements CcdPageConfiguration {
         boolean hasMandatory = !mandatoryGrounds.isEmpty();
 
         // at least one from Discretionary OR Mandatory
-        if (!hasDiscretionary && !hasMandatory) {
+        if (!hasDiscretionary && !hasMandatory && !grounds.hasPrivateLandlordOthers()) {
             errors.add("Please select at least one ground.");
         }
+
+        errors.addAll(textAreaValidationService.validateSingleTextArea(
+            grounds.getPrivateLandlordOtherGroundsDetails(), OTHER_GROUNDS_DETAILS_LABEL,
+            TextAreaValidationService.MEDIUM_TEXT_LIMIT));
 
         // if Estate management parent ticked, require sub-selection
         if (discretionaryGrounds.contains(DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160)) {
@@ -136,6 +168,10 @@ public class GroundsForPossessionWalesPage implements CcdPageConfiguration {
         } else if (hasOtherOptions) {
             data.setShowASBQuestionsPageWales(YesOrNo.NO);
             data.setShowReasonsForGroundsPageWales(YesOrNo.YES);
+        } else {
+            // Only a private landlord's "Others", which is described on this page
+            data.setShowASBQuestionsPageWales(YesOrNo.NO);
+            data.setShowReasonsForGroundsPageWales(YesOrNo.NO);
         }
 
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()

@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales;
 
+import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
@@ -10,23 +11,35 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PrivateLandlordDiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractDiscretionaryGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractMandatoryGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
+import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractDiscretionaryGroundsWales.ANTISOCIAL_BEHAVIOUR_S157;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractDiscretionaryGroundsWales.ESTATE_MANAGEMENT_GROUNDS_S160;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractDiscretionaryGroundsWales.OTHER_BREACH_OF_CONTRACT_S157;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractDiscretionaryGroundsWales.RENT_ARREARS_S157;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.PRIVATE_LANDLORD;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.WALES;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession.OTHER_GROUNDS_DETAILS_LABEL;
 
 @Component
+@AllArgsConstructor
 public class SecureContractGroundsForPossessionWalesPage implements CcdPageConfiguration {
 
     private static final String DISCRETIONARY_GROUNDS = "secureGroundsWales_DiscretionaryGrounds";
+    private static final String PRIVATE_LANDLORD_DISCRETIONARY_GROUNDS =
+        "secureGroundsWales_PrivateLandlordDiscretionaryGrounds";
+
+    private final TextAreaValidationService textAreaValidationService;
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -48,11 +61,18 @@ public class SecureContractGroundsForPossessionWalesPage implements CcdPageConfi
                </p>
                """)
             .complex(PCSCase::getSecureContractGroundsForPossessionWales)
-                .optional(SecureContractGroundsForPossessionWales::getDiscretionaryGrounds)
+                .optional(SecureContractGroundsForPossessionWales::getDiscretionaryGrounds, NOT_PRIVATE_LANDLORD, true)
+                .optional(SecureContractGroundsForPossessionWales::getPrivateLandlordDiscretionaryGrounds,
+                          PRIVATE_LANDLORD)
+                .mandatory(SecureContractGroundsForPossessionWales::getPrivateLandlordOtherGroundsDetails,
+                           ShowConditions.fieldContains(PRIVATE_LANDLORD_DISCRETIONARY_GROUNDS,
+                                                        PrivateLandlordDiscretionaryGroundWales.OTHERS))
                 .optional(SecureContractGroundsForPossessionWales::getEstateManagementGrounds,
-                          ShowConditions.fieldContains(DISCRETIONARY_GROUNDS,
-                                               ESTATE_MANAGEMENT_GROUNDS_S160
-                          )
+                          ShowConditions.or(
+                              ShowConditions.fieldContains(DISCRETIONARY_GROUNDS, ESTATE_MANAGEMENT_GROUNDS_S160),
+                              ShowConditions.fieldContains(PRIVATE_LANDLORD_DISCRETIONARY_GROUNDS,
+                                                           PrivateLandlordDiscretionaryGroundWales
+                                                               .ESTATE_MANAGEMENT_GROUNDS_S160))
                 )
                 .optional(SecureContractGroundsForPossessionWales::getMandatoryGrounds)
                 .done()
@@ -63,15 +83,24 @@ public class SecureContractGroundsForPossessionWalesPage implements CcdPageConfi
             CaseDetails<PCSCase, State> detailsBefore) {
 
         PCSCase caseData = details.getData();
+        SecureContractGroundsForPossessionWales grounds = caseData.getSecureContractGroundsForPossessionWales();
+
+        if (caseData.isPrivateLandlordCase()) {
+            grounds.setDiscretionaryGrounds(grounds.getPrivateLandlordDiscretionaryGrounds() == null
+                                                ? Set.of() : grounds.chosenDiscretionaryGrounds());
+            if (!grounds.hasPrivateLandlordOthers()) {
+                grounds.setPrivateLandlordOtherGroundsDetails(null);
+            }
+        }
 
         Set<SecureContractDiscretionaryGroundsWales> discretionaryGrounds =
-            caseData.getSecureContractGroundsForPossessionWales().getDiscretionaryGrounds();
+            Objects.requireNonNullElse(grounds.getDiscretionaryGrounds(), Set.of());
 
-        Set<SecureContractMandatoryGroundsWales> mandatoryGrounds = caseData
-            .getSecureContractGroundsForPossessionWales().getMandatoryGrounds();
+        Set<SecureContractMandatoryGroundsWales> mandatoryGrounds =
+            Objects.requireNonNullElse(grounds.getMandatoryGrounds(), Set.of());
 
-        Set<EstateManagementGroundsWales> estateManagement = caseData
-            .getSecureContractGroundsForPossessionWales().getEstateManagementGrounds();
+        Set<EstateManagementGroundsWales> estateManagement =
+            Objects.requireNonNullElse(grounds.getEstateManagementGrounds(), Set.of());
 
         if (discretionaryGrounds.contains(ESTATE_MANAGEMENT_GROUNDS_S160)
                 && estateManagement.isEmpty()) {
@@ -81,10 +110,17 @@ public class SecureContractGroundsForPossessionWalesPage implements CcdPageConfi
                     .build();
         }
 
-        if (discretionaryGrounds.isEmpty() && mandatoryGrounds.isEmpty()) {
+        if (discretionaryGrounds.isEmpty() && mandatoryGrounds.isEmpty() && !grounds.hasPrivateLandlordOthers()) {
             return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
                     .errorMessageOverride("Please select at least one ground")
                     .build();
+        }
+
+        List<String> errors = textAreaValidationService.validateSingleTextArea(
+            grounds.getPrivateLandlordOtherGroundsDetails(), OTHER_GROUNDS_DETAILS_LABEL,
+            TextAreaValidationService.MEDIUM_TEXT_LIMIT);
+        if (!errors.isEmpty()) {
+            return textAreaValidationService.createValidationResponse(caseData, errors);
         }
         // ASB/Reasons routing (from master - conditional logic)
         boolean hasDiscretionary = !discretionaryGrounds.isEmpty();
@@ -108,6 +144,10 @@ public class SecureContractGroundsForPossessionWalesPage implements CcdPageConfi
         } else if (hasOtherOptions) {
             caseData.setShowASBQuestionsPageWales(YesOrNo.NO);
             caseData.setShowReasonsForGroundsPageWales(YesOrNo.YES);
+        } else {
+            // Only a private landlord's "Others", which is described on this page
+            caseData.setShowASBQuestionsPageWales(YesOrNo.NO);
+            caseData.setShowReasonsForGroundsPageWales(YesOrNo.NO);
         }
 
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()

@@ -18,8 +18,10 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalDocumentMoveAccess;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.Email;
+import static uk.gov.hmcts.ccd.sdk.type.FieldType.MultiSelectList;
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.TextArea;
 
 @Builder
@@ -35,6 +37,18 @@ public class NoticeServedDetails {
             access = {DefendantReadAccess.class, CitizenReadAccess.class}
     )
     private NoticeServiceMethod serviceMethod;
+
+    /**
+     * A private landlord's claim records every method the notice was served by, each with a date only.
+     */
+    @CCD(
+            label = "How did you serve the notice?",
+            hint = "Select all that apply",
+            typeOverride = MultiSelectList,
+            typeParameterOverride = "NoticeServiceMethod",
+            access = {DefendantReadAccess.class, CitizenReadAccess.class}
+    )
+    private Set<NoticeServiceMethod> serviceMethods;
 
     // Date fields for different service methods
     @CCD(
@@ -79,6 +93,34 @@ public class NoticeServedDetails {
     )
     private LocalDateTime otherDateTime;
 
+    @CCD(
+            label = "Date the document was handed over",
+            hint = "For example, 16 4 2021",
+            access = {DefendantReadAccess.class, CitizenReadAccess.class}
+    )
+    private LocalDate handedOverDate;
+
+    @CCD(
+            label = "Date the document was emailed",
+            hint = "For example, 16 4 2021",
+            access = {DefendantReadAccess.class, CitizenReadAccess.class}
+    )
+    private LocalDate emailSentDate;
+
+    @CCD(
+            label = "Date the message was sent",
+            hint = "For example, 16 4 2021",
+            access = {DefendantReadAccess.class, CitizenReadAccess.class}
+    )
+    private LocalDate otherElectronicDate;
+
+    @CCD(
+            label = "Date the document was served",
+            hint = "For example, 16 4 2021",
+            access = {DefendantReadAccess.class, CitizenReadAccess.class}
+    )
+    private LocalDate otherDate;
+
     // Text fields for different service methods
     @CCD(
             label = "Name of person the document was left with",
@@ -116,6 +158,14 @@ public class NoticeServedDetails {
             + "possession and whether you have other documents to upload"
     )
     private CanUploadNoticeServedDocument ableToUploadDocument;
+
+    @CCD(
+            label = "Are you able to upload a copy of the notice you served?",
+            hint = "If you’ve served multiple notices, only upload one here. You can upload the other "
+            + "copies and explain why you served multiple notices later on when we ask about additional reasons for "
+            + "possession and whether you have other documents to upload"
+    )
+    private VerticalYesNo privateLandlordAbleToUploadDocument;
 
     @CCD(
             label = "Upload a copy of the notice served",

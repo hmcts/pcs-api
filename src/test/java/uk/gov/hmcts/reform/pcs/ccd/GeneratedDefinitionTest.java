@@ -198,7 +198,8 @@ class GeneratedDefinitionTest {
         Map<String, String> showConditionByUpload = Map.of(
             "tenancy_TenancyLicenceDocuments", "tenancy_HasCopyOfTenancyLicence=\"YES\"",
             "rentArrears_StatementDocuments", "",
-            "notice_Documents", "notice_AbleToUploadDocument=\"Yes\"",
+            "notice_Documents",
+            "notice_AbleToUploadDocument=\"Yes\" OR notice_PrivateLandlordAbleToUploadDocument=\"YES\"",
             "walesDocs_EnergyPerformance", "walesDocs_HasEnergyPerformanceCertificate=\"YES\"",
             "walesDocs_GasSafetyReport", "walesDocs_HasGasSafetyReport=\"YES\"",
             "walesDocs_ElectricalInstallation", "walesDocs_HasElectricalInstallationConditionReport=\"YES\""

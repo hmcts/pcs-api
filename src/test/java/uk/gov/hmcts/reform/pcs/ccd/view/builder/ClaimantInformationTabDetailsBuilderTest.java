@@ -4,7 +4,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -21,6 +24,80 @@ public class ClaimantInformationTabDetailsBuilderTest {
     @BeforeEach
     void setUp() {
         claimantInformationTabDetailsBuilder = new ClaimantInformationTabDetailsBuilder();
+    }
+
+    @Test
+    void shouldSetSummaryClaimantNameFromTheClient() {
+        // Given
+        PCSCase pcsCase = PCSCase.builder()
+            .claimMadeFor(ClaimMadeFor.A_CLIENT)
+            .clientClaimantDetails(ClientClaimantDetails.builder()
+                                       .clientClaimantType(ClientClaimantType.INDIVIDUAL)
+                                       .firstName("Jo")
+                                       .lastName("Smith")
+                                       .build())
+            .claimantInformation(ClaimantInformation.builder().claimantName("Firm name").build())
+            .build();
+
+        // When
+        ClaimantInformationTabDetails claimantInformationTabDetails =
+            claimantInformationTabDetailsBuilder.createSummaryClaimantTabDetails(pcsCase);
+
+        // Then
+        assertThat(claimantInformationTabDetails.getClaimantName()).isEqualTo("Jo Smith");
+    }
+
+    @Test
+    void shouldNotUseTheFirmNameAsTheClaimantNameForAClientDraftWithoutAClientName() {
+        // Given
+        PCSCase pcsCase = PCSCase.builder()
+            .claimMadeFor(ClaimMadeFor.A_CLIENT)
+            .claimantInformation(ClaimantInformation.builder().claimantName("Firm name").build())
+            .build();
+
+        // When
+        ClaimantInformationTabDetails claimantInformationTabDetails =
+            claimantInformationTabDetailsBuilder.createSummaryClaimantTabDetails(pcsCase);
+
+        // Then
+        assertThat(claimantInformationTabDetails).isNull();
+    }
+
+    @Test
+    void shouldSetSummaryClaimantNameFromTheFirmForMyOrganisation() {
+        // Given
+        PCSCase pcsCase = PCSCase.builder()
+            .claimMadeFor(ClaimMadeFor.MY_ORGANISATION)
+            .clientClaimantDetails(ClientClaimantDetails.builder()
+                                       .clientClaimantType(ClientClaimantType.ORGANISATION)
+                                       .organisationName("Acme Lettings Ltd")
+                                       .build())
+            .claimantInformation(ClaimantInformation.builder().claimantName("Firm name").build())
+            .build();
+
+        // When
+        ClaimantInformationTabDetails claimantInformationTabDetails =
+            claimantInformationTabDetailsBuilder.createSummaryClaimantTabDetails(pcsCase);
+
+        // Then
+        assertThat(claimantInformationTabDetails.getClaimantName()).isEqualTo("Firm name");
+    }
+
+    @Test
+    void shouldSetSummaryClaimantNameFromAnIndividualClaimant() {
+        // Given
+        PCSCase pcsCase = PCSCase.builder()
+            .allClaimants(List.of(ListValue.<Party>builder()
+                                      .value(Party.builder().firstName("Jo").lastName("Smith").build())
+                                      .build()))
+            .build();
+
+        // When
+        ClaimantInformationTabDetails claimantInformationTabDetails =
+            claimantInformationTabDetailsBuilder.createSummaryClaimantTabDetails(pcsCase);
+
+        // Then
+        assertThat(claimantInformationTabDetails.getClaimantName()).isEqualTo("Jo Smith");
     }
 
     @Test

@@ -6,10 +6,9 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
@@ -19,6 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPa
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
@@ -67,6 +67,7 @@ public class CitizenPossessionClaimApplicableAnswers {
         applicable.setNotice(reduceNotice(applicable.getNotice(), applicable.isWales()));
         reduceArrearsAtNoticeDate(applicable);
         reduceOtherInformation(applicable.getOtherInformation(), applicable.isWales());
+        reduceHelpWithFees(applicable.getHelpWithFees());
 
         return applicable;
     }
@@ -79,28 +80,10 @@ public class CitizenPossessionClaimApplicableAnswers {
         if (claim.getAdditionalClaimants() == null) {
             return;
         }
-        claim.getAdditionalClaimants().forEach(item -> reduceAdditionalClaimant(item != null ? item.getValue() : null));
+        claim.getAdditionalClaimants().forEach(item -> reduceClaimant(item != null ? item.getValue() : null));
     }
 
-    private static void reduceClaimant(CitizenClaimClaimant claimant) {
-        if (claimant == null) {
-            return;
-        }
-        if (claimant.getIndividualOrOrganisation() == CitizenClaimantKind.ORGANISATION) {
-            claimant.setFirstName(null);
-            claimant.setLastName(null);
-        } else if (claimant.getIndividualOrOrganisation() == CitizenClaimantKind.INDIVIDUAL) {
-            claimant.setOrganisationName(null);
-        }
-        if (claimant.getContactByPhone() != VerticalYesNo.YES) {
-            claimant.setPhoneNumber(null);
-        }
-        if (claimant.getContactByText() != VerticalYesNo.YES) {
-            claimant.setTextMessageNumber(null);
-        }
-    }
-
-    private static void reduceAdditionalClaimant(CitizenClaimAdditionalClaimant claimant) {
+    private static void reduceClaimant(CitizenClaimantDetails claimant) {
         if (claimant == null) {
             return;
         }
@@ -470,6 +453,7 @@ public class CitizenPossessionClaimApplicableAnswers {
             return;
         }
         if (rentArrears.getRentFrequency() != RentPaymentFrequency.OTHER) {
+            rentArrears.setOtherFrequencyDetails(null);
             rentArrears.setRentPaymentPattern(null);
         }
         if (rentArrears.getRentPaymentPattern() != CitizenClaimRentPaymentPattern.FIXED_INTERVALS) {
@@ -550,6 +534,18 @@ public class CitizenPossessionClaimApplicableAnswers {
         CitizenClaimNotice notice = claim.getNotice();
         if (claim.getRentArrears() != null && (notice == null || notice.getNoticeServed() != VerticalYesNo.YES)) {
             claim.getRentArrears().setArrearsAtNoticeDate(null);
+        }
+    }
+
+    private static void reduceHelpWithFees(CitizenClaimHelpWithFees helpWithFees) {
+        if (helpWithFees == null) {
+            return;
+        }
+        if (helpWithFees.getNeedHwf() != VerticalYesNo.YES) {
+            helpWithFees.setAppliedForHwf(null);
+        }
+        if (helpWithFees.getAppliedForHwf() != VerticalYesNo.YES) {
+            helpWithFees.setHwfReference(null);
         }
     }
 

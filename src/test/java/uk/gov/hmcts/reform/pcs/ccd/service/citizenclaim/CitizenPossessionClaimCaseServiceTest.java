@@ -12,9 +12,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -30,6 +32,7 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.Set;
 
@@ -107,8 +110,9 @@ class CitizenPossessionClaimCaseServiceTest {
         when(securityContextService.getCurrentUserId()).thenReturn(USER_ID);
         CitizenClaimEligibility eligibility = CitizenClaimEligibility.builder()
             .claimantType(ClaimantType.PRIVATE_LANDLORD).build();
+        CitizenClaimHelpWithFees helpWithFees = CitizenClaimHelpWithFees.builder().needHwf(VerticalYesNo.NO).build();
 
-        underTest.createCase(CASE_REFERENCE, ADDRESS, eligibility, country);
+        underTest.createCase(CASE_REFERENCE, ADDRESS, eligibility, country, helpWithFees);
 
         verify(pcsCaseRepository).save(caseCaptor.capture());
         PcsCaseEntity created = caseCaptor.getValue();
@@ -126,6 +130,7 @@ class CitizenPossessionClaimCaseServiceTest {
         assertThat(draftCaptor.getValue().getCitizenPossessionClaim().getEligibility())
             .isEqualTo(eligibility.toBuilder().legislativeCountry(country).build());
         assertThat(draftCaptor.getValue().getCitizenPossessionClaim().getPropertyAddress()).isEqualTo(ADDRESS);
+        assertThat(draftCaptor.getValue().getCitizenPossessionClaim().getHelpWithFees()).isEqualTo(helpWithFees);
     }
 
     @Test
@@ -192,14 +197,14 @@ class CitizenPossessionClaimCaseServiceTest {
     @Test
     void shouldInitialiseAnEmptyDraftWhenThereIsNoneAndGiveItTheCaseAddress() {
         PcsCaseEntity caseEntity = caseWithAddress();
-        CitizenPossessionClaim created = CitizenPossessionClaim.builder().build();
+        CitizenPossessionClaim created = CitizenPossessionClaim.builder().draftVersion(0L).build();
         when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, citizenMakePossessionClaim))
             .thenReturn(Optional.empty())
             .thenReturn(Optional.of(PCSCase.builder().citizenPossessionClaim(created).build()));
 
         CitizenPossessionClaim claim = underTest.loadOrInitialiseDraft(caseEntity);
 
-        assertThat(claim).isSameAs(created);
+        assertThat(claim.getDraftVersion()).isZero();
         assertThat(claim.getPropertyAddress()).isEqualTo(ADDRESS);
         verify(draftCaseDataService).patchUnsubmittedEventData(eq(CASE_REFERENCE), any(PCSCase.class),
                                                                eq(citizenMakePossessionClaim));
@@ -241,7 +246,12 @@ class CitizenPossessionClaimCaseServiceTest {
         CitizenPossessionClaim claim = CitizenPossessionClaim.builder()
             .propertyAddress(ADDRESS)
             .draftVersion(3L)
-            .claimant(CitizenClaimClaimant.builder().firstName("Billy").build())
+            .submission(CitizenClaimSubmission.builder()
+                            .statementOfTruthAgreed(VerticalYesNo.YES)
+                            .serviceRequestReference("forged")
+                            .feeAmount(BigDecimal.TEN)
+                            .paymentStatus("PAID")
+                            .build())
             .build();
         when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, citizenMakePossessionClaim))
             .thenReturn(true);
@@ -257,26 +267,11 @@ class CitizenPossessionClaimCaseServiceTest {
         CitizenPossessionClaim stored = draftCaptor.getValue().getCitizenPossessionClaim();
         assertThat(stored.getPropertyAddress()).isNull();
         assertThat(stored.getDraftVersion()).isNull();
-        assertThat(stored.getClaimant().getFirstName()).isEqualTo("Billy");
+        assertThat(stored.getSubmission().getStatementOfTruthAgreed()).isEqualTo(VerticalYesNo.YES);
+        assertThat(stored.getSubmission().getServiceRequestReference()).isNull();
+        assertThat(stored.getSubmission().getFeeAmount()).isNull();
+        assertThat(stored.getSubmission().getPaymentStatus()).isNull();
         verify(draftCaseDataService, never()).patchUnsubmittedEventData(any(Long.class), any(), any());
-    }
-
-    @Test
-    void shouldCreateTheDraftWhenThereIsNoneAndReturnItsVersion() {
-        CitizenPossessionClaim claim = CitizenPossessionClaim.builder().draftVersion(3L).build();
-        when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, citizenMakePossessionClaim))
-            .thenReturn(false);
-        when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, citizenMakePossessionClaim))
-            .thenReturn(Optional.of(PCSCase.builder()
-                .citizenPossessionClaim(CitizenPossessionClaim.builder().draftVersion(0L).build())
-                .build()));
-
-        Long savedVersion = underTest.saveDraft(CASE_REFERENCE, claim);
-
-        assertThat(savedVersion).isZero();
-        verify(draftCaseDataService).patchUnsubmittedEventData(eq(CASE_REFERENCE), draftCaptor.capture(),
-                                                               eq(citizenMakePossessionClaim));
-        assertThat(draftCaptor.getValue().getCitizenPossessionClaim().getDraftVersion()).isNull();
     }
 
     @Test
