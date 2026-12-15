@@ -11,10 +11,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
+import uk.gov.hmcts.reform.pcs.ccd.service.DailyRentCalculator;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 
@@ -62,7 +62,7 @@ public class RentDetailsPage implements CcdPageConfiguration {
                 // Calculate daily rent, if currentRent is also set
                 if (rentDetails.getCurrentRent() != null) {
                     BigDecimal rentAmount = rentDetails.getCurrentRent();
-                    BigDecimal dailyAmount = calculateDailyRent(rentAmount, rentFrequency);
+                    BigDecimal dailyAmount = DailyRentCalculator.calculate(rentAmount, rentFrequency);
                     rentDetails.setCalculatedDailyCharge(dailyAmount);
                     rentDetails.setFormattedCalculatedDailyCharge(moneyFormatter.formatFee(dailyAmount));
                 }
@@ -76,15 +76,4 @@ public class RentDetailsPage implements CcdPageConfiguration {
                 .build();
     }
 
-    private BigDecimal calculateDailyRent(BigDecimal rentAmount, RentPaymentFrequency frequency) {
-        BigDecimal divisor = switch (frequency) {
-            case WEEKLY -> new BigDecimal("7.0");
-            case FORTNIGHTLY -> new BigDecimal("14.0");
-            case MONTHLY -> new BigDecimal("30.44");
-            default ->
-                throw new IllegalArgumentException("Daily rent calculation not supported for frequency: " + frequency);
-        };
-
-        return rentAmount.divide(divisor, 2, RoundingMode.HALF_UP);
-    }
 }

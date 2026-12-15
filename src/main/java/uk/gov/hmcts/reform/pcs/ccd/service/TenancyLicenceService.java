@@ -13,7 +13,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
-import java.math.BigDecimal;
 import java.util.Optional;
 
 @Service
@@ -99,7 +98,7 @@ public class TenancyLicenceService {
 
         if (rentDetails != null && rentDetails.getFrequency() != null) {
             tenancyLicenceEntity.setRentAmount(rentDetails.getCurrentRent());
-            tenancyLicenceEntity.setRentPerDay(getDailyRentAmount(rentDetails));
+            tenancyLicenceEntity.setRentPerDay(DailyRentCalculator.dailyCharge(rentDetails));
 
             tenancyLicenceEntity.setRentFrequency(rentDetails.getFrequency());
             if (rentDetails.getFrequency() == RentPaymentFrequency.OTHER) {
@@ -117,13 +116,6 @@ public class TenancyLicenceService {
 
     private CombinedLicenceType getCombinedLicenceType(OccupationLicenceTypeWales occupationLicenceType) {
         return occupationLicenceType != null ? occupationLicenceType.getCombinedLicenceType() : null;
-    }
-
-    private BigDecimal getDailyRentAmount(RentDetails rentDetails) {
-        if (rentDetails.getFrequency() == RentPaymentFrequency.OTHER) {
-            return rentDetails.getDailyCharge();
-        }
-        return rentDetails.getCalculatedDailyCharge();
     }
 
 }

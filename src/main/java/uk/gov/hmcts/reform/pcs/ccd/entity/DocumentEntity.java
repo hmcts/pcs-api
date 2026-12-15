@@ -25,17 +25,22 @@ import org.hibernate.annotations.SoftDelete;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.DefendantResponseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.listener.DocumentEntityListener;
+import uk.gov.hmcts.reform.pcs.ccd.service.accesscode.AccessCodeLetterLanguage;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static jakarta.persistence.CascadeType.ALL;
 import static jakarta.persistence.FetchType.LAZY;
@@ -52,6 +57,9 @@ import static jakarta.persistence.FetchType.LAZY;
 @SoftDelete(columnName = "removed")
 @EntityListeners(DocumentEntityListener.class)
 public class DocumentEntity {
+
+    private static final Pattern DM_STORE_DOCUMENT_ID = Pattern.compile(
+        "/documents/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})");
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
@@ -87,6 +95,10 @@ public class DocumentEntity {
     @Enumerated(EnumType.STRING)
     private DocumentType type;
 
+    // Set only where the language is known for certain (access-code letters); null on older rows and uploads.
+    @Enumerated(EnumType.STRING)
+    private AccessCodeLetterLanguage language;
+
     private String contentType;
 
     private Long size;
@@ -108,13 +120,17 @@ public class DocumentEntity {
     private List<ClaimDocumentEntity> claimDocuments = new ArrayList<>();
 
     @ManyToOne(fetch = LAZY)
-    @JoinColumn(name = "enf_case_id")
+    @JoinColumn(name = "enf_application_id")
     @JsonBackReference
-    private EnforcementOrderEntity enfCase;
+    private EnforcementOrderEntity enfApplication;
 
     @ManyToOne(fetch = LAZY)
     @JoinColumn(name = "counter_claim_id")
     private CounterClaimEntity counterClaim;
+
+    @ManyToOne(fetch = LAZY)
+    @JoinColumn(name = "hearing_id")
+    private HearingEntity hearing;
 
     private String removalReason;
 
@@ -128,5 +144,15 @@ public class DocumentEntity {
         if (StringUtils.isBlank(categoryId)) {
             categoryId = CaseFileCategory.UNCATEGORISED_DOCUMENTS.getId();
         }
+        // Not every save path sets it, and the case bundle leaves out a document without one.
+        if (documentId == null) {
+            documentId = dmStoreDocumentId(url).orElse(null);
+        }
+    }
+
+    /** The DM Store document id in a document URL, if it has one. */
+    public static Optional<UUID> dmStoreDocumentId(String url) {
+        Matcher matcher = DM_STORE_DOCUMENT_ID.matcher(String.valueOf(url));
+        return matcher.find() ? Optional.of(UUID.fromString(matcher.group(1))) : Optional.empty();
     }
 }

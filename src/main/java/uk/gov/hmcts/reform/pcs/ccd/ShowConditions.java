@@ -44,19 +44,18 @@ public class ShowConditions {
     }
 
     public static String featureFlagsEnabled(FeatureFlag... featureFlags) {
-        return Arrays.stream(featureFlags)
-            .map(featureFlag -> {
-                String name = getCcdFieldName(featureFlag);
-                return "featureFlags.%s=\"YES\"".formatted(name);
-            })
-            .collect(Collectors.joining(" AND "));
+        return featureFlagConditions("YES", featureFlags);
     }
 
     public static String featureFlagsDisabled(FeatureFlag... featureFlags) {
+        return featureFlagConditions("NO", featureFlags);
+    }
+
+    private static String featureFlagConditions(String value, FeatureFlag... featureFlags) {
         return Arrays.stream(featureFlags)
             .map(featureFlag -> {
                 String name = getCcdFieldName(featureFlag);
-                return "featureFlags.%s=\"NO\"".formatted(name);
+                return "featureFlags.%s=\"%s\"".formatted(name, value);
             })
             .collect(Collectors.joining(" AND "));
     }
@@ -72,6 +71,11 @@ public class ShowConditions {
             case CUI_RESPOND_TO_CLAIM_LR -> "cuiRespondToClaimLrEnabled";
             case MAKE_ORDER -> "makeOrderEnabled";
             case ENFORCEMENT -> "enforcementEnabled";
+            case DELETE_UNISSUED_CLAIM -> "deleteUnissuedClaimEnabled";
+            case CASE_MANAGEMENT_R2 -> "caseManagementR2Enabled";
+            case BAILIFF_MANAGEMENT -> "bailiffManagementEnabled";
+            case HEARING_AND_NOTIFICATION_TABS -> "hearingAndNotificationTabsEnabled";
+            case MANAGE_HEARING_R2 -> "manageHearingR2Enabled";
             default -> throw new IllegalArgumentException("Flag %s does not have a CCD field yet"
                                                               .formatted(featureFlag.name()));
         };

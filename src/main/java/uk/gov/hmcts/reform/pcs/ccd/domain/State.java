@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ClaimantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ExternalCaseFlagAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.GlobalSearchAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.SystemUserAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalCaseFlagAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.RasValidationAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.WAAccess;
@@ -17,6 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.WAAccess;
  * All possible PCS case states.
  * Converted into CCD states.
  */
+@SuppressWarnings("java:S115") // PendingDisposal matches the camelCase SDK retain-and-dispose state id via .name()
 @RequiredArgsConstructor
 @Getter
 public enum State {
@@ -117,8 +119,15 @@ public enum State {
     BREATHING_SPACE,
 
     @CCD(
+            label = "Draft discarded",
+            access = {SystemUserAccess.class, ClaimantAccess.class}
+    )
+    PendingDisposal,
+
+    @CCD(
         label = "Closed",
         hint = "${caseTitleMarkdown}"
     )
-    CLOSED
+    CLOSED,
+
 }

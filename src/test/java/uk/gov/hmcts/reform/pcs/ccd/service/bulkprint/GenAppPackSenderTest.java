@@ -63,13 +63,15 @@ class GenAppPackSenderTest {
         when(packRecipientResolver.resolveGenAppRecipients(CASE_ID)).thenReturn(List.of(
             new ResolvedRecipient(pcsCase, recipient, LetterType.GEN_APP_PACK,
                 List.of(gaForm), "Acme Ltd", address)));
-        when(bulkPrintService.sendPack(any(), any(), any(), any(), any(), any())).thenReturn(UUID.randomUUID());
+        when(bulkPrintService.sendPack(any(), any(), any(), any(), any(), any()))
+            .thenReturn(new SentLetter(UUID.randomUUID(), "Recipient", List.of()));
 
         underTest.sendGenAppPacks(CASE_ID);
 
         verify(bulkPrintService).sendPack(pcsCase, recipient, LetterType.GEN_APP_PACK, "Acme Ltd", address,
             List.of(gaForm));
-        verify(accessCodeActivityLogService).recordPackSent(eq(pcsCase), eq(recipient), any(PackDetails.class));
+        verify(accessCodeActivityLogService).recordPackSent(eq(pcsCase), eq(recipient), any(PackDetails.class),
+            any(SentLetter.class));
     }
 
     @Test

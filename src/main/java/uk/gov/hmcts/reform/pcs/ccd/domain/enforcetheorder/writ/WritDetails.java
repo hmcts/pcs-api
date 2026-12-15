@@ -10,6 +10,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
+import uk.gov.hmcts.ccd.sdk.type.FieldType;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.YesNoNotSure;
@@ -18,7 +19,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.LegalCosts;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.MoneyOwedByDefendants;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RepaymentCosts;
-import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.StatementOfTruthDetailsEnforcement;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthAgreement;
+
+import java.util.List;
 
 @Builder
 @Data
@@ -26,6 +29,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.StatementOfTrut
 @JsonNaming(PropertyNamingStrategies.UpperCamelCaseStrategy.class)
 @NoArgsConstructor
 @AllArgsConstructor
+@SuppressWarnings({"java:S1133", "java:S6355"})
 public class WritDetails {
 
     @JsonUnwrapped
@@ -54,11 +58,16 @@ public class WritDetails {
 
     @CCD(
         label = "Name of your High Court Enforcement Officer",
-        hint = "If you do not know their name, use the name of the organisation they work for",
         max = 120
     )
     private String hceoDetails;
 
+    /**
+     * This field is retained only for backwards compatibility.
+     *
+     * @deprecated As of release 1.4
+     */
+    @Deprecated
     @JsonUnwrapped
     @CCD
     private LegalCosts legalCosts;
@@ -96,7 +105,9 @@ public class WritDetails {
     )
     private YesOrNo wasGeneralApplicationToTransferToHighCourtSuccessful;
 
-    @JsonUnwrapped
-    @CCD
-    private StatementOfTruthDetailsEnforcement statementOfTruth;
+    @CCD(
+        typeOverride = FieldType.MultiSelectList,
+        typeParameterOverride = "StatementOfTruthAgreement"
+    )
+    private List<StatementOfTruthAgreement> certification;
 }

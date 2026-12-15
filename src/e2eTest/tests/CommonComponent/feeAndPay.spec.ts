@@ -7,6 +7,7 @@ import { caseNumber } from '@utils/actions/custom-actions/createCase.action';
 import { expect, test } from '@utils/test-fixtures';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
+import { waitForSpinner } from '@utils/common/locator.utils';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import {
   cancelPayment,
@@ -21,6 +22,7 @@ import { history } from '@data/page-data/history.page.data';
 import {BrowserContext, Page} from "@playwright/test";
 import {refundAndRemission} from "@data/user-data/staff.user.data";
 import {dismissCookieBanner} from '@config/cookie-banner';
+import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 
 test.use({ storageState: undefined });
 
@@ -58,6 +60,7 @@ test.afterEach(async () => {
   if (caseNumber) {
     await performAction('deleteCaseRole', '[CLAIMANTSOLICITOR]');
   }
+  PageContentValidation.finaliseTest();
 });
 
 test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async () => {
@@ -86,14 +89,19 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
     });
   });
 
-  test('Fee And Pay - Pay by Card', async ({ page, context }) => {
+  test('Fee And Pay - Pay by Card', async ({ page, context, browser }) => {
     await performAction('clickPayNowLink', serviceRequest.payNowLink);
     await performAction('selectPaymentByCard', {
       amountLabel: serviceRequest.amountToPayLabel,
       payByOption: serviceRequest.payByCardRadioOption,
       continueButton: serviceRequest.continueButton
     });
-    await performValidation('mainHeader', enterPaymentDetails.mainHeader);
+    const browserName = browser.browserType().name();
+    if (browserName === 'chromium') {
+      await performValidation('mainHeader', enterPaymentDetails.mainHeader);
+    } else {
+      await performValidation('mainHeader', enterPaymentDetails.cardDetailsMainHeader);
+    }
     await performAction('enterPaymentDetails', {
       cardInput: enterPaymentDetails.cardNoInputText,
       monthInput: enterPaymentDetails.monthTextInput,
@@ -112,7 +120,7 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
     await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
     await performAction('clickButton', serviceRequest.returnToServiceRequestLink);
     await page.waitForLoadState();
-    await page.locator('.spinner-container').waitFor({ state: 'detached' });
+    await waitForSpinner(page);
     await clearBrowserSession(page, context);
     await performAction('login', { email: refundAndRemission.requesterEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
     await performAction('verifyStatusInHistoryAndSummaryTab', {
@@ -125,20 +133,25 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
     });
   });
 
-  test('Fee And Pay - Cancel Payment from You Card Details Page', async ({ page, context }) => {
+  test('Fee And Pay - Cancel Payment from You Card Details Page', async ({ page, context, browser }) => {
     await performAction('clickPayNowLink', serviceRequest.payNowLink);
     await performAction('selectPaymentByCard', {
       amountLabel: serviceRequest.amountToPayLabel,
       payByOption: serviceRequest.payByCardRadioOption,
       continueButton: serviceRequest.continueButton
     });
-    await performValidation('mainHeader', enterPaymentDetails.mainHeader);
+    const browserName = browser.browserType().name();
+    if (browserName === 'chromium') {
+      await performValidation('mainHeader', enterPaymentDetails.mainHeader);
+    } else {
+      await performValidation('mainHeader', enterPaymentDetails.cardDetailsMainHeader);
+    }
     await performAction('clickButton', enterPaymentDetails.cancelPaymentButton);
     await performValidation('mainHeader', cancelPayment.mainHeader);
     await performAction('clickButton', cancelPayment.continueButton);
     await performAction('clickButton', serviceRequest.returnToServiceRequestLink);
     await page.waitForLoadState();
-    await page.locator('.spinner-container').waitFor({ state: 'detached' });
+    await waitForSpinner(page);
     await clearBrowserSession(page, context);
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
     await performAction('login', { email: refundAndRemission.requesterEmail, password: process.env.IDAM_PCS_USER_PASSWORD });
@@ -152,14 +165,19 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
     });
   });
 
-  test('Fee And Pay - Cancel Payment from Confirm Card Details Page', async ({ page, context }) => {
+  test('Fee And Pay - Cancel Payment from Confirm Card Details Page', async ({ page, context, browser }) => {
     await performAction('clickPayNowLink', serviceRequest.payNowLink);
     await performAction('selectPaymentByCard', {
       amountLabel: serviceRequest.amountToPayLabel,
       payByOption: serviceRequest.payByCardRadioOption,
       continueButton: serviceRequest.continueButton
     });
-    await performValidation('mainHeader', enterPaymentDetails.mainHeader);
+    const browserName = browser.browserType().name();
+    if (browserName === 'chromium') {
+      await performValidation('mainHeader', enterPaymentDetails.mainHeader);
+    } else {
+      await performValidation('mainHeader', enterPaymentDetails.cardDetailsMainHeader);
+    }
     await performAction('enterPaymentDetails', {
       cardInput: enterPaymentDetails.cardNoInputText,
       monthInput: enterPaymentDetails.monthTextInput,
@@ -179,7 +197,7 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
     await performAction('clickButton', cancelPayment.continueButton);
     await performAction('clickButton', serviceRequest.returnToServiceRequestLink);
     await page.waitForLoadState();
-    await page.locator('.spinner-container').waitFor({ state: 'detached' });
+    await waitForSpinner(page);
     await clearBrowserSession(page, context);
     await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
     await performAction('login', { email: refundAndRemission.requesterEmail, password: process.env.IDAM_PCS_USER_PASSWORD });

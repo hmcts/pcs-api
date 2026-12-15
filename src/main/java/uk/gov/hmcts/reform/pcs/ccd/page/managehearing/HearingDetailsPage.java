@@ -16,12 +16,19 @@ import uk.gov.hmcts.reform.pcs.ccd.page.CcdPage;
 import uk.gov.hmcts.reform.pcs.ccd.service.IntegerValidationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingService;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
+import uk.gov.hmcts.reform.pcs.exception.CaseDataValidationException;
 
 import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagsEnabled;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.fieldEquals;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing.HOUR_LABEL;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing.MINUTE_LABEL;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.hearing.ManageHearingOption.EDIT;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MANAGE_HEARING_R2;
 
 @AllArgsConstructor
 @Component
@@ -79,6 +86,8 @@ public class HearingDetailsPage implements CcdPageConfiguration, CcdPage {
                        "Who should receive the hearing notice?", "Select all that apply")
             .complex(PCSCase::getHearing)
             .optional(Hearing::getAdditionalInformation)
+            .mandatory(Hearing::getAmendmentReasonSelection,
+                and(featureFlagsEnabled(MANAGE_HEARING_R2), fieldEquals("manageHearingOption", EDIT)))
             .done();
     }
 
@@ -117,6 +126,16 @@ public class HearingDetailsPage implements CcdPageConfiguration, CcdPage {
                 .validateFloatIsInteger(hearing.getDurationHours(), HOUR_LABEL, validationErrors);
             integerValidationService
                 .validateFloatIsInteger(hearing.getDurationMinutes(), MINUTE_LABEL, validationErrors);
+        }
+
+        if (caseData.manageHearingR2Enabled() && caseData.getManageHearingOption() == EDIT) {
+            try {
+                var reason = hearingService.requireAmendmentReason(hearing);
+                hearing.getAmendmentReasonSelection().setValue(
+                    new DynamicStringListElement(reason.getCode(), reason.getLabel()));
+            } catch (CaseDataValidationException e) {
+                validationErrors.add(e.getMessage());
+            }
         }
 
         hearingService.storeDraftHearingForm(caseData);

@@ -764,6 +764,33 @@ class NotificationPersonalisationFactoryTest {
         return defendantParty;
     }
 
+    @Test
+    void shouldAddressAHearingNoticeEmailToThePartyWithTheCaseAndLoginLink() {
+        stubClaimantParty();
+        PartyEntity defendant = stubDefendantParty();
+
+        assertThat(factory.hearingNotice(pcsCaseEntity, defendant, null).toMap())
+            .containsEntry("firstName", "John")
+            .containsEntry("lastName", "Doe")
+            .containsEntry("caseNumber", "1234-5678-90")
+            .containsEntry("claimantName", "JANE SMITH")
+            .containsEntry("primaryDefendantName", "JOHN DOE")
+            .containsEntry("loginUrl", "frontEndUrl")
+            .containsKey("caseName");
+    }
+
+    @Test
+    void shouldAddressAHearingNoticeEmailSentThroughALegalRepresentativeToTheFirm() {
+        stubClaimantParty();
+        PartyEntity defendant = stubDefendantParty();
+
+        assertThat(factory.hearingNotice(pcsCaseEntity, defendant, createOrganisation("Solicitors Org")).toMap())
+            .containsEntry("firstName", "Solicitors Org")
+            .containsEntry("lastName", "")
+            .containsEntry("primaryDefendantName", "JOHN DOE")
+            .containsEntry("loginUrl", "frontEndUrl");
+    }
+
     private PartyEntity createParty(String firstName, String lastName) {
         PartyEntity party = new PartyEntity();
         party.setId(UUID.randomUUID());

@@ -51,6 +51,16 @@ final class AccessGrants {
         LEADERSHIP_JUDGE
     };
 
+    // Court staff: hearing centre, CTSC and WLU admins and team leaders.
+    static final UserRole[] STAFF_READ_ROLES = {
+        HEARING_CENTRE_ADMIN,
+        HEARING_CENTRE_TEAM_LEADER,
+        CTSC_ADMIN,
+        CTSC_TEAM_LEADER,
+        WLU_ADMIN,
+        WLU_TEAM_LEADER
+    };
+
     static final UserRole[] INTERNAL_READ_ROLES = {
         JUDGE,
         FEE_PAID_JUDGE,
@@ -103,11 +113,13 @@ final class AccessGrants {
         grants.putAll(GA_CLAIMANT_SOLICITOR, Permission.CR);
         grants.putAll(DEFENDANT_SOLICITOR, Permission.CR);
         grants.putAll(GA_DEFENDANT_SOLICITOR, Permission.CR);
-        // Bulk print downloads documents through CDAM as the system user, and CDAM only serves a document attached to
-        // a case to a user who can read it in the case.
-        grants.put(SYSTEM_USER, Permission.R);
         addReadAccess(grants, INTERNAL_READ_ROLES);
+        grants.putAll(new InternalDocumentMoveAccess().getGrants());
         return grants;
+    }
+
+    static SetMultimap<HasRole, Permission> systemDocumentAccess() {
+        return readAccess(SYSTEM_USER);
     }
 
     static SetMultimap<HasRole, Permission> caseLinkingAccess() {
@@ -116,6 +128,14 @@ final class AccessGrants {
 
     static SetMultimap<HasRole, Permission> paymentHistoryReadAccess() {
         return readAccess(PAYMENT_HISTORY_READ_ROLES);
+    }
+
+    static SetMultimap<HasRole, Permission> hearingTabReadAccess() {
+        return readAccess(STAFF_READ_ROLES);
+    }
+
+    static SetMultimap<HasRole, Permission> staffReadAccess() {
+        return readAccess(STAFF_READ_ROLES);
     }
 
     private static SetMultimap<HasRole, Permission> readAccess(UserRole... roles) {

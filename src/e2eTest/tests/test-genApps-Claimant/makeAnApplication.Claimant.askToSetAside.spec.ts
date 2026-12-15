@@ -12,7 +12,7 @@ import {
   doYouWantToUploadDocumentsToSupportYourApplication,
   uploadDocumentsToSupportYourApplication,
   whichLanguageDidYouUseToCompleteThisService, checkYourAnswersClaimantGenApps, statementOfTruthClaimant,
-  serviceRequestGenApps, askTheCourtToSetAsideTheOrder,
+  askTheCourtToSetAsideTheOrder,
 } from "@data/page-data-figma/page-data-genApps-claimant-figma";
 
 test.beforeEach(async ({ page }) => {
@@ -36,8 +36,10 @@ test.afterEach(async () => {
 
 test.describe('Claimant - Make an Application - e2e Journey @nightly', async () => {
   test('Claimant - Select an Application - Ask to Set aside @regression', async () => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.makeAnApplication);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.makeAnApplication,
+      nextPage: chooseAnApplication.mainHeader
+    });
     await performValidation('mainHeader', chooseAnApplication.mainHeader);
     await performAction('chooseAnApplication', {
       question: chooseAnApplication.whatDoYouWantToApplyForQuestion,
@@ -80,19 +82,6 @@ test.describe('Claimant - Make an Application - e2e Journey @nightly', async () 
     await performAction('retrieveCYATableData', {name: 'check your answers table'});
     await performAction('validateCYA');
     await performAction('clickButton', checkYourAnswersClaimantGenApps.submitButton);
-    await performAction('payClaimFeeGenApps', {clickLink: true});
-    await performAction('clickPayNowLinkGenApps');
-    await performAction('selectPaymentOptions', {
-      amountLabel: serviceRequestGenApps.amountToPayLabel,
-      payByOption: serviceRequestGenApps.payByAccountRadioOption,
-      expectedAmount: serviceRequestGenApps.amount126,
-      pbaLabel: serviceRequestGenApps.selectPBALabel,
-      pbaValue: serviceRequestGenApps.pbaIndex1,
-      referenceLabel: serviceRequestGenApps.pbaReferenceLabel,
-      referenceText: serviceRequestGenApps.pbaReferenceInputText,
-      button: serviceRequestGenApps.confirmPaymentButton,
-    });
-    await performValidation('mainHeader', serviceRequestGenApps.paymentSuccessMainHeader);
   });
   });
 

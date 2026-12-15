@@ -9,8 +9,9 @@ import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import { confirmEvictionDetails, evictionDate } from '@data/page-data-figma/page-data-enforcement-figma';
+import {home} from "@data/page-data-cy";
 
-test.beforeEach(async ({ page }, testInfo) => {
+test.beforeEach(async ({ page } ) => {
   initializeExecutor(page);
   initializeEnforcementExecutor(page);
   defendantDetails.length = 0;
@@ -18,19 +19,40 @@ test.beforeEach(async ({ page }, testInfo) => {
   fieldsMap.clear();
 
   await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
-  await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayload });
+  await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayload() });
   await performAction('getDefendantDetails', {
-    defendant1NameKnown: submitCaseApiData.submitCasePayload.defendant1.nameKnown,
-    additionalDefendants: submitCaseApiData.submitCasePayload.addAnotherDefendant,
-    payLoad: submitCaseApiData.submitCasePayload
+    defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
+    additionalDefendants: submitCaseApiData.submitCasePayload().addAnotherDefendant,
+    payLoad: submitCaseApiData.submitCasePayload()
   });
-  await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
+  await performAction('updatePaymentAPI');
   // Login and cookie consent are handled globally via storageState in global-setup.config.ts
+  await performAction(
+    'navigateToUrl',
+    `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`
+  );
+
   await expect(async () => {
-    await page.waitForURL(`${process.env.MANAGE_CASE_BASE_URL}/**/**/**/**/**#Summary`);
+    await page.waitForURL(
+      `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`,
+      { waitUntil: 'domcontentloaded' }
+    );
   }).toPass({
     timeout: VERY_LONG_TIMEOUT,
   });
+
+  await page.waitForLoadState();
+
+  await performValidation('mainHeader', caseSummary.mainHeader);
+  await expect(page.getByRole('combobox', { name: caseSummary.nextStepEventList })).toBeVisible({
+    timeout: VERY_LONG_TIMEOUT,
+  });
+  const goButton = page.getByRole('button', { name: caseSummary.go, exact: true });
+  await expect(goButton).toBeVisible({ timeout: VERY_LONG_TIMEOUT });
+  await page.locator('.spinner-container').waitFor({ state: 'detached' });
+  if (process.env.RUN_E2E_IN_WELSH === 'true') {
+    await performAction('clickButton', home.cymraegLink);
+  }
 });
 
 test.afterEach(async () => {
@@ -43,11 +65,13 @@ test.afterEach(async () => {
   PageContentValidation.finaliseTest();
 });
 
-test.describe.skip('[Enforcement - Confirm Eviction]', async () => {
+test.describe('[Enforcement - Confirm Eviction] @nightly', async () => {
   test('Confirm Eviction - Eviction data provide by Bailiff @enforcement',
     async () => {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.confirmEvictionEvent);
-      await performAction('clickButton', caseSummary.go);
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.confirmEvictionEvent,
+        nextPage: confirmEvictionDetails.mainHeader
+      });
       await performValidation('mainHeader', confirmEvictionDetails.mainHeader);
       await performAction('reTryOnCallBackError', confirmEvictionDetails.continueButton, evictionDate.mainHeader);
     });

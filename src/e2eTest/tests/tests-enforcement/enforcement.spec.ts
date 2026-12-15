@@ -2,10 +2,7 @@ import { expect, test } from '@utils/test-fixtures';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
-import { caseSummary } from '@data/page-data';
-import {
-  checkYourAnswers
-} from '@data/page-data/page-data-enforcement';
+import { home } from '@data/page-data-cy';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
@@ -14,6 +11,7 @@ import { PageContentValidation } from '@utils/validations/element-validations/pa
 import {
   aggressiveAnimalsRisk,
   additionalInformation,
+  caseSummary,
   criminalAntisocialRisk,
   livingInTheProperty,
   evictionDelayWarning,
@@ -27,19 +25,26 @@ import {
   violentAggressiveRisk,
   vulnerableAdultsChildren,
   enforcementApplication,
-  moneyOwed,
-  legalCosts,
-  landRegistryFees,
-  repayments,
-  peopleWhoWillBeEvicted,
   changeNameAddress,
   languageUsed,
-  peopleYouWantToEvict,
   confirmDefendantsDOB,
   knownDefendantsDOBInformation,
   suspendedOrder,
-  statementOfTruth, defendantInBreathingSpace, missedPayments, cannotApplyForWarrantInfo,
+  statementOfTruth,
+  defendantInBreathingSpace,
+  missedPayments,
+  cannotApplyForWarrantInfo,
+  checkYourAnswersEnforcement
+} from '@data/index.selector.enforcement';
+import { confirm } from '@data/page-data-figma/page-data-enforcement-figma/confirm.page.data';
+import { serviceRequest } from '@data/page-data';
+
+import {payTheClaimFeeConfirm,
 } from '@data/page-data-figma/page-data-enforcement-figma';
+
+let sotWarrant: ReturnType<typeof statementOfTruth>;
+
+let payClaimFeeWarrant: ReturnType<typeof payTheClaimFeeConfirm>;
 
 test.beforeEach(async ({ page }, testInfo) => {
   initializeExecutor(page);
@@ -73,13 +78,37 @@ test.beforeEach(async ({ page }, testInfo) => {
     });
   }
   await performAction('updatePaymentAPI');
-  await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
   // Login and cookie consent are handled globally via storageState in global-setup.config.ts
+  await performAction(
+    'navigateToUrl',
+    `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`
+  );
+
   await expect(async () => {
-    await page.waitForURL(`${process.env.MANAGE_CASE_BASE_URL}/**/**/**/**/**#Summary`);
+    await page.waitForURL(
+      `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`,
+      { waitUntil: 'domcontentloaded' }
+    );
   }).toPass({
     timeout: VERY_LONG_TIMEOUT,
   });
+
+  await page.waitForLoadState();
+
+  payClaimFeeWarrant = payTheClaimFeeConfirm(test.info().title);
+  sotWarrant = statementOfTruth(test.info().title);
+
+  if (process.env.RUN_E2E_IN_WELSH === 'true') {
+    await performAction('clickButton', home.cymraegLink);
+  }
+
+  await performValidation('mainHeader', caseSummary.mainHeader);
+  await expect(page.getByRole('combobox', { name: caseSummary.nextStepEventList })).toBeVisible({
+    timeout: VERY_LONG_TIMEOUT,
+  });
+  const goButton = page.getByRole('button', { name: caseSummary.go, exact: true });
+  await expect(goButton).toBeVisible({ timeout: VERY_LONG_TIMEOUT });
+  await page.locator('.spinner-container').waitFor({ state: 'detached' });
 });
 
 test.afterEach(async () => {
@@ -93,202 +122,237 @@ test.afterEach(async () => {
 });
 
 test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
-  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [Yes] @enforcement @regression',
+  test('Warrant - As a Claimant I complete "Warrant of Possession Application" with Eviction Details, Defendant Information, Vulnerable People, Property Access, Financial Details, Suspended Order and ClaimantSOT',
+    {
+      tag: ['@enforcement', '@regression'],
+      annotation: [
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-3476` },
+        { type: 'ac', description: 'AC1, AC2' },
+      ],
+    },
     async () => {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-      await performAction('clickButton', caseSummary.go);
-      await performValidation('mainHeader', enforcementApplication.mainHeader);
-      await performAction('validateWritOrWarrantFeeAmount', {
-        journey: enforcementApplication.warrantOfPossessionRadioOption,
-        type: enforcementApplication.summaryWritOrWarrantLink,
-        label1: enforcementApplication.warrantFeeValidationLabelHidden,
-        text1: enforcementApplication.warrantFeeValidationTextHidden,
-        label2: enforcementApplication.writFeeValidationLabelHidden,
-        text2: enforcementApplication.writFeeValidationTextHidden
+      await test.step(`Given the user has selected Enforce the order event`, async () => {
+        await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
+        await performAction('clickButton', caseSummary.go);
       });
-      await performAction('validateGetQuoteFromBailiffLink', {
-        type: enforcementApplication.summaryWritOrWarrantLink,
-        link: enforcementApplication.quoteFromBailiffLinkHidden,
-        newPage: enforcementApplication.hceoPageTitleHidden
+
+      await test.step(`When the user validates the writ or warrant fee amount`, async () => {
+        await performValidation('mainHeader', enforcementApplication.mainHeader);
+        await performAction('validateWritOrWarrantFeeAmount', {
+          journey: enforcementApplication.warrantOfPossessionRadioOption,
+          type: enforcementApplication.summaryWritOrWarrantLink,
+          label1: enforcementApplication.warrantFeeValidationLabelHidden,
+          text1: enforcementApplication.warrantFeeValidationTextHidden,
+          label2: enforcementApplication.writFeeValidationLabelHidden,
+          text2: enforcementApplication.writFeeValidationTextHidden
+        });
       });
-      await performAction('expandSummary', enforcementApplication.summarySaveApplicationLink);
-      await performAction('errorValidationYourApplicationPage', enforcementApplication.errorValidation);
-      await performAction('selectApplicationType', {
-        question: enforcementApplication.typeOfApplicationQuestion,
-        option: enforcementApplication.warrantOfPossessionRadioOption,
-        nextPage: defendantInBreathingSpace.mainHeader
+
+      await test.step(`And the user validates the Get quote from Bailiff link`, async () => {
+        await performAction('validateGetQuoteFromBailiffLink', {
+          type: enforcementApplication.summaryWritOrWarrantLink,
+          newPage: enforcementApplication.hceoPageTitleHidden
+        });
       });
-      await performAction('errorValidationIsDefendantInBreathingSpacePage', defendantInBreathingSpace.errorValidation);
-      await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
-      await performAction('errorValidationMissedPaymentsPage', missedPayments.errorValidation);
-      await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: nameAndAddressForEviction.mainHeader});
-      await performAction('errorValidationNameAndAddressForEvictionPage', nameAndAddressForEviction.errorValidation);
-      await performAction('selectNameAndAddressForEviction', {
-        question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
-        option: nameAndAddressForEviction.yesRadioOption,
-        defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-        nextPage: confirmDefendantsDOB.mainHeader
+
+      await test.step(`And the user expands Save application and return link`, async () => {
+        await performAction('expandSummary', enforcementApplication.summarySaveApplicationLink);
       });
-      await performAction('errorValidationConfirmDefendantsDOBPage', confirmDefendantsDOB.errorValidation);
-      await performAction('confirmDefendantsDOB', {
-        question: confirmDefendantsDOB.defendantsDOBQuestion,
-        option: confirmDefendantsDOB.yesRadioOption,
-        nextPage: knownDefendantsDOBInformation.mainHeader
+
+      await test.step(`And the user selects the application type`, async () => {
+        await performAction('errorValidationYourApplicationPage', enforcementApplication.errorValidation);
+        await performAction('selectApplicationType', {
+          question: enforcementApplication.typeOfApplicationQuestion,
+          option: enforcementApplication.warrantOfPossessionRadioOption,
+          nextPage: nameAndAddressForEviction.mainHeader
+        });
       });
-      await performAction('errorValidationEnterDefendantsDOBPage', knownDefendantsDOBInformation.errorValidation);
-      await performAction('enterDefendantsDOB', {
-        label: knownDefendantsDOBInformation.defendantsDOBQuestion,
-        input: defendantDetails,
-        nextPage: peopleWhoWillBeEvicted.mainHeader
+
+      await test.step(`Then the user selects the defendant name and address for eviction`, async () => {
+        await performAction('errorValidationNameAndAddressForEvictionPage', nameAndAddressForEviction.errorValidation);
+        await performAction('selectNameAndAddressForEviction', {
+          question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
+          option: nameAndAddressForEviction.yesRadioOption,
+          defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
+          nextPage: defendantInBreathingSpace.mainHeader
+        });
       });
-      await performAction('errorValidationPeopleWhoWillBeEvictedPage', peopleWhoWillBeEvicted.errorValidation);
-      await performAction('selectPeopleWhoWillBeEvicted', {
-        question: peopleWhoWillBeEvicted.evictEveryOneQuestion,
-        option: peopleWhoWillBeEvicted.yesRadioOption,
-        nextPage: livingInTheProperty.mainHeader
+
+      await test.step(`Then the user selects if the defendant is in breathing space`, async () => {
+        await performAction('errorValidationIsDefendantInBreathingSpacePage', defendantInBreathingSpace.errorValidation);
+        await performAction('isDefendantInBreathingSpace', {
+          option: defendantInBreathingSpace.noRadioOption,
+          nextPage: missedPayments.mainHeader
+        });
       });
-      await performAction('selectEveryoneLivingAtTheProperty', {
-        question: livingInTheProperty.riskToBailiffQuestion,
-        option: livingInTheProperty.yesRadioOption,
-        nextPage: evictionRisksPosed.mainHeader
+
+      await test.step(`Then the user provides the missed payment details`, async () => {
+        await performAction('errorValidationMissedPaymentsPage', missedPayments.errorValidation);
+        await performAction('missedPayments', {
+          option: missedPayments.yesRadioOption, nextPage: confirmDefendantsDOB.mainHeader
+        });
       });
-      await performAction('errorValidationRiskPosedByEveryonePage', evictionRisksPosed.errorValidation);
-      await performAction('selectRiskPosedByEveryoneAtProperty', {
-        question: evictionRisksPosed.kindOfRiskQuestion,
-        option: [
-          evictionRisksPosed.violentOrAggressiveBehaviourCheckbox,
-          evictionRisksPosed.historyOfFirearmPossessionCheckbox,
-          evictionRisksPosed.criminalOrAntisocialBehaviourCheckbox,
-          evictionRisksPosed.verbalOrWrittenThreatsCheckbox,
-          evictionRisksPosed.protestGroupCheckbox,
-          evictionRisksPosed.policeOrSocialServiceCheckbox,
-          evictionRisksPosed.aggressiveAnimalsCheckbox,
-        ],
-        nextPage: violentAggressiveRisk.mainHeader
+
+      await test.step(`And the user enters defendant DOB`, async () => {
+        await performAction('errorValidationConfirmDefendantsDOBPage', confirmDefendantsDOB.errorValidation);
+        await performAction('confirmDefendantsDOB', {
+          question: confirmDefendantsDOB.defendantsDOBQuestion,
+          option: confirmDefendantsDOB.yesRadioOption,
+          nextPage: knownDefendantsDOBInformation.mainHeader
+        });
       });
-      await performAction('errorValidationViolentOrAggressiveBehaviourPage', violentAggressiveRisk.errorValidation);
-      await performAction('provideRiskPosedByEveryoneAtProperty', {
-        label: violentAggressiveRisk.howHaveTheyBeenViolentAndAggressiveQuestion,
-        input: violentAggressiveRisk.howHaveTheyBeenViolentAndAggressiveTextInput,
-        nextPage: firearmsPossessionRisk.mainHeader
+
+      await test.step(`And the user answers the known defendant DOB question`, async () => {
+        await performAction('errorValidationEnterDefendantsDOBPage', knownDefendantsDOBInformation.errorValidation);
+        await performAction('enterDefendantsDOB', {
+          label: knownDefendantsDOBInformation.defendantsDOBQuestion,
+          input: defendantDetails,
+          nextPage: livingInTheProperty.mainHeader
+        });
       });
-      await performAction('provideRiskPosedByEveryoneAtProperty', {
-        label: firearmsPossessionRisk.whatIsTheirHistoryOfFirearmPossessionQuestion,
-        input: firearmsPossessionRisk.whatIsTheirHistoryOfFirearmPossessionTextInput,
-        nextPage: criminalAntisocialRisk.mainHeader
+
+      await test.step(`And the user selects if the people pose risk to bailiff`, async () => {
+        await performAction('selectEveryoneLivingAtTheProperty', {
+          question: livingInTheProperty.riskToBailiffQuestion,
+          option: livingInTheProperty.yesRadioOption,
+          nextPage: evictionRisksPosed.mainHeader
+        });
       });
-      await performAction('provideRiskPosedByEveryoneAtProperty', {
-        label: criminalAntisocialRisk.whatIsTheirHistoryOfCriminalAntisocialBehaviourQuestion,
-        input: criminalAntisocialRisk.whatIsTheirHistoryOfCriminalAntisocialBehaviourTextInput,
-        nextPage: verbalOrWrittenThreatsRisk.mainHeader
+
+      await test.step(`And the user selects the kind of risk they pose to bailiff`, async () => {
+        await performAction('errorValidationRiskPosedByEveryonePage', evictionRisksPosed.errorValidation);
+        await performAction('selectRiskPosedByEveryoneAtProperty', {
+          question: evictionRisksPosed.kindOfRiskQuestion,
+          option: [
+            evictionRisksPosed.violentOrAggressiveBehaviourCheckbox,
+            evictionRisksPosed.historyOfFirearmPossessionCheckbox,
+            evictionRisksPosed.criminalOrAntisocialBehaviourCheckbox,
+            evictionRisksPosed.verbalOrWrittenThreatsCheckbox,
+            evictionRisksPosed.protestGroupCheckbox,
+            evictionRisksPosed.policeVisitsCheckbox,
+            evictionRisksPosed.aggressiveAnimalsCheckbox,
+          ],
+          nextPage: violentAggressiveRisk.mainHeader
+        });
       });
-      await performAction('provideRiskPosedByEveryoneAtProperty', {
-        label: verbalOrWrittenThreatsRisk.verbalOrWrittenThreatsMadeQuestion,
-        input: verbalOrWrittenThreatsRisk.verbalOrWrittenThreatsMadeTextInput,
-        nextPage: protestorGroupRisk.mainHeader
+
+      await test.step(`And the user enters the details of risk they pose to bailiff`, async () => {
+        await performAction('errorValidationViolentOrAggressiveBehaviourPage', violentAggressiveRisk.errorValidation);
+        await performAction('provideRiskPosedByEveryoneAtProperty', {
+          label: violentAggressiveRisk.howHaveTheyBeenViolentAndAggressiveQuestion,
+          input: violentAggressiveRisk.howHaveTheyBeenViolentAndAggressiveTextInput,
+          nextPage: firearmsPossessionRisk.mainHeader
+        });
+        await performAction('provideRiskPosedByEveryoneAtProperty', {
+          label: firearmsPossessionRisk.whatIsTheirHistoryOfFirearmPossessionQuestion,
+          input: firearmsPossessionRisk.whatIsTheirHistoryOfFirearmPossessionTextInput,
+          nextPage: criminalAntisocialRisk.mainHeader
+        });
+        await performAction('provideRiskPosedByEveryoneAtProperty', {
+          label: criminalAntisocialRisk.whatIsTheirHistoryOfCriminalAntisocialBehaviourQuestion,
+          input: criminalAntisocialRisk.whatIsTheirHistoryOfCriminalAntisocialBehaviourTextInput,
+          nextPage: verbalOrWrittenThreatsRisk.mainHeader
+        });
+        await performAction('provideRiskPosedByEveryoneAtProperty', {
+          label: verbalOrWrittenThreatsRisk.verbalOrWrittenThreatsMadeQuestion,
+          input: verbalOrWrittenThreatsRisk.verbalOrWrittenThreatsMadeTextInput,
+          nextPage: protestorGroupRisk.mainHeader
+        });
+        await performAction('provideRiskPosedByEveryoneAtProperty', {
+          label: protestorGroupRisk.whichGroupMemberQuestion,
+          input: protestorGroupRisk.whichGroupMemberTextInput,
+          nextPage: policeOrSocialServicesRisk.mainHeader
+        });
+        await performAction('provideRiskPosedByEveryoneAtProperty', {
+          label: policeOrSocialServicesRisk.whyDidThePoliceVisitThePropertyQuestion,
+          input: policeOrSocialServicesRisk.whyDidThePoliceVisitThePropertyTextInput,
+          nextPage: aggressiveAnimalsRisk.mainHeader
+        });
+        await performAction('provideRiskPosedByEveryoneAtProperty', {
+          label: aggressiveAnimalsRisk.whatKindOfAnimalDoTheyHaveQuestion,
+          input: aggressiveAnimalsRisk.whatKindOfAnimalDoTheyHaveTextInput,
+          nextPage: vulnerableAdultsChildren.mainHeader
+        });
       });
-      await performAction('provideRiskPosedByEveryoneAtProperty', {
-        label: protestorGroupRisk.whichGroupMemberQuestion,
-        input: protestorGroupRisk.whichGroupMemberTextInput,
-        nextPage: policeOrSocialServicesRisk.mainHeader
+
+      await test.step(`And the user enters vulnerable people at the property information`, async () => {
+        await performAction('errorValidationVulnerablePeoplePage', vulnerableAdultsChildren.errorValidation);
+        await performAction('selectVulnerablePeopleInTheProperty', {
+          question: vulnerableAdultsChildren.IsAnyOneLivingAtThePropertyQuestion,
+          option: vulnerableAdultsChildren.yesRadioOption,
+          confirm: vulnerableAdultsChildren.confirmVulnerablePeopleHiddenQuestion,
+          peopleOption: vulnerableAdultsChildren.vulnerableAdultsHiddenRadioOption,
+          label: vulnerableAdultsChildren.howAreTheyVulnerableHiddenTextLabel,
+          input: vulnerableAdultsChildren.howAreTheyVulnerableHiddenTextInput,
+          nextPage: propertyAccessDetails.mainHeader
+        });
       });
-      await performAction('provideRiskPosedByEveryoneAtProperty', {
-        label: policeOrSocialServicesRisk.whyDidThePoliceOrSSVisitThePropertyQuestion,
-        input: policeOrSocialServicesRisk.whyDidThePoliceOrSSVisitThePropertyTextInput,
-        nextPage: aggressiveAnimalsRisk.mainHeader
+
+      await test.step(`And the user enters access to property information`, async () => {
+        await performAction('provideDetailsBasedOnRadioOptionSelection', {
+          question: propertyAccessDetails.accessToThePropertyQuestion,
+          option: propertyAccessDetails.yesRadioOption,
+          label: propertyAccessDetails.whyItsDifficultToAccessToThePropertyTextLabelHidden,
+          input: propertyAccessDetails.whyItsDifficultToAccessToThePropertyTextInputHidden,
+          nextPage: additionalInformation.mainHeader
+        });
       });
-      await performAction('provideRiskPosedByEveryoneAtProperty', {
-        label: aggressiveAnimalsRisk.whatKindOfAnimalDoTheyHaveQuestion,
-        input: aggressiveAnimalsRisk.whatKindOfAnimalDoTheyHaveTextInput,
-        nextPage: vulnerableAdultsChildren.mainHeader
+
+      await test.step(`And provides any additional information to help with eviction`, async () => {
+        await performAction('provideDetailsBasedOnRadioOptionSelection', {
+          question: additionalInformation.anythingElseQuestion,
+          option: additionalInformation.yesRadioOption,
+          label: additionalInformation.tellUsAnythingElseTextLabelHidden,
+          input: additionalInformation.tellUsAnythingElseTextInput,
+          nextPage: languageUsed.mainHeader
+        });
       });
-      await performAction('errorValidationVulnerablePeoplePage', vulnerableAdultsChildren.errorValidation);
-      await performAction('selectVulnerablePeopleInTheProperty', {
-        question: vulnerableAdultsChildren.IsAnyOneLivingAtThePropertyQuestion,
-        option: vulnerableAdultsChildren.yesRadioOption,
-        confirm: vulnerableAdultsChildren.confirmVulnerablePeopleHiddenQuestion,
-        peopleOption: vulnerableAdultsChildren.vulnerableAdultsHiddenRadioOption,
-        label: vulnerableAdultsChildren.howAreTheyVulnerableHiddenTextLabel,
-        input: vulnerableAdultsChildren.howAreTheyVulnerableHiddenTextInput,
-        nextPage: propertyAccessDetails.mainHeader
+
+      await test.step(`And selects the language used`, async () => {
+        await performAction('errorValidationLanguageUsedPage', languageUsed.errorValidation);
+        await performAction('selectLanguageUsed', {
+          question: languageUsed.whichLanguageUsedQuestion,
+          option: languageUsed.englishRadioOption,
+          nextPage: sotWarrant.mainHeader
+        });
       });
-      await performAction('provideDetailsBasedOnRadioOptionSelection', {
-        question: propertyAccessDetails.accessToThePropertyQuestion,
-        option: propertyAccessDetails.yesRadioOption,
-        label: propertyAccessDetails.whyItsDifficultToAccessToThePropertyTextLabelHidden,
-        input: propertyAccessDetails.whyItsDifficultToAccessToThePropertyTextInputHidden,
-        nextPage: additionalInformation.mainHeader
+
+      await test.step(`Then enter the details on the SOT page, verify the CYA page`, async () => {
+        await performAction('errorValidationSOT1Page', sotWarrant.errorValidation);
+        await performAction('selectStatementOfTruth', {
+          selectCheckbox: sotWarrant.iCertifyCheckboxDynamic,
+          question: sotWarrant.completedByParagraph,
+          option: sotWarrant.claimantRadioOption,
+          option1: sotWarrant.clarificationLabelThreeList,
+          label: sotWarrant.fullNameHiddenTextLabel,
+          input: sotWarrant.fullNameHiddenTextInput,
+          label1: sotWarrant.positionOrOfficeHeldHiddenTextLabel,
+          input1: sotWarrant.positionOrOfficeHeldHiddenTextInput,
+          label2: sotWarrant.nameOfFirmHiddenTextLabel,
+          input2: sotWarrant.nameOfFirmHiddenTextInput,
+          nextPage: checkYourAnswersEnforcement.mainHeader,
+          continueButton: sotWarrant.continueButton
+        });
       });
-      await performAction('provideDetailsBasedOnRadioOptionSelection', {
-        question: additionalInformation.anythingElseQuestion,
-        option: additionalInformation.yesRadioOption,
-        label: additionalInformation.tellUsAnythingElseTextLabelHidden,
-        input: additionalInformation.tellUsAnythingElseTextInput,
-        nextPage: moneyOwed.mainHeader
+
+      await test.step(`And continue to the pay the claim fee page`, async () => {
+        await performAction('continueFromCYAPage', {
+          nextPage: payClaimFeeWarrant.mainHeader
+        });
       });
-      await performAction('errorValidationMoneyOwedPage', moneyOwed.errorValidation);
-      await performAction('provideMoneyOwed', {
-        label: moneyOwed.totalAmountOwedTextLabel,
-        input: moneyOwed.totalAmountOwedTextInput,
-        nextPage: legalCosts.mainHeader
-      });
-      await performAction('errorValidationLegalCostsPage', legalCosts.errorValidation);
-      await performAction('provideLegalCosts', {
-        question: legalCosts.reclaimLegalCostsQuestion,
-        option: legalCosts.yesRadioOption,
-        label: legalCosts.howMuchYouWantToReclaimTextLabelHidden,
-        input: legalCosts.howMuchYouWantToReclaimTextInputHidden,
-        nextPage: landRegistryFees.mainHeader
-      });
-      await performAction('errorValidationLandRegistryFeePage', landRegistryFees.errorValidation);
-      await performAction('provideLandRegistryFees', {
-        question: landRegistryFees.landRegistryFeeQuestion,
-        option: landRegistryFees.yesRadioOption,
-        label: landRegistryFees.howMuchYouSpendOnLandRegistryFeeTextLabelHidden,
-        input: landRegistryFees.howMuchYouSpendOnLandRegistryFeeTextInput,
-        nextPage: repayments.mainHeader
-      });
-      await performAction('validateAmountToRePayTable', { headerName: repayments.mainHeader });
-      await performAction('errorValidationRepaymentsPage', repayments.errorValidation);
-      await performAction('provideAmountToRePay', {
-        question: repayments.rePaymentQuestion,
-        option: repayments.someRadioOptions,
-        label: repayments.enterTheAmountTextLabelHidden,
-        input: repayments.enterTheAmountTextInputHidden,
-        nextPage: languageUsed.mainHeader
-      });
-      await performAction('errorValidationLanguageUsedPage', languageUsed.errorValidation);
-      await performAction('selectLanguageUsed', {
-        question: languageUsed.whichLanguageUsedQuestion,
-        option: languageUsed.englishRadioOption,
-        nextPage: suspendedOrder.mainHeader
-      });
-      await performAction('errorValidationSuspendOrderPage', suspendedOrder.errorValidation);
-      await performAction('confirmSuspendedOrder', {
-        question: suspendedOrder.suspendedOrderQuestion,
-        option: suspendedOrder.yesRadioOption,
-        nextPage: statementOfTruth.mainHeader
-      });
-      await performAction('errorValidationSOT1Page', statementOfTruth.errorValidation);
-      await performAction('validateAmountToRePayTable', { headerName: statementOfTruth.mainHeader });
-      await performAction('selectStatementOfTruth', {
-        selectCheckbox: statementOfTruth.iCertifyCheckboxDynamic,
-        question: statementOfTruth.completedByParagraph,
-        option: statementOfTruth.claimantRadioOption,
-        option1: statementOfTruth.iBelieveTheFactsHiddenCheckbox,
-        label: statementOfTruth.fullNameHiddenTextLabel,
-        input: statementOfTruth.fullNameHiddenTextInput,
-        label1: statementOfTruth.positionOrOfficeHeldHiddenTextLabel,
-        input1: statementOfTruth.positionOrOfficeHeldHiddenTextInput,
-        label2: statementOfTruth.nameOfFirmHiddenTextLabel,
-        input2: statementOfTruth.nameOfFirmHiddenTextInput,
-        nextPage: checkYourAnswers.mainHeader
+
+      await test.step(`And verify the pay the claim fee page content`, async () => {
+        await performAction('selectPayClaimFee', {
+          link: payClaimFeeWarrant.payYourApplicationFeeLink
+        });
       });
     });
 
-  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [No] @enforcement @regression', async () => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-    await performAction('clickButton', caseSummary.go);
+  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [No] NonSuspendedOrder @enforcement @regression', async () => {
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.enforceTheOrderEvent,
+      nextPage: enforcementApplication.mainHeader
+    });
     await performValidation('mainHeader', enforcementApplication.mainHeader);
     await performAction('validateWritOrWarrantFeeAmount', {
       journey: enforcementApplication.warrantOfPossessionRadioOption,
@@ -299,32 +363,21 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       text2: enforcementApplication.writFeeValidationTextHidden
     });
     await performAction('selectApplicationType', {
-      question: enforcementApplication.typeOfApplicationQuestion,
-      option: enforcementApplication.warrantOfPossessionRadioOption,
-      nextPage: defendantInBreathingSpace.mainHeader
-    });
-    await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
-    await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: nameAndAddressForEviction.mainHeader});
+        question: enforcementApplication.typeOfApplicationQuestion,
+        option: enforcementApplication.warrantOfPossessionRadioOption,
+        nextPage: nameAndAddressForEviction.mainHeader
+      });
     await performAction('selectNameAndAddressForEviction', {
-      question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
-      option: nameAndAddressForEviction.yesRadioOption,
-      defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-      nextPage: confirmDefendantsDOB.mainHeader
-    });
+        question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
+        option: nameAndAddressForEviction.yesRadioOption,
+        defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
+        nextPage: defendantInBreathingSpace.mainHeader
+      });
+    await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
+    await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: confirmDefendantsDOB.mainHeader});
     await performAction('confirmDefendantsDOB', {
       question: confirmDefendantsDOB.defendantsDOBQuestion,
       option: confirmDefendantsDOB.noRadioOption,
-      nextPage: peopleWhoWillBeEvicted.mainHeader
-    });
-    await performAction('selectPeopleWhoWillBeEvicted', {
-      question: peopleWhoWillBeEvicted.evictEveryOneQuestion,
-      option: peopleWhoWillBeEvicted.noRadioOption,
-      nextPage: peopleYouWantToEvict.mainHeader
-    });
-    await performAction('errorValidationPeopleYouWantToEvictPage', peopleYouWantToEvict.errorValidation);
-    await performAction('selectPeopleYouWantToEvict', {
-      question: peopleYouWantToEvict.whoDoYouWantToEvictQuestion,
-      option: defendantDetails,
       nextPage: livingInTheProperty.mainHeader
     });
     await performAction('selectEveryoneLivingAtTheProperty', {
@@ -349,64 +402,40 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
     await performAction('provideDetailsBasedOnRadioOptionSelection', {
       question: additionalInformation.anythingElseQuestion,
       option: additionalInformation.noRadioOption,
-      nextPage: moneyOwed.mainHeader
-    });
-    await performAction('provideMoneyOwed', {
-      label: moneyOwed.totalAmountOwedTextLabel,
-      input: moneyOwed.totalAmountOwedTextInput,
-      nextPage: legalCosts.mainHeader
-    });
-    await performAction('provideLegalCosts', {
-      question: legalCosts.reclaimLegalCostsQuestion,
-      option: legalCosts.noRadioOption,
-      label: legalCosts.howMuchYouWantToReclaimTextLabelHidden,
-      input: legalCosts.howMuchYouWantToReclaimTextInputHidden,
-      nextPage: landRegistryFees.mainHeader
-    });
-    await performAction('provideLandRegistryFees', {
-      question: landRegistryFees.landRegistryFeeQuestion,
-      option: landRegistryFees.noRadioOption,
-      label: landRegistryFees.howMuchYouSpendOnLandRegistryFeeTextLabelHidden,
-      input: landRegistryFees.howMuchYouSpendOnLandRegistryFeeTextInput,
-      nextPage: repayments.mainHeader,
-    });
-    await performAction('validateAmountToRePayTable', { headerName: repayments.mainHeader });
-    await performAction('provideAmountToRePay', {
-      question: repayments.rePaymentQuestion,
-      option: repayments.noneRadioOptions,
-      label: repayments.enterTheAmountTextLabelHidden,
-      input: repayments.enterTheAmountTextInputHidden,
       nextPage: languageUsed.mainHeader
     });
     await performAction('selectLanguageUsed', {
       question: languageUsed.whichLanguageUsedQuestion,
       option: languageUsed.englishRadioOption,
-      nextPage: suspendedOrder.mainHeader
+      nextPage: sotWarrant.mainHeader
     });
-    await performAction('confirmSuspendedOrder', {
-      question: suspendedOrder.suspendedOrderQuestion,
-      option: suspendedOrder.noRadioOption,
-      nextPage: statementOfTruth.mainHeader
-    });
-    await performAction('validateAmountToRePayTable', { headerName: statementOfTruth.mainHeader });
     await performAction('selectStatementOfTruth', {
-      selectCheckbox: statementOfTruth.iCertifyCheckboxDynamic,
-      question: statementOfTruth.completedByParagraph,
-      option: statementOfTruth.claimantLegalRepresentativeRadioOption,
-      option1: statementOfTruth.signThisStatementHiddenCheckbox,
-      label: statementOfTruth.fullNameHiddenTextLabel,
-      input: statementOfTruth.fullNameHiddenTextInput,
-      label1: statementOfTruth.nameOfFirmHiddenTextLabel,
-      input1: statementOfTruth.nameOfFirmHiddenTextInput,
-      label2: statementOfTruth.positionOrOfficeHeldHiddenTextLabel,
-      input2: statementOfTruth.positionOrOfficeHeldHiddenTextInput,
-      nextPage: checkYourAnswers.mainHeader
+      selectCheckbox: sotWarrant.iCertifyCheckboxDynamic,
+      question: sotWarrant.completedByParagraph,
+      option: sotWarrant.claimantLegalRepresentativeRadioOption,
+      option1: sotWarrant.clarificationLabelThreeList,
+      label: sotWarrant.fullNameHiddenTextLabel,
+      input: sotWarrant.fullNameHiddenTextInput,
+      label1: sotWarrant.nameOfFirmHiddenTextLabel,
+      input1: sotWarrant.nameOfFirmHiddenTextInput,
+      label2: sotWarrant.positionOrOfficeHeldHiddenTextLabel,
+      input2: sotWarrant.positionOrOfficeHeldHiddenTextInput,
+      nextPage: checkYourAnswersEnforcement.mainHeader,
+      continueButton: sotWarrant.continueButton
+    });
+    await performAction('continueFromCYAPage', {
+      nextPage: payClaimFeeWarrant.mainHeader
+    });
+    await performAction('selectPayClaimFee', {
+      link: payClaimFeeWarrant.payYourApplicationFeeLink
     });
   });
 
-  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [Not sure] @enforcement', async () => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-    await performAction('clickButton', caseSummary.go);
+  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [Not sure] - ClaimantSOT @enforcement', async () => {
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.enforceTheOrderEvent,
+      nextPage: enforcementApplication.mainHeader
+    });
     await performValidation('mainHeader', enforcementApplication.mainHeader);
     await performAction('validateWritOrWarrantFeeAmount', {
       journey: enforcementApplication.warrantOfPossessionRadioOption,
@@ -417,31 +446,21 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       text2: enforcementApplication.writFeeValidationTextHidden
     });
     await performAction('selectApplicationType', {
-      question: enforcementApplication.typeOfApplicationQuestion,
-      option: enforcementApplication.warrantOfPossessionRadioOption,
-      nextPage: defendantInBreathingSpace.mainHeader
-    });
-    await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.yesRadioOption, nextPage: missedPayments.mainHeader});
-    await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: nameAndAddressForEviction.mainHeader});
+        question: enforcementApplication.typeOfApplicationQuestion,
+        option: enforcementApplication.warrantOfPossessionRadioOption,
+        nextPage: nameAndAddressForEviction.mainHeader
+      });
     await performAction('selectNameAndAddressForEviction', {
-      question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
-      option: nameAndAddressForEviction.yesRadioOption,
-      defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-      nextPage: confirmDefendantsDOB.mainHeader
-    });
+        question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
+        option: nameAndAddressForEviction.yesRadioOption,
+        defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
+        nextPage: defendantInBreathingSpace.mainHeader
+      });
+    await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
+    await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: confirmDefendantsDOB.mainHeader});
     await performAction('confirmDefendantsDOB', {
       question: confirmDefendantsDOB.defendantsDOBQuestion,
       option: confirmDefendantsDOB.noRadioOption,
-      nextPage: peopleWhoWillBeEvicted.mainHeader
-    });
-    await performAction('selectPeopleWhoWillBeEvicted', {
-      question: peopleWhoWillBeEvicted.evictEveryOneQuestion,
-      option: peopleWhoWillBeEvicted.noRadioOption,
-      nextPage: peopleYouWantToEvict.mainHeader
-    });
-    await performAction('selectPeopleYouWantToEvict', {
-      question: peopleYouWantToEvict.whoDoYouWantToEvictQuestion,
-      option: defendantDetails[0],
       nextPage: livingInTheProperty.mainHeader
     });
     await performAction('selectEveryoneLivingAtTheProperty', {
@@ -472,92 +491,95 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       option: additionalInformation.yesRadioOption,
       label: additionalInformation.tellUsAnythingElseTextLabelHidden,
       input: additionalInformation.tellUsAnythingElseTextInput,
-      nextPage: moneyOwed.mainHeader
-    });
-    await performAction('provideMoneyOwed', {
-      label: moneyOwed.totalAmountOwedTextLabel,
-      input: moneyOwed.totalAmountOwedTextInput,
-      nextPage: legalCosts.mainHeader
-    });
-    await performAction('provideLegalCosts', {
-      question: legalCosts.reclaimLegalCostsQuestion,
-      option: legalCosts.yesRadioOption,
-      label: legalCosts.howMuchYouWantToReclaimTextLabelHidden,
-      input: legalCosts.howMuchYouWantToReclaimTextInputHidden,
-      nextPage: landRegistryFees.mainHeader
-    });
-    await performAction('provideLandRegistryFees', {
-      question: landRegistryFees.landRegistryFeeQuestion,
-      option: landRegistryFees.noRadioOption,
-      label: landRegistryFees.howMuchYouSpendOnLandRegistryFeeTextLabelHidden,
-      input: landRegistryFees.howMuchYouSpendOnLandRegistryFeeTextInput,
-      nextPage: repayments.mainHeader,
-    });
-    await performAction('validateAmountToRePayTable', { headerName: repayments.mainHeader });
-    await performAction('provideAmountToRePay', {
-      question: repayments.rePaymentQuestion,
-      option: repayments.allRadioOptions,
-      label: repayments.enterTheAmountTextLabelHidden,
-      input: repayments.enterTheAmountTextInputHidden,
       nextPage: languageUsed.mainHeader
     });
     await performAction('selectLanguageUsed', {
       question: languageUsed.whichLanguageUsedQuestion,
       option: languageUsed.englishRadioOption,
-      nextPage: suspendedOrder.mainHeader
+      nextPage: sotWarrant.mainHeader
     });
-    await performAction('confirmSuspendedOrder', {
-      question: suspendedOrder.suspendedOrderQuestion,
-      option: suspendedOrder.yesRadioOption,
-      nextPage: statementOfTruth.mainHeader
-    });
-    await performAction('validateAmountToRePayTable', { headerName: statementOfTruth.mainHeader });
     await performAction('selectStatementOfTruth', {
-      selectCheckbox: statementOfTruth.iCertifyCheckboxDynamic,
-      question: statementOfTruth.completedByParagraph,
-      option: statementOfTruth.claimantRadioOption,
-      option1: statementOfTruth.iBelieveTheFactsHiddenCheckbox,
-      label: statementOfTruth.fullNameHiddenTextLabel,
-      input: statementOfTruth.fullNameHiddenTextInput,
-      label1: statementOfTruth.positionOrOfficeHeldHiddenTextLabel,
-      input1: statementOfTruth.positionOrOfficeHeldHiddenTextInput,
-      label2: statementOfTruth.nameOfFirmHiddenTextLabel,
-      input2: statementOfTruth.nameOfFirmHiddenTextInput,
-      nextPage: checkYourAnswers.mainHeader
+      selectCheckbox: sotWarrant.iCertifyCheckboxDynamic,
+      question: sotWarrant.completedByParagraph,
+      option: sotWarrant.claimantRadioOption,
+      option1: sotWarrant.clarificationLabelThreeList,
+      label: sotWarrant.fullNameHiddenTextLabel,
+      input: sotWarrant.fullNameHiddenTextInput,
+      label1: sotWarrant.positionOrOfficeHeldHiddenTextLabel,
+      input1: sotWarrant.positionOrOfficeHeldHiddenTextInput,
+      label2: sotWarrant.nameOfFirmHiddenTextLabel,
+      input2: sotWarrant.nameOfFirmHiddenTextInput,
+      nextPage: checkYourAnswersEnforcement.mainHeader,
+      continueButton: sotWarrant.continueButton
+    });
+    await performAction('continueFromCYAPage', {
+      nextPage: payClaimFeeWarrant.mainHeader
+    });
+    await performAction('selectPayClaimFee', {
+      link: payClaimFeeWarrant.payYourApplicationFeeLink
+    });
+    await performAction('payEnforcementFee', {
+      headerName: confirm.mainHeader,
+      applicationType: enforcementApplication.warrantOfPossessionRadioOption,
+      feePayText: confirm.pay152ApplicationFeeParagraph,
+      payLink: confirm.payYourApplicationFeeLink,
+      serviceTab: caseSummary.serviceRequestTab
+    });
+    await performAction('selectPaymentTypePBA', {
+      amountLabel: serviceRequest.amountToPayLabel,
+      expectedAmount: serviceRequest.enforcementWarrantFeeAmount152,
+      payByOption: serviceRequest.payByAccountRadioOption,
+      pbaLabel: serviceRequest.selectPBALabel,
+      pbaValue: serviceRequest.pbaIndex1,
+      referenceLabel: serviceRequest.pbaReferenceLable,
+      referenceText: serviceRequest.pbaReferenceInputText,
+      confirmButton: serviceRequest.confirmPaymentButton,
+    });
+    await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
+    await performAction('clickButton', serviceRequest.viewServiceRequestsLink);
+    await performAction('verifyFeeStatusInServiceTab', {
+      applicationType: enforcementApplication.warrantOfPossessionRadioOption,
+      status: serviceRequest.paidStatus
     });
   });
 
-  test('Warrant - Apply for a Warrant of Possession [General application journey] - risk to Bailiff [Yes] @enforcement', {
+  // It will be enabled as part of HDPI-9502
+  test.skip('Warrant - Apply for a Warrant of Possession [General application journey] - risk to Bailiff [Yes] @enforcement', {
     annotation: {
       type: 'issue',
       description: 'General application journey is a placeholder for now,this test will be fully etched out when this is ready to be developed',
     },
   },
     async () => {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-      await performAction('clickButton', caseSummary.go);
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enforceTheOrderEvent,
+        nextPage: enforcementApplication.mainHeader
+      });
       await performValidation('mainHeader', enforcementApplication.mainHeader);
+
       await performAction('selectApplicationType', {
         question: enforcementApplication.typeOfApplicationQuestion,
         option: enforcementApplication.warrantOfPossessionRadioOption,
+        nextPage: nameAndAddressForEviction.mainHeader
+      });
+      await performAction('selectNameAndAddressForEviction', {
+        question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
+        option: nameAndAddressForEviction.yesRadioOption,
+        defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
         nextPage: defendantInBreathingSpace.mainHeader
       });
       await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
-      await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: nameAndAddressForEviction.mainHeader});
-      await performAction('selectNameAndAddressForEviction', {
-        question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
-        option: nameAndAddressForEviction.noRadioOption,
-        defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-        nextPage: changeNameAddress.mainHeader
-      });
+      await performAction('missedPayments', {option: missedPayments.noRadioOption,  nextPage: cannotApplyForWarrantInfo.mainHeader});
       await performAction('clickButton', changeNameAddress.continueButton);
-      await performValidation('errorMessage', { header: changeNameAddress.eventCouldNotBeCreatedErrorMessageHeader, message: changeNameAddress.errMessageDynamic });
+      await performValidation('errorMessage', { header: cannotApplyForWarrantInfo.eventCouldNotBeCreatedHeader, message: cannotApplyForWarrantInfo.errorValidationField });
     });
 
-  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [No] no defendants added @noDefendants @enforcement',
+  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [No] NonSuspendedOrder no defendants added @noDefendants @enforcement',
     async () => {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-      await performAction('clickButton', caseSummary.go);
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enforceTheOrderEvent,
+        nextPage: enforcementApplication.mainHeader
+      });
       await performValidation('mainHeader', enforcementApplication.mainHeader);
       await performAction('validateWritOrWarrantFeeAmount', {
         journey: enforcementApplication.warrantOfPossessionRadioOption,
@@ -570,32 +592,21 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       await performAction('selectApplicationType', {
         question: enforcementApplication.typeOfApplicationQuestion,
         option: enforcementApplication.warrantOfPossessionRadioOption,
+        nextPage: nameAndAddressForEviction.mainHeader
+      });
+      await performAction('selectNameAndAddressForEviction', {
+        question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
+        option: nameAndAddressForEviction.yesRadioOption,
+        defendant1NameKnown: submitCaseApiData.submitCasePayloadNoDefendants().defendant1.nameKnown,
         nextPage: defendantInBreathingSpace.mainHeader
       });
       await performAction('errorValidationIsDefendantInBreathingSpacePage', defendantInBreathingSpace.errorValidation);
       await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.yesRadioOption, nextPage: missedPayments.mainHeader});
       await performAction('errorValidationMissedPaymentsPage', missedPayments.errorValidation);
-      await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: nameAndAddressForEviction.mainHeader});
-      await performAction('selectNameAndAddressForEviction', {
-        question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
-        option: nameAndAddressForEviction.yesRadioOption,
-        defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-        nextPage: confirmDefendantsDOB.mainHeader
-      });
+      await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: confirmDefendantsDOB.mainHeader});
       await performAction('confirmDefendantsDOB', {
         question: confirmDefendantsDOB.defendantsDOBQuestion,
         option: confirmDefendantsDOB.noRadioOption,
-        nextPage: peopleWhoWillBeEvicted.mainHeader
-      });
-      await performAction('selectPeopleWhoWillBeEvicted', {
-        question: peopleWhoWillBeEvicted.evictEveryOneQuestion,
-        option: peopleWhoWillBeEvicted.noRadioOption,
-        nextPage: peopleYouWantToEvict.mainHeader
-      });
-      await performAction('errorValidationPeopleYouWantToEvictPage', peopleYouWantToEvict.errorValidation);
-      await performAction('selectPeopleYouWantToEvict', {
-        question: peopleYouWantToEvict.whoDoYouWantToEvictQuestion,
-        option: defendantDetails,
         nextPage: livingInTheProperty.mainHeader
       });
       await performAction('selectEveryoneLivingAtTheProperty', {
@@ -607,7 +618,7 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
         question: evictionRisksPosed.kindOfRiskQuestion,
         option: [
           evictionRisksPosed.protestGroupCheckbox,
-          evictionRisksPosed.policeOrSocialServiceCheckbox,
+          evictionRisksPosed.policeVisitsCheckbox,
         ],
         nextPage: protestorGroupRisk.mainHeader
       });
@@ -617,8 +628,8 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
         nextPage: policeOrSocialServicesRisk.mainHeader
       });
       await performAction('provideRiskPosedByEveryoneAtProperty', {
-        label: policeOrSocialServicesRisk.whyDidThePoliceOrSSVisitThePropertyQuestion,
-        input: policeOrSocialServicesRisk.whyDidThePoliceOrSSVisitThePropertyTextInput,
+        label: policeOrSocialServicesRisk.whyDidThePoliceVisitThePropertyQuestion,
+        input: policeOrSocialServicesRisk.whyDidThePoliceVisitThePropertyTextInput,
         nextPage: vulnerableAdultsChildren.mainHeader
       });
       await performAction('selectVulnerablePeopleInTheProperty', {
@@ -638,65 +649,41 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       await performAction('provideDetailsBasedOnRadioOptionSelection', {
         question: additionalInformation.anythingElseQuestion,
         option: additionalInformation.noRadioOption,
-        nextPage: moneyOwed.mainHeader
-      });
-      await performAction('provideMoneyOwed', {
-        label: moneyOwed.totalAmountOwedTextLabel,
-        input: moneyOwed.totalAmountOwedTextInput,
-        nextPage: legalCosts.mainHeader
-      });
-      await performAction('provideLegalCosts', {
-        question: legalCosts.reclaimLegalCostsQuestion,
-        option: legalCosts.noRadioOption,
-        label: legalCosts.howMuchYouWantToReclaimTextLabelHidden,
-        input: legalCosts.howMuchYouWantToReclaimTextInputHidden,
-        nextPage: landRegistryFees.mainHeader
-      });
-      await performAction('provideLandRegistryFees', {
-        question: landRegistryFees.landRegistryFeeQuestion,
-        option: landRegistryFees.noRadioOption,
-        label: landRegistryFees.howMuchYouSpendOnLandRegistryFeeTextLabelHidden,
-        input: landRegistryFees.howMuchYouSpendOnLandRegistryFeeTextInput,
-        nextPage: repayments.mainHeader,
-      });
-      await performAction('validateAmountToRePayTable', { headerName: repayments.mainHeader });
-      await performAction('provideAmountToRePay', {
-        question: repayments.rePaymentQuestion,
-        option: repayments.noneRadioOptions,
-        label: repayments.enterTheAmountTextLabelHidden,
-        input: repayments.enterTheAmountTextInputHidden,
         nextPage: languageUsed.mainHeader
       });
       await performAction('selectLanguageUsed', {
         question: languageUsed.whichLanguageUsedQuestion,
         option: languageUsed.englishRadioOption,
-        nextPage: suspendedOrder.mainHeader
+        nextPage: sotWarrant.mainHeader
       });
-      await performAction('confirmSuspendedOrder', {
-        question: suspendedOrder.suspendedOrderQuestion,
-        option: suspendedOrder.noRadioOption,
-        nextPage: statementOfTruth.mainHeader
-      });
-      await performAction('validateAmountToRePayTable', { headerName: statementOfTruth.mainHeader });
       await performAction('selectStatementOfTruth', {
-        selectCheckbox: statementOfTruth.iCertifyCheckboxDynamic,
-        question: statementOfTruth.completedByParagraph,
-        option: statementOfTruth.claimantLegalRepresentativeRadioOption,
-        option1: statementOfTruth.signThisStatementHiddenCheckbox,
-        label: statementOfTruth.fullNameHiddenTextLabel,
-        input: statementOfTruth.fullNameHiddenTextInput,
-        label1: statementOfTruth.nameOfFirmHiddenTextLabel,
-        input1: statementOfTruth.nameOfFirmHiddenTextInput,
-        label2: statementOfTruth.positionOrOfficeHeldHiddenTextLabel,
-        input2: statementOfTruth.positionOrOfficeHeldHiddenTextInput,
-        nextPage: checkYourAnswers.mainHeader
+        selectCheckbox: sotWarrant.iCertifyCheckboxDynamic,
+        question: sotWarrant.completedByParagraph,
+        option: sotWarrant.claimantLegalRepresentativeRadioOption,
+        option1: sotWarrant.clarificationLabelThreeList,
+        label: sotWarrant.fullNameHiddenTextLabel,
+        input: sotWarrant.fullNameHiddenTextInput,
+        label1: sotWarrant.nameOfFirmHiddenTextLabel,
+        input1: sotWarrant.nameOfFirmHiddenTextInput,
+        label2: sotWarrant.positionOrOfficeHeldHiddenTextLabel,
+        input2: sotWarrant.positionOrOfficeHeldHiddenTextInput,
+        nextPage: checkYourAnswersEnforcement.mainHeader,
+        continueButton: sotWarrant.continueButton
       });
-    });
+      await performAction('continueFromCYAPage', {
+        nextPage: payClaimFeeWarrant.mainHeader
+      });
+      await performAction('selectPayClaimFee', {
+        link: payClaimFeeWarrant.payYourApplicationFeeLink
+      });
+  });
 
-  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [No]- only main defendants name known @onlyMain @enforcement',
+  test('Warrant - Apply for a Warrant of Possession - risk to Bailiff [No] - NonSuspendedOrder only main defendants name known @onlyMain @enforcement',
     async () => {
-      await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-      await performAction('clickButton', caseSummary.go);
+      await performAction('selectEventAndGo', {
+        eventType: caseSummary.enforceTheOrderEvent,
+        nextPage: enforcementApplication.mainHeader
+      });
       await performValidation('mainHeader', enforcementApplication.mainHeader);
       await performAction('validateWritOrWarrantFeeAmount', {
         journey: enforcementApplication.warrantOfPossessionRadioOption,
@@ -709,29 +696,20 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       await performAction('selectApplicationType', {
         question: enforcementApplication.typeOfApplicationQuestion,
         option: enforcementApplication.warrantOfPossessionRadioOption,
-        nextPage: defendantInBreathingSpace.mainHeader,
+        nextPage: nameAndAddressForEviction.mainHeader
       });
-      await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.yesRadioOption, nextPage: missedPayments.mainHeader});
-      await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: nameAndAddressForEviction.mainHeader});
       await performAction('selectNameAndAddressForEviction', {
         question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
         option: nameAndAddressForEviction.yesRadioOption,
         defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
-        nextPage: confirmDefendantsDOB.mainHeader,
+        additionalDefendents: submitCaseApiData.submitCasePayload().additionalDefendants,
+        nextPage: defendantInBreathingSpace.mainHeader
       });
+      await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
+      await performAction('missedPayments', {option: missedPayments.yesRadioOption, nextPage: confirmDefendantsDOB.mainHeader});
       await performAction('confirmDefendantsDOB', {
         question: confirmDefendantsDOB.defendantsDOBQuestion,
         option: confirmDefendantsDOB.noRadioOption,
-        nextPage: peopleWhoWillBeEvicted.mainHeader,
-      });
-      await performAction('selectPeopleWhoWillBeEvicted', {
-        question: peopleWhoWillBeEvicted.evictEveryOneQuestion,
-        option: peopleWhoWillBeEvicted.noRadioOption,
-        nextPage: peopleYouWantToEvict.mainHeader,
-      });
-      await performAction('selectPeopleYouWantToEvict', {
-        question: peopleYouWantToEvict.whoDoYouWantToEvictQuestion,
-        option: defendantDetails[0],
         nextPage: livingInTheProperty.mainHeader,
       });
       await performAction('selectEveryoneLivingAtTheProperty', {
@@ -756,64 +734,34 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
       await performAction('provideDetailsBasedOnRadioOptionSelection', {
         question: additionalInformation.anythingElseQuestion,
         option: additionalInformation.noRadioOption,
-        nextPage: moneyOwed.mainHeader,
-      });
-      await performAction('provideMoneyOwed', {
-        label: moneyOwed.totalAmountOwedTextLabel,
-        input: moneyOwed.totalAmountOwedTextInput,
-        nextPage: legalCosts.mainHeader
-      });
-      await performAction('provideLegalCosts', {
-        question: legalCosts.reclaimLegalCostsQuestion,
-        option: legalCosts.noRadioOption,
-        label: legalCosts.howMuchYouWantToReclaimTextLabelHidden,
-        input: legalCosts.howMuchYouWantToReclaimTextInputHidden,
-        nextPage: landRegistryFees.mainHeader
-      });
-      await performAction('provideLandRegistryFees', {
-        question: landRegistryFees.landRegistryFeeQuestion,
-        option: landRegistryFees.noRadioOption,
-        label: landRegistryFees.howMuchYouSpendOnLandRegistryFeeTextLabelHidden,
-        input: landRegistryFees.howMuchYouSpendOnLandRegistryFeeTextInput,
-        nextPage: repayments.mainHeader,
-      });
-      await performAction('validateAmountToRePayTable', { headerName: repayments.mainHeader });
-      await performAction('provideAmountToRePay', {
-        question: repayments.rePaymentQuestion,
-        option: repayments.noneRadioOptions,
-        label: repayments.enterTheAmountTextLabelHidden,
-        input: repayments.enterTheAmountTextInputHidden,
         nextPage: languageUsed.mainHeader
       });
       await performAction('selectLanguageUsed', {
         question: languageUsed.whichLanguageUsedQuestion,
         option: languageUsed.englishRadioOption,
-        nextPage: suspendedOrder.mainHeader,
+        nextPage: sotWarrant.mainHeader,
       });
-      await performAction('confirmSuspendedOrder', {
-        question: suspendedOrder.suspendedOrderQuestion,
-        option: suspendedOrder.noRadioOption,
-        nextPage: statementOfTruth.mainHeader,
-      });
-      await performAction('validateAmountToRePayTable', { headerName: statementOfTruth.mainHeader });
       await performAction('selectStatementOfTruth', {
-        selectCheckbox: statementOfTruth.iCertifyCheckboxDynamic,
-        question: statementOfTruth.completedByParagraph,
-        option: statementOfTruth.claimantLegalRepresentativeRadioOption,
-        option1: statementOfTruth.signThisStatementHiddenCheckbox,
-        label: statementOfTruth.fullNameHiddenTextLabel,
-        input: statementOfTruth.fullNameHiddenTextInput,
-        label1: statementOfTruth.nameOfFirmHiddenTextLabel,
-        input1: statementOfTruth.nameOfFirmHiddenTextInput,
-        label2: statementOfTruth.positionOrOfficeHeldHiddenTextLabel,
-        input2: statementOfTruth.positionOrOfficeHeldHiddenTextInput,
-        nextPage: checkYourAnswers.mainHeader,
+        selectCheckbox: sotWarrant.iCertifyCheckboxDynamic,
+        question: sotWarrant.completedByParagraph,
+        option: sotWarrant.claimantLegalRepresentativeRadioOption,
+        option1: sotWarrant.clarificationLabelThreeList,
+        label: sotWarrant.fullNameHiddenTextLabel,
+        input: sotWarrant.fullNameHiddenTextInput,
+        label1: sotWarrant.nameOfFirmHiddenTextLabel,
+        input1: sotWarrant.nameOfFirmHiddenTextInput,
+        label2: sotWarrant.positionOrOfficeHeldHiddenTextLabel,
+        input2: sotWarrant.positionOrOfficeHeldHiddenTextInput,
+        nextPage: checkYourAnswersEnforcement.mainHeader,
+        continueButton: sotWarrant.continueButton
       });
-    });
+  });
 
-    test('Warrant of Possession - Missed payment: claimant selects No and is directed to the judge permission screen @enforcement @regression', async ({ page }) => {
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.enforceTheOrderEvent);
-    await performAction('clickButton', caseSummary.go);
+  test('Warrant of Possession - Missed payment: claimant selects No and is directed to the judge permission screen @enforcement @regression', async () => {
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.enforceTheOrderEvent,
+      nextPage: enforcementApplication.mainHeader
+    });
     await performValidation('mainHeader', enforcementApplication.mainHeader);
     await performAction('validateWritOrWarrantFeeAmount', {
       journey: enforcementApplication.warrantOfPossessionRadioOption,
@@ -826,6 +774,12 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
     await performAction('selectApplicationType', {
       question: enforcementApplication.typeOfApplicationQuestion,
       option: enforcementApplication.warrantOfPossessionRadioOption,
+      nextPage: nameAndAddressForEviction.mainHeader
+    });
+    await performAction('selectNameAndAddressForEviction', {
+      question: nameAndAddressForEviction.nameAndAddressPageForEvictionQuestion,
+      option: nameAndAddressForEviction.yesRadioOption,
+      defendant1NameKnown: submitCaseApiData.submitCasePayload().defendant1.nameKnown,
       nextPage: defendantInBreathingSpace.mainHeader
     });
     await performAction('isDefendantInBreathingSpace', {
@@ -838,6 +792,130 @@ test.describe('[Enforcement - Warrant of Possession] @nightly', async () => {
     });
     await performAction('cannotApplyForWarrantInfo');
     await performAction('errorValidationCannotApplyForWarrantPage', cannotApplyForWarrantInfo.errorValidation);
+  });
+});
 
+test.describe('[Enforcement - Delete Draft Application] @nightly', () => {
+  test('As a Claimant user, the enforcement draft application can be deleted after selecting a warrant of possession @enforcement @regression', async () => {
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.enforceTheOrderEvent,
+      nextPage: enforcementApplication.mainHeader
+    });
+    await performValidation('mainHeader', enforcementApplication.mainHeader);
+    await performAction('selectApplicationType', {
+      question: enforcementApplication.typeOfApplicationQuestion,
+      option: enforcementApplication.warrantOfPossessionRadioOption,
+      nextPage: nameAndAddressForEviction.mainHeader,
+    });
+    await performAction('clickButton', nameAndAddressForEviction.cancelLink);
+    await performValidation('mainHeader', caseSummary.mainHeader);
+    await performAction('resumeDraftApplication');
+
+    // HDPI-6354: delete the draft, then a caseworker enters breathing space (AC01, AC04, AC05, AC06, AC07)
+    const caseSummaryUrl = `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`;
+    await test.step('HDPI-6354: draft application is still there when the case is reopened', async () => {
+      await performAction('clickButton', enforcementApplication.cancelLink);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await performAction('navigateToUrl', caseSummaryUrl);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.resumeDraftApplicationEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.deleteDraftApplicationEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enforceTheOrderEvent, shouldBeAvailable: false });
+    });
+
+    await test.step('HDPI-6354: claimant deletes the draft application', async () => {
+      await performAction('deleteDraftApplication');
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await performAction('navigateToUrl', caseSummaryUrl);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enforceTheOrderEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.resumeDraftApplicationEvent, shouldBeAvailable: false });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.deleteDraftApplicationEvent, shouldBeAvailable: false });
+    });
+
+    await test.step('HDPI-6354: caseworker enters breathing space (AC01, AC05, AC06, AC07)', async () => {
+      await performAction('enterBreathingSpaceAsCaseworkerInNewSession');
+    });
+
+    await test.step('HDPI-6354 AC04: Enforce the order is not available to the claimant after breathing space', async () => {
+      // Load the case list first so the case page is fetched again, not just re-shown from the same document.
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await performAction('navigateToUrl', caseSummaryUrl);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.confirmEvictionEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enforceTheOrderEvent, shouldBeAvailable: false });
+    });
+  });
+
+  test('As a Claimant user, the enforcement draft application can be deleted after selecting a writ of possession @enforcement @regression', async () => {
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.enforceTheOrderEvent,
+      nextPage: enforcementApplication.mainHeader
+    });
+    await performValidation('mainHeader', enforcementApplication.mainHeader);
+    await performAction('selectApplicationType', {
+      question: enforcementApplication.typeOfApplicationQuestion,
+      option: enforcementApplication.writOfPossessionRadioOption,
+      question1: enforcementApplication.claimTransferredToHighCourtQuestionHidden,
+      question2: enforcementApplication.genAppSuccessfulQuestionHidden,
+      option1: enforcementApplication.yesRadioOptionHidden,
+      nextPage: nameAndAddressForEviction.mainHeader,
+    });
+    await performAction('clickButton', nameAndAddressForEviction.cancelLink);
+    await performValidation('mainHeader', caseSummary.mainHeader);
+    await performAction('resumeDraftApplication');
+
+    // HDPI-6354: delete the draft, then a caseworker enters breathing space (AC01, AC04, AC05, AC06, AC07)
+    const caseSummaryUrl = `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`;
+    await test.step('HDPI-6354: draft application is still there when the case is reopened', async () => {
+      await performAction('clickButton', enforcementApplication.cancelLink);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await performAction('navigateToUrl', caseSummaryUrl);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.resumeDraftApplicationEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.deleteDraftApplicationEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enforceTheOrderEvent, shouldBeAvailable: false });
+    });
+
+    await test.step('HDPI-6354: claimant deletes the draft application', async () => {
+      await performAction('deleteDraftApplication');
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await performAction('navigateToUrl', caseSummaryUrl);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enforceTheOrderEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.resumeDraftApplicationEvent, shouldBeAvailable: false });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.deleteDraftApplicationEvent, shouldBeAvailable: false });
+    });
+
+    await test.step('HDPI-6354: caseworker enters breathing space (AC01, AC05, AC06, AC07)', async () => {
+      await performAction('enterBreathingSpaceAsCaseworkerInNewSession');
+    });
+
+    await test.step('HDPI-6354 AC04: Enforce the order is not available to the claimant after breathing space', async () => {
+      // Load the case list first so the case page is fetched again, not just re-shown from the same document.
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await performAction('navigateToUrl', caseSummaryUrl);
+      await performValidation('mainHeader', caseSummary.mainHeader);
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.confirmEvictionEvent, shouldBeAvailable: true });
+      await performValidation('dropdownOption', caseSummary.nextStepEventList, { text: caseSummary.enforceTheOrderEvent, shouldBeAvailable: false });
+    });
+  });
+
+  test ('As a claimant user, I can resume the draft application of enforcement @enforcement @regression', async () => {
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.enforceTheOrderEvent,
+      nextPage: enforcementApplication.mainHeader
+    });
+    await performValidation('mainHeader', enforcementApplication.mainHeader);
+    await performAction('selectApplicationType', {
+      question: enforcementApplication.typeOfApplicationQuestion,
+      option: enforcementApplication.warrantOfPossessionRadioOption,
+      nextPage: nameAndAddressForEviction.mainHeader,
+    });
+    await performAction('clickButton', nameAndAddressForEviction.cancelLink);
+    await performValidation('mainHeader', caseSummary.mainHeader);
+    await performAction('resumeDraftApplication');
   });
 });

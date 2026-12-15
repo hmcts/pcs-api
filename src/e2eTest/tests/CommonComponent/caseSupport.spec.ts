@@ -6,6 +6,7 @@ import {caseSummary, home, user} from '@data/page-data';
 import {reviewSupport} from '@data/page-data-figma/page-data-common-component/reviewSupport.page.data';
 import {dismissCookieBanner} from '@config/cookie-banner';
 import {BrowserContext, Page} from '@playwright/test';
+import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import { staff } from '@data/user-data/staff.user.data';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 
@@ -46,6 +47,7 @@ test.afterEach(async () => {
   if (caseNumber) {
     await performAction('deleteCaseRole', '[CREATOR]');
   }
+  PageContentValidation.finaliseTest();
 });
 
 test.describe('Create and Manage Support Events @nightly @CC @supportEvents', async () => {
@@ -90,8 +92,10 @@ test.describe('Create and Manage Support Events @nightly @CC @supportEvents', as
     await performAction('clickButton', 'Submit');
     await performValidation('bannerAlert', `Case #.* has been updated with event: Request support`);
 
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.manageSupport);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.manageSupport,
+      nextPage: reviewSupport.mainHeaderManage
+    });
     await performValidation('mainHeader', reviewSupport.mainHeaderManage);
     await performAction('clickRadioButton', { option: `${partyNames[0].firstName} ${partyNames[0].lastName} (Defendant) - Special measure, Evidence by live link (Claimant Test Create Support)` });
     await performAction('clickButton', reviewSupport.continueButton);
@@ -150,8 +154,10 @@ test.describe('Create and Manage Support Events @nightly @CC @supportEvents', as
     await performAction('clickButton', 'Submit');
     await performValidation('bannerAlert', `Case #.* has been updated with event: Request support`);
 
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.manageSupport);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.manageSupport,
+      nextPage: reviewSupport.mainHeaderManage
+    });
     await performValidation('mainHeader', reviewSupport.mainHeaderManage);
     await performAction('clickRadioButton', { option: `${partyNames[0].firstName} ${partyNames[0].lastName} (Defendant) - Reasonable adjustment, Friend or family with me (Claimant Test Create Support)` });
     await performAction('clickButton', reviewSupport.continueButton);
@@ -200,8 +206,10 @@ test.describe('Create and Manage Support Events @nightly @CC @supportEvents', as
     await performAction('clickButton', reviewSupport.continueButton);
     await performAction('clickButton', 'Submit');
     await performValidation('bannerAlert', `Case #.* has been updated with event: Request support`);
-    await performAction('select', caseSummary.nextStepEventList, caseSummary.manageSupport);
-    await performAction('clickButton', caseSummary.go);
+    await performAction('selectEventAndGo', {
+      eventType: caseSummary.manageSupport,
+      nextPage: reviewSupport.mainHeaderManage
+    });
     await performValidation('mainHeader', reviewSupport.mainHeaderManage);
     await performAction('clickRadioButton', { option: `${partyNames[0].firstName} ${partyNames[0].lastName} (Defendant) - Language Interpreter, Telugu (Claimant Test Create Support)` });
     await performAction('clickButton', reviewSupport.continueButton);
@@ -217,7 +225,7 @@ test.describe('Create and Manage Support Events @nightly @CC @supportEvents', as
     await performAction('login', { email: staff.pcs_ctsc_admin_email, password: process.env.IDAM_PCS_USER_PASSWORD });
     await dismissCookieBanner(page, 'analytics');
     await performAction('navigateToCaseSummary');
-    await performAction('validateTabAccess', { user: user, tabs: ['Case Parties', 'Case Details', 'Case File View', 'Summary', 'History', 'Service Request', 'Notes', 'Linked Cases', 'Case flags'] });
+    await performAction('validateTabNotPresent', { user: user, tabs: ['Support'] });
   });
 
 });

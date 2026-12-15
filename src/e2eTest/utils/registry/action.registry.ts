@@ -6,6 +6,7 @@ import {SelectAction} from '@utils/actions/element-actions/select.action';
 import {LoginAction} from '@utils/actions/custom-actions/login.action';
 import {NavigateToUrlAction} from '@utils/actions/custom-actions/navigateToUrl.action';
 import {CreateCaseAction} from '@utils/actions/custom-actions/createCase.action';
+import {SelectEventAndGoAction} from '@utils/actions/custom-actions/selectEventAndGo.action';
 import {ClickButtonAction} from '@utils/actions/element-actions/clickButton.action';
 import {ClickRadioButtonAction} from '@utils/actions/element-actions/clickRadioButton.action';
 import {UploadFileAction} from '@utils/actions/element-actions/uploadFile.action';
@@ -27,6 +28,8 @@ import {RecordAnswers} from "@utils/actions/custom-actions";
 import {RetryOnCallBackError} from '@utils/actions/element-actions/reTryOnCallBackError.action';
 import {YourSupportAction} from '@utils/actions/custom-actions/commonComponent/yourSupport.action';
 import {RemoveFileAction} from '@utils/actions/element-actions/removeFile.action';
+import {FetchPINsAndValidateAccessCodeAPIAction} from '@utils/actions/custom-actions/fetchPINsAndValidateAccessCodeAPI.action';
+import { LaunchDarklyAction } from '@utils/actions/custom-actions/launchDarkly.action';
 
 
 
@@ -41,11 +44,14 @@ export class ActionRegistry {
     ['inputDate', new InputDateAction()],
     ['check', new CheckAction()],
     ['selectAnEvent', new CreateCaseAction()],
+    ['selectEventAndGo', new SelectEventAndGoAction()],
     ['uncheck', new CheckAction()],
     ['select', new SelectAction()],
     ['expandSummary', new ExpandSummaryAction()],
     ['createUserAndLogin', new LoginAction()],
+    ['createUser', new LoginAction()],
     ['login', new LoginAction()],
+    ['generateCitizenAccessToken', new LoginAction()],
     ['navigateToUrl', new NavigateToUrlAction()],
     ['signOut', new signOutAction()],
     ['uploadFile', new UploadFileAction()],
@@ -70,11 +76,19 @@ export class ActionRegistry {
     ['submitCaseAPIDynamicUsers', new CreateCaseAPIAction()],
     ['makeAnApplicationAPI', new CreateCaseAPIAction()],
     ['makeAnApplicationAPIForLR', new CreateCaseAPIAction()],
+    ['midEventRespondPossessionClaimLRAPI', new CreateCaseAPIAction()],
+    ['submitPossessionClaimResponseLRAPI', new CreateCaseAPIAction()],
     ['updatePaymentAPI', new CreateCaseAPIAction()],
     ['manageHearingAPI', new CreateCaseAPIAction()],
+    ['updateCaseStateAPI', new CreateCaseAPIAction()],
+    ['midEventRespondPossessionClaimCitizenAPI', new CreateCaseAPIAction()],
+    ['fetchPINsAPI', new FetchPINsAndValidateAccessCodeAPIAction()],
+    ['validateAccessCodeAPI', new FetchPINsAndValidateAccessCodeAPIAction()],
+    ['submitPossessionClaimResponseCitizenAPI', new CreateCaseAPIAction()],
     ['selectClaimType', new CreateCaseAction()],
     ['selectClaimantName', new CreateCaseAction()],
     ['selectClaimantDetails', new CreateCaseWalesAction()],
+    ['validateExemptLandlordCaseDetails', new CreateCaseWalesAction()],
     ['selectDocumentsYouVeUploadedCheckList',new CreateCaseWalesAction()],
     ['selectContactPreferences', new CreateCaseAction()],
     ['housingPossessionClaim', new CreateCaseAction()],
@@ -143,11 +157,13 @@ export class ActionRegistry {
     ['validateCaseFileViewIndividualFolder', new CreateCaseAction()],
     ['validateCaseListTable', new CreateCaseAction()],
     ['validateTabAccess', new CreateCaseAction()],
+    ['validateTabNotPresent', new CreateCaseAction()],
     ['selectRespondToClaimContactPreferences', new RespondToAClaimAction()],
     ['navigateToSummaryPage', new RespondToAClaimAction()],
     ['deleteDraftResponseOption', new RespondToAClaimAction()],
     ['confirmDeleteDraftResponse', new RespondToAClaimAction()],
     ['getAddressInfo', new RespondToAClaimAction()],
+    ['validateDropDownValues', new RespondToAClaimAction()],
     ['selectPaymentTypePBA', new FeeAndPayAction()],
     ['selectPaymentByCard', new FeeAndPayAction()],
     ['enterPaymentDetails', new FeeAndPayAction()],
@@ -170,6 +186,7 @@ export class ActionRegistry {
     ['canManageCaseLevelFlag', new CaseFlagAction()],
     ['canManagePartyLevelFlag', new CaseFlagAction()],
     ['canViewCaseAndPartyFlag', new CaseFlagAction()],
+    ['handleChallengedAccess', new CaseFlagAction()],
     ['selectCasesToLink', new CaseLinking()],
     ['selectCasesToUnLink', new CaseLinking()],
     ['verifyLinkedCases', new CaseLinking()],
@@ -202,6 +219,8 @@ export class ActionRegistry {
     ['uploadFiles', new DocumentsAction()],
     ['uploadAdditionalDocsLR', new DocumentsAction()],
     ['selectDocumentRelatingTo', new DocumentsAction()],
+    ['selectDocumentRelatingToCC', new DocumentsAction()],
+    ['updatePaymentAPILRCC', new CreateCaseAPIAction()],
     ['verifyPdfLinks', new DocumentsAction()],
     ['recordUserEntry', new RecordAnswers()],
     ['retrieveCYATableDataLR', new DocumentsAction()],
@@ -211,8 +230,16 @@ export class ActionRegistry {
     ['reTryOnCallBackError', new RetryOnCallBackError()],
     ['confirmStatusForFlag', new CaseFlagAction()],
     ['selectRadioButtonInYourSupport', new YourSupportAction()],
+    ['validateChallengedAccessLink', new GlobalSearchCaseAction()],
+    ['requestChallengedAccess', new GlobalSearchCaseAction()],
     ['removeFile', new RemoveFileAction()],
-    ['getAllPartyDetails', new CreateCaseAction()],    
+    ['getAllPartyDetails', new CreateCaseAction()],
+    ['submitPossessionClaimResponseLRAPI', new CreateCaseAPIAction()],
+    ['midEventRespondPossessionClaimLRAPI', new CreateCaseAPIAction()],
+    ['removeFile', new RemoveFileAction()],
+    ['getAllPartyDetails', new CreateCaseAction()],
+    ['skipTestIfFlagOff', new LaunchDarklyAction()],
+    ['enforceCaseAPI', new CreateCaseAPIAction()],
   ]);
 
   static getAction(actionName: string): IAction {

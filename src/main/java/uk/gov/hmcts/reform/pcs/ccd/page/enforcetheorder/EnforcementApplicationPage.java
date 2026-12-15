@@ -2,14 +2,13 @@ package uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder;
 
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
-import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
@@ -19,7 +18,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.WarrantOfResti
 import uk.gov.hmcts.reform.pcs.ccd.testcasesupport.TestSupportEnvironment;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent.SAVE_AND_RETURN;
@@ -109,6 +107,9 @@ public class EnforcementApplicationPage implements CcdPageConfiguration {
             .label("enforcementApplication-content", "---")
             .readonly(PCSCase::getFormattedDefendantNames, NEVER_SHOW, true)
             .readonly(PCSCase::getFormattedPropertyAddress, NEVER_SHOW, true)
+            .readonly(PCSCase::getHasUnknownDefendants, NEVER_SHOW, true)
+            .readonly(PCSCase::getHasUnsubmittedEnforcementData, NEVER_SHOW, true)
+            .readonly(PCSCase::getHasActiveBreathingSpace, NEVER_SHOW, true)
             .complex(PCSCase::getEnforcementOrder)
             .mandatory(EnforcementOrder::getChooseEnforcementType)
             .readonly(EnforcementOrder::getWarrantFeeAmount, NEVER_SHOW, true)
@@ -132,27 +133,21 @@ public class EnforcementApplicationPage implements CcdPageConfiguration {
     private AboutToStartOrSubmitResponse<PCSCase, State> midEvent(CaseDetails<PCSCase, State> details,
                                                                   CaseDetails<PCSCase, State> before) {
         PCSCase data = details.getData();
-        setFormattedDefendantNames(data.getAllDefendants(), data);
+        data.setHasUnsubmittedEnforcementData(YesOrNo.YES);
+
         List<String> errors = validateWritTransfer(data);
         EnforcementOrder enforcementOrder = data.getEnforcementOrder();
         if ((SelectEnforcementType.WARRANT_OF_RESTITUTION).name()
                 .equals(enforcementOrder.getChooseEnforcementType().getValueCode())) {
             populateWarrantRestDetails(enforcementOrder, details.getId());
         }
+        if (CollectionUtils.isEmpty(errors)) {
+            enforcementOrderService.createEnforcementOrder(details.getId());
+        }
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .data(data)
-            .errors(errors.isEmpty() ? null : errors)
+            .errorMessageOverride(errors.isEmpty() ? null : errors.getFirst())
             .build();
-    }
-
-    private void setFormattedDefendantNames(List<ListValue<Party>> defendants, PCSCase pcsCase) {
-        if (defendants != null && !defendants.isEmpty()) {
-            pcsCase.setFormattedDefendantNames(defendants.stream()
-                .map(defendant ->
-                    defendant.getValue().getFirstName() + " " + defendant.getValue().getLastName()
-                    + "<br>")
-                .collect(Collectors.joining("\n")));
-        }
     }
 
     private static boolean toBoolean(YesOrNo yesOrNo) {
@@ -161,8 +156,8 @@ public class EnforcementApplicationPage implements CcdPageConfiguration {
 
     private List<String> validateWritTransfer(PCSCase pcsCase) {
         EnforcementOrder enforcementOrder = pcsCase.getEnforcementOrder();
-        if (SelectEnforcementType.getSelectEnforcementTypeFromName(
-                enforcementOrder.getChooseEnforcementType().getValueCode()) != SelectEnforcementType.WRIT) {
+        if (SelectEnforcementType.valueOf(
+            enforcementOrder.getChooseEnforcementType().getValueCode()) != SelectEnforcementType.WRIT) {
             return List.of();
         }
 
@@ -195,4 +190,5 @@ public class EnforcementApplicationPage implements CcdPageConfiguration {
                     warrantEnforcementOrder, currentEnforcementOrder);
         }
     }
+
 }

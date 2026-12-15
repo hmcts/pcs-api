@@ -1,4 +1,6 @@
 import { Page, test } from '@playwright/test';
+import { a11yEnabled } from '@config/a11y.config';
+import { settleBeforeAudit } from '@utils/common/locator.utils';
 import { actionData, actionRecord, actionTuple } from '@utils/interfaces/action.interface';
 import { validationData, validationRecord, validationTuple } from '@utils/interfaces/validation.interface';
 import { ActionRegistry } from '@utils/registry/action.registry';
@@ -47,18 +49,21 @@ async function validatePageIfNavigated(action: string): Promise<void> {
 
       // Skip accessibility audit for login/auth and Case List ,confirm case saved pages
       if (currentUrl.includes('/login') || currentUrl.includes('/sign-in') ||
-        currentUrl.includes('idam') || currentUrl.includes('auth') || currentUrl.includes('#Next%20steps') || currentUrl === `${process.env.MANAGE_CASE_BASE_URL}/cases` || currentUrl.includes('case-details')) {
+        currentUrl.includes('idam') || currentUrl.includes('auth') || currentUrl.includes('#Next%20steps') || currentUrl === `${process.env.MANAGE_CASE_BASE_URL}/cases` || currentUrl === `${process.env.MANAGE_CASE_BASE_URL}/` || currentUrl.includes('case-details')) {
         await performValidation('autoValidatePageContent');
         return;
       }
 
       await performValidation('autoValidatePageContent');
       try {
-        await test.step("Running Accessibility Scan", async () => {
-          await new AxeUtils(executor.page).audit({
-            exclude: axe_Exclusions,
+        if (a11yEnabled) {
+          await settleBeforeAudit(executor.page);
+          await test.step("Running Accessibility Scan", async () => {
+            await new AxeUtils(executor.page).audit({
+              exclude: axe_Exclusions,
+            });
           });
-        });
+        }
       } catch (error) {
         const errorMessage = String((error as Error).message || error).toLowerCase();
         if (errorMessage.includes('execution context was destroyed') ||

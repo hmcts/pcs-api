@@ -9,11 +9,14 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.Document;
+import uk.gov.hmcts.ccd.sdk.type.DynamicList;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.camunda.CamundaService;
 import uk.gov.hmcts.reform.pcs.camunda.TaskType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocumentTypeEngland;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocumentTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
@@ -39,10 +42,12 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.TaskDescriptionService;
 import uk.gov.hmcts.reform.pcs.ccd.util.ListValueUtils;
 import uk.gov.hmcts.reform.pcs.exception.ClaimNotFoundException;
+import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -81,20 +86,30 @@ public class DocumentService {
      * Production code uses {@link #buildDocumentEntitiesForCase(PCSCase)} directly; this overload
      * remains for tests and callers that need persisted entities in one step.
      */
-    public List<DocumentEntity> createAllDocuments(PCSCase pcsCase) {
-        return documentRepository.saveAll(buildDocumentEntitiesForCase(pcsCase));
+    public List<DocumentEntity> createAllDocuments(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
+        List<DocumentEntity> documents = buildDocumentEntitiesForCase(pcsCase);
+
+        if (documents.isEmpty()) {
+            return List.of();
+        }
+
+        return saveOnCase(documents, pcsCaseEntity);
     }
 
-    public List<DocumentEntity> createAllDocuments(EnforcementOrder enforcementOrder) {
-        return documentRepository.saveAll(
-            createDocumentEntities(getWarrantOfRestitutionDocuments(enforcementOrder))
-        );
+    public List<DocumentEntity> createAllDocuments(EnforcementOrder enforcementOrder, PcsCaseEntity pcsCaseEntity) {
+        return saveOnCase(createDocumentEntities(getWarrantOfRestitutionDocuments(enforcementOrder)), pcsCaseEntity);
+    }
+
+    // The case must be set before saving: the row is inserted as it is when saved, and case_id is required.
+    private List<DocumentEntity> saveOnCase(List<DocumentEntity> documents, PcsCaseEntity pcsCaseEntity) {
+        documents.forEach(document -> document.setPcsCase(pcsCaseEntity));
+        return documentRepository.saveAll(documents);
     }
 
     private List<DocumentHolder> getPcsCaseDocuments(PCSCase pcsCase) {
         List<DocumentHolder> allDocuments = new ArrayList<>();
 
-        allDocuments.addAll(mapAdditionalDocumentsWithType(pcsCase.getAdditionalDocuments()));
+        allDocuments.addAll(mapAdditionalDocumentsWithType(pcsCase));
 
         allDocuments.addAll(mapDocumentsWithType(
             Optional.ofNullable(pcsCase.getRentArrears())
@@ -158,21 +173,63 @@ public class DocumentService {
                 .toList();
     }
 
-    private List<DocumentHolder> mapAdditionalDocumentsWithType(
-            List<ListValue<AdditionalDocument>> documents) {
-
-        if (CollectionUtils.isEmpty(documents)) {
+    private List<DocumentHolder> mapAdditionalDocumentsWithType(PCSCase pcsCase) {
+        if (CollectionUtils.isEmpty(pcsCase.getAdditionalDocuments())) {
             return Collections.emptyList();
         }
 
-        return ListValueUtils.unwrapListItems(documents).stream()
+        return ListValueUtils.unwrapListItems(pcsCase.getAdditionalDocuments()).stream()
             .map(doc -> DocumentHolder.builder()
                 .document(doc.getDocument())
-                .type(documentTypeMapper.mapToDocumentType(
-                        AdditionalDocumentType.getValueFromLabel(doc.getDocumentType().getValueLabel())))
+                .type(getAdditionalDocumentType(doc, pcsCase.getLegislativeCountry()))
                 .description(doc.getDescription())
                 .build())
             .toList();
+    }
+
+    private DocumentType getAdditionalDocumentType(AdditionalDocument document,
+                                                     LegislativeCountry legislativeCountry) {
+        
+        DocumentType countryDocumentType = getDocumentTypeForCountry(document, legislativeCountry);
+
+        if (countryDocumentType != null) {
+            return countryDocumentType;
+        }
+
+        if (document.getDocumentType() == null || document.getDocumentType().getValue() == null) {
+            return null;
+        }
+
+        return getLegacyDocumentType(document);
+
+    }
+
+    private DocumentType getDocumentTypeForCountry(AdditionalDocument document, LegislativeCountry legislativeCountry) {
+        if (legislativeCountry == LegislativeCountry.WALES) {
+            AdditionalDocumentTypeWales documentType = document.getDocumentTypeWales();
+            document.setDocumentTypeWales(null);
+
+            return documentType == null ? null : DocumentType.valueOf(documentType.name());
+        } 
+
+        AdditionalDocumentTypeEngland documentType = document.getDocumentTypeEngland();
+        document.setDocumentTypeEngland(null);
+
+        return documentType == null ? null : DocumentType.valueOf(documentType.name());
+        
+    }
+
+    private DocumentType getLegacyDocumentType(AdditionalDocument document) {
+        DynamicList documentType = document.getDocumentType();
+
+        if (documentType == null || documentType.getValue() == null) {
+            return null;
+        }
+
+        AdditionalDocumentType legacyDocumentType = AdditionalDocumentType.getValueFromLabel(
+            documentType.getValueLabel()
+        );
+        return documentTypeMapper.mapToDocumentType(legacyDocumentType);
     }
 
     private List<DocumentHolder> mapEvidenceOfDefendantsDocumentsWithType(
@@ -216,6 +273,7 @@ public class DocumentService {
 
     }
 
+    
     public List<DocumentEntity> linkAdditionalDocumentsToCase(
         List<ListValue<UploadedDocument>> uploadedDocuments,
         PcsCaseEntity pcsCase,
@@ -285,7 +343,8 @@ public class DocumentService {
             type = DocumentType.OTHER;
             categoryId = CaseFileCategory.APPLICATIONS.getId();
         } else if (selectedCounterClaim != null) {
-            renamed = documentNameService.appendCounterClaimPostfix(originalFilename, mainClaim, party.getId());
+            renamed = documentNameService.appendCounterClaimPostfix(
+                originalFilename, selectedCounterClaim, mainClaim, party.getId());
             type = DocumentType.DOCUMENTS_SUPPORTING_A_COUNTERCLAIM;
             // Set explicitly: mapDocumentTypeToCategory has no mapping for this type
             categoryId = CaseFileCategory.STATEMENTS_OF_CASE.getId();
@@ -385,7 +444,7 @@ public class DocumentService {
                 .counterClaim(counterClaim)
                 .url(ccDoc.getDocument().getUrl())
                 .fileName(documentNameService.appendCounterClaimPostfix(
-                    ccDoc.getDocument().getFilename(), claim, party.getId()))
+                    ccDoc.getDocument().getFilename(), counterClaim, claim, party.getId()))
                 .binaryUrl(ccDoc.getDocument().getBinaryUrl())
                 .contentType(ccDoc.getContentType())
                 .size(ccDoc.getSizeInBytes())
@@ -438,6 +497,7 @@ public class DocumentService {
                  LEGAL_AID_CERTIFICATE ->
                 Optional.of(CaseFileCategory.CORRESPONDENCE);
             case NOTICE_OF_HEARING,
+                HEARING_CHANGE_NOTICE,
                 WITH_NOTICE_ORDER,
                 WITHOUT_NOTICE_ORDER,
                 ORDER,
@@ -445,6 +505,10 @@ public class DocumentService {
                 Optional.of(CaseFileCategory.ORDERS_AND_NOTICE_OF_HEARINGS);
             case GENERAL_APPLICATION ->
                 Optional.of(CaseFileCategory.APPLICATIONS);
+            case WRIT_OF_POSSESSION,
+                 WARRANT_OF_POSSESSION,
+                 RISK_ASSESSMENT ->
+                Optional.of(CaseFileCategory.ENFORCEMENT);
             case NOTICE_SERVED,
                  POLICE_REPORT,
                  // Defendant access-code letters aren't shown on the case file
@@ -549,29 +613,48 @@ public class DocumentService {
         PartyEntity party,
         GenAppEntity selectedGenApp
     ) {
+        createDocumentEntitiesFromLegalRepDocuments(legalRepDocuments, pcsCaseEntity, party, selectedGenApp, null);
+    }
+
+    public void createDocumentEntitiesFromLegalRepDocuments(
+        List<LegalRepDocument> legalRepDocuments,
+        PcsCaseEntity pcsCaseEntity,
+        PartyEntity party,
+        GenAppEntity selectedGenApp,
+        CounterClaimEntity selectedCounterClaim
+    ) {
         List<DocumentEntity> documentEntities = legalRepDocuments.stream()
             .map(legalRepDoc -> {
 
                 DocumentType resolvedDocumentType = resolveDocumentType(legalRepDoc);
 
-                String categoryId = resolveDocumentCategory(legalRepDoc)
-                    .map(CaseFileCategory::getId)
-                    .orElse(null);
+                String categoryId = (selectedCounterClaim != null)
+                    ? CaseFileCategory.STATEMENTS_OF_CASE.getId()
+                    : resolveDocumentCategory(legalRepDoc)
+                        .map(CaseFileCategory::getId)
+                        .orElse(null);
 
                 ClaimEntity mainClaim = pcsCaseEntity.getMainClaim();
 
                 String documentUrl = legalRepDoc.getDocument().getUrl();
                 String originalFilename = legalRepDoc.getDocument().getFilename();
-                String renamed = (selectedGenApp != null)
-                    ? documentNameService.appendGenAppPostfix(
-                    originalFilename, selectedGenApp, mainClaim, party.getId())
-                    : documentNameService.appendPartyPostfix(originalFilename, mainClaim, party.getId());
+                String renamed;
+                if (selectedGenApp != null) {
+                    renamed = documentNameService.appendGenAppPostfix(
+                        originalFilename, selectedGenApp, mainClaim, party.getId());
+                } else if (selectedCounterClaim != null) {
+                    renamed = documentNameService.appendCounterClaimPostfix(
+                        originalFilename, selectedCounterClaim, mainClaim, party.getId());
+                } else {
+                    renamed = documentNameService.appendPartyPostfix(originalFilename, mainClaim, party.getId());
+                }
 
                 return DocumentEntity.builder()
                 .pcsCase(pcsCaseEntity)
                 .url(documentUrl)
                 .documentId(documentIdExtractor.extractDocumentId(documentUrl))
                 .generalApplication(selectedGenApp)
+                .counterClaim(selectedCounterClaim)
                 .fileName(renamed)
                 .party(party)
                 .binaryUrl(legalRepDoc.getDocument().getBinaryUrl())
@@ -589,7 +672,7 @@ public class DocumentService {
         createAdditionalDocsWATask(
             party,
             selectedGenApp,
-            null,
+            selectedCounterClaim,
             pcsCaseEntity.getCaseReference(),
             pcsCaseEntity.getMainClaim(),
             documentEntities
@@ -612,7 +695,8 @@ public class DocumentService {
                 documentEntities
             );
 
-            camundaService.createTask(caseReference, TaskType.REVIEW_ADDITIONAL_DOCS_GEN_APP, description);
+            Map<String, Object> taskDetails = Map.of("genAppId", selectedGenApp.getId());
+            camundaService.createTask(caseReference, TaskType.REVIEW_ADDITIONAL_DOCS_GEN_APP, description, taskDetails);
         } else if (selectedCounterClaim != null) {
             String description = taskDescriptionService.createCounterClaimAdditionalDocumentsDescription(
                 caseReference,
@@ -620,7 +704,13 @@ public class DocumentService {
                 party,
                 documentEntities
             );
-            camundaService.createTask(caseReference, TaskType.REVIEW_ADDITIONAL_DOCS_COUNTERCLAIM, description);
+            Map<String, Object> taskDetails = Map.of("counterClaimId", selectedCounterClaim.getId());
+            camundaService.createTask(
+                caseReference,
+                TaskType.REVIEW_ADDITIONAL_DOCS_COUNTERCLAIM,
+                description,
+                taskDetails
+            );
         } else {
             String description = taskDescriptionService.createClaimAdditionalDocumentsDescription(
                 caseReference,

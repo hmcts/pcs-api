@@ -26,6 +26,7 @@ import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -119,6 +120,40 @@ public class DraftCaseDataService {
                 .existsByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(caseReference, eventId, userId);
     }
 
+    /**
+     * Every document URL in the drafts on this case that the current user, or their organisation, owns. The data
+     * store looks for a document's document_url anywhere in the case data before CDAM serves it, so this looks
+     * through the stored drafts the same way.
+     */
+    public List<String> getOwnDraftDocumentUrls(long caseReference) {
+        String userId;
+        try {
+            userId = securityContextService.getCurrentUserId();
+        } catch (SecurityContextException e) {
+            log.warn("No current user, so no draft uploads returned for case {}", caseReference, e);
+            return List.of();
+        }
+        // IDAM ids are opaque: legacy accounts have numeric ones, so only a missing id means there is no owner.
+        if (userId == null || userId.isBlank()) {
+            return List.of();
+        }
+        return draftCaseDataRepository
+            .findCaseDataOwnedBy(caseReference, userId, organisationService.getOrganisationIdForCurrentUser())
+            .stream()
+            .flatMap(caseData -> documentUrls(caseData).stream())
+            .distinct()
+            .toList();
+    }
+
+    private List<String> documentUrls(String caseData) {
+        try {
+            return caseData == null ? List.of() : objectMapper.readTree(caseData).findValuesAsText("document_url");
+        } catch (JsonProcessingException e) {
+            log.error("Could not read the documents in a draft", e);
+            return List.of();
+        }
+    }
+
     public Optional<PCSCase> getUnsubmittedCaseData(long caseReference, EventId eventId) {
         String userId = getCurrentUserId();
         Optional<String> organisationId = currentUserOrganisationId();
@@ -145,6 +180,11 @@ public class DraftCaseDataService {
                     partyId
                 )
         );
+    }
+
+    @Transactional
+    public int discardAllUnsubmittedEventData(long caseReference, EventId eventId) {
+        return draftCaseDataRepository.deleteByCaseReferenceAndEventId(caseReference, eventId);
     }
 
     public boolean hasUnsubmittedCaseData(long caseReference, EventId eventId) {
@@ -206,6 +246,7 @@ public class DraftCaseDataService {
 
     /**
      * Saves the draft, first checking it is still at {@code expectedVersion} when one is given.
+     * The write is flushed in both cases, so the version returned is the one now stored.
      *
      * @return the draft version after this save
      * @throws DraftVersionConflictException if the stored draft is at a different version
@@ -330,16 +371,15 @@ public class DraftCaseDataService {
 
         draftCaseDataEntity.setCaseData(eventDataJson);
 
+        // Flush so the version returned is the one stored, and a concurrent write fails here, not at commit.
         DraftCaseDataEntity saved;
-        if (expectedVersion == null) {
-            saved = draftCaseDataRepository.save(draftCaseDataEntity);
-        } else {
-            // Flush so the new version can be returned and a concurrent write fails here, not at commit.
-            try {
-                saved = draftCaseDataRepository.saveAndFlush(draftCaseDataEntity);
-            } catch (ObjectOptimisticLockingFailureException | OptimisticLockException e) {
-                throw new DraftVersionConflictException(draftCaseData.getCaseReference(), e);
+        try {
+            saved = draftCaseDataRepository.saveAndFlush(draftCaseDataEntity);
+        } catch (ObjectOptimisticLockingFailureException | OptimisticLockException e) {
+            if (expectedVersion == null) {
+                throw e;
             }
+            throw new DraftVersionConflictException(draftCaseData.getCaseReference(), e);
         }
 
         if (draftCaseData.getPartyId() != null) {
@@ -363,10 +403,7 @@ public class DraftCaseDataService {
 
     private PCSCase parseCaseDataWithVersion(DraftCaseDataEntity entity) {
         PCSCase pcsCase = parseCaseDataJson(entity.getCaseData());
-        PossessionClaimResponse response = pcsCase.getPossessionClaimResponse();
-        if (response != null) {
-            response.setDraftVersion(entity.getVersion());
-        }
+        pcsCase.draftVersionedAnswers().forEach(answers -> answers.setDraftVersion(entity.getVersion()));
         return pcsCase;
     }
 
@@ -455,6 +492,18 @@ public class DraftCaseDataService {
                     partyId
                 )
         );
+    }
+
+    public void deleteUnsubmittedCaseDataBySystemUser(long caseReference, EventId eventId) {
+        List<DraftCaseDataEntity> drafts =
+                draftCaseDataRepository.findByCaseReferenceAndEventId(caseReference, eventId);
+
+        drafts.forEach(draft -> {
+            log.debug("Deleting draft case data for caseReference={}, eventId={}, userId={}",
+                    caseReference, eventId, draft.getIdamUserId());
+            draftCaseDataRepository.delete(draft);
+        });
+
     }
 
     public PCSCase parseCaseDataJson(String caseDataJson) {

@@ -1,13 +1,10 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
 import org.springframework.stereotype.Service;
-import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
@@ -74,11 +71,13 @@ public class DefencePackSelector {
                 recipientsOf(defenceForm, defendant, eligibleRecipients).forEach(
                     party -> addPending(recipients, documentsByRecipient, party, defenceForm));
             }
-            DocumentEntity counterClaimForm = counterClaimDocument(pcsCase, defendant);
-            if (counterClaimForm != null) {
-                recipientsOf(counterClaimForm, defendant, eligibleRecipients).forEach(
-                    party -> addPending(recipients, documentsByRecipient, party, counterClaimForm));
-            }
+        }
+        for (DocumentEntity counterClaimForm : counterClaimDocuments(pcsCase)) {
+            PartyEntity owner = counterClaimOwner(counterClaimForm);
+            List<PartyEntity> targets = owner == null
+                ? eligibleRecipients
+                : recipientsOf(counterClaimForm, owner, eligibleRecipients);
+            targets.forEach(party -> addPending(recipients, documentsByRecipient, party, counterClaimForm));
         }
 
         List<DefencePackCandidate> candidates = new ArrayList<>();
@@ -108,8 +107,8 @@ public class DefencePackSelector {
     private List<PartyEntity> eligibleRecipients(List<PartyEntity> claimants, List<PartyEntity> defendants) {
         if (featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)) {
             return defendants.stream()
-                .filter(this::wantsPost)
-                .filter(defendant -> !isRepresented(defendant))
+                .filter(PostalPreferences::wantsPost)
+                .filter(defendant -> !PostalPreferences.isRepresented(defendant))
                 .toList();
         }
 
@@ -118,19 +117,7 @@ public class DefencePackSelector {
         return allParties;
     }
 
-    // Represented defendants are served digitally through their legal representative, never by post.
-    private boolean isRepresented(PartyEntity party) {
-        return party.getClaimPartyOrganisationList().stream()
-            .anyMatch(link -> YesOrNo.YES.equals(link.getActive()));
-    }
 
-    private boolean wantsPost(PartyEntity party) {
-        ContactPreferencesEntity preferences = party.getContactPreferences();
-        if (preferences == null || preferences.getContactByPost() == null) {
-            return true;
-        }
-        return preferences.getContactByPost() != VerticalYesNo.NO;
-    }
 
     private void addPending(Map<UUID, PartyEntity> recipients, Map<UUID, Set<DocumentEntity>> documentsByRecipient,
                             PartyEntity recipient, DocumentEntity document) {
@@ -146,13 +133,20 @@ public class DefencePackSelector {
             .orElse(null);
     }
 
-    private DocumentEntity counterClaimDocument(PcsCaseEntity pcsCase, PartyEntity defendant) {
+    private List<DocumentEntity> counterClaimDocuments(PcsCaseEntity pcsCase) {
         return pcsCase.getDocuments().stream()
             .filter(document -> document.getType() == DocumentType.COUNTERCLAIM)
-            .filter(document -> document.getParty() != null
-                && document.getParty().getId().equals(defendant.getId()))
-            .findFirst()
-            .orElse(null);
+            .toList();
+    }
+
+    private PartyEntity counterClaimOwner(DocumentEntity document) {
+        if (document.getParty() != null) {
+            return document.getParty();
+        }
+        if (document.getCounterClaim() != null) {
+            return document.getCounterClaim().getParty();
+        }
+        return null;
     }
 
     private boolean belongsToDefendant(DocumentEntity document, PartyEntity defendant) {

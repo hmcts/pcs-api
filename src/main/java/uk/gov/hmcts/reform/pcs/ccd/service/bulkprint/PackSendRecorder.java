@@ -43,19 +43,22 @@ public class PackSendRecorder {
     }
 
     public void sendAndRecord(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
-                              List<DocumentEntity> documents, Supplier<UUID> sendAction) {
+                              List<DocumentEntity> documents, Supplier<SentLetter> sendAction) {
         MDC.put(MDC_CASE_REFERENCE, String.valueOf(pcsCase.getCaseReference()));
         MDC.put(MDC_PARTY_ID, String.valueOf(recipient.getId()));
         MDC.put(MDC_LETTER_TYPE, letterType.name());
         try {
-            UUID letterId = sendAction.get();
+            SentLetter sent = sendAction.get();
+            UUID letterId = sent.letterId();
             MDC.put(MDC_LETTER_ID, String.valueOf(letterId));
+            // Only what went in the envelope is recorded, so evidence the pack went without is never marked sent.
+            List<DocumentEntity> carried = documents.stream().filter(d -> !sent.leftOut().contains(d)).toList();
             accessCodeActivityLogService.recordPackSent(pcsCase, recipient,
-                PackDetails.sent(letterType, packDocumentRefs(pcsCase, recipient, documents), letterId));
+                PackDetails.sent(letterType, packDocumentRefs(pcsCase, recipient, carried), letterId), sent);
             log.info("Pack sent - case: {}, party: {}, letterType: {}, letterId: {}, documents: {}",
                 pcsCase.getCaseReference(), recipient.getId(), letterType.getCode(), letterId,
-                documentSummary(documents));
-            documents.forEach(document -> logDocumentSent(pcsCase, recipient, document, letterType, letterId));
+                documentSummary(carried));
+            carried.forEach(document -> logDocumentSent(pcsCase, recipient, document, letterType, letterId));
         } catch (MissingPostalAddressException e) {
             recordFailure(pcsCase, recipient, letterType, documents, e, true);
         } catch (Exception e) {
@@ -107,12 +110,16 @@ public class PackSendRecorder {
     }
 
     // The party a document belongs to: on the document directly (access code, counter-claim), via the
-    // defence response (the defence form carries no direct party_id), via the general application
-    // (the applicant), or the main claimant for the claim form (stored case-level, but it is the
-    // claimant's own filing — so their pack gets self=true).
+    // counterclaim entity when party_id was not copied onto the document, via the defence response
+    // (the defence form carries no direct party_id), via the general application (the applicant), or
+    // the main claimant for the claim form (stored case-level, but it is the claimant's own filing,
+    // so their pack gets self=true).
     private PartyEntity owningParty(PcsCaseEntity pcsCase, DocumentEntity document) {
         if (document.getParty() != null) {
             return document.getParty();
+        }
+        if (document.getCounterClaim() != null && document.getCounterClaim().getParty() != null) {
+            return document.getCounterClaim().getParty();
         }
         if (document.getDefendantResponse() != null) {
             return document.getDefendantResponse().getParty();

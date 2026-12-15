@@ -21,29 +21,39 @@ import uk.gov.hmcts.ccd.sdk.type.FlagLauncher;
 import uk.gov.hmcts.ccd.sdk.type.Flags;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.SearchCriteria;
+import uk.gov.hmcts.ccd.sdk.type.TTL;
 import uk.gov.hmcts.ccd.sdk.type.WaysToPay;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AcaSystemUserAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BundleReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseLinkingAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseNoteAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseRoleID;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenClaimantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ClaimantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantSolicitorAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DocumentAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DraftOrderAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DraftUploadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ExternalCaseFlagAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.GlobalSearchAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.HearingTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalCaseFlagAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalTabAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.StaffTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyVisibleTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PaymentHistoryTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.RasValidationAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.SystemDocumentAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.WAAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.AddPartyDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.DefendantPaperResponseRequest;
+import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnforcementDecision;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnterGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.RemovePartyDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.UpdatePartyDetails;
@@ -53,6 +63,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.documentremoval.DocumentRemovalDetails
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentupload.CaseworkerDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentupload.DocumentUploadDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
+import uk.gov.hmcts.reform.pcs.ccd.domain.breathingspace.BreathingSpaceDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.message.MessageAction;
+import uk.gov.hmcts.reform.pcs.ccd.domain.message.MessageCategory;
+import uk.gov.hmcts.reform.pcs.ccd.domain.message.MessageRecipient;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.CitizenGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GeneralApplication;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
@@ -73,6 +87,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaim
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.CaseDetailsTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.parties.CasePartiesTab;
+import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.BreathingSpaceTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.SummaryTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.ASBQuestionsDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
@@ -91,7 +106,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.Collection;
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.DynamicRadioList;
@@ -99,8 +116,7 @@ import static uk.gov.hmcts.ccd.sdk.type.FieldType.FixedList;
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.MultiSelectList;
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.TextArea;
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.CasePaymentHistoryViewer;
-
-
+import static uk.gov.hmcts.ccd.sdk.type.FieldType.Label;
 
 /**
  * The main domain model representing a possessions case.
@@ -396,12 +412,38 @@ public class PCSCase {
     @CCD(searchable = false)
     private String nextStepsMarkdown;
 
-    @CCD(searchable = false, access = DefendantSolicitorAccess.class)
+    @CCD(searchable = false, access = {DefendantSolicitorAccess.class, PartyVisibleTabAccess.class})
     private String summaryLegalRepresentativeMarkdown;
 
-    @CCD(ignore = true)
-    @JsonIgnore
-    private String ordersMarkdown;
+    @CCD(
+        label = "${summaryLegalRepresentativeMarkdown}",
+        typeOverride = Label,
+        searchable = false,
+        access = {DefendantSolicitorAccess.class, PartyVisibleTabAccess.class}
+    )
+    private String summaryLegalRepresentativeMarkdownLabel;
+
+    @CCD(searchable = false, access = {InternalTabAccess.class})
+    private String orderListMarkdown;
+
+    @CCD(
+        label = "${orderListMarkdown}",
+        typeOverride = Label,
+        searchable = false,
+        access = {InternalTabAccess.class}
+    )
+    private String orderListMarkdownLabel;
+
+    @CCD(searchable = false, access = {HearingTabAccess.class})
+    private String hearingListMarkdown;
+
+    @CCD(
+        label = "${hearingListMarkdown}",
+        typeOverride = Label,
+        searchable = false,
+        access = {HearingTabAccess.class}
+    )
+    private String hearingListMarkdownLabel;
 
     @JsonUnwrapped(prefix = "rentArrears_")
     @CCD
@@ -439,6 +481,8 @@ public class PCSCase {
     @CCD
     private GroundsReasonsWales groundsReasonsWales;
 
+    @CCD(searchable = false)
+    private YesOrNo hasActiveBreathingSpace;
 
     @JsonUnwrapped
     @CCD
@@ -563,6 +607,9 @@ public class PCSCase {
     private DynamicList correspondenceDocuments;
 
     @CCD(searchable = false, typeOverride = DynamicRadioList)
+    private DynamicList enforcementDocuments;
+
+    @CCD(searchable = false, typeOverride = DynamicRadioList)
     private DynamicList uncategorisedDocuments;
 
     @CCD(
@@ -609,6 +656,10 @@ public class PCSCase {
 
     @JsonUnwrapped
     private EnforcementOrder enforcementOrder;
+
+    @JsonUnwrapped(prefix = "enfDecision_")
+    @CCD(searchable = false)
+    private EnforcementDecision enforcementDecision;
 
     @JsonUnwrapped
     private LegalRepDocumentUploadDetails legalRepDocumentUploadDetails;
@@ -666,6 +717,20 @@ public class PCSCase {
     )
     private PossessionClaimResponse possessionClaimResponse;
 
+    @CCD(
+        access = {CitizenClaimantAccess.class},
+        searchable = false
+    )
+    private CitizenPossessionClaim citizenPossessionClaim;
+
+    /**
+     * The draft journeys' answer roots on this case data that carry a draft version.
+     */
+    @JsonIgnore
+    public Stream<HasDraftVersion> draftVersionedAnswers() {
+        return Stream.of(possessionClaimResponse, citizenPossessionClaim).filter(Objects::nonNull);
+    }
+
     @JsonUnwrapped
     private DefendantPaperResponseRequest defendantPaperResponse;
 
@@ -678,6 +743,16 @@ public class PCSCase {
     @CCD(access = DocumentAccess.class)
     private List<ListValue<Document>> allDocuments;
 
+    @CCD(access = SystemDocumentAccess.class)
+    private List<ListValue<Document>> systemDocuments;
+
+    /**
+     * The files in the drafts the user, or their organisation, owns on this case. CDAM serves an attached document
+     * only to a user who can see it in the case, so the case view returns them. Not shown in any tab.
+     */
+    @CCD(access = DraftUploadAccess.class)
+    private List<ListValue<UnlistedDocument>> draftUploads;
+
     @CCD(
         label = "Case file view",
         access = {DocumentAccess.class}
@@ -687,6 +762,9 @@ public class PCSCase {
     @CCD(searchable = false)
     private String formattedDefendantNames;
     private String formattedPropertyAddress;
+
+    @CCD(searchable = false)
+    private YesOrNo hasUnknownDefendants;
 
     @CCD(access = {ClaimantAccess.class, DefendantAccess.class})
     private List<ListValue<ClaimGroundSummary>> claimGroundSummaries;
@@ -718,11 +796,119 @@ public class PCSCase {
     @JsonUnwrapped(prefix = "enter_genapp_")
     private EnterGenAppRequest enterGenAppRequest;
 
+    @CCD(
+        searchable = false
+    )
+    @JsonUnwrapped(prefix = "breathingSpace_")
+    private BreathingSpaceDetails breathingSpaceDetails;
+
     @CCD(label = "Which party made the application?",
         searchable = false,
         typeOverride = DynamicRadioList
     )
     private DynamicList partyRadioList;
+
+    @CCD(label = "Do you want to send or reply to a message?",
+        searchable = false,
+        typeOverride = FieldType.FixedRadioList,
+        typeParameterOverride = "MessageAction"
+    )
+    private MessageAction messageAction;
+
+    @CCD(label = "What does the message relate to?",
+        hint = "Select all that apply",
+        searchable = false,
+        typeOverride = MultiSelectList,
+        typeParameterOverride = "MessageCategory"
+    )
+    private Set<MessageCategory> messageCategories;
+
+    @CCD(label = "Which application?", searchable = false, typeOverride = DynamicRadioList)
+    private DynamicList messageGenAppList;
+
+    /** Whether the case has an open application for a message to name, which the event asks for only if it has. */
+    @CCD(searchable = false)
+    private YesOrNo messageHasOpenGenApps;
+
+    @CCD(label = "Who is the message for?",
+        searchable = false,
+        typeOverride = FixedList,
+        typeParameterOverride = "MessageRecipient"
+    )
+    private MessageRecipient messageRecipient;
+
+    @CCD(label = "Subject", hint = "You can enter up to 60 characters", searchable = false)
+    private String messageSubject;
+
+    @CCD(label = "Is the message urgent?", searchable = false)
+    private VerticalYesNo messageUrgent;
+
+    @CCD(label = "Message", hint = "You can enter up to 750 characters", searchable = false,
+        typeOverride = TextArea)
+    private String messageBody;
+
+    @CCD(label = "Which message are you replying to?", searchable = false)
+    private DynamicList messageReplyList;
+
+    /** Whether a message is waiting for the user's side, which the event asks them to choose only if one is. */
+    @CCD(searchable = false)
+    private YesOrNo messageHasOpenMessages;
+
+    @CCD(searchable = false)
+    private String messageSummaryMarkdown;
+
+    /** The message the task the event was started from is for, which the event holds the user to. */
+    @CCD(searchable = false)
+    private String messageTaskMessageId;
+
+    /** The subject of the message being replied to, which the reply page and check your answers show. */
+    @CCD(label = "Message subject", searchable = false)
+    private String messageReplySubject;
+
+    @CCD(label = "Message history", searchable = false, typeOverride = TextArea)
+    private String messageHistory;
+
+    @CCD(label = "Do you need to reply?", searchable = false)
+    private VerticalYesNo messageNeedReply;
+
+    @CCD(label = "Who is the reply for?",
+        searchable = false,
+        typeOverride = FixedList,
+        typeParameterOverride = "MessageRecipient"
+    )
+    private MessageRecipient messageReplyRecipient;
+
+    @CCD(label = "Is the reply urgent?", searchable = false)
+    private VerticalYesNo messageReplyUrgent;
+
+    @CCD(label = "Reply", hint = "You can enter up to 750 characters", searchable = false, typeOverride = TextArea)
+    private String messageReply;
+
+    @CCD(label = "Note for closing the message", hint = "You can enter up to 250 characters",
+        searchable = false, typeOverride = TextArea)
+    private String messageClosureNote;
+
+    @CCD(searchable = false, access = {StaffTabAccess.class})
+    private String notificationsMarkdown;
+
+    @CCD(
+        label = "${notificationsMarkdown}",
+        typeOverride = Label,
+        searchable = false,
+        access = {StaffTabAccess.class}
+    )
+    private String notificationsMarkdownLabel;
+
+    @CCD(searchable = false, access = {InternalTabAccess.class})
+    private String messagesMarkdown;
+
+    @CCD(
+        label = "${messagesMarkdown}",
+        typeOverride = Label,
+        searchable = false,
+        access = {InternalTabAccess.class}
+    )
+    private String messagesMarkdownLabel;
 
     @CCD(
         label = "Search Criteria",
@@ -762,13 +948,141 @@ public class PCSCase {
     )
     private DynamicList caseManagementCategory;
 
-    @CCD(searchable = false)
+    @CCD(searchable = false, access = {PartyVisibleTabAccess.class})
     private String confirmEvictionSummaryMarkup;
+
+    @CCD(
+        label = "${confirmEvictionSummaryMarkup}",
+        typeOverride = Label,
+        searchable = false,
+        access = {PartyVisibleTabAccess.class}
+    )
+    private String confirmEvictionSummaryMarkupLabel;
+
+    @CCD(
+        label = "# Case Parties",
+        typeOverride = Label,
+        searchable = false,
+        access = {PartyVisibleTabAccess.class}
+    )
+    private String casePartiesHeading;
+
+    @CCD(
+        label = "# Summary",
+        typeOverride = Label,
+        searchable = false,
+        access = {PartyVisibleTabAccess.class}
+    )
+    private String summaryHeading;
+
+    @CCD(
+        label = "# Case details",
+        typeOverride = Label,
+        searchable = false,
+        access = {PartyVisibleTabAccess.class}
+    )
+    private String caseDetailsHeading;
+
+    @CCD(
+        label = "## Claimant details",
+        typeOverride = Label,
+        searchable = false,
+        access = {PartyVisibleTabAccess.class}
+    )
+    private String claimantDetailsHeading;
+
+    @CCD(
+        label = "## Defendant details",
+        typeOverride = Label,
+        searchable = false,
+        access = {PartyVisibleTabAccess.class}
+    )
+    private String defendantDetailsHeading;
+
+    @CCD(
+        label = "## Rent arrears",
+        typeOverride = Label,
+        searchable = false,
+        access = {PartyVisibleTabAccess.class}
+    )
+    private String rentArrearsHeading;
+
+    @CCD(
+        label = "## Tenancy, occupation contract or licence",
+        typeOverride = Label,
+        searchable = false,
+        access = {PartyVisibleTabAccess.class}
+    )
+    private String tenancyOrOccupationContractOrLicenceHeading;
+
+    @CCD(
+        label = "## Occupation contract or licence",
+        typeOverride = Label,
+        searchable = false,
+        access = {PartyVisibleTabAccess.class}
+    )
+    private String occupationContractOrLicenceHeading;
+
+    @CCD(
+        label = "## Notice",
+        typeOverride = Label,
+        searchable = false,
+        access = {PartyVisibleTabAccess.class}
+    )
+    private String noticeHeading;
+
+    @CCD(
+        label = "## Underlessee or mortgagee entitled to claim relief against forfeiture",
+        typeOverride = Label,
+        searchable = false,
+        access = {PartyVisibleTabAccess.class}
+    )
+    private String underlesseeOrMortgageeHeading;
+
+    @CCD(
+        label = "## Demotion of tenancy",
+        typeOverride = Label,
+        searchable = false,
+        access = {PartyVisibleTabAccess.class}
+    )
+    private String demotionOfTenancyHeading;
+
+    @CCD(
+        label = "## Suspension of right to buy",
+        typeOverride = Label,
+        searchable = false,
+        access = {PartyVisibleTabAccess.class}
+    )
+    private String suspensionOfRightToBuyHeading;
+
+    @CCD(
+        label = "## Prohibited conduct standard contract",
+        typeOverride = Label,
+        searchable = false,
+        access = {PartyVisibleTabAccess.class}
+    )
+    private String prohibitedConductStandardContractHeading;
+
+    @CCD(
+        label = "## Required Documents",
+        typeOverride = Label,
+        searchable = false,
+        access = {PartyVisibleTabAccess.class}
+    )
+    private String requiredDocumentsHeading;
+
+    @CCD(
+        label = "## Documents you’ve uploaded",
+        typeOverride = Label,
+        searchable = false,
+        access = {PartyVisibleTabAccess.class}
+    )
+    private String documentsYouveUploadedHeading;
 
     @CCD(searchable = false, access = {ClaimantAccess.class})
     private YesOrNo showConfirmEvictionJourney;
 
-    @CCD(access = DocumentAccess.class)
+    @CCD(access = {DocumentAccess.class, SystemDocumentAccess.class})
     private List<ListValue<GeneralApplication>> genApps;
 
     @JsonUnwrapped(prefix = "casePartiesTab_")
@@ -779,9 +1093,23 @@ public class PCSCase {
     @CCD(searchable = false, access = {PartyVisibleTabAccess.class})
     private SummaryTab summaryTab;
 
+    @CCD(
+        label = "Breathing space details",
+        searchable = false,
+        access = {InternalTabAccess.class}
+    )
+    private BreathingSpaceTabDetails breathingSpaceSummaryDetails;
+
     @JsonUnwrapped(prefix = "detailsTab_")
     @CCD(access = {PartyVisibleTabAccess.class})
     private CaseDetailsTab caseDetailsTab;
+
+    /**
+     * The case bundle's readable versions, newest first. In no tab, nor case file view: it is here so CDAM serves
+     * each version to whoever can read it, and the case title links the newest.
+     */
+    @CCD(label = "Case bundles", searchable = false, access = {BundleReadAccess.class})
+    private List<ListValue<UnlistedDocument>> caseBundles;
 
     @CCD(
         label = NOTE_LABEL,
@@ -807,8 +1135,35 @@ public class PCSCase {
     @CCD(searchable = false, access = {JudicialReadAccess.class})
     private String judicialNotesMarkdown;
 
+    @CCD(
+        label = "Draft order",
+        hint = "Set out the order you want the judge to make, as the numbered paragraphs that follow "
+            + "“It is ordered that”. You can paste it from a Word document.",
+        typeOverride = FieldType.RichTextArea,
+        access = DraftOrderAccess.class,
+        inheritAccessFromParent = false,
+        searchable = false
+    )
+    private String proposedOrderWording;
+
+    @CCD(
+        label = "${judicialNotesMarkdown}",
+        typeOverride = Label,
+        searchable = false,
+        access = {JudicialReadAccess.class}
+    )
+    private String judicialNotesMarkdownLabel;
+
     @CCD(searchable = false, access = {InternalTabAccess.class})
     private String caseReviewDatesMarkdown;
+
+    @CCD(
+        label = "${caseReviewDatesMarkdown}",
+        typeOverride = Label,
+        searchable = false,
+        access = {InternalTabAccess.class}
+    )
+    private String caseReviewDatesMarkdownLabel;
 
     @CCD(
         label = "Review date",
@@ -850,6 +1205,9 @@ public class PCSCase {
     @CCD(access = {DefendantSolicitorAccess.class})
     private List<ListValue<Party>> allLinkedDefendants;
 
+    @CCD(searchable = false, access = {DefendantSolicitorAccess.class})
+    private YesOrNo hasUnsubmittedDefendantResponses;
+
     /**
      * The groups a role assignment's caseAccessGroupId is matched against. Derived on read rather
      * than stored - the name must be CaseAccessGroups to match what data store expects.
@@ -866,9 +1224,6 @@ public class PCSCase {
 
     @CCD
     private String defendantNames;
-
-    @CCD
-    private String dateIssuedString;
 
     @CCD(label = "Which state are you moving the case to?",
         typeOverride = FixedList,
@@ -918,8 +1273,16 @@ public class PCSCase {
     @CCD(searchable = false)
     private String selectedHearingId;
 
+    @CCD(label = "Which hearing do you want to manage?", searchable = false,
+        typeOverride = FieldType.DynamicList)
+    private DynamicStringList hearingSelection;
+
     @CCD(searchable = false)
     private String hearingLocation;
+
+    // CCD assigns each event field to one page, so the selection page retains its own copy.
+    @CCD(searchable = false)
+    private String hearingSummaryLocation;
 
     @CCD(
         label = "Which defendant submitted this response?",
@@ -960,4 +1323,32 @@ public class PCSCase {
     )
     private String casePaymentHistoryViewer;
 
+    @CCD(searchable = false)
+    private YesOrNo hasUnsubmittedEnforcementData;
+
+    @JsonProperty("TTL")
+    @CCD(
+        typeOverride = FieldType.TTL
+    )
+    private TTL ttl;
+
+    @CCD(label = "Are you sure you want to permanently delete this case? You will no longer be able to view "
+            + "the details in the future.")
+    private YesOrNo deleteDraftClaim;
+    
+    public boolean caseManagementR2Enabled() {
+        return featureFlags != null && featureFlags.getCaseManagementR2Enabled() == VerticalYesNo.YES;
+    }
+
+    public boolean manageHearingR2Enabled() {
+        return featureFlags != null && featureFlags.getManageHearingR2Enabled() == VerticalYesNo.YES;
+    }
+
+    public boolean hearingAndNotificationTabsEnabled() {
+        return featureFlags != null && featureFlags.getHearingAndNotificationTabsEnabled() == VerticalYesNo.YES;
+    }
+
+    public boolean makeOrderEnabled() {
+        return featureFlags != null && featureFlags.getMakeOrderEnabled() == VerticalYesNo.YES;
+    }
 }

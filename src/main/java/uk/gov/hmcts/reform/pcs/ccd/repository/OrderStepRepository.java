@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderStepEntity;
 
 import java.util.List;
@@ -12,8 +13,15 @@ public interface OrderStepRepository extends JpaRepository<OrderStepEntity, Long
 
     Optional<OrderStepEntity> findFirstByOrderIdOrderByIdDesc(UUID orderId);
 
-    /** The step that last returned the order to its judge, with the query it was returned with. */
-    Optional<OrderStepEntity> findFirstByOrderIdAndNoteIsNotNullOrderByIdDesc(UUID orderId);
+    /**
+     * The order's steps to the state that came with a message, latest first: court staff's queries returning it, or the
+     * judge's messages submitting it.
+     */
+    @Query("""
+        select step from OrderStepEntity step
+        where step.order.id = :orderId and step.state = :state and step.messageEntry is not null
+        order by step.id desc""")
+    List<OrderStepEntity> findMessagesByOrderId(UUID orderId, OrderState state);
 
     /** Each order on a case as it stands. */
     @Query("""

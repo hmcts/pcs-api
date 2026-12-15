@@ -4,6 +4,8 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import uk.gov.hmcts.ccd.sdk.api.HasLabel;
 
+import java.util.Arrays;
+
 @AllArgsConstructor
 @Getter
 public enum CaseFileCategory implements HasLabel {
@@ -16,9 +18,18 @@ public enum CaseFileCategory implements HasLabel {
     APPLICATIONS("applications", "Applications", 6),
     APPEALS("appeals", "Appeals", 7),
     CORRESPONDENCE("correspondence", "Correspondence", 8),
-    UNCATEGORISED_DOCUMENTS("uncategorisedDocuments", "Uncategorised documents", 9);
+    ENFORCEMENT("enforcement", "Enforcement", 9),
+    UNCATEGORISED_DOCUMENTS("uncategorisedDocuments", "Uncategorised documents", 10);
 
     private final String id;
     private final String label;
     private final int displayOrder;
+
+    public static String labelFor(String id) {
+        return Arrays.stream(values())
+            .filter(category -> category.getId().equals(id))
+            .map(CaseFileCategory::getLabel)
+            .findFirst()
+            .orElse(id);
+    }
 }

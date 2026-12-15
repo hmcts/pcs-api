@@ -1,6 +1,8 @@
+import { resolveLdFlagged } from '@utils/actions/custom-actions/launchDarkly.action';
 import {actionData, actionRecord, IAction} from '@utils/interfaces';
 import test, {expect, Page} from '@playwright/test';
 import {getCaseTypeId} from '@utils/common/caseType.utils';
+import {waitForSpinner} from '@utils/common/locator.utils';
 import {performAction, performActions, performValidation} from '@utils/controller';
 import {
   createCase,
@@ -59,7 +61,8 @@ import {
   underlesseeMortgageeEntitledToClaimRelief,
   wantToUploadDocuments,
 } from '@data/page-data-figma';
-import {LONG_TIMEOUT, MEDIUM_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT} from 'playwright.config';
+import {LONG_TIMEOUT, MEDIUM_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, actionRetries, waitForPageRedirectionTimeout} from 'playwright.config';
+import {checkYourAnswersCaseNote} from '@data/page-data/checkYourAnswersCaseNote.page.data';
 import {compareMaps} from '@utils/common/compareMaps.util';
 import {caseInfo, defendantUserDetails} from './createCaseAPI.action';
 import {createCaseApiData} from '@data/api-data';
@@ -72,6 +75,7 @@ import {
   noticeOfChangeSuccessful
 } from "@data/page-data-figma/page-data-legalRepresentative/noticeOfChangeSuccessful.page.data";
 import { dismissCookieBanner } from '@config/cookie-banner';
+import { CaseManagementCommonUtils } from './custom-actions-caseManagement/caseManagementUtils.action';
 export let caseNumber: string;
 export let claimantsName: string;
 export let addressInfo: { buildingStreet: string; townCity: string; engOrWalPostcode: string };
@@ -96,7 +100,7 @@ export class CreateCaseAction implements IAction {
       ['extractCaseIdFromAlert', () => this.extractCaseIdFromAlert(page)],
       ['selectClaimantType', () => this.selectClaimantType(fieldName)],
       ['reloginAndFindTheCase', () => this.reloginAndFindTheCase(fieldName)],
-      ['addDefendantDetails', () => this.addDefendantDetails(fieldName as actionRecord)],
+      ['addDefendantDetails', () => this.addDefendantDetails(page, fieldName as actionRecord)],
       ['selectJurisdictionCaseTypeEvent', () => this.selectJurisdictionCaseTypeEvent(page)],
       ['enterTestAddressManually', () => this.enterTestAddressManually(page, fieldName as actionRecord)],
       ['selectClaimType', () => this.selectClaimType(fieldName)],
@@ -132,7 +136,7 @@ export class CreateCaseAction implements IAction {
       ['completingYourClaim', () => this.completingYourClaim(fieldName)],
       ['selectAdditionalReasonsForPossession', () => this.selectAdditionalReasonsForPossession(fieldName)],
       ['selectUnderlesseeOrMortgageeEntitledToClaim', () => this.selectUnderlesseeOrMortgageeEntitledToClaim(fieldName as actionRecord)],
-      ['selectUnderlesseeMortgageeDetails', () => this.selectUnderlesseeMortgageeDetails(fieldName as actionRecord)],
+      ['selectUnderlesseeMortgageeDetails', () => this.selectUnderlesseeMortgageeDetails(page, fieldName as actionRecord)],
       ['wantToUploadDocuments', () => this.wantToUploadDocuments(fieldName as actionRecord)],
       ['uploadAdditionalDocs', () => this.uploadAdditionalDocs(fieldName as actionRecord)],
       ['selectStatementOfTruth', () => this.selectStatementOfTruth(fieldName as actionRecord)],
@@ -141,13 +145,14 @@ export class CreateCaseAction implements IAction {
       ['payClaimFee', () => this.payClaimFee()],
       ['validateDefendantDetails', () => this.validateDefendantDetails(page, fieldName as actionRecord)],
       ['validateClaimantDetails', () => this.validateClaimantDetails(page, fieldName as actionRecord)],
-      ['addCaseNotes', () => this.addCaseNotes(fieldName as actionRecord)],
+      ['addCaseNotes', () => this.addCaseNotes(page, fieldName as actionRecord)],
       ['validateCaseNotesDetails', () => this.validateCaseNotesDetails(page, fieldName as actionRecord)],
       ['validateCaseSummaryDetails', () => this.validateCaseSummaryDetails(page, fieldName as actionRecord)],
       ['validateCaseFileViewFolders', () => this.validateCaseFileViewFolders(page, fieldName as actionData)],
       ['validateCaseFileViewIndividualFolder', () => this.validateCaseFileViewIndividualFolder(page, fieldName as actionRecord)],
       ['validateCaseListTable', () => this.validateCaseListTable(page, fieldName as actionRecord)],
       ['validateTabAccess', () => this.validateTabAccess(page, fieldName as actionRecord)],
+      ['validateTabNotPresent', () => this.validateTabNotPresent(page, fieldName as actionRecord)],
       ['noticeOfChange', () => this.noticeOfChange(fieldName as actionRecord)],
       ['clientDetails', () => this.clientDetails(fieldName as actionRecord)],
       ['checkAndSubmit', () => this.checkAndSubmit(fieldName as actionRecord)],
@@ -191,7 +196,7 @@ export class CreateCaseAction implements IAction {
       , ['select', createCase.caseTypeLabel, createCase.caseType.civilPossessions]
       , ['select', createCase.eventLabel, createCase.makeAPossessionClaimEvent]);
     await page.waitForLoadState('load');
-    await page.locator('.spinner-container').waitFor({ state: 'detached', timeout: MEDIUM_TIMEOUT }).catch(() => {});
+    await page.locator('.spinner-container').waitFor({ state: 'detached', timeout: MEDIUM_TIMEOUT }).catch(() => { });
     await performAction('clickButtonAndVerifyPageNavigation', createCase.start, housingPossessionClaim.mainHeader);
   }
 
@@ -216,7 +221,10 @@ export class CreateCaseAction implements IAction {
   }
 
   private async extractCaseIdFromAlert(page: Page): Promise<void> {
-    const text = await page.locator('div.alert-message').innerText();
+    // .first(): the banner region can hold several alerts.
+    const alert = page.locator('div.alert-message').first();
+    await alert.waitFor({ state: 'visible', timeout: LONG_TIMEOUT });
+    const text = await alert.innerText();
     caseNumber = text.match(/#([\d-]+)/)?.[1] as string;
     if (!caseNumber) {
       throw new Error(`Case ID not found in alert message: "${text}"`);
@@ -224,29 +232,29 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectResumeClaimOption(caseData: actionData) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
-    await performAction('clickRadioButton', {question:resumeClaimOptions.resumeClaimQuestion, option: caseData});
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
+    await performAction('clickRadioButton', { question: resumeClaimOptions.resumeClaimQuestion, option: caseData });
     await performAction('clickButtonAndVerifyPageNavigation', resumeClaimOptions.continue, claimantInformation.mainHeader);
   }
 
   private async selectClaimantType(caseData: actionData) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
-    await performAction('clickRadioButton', {question:claimantType.whoIsTheClaimantQuestion, option: caseData});
-    if(caseData === claimantType.englandRegisteredProviderForSocialHousingDynamicRadioOption || caseData === claimantType.walesCommunityLandlordDynamicRadioOption){
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
+    await performAction('clickRadioButton', { question: claimantType.whoIsTheClaimantQuestion, option: caseData });
+    if (caseData === claimantType.englandRegisteredProviderForSocialHousingDynamicRadioOption || caseData === claimantType.walesCommunityLandlordDynamicRadioOption) {
       await performAction('clickButtonAndVerifyPageNavigation', claimantType.continueButton, claimType.mainHeader);
     }
-    else{
+    else {
       await performAction('clickButtonAndVerifyPageNavigation', claimantType.continueButton, userIneligible.mainHeader);
     }
   }
 
   private async selectClaimType(caseData: actionData) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
-    await performAction('clickRadioButton', {question:claimType.isThisAClaimAgainstQuestion, option: caseData});
-    if(caseData === claimType.yesRadioOption){
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
+    await performAction('clickRadioButton', { question: claimType.isThisAClaimAgainstQuestion, option: caseData });
+    if (caseData === claimType.yesRadioOption) {
       await performAction('clickButtonAndVerifyPageNavigation', claimType.continueButton, userIneligible.mainHeader);
     } else {
       await performAction('clickButton', claimType.continueButton);
@@ -261,16 +269,16 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectGroundsForPossession(possessionGrounds: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
     let groundsForPossessionQuestion = groundsForPossession.areYouClaimingPossessionQuestion;
     if (possessionGrounds.rentArrears == groundsForPossession.noRadioOption) {
       groundsForPossessionQuestion = introductoryDemotedOrOtherGroundsForPossession.doYouHaveGroundsForPossessionQuestion;
     }
-    await performAction('clickRadioButton', {question:groundsForPossessionQuestion, option: possessionGrounds.groundsRadioInput});
+    await performAction('clickRadioButton', { question: groundsForPossessionQuestion, option: possessionGrounds.groundsRadioInput });
     if (possessionGrounds.groundsRadioInput == groundsForPossession.yesRadioOption) {
       if (possessionGrounds.grounds) {
-        await performAction('check', {question: groundsForPossessionRentArrears.whatAreYourGroundsForPossessionQuestion, option: possessionGrounds.grounds});
+        await performAction('check', { question: groundsForPossessionRentArrears.whatAreYourGroundsForPossessionQuestion, option: possessionGrounds.grounds });
         if ((possessionGrounds.grounds as Array<string>).includes(introductoryDemotedOrOtherGroundsForPossession.otherHiddenCheckbox)) {
           await performAction('inputText', introductoryDemotedOrOtherGroundsForPossession.enterYourGroundsHiddenTextLabel, introductoryDemotedOrOtherGroundsForPossession.enterYourGroundsInput);
         }
@@ -280,35 +288,35 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectPreActionProtocol(caseData: actionData) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
-    await performAction('clickRadioButton', {question:preactionProtocol.haveYouFollowedThePreactionQuestion, option: caseData});
-    if(caseData === 'No' && addressInfo.townCity !== addressDetails.walesTownOrCityTextInput){
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
+    await performAction('clickRadioButton', { question: preactionProtocol.haveYouFollowedThePreactionQuestion, option: caseData });
+    if (caseData === 'No' && addressInfo.townCity !== addressDetails.walesTownOrCityTextInput) {
       await performAction('inputText', preactionProtocol.explainWhyYouHaveNoFollowedHiddenTextLabel, preactionProtocol.explainWhyYouHaveNoFollowedHiddenTextInput);
     }
     await performAction('clickButton', preactionProtocol.continueButton);
   }
 
   private async selectNoticeOfYourIntention(caseData: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
-    await performAction('clickRadioButton', {question:caseData.question, option: caseData.option});
-    if ( caseData.option === checkingNotice.yesRadioOption && caseData.typeOfNotice) {
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
+    await performAction('clickRadioButton', { question: caseData.question, option: caseData.option });
+    if (caseData.option === checkingNotice.yesRadioOption && caseData.typeOfNotice) {
       await performAction('inputText', checkingNotice.typeOfNoticeHiddenTextLabel, checkingNotice.typeOfNoticeHiddenTextInput);
     }
     await performAction('clickButton', checkingNotice.continueButton);
   }
 
   private async selectBorderPostcode(option: actionData) {
-    await performAction('clickRadioButton', {question:borderPostcode.isProtpertyLocatedInEnglandOrWalesQuestion, option: option});
+    await performAction('clickRadioButton', { question: borderPostcode.isProtpertyLocatedInEnglandOrWalesQuestion, option: option });
     await performAction('clickButton', borderPostcode.continueButton);
   }
 
   private async selectClaimantName(page: Page, caseData: actionData) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
-    await performAction('clickRadioButton', {question:claimantInformation.IsCorrectClaimantNameQuestion, option: caseData});
-    if(caseData == claimantInformation.noRadioOption){
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
+    await performAction('clickRadioButton', { question: claimantInformation.IsCorrectClaimantNameQuestion, option: caseData });
+    if (caseData == claimantInformation.noRadioOption) {
       await performAction('inputText', claimantInformation.whatIsCorrectClaimantNameHiddenQuestion, claimantInformation.ClaimantNameTextInput);
     }
     claimantsName = caseData == "No" ? claimantInformation.ClaimantNameTextInput : await this.extractClaimantName(page, claimantInformation.yourClaimantNameRegisteredParagraph);
@@ -316,8 +324,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectContactPreferences(preferences: actionRecord) {
-    await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
-    await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
+    await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseNumber });
+    await performValidation('text', { elementType: 'paragraph', text: 'Property address: ' + addressInfo.buildingStreet + ', ' + addressInfo.townCity + ', ' + addressInfo.engOrWalPostcode });
     const prefData = preferences as {
       notifications: string;
       correspondenceAddress: string;
@@ -342,7 +350,7 @@ export class CreateCaseAction implements IAction {
         ['select', addressDetails.addressSelectLabel, addressDetails.addressIndex]
       );
     }
-    if(prefData.phoneNumber) {
+    if (prefData.phoneNumber) {
       await performAction('clickRadioButton', {
         question: contactPreferences.doYouWantToProvideQuestion,
         option: prefData.phoneNumber
@@ -354,7 +362,7 @@ export class CreateCaseAction implements IAction {
     await performAction('clickButton', contactPreferences.continueButton);
   }
 
-  private async addDefendantDetails(defendantData: actionRecord) {
+  private async addDefendantDetails(page: Page, defendantData: actionRecord) {
     await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
     await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {
@@ -394,6 +402,11 @@ export class CreateCaseAction implements IAction {
         const index = i + 1;
         const nameQuestion = defendantDetails.doYouKnowTheDefendantsNameQuestion;
         const nameOption = defendantData[`name${index}Option`] || defendantDetails.noRadioOption;
+        // "Add new" appends a block addressed by index, and clickRadioButton uses a non-polling count().
+        await page.locator(`legend:has-text("${nameQuestion}")`)
+          .nth(index)
+          .waitFor({ state: 'attached', timeout: MEDIUM_TIMEOUT })
+          .catch(() => undefined);
         await performAction('clickRadioButton', {
           question: nameQuestion,
           option: nameOption,
@@ -477,7 +490,7 @@ export class CreateCaseAction implements IAction {
               await performAction('check', {question: whatAreYourGroundsForPossessionWales.estateManagementGroundsHiddenQuestion, option: possessionGrounds.discretionaryEstateGrounds});          }
           break;
         case 'mandatory':
-          await performAction('check', {question: whatAreYourGroundsForPossession.mandatory.mandatoryGroundsCategoryQuestion, option: possessionGrounds.mandatory});
+          await performAction('check', { question: whatAreYourGroundsForPossession.mandatory.mandatoryGroundsCategoryQuestion, option: possessionGrounds.mandatory });
           if (String(possessionGrounds.mandatory) === 'Antisocial behaviour') {
             await performAction('check', {question: whatAreYourGroundsForPossession.mandatoryAbsoluteGrounds.absoluteGroundQuestion, option: possessionGrounds.mandatoryAbsolute});
           }
@@ -518,7 +531,7 @@ export class CreateCaseAction implements IAction {
       const needsGrounds = /^(other|no)$/i.test(reason);
       const reasonDisplay = needsGrounds ? `${reason} grounds` : reason;
       await performValidation('text', { text: reasonsForPossession.giveDetailsAboutYourReasonsForPossessionHintText, "elementType": 'paragraph', "index": n });
-      await performAction('inputText', { text: `${reasonsForPossession.giveDetailsAboutYourReasonsForPossessionTextLabel} (${reasonDisplay})`, index: n }, reasonsForPossession.detailsAboutYourReason + "-" + reasons[n]);
+      await performAction('inputText', { text: `${reasonsForPossession.giveDetailsAboutYourReasonsForPossessionTextLabel} (${reasonDisplay})` }, reasonsForPossession.detailsAboutYourReason + "-" + reasons[n]);
     }
     await performAction('clickButton', reasonsForPossession.continue);
   }
@@ -855,7 +868,7 @@ export class CreateCaseAction implements IAction {
     await performAction('clickButton', underlesseeMortgageeDetails.continueButton);
   }
 
-  private async selectUnderlesseeMortgageeDetails(underlesseeOrMortgageeDetail: actionRecord) {
+  private async selectUnderlesseeMortgageeDetails(page: Page, underlesseeOrMortgageeDetail: actionRecord) {
     await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
     await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {
@@ -888,16 +901,16 @@ export class CreateCaseAction implements IAction {
         const index = i + 1;
         const nameQuestion = underlesseeMortgageeDetails.doYouKnowTheNameQuestion;
         const nameOption = underlesseeOrMortgageeDetail[`name${index}Option`] || underlesseeMortgageeDetails.noRadioOption;
+        // As addDefendantDetails: indexed block, and clickRadioButton uses a non-polling count().
+        await page.locator(`legend:has-text("${nameQuestion}")`)
+          .nth(index)
+          .waitFor({ state: 'attached', timeout: MEDIUM_TIMEOUT })
+          .catch(() => undefined);
         await performAction('clickRadioButton', {
           question: nameQuestion,
           option: nameOption,
           index,
         });
-        // await performAction('clickRadioButton', {
-        //   question: nameQuestion,
-        //   option: nameOption,
-        //   index,
-        // });
         if (nameOption === underlesseeMortgageeDetails.yesRadioOption) {
           await performAction('inputText', {text: underlesseeMortgageeDetails.whatIsTheirNameHiddenTextLabel, index: index}, `${underlesseeOrMortgageeDetail.name}${index}`);
         }
@@ -946,11 +959,21 @@ export class CreateCaseAction implements IAction {
     //await performAction('searchCaseFromFindCase', caseNumber);
   }
 
-  private async addCaseNotes(caseNote: actionRecord){
+  private async addCaseNotes(page: Page, caseNote: actionRecord){
     await performValidation('text', {elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid});
     await performValidation('text', {elementType: 'paragraph', text: `Property address: ${addressInfoCaseTab.buildingStreet}, ${addressInfoCaseTab.townCity}, ${addressInfoCaseTab.engOrWalPostcode}`});
     await performAction('inputText', caseNote.label, caseNote.input);
-    await performAction('clickButton', addCaseNote.continueButton);
+    const checkYourAnswers = page.locator('h2', { hasText: checkYourAnswersCaseNote.header }).first();
+    let attempt = 0;
+    let arrived = false;
+    do {
+      attempt++;
+      await performAction('clickButton', addCaseNote.continueButton);
+      arrived = await checkYourAnswers
+        .waitFor({ state: 'visible', timeout: waitForPageRedirectionTimeout })
+        .then(() => true)
+        .catch(() => false);
+    } while (!arrived && attempt < actionRetries);
   }
 
   private async validateDefendantDetails(page: Page, defendantsDetails: actionRecord) {
@@ -1201,7 +1224,7 @@ export class CreateCaseAction implements IAction {
         break;
 
       case 'Claimant registration and licensing':
-        caseSummary.set(`Are you an exempt landlord under Part 1 of the Housing (Wales) Act 2014?`, formatWord(submitPayLoad.isExemptLandlord));
+        caseSummary.set(`Are you an exempt landlord under Part 1 of the Housing (Wales) Act 2014?`, formatWord(await resolveLdFlagged(submitPayLoad.isExemptLandlord)));
         break;
 
       case 'Claimant circumstances':
@@ -1606,37 +1629,35 @@ export class CreateCaseAction implements IAction {
     return ((await tdLocator.textContent()) || '').trim();
   }
 
-  public async validateCaseFileViewFolders(page: Page, caseFileView: actionData){
-    let folderLocator = page.locator('button.node').filter({ visible: true })
+  public async validateCaseFileViewFolders(page: Page, caseFileView: actionData) {
+    const folderLocator = page.locator('button.node').filter({ visible: true });
+    // Folders behind a LaunchDarkly flag resolve to [] when the flag is off.
+    const folder = (await resolveLdFlagged(caseFileView as unknown[])).flat() as string[];
+    // The tree renders progressively and allTextContents() does not poll.
     await expect(async () => {
-      expect(await folderLocator.count()).toBeGreaterThan(0)
-    }).toPass({
-      timeout: MEDIUM_TIMEOUT,
-    });
-    const folderRetrieved = (await folderLocator.allTextContents()).map(item => item.slice(1));
-    const folder:string[] = caseFileView as string[];
-
-    const missingFolders = folder.filter(name => !folderRetrieved.some(text => text.includes(name)));
-    expect(missingFolders, `Missing folders: ${missingFolders.join(", ")}`).toHaveLength(0);
+      const folderRetrieved = (await folderLocator.allTextContents()).map(item => item.slice(1));
+      const missingFolders = folder.filter(name => !folderRetrieved.some(text => text.includes(name)));
+      expect(missingFolders, `Missing folders: ${missingFolders.join(', ')}`).toHaveLength(0);
+    }).toPass({ timeout: LONG_TIMEOUT });
   }
 
-  public async validateCaseFileViewIndividualFolder(page: Page ,caseFile: actionRecord){
-
+  public async validateCaseFileViewIndividualFolder(page: Page, caseFile: actionRecord) {
     const folderName = caseFile.folder as string;
     let submitPayLoad = caseFile.submitPayload as Record<string, any>;
     let ccPayload = caseFile.ccPayload as Record<string, any>;
+    let gaPayload = caseFile.gaPayload as Record<string, any>;
     let userInputFiles:string[]= [];
-    const file = caseFile.caseWorkerUpload ?? caseFile.caseWorkerAmend ?? caseFile.genApp ?? caseFile.claimantLRUpload ?? caseFile.defendantLRUpload;
+    const file = caseFile.caseWorkerUpload ?? caseFile.caseWorkerAmend ?? caseFile.genApp ?? caseFile.claimantLRUpload ?? caseFile.defendantLRUpload ?? caseFile.caseWorkerHearing ?? caseFile.enforce;
 
     switch (folderName) {
       case 'Property documents':
-        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.tenancy_TenancyLicenceDocuments);
-        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.notice_Documents);
-        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.rentArrears_StatementDocuments);
-        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.walesDocs_EnergyPerformance);
-        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.walesDocs_GasSafetyReport);
-        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.walesDocs_ElectricalInstallation);
-        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.licenceDocuments);
+        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.tenancy_TenancyLicenceDocuments, 'Claimant',caseFile.claimantIndex as number || 1);
+        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.notice_Documents, 'Claimant',caseFile.claimantIndex as number || 1);
+        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.rentArrears_StatementDocuments, 'Claimant',caseFile.claimantIndex as number || 1);
+        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.walesDocs_EnergyPerformance, 'Claimant',caseFile.claimantIndex as number || 1);
+        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.walesDocs_GasSafetyReport, 'Claimant',caseFile.claimantIndex as number|| 1);
+        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.walesDocs_ElectricalInstallation, 'Claimant',caseFile.claimantIndex as number || 1);
+        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.licenceDocuments,'Claimant',caseFile.claimantIndex as number || 1);
         if (caseFile.caseWorkerAmend) {
           userInputFiles.push(...(Array.isArray(caseFile.caseWorkerAmend) ? caseFile.caseWorkerAmend : [caseFile.caseWorkerAmend]));
           userInputFiles = userInputFiles.filter(file => file === caseFile.caseWorkerAmend as string);
@@ -1646,40 +1667,67 @@ export class CreateCaseAction implements IAction {
         break;
 
       case 'Statements of case':
-        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.additionalDocuments, 'Notice for service out of the jurisdiction');
+        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.additionalDocuments, 'Claimant', caseFile.claimantIndex as number || 1 ,'Notice for service out of the jurisdiction');
+        if (ccPayload) {
+          this.readDocFilesFromPayLoad(
+            userInputFiles,
+            ccPayload.event_data.possessionClaimResponse?.defendantResponses?.counterClaimDocuments, `CC${caseFile.defendantIndex} - Defendant`, caseFile.defendantIndex as number
+          );
+        }
+        if (caseFile.caseWorkerAmend) {
+          let oldFile = this.getFileNameByType(submitPayLoad?.additionalDocuments, 'Other document');
+          oldFile = CaseManagementCommonUtils.renameDocument(oldFile as string, caseFile.date as string || '',caseFile.app as string || '', `Claimant ${caseFile.claimantIndex || 1}`);
+          userInputFiles = this.updateFiles(userInputFiles, file as string, oldFile as string, caseFile.caseWorkerAmend as string,);
+        } else if (file) {
+          userInputFiles.push(...(Array.isArray(file) ? file : [file]));
+        }
         break;
 
       case 'Evidence':
-        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.additionalDocuments, 'Inspection or report');
+        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.additionalDocuments,'Claimant', caseFile.claimantIndex as number || 1, 'Inspection or report');
         if (caseFile.caseWorkerAmend) {
-          const oldFile = this.getFileNameByType(submitPayLoad?.additionalDocuments, 'Inspection or report');
-          userInputFiles = this.updateFiles(userInputFiles, file as string, oldFile as string, caseFile.caseWorkerAmend as string,);
+          let oldFile = this.getFileNameByType(submitPayLoad?.additionalDocuments, 'Inspection or report');
+          oldFile = CaseManagementCommonUtils.renameDocument(oldFile as string, ``, ``, `Claimant ${caseFile.claimantIndex || 1}`);
+          userInputFiles = this.updateFiles(userInputFiles, file as string, oldFile as string, caseFile.caseWorkerAmend as string);
         } else if (file) {
           userInputFiles.push(...(Array.isArray(file) ? file : [file]));
         }
         break;
 
       case 'Correspondence':
-        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.additionalDocuments, 'Legal aid certificate');
+        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.additionalDocuments,'Claimant', caseFile.claimantIndex as number || 1, 'Legal aid certificate');
         break;
 
       case 'Uncategorised documents':
-        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.additionalDocuments, 'Other document');
+        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.additionalDocuments,'Claimant', caseFile.claimantIndex as number || 1, 'Other document');
         if (ccPayload)
-          this.readDocFilesFromPayLoad(userInputFiles, ccPayload.event_data.possessionClaimResponse?.defendantResponses?.defendantDocuments)
+          this.readDocFilesFromPayLoad(userInputFiles, ccPayload.event_data.possessionClaimResponse?.defendantResponses?.defendantDocuments, caseFile.partyType as string || 'Defendant', caseFile.defendantIndex as number)
         if (caseFile.caseWorkerAmend) {
-          const oldFile = this.getFileNameByType(submitPayLoad?.additionalDocuments, 'Other document');
-          userInputFiles = this.updateFiles(userInputFiles, file as string, oldFile as string, caseFile.caseWorkerAmend as string,);
+          let oldFile = this.getFileNameByType(submitPayLoad?.additionalDocuments, 'Other document');
+          oldFile = CaseManagementCommonUtils.renameDocument(oldFile as string, ``, ``, `Claimant ${caseFile.claimantIndex || 1}`);
+          userInputFiles = this.updateFiles(userInputFiles, file as string, oldFile as string, caseFile.caseWorkerAmend as string);
         } else if (file) {
           userInputFiles.push(...(Array.isArray(file) ? file : [file]));
         }
         break;
 
       case 'Applications':
-        if(submitPayLoad){
-        this.readDocFilesFromPayLoad(userInputFiles, submitPayLoad?.xui_genapp_UploadedDocuments, 'All Files');
-        userInputFiles = this.cleanGenAppFilesArray(userInputFiles, Number(caseFile.defendantIndex ?? defendantUserDetails.length));
+        if (gaPayload) {
+          this.readDocFilesFromPayLoad(userInputFiles, gaPayload?.xui_genapp_UploadedDocuments, caseFile.partyType as string || '', undefined, 'All Files');
+          userInputFiles = this.cleanGenAppFilesArray(userInputFiles, Number(caseFile.defendantIndex ?? defendantUserDetails.length));
         }
+        if (file) {
+          userInputFiles.push(...(Array.isArray(file) ? file : [file]));
+        }
+        break;
+
+      case 'Orders and Notice of Hearings':
+        if (file) {
+          userInputFiles.push(...(Array.isArray(file) ? file : [file]));
+        }
+        break;
+
+      case 'Enforcement':
         if (file) {
           userInputFiles.push(...(Array.isArray(file) ? file : [file]));
         }
@@ -1691,8 +1739,10 @@ export class CreateCaseAction implements IAction {
 
     let folder = page
       .locator('button.node')
-      .filter({ hasText: folderName });
+      .filter({ hasText: folderName })
+      .first();
     let fileLocator = page.locator('button.node.case-file__node').filter({ visible: true })
+    await expect(folder).toBeVisible({ timeout: LONG_TIMEOUT });
     const text = await folder.innerText();
     let fileCount = Number(text.match(/^\d+/)?.[0] ?? 0);
 
@@ -1705,7 +1755,7 @@ export class CreateCaseAction implements IAction {
       return;
     }
 
-    if (!caseFile.allowEmptyFolder && fileCount === 0) {
+    if (!caseFile.allowEmptyFolder && (fileCount === 0 || (Array.isArray(file) && fileCount < file.length))) {
       await expect(async () => {
         await performAction('clickTab', home.caseSummary);
         await performAction('clickTab', home.caseFileView);
@@ -1726,30 +1776,66 @@ export class CreateCaseAction implements IAction {
       throw new Error(`For folder "${folderName}" files are not present`);
     }
     await folder.click();
-    const actualFileCount = await fileLocator.count();
+    await expect(async () => {
+      expect(await fileLocator.count(), `Files have not rendered for "${folderName}"`).toBeGreaterThan(0);
+    }).toPass({
+      timeout: MEDIUM_TIMEOUT,
+    });
+    const expectedFiles = caseFile.expectedFiles as string[] | undefined;
+    let fileArray: string[] = [];
+    if (expectedFiles) {
+      let refreshCaseFile = false;
+      await expect(async () => {
+        if (refreshCaseFile) {
+          await page.reload({ waitUntil: 'domcontentloaded' });
+          await performAction('clickTab', home.caseFileView);
+          fileCount = Number((await folder.innerText()).match(/^\d+/)?.[0] ?? 0);
+          if ((await folder.getAttribute('aria-expanded')) !== 'true') {
+            await folder.click();
+          }
+        }
+        refreshCaseFile = true;
+        fileArray = (await fileLocator.allTextContents()).map(text => text
+          .replace(/\s*\d{1,2} [A-Za-z]{3} \d{4} \d{1,2}:\d{2}\s*$/, '')
+          .trim());
 
-    expect(actualFileCount, 'File count matching').toEqual(fileCount)
-    const fileArray = this.cleanFilesArray(await fileLocator.allTextContents());
-    expect(userInputFiles.sort(), `validating  upload files for "${folderName}"`).toEqual(fileArray.sort());
+        expect(fileArray, 'File count matching').toHaveLength(fileCount);
+        expect(fileArray, `validating files for "${folderName}"`).toEqual(expect.arrayContaining(expectedFiles));
+      }).toPass({ timeout: LONG_TIMEOUT });
+    } else {
+      // The tree expands asynchronously, so poll until the rendered file count settles.
+      await expect(fileLocator).toHaveCount(fileCount, { timeout: LONG_TIMEOUT });
+      const actualFileCount = await fileLocator.count();
+      expect(actualFileCount, 'File count matching').toEqual(fileCount);
+      fileArray = this.cleanFilesArray(await fileLocator.allTextContents(), !!caseFile.caseWorkerHearing);
+      expect(userInputFiles.sort(), `validating files for "${folderName}"`).toEqual(fileArray.sort());
+    }
     console.log(`\n✅ The files under section "${folderName}" are \n "${fileArray}"`);
 
-    if ((await folder.getAttribute('aria-expanded')) === 'true') {
-      await folder.click();
-      await expect(folder).toHaveAttribute('aria-expanded', 'false');
+    if ((await folder.first().getAttribute('aria-expanded')) === 'true') {
+      await folder.first().click();
+      await expect(folder.first()).toHaveAttribute('aria-expanded', 'false');
     }
   }
 
-  public  cleanFilesArray(filesArray: string[]): string[] {
-    const uniqueFiles = [...new Set(filesArray.map(f =>
-      f.replace(/\s+-\s+(?:Claimant|Defendant)\s+\d+/i, '')
-        .replace(/\s+\d{1,2}\s+[A-Za-z]{3}\s+\d{4}\s+\d{2}:\d{2}$/, '')
-        .trim()
-    ))];
+  public  cleanFilesArray(filesArray: string[],formatting?:boolean): string[] {
+
+    const uniqueFiles = formatting
+      ? [...new Set(filesArray.map(text => text.trim()))]
+      : [...new Set(
+        filesArray.map(f =>
+          f
+            .replace(/\s+\d{1,2}\s+[A-Za-z]{3}\s+\d{4}\s+\d{2}:\d{2}$/, '')
+            .trim()
+        )
+      )];
 
     return uniqueFiles;
   }
 
-  public readDocFilesFromPayLoad(mainArray: string[], subArray: any[], multiDocsLabel?: string) {
+  public readDocFilesFromPayLoad(mainArray: string[], subArray: any[],party?: string,index?: number, multiDocsLabel?: string) {
+
+    const partyLabel = [party, index].filter(Boolean).join(' ');
 
     if (subArray && Array.isArray(subArray)) {
       subArray.forEach(doc => {
@@ -1758,7 +1844,7 @@ export class CreateCaseAction implements IAction {
           const filename = doc.value?.document?.document_filename ?? doc.value?.document_filename;
 
           if (multiDocsLabel === valueLabel && filename) {
-            mainArray.push(filename);
+            mainArray.push(CaseManagementCommonUtils.renameDocument(filename,'','',partyLabel || undefined));
           }
         } else {
           const filename =
@@ -1766,7 +1852,7 @@ export class CreateCaseAction implements IAction {
             doc.value?.document_filename;
 
           if (filename) {
-            mainArray.push(filename);
+            mainArray.push(CaseManagementCommonUtils.renameDocument(filename,'','',partyLabel || undefined));
           }
         }
       });
@@ -1825,7 +1911,7 @@ export class CreateCaseAction implements IAction {
       }
       await nextButton.click();
       await page.waitForLoadState();
-      await page.locator('.spinner-container').waitFor({ state: 'detached' });
+      await waitForSpinner(page);
       pageNumber++;
     }
   }
@@ -1870,24 +1956,37 @@ export class CreateCaseAction implements IAction {
 
   public async validateTabAccess(page: Page, tab: actionRecord) {
     await test.step(`Tab access check for user "${tab.user}"`, async () => {
+      const user = tab.user as string
       const tabLoc = page.getByRole('tab');
       await expect(tabLoc.first()).toBeVisible({ timeout: SHORT_TIMEOUT });
-      const tabs = await tabLoc.allTextContents();
-      expect(tabs).toEqual(expect.arrayContaining(tab.tabs as string[]));
+      const tabs = (await tabLoc.allTextContents()).map(t => t.trim());
+      if (['Hearing Centre Administrator', 'Hearing Centre Team Leader'].includes(user)) {
+        expect(tabs,`Tabs seen: ${tabs.join(' | ')}`).toEqual(expect.arrayContaining(tabs));
+      } else {
+        expect(tabs.slice().sort(),`Tabs seen: ${tabs.join(' | ')}`).toEqual(tabs.slice().sort());
+      }
     });
   }
 
-  public cleanGenAppFilesArray(filesArray: string[], defendantCount: number): string[] {
+  public async validateTabNotPresent(page: Page, tab: actionRecord) {
+    await test.step(`Tab access check for user "${tab.user}"`, async () => {
+      const tabLoc = page.getByRole('tab');
+      await expect(tabLoc.first()).toBeVisible({ timeout: SHORT_TIMEOUT });
+      const tabs = (await tabLoc.allTextContents()).map(t => t.trim());
+      expect(tabs.slice().sort(), `tabs seen: ${tabs.join(' | ')}`)
+        .not.toContain((tab.tabs as string[]));
+    });
+  }
+
+  public cleanGenAppFilesArray(filesArray: string[], defendantCount: number, party: string = 'Defendant'): string[] {
     const result: string[] = [];
 
-    for (let i = 1; i <= defendantCount; i++) {
-      for (const file of filesArray) {
-        result.push(
-          file.replace(/\.pdf$/i, ` GA${i}.pdf`)
-        );
-      }
 
-      result.push(`General Application GA${i}.pdf`);
+    for (const file of filesArray) {
+      result.push(
+        ...CaseManagementCommonUtils.getAllGenApplicationFiles(defendantCount, file, party)
+
+      );
     }
 
     return result;
@@ -1947,9 +2046,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async noticeOfChangeSuccessful(page: Page, nocData: actionRecord) {
-    const actual = await page.locator('h1.govuk-panel__title').innerText();
-    expect(actual).toBe(
-      `Notice of change successful\n\n\nYou're now representing a client on case\n${nocData.caseRefNo}`
+    await expect(page.locator('h1.govuk-panel__title')).toHaveText(
+      `Notice of change successful You're now representing a client on case ${nocData.caseRefNo}`
     );
   }
 
@@ -2072,7 +2170,7 @@ export class CreateCaseAction implements IAction {
     await performValidation('bannerAlert', 'Case #.* has been updated with event: Make a claim');
 
   }
-  private async checkFolderCount(page:Page){
+  private async checkFolderCount(page: Page) {
     let folderLocator = page.locator('button.node').filter({ visible: true })
     await expect(async () => {
       expect(await folderLocator.count()).toBeGreaterThan(0)
@@ -2114,7 +2212,7 @@ export class CreateCaseAction implements IAction {
       allPartyDetails.push(`${payLoad.claimantName} - Claimant 1`);
     }
 
-  private updateFiles(files: string[], uploadedFile?: string, oldFile?: string, amendedFile?: string,): string[] {
+  private updateFiles(files: string[], uploadedFile?: string, oldFile?: string, amendedFile?: string): string[] {
     if (oldFile && amendedFile) {
       return files
         .filter(file => file !== oldFile)

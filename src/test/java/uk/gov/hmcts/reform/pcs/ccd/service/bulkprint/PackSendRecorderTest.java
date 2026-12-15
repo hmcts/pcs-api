@@ -18,6 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
+import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.DefendantResponseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.AccessCodeActivityLogService;
 
@@ -52,12 +53,12 @@ class PackSendRecorderTest {
     @DisplayName("Records a PACK_SENT row carrying the letterId and documents on success")
     void shouldRecordPackSentOnSuccess() {
         UUID letterId = UUID.randomUUID();
-        Supplier<UUID> sendAction = () -> letterId;
+        Supplier<SentLetter> sendAction = () -> new SentLetter(letterId, "Recipient", List.of());
 
         underTest.sendAndRecord(pcsCase, recipient, LetterType.DEFENCE_PACK, List.of(document), sendAction);
 
         verify(accessCodeActivityLogService)
-            .recordPackSent(eq(pcsCase), eq(recipient), packDetailsCaptor.capture());
+            .recordPackSent(eq(pcsCase), eq(recipient), packDetailsCaptor.capture(), any());
         verify(accessCodeActivityLogService, never()).recordPackFailed(any(), any(), any());
         PackDetails details = packDetailsCaptor.getValue();
         assertThat(details.packType()).isEqualTo(LetterType.DEFENCE_PACK);
@@ -66,6 +67,24 @@ class PackSendRecorderTest {
             assertThat(ref.id()).isEqualTo(document.getId());
             assertThat(ref.type()).isEqualTo(DocumentType.DEFENDANT_RESPONSE);
         });
+    }
+
+    @Test
+    @DisplayName("Records only what went in the envelope, so evidence the pack went without stays unsent")
+    void shouldNotRecordEvidenceThePackWasSentWithout() {
+        DocumentEntity claimForm = DocumentEntity.builder().id(UUID.randomUUID()).type(DocumentType.CLAIM).build();
+        DocumentEntity statement = DocumentEntity.builder()
+            .id(UUID.randomUUID()).type(DocumentType.WITNESS_STATEMENT).build();
+        Supplier<SentLetter> sendAction =
+            () -> new SentLetter(UUID.randomUUID(), "Recipient", List.of(), List.of(statement));
+
+        underTest.sendAndRecord(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK, List.of(claimForm, statement),
+            sendAction);
+
+        verify(accessCodeActivityLogService)
+            .recordPackSent(eq(pcsCase), eq(recipient), packDetailsCaptor.capture(), any());
+        assertThat(packDetailsCaptor.getValue().documents()).singleElement()
+            .satisfies(ref -> assertThat(ref.id()).isEqualTo(claimForm.getId()));
     }
 
     @Test
@@ -86,19 +105,19 @@ class PackSendRecorderTest {
             .id(UUID.randomUUID()).type(DocumentType.DEFENDANT_ACCESS_CODE).party(defendant).build();
 
         underTest.sendAndRecord(caseWithClaim, claimant, LetterType.CLAIMANT_CLAIM_PACK,
-                                List.of(claimForm), () -> UUID.randomUUID());
+                                List.of(claimForm), PackSendRecorderTest::sentLetter);
         underTest.sendAndRecord(caseWithClaim, defendant, LetterType.DEFENDANT_CLAIM_PACK,
-                                List.of(claimForm, accessCode), () -> UUID.randomUUID());
+                                List.of(claimForm, accessCode), PackSendRecorderTest::sentLetter);
 
         verify(accessCodeActivityLogService)
-            .recordPackSent(eq(caseWithClaim), eq(claimant), packDetailsCaptor.capture());
+            .recordPackSent(eq(caseWithClaim), eq(claimant), packDetailsCaptor.capture(), any());
         assertThat(packDetailsCaptor.getValue().documents()).singleElement().satisfies(ref -> {
             assertThat(ref.self()).isTrue();
             assertThat(ref.defendantNumber()).isNull();
         });
 
         verify(accessCodeActivityLogService)
-            .recordPackSent(eq(caseWithClaim), eq(defendant), packDetailsCaptor.capture());
+            .recordPackSent(eq(caseWithClaim), eq(defendant), packDetailsCaptor.capture(), any());
         assertThat(packDetailsCaptor.getValue().documents()).satisfiesExactly(
             claimRef -> {
                 assertThat(claimRef.type()).isEqualTo(DocumentType.CLAIM);
@@ -115,7 +134,7 @@ class PackSendRecorderTest {
     @Test
     @DisplayName("Records a retryable PACK_FAILED row on a generic send failure")
     void shouldRecordRetryableFailureOnGenericException() {
-        Supplier<UUID> sendAction = () -> {
+        Supplier<SentLetter> sendAction = () -> {
             throw new RuntimeException("send-letter blew up");
         };
 
@@ -123,7 +142,7 @@ class PackSendRecorderTest {
 
         verify(accessCodeActivityLogService)
             .recordPackFailed(eq(pcsCase), eq(recipient), packDetailsCaptor.capture());
-        verify(accessCodeActivityLogService, never()).recordPackSent(any(), any(), any());
+        verify(accessCodeActivityLogService, never()).recordPackSent(any(), any(), any(), any());
         PackDetails details = packDetailsCaptor.getValue();
         assertThat(details.terminal()).isFalse();
         assertThat(details.failureReason()).isEqualTo(FailureReason.UNKNOWN);
@@ -134,7 +153,7 @@ class PackSendRecorderTest {
     @Test
     @DisplayName("Records a terminal PACK_FAILED row when the recipient has no postal address")
     void shouldRecordTerminalFailureOnMissingAddress() {
-        Supplier<UUID> sendAction = () -> {
+        Supplier<SentLetter> sendAction = () -> {
             throw new MissingPostalAddressException("no usable address");
         };
 
@@ -142,7 +161,7 @@ class PackSendRecorderTest {
 
         verify(accessCodeActivityLogService)
             .recordPackFailed(eq(pcsCase), eq(recipient), packDetailsCaptor.capture());
-        verify(accessCodeActivityLogService, never()).recordPackSent(any(), any(), any());
+        verify(accessCodeActivityLogService, never()).recordPackSent(any(), any(), any(), any());
         PackDetails details = packDetailsCaptor.getValue();
         assertThat(details.terminal()).isTrue();
         assertThat(details.failureReason()).isEqualTo(FailureReason.MISSING_ADDRESS);
@@ -160,18 +179,20 @@ class PackSendRecorderTest {
             .generalApplication(GenAppEntity.builder().party(applicant).build())
             .build();
 
-        underTest.sendAndRecord(pcsCase, applicant, LetterType.GEN_APP_PACK, List.of(gaForm), UUID::randomUUID);
-        underTest.sendAndRecord(pcsCase, otherParty, LetterType.GEN_APP_PACK, List.of(gaForm), UUID::randomUUID);
+        underTest.sendAndRecord(pcsCase, applicant, LetterType.GEN_APP_PACK, List.of(gaForm),
+            PackSendRecorderTest::sentLetter);
+        underTest.sendAndRecord(pcsCase, otherParty, LetterType.GEN_APP_PACK, List.of(gaForm),
+            PackSendRecorderTest::sentLetter);
 
         verify(accessCodeActivityLogService)
-            .recordPackSent(eq(pcsCase), eq(applicant), packDetailsCaptor.capture());
+            .recordPackSent(eq(pcsCase), eq(applicant), packDetailsCaptor.capture(), any());
         assertThat(packDetailsCaptor.getValue().documents()).singleElement().satisfies(ref -> {
             assertThat(ref.self()).isTrue();
             assertThat(ref.type()).isEqualTo(DocumentType.GENERAL_APPLICATION);
         });
 
         verify(accessCodeActivityLogService)
-            .recordPackSent(eq(pcsCase), eq(otherParty), packDetailsCaptor.capture());
+            .recordPackSent(eq(pcsCase), eq(otherParty), packDetailsCaptor.capture(), any());
         assertThat(packDetailsCaptor.getValue().documents()).singleElement().satisfies(ref ->
             assertThat(ref.self()).isFalse());
     }
@@ -195,12 +216,12 @@ class PackSendRecorderTest {
             .build();
 
         underTest.sendAndRecord(caseWithClaim, defendant, LetterType.DEFENCE_PACK,
-            List.of(defenceForm), UUID::randomUUID);
+            List.of(defenceForm), PackSendRecorderTest::sentLetter);
         underTest.sendAndRecord(caseWithClaim, claimant, LetterType.DEFENCE_PACK,
-            List.of(defenceForm), UUID::randomUUID);
+            List.of(defenceForm), PackSendRecorderTest::sentLetter);
 
         verify(accessCodeActivityLogService)
-            .recordPackSent(eq(caseWithClaim), eq(defendant), packDetailsCaptor.capture());
+            .recordPackSent(eq(caseWithClaim), eq(defendant), packDetailsCaptor.capture(), any());
         assertThat(packDetailsCaptor.getValue().documents()).singleElement().satisfies(ref -> {
             assertThat(ref.self()).isTrue();
             assertThat(ref.defendantNumber()).isEqualTo(1);
@@ -208,10 +229,53 @@ class PackSendRecorderTest {
         });
 
         verify(accessCodeActivityLogService)
-            .recordPackSent(eq(caseWithClaim), eq(claimant), packDetailsCaptor.capture());
+            .recordPackSent(eq(caseWithClaim), eq(claimant), packDetailsCaptor.capture(), any());
         assertThat(packDetailsCaptor.getValue().documents()).singleElement().satisfies(ref -> {
             assertThat(ref.self()).isFalse();
             assertThat(ref.defendantNumber()).isEqualTo(1);
         });
+    }
+
+    @Test
+    @DisplayName("Marks the counterclaim self=true when ownership is only on the counterclaim entity")
+    void shouldResolveCounterClaimOwnershipViaCounterClaimEntity() {
+        PartyEntity defendant = PartyEntity.builder().id(UUID.randomUUID()).build();
+        PartyEntity claimant = PartyEntity.builder().id(UUID.randomUUID()).build();
+        ClaimEntity claim = ClaimEntity.builder()
+            .claimParties(List.of(
+                ClaimPartyEntity.builder().party(claimant).role(PartyRole.CLAIMANT).build(),
+                ClaimPartyEntity.builder().party(defendant).role(PartyRole.DEFENDANT).rank(1).build()))
+            .build();
+        PcsCaseEntity caseWithClaim = PcsCaseEntity.builder()
+            .caseReference(1234567890123456L).claims(List.of(claim)).build();
+        DocumentEntity counterClaimForm = DocumentEntity.builder()
+            .id(UUID.randomUUID())
+            .type(DocumentType.COUNTERCLAIM)
+            .counterClaim(CounterClaimEntity.builder().party(defendant).build())
+            .build();
+
+        underTest.sendAndRecord(caseWithClaim, defendant, LetterType.DEFENCE_PACK,
+            List.of(counterClaimForm), PackSendRecorderTest::sentLetter);
+        underTest.sendAndRecord(caseWithClaim, claimant, LetterType.DEFENCE_PACK,
+            List.of(counterClaimForm), PackSendRecorderTest::sentLetter);
+
+        verify(accessCodeActivityLogService)
+            .recordPackSent(eq(caseWithClaim), eq(defendant), packDetailsCaptor.capture(), any());
+        assertThat(packDetailsCaptor.getValue().documents()).singleElement().satisfies(ref -> {
+            assertThat(ref.self()).isTrue();
+            assertThat(ref.defendantNumber()).isEqualTo(1);
+            assertThat(ref.type()).isEqualTo(DocumentType.COUNTERCLAIM);
+        });
+
+        verify(accessCodeActivityLogService)
+            .recordPackSent(eq(caseWithClaim), eq(claimant), packDetailsCaptor.capture(), any());
+        assertThat(packDetailsCaptor.getValue().documents()).singleElement().satisfies(ref -> {
+            assertThat(ref.self()).isFalse();
+            assertThat(ref.defendantNumber()).isEqualTo(1);
+        });
+    }
+
+    private static SentLetter sentLetter() {
+        return new SentLetter(UUID.randomUUID(), "Recipient", List.of());
     }
 }
