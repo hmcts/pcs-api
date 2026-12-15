@@ -1,7 +1,3 @@
-/**
- * HDPI-6345: confirmation page after "Save and continue" on Lift breathing space
- * (URL .../trigger/liftBreathingSpace/confirm).
- */
 export const liftBreathingSpaceConfirm = {
   mainHeader: 'Lift breathing space',
   confirmPageUrlHidden: /\/trigger\/liftBreathingSpace\/confirm/,
