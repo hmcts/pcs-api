@@ -686,6 +686,67 @@ class DraftProgressServiceTest {
     }
 
     @Test
+    void shouldReopenASectionWhenAChangedPageDoesNotCompleteItForTheCurrentAnswers() {
+        // Given: the checklist completes the section whatever the answer, and the page is only a possible end
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
+        TaskListSection<PCSCase> upload = TaskListSection.<PCSCase>builder("upload", "Upload", "Group")
+            .terminalPages(data -> Set.of("checklist"))
+            .possibleTerminalPages("checklist", "wantPage").build();
+        taskList.addSection(upload);
+        upload.addPage("wantPage");
+        upload.addPage("checklist");
+        taskList.setEventPages(() -> new EventPages(Map.of("wantPage", Set.of("wantToUploadDocuments")), Map.of()));
+        taskListRegistry.register(resumePossessionClaim, taskList);
+        givenDraft("{\"wantToUploadDocuments\":\"NO\"}");
+        PCSCase caseData = PCSCase.builder().wantToUploadDocuments(VerticalYesNo.YES).build();
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "wantPage", true, caseData,
+                              underTest.snapshot(caseData));
+
+        // Then
+        verify(draftCaseDataService).patchUnsubmittedEventData(
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of("wantPage"), Set.of(), Set.of("checklist", "wantPage"),
+                             Set.of("wantToUploadDocuments")));
+    }
+
+    @Test
+    void shouldRefuseSubmitWhenTheDraftHasBeenEmptied() {
+        // Given
+        givenSectionsWithAnswerOnFirstPage();
+        when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim)).thenReturn(true);
+        givenDraft("{}");
+
+        // Then
+        assertThat(underTest.isReadyToSubmit(CASE_REFERENCE, resumePossessionClaim, PCSCase.builder().build()))
+            .isFalse();
+    }
+
+    @Test
+    void shouldWriteOnlyTheKeysThatDifferFromTheDraftAsItWasRead() throws Exception {
+        // Given: the draft held both answers when read; the page changes only one
+        givenSectionsWithAnswerOnFirstPage();
+        JsonNode draftAtRead = underTest.snapshot(PCSCase.builder()
+            .noticeServed(YesOrNo.YES).claimDueToRentArrears(YesOrNo.YES).build());
+        PCSCase caseData = PCSCase.builder()
+            .noticeServed(YesOrNo.NO).claimDueToRentArrears(YesOrNo.YES).build();
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "aboutPage", true, caseData,
+                              underTest.snapshot(caseData), draftAtRead);
+
+        // Then
+        org.mockito.ArgumentCaptor<String> patch = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(draftCaseDataService).patchUnsubmittedCaseData(
+            org.mockito.ArgumentMatchers.eq(CASE_REFERENCE), org.mockito.ArgumentMatchers.eq(resumePossessionClaim),
+            patch.capture(), org.mockito.ArgumentMatchers.any(DraftChanges.class));
+        JsonNode written = objectMapper.readTree(patch.getValue());
+        assertThat(written.has("noticeServed")).isTrue();
+        assertThat(written.has("claimDueToRentArrears")).isFalse();
+    }
+
+    @Test
     void shouldReopenTheSectionAndRefuseSubmitWhenANonTerminalPageOfADoneSectionIsRejected() {
         // Given: Circumstances is done, then a non-terminal page of it is rejected
         TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());

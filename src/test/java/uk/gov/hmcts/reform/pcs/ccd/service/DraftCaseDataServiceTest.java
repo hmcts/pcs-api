@@ -844,6 +844,28 @@ class DraftCaseDataServiceTest {
     }
 
     @Test
+    void shouldEmptyTheOrganisationsDraftInPlaceWhenResetting() {
+        // Given
+        DraftCaseDataEntity draft = new DraftCaseDataEntity();
+        draft.setCaseData("{\"noticeServed\":\"YES\"}");
+        when(securityContextService.getCurrentUserDetails())
+            .thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+        when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn(OWNER_ORGANISATION_ID);
+        when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
+            CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID)).thenReturn(Optional.of(draft));
+
+        // When
+        underTest.resetUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT);
+
+        // Then
+        verify(draftCaseDataRepository).save(draft);
+        assertThat(draft.getCaseData()).isEqualTo("{}");
+        verify(draftCaseDataRepository, never()).deleteByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
+            anyLong(), any(), any());
+    }
+
+    @Test
     void shouldKeepDraftPrivateToTheUserWhenTheyHaveNoOrganisation() {
         // Given a citizen, who belongs to no organisation
         when(securityContextService.getCurrentUserDetails())

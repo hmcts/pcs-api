@@ -450,8 +450,8 @@ public class DraftCaseDataService {
         patchUnsubmittedCaseData(caseReference, eventId, patchEventDataJson, DraftChanges.NONE);
     }
 
-    private void patchUnsubmittedCaseData(long caseReference, EventId eventId, String patchEventDataJson,
-                                          DraftChanges changes) {
+    public void patchUnsubmittedCaseData(long caseReference, EventId eventId, String patchEventDataJson,
+                                         DraftChanges changes) {
         String userId = getCurrentUserId();
         Optional<String> organisationId = currentUserOrganisationId();
         retryingLastWriteWins(() -> patchInternal(
@@ -487,6 +487,22 @@ public class DraftCaseDataService {
             log.error("Unable to record changes on draft case data JSON", e);
             throw new UnsubmittedDataException("Failed to update draft case data", e);
         }
+    }
+
+    /**
+     * Empties the draft, keeping it in place so the claim still has one: a submit made from a stale page is then
+     * refused as having no progress, rather than built from the answers of its last pages.
+     */
+    public void resetUnsubmittedCaseData(long caseReference, EventId eventId) {
+        String userId = getCurrentUserId();
+        Optional<String> organisationId = currentUserOrganisationId();
+
+        retryingLastWriteWins(() -> {
+            DraftCaseDataEntity draft = findDraft(caseReference, eventId, userId, organisationId)
+                .orElseGet(() -> createNewDraft(caseReference, eventId, userId, "{}", organisationId));
+            draft.setCaseData("{}");
+            return draftCaseDataRepository.save(draft);
+        });
     }
 
     @Transactional

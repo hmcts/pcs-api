@@ -86,8 +86,8 @@ public class DraftProgressService {
         this.summaryRenderer = summaryRenderer;
     }
 
-    public <T> void mergeSavedAnswers(long caseReference, EventId eventId, T caseData) {
-        mergeSavedAnswers(caseReference, eventId, null, caseData);
+    public <T> JsonNode mergeSavedAnswers(long caseReference, EventId eventId, T caseData) {
+        return mergeSavedAnswers(caseReference, eventId, null, caseData);
     }
 
     /**
@@ -99,13 +99,14 @@ public class DraftProgressService {
      * ignores {@code @JsonUnwrapped} fields, which most of the claim is made of.
      *
      * @param currentPageId the page being continued, or null
+     * @return the saved draft as it was read, or null when there is none or the user is a citizen
      */
     @SuppressWarnings("unchecked")
-    public <T> void mergeSavedAnswers(long caseReference, EventId eventId, String currentPageId, T caseData) {
+    public <T> JsonNode mergeSavedAnswers(long caseReference, EventId eventId, String currentPageId, T caseData) {
         if (securityContextService.isCitizen()) {
-            return;
+            return null;
         }
-        draftCaseDataService.getUnsubmittedCaseDataJson(caseReference, eventId).ifPresent(savedJson -> {
+        return draftCaseDataService.getUnsubmittedCaseDataJson(caseReference, eventId).map(savedJson -> {
             try {
                 EventPages pages = pagesFor(eventId);
                 FeatureFlags liveFlagValues = liveFeatureFlags();
@@ -133,10 +134,11 @@ public class DraftProgressService {
                     merged.set(FEATURE_FLAGS_KEY, liveFlags);
                 }
                 copyNonNullProperties(objectMapper.treeToValue(merged, (Class<T>) caseData.getClass()), caseData);
+                return objectMapper.readTree(savedJson);
             } catch (JsonProcessingException e) {
                 throw new UnsubmittedDataException("Failed to read saved answers", e);
             }
-        });
+        }).orElse(null);
     }
 
     /**
@@ -189,6 +191,17 @@ public class DraftProgressService {
      */
     public void saveAnswers(long caseReference, EventId eventId, String pageId, boolean pageAccepted,
                             PCSCase caseData, JsonNode before) {
+        saveAnswers(caseReference, eventId, pageId, pageAccepted, caseData, before, null);
+    }
+
+    /**
+     * As above, writing only the keys whose values differ from {@code draftAtRead}, the draft as it was read when
+     * the page's answers were merged, and the keys the page owns. A value merged in from the draft and left alone
+     * is not written back, so it cannot overwrite what a colleague saved since. A null {@code draftAtRead} writes
+     * every value.
+     */
+    public void saveAnswers(long caseReference, EventId eventId, String pageId, boolean pageAccepted,
+                            PCSCase caseData, JsonNode before, JsonNode draftAtRead) {
         if (securityContextService.isCitizen()) {
             draftCaseDataService.patchUnsubmittedEventData(caseReference, caseData, eventId);
             return;
@@ -198,8 +211,8 @@ public class DraftProgressService {
             if (pageId != null) {
                 unsaved.add(pageId);
             }
-            draftCaseDataService.patchUnsubmittedEventData(
-                caseReference, caseData, eventId, new DraftChanges(Set.of(), Set.of(), unsaved, Set.of()));
+            patch(caseReference, eventId, caseData, draftAtRead, Set.of(),
+                  new DraftChanges(Set.of(), Set.of(), unsaved, Set.of()));
             return;
         }
 
@@ -233,9 +246,23 @@ public class DraftProgressService {
             unsaved.addAll(terminalPagesToReopen(eventId, pageId, caseData));
         }
 
-        draftCaseDataService.patchUnsubmittedEventData(
-            caseReference, caseData, eventId,
-            new DraftChanges(pageId == null ? Set.of() : Set.of(pageId), removed, unsaved, replaced));
+        patch(caseReference, eventId, caseData, draftAtRead, replaced,
+              new DraftChanges(pageId == null ? Set.of() : Set.of(pageId), removed, unsaved, replaced));
+    }
+
+    private void patch(long caseReference, EventId eventId, PCSCase caseData, JsonNode draftAtRead,
+                       Set<String> alwaysWritten, DraftChanges changes) {
+        if (draftAtRead == null) {
+            draftCaseDataService.patchUnsubmittedEventData(caseReference, caseData, eventId, changes);
+            return;
+        }
+        ObjectNode changed = objectMapper.createObjectNode();
+        snapshot(caseData).properties().forEach(entry -> {
+            if (alwaysWritten.contains(entry.getKey()) || !entry.getValue().equals(draftAtRead.get(entry.getKey()))) {
+                changed.set(entry.getKey(), entry.getValue());
+            }
+        });
+        draftCaseDataService.patchUnsubmittedCaseData(caseReference, eventId, changed.toString(), changes);
     }
 
     public Set<String> savedPageIds(long caseReference, EventId eventId) {
@@ -353,7 +380,7 @@ public class DraftProgressService {
                 .orElse(sections.size());
             sections.stream().skip(current + 1L)
                 .forEach(section -> terminalPages.addAll(section.allTerminalPagesFor(caseData)));
-            if (current < sections.size() && !sections.get(current).allTerminalPagesFor(caseData).contains(pageId)) {
+            if (current < sections.size() && !sections.get(current).terminalPagesFor(caseData).contains(pageId)) {
                 terminalPages.addAll(sections.get(current).allTerminalPagesFor(caseData));
             }
         });

@@ -21,7 +21,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.startPossessionClaimAgain;
 
 /**
- * Lets a legal representative discard the saved answers of their claim, linked from the task list.
+ * Lets a legal representative empty the saved answers of their claim, linked from the task list.
  */
 @Slf4j
 @Component
@@ -57,8 +57,8 @@ public class StartPossessionClaimAgain implements CCDConfig<PCSCase, State, User
         }
 
         long caseReference = eventPayload.caseReference();
-        draftCaseDataService.deleteUnsubmittedCaseData(caseReference, resumePossessionClaim);
-        log.info("Deleted the draft claim answers for case {}", caseReference);
+        draftCaseDataService.resetUnsubmittedCaseData(caseReference, resumePossessionClaim);
+        log.info("Emptied the draft claim answers for case {}", caseReference);
 
         return SubmitResponse.defaultResponse();
     }

@@ -238,6 +238,37 @@ class TaskListSummaryRendererTest {
     }
 
     @Test
+    void shouldSubstitutePlaceholdersInLabelsFromTheAnswersAndEscapeThem() {
+        // Given
+        section("one", "Section", "page");
+        field("page", "claimDueToRentArrears", "Is it about ${claimantType} circumstances?");
+        answers.put("claimDueToRentArrears", "Yes");
+        answers.put("claimantType", "Tom & <b>Jerry</b>");
+
+        // When
+        String html = render();
+
+        // Then
+        assertThat(html).contains("Is it about Tom &amp; &lt;b&gt;Jerry&lt;/b&gt; circumstances?")
+            .doesNotContain("${");
+    }
+
+    @Test
+    void shouldUseThePageLabelWhenAPlaceholderHasNoAnswer() {
+        // Given
+        section("one", "Section", "page");
+        field("page", "claimDueToRentArrears", "Is it about ${claimantType} circumstances?");
+        pageLabels.put("page", "Circumstances");
+        answers.put("claimDueToRentArrears", "Yes");
+
+        // When
+        String html = render();
+
+        // Then
+        assertThat(html).contains(row("Circumstances", "Yes")).doesNotContain("${");
+    }
+
+    @Test
     void shouldUseThePageLabelWhenAQuestionHasNoLabel() {
         // Given
         section("one", "Section", "page");

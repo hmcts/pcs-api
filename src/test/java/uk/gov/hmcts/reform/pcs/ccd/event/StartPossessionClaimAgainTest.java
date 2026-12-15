@@ -56,7 +56,7 @@ class StartPossessionClaimAgainTest extends BaseEventTest {
         SubmitResponse<State> response = callSubmitHandler(answer(YesOrNo.YES));
 
         // Then
-        verify(draftCaseDataService).deleteUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim);
+        verify(draftCaseDataService).resetUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim);
         assertThat(response.getState()).isNull();
         assertThat(response.getErrors()).isNullOrEmpty();
     }

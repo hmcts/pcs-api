@@ -32,6 +32,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -70,7 +72,10 @@ public class TaskListSummaryRenderer {
     private record Slot(JavaType type, boolean money) {
     }
 
-    private record Row(String label, String valueHtml) {
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^}]+)}");
+
+    /** A row whose label is already HTML. */
+    private record Row(String labelHtml, String valueHtml) {
     }
 
     /**
@@ -100,7 +105,7 @@ public class TaskListSummaryRenderer {
                     if (listed.contains(field.id()) || !isShown(field, answers)) {
                         continue;
                     }
-                    List<Row> fieldRows = rowsOf(field, slots.get(field.id()), answers.get(field.id()),
+                    List<Row> fieldRows = rowsOf(field, slots.get(field.id()), answers,
                                                  pages.pageLabel(pageId));
                     if (!fieldRows.isEmpty()) {
                         listed.add(field.id());
@@ -121,32 +126,58 @@ public class TaskListSummaryRenderer {
         return field.showCondition() == null || ShowConditionEvaluator.isVisible(field.showCondition(), answers);
     }
 
-    private List<Row> rowsOf(AnswerField field, Slot slot, JsonNode value, String fallbackLabel) {
+    private List<Row> rowsOf(AnswerField field, Slot slot, JsonNode answers, String fallbackLabel) {
+        JsonNode value = answers.get(field.id());
         if (slot == null || isEmpty(value)) {
             return List.of();
         }
         if (field.label().isBlank() && value.isObject() && !isKnownObject(value) && !field.members().isEmpty()) {
-            return memberRows(slot.type(), value, field.members());
+            return memberRows(slot.type(), value, field.members(), answers);
         }
-        String valueHtml = valueHtml(slot, value, field.members());
+        String valueHtml = valueHtml(slot, value, field.members(), answers);
         if (valueHtml == null || valueHtml.isBlank()) {
             return List.of();
         }
-        return List.of(new Row(field.label().isBlank() ? fallbackLabel : field.label(), valueHtml));
+        String label = labelHtml(field.label(), answers);
+        return List.of(new Row(label == null ? TaskListRenderer.escape(fallbackLabel) : label, valueHtml));
     }
 
-    private List<Row> memberRows(JavaType type, JsonNode complex, List<AnswerField> members) {
+    /**
+     * The label as HTML with its ${field} placeholders replaced by the answers, or null when it is blank or a
+     * placeholder has no answer.
+     */
+    private static String labelHtml(String label, JsonNode answers) {
+        if (label.isBlank()) {
+            return null;
+        }
+        StringBuilder html = new StringBuilder();
+        Matcher matcher = PLACEHOLDER.matcher(label);
+        int end = 0;
+        while (matcher.find()) {
+            JsonNode value = answers.get(matcher.group(1));
+            if (isEmpty(value) || !value.isValueNode()) {
+                return null;
+            }
+            html.append(TaskListRenderer.escape(label.substring(end, matcher.start())))
+                .append(TaskListRenderer.escape(value.asText()));
+            end = matcher.end();
+        }
+        return html.append(TaskListRenderer.escape(label.substring(end))).toString();
+    }
+
+    private List<Row> memberRows(JavaType type, JsonNode complex, List<AnswerField> members, JsonNode answers) {
         Map<String, Slot> memberSlots = slotsOf(type);
         List<Row> rows = new ArrayList<>();
         for (AnswerField member : members) {
             Slot slot = memberSlots.get(member.id());
             JsonNode value = complex.get(member.id());
-            if (slot == null || isEmpty(value) || member.label().isBlank()) {
+            String label = labelHtml(member.label(), answers);
+            if (slot == null || isEmpty(value) || label == null) {
                 continue;
             }
-            String valueHtml = valueHtml(slot, value, member.members());
+            String valueHtml = valueHtml(slot, value, member.members(), answers);
             if (valueHtml != null && !valueHtml.isBlank()) {
-                rows.add(new Row(member.label(), valueHtml));
+                rows.add(new Row(label, valueHtml));
             }
         }
         return rows;
@@ -155,9 +186,9 @@ public class TaskListSummaryRenderer {
     /**
      * The value as HTML, or null when it cannot be written cleanly.
      */
-    private String valueHtml(Slot slot, JsonNode value, List<AnswerField> members) {
+    private String valueHtml(Slot slot, JsonNode value, List<AnswerField> members, JsonNode answers) {
         if (value.isArray()) {
-            return itemsHtml(slot, value, members);
+            return itemsHtml(slot, value, members, answers);
         }
         if (value.isObject()) {
             String known = knownObjectText(value);
@@ -167,13 +198,13 @@ public class TaskListSummaryRenderer {
             if (members.isEmpty()) {
                 return null;
             }
-            List<Row> rows = memberRows(slot.type(), value, members);
+            List<Row> rows = memberRows(slot.type(), value, members, answers);
             return rows.isEmpty() ? null : listHtml(rows, "govuk-summary-list govuk-summary-list--no-border");
         }
         return leafText(slot, value);
     }
 
-    private String itemsHtml(Slot slot, JsonNode items, List<AnswerField> members) {
+    private String itemsHtml(Slot slot, JsonNode items, List<AnswerField> members, JsonNode answers) {
         JavaType itemType = slot.type().getContentType();
         if (itemType == null) {
             return null;
@@ -186,7 +217,7 @@ public class TaskListSummaryRenderer {
             if (isEmpty(element) || itemSlot.type() == null) {
                 continue;
             }
-            String part = valueHtml(itemSlot, element, members);
+            String part = valueHtml(itemSlot, element, members, answers);
             if (part != null && !part.isBlank()) {
                 parts.add(part);
             }
@@ -270,7 +301,7 @@ public class TaskListSummaryRenderer {
         StringBuilder html = new StringBuilder("<dl class=\"" + classes + "\">\n");
         rows.forEach(row -> html
             .append("<div class=\"govuk-summary-list__row\">\n")
-            .append("<dt class=\"govuk-summary-list__key\">").append(TaskListRenderer.escape(row.label()))
+            .append("<dt class=\"govuk-summary-list__key\">").append(row.labelHtml())
             .append("</dt>\n")
             .append("<dd class=\"govuk-summary-list__value\">").append(row.valueHtml()).append("</dd>\n")
             .append("</div>\n"));

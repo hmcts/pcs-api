@@ -110,8 +110,9 @@ public class SavingPageBuilder extends PageBuilder {
             PCSCase caseData = details.getData();
 
             JsonNode answersBeforeCallback = null;
+            JsonNode draftAtRead = null;
             if (draftProgressService != null) {
-                draftProgressService.mergeSavedAnswers(caseReference, eventId, pageId, caseData);
+                draftAtRead = draftProgressService.mergeSavedAnswers(caseReference, eventId, pageId, caseData);
                 answersBeforeCallback = draftProgressService.snapshot(caseData);
             }
 
@@ -125,7 +126,7 @@ public class SavingPageBuilder extends PageBuilder {
                     || wrappedMidEventResponse.getErrors() == null
                     || wrappedMidEventResponse.getErrors().isEmpty();
                 draftProgressService.saveAnswers(
-                    caseReference, eventId, pageId, pageAccepted, caseData, answersBeforeCallback);
+                    caseReference, eventId, pageId, pageAccepted, caseData, answersBeforeCallback, draftAtRead);
                 draftProgressService.setSummary(eventId, caseData);
             } else {
                 draftCaseDataService.patchUnsubmittedEventData(caseReference, caseData, eventId);

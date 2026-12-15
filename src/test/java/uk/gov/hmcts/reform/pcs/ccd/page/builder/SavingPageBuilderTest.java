@@ -197,7 +197,7 @@ class SavingPageBuilderTest {
             inOrder.verify(draftProgressService).mergeSavedAnswers(CASE_REFERENCE, eventId, SECTION_PAGE, caseData);
             inOrder.verify(pageMidEvent).handle(any(), any());
             inOrder.verify(draftProgressService)
-                .saveAnswers(CASE_REFERENCE, eventId, SECTION_PAGE, true, caseData, snapshot);
+                .saveAnswers(CASE_REFERENCE, eventId, SECTION_PAGE, true, caseData, snapshot, null);
             inOrder.verify(draftProgressService).setSummary(eventId, caseData);
             assertThat(response).isEqualTo(pageResponse);
             verify(draftCaseDataService, never()).patchUnsubmittedEventData(anyLong(), any(), any());
@@ -218,7 +218,7 @@ class SavingPageBuilderTest {
 
             // Then
             verify(draftProgressService)
-                .saveAnswers(CASE_REFERENCE, eventId, SECTION_PAGE, true, caseData, snapshot);
+                .saveAnswers(CASE_REFERENCE, eventId, SECTION_PAGE, true, caseData, snapshot, null);
             assertThat(response.getData()).isEqualTo(caseData);
         }
 
@@ -240,7 +240,8 @@ class SavingPageBuilderTest {
                 new CaseDetails<>());
 
             // Then
-            verify(draftProgressService).saveAnswers(CASE_REFERENCE, eventId, SECTION_PAGE, false, caseData, snapshot);
+            verify(draftProgressService)
+                .saveAnswers(CASE_REFERENCE, eventId, SECTION_PAGE, false, caseData, snapshot, null);
         }
 
         @Test
