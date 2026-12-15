@@ -644,7 +644,6 @@ flyway {
   password = System.getenv('FLYWAY_PASSWORD')
   baselineOnMigrate = true
   baselineVersion = '000'
-  placeholders = ['deploymentEnvironment': System.getenv('PCS_API_ENV') ?: 'unknown']
 }
 
 tasks.register('migratePostgresDatabase', FlywayMigrateTask) {
