@@ -564,7 +564,9 @@ public class CitizenPossessionClaimSubmitService {
 
     private StatementOfTruthEntity buildStatementOfTruth(PCSCase claimCase) {
         StatementOfTruthEntity entity = statementOfTruthService.createStatementOfTruthEntity(claimCase);
-        entity.setCompletedDate(LocalDateTime.now(utcClock));
+        if (entity != null) {
+            entity.setCompletedDate(LocalDateTime.now(utcClock));
+        }
         return entity;
     }
 
