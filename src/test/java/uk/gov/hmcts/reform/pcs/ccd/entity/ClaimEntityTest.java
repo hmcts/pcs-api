@@ -10,6 +10,8 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -123,6 +125,36 @@ class ClaimEntityTest {
 
         assertThat(claimParties.get(2).getRole()).isEqualTo(PartyRole.DEFENDANT);
         assertThat(claimParties.get(2).getRank()).isEqualTo(2);
+    }
+
+    @Test
+    void shouldBeACitizenClaimWhenTheCreatorHasAnIdamIdAndNoOrganisation() {
+        PcsCaseEntity pcsCase = caseCreatedBy("citizen-idam-id", null);
+        pcsCase.addClaim(underTest);
+
+        assertThat(underTest.isCitizenClaim()).isTrue();
+    }
+
+    @Test
+    void shouldNotBeACitizenClaimWhenTheCreatorHasAnOrganisation() {
+        PcsCaseEntity pcsCase = caseCreatedBy(null, "ORG1");
+        pcsCase.addClaim(underTest);
+
+        assertThat(underTest.isCitizenClaim()).isFalse();
+    }
+
+    @Test
+    void shouldNotBeACitizenClaimWithoutACase() {
+        assertThat(underTest.isCitizenClaim()).isFalse();
+    }
+
+    private static PcsCaseEntity caseCreatedBy(String idamId, String organisationId) {
+        PcsCaseEntity pcsCase = new PcsCaseEntity();
+        pcsCase.setParties(new HashSet<>());
+        pcsCase.setClaims(new ArrayList<>());
+        pcsCase.addParty(PartyEntity.builder()
+                             .idamId(idamId).organisationId(organisationId).claimCreator(true).build());
+        return pcsCase;
     }
 
 }
