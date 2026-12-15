@@ -1,7 +1,7 @@
 export const sendAndReplyMessage = {
   mainHeader: `Send or reply to a message`,
   doYouWantToSendOrReplyQuestion: `Do you want to send or reply to a message?`,
-  wholeFileDownLoadLink: `Whole file download (opens in new tab)`,
+  wholeFileDownLoadHiddenLink: `Whole file download (opens in new tab)`,
   sendANewMessageRadioOptions: `Send a new message`,
   replyToMessageRadioOptions: `Reply to a message`,
   continueButton: `Continue`,

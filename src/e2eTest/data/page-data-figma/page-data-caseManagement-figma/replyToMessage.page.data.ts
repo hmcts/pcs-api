@@ -1,6 +1,6 @@
 export const replyToMessage = {
   mainHeader: `Reply to a message`,
-  wholeFileDownLoadLink: `Whole file download (opens in new tab)`,
+  wholeFileDownLoadHiddenLink: `Whole file download (opens in new tab)`,
   whichMessageYouReplyQuestion: `Which message are you replying to?`,
   continueButton: `Continue`,
   previousButton: `Previous`,

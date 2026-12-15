@@ -1,6 +1,6 @@
 export const replyToMessageDetails = {
   mainHeader: `Reply to a message`,
-  wholeFileDownLoadLink: `Whole file download (opens in new tab)`,
+  wholeFileDownLoadHiddenLink: `Whole file download (opens in new tab)`,
   relatesToParagraph: `What it relates to:`,
   doYouNeedToReplyQuestion: `Do you need to reply?`,
   yesRadioOption: `Yes`,
