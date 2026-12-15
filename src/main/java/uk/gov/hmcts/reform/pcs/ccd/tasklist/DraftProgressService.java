@@ -234,6 +234,8 @@ public class DraftProgressService {
         EventPages pages = pagesFor(eventId);
         JsonNode after = snapshot(caseData);
         Set<String> ownedKeys = pages.ownedKeys(pageId);
+        JsonNode saved = draftAtRead != null ? draftAtRead
+            : draftCaseDataService.getUnsubmittedCaseDataJson(caseReference, eventId).map(this::readTree).orElse(null);
 
         Set<String> clearedByCallback = new HashSet<>();
         collectRemovedPointers(JsonPointer.empty(), before, after, clearedByCallback);
@@ -241,7 +243,7 @@ public class DraftProgressService {
         Set<String> replaced = new HashSet<>();
         for (String key : ownedKeys) {
             Optional<Set<String>> members = pages.editableMembers(key);
-            if (members.isPresent()) {
+            if (members.isPresent() && !isList(after.get(key), saved == null ? null : saved.get(key))) {
                 members.get().stream()
                     .filter(member -> isEmpty(memberOf(after.get(key), member)))
                     .forEach(member -> removed.add(
@@ -278,6 +280,11 @@ public class DraftProgressService {
             }
         });
         draftCaseDataService.patchUnsubmittedCaseData(caseReference, eventId, changed.toString(), changes);
+    }
+
+    /** A list is one answer, which is replaced or removed whole; an omitted one is a list when the draft held one. */
+    private static boolean isList(JsonNode now, JsonNode saved) {
+        return now != null ? now.isArray() : saved != null && saved.isArray();
     }
 
     public Set<String> savedPageIds(long caseReference, EventId eventId) {

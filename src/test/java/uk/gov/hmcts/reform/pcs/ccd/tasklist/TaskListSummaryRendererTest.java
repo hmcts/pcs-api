@@ -205,6 +205,28 @@ class TaskListSummaryRendererTest {
     }
 
     @Test
+    void shouldShowANestedComplexMemberUnderItsDeclaredLabelAsAnAddress() {
+        // Given: the nested address is a scope of its own, so it has no field and no label of its own
+        section("one", "Section", "page");
+        AnswerField address = new AnswerField("correspondenceAddress", "", null, List.of(
+            new AnswerField("AddressLine1", "Building and street", null, List.of())));
+        pageFields.computeIfAbsent("page", page -> new ArrayList<>()).add(new AnswerField(
+            "defendant1", "", null,
+            List.of(new AnswerField("firstName", "First name", null, List.of()), address)));
+        ObjectNode defendant = answers.putObject("defendant1");
+        defendant.put("firstName", "Ann");
+        defendant.putObject("correspondenceAddress")
+            .put("AddressLine1", "1 High Street").put("PostTown", "Leeds").put("PostCode", "LS1 1AA");
+
+        // When
+        String html = render();
+
+        // Then
+        assertThat(html).contains(row("First name", "Ann"))
+            .contains(row("Enter address details", "1 High Street, Leeds, LS1 1AA"));
+    }
+
+    @Test
     void shouldLeaveOutAComplexAnswerWhenNoMembersAreListed() {
         // Given
         section("one", "Section", "page");

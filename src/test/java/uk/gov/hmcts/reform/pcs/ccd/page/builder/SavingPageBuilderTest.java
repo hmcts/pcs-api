@@ -245,6 +245,28 @@ class SavingPageBuilderTest {
         }
 
         @Test
+        void shouldNotRecordPageThatRejectedInputWithAnErrorMessageOverride() {
+            // Given
+            MidEvent<PCSCase, State> pageMidEvent = mock(MidEvent.class);
+            AboutToStartOrSubmitResponse<PCSCase, State> pageResponse = AboutToStartOrSubmitResponse
+                .<PCSCase, State>builder().errorMessageOverride("Enter a valid email").build();
+            when(pageMidEvent.handle(any(), any())).thenReturn(pageResponse);
+            PCSCase caseData = mock(PCSCase.class);
+            JsonNode snapshot = mock(JsonNode.class);
+            when(draftProgressService.snapshot(caseData)).thenReturn(snapshot);
+            taskListBuilder.page(SECTION_PAGE, pageMidEvent);
+
+            // When
+            handler().handle(
+                CaseDetails.<PCSCase, State>builder().id(CASE_REFERENCE).data(caseData).build(),
+                new CaseDetails<>());
+
+            // Then
+            verify(draftProgressService)
+                .saveAnswers(CASE_REFERENCE, eventId, SECTION_PAGE, false, caseData, snapshot, null);
+        }
+
+        @Test
         void shouldReadPageKeysAndShowConditionsFromTheEventsFieldCollection() {
             // Given
             FieldCollection fieldCollection = FieldCollection.builder()

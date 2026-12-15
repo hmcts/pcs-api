@@ -79,6 +79,16 @@ public class SavingPageBuilder extends PageBuilder {
         return super.page(id, savingMidEventDecorator::handleMidEvent);
     }
 
+    /**
+     * Manage Case refuses to move on when a response has errors or an error message override. Warnings can be
+     * dismissed by the user, so they do not reject the page.
+     */
+    private static boolean isAccepted(AboutToStartOrSubmitResponse<PCSCase, State> response) {
+        return response == null
+            || (response.getErrors() == null || response.getErrors().isEmpty())
+            && (response.getErrorMessageOverride() == null || response.getErrorMessageOverride().isBlank());
+    }
+
     private synchronized EventPages eventPages() {
         if (eventPages == null) {
             eventPages = EventPages.from(eventBuilder.fields().build());
@@ -122,9 +132,7 @@ public class SavingPageBuilder extends PageBuilder {
             }
 
             if (draftProgressService != null) {
-                boolean pageAccepted = wrappedMidEventResponse == null
-                    || wrappedMidEventResponse.getErrors() == null
-                    || wrappedMidEventResponse.getErrors().isEmpty();
+                boolean pageAccepted = isAccepted(wrappedMidEventResponse);
                 draftProgressService.saveAnswers(
                     caseReference, eventId, pageId, pageAccepted, caseData, answersBeforeCallback, draftAtRead);
                 draftProgressService.setSummary(eventId, caseData);

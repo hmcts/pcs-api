@@ -69,7 +69,7 @@ public class TaskListSummaryRenderer {
     /**
      * Where an answer is held in the case data and how its value is read.
      */
-    private record Slot(JavaType type, boolean money) {
+    private record Slot(JavaType type, boolean money, String declaredLabel) {
     }
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^}]+)}");
@@ -171,8 +171,18 @@ public class TaskListSummaryRenderer {
         for (AnswerField member : members) {
             Slot slot = memberSlots.get(member.id());
             JsonNode value = complex.get(member.id());
+            if (slot == null || isEmpty(value)) {
+                continue;
+            }
             String label = labelHtml(member.label(), answers);
-            if (slot == null || isEmpty(value) || label == null) {
+            if (label == null) {
+                label = labelHtml(slot.declaredLabel(), answers);
+            }
+            if (label == null && value.isObject() && !isKnownObject(value) && !member.members().isEmpty()) {
+                rows.addAll(memberRows(slot.type(), value, member.members(), answers));
+                continue;
+            }
+            if (label == null) {
                 continue;
             }
             String valueHtml = valueHtml(slot, value, member.members(), answers);
@@ -210,7 +220,7 @@ public class TaskListSummaryRenderer {
             return null;
         }
         boolean wrapped = itemType.hasRawClass(ListValue.class);
-        Slot itemSlot = new Slot(wrapped ? itemType.containedType(0) : itemType, false);
+        Slot itemSlot = new Slot(wrapped ? itemType.containedType(0) : itemType, false, "");
         List<String> parts = new ArrayList<>();
         for (JsonNode item : items) {
             JsonNode element = wrapped ? item.get("value") : item;
@@ -338,9 +348,15 @@ public class TaskListSummaryRenderer {
             if (unwrapped != null && unwrapped.enabled()) {
                 collectSlots(property.getPrimaryType(), prefix + unwrapped.prefix(), slots);
             } else {
-                slots.put(prefix + property.getName(), new Slot(property.getPrimaryType(), isMoney(accessor)));
+                slots.put(prefix + property.getName(),
+                          new Slot(property.getPrimaryType(), isMoney(accessor), declaredLabel(accessor)));
             }
         }
+    }
+
+    private static String declaredLabel(AnnotatedMember accessor) {
+        CCD ccd = accessor.getAnnotation(CCD.class);
+        return ccd == null ? "" : ccd.label();
     }
 
     private static boolean isMoney(AnnotatedMember accessor) {

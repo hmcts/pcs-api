@@ -735,6 +735,50 @@ class DraftProgressServiceTest {
     }
 
     @Test
+    void shouldRemoveAnOwnedListWhenThePayloadOmitsIt() {
+        // Given: the page owns the list of defendants, whose members are known
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
+        TaskListSection<PCSCase> section = TaskListSection.<PCSCase>builder("s", "S", "Group").build();
+        section.addPage("defendantsPage");
+        taskList.addSection(section);
+        taskList.setEventPages(() -> new EventPages(
+            Map.of("defendantsPage", Set.of("addAnotherDefendant", "additionalDefendants")), Map.of(),
+            Map.of("additionalDefendants", Set.of("firstName", "lastName"))));
+        taskListRegistry.register(resumePossessionClaim, taskList);
+        givenDraft("{\"addAnotherDefendant\":\"YES\",\"additionalDefendants\":"
+                       + "[{\"id\":\"1\",\"value\":{\"firstName\":\"Old\"}}]}");
+        PCSCase caseData = PCSCase.builder().addAnotherDefendant(VerticalYesNo.NO).build();
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "defendantsPage", true, caseData,
+                              underTest.snapshot(caseData));
+
+        // Then
+        verify(draftCaseDataService).patchUnsubmittedEventData(
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of("defendantsPage"), Set.of("/additionalDefendants"), Set.of(),
+                             Set.of("addAnotherDefendant", "additionalDefendants")));
+    }
+
+    @Test
+    void shouldNotBringBackAnOwnedListTheCurrentPageOwns() {
+        // Given
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
+        taskList.setEventPages(() -> new EventPages(
+            Map.of("defendantsPage", Set.of("additionalDefendants")), Map.of(),
+            Map.of("additionalDefendants", Set.of("firstName"))));
+        taskListRegistry.register(resumePossessionClaim, taskList);
+        givenDraft("{\"additionalDefendants\":[{\"id\":\"1\",\"value\":{\"firstName\":\"Old\"}}]}");
+        PCSCase payload = PCSCase.builder().build();
+
+        // When
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, "defendantsPage", payload);
+
+        // Then
+        assertThat(payload.getAdditionalDefendants()).isNull();
+    }
+
+    @Test
     void shouldRefuseSubmitWhenTheDraftHasBeenEmptied() {
         // Given
         givenSectionsWithAnswerOnFirstPage();

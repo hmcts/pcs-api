@@ -150,6 +150,12 @@ public final class EventPages {
                 }
             }
         }
+        // a complex member of a complex is not registered as a field, only as a scope of its own
+        nested.forEach((root, nestedMembers) -> {
+            if (members.stream().noneMatch(member -> member.id().equals(root))) {
+                members.add(new AnswerField(root, "", null, nestedMembers));
+            }
+        });
         return members;
     }
 
@@ -177,6 +183,11 @@ public final class EventPages {
                         editable.add(field.getId());
                     }
                 }
+                if (built.getComplexFields() != null) {
+                    for (FieldCollection.FieldCollectionBuilder nested : built.getComplexFields()) {
+                        editable.add(nested.build().getRootFieldname());
+                    }
+                }
             }
         }
         return members;
@@ -192,14 +203,15 @@ public final class EventPages {
 
     /**
      * Removes the answers held under {@code keys}: the whole key, except that a complex key with known members loses
-     * only the members the user can answer, so what is worked out for the others stays.
+     * only the members the user can answer, so what is worked out for the others stays. A list is one answer, so it
+     * goes whole.
      */
     public void removeAnswers(ObjectNode data, Set<String> keys) {
         for (String key : keys) {
             Optional<Set<String>> members = editableMembers(key);
             if (members.isPresent() && data.get(key) instanceof ObjectNode complex) {
                 complex.remove(members.get());
-            } else if (members.isEmpty()) {
+            } else if (members.isEmpty() || data.get(key) != null && !data.get(key).isObject()) {
                 data.remove(key);
             }
         }
