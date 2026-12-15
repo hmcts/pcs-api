@@ -82,6 +82,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesSecureClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesStandardClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
+import uk.gov.hmcts.reform.pcs.exception.IdamException;
 import uk.gov.hmcts.reform.pcs.feesandpay.exception.FeeNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
@@ -710,12 +711,42 @@ class CitizenPossessionClaimSubmitServiceTest {
     }
 
     @Test
-    void shouldNotReportADatabaseFailureWhileRecordingThePaymentAsAPaymentsOutage() {
+    void shouldReportADatabaseFailureWhileRecordingThePaymentAsPaymentUnavailable() {
         DataIntegrityViolationException dbError = new DataIntegrityViolationException("fee_payment insert failed");
         when(paymentService.createServiceRequest(any())).thenThrow(dbError);
 
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        assertThatThrownBy(() -> submit(claim)).isSameAs(dbError);
+        assertThatThrownBy(() -> submit(claim))
+            .isInstanceOf(CitizenClaimPaymentUnavailableException.class)
+            .hasCause(dbError);
+    }
+
+    @Test
+    void shouldReportASystemUserTokenFailureAsPaymentUnavailable() {
+        IdamException idamDown = new IdamException("Unable to get access token response");
+        when(paymentService.createServiceRequest(any())).thenThrow(idamDown);
+
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        assertThatThrownBy(() -> submit(claim))
+            .isInstanceOf(CitizenClaimPaymentUnavailableException.class)
+            .hasCause(idamDown);
+    }
+
+    @Test
+    void shouldReportAServiceRequestWithNoReferenceAsPaymentUnavailable() {
+        when(paymentService.createServiceRequest(any())).thenReturn(new PaymentServiceResponse());
+
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        assertThatThrownBy(() -> submit(claim)).isInstanceOf(CitizenClaimPaymentUnavailableException.class);
+    }
+
+    @Test
+    void shouldNotReportAProgrammingErrorAsPaymentUnavailable() {
+        IllegalArgumentException bug = new IllegalArgumentException("bad fee");
+        when(paymentService.createServiceRequest(any())).thenThrow(bug);
+
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        assertThatThrownBy(() -> submit(claim)).isSameAs(bug);
     }
 
     @Test
@@ -1201,6 +1232,31 @@ class CitizenPossessionClaimSubmitServiceTest {
         });
         verify(submissionRepository).save(submissionCaptor.capture());
         assertThat(submissionCaptor.getValue().getSubmittedClaim()).contains("HWF-A1B-23C");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "' HWF-A1B-23C ', HWF-A1B-23C",
+        "hwfa1b23c, HWF-A1B-23C",
+        "'hwf a1b 23c', HWF-A1B-23C",
+        "HWF-A1B23C, HWF-A1B-23C",
+        "'  hwf-a1b-23c', HWF-A1B-23C",
+        "' 12345 ', 12345"
+    })
+    void shouldKeepTheHelpWithFeesReferenceInItsCanonicalForm(String typed, String stored) {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim().toBuilder()
+            .helpWithFees(CitizenClaimHelpWithFees.builder()
+                              .needHwf(VerticalYesNo.YES)
+                              .appliedForHwf(VerticalYesNo.YES)
+                              .hwfReference(typed)
+                              .build())
+            .build();
+
+        submit(claim);
+
+        verify(claimRepository).save(claimCaptor.capture());
+        assertThat(claimCaptor.getValue().getFeePayments()).singleElement()
+            .satisfies(payment -> assertThat(payment.getHelpWithFees().getHwfReference()).isEqualTo(stored));
     }
 
     @Test

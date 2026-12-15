@@ -140,6 +140,19 @@ class CitizenPossessionClaimViewTest {
         underTest.setCaseFields(pcsCase, pcsCaseEntity);
 
         assertThat(pcsCase.getCitizenPossessionClaim()).isNull();
+        verifyNoInteractions(caseService);
+    }
+
+    @Test
+    void shouldNotLookUpTheUserForAClaimWithNoClaimFeePayment() {
+        when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(true);
+        pcsCaseEntity.getClaims().getFirst().setFeePayments(new ArrayList<>());
+        PCSCase pcsCase = PCSCase.builder().build();
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        assertThat(pcsCase.getCitizenPossessionClaim()).isNull();
+        verifyNoInteractions(caseService);
     }
 
 }

@@ -33,7 +33,7 @@ public class CitizenPossessionClaimView {
             return;
         }
 
-        if (pcsCaseEntity.getClaims().isEmpty() || !isCurrentUserClaimCreator(pcsCaseEntity)) {
+        if (pcsCaseEntity.getClaims().isEmpty()) {
             return;
         }
 
@@ -42,6 +42,7 @@ public class CitizenPossessionClaimView {
             .filter(payment -> payment.getPaymentCallbackHandlerType() == PaymentCallbackHandlerType.CLAIM)
             .filter(payment -> payment.getServiceRequestReference() != null || payment.getHelpWithFees() != null)
             .max(Comparator.comparing(FeePaymentEntity::getId))
+            .filter(payment -> pcsCaseEntity.isCitizenClaim() && isCurrentUserClaimCreator(pcsCaseEntity))
             .ifPresent(payment -> pcsCase.setCitizenPossessionClaim(
                 CitizenPossessionClaim.builder()
                     .submission(CitizenClaimSubmission.builder()

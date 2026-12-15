@@ -120,6 +120,9 @@ public class CitizenMakePossessionClaim implements CCDConfig<PCSCase, State, Use
             return refuse(errors);
         }
 
+        // The draft goes first so the service request, raised last in the submit, follows every write that can
+        // fail. A refusal rolls the deletion back with the rest of the event.
+        citizenPossessionClaimCaseService.deleteDraft(caseReference);
         SubmittedClaim submitted;
         try {
             submitted = citizenPossessionClaimSubmitService.submit(pcsCaseEntity, claim, applicable);
@@ -127,7 +130,6 @@ public class CitizenMakePossessionClaim implements CCDConfig<PCSCase, State, Use
             log.error("Refusing citizen claim submit for case {}: Payments unavailable", caseReference, e);
             return refuse(List.of(PAYMENT_SERVICE_UNAVAILABLE));
         }
-        citizenPossessionClaimCaseService.deleteDraft(caseReference);
 
         if (!submitted.paymentRequired()) {
             claimIssuePayment.issueClaim(caseReference);
