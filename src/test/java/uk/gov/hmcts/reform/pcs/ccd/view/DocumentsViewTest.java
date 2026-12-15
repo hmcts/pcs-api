@@ -212,6 +212,46 @@ class DocumentsViewTest {
     }
 
     @Test
+    void shouldKeepPostedPostedEvidenceOutOfTheCaseFileAndTheBundle() {
+        DocumentEntity postedEvidence = DocumentEntity.builder()
+            .id(UUID.randomUUID())
+            .fileName("CPD-01-IN1-evidence.pdf")
+            .url("evidence-url")
+            .type(DocumentType.POSTED_EVIDENCE)
+            .build();
+        DocumentEntity visibleDocument = DocumentEntity.builder()
+            .id(UUID.randomUUID())
+            .fileName("claim.pdf")
+            .url("claim-url")
+            .categoryId("category")
+            .build();
+        when(pcsCaseEntity.getDocuments()).thenReturn(List.of(postedEvidence, visibleDocument));
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity, ORGANISATION_ID);
+
+        assertThat(pcsCase.getAllDocuments()).singleElement()
+            .satisfies(document -> assertThat(document.getValue().getFilename()).isEqualTo("claim.pdf"));
+        // What internal users see is also what goes in the case bundle.
+        assertThat(DocumentsView.isVisibleToInternalReaders(postedEvidence)).isFalse();
+    }
+
+    @Test
+    void shouldLeavePostedPostedEvidenceOutOfTheSystemUsersDocuments() {
+        DocumentEntity postedEvidence = DocumentEntity.builder()
+            .id(UUID.randomUUID())
+            .fileName("CPD-01-IN1-evidence.pdf")
+            .url("evidence-url")
+            .type(DocumentType.POSTED_EVIDENCE)
+            .build();
+        when(pcsCaseEntity.getDocuments()).thenReturn(List.of(postedEvidence));
+        when(securityContextService.isIdamSystemUser()).thenReturn(true);
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity, ORGANISATION_ID);
+
+        assertThat(pcsCase.getSystemDocuments()).isEmpty();
+    }
+
+    @Test
     void shouldGiveTheSystemUserAccessCodeLettersAndInternallyVisibleDocumentsInSystemDocuments() {
         DocumentEntity accessCodeLetter = DocumentEntity.builder()
             .id(UUID.randomUUID())
