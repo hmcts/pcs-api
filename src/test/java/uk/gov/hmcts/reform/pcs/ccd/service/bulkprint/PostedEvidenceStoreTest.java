@@ -13,7 +13,6 @@ import uk.gov.hmcts.reform.ccd.document.am.model.UploadResponse;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentIdExtractor;
 import uk.gov.hmcts.reform.pcs.security.IdamTokenProvider;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
@@ -38,7 +37,7 @@ class PostedEvidenceStoreTest {
     private IdamTokenProvider systemUpdateUserTokenProvider;
 
     @Test
-    void shouldStoreTheEvidenceAsARestrictedPcsDocumentAndHashBothFiles() throws IOException {
+    void shouldStoreTheEvidenceAsARestrictedPcsDocumentAndHashBothFiles() {
         UUID id = UUID.randomUUID();
         when(systemUpdateUserTokenProvider.getAuthToken()).thenReturn("Bearer system");
         when(authTokenGenerator.generate()).thenReturn("s2s");
@@ -47,7 +46,7 @@ class PostedEvidenceStoreTest {
         PostedEvidenceStore underTest = new PostedEvidenceStore(caseDocumentClientApi, authTokenGenerator,
             systemUpdateUserTokenProvider, new DocumentIdExtractor());
 
-        PostedEvidence stored = underTest.store(1234567890123456L, LetterType.DEFENDANT_CLAIM_PACK,
+        PostedEvidence stored = underTest.store(LetterType.DEFENDANT_CLAIM_PACK,
             "letter".getBytes(StandardCharsets.UTF_8), "evidence".getBytes(StandardCharsets.UTF_8));
 
         ArgumentCaptor<DocumentUploadRequest> request = ArgumentCaptor.forClass(DocumentUploadRequest.class);

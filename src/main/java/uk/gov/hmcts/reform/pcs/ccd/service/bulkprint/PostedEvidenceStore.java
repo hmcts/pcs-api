@@ -46,7 +46,7 @@ public class PostedEvidenceStore {
         this.documentIdExtractor = documentIdExtractor;
     }
 
-    public PostedEvidence store(long caseReference, LetterType letterType, byte[] letter, byte[] evidence) {
+    public PostedEvidence store(LetterType letterType, byte[] letter, byte[] evidence) {
         String fileName = letterType.getCode() + "-evidence.pdf";
         Document stored = caseDocumentClientApi.uploadDocuments(
             systemUpdateUserTokenProvider.getAuthToken(),
@@ -67,7 +67,15 @@ public class PostedEvidenceStore {
         }
     }
 
-    private record PdfFile(String fileName, byte[] content) implements MultipartFile {
+    private static final class PdfFile implements MultipartFile {
+
+        private final String fileName;
+        private final byte[] content;
+
+        private PdfFile(String fileName, byte[] content) {
+            this.fileName = fileName;
+            this.content = content;
+        }
 
         @Override
         public String getName() {

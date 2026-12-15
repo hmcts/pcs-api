@@ -44,7 +44,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.inOrder;
@@ -122,13 +121,13 @@ class PostedEvidenceTest {
     @Test
     @DisplayName("Keeps the evidence pages exactly as posted, and nothing else of the letter")
     void shouldKeepOnlyTheEvidenceAsPosted() throws IOException {
-        when(postedEvidenceStore.store(anyLong(), any(), any(), any())).thenReturn(postedEvidence());
+        when(postedEvidenceStore.store(any(), any(), any())).thenReturn(postedEvidence());
 
         SentLetter sent = send();
 
         ArgumentCaptor<byte[]> letter = ArgumentCaptor.forClass(byte[].class);
         ArgumentCaptor<byte[]> kept = ArgumentCaptor.forClass(byte[].class);
-        verify(postedEvidenceStore).store(eq(1234567890123456L), eq(LetterType.DEFENDANT_CLAIM_PACK),
+        verify(postedEvidenceStore).store(eq(LetterType.DEFENDANT_CLAIM_PACK),
             letter.capture(), kept.capture());
         assertThat(letter.getValue()).isEqualTo(posted());
         assertThat(sent.postedEvidence()).isEqualTo(postedEvidence());
@@ -153,7 +152,7 @@ class PostedEvidenceTest {
     @Test
     @DisplayName("Lays the letter out as one call over all its documents would")
     void shouldPostTheSamePagesAsTheLetterBuiltInOneCall() throws IOException {
-        when(postedEvidenceStore.store(anyLong(), any(), any(), any())).thenReturn(postedEvidence());
+        when(postedEvidenceStore.store(any(), any(), any())).thenReturn(postedEvidence());
         send();
         final List<String> posted = pages(posted());
 
@@ -175,7 +174,7 @@ class PostedEvidenceTest {
     @Test
     @DisplayName("Posts nothing when the evidence cannot be stored")
     void shouldPostNothingWhenTheEvidenceCannotBeStored() {
-        when(postedEvidenceStore.store(anyLong(), any(), any(), any()))
+        when(postedEvidenceStore.store(any(), any(), any()))
             .thenThrow(new IllegalStateException("CDAM unavailable"));
 
         assertThatThrownBy(this::send).hasMessage("CDAM unavailable");
@@ -186,12 +185,12 @@ class PostedEvidenceTest {
     @Test
     @DisplayName("Stores the evidence before Send Letter is asked to post the letter")
     void shouldStoreTheEvidenceBeforePosting() {
-        when(postedEvidenceStore.store(anyLong(), any(), any(), any())).thenReturn(postedEvidence());
+        when(postedEvidenceStore.store(any(), any(), any())).thenReturn(postedEvidence());
 
         send();
 
         InOrder order = inOrder(postedEvidenceStore, sendLetterApi);
-        order.verify(postedEvidenceStore).store(anyLong(), any(), any(), any());
+        order.verify(postedEvidenceStore).store(any(), any(), any());
         order.verify(sendLetterApi).sendLetter(eq("s2s"), any(LetterV3.class));
     }
 
@@ -202,7 +201,7 @@ class PostedEvidenceTest {
             address, List.of(accessCode, claimForm), List.of());
 
         assertThat(sent.postedEvidence()).isNull();
-        verify(postedEvidenceStore, never()).store(anyLong(), any(), any(), any());
+        verify(postedEvidenceStore, never()).store(any(), any(), any());
     }
 
     private SentLetter send() {
