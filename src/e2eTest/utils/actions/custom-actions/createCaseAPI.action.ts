@@ -291,7 +291,9 @@ export class CreateCaseAPIAction implements IAction {
       console.error("Full response body:", JSON.stringify(responseBody, null, 2));
 
       if (!status) {
-        throw new Error('Defendant id not retrieved: no response from server.'+status);
+        // Not an HTTP error response: a network failure, or an error thrown after the GET
+        // (IDAM token, linkSolicitorAPI, missing allDefendants). Keep the original message.
+        throw new Error(`Defendant id not retrieved: ${error?.code ? `${error.code} ` : ''}${error?.message ?? error}`, { cause: error });
       }
       throw new Error(`Retrieving defendant id  failed with status ${status}.Response received is ${responseBody?.message}}`);
     }
@@ -341,7 +343,9 @@ export class CreateCaseAPIAction implements IAction {
       console.error("Full response body:", JSON.stringify(responseBody, null, 2));
 
       if (!status) {
-        throw new Error('Defendant id not retrieved: no response from server.');
+        // Not an HTTP error response: a network failure, or an error thrown after the GET
+        // (IDAM token, linkSolicitorAPI, missing allDefendants). Keep the original message.
+        throw new Error(`Defendant id not retrieved: ${error?.code ? `${error.code} ` : ''}${error?.message ?? error}`, { cause: error });
       }
       throw new Error(`Retrieving defendant id  failed with status ${status}.Response received is ${responseBody?.message}}`);
     }
@@ -729,7 +733,9 @@ export class CreateCaseAPIAction implements IAction {
       console.error("Full response body:", JSON.stringify(responseBody, null, 2));
 
       if (!status) {
-        throw new Error('Defendant id not retrieved: no response from server.');
+        // Not an HTTP error response: a network failure, or an error thrown after the GET
+        // (IDAM token, linkSolicitorAPI, missing allDefendants). Keep the original message.
+        throw new Error(`Defendant id not retrieved: ${error?.code ? `${error.code} ` : ''}${error?.message ?? error}`, { cause: error });
       }
       throw new Error(`Retrieving defendant id failed with status ${status}. Response received is ${responseBody?.message}`);
     }
