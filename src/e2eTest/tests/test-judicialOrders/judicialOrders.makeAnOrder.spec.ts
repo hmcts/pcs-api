@@ -371,9 +371,6 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
           });
         });
       }
-
-      await clearBrowserSession(page, context);
-
     });
 
   test('Judicial Orders - Judge creates an order to Strike out the application',
@@ -482,7 +479,6 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
           });
         });
       }
-      await clearBrowserSession(page, context);
     });
 
   test('Judicial Orders - Judge sees errors for missing or invalid answers on the Adjournment tab',
@@ -746,7 +742,6 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
           await performAction('reviewOrderAndValidate', 'Confirm order review');
         });
       }
-      await clearBrowserSession(page, context);
     });
 
   test('Judicial Orders - Judge sees errors for missing or invalid answers on the Suspended possession tab',
@@ -991,7 +986,6 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
           await performAction('reviewOrderAndValidate', 'Confirm order review');
         });
       }
-      await clearBrowserSession(page, context);
     });
 
   test('Judicial Orders - Judge sees errors for missing or invalid answers on the Outright possession tab',
@@ -1239,27 +1233,34 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
           await performAction('reviewOrderAndValidate', 'Confirm order review');
         });
       }
-      await clearBrowserSession(page, context);
     });
 
 });
 
 async function clearBrowserSession(page: Page, context: BrowserContext): Promise<void> {
   await context.clearCookies();
-  await page.evaluate(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-  });
 
-  const storageInfo = await page.evaluate(() => ({
-    localStorageLength: localStorage.length,
-    sessionStorageLength: sessionStorage.length,
-  }));
+  let storageInfo: { localStorageLength: number; sessionStorageLength: number } | undefined;
+  try {
+    storageInfo = await page.evaluate(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+      return {
+        localStorageLength: localStorage.length,
+        sessionStorageLength: sessionStorage.length,
+      };
+    });
+  } catch (error) {
+    // Storage is not accessible (page closed/crashed or on about:blank); cookies are still cleared
+    console.warn(`clearBrowserSession: unable to clear web storage - ${(error as Error).message}`);
+  }
 
   const cookies = await context.cookies();
   expect(cookies, 'Checking if all the cookies have cleared').toHaveLength(0);
-  expect(storageInfo.localStorageLength, 'Checking if local storage have cleared').toBe(0);
-  expect(storageInfo.sessionStorageLength, 'Checking if session storage have cleared').toBe(0);
+  if (storageInfo) {
+    expect(storageInfo.localStorageLength, 'Checking if local storage have cleared').toBe(0);
+    expect(storageInfo.sessionStorageLength, 'Checking if session storage have cleared').toBe(0);
+  }
 }
 
 

@@ -796,20 +796,23 @@ export class CreateCaseAPIAction implements IAction {
 
   private async midEventRespondPossessionClaimLRAPI(midEvent: actionRecord): Promise<void> {
 
-    const midEventHeader = midEventLRRespondPossessionClaimApiData.midEventLRRespondPossessionClaimApiInstance(midEvent.defendantID);
-
-    const validateApi = Axios.create(midEventHeader);
-
-    await validateApi.get(`/cases/${process.env.CASE_NUMBER}/event-triggers/respondPossessionClaim`);
+    // Axios defaults to no timeout; without one each hung attempt waits for the gateway, and 5 retries took ~3 minutes.
+    const validateApi = Axios.create({
+      ...midEventLRRespondPossessionClaimApiData.midEventLRRespondPossessionClaimApiInstance(midEvent.defendantID),
+      timeout: LONG_TIMEOUT,
+    });
 
     const midEventPayload = typeof midEvent === "object" && "data" in midEvent ? midEvent.data : midEvent;
 
     try {
+      // Start the event first so CCD has an event context for the mid-event validate call.
+      await this.apiRetry(() =>
+        validateApi.get(`/cases/${process.env.CASE_NUMBER}/event-triggers/respondPossessionClaim`), SUBMIT_RETRIES);
       const response = await this.apiRetry(() =>
         validateApi.post(
           midEventLRRespondPossessionClaimApiData.midEventLRRespondPossessionClaimApiEndPoint(),
           midEventPayload
-        )
+        ), SUBMIT_RETRIES
       );
       console.log(`\n✅ MID EVENT LEGAL REPRESENTATIVE RESPONSE SUCCESSFUL:${response.status}`);
     } catch (error: any) {
@@ -849,21 +852,24 @@ export class CreateCaseAPIAction implements IAction {
   }
 
   private async submitPossessionClaimResponseLRAPI(rtac: actionRecord): Promise<void> {
-    const api = Axios.create(submitPossessionClaimResponseApiDataForLR.submitPossessionClaimResponseApiInstance());
+    // Axios defaults to no timeout, so a hung request would otherwise wait for the gateway to give up.
+    const api = Axios.create({
+      ...submitPossessionClaimResponseApiDataForLR.submitPossessionClaimResponseApiInstance(),
+      timeout: LONG_TIMEOUT,
+    });
 
-    const startEvent = (await api.get(respondPossessionClaimSolicitorEventTokenApiData.respondPossessionClaimSolicitorApiEndPoint())).data;
-
-    const eventToken = startEvent.token;
-
-    const draftVersion = startEvent.case_details?.case_data?.possessionClaimResponse?.draftVersion ?? 1;
     try {
+      // Fetch a fresh event token (and draftVersion) on every attempt: a token used by a timed-out submit cannot be reused.
       await this.apiRetry(async () => {
+        const startEvent = (await api.get(respondPossessionClaimSolicitorEventTokenApiData.respondPossessionClaimSolicitorApiEndPoint())).data;
+        const draftVersion = startEvent.case_details?.case_data?.possessionClaimResponse?.draftVersion ?? 1;
         const response = await api.post(submitPossessionClaimResponseApiDataForLR.submitPossessionClaimResponseApiEndPoint(),
-          submitPossessionClaimResponseApiDataForLR.submitPossessionClaimResponsePayload(eventToken, rtac.defendantID as string, draftVersion));
+          submitPossessionClaimResponseApiDataForLR.submitPossessionClaimResponsePayload(startEvent.token, rtac.defendantID as string, draftVersion),
+          { timeout: VERY_LONG_TIMEOUT });
 
         console.log(`\n✅ SUBMIT LEGAL REPRESENTATIVE RESPONSE SUCCESSFUL FOR CASE NUMBER ${process.env.CASE_NUMBER} : STATUS ${response.status}`);
         return response;
-      });
+      }, SUBMIT_RETRIES);
     } catch (error: any) {
       const status = error?.response?.status;
       const responseBody = error?.response?.data;
