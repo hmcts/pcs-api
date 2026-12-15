@@ -72,12 +72,12 @@ public class ClaimFormGenerationComponent {
                 MDC.put(MDC_CASE_REFERENCE, caseReferenceString);
                 MDC.put(MDC_TASK_NAME, CLAIM_FORM_GENERATION_TASK_NAME);
 
+                int attempt = executionContext.getExecution().consecutiveFailures + 1;
+                boolean finalAttempt = isFinalAttempt(attempt);
                 try {
-                    claimFormService.generateAndAttach(caseReference);
+                    claimFormService.generateAndAttach(caseReference, finalAttempt);
                     return new CompletionHandler.OnCompleteRemove<>();
                 } catch (Exception e) {
-                    int attempt = executionContext.getExecution().consecutiveFailures + 1;
-                    boolean finalAttempt = isFinalAttempt(attempt);
                     // Only the final (terminal) attempt is logged - intermediate retries are tracked by
                     // db-scheduler in scheduled_tasks.consecutive_failures and stay out of the app logs.
                     if (finalAttempt) {

@@ -15,6 +15,8 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.GenerationDetails;
 import uk.gov.hmcts.reform.pcs.ccd.service.ImmediateSystemEventExecutor;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
@@ -28,6 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
@@ -51,6 +54,8 @@ class ClaimFormServiceTest {
     private RentStatementDocumentGenerator rentStatementGenerator;
     @Mock
     private DocumentImportService documentImportService;
+    @Mock
+    private ClaimActivityLogService claimActivityLogService;
     @Spy
     private SystemEventExecutor systemEventExecutor = new ImmediateSystemEventExecutor();
 
@@ -80,7 +85,7 @@ class ClaimFormServiceTest {
         when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
         when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(true);
 
-        claimFormService.generateAndAttach(CASE_REFERENCE);
+        claimFormService.generateAndAttach(CASE_REFERENCE, false);
 
         InOrder order = inOrder(persistenceService, documentGenerator);
         order.verify(persistenceService).buildPayloadIfNotAttached(CASE_REFERENCE);
@@ -92,7 +97,7 @@ class ClaimFormServiceTest {
     void skipsRenderAndAttachWhenAlreadyAttached() {
         when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.empty());
 
-        claimFormService.generateAndAttach(CASE_REFERENCE);
+        claimFormService.generateAndAttach(CASE_REFERENCE, false);
 
         verifyNoInteractions(documentGenerator, documentImportService);
         verify(persistenceService, never()).attach(anyLong(), anyString(), any());
@@ -103,10 +108,11 @@ class ClaimFormServiceTest {
         ClaimFormPayload payload = ClaimFormPayload.builder().build();
         when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
         when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
-        doThrow(new RuntimeException("attach failed")).when(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL);
+        doThrow(new RuntimeException("attach failed"))
+            .when(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, null);
 
-        assertThatThrownBy(() -> claimFormService.generateAndAttach(CASE_REFERENCE))
-            .isInstanceOf(RuntimeException.class);
+        assertThatThrownBy(() -> claimFormService.generateAndAttach(CASE_REFERENCE, false))
+            .hasMessage("attach failed");
 
         verify(documentImportService).deleteDocument(DM_STORE_URL);
     }
@@ -121,7 +127,7 @@ class ClaimFormServiceTest {
         when(rentStatementGenerator.generate(rentStatement)).thenReturn(RENT_URL);
         when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, RENT_URL)).thenReturn(true);
 
-        claimFormService.generateAndAttach(CASE_REFERENCE);
+        claimFormService.generateAndAttach(CASE_REFERENCE, false);
 
         verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, RENT_URL);
         verify(systemEventExecutor).execute(eq(CASE_REFERENCE), any(UUID.class), any());
@@ -136,46 +142,10 @@ class ClaimFormServiceTest {
         when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
         when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(true);
 
-        claimFormService.generateAndAttach(CASE_REFERENCE);
+        claimFormService.generateAndAttach(CASE_REFERENCE, false);
 
         verifyNoInteractions(rentStatementGenerator);
         verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, null);
-    }
-
-    @Test
-    void attachesTheClaimFormAloneAndLogsOneErrorWhenTheRentStatementFailsToRender() {
-        ClaimFormPayload payload = ClaimFormPayload.builder().build();
-        RentStatementPayload rentStatement = RentStatementPayload.builder().build();
-        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
-        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
-        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
-        when(rentStatementGenerator.generate(rentStatement)).thenThrow(new RuntimeException("render failed"));
-        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(true);
-
-        claimFormService.generateAndAttach(CASE_REFERENCE);
-
-        verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, null);
-        verify(documentImportService, never()).deleteDocument(anyString());
-        assertThat(logAppender.list).filteredOn(event -> event.getLevel() == Level.ERROR)
-            .singleElement()
-            .satisfies(event -> assertThat(event.getFormattedMessage())
-                .contains("Rent statement not generated for case " + CASE_REFERENCE));
-    }
-
-    @Test
-    void attachesTheClaimFormAloneWhenTheRentStatementPayloadCannotBeBuilt() {
-        ClaimFormPayload payload = ClaimFormPayload.builder().build();
-        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
-        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE))
-            .thenThrow(new IllegalStateException("no claim"));
-        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
-        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(true);
-
-        claimFormService.generateAndAttach(CASE_REFERENCE);
-
-        verifyNoInteractions(rentStatementGenerator);
-        verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, null);
-        assertThat(logAppender.list).filteredOn(event -> event.getLevel() == Level.ERROR).hasSize(1);
     }
 
     @Test
@@ -184,7 +154,7 @@ class ClaimFormServiceTest {
         when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
         when(documentGenerator.generate(payload)).thenThrow(new RuntimeException("claim form render failed"));
 
-        assertThatThrownBy(() -> claimFormService.generateAndAttach(CASE_REFERENCE))
+        assertThatThrownBy(() -> claimFormService.generateAndAttach(CASE_REFERENCE, false))
             .hasMessage("claim form render failed");
 
         verifyNoInteractions(rentStatementGenerator);
@@ -202,7 +172,7 @@ class ClaimFormServiceTest {
         doThrow(new RuntimeException("attach failed"))
             .when(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, RENT_URL);
 
-        assertThatThrownBy(() -> claimFormService.generateAndAttach(CASE_REFERENCE))
+        assertThatThrownBy(() -> claimFormService.generateAndAttach(CASE_REFERENCE, false))
             .hasMessage("attach failed");
 
         verify(documentImportService).deleteDocument(DM_STORE_URL);
@@ -213,7 +183,7 @@ class ClaimFormServiceTest {
     void doesNotLookForARentStatementWhenTheClaimFormIsAlreadyAttached() {
         when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.empty());
 
-        claimFormService.generateAndAttach(CASE_REFERENCE);
+        claimFormService.generateAndAttach(CASE_REFERENCE, false);
 
         verify(persistenceService, never()).buildRentStatementPayload(anyLong());
     }
@@ -228,7 +198,7 @@ class ClaimFormServiceTest {
         when(rentStatementGenerator.generate(rentStatement)).thenReturn(RENT_URL);
         when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, RENT_URL)).thenReturn(false);
 
-        claimFormService.generateAndAttach(CASE_REFERENCE);
+        claimFormService.generateAndAttach(CASE_REFERENCE, false);
 
         verify(documentImportService).deleteDocument(DM_STORE_URL);
         verify(documentImportService).deleteDocument(RENT_URL);
@@ -241,9 +211,101 @@ class ClaimFormServiceTest {
         when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
         when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(false);
 
-        claimFormService.generateAndAttach(CASE_REFERENCE);
+        claimFormService.generateAndAttach(CASE_REFERENCE, false);
 
         verify(documentImportService).deleteDocument(DM_STORE_URL);
         verify(documentImportService, never()).deleteDocument(RENT_URL);
+    }
+
+    @Test
+    void retriesTheStatementWhenItsRenderFailsBeforeTheFinalAttempt() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        RentStatementPayload rentStatement = RentStatementPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(rentStatementGenerator.generate(rentStatement)).thenThrow(new RuntimeException("render failed"));
+
+        assertThatThrownBy(() -> claimFormService.generateAndAttach(CASE_REFERENCE, false))
+            .hasMessage("render failed");
+
+        verify(documentImportService).deleteDocument(DM_STORE_URL);
+        verify(persistenceService, never()).attach(anyLong(), anyString(), any());
+        verifyNoInteractions(claimActivityLogService);
+        assertThat(logAppender.list).noneMatch(event -> event.getLevel() == Level.ERROR);
+    }
+
+    @Test
+    void retriesTheStatementWhenItsPayloadCannotBeBuiltBeforeTheFinalAttempt() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE))
+            .thenThrow(new IllegalStateException("no claim"));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+
+        assertThatThrownBy(() -> claimFormService.generateAndAttach(CASE_REFERENCE, false))
+            .hasMessage("no claim");
+
+        verifyNoInteractions(rentStatementGenerator, claimActivityLogService);
+        verify(documentImportService).deleteDocument(DM_STORE_URL);
+        verify(persistenceService, never()).attach(anyLong(), anyString(), any());
+        assertThat(logAppender.list).noneMatch(event -> event.getLevel() == Level.ERROR);
+    }
+
+    @Test
+    void attachesTheClaimFormAloneLogsOneErrorAndRecordsTheFailureWhenTheStatementRenderFailsOnTheFinalAttempt() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        RentStatementPayload rentStatement = RentStatementPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(rentStatementGenerator.generate(rentStatement)).thenThrow(new RuntimeException("render failed"));
+        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(true);
+
+        claimFormService.generateAndAttach(CASE_REFERENCE, true);
+
+        verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, null);
+        verify(documentImportService, never()).deleteDocument(anyString());
+        assertThat(logAppender.list).filteredOn(event -> event.getLevel() == Level.ERROR)
+            .singleElement()
+            .satisfies(event -> assertThat(event.getFormattedMessage())
+                .contains("Rent statement not generated for case " + CASE_REFERENCE)
+                .contains("after the final attempt"));
+        verify(claimActivityLogService).logGenerationFailure(eq(CASE_REFERENCE),
+            argThat((GenerationDetails details) -> details.documentType() == DocumentType.RENT_STATEMENT
+                && details.terminal()));
+    }
+
+    @Test
+    void attachesTheClaimFormAloneWhenTheStatementPayloadCannotBeBuiltOnTheFinalAttempt() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE))
+            .thenThrow(new IllegalStateException("no claim"));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(true);
+
+        claimFormService.generateAndAttach(CASE_REFERENCE, true);
+
+        verifyNoInteractions(rentStatementGenerator);
+        verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, null);
+        verify(claimActivityLogService).logGenerationFailure(eq(CASE_REFERENCE), any(GenerationDetails.class));
+        assertThat(logAppender.list).filteredOn(event -> event.getLevel() == Level.ERROR).hasSize(1);
+    }
+
+    @Test
+    void failureToRecordTheStatementFailureDoesNotStopTheClaimFormBeingAttached() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE))
+            .thenThrow(new IllegalStateException("no claim"));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(true);
+        doThrow(new RuntimeException("log write failed"))
+            .when(claimActivityLogService).logGenerationFailure(eq(CASE_REFERENCE), any(GenerationDetails.class));
+
+        claimFormService.generateAndAttach(CASE_REFERENCE, true);
+
+        verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, null);
     }
 }
