@@ -25,9 +25,10 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.format
  * due amounts and the payments are merged into one chronological list. A rent due is dated by its due date, or the
  * period start when it has none; the dues are sorted by that date, and the payments by the date paid, one without a
  * date last. An entry holding both an amount due and an amount paid is one due and one payment. Walking the two in
- * date order (a due before a payment on the same date, undated payments after everything), each due starts a row,
- * and a payment sits on the row started by the due just before it if that row has no payment yet. Any other payment
- * is a row of its own with no due date or amount, so a payment never appears against a rent due that fell after it.
+ * date order (a due before a payment on the same date, an undated due before any payment, undated payments after
+ * everything), each due starts a row, and a payment sits on the row started by the due just before it if that row
+ * has no payment yet. Any other payment is a row of its own with no due date or amount, so a payment never appears
+ * against a rent due that fell after it.
  * A period with no rent due at all is a row for each payment, or one row from its first entry. The cumulative
  * arrears after each row are the rent due so far less the payments so far.</p>
  *
@@ -124,9 +125,9 @@ public class RentStatementBuilder {
         return lines;
     }
 
-    /** A due goes before a payment unless it is dated after it; an undated due follows dated payments only. */
+    /** A due goes before a payment unless it is dated after it; an undated due always goes first. */
     private static boolean dueComesFirst(LocalDate dateDue, LocalDate datePaid) {
-        return datePaid == null || (dateDue != null && !dateDue.isAfter(datePaid));
+        return datePaid == null || dateDue == null || !dateDue.isAfter(datePaid);
     }
 
     private static LocalDate dueDate(CitizenClaimRentPeriodEntry entry, LocalDate periodStart) {

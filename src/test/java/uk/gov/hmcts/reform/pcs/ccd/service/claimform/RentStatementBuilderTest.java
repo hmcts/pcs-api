@@ -90,18 +90,20 @@ class RentStatementBuilderTest {
     }
 
     @Test
-    void putsAnUndatedRentDueAfterADatedPaymentWithoutFailing() {
+    void putsAnUndatedRentDueFirstSoASameEntryPaymentSitsOnItsRow() {
         RentStatementPayload payload = build(
             new CitizenClaimRentPeriodEntry(null, null, money("1000"), null, null),
             new CitizenClaimRentPeriodEntry(null, null, null, date("2026-06-02"), money("100")));
 
         assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDateDue)
-            .containsExactly("", "");
+            .containsExactly("");
         assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getAmountDue)
-            .containsExactly("", "£1,000.00");
+            .containsExactly("£1,000.00");
         assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDatePaid)
-            .containsExactly("2 June 2026", "N/A");
-        assertThat(cumulative(payload)).containsExactly("-£100.00", "£900.00");
+            .containsExactly("2 June 2026");
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getAmountPaid)
+            .containsExactly("£100.00");
+        assertThat(cumulative(payload)).containsExactly("£900.00");
     }
 
     @Test
