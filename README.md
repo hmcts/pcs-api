@@ -285,6 +285,10 @@ The docker-compose-wiremock.yml in the project root will start wiremock with map
 from the wiremock/mappings folder. Currently this has mappings to simulate the payment API
 callback and also to provide a fixed professional ref data response for an organisation.
 
+It also stubs HMC's `GET /hearing/{id}` (`wiremock/mappings/hmc`): any numeric hearing ID returns a listed
+hearing, and hearing `2000000404` returns HMC's 404. The same stubs are loaded into the Preview Wiremock pod,
+which pcs-api then uses for HMC.
+
 It can be run as follows:
 
 ```

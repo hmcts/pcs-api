@@ -44,7 +44,11 @@ public record ClaimOutcome(@Enumerated(EnumType.STRING) Kind kind,
         SUSPENDED_POSSESSION,
         STRUCK_OUT,
         DISMISSED,
-        /** The order makes no order on the claim, as an adjournment, which manages the case without deciding it. */
+        /** The claim is adjourned to a further hearing, which manages the case without deciding it. */
+        ADJOURNED_TO_HEARING,
+        /** The claim is adjourned generally, until a party applies to restore it. */
+        ADJOURNED_GENERALLY,
+        /** The order makes no order on the claim, as one that only decides an application. */
         NO_ORDER,
         /** The judge's own order, which none of the others describes. */
         OTHER
