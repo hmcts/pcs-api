@@ -90,7 +90,13 @@ class EmailServiceTest {
         PebbleTemplate pebbleTemplate = stubPebbleTemplate("some rendered content");
 
         // When
-        underTest.sendEmail(recipient, WARRANT_OUTCOME_EXPIRED, EmailTemplateLanguage.WELSH, personalisation, ENFORCEMENT);
+        underTest.sendEmail(
+            recipient,
+            WARRANT_OUTCOME_EXPIRED,
+            EmailTemplateLanguage.WELSH,
+            personalisation,
+            ENFORCEMENT
+        );
 
         // Then
         verify(pebbleTemplate).evaluate(any(Writer.class), templateContextCaptor.capture());
