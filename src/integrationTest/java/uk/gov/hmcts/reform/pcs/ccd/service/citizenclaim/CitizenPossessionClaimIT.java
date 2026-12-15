@@ -1252,4 +1252,25 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         assertThat(pcsCase.getRegionId()).isEqualTo(4);
     }
 
+    @Test
+    @DisplayName("A case whose claim a citizen submitted can be deleted along with its submission row")
+    void shouldDeleteACaseWhoseClaimWasSubmittedByACitizen() throws Exception {
+        long caseReference = newDraftCase();
+        CitizenPossessionClaim answers = completeClaim();
+        submitService.submit(pcsCaseService.loadCase(caseReference), answers, applicableAnswers.of(answers));
+        entityManager.flush();
+        entityManager.clear();
+        UUID claimId = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow()
+            .getClaims().getFirst().getId();
+        assertThat(submissionRepository.findByClaimId(claimId)).hasSize(1);
+        entityManager.clear();
+
+        pcsCaseService.deleteCase(caseReference);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(pcsCaseRepository.findByCaseReference(caseReference)).isEmpty();
+        assertThat(submissionRepository.findByClaimId(claimId)).isEmpty();
+    }
+
 }

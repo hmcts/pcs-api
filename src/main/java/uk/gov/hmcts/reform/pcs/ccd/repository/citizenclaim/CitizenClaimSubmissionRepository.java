@@ -10,4 +10,6 @@ public interface CitizenClaimSubmissionRepository extends JpaRepository<CitizenC
 
     List<CitizenClaimSubmissionEntity> findByClaimId(UUID claimId);
 
+    void deleteByClaim_PcsCase_Id(UUID caseId);
+
 }

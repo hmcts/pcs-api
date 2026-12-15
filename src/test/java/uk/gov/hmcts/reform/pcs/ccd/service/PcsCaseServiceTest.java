@@ -34,6 +34,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseHardDeleteRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.ClaimPartyContactDetailsRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.ClaimPartyOrganisationRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
@@ -90,6 +91,8 @@ class PcsCaseServiceTest {
     @Mock
     private ClaimPartyContactDetailsRepository claimPartyContactDetailsRepository;
     @Mock
+    private CitizenClaimSubmissionRepository citizenClaimSubmissionRepository;
+    @Mock
     private ClaimService claimService;
     @Mock
     private PartyService partyService;
@@ -133,6 +136,7 @@ class PcsCaseServiceTest {
             notificationRepository,
             claimPartyOrganisationRepository,
             claimPartyContactDetailsRepository,
+            citizenClaimSubmissionRepository,
             claimService,
             partyService,
             documentService,
@@ -779,12 +783,15 @@ class PcsCaseServiceTest {
         underTest.deleteCase(CASE_REFERENCE);
 
         // Then
-        verify(notificationRepository).deleteByPcsCase_Id(caseId);
-        verify(claimPartyOrganisationRepository).deleteByParty_PcsCase_Id(caseId);
-        verify(claimPartyContactDetailsRepository).deleteByPcsCase_Id(caseId);
-        verify(pcsCaseHardDeleteRepository).deleteBlockingDependencies(caseId);
-        verify(pcsCaseRepository).delete(pcsCaseEntity);
-
+        InOrder inOrder = inOrder(notificationRepository, claimPartyOrganisationRepository,
+                                  claimPartyContactDetailsRepository, citizenClaimSubmissionRepository,
+                                  pcsCaseHardDeleteRepository, pcsCaseRepository);
+        inOrder.verify(notificationRepository).deleteByPcsCase_Id(caseId);
+        inOrder.verify(claimPartyOrganisationRepository).deleteByParty_PcsCase_Id(caseId);
+        inOrder.verify(claimPartyContactDetailsRepository).deleteByPcsCase_Id(caseId);
+        inOrder.verify(citizenClaimSubmissionRepository).deleteByClaim_PcsCase_Id(caseId);
+        inOrder.verify(pcsCaseHardDeleteRepository).deleteBlockingDependencies(caseId);
+        inOrder.verify(pcsCaseRepository).delete(pcsCaseEntity);
     }
 
     @Test

@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseHardDeleteRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.ClaimPartyContactDetailsRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.ClaimPartyOrganisationRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
@@ -56,6 +57,7 @@ public class PcsCaseService {
     private final NotificationRepository notificationRepository;
     private final ClaimPartyOrganisationRepository claimPartyOrganisationRepository;
     private final ClaimPartyContactDetailsRepository claimPartyContactDetailsRepository;
+    private final CitizenClaimSubmissionRepository citizenClaimSubmissionRepository;
     private final ClaimService claimService;
     private final PartyService partyService;
     private final DocumentService documentService;
@@ -215,6 +217,7 @@ public class PcsCaseService {
         notificationRepository.deleteByPcsCase_Id(caseId);
         claimPartyOrganisationRepository.deleteByParty_PcsCase_Id(caseId);
         claimPartyContactDetailsRepository.deleteByPcsCase_Id(caseId);
+        citizenClaimSubmissionRepository.deleteByClaim_PcsCase_Id(caseId);
         pcsCaseHardDeleteRepository.deleteBlockingDependencies(caseId);
         pcsCaseRepository.delete(pcsCaseEntity);
         log.debug("Deleted case with reference: {}", caseReference);
