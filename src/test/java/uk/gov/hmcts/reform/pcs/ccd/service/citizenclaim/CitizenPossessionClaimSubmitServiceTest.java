@@ -45,8 +45,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFix
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsReasonsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractDiscretionaryGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessionWales;
@@ -98,7 +100,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -453,6 +457,23 @@ class CitizenPossessionClaimSubmitServiceTest {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getTenancy().setTenancyType(CitizenClaimTenancyType.EXCLUDED);
         return claim;
+    }
+
+    @Test
+    void shouldLeaveOutAnEmptyWalesGroundAsTheValidatorDoes() {
+        pcsCaseEntity.setLegislativeCountry(LegislativeCountry.WALES);
+        CitizenPossessionClaim walesClaim = CitizenPossessionClaimFixtures.completeWalesClaim();
+        walesClaim.getGrounds().setWalesDiscretionaryGrounds(
+            new HashSet<>(Arrays.asList(null, DiscretionaryGroundWales.RENT_ARREARS_S157)));
+        walesClaim.getGrounds().setWalesMandatoryGrounds(new HashSet<>(Arrays.asList((MandatoryGroundWales) null)));
+
+        submit(walesClaim);
+
+        verify(claimRepository).save(claimCaptor.capture());
+        assertThat(claimCaptor.getValue().getClaimGrounds())
+            .extracting(ClaimGroundEntity::getCode)
+            .contains("RENT_ARREARS_S157")
+            .doesNotContainNull();
     }
 
     @Test

@@ -311,7 +311,7 @@ public class CitizenPossessionClaimSubmitService {
             .againstTrespassers(VerticalYesNo.NO)
             .dueToRentArrears(YesOrNo.from(rentArrearsClaim))
             .additionalDefendants(claim.getAdditionalDefendants())
-            // The citizen journey no longer asks it, but the claim form always shows the question
+            // The claim form always shows this question
             .underlesseeOrMortgagee(VerticalYesNo.NO);
 
         if (wales && claim.getTenancy() != null) {
@@ -363,7 +363,7 @@ public class CitizenPossessionClaimSubmitService {
 
         Set<DiscretionaryGroundWales> discretionary = Objects.requireNonNullElse(
             grounds.getWalesDiscretionaryGrounds(), Set.<DiscretionaryGroundWales>of());
-        discretionary.stream().sorted().forEach(ground -> {
+        discretionary.stream().filter(Objects::nonNull).sorted().forEach(ground -> {
             entities.add(ClaimGroundEntity.builder()
                              .category(secureContract
                                            ? ClaimGroundCategory.WALES_SECURE_DISCRETIONARY
@@ -390,7 +390,7 @@ public class CitizenPossessionClaimSubmitService {
 
         Set<MandatoryGroundWales> mandatory = Objects.requireNonNullElse(
             grounds.getWalesMandatoryGrounds(), Set.<MandatoryGroundWales>of());
-        mandatory.stream().sorted().forEach(ground -> entities.add(
+        mandatory.stream().filter(Objects::nonNull).sorted().forEach(ground -> entities.add(
             ClaimGroundEntity.builder()
                 .category(secureContract
                               ? ClaimGroundCategory.WALES_SECURE_MANDATORY
