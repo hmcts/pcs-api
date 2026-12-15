@@ -52,7 +52,7 @@ public class EnforcementOrderEntity {
     private UUID id;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "state", nullable = false, length = 30)
+    @Column(name = "state", nullable = false, length = 50)
     private EnforcementState state;
 
     @ManyToOne(fetch = LAZY)

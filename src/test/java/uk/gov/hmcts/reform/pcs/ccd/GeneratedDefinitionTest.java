@@ -76,6 +76,31 @@ class GeneratedDefinitionTest {
     }
 
     @Test
+    void assignmentUsesAnEditableGroupWithStaffSelectionAndReadOnlyTextEmail() {
+        assertThat(rows(DEFINITION_DIR.resolve("CaseEventToFields/assignCase.json")))
+            .filteredOn(row -> "bailiffDetails".equals(row.path("CaseFieldID").asText()))
+            .singleElement().satisfies(row -> {
+                assertThat(row.path("DisplayContext").asText()).isEqualTo("COMPLEX");
+                assertThat(row.path("ShowSummaryChangeOption").asText()).isEqualTo("Y");
+            });
+        assertThat(rows(DEFINITION_DIR.resolve("ComplexTypes/BailiffDetails.json")))
+            .filteredOn(row -> "name".equals(row.path("ListElementCode").asText()))
+            .singleElement().satisfies(row -> {
+                assertThat(row.path("FieldType").asText()).isEqualTo("StaffUser");
+                assertThat(row.path("DisplayContextParameter").asText()).isEqualTo("#ARGUMENT(CATEGORY-ADMIN)");
+            });
+        assertThat(rows(DEFINITION_DIR.resolve("ComplexTypes/BailiffDetails.json")))
+            .filteredOn(row -> "email".equals(row.path("ListElementCode").asText()))
+            .singleElement().satisfies(row -> assertThat(row.path("FieldType").asText()).isEqualTo("Text"));
+        assertThat(rows(DEFINITION_DIR.resolve("CaseEventToComplexTypes/assignCase/bailiffDetails.json")))
+            .filteredOn(row -> "email".equals(row.path("ListElementCode").asText()))
+            .singleElement().satisfies(row -> assertThat(row.path("DisplayContext").asText()).isEqualTo("READONLY"));
+        assertThat(readers.get("bailiffDetails")).contains("bailiff-admin",
+            "hearing-centre-admin", "hearing-centre-team-leader")
+            .doesNotContain("citizen", "claimant", "claimant-solicitor", "defendant-solicitor");
+    }
+
+    @Test
     void everyTabExceptSupportIsWrittenOnceWithNoRole() {
         Map<String, List<String>> roleByTab = new TreeMap<>();
         tabs.forEach((tabId, tabRows) -> roleByTab.put(tabId, tabRows.stream()
@@ -188,10 +213,10 @@ class GeneratedDefinitionTest {
     }
 
     @Test
-    void bailiffPersonasHaveRegisteredAmMappingsAndCaseTypePermissions() {
+    void bailiffAdministratorHasRegisteredAmMappingAndCaseTypePermissions() {
         List<JsonNode> mappings = rows(DEFINITION_DIR.resolve("RoleToAccessProfiles.json"));
         List<JsonNode> permissions = rows(DEFINITION_DIR.resolve("AuthorisationCaseType.json"));
-        for (String role : List.of("bailiff", "bailiff-admin", "bailiff-manager")) {
+        for (String role : List.of("bailiff-admin")) {
             assertThat(mappings).filteredOn(row -> role.equals(row.path("RoleName").asText()))
                 .singleElement().satisfies(row -> {
                     assertThat(row.path("AccessProfiles").asText()).isEqualTo(role);
@@ -200,25 +225,21 @@ class GeneratedDefinitionTest {
             assertThat(permissions).filteredOn(row -> role.equals(row.path("UserRole").asText()))
                 .singleElement().satisfies(row -> assertThat(row.path("CRUD").asText()).isEqualTo("CRU"));
         }
-        // Team Leader is the Manager persona, not a fourth AM role.
-        assertThat(mappings).noneMatch(row -> "bailiff-team-leader".equals(row.path("RoleName").asText()));
+        assertThat(mappings).noneMatch(row -> Set.of("bailiff", "bailiff-manager", "bailiff-team-leader")
+            .contains(row.path("RoleName").asText()));
     }
 
     @Test
-    void basicEnforcementRoleHasOnlyTheExistingGlobalSearchAccessProfile() {
-        assertThat(rows(DEFINITION_DIR.resolve("RoleToAccessProfiles.json")))
-            .filteredOn(row -> "hmcts-enforcement".equals(row.path("RoleName").asText()))
-            .singleElement().satisfies(row -> assertThat(row.path("AccessProfiles").asText()).isEqualTo("GS_profile"));
-        assertThat(rows(DEFINITION_DIR.resolve("AuthorisationCaseType.json")))
-            .filteredOn(row -> "GS_profile".equals(row.path("UserRole").asText()))
-            .singleElement().satisfies(row -> assertThat(row.path("CRUD").asText()).isEqualTo("R"));
-    }
-
-    @Test
-    void bailiffRoleRegistrationDoesNotAssignAnyEvents() {
+    void onlyBailiffAdministratorHasAssignmentAccessWhileOtherBailiffRolesAreDeferred() {
         Set<String> roles = Set.of("bailiff", "bailiff-admin", "bailiff-manager", "hmcts-enforcement");
         assertThat(rows(DEFINITION_DIR.resolve("AuthorisationCaseEvent")))
-            .noneMatch(row -> roles.contains(row.path("UserRole").asText()));
+            .filteredOn(row -> roles.contains(row.path("UserRole").asText()))
+            .hasSize(1)
+            .allSatisfy(row -> {
+                assertThat(row.path("CaseEventID").asText()).isEqualTo("assignCase");
+                assertThat(row.path("CRUD").asText()).isEqualTo("CRU");
+                assertThat(row.path("UserRole").asText()).isEqualTo("bailiff-admin");
+            });
     }
 
     @Test

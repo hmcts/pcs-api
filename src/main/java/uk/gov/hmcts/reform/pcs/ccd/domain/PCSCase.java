@@ -25,6 +25,7 @@ import uk.gov.hmcts.ccd.sdk.type.TTL;
 import uk.gov.hmcts.ccd.sdk.type.WaysToPay;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AcaSystemUserAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BailiffAssignmentAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BundleReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseLinkingAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseNoteAccess;
@@ -51,6 +52,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.RasValidationAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.SystemDocumentAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.WAAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.AddPartyDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.BailiffDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.DefendantPaperResponseRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnforcementDecision;
@@ -108,6 +110,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.Collection;
@@ -656,6 +659,18 @@ public class PCSCase {
 
     @JsonUnwrapped
     private EnforcementOrder enforcementOrder;
+
+    @External
+    @CCD(label = "Bailiff details", searchable = false, access = {BailiffAssignmentAccess.class})
+    private BailiffDetails bailiffDetails;
+
+    @External
+    @CCD(searchable = false, access = {BailiffAssignmentAccess.class})
+    private UUID bailiffAssignmentApplicationId;
+
+    @External
+    @CCD(searchable = false, access = {BailiffAssignmentAccess.class})
+    private YesOrNo bailiffAssignmentAvailable;
 
     @JsonUnwrapped(prefix = "enfDecision_")
     @CCD(searchable = false)
@@ -1335,7 +1350,7 @@ public class PCSCase {
     @CCD(label = "Are you sure you want to permanently delete this case? You will no longer be able to view "
             + "the details in the future.")
     private YesOrNo deleteDraftClaim;
-    
+
     public boolean caseManagementR2Enabled() {
         return featureFlags != null && featureFlags.getCaseManagementR2Enabled() == VerticalYesNo.YES;
     }

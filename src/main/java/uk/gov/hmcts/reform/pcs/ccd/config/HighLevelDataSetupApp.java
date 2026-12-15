@@ -33,9 +33,6 @@ public class HighLevelDataSetupApp extends DataLoaderToDefinitionStore {
         new CcdRoleConfig("ctsc", "PUBLIC"),
         new CcdRoleConfig("hearing-centre-team-leader", "PUBLIC"),
         new CcdRoleConfig("hearing-centre-admin", "PUBLIC"),
-        new CcdRoleConfig("bailiff", "PUBLIC"),
-        new CcdRoleConfig("bailiff-admin", "PUBLIC"),
-        new CcdRoleConfig("bailiff-manager", "PUBLIC"),
         new CcdRoleConfig("wlu-team-leader", "PUBLIC"),
         new CcdRoleConfig("wlu-admin", "PUBLIC"),
         new CcdRoleConfig("judge", "PUBLIC"),
@@ -47,7 +44,8 @@ public class HighLevelDataSetupApp extends DataLoaderToDefinitionStore {
         new CcdRoleConfig("caseworker-wa-task-configuration", "PUBLIC"),
         new CcdRoleConfig("caseworker-caa", "PUBLIC"),
         new CcdRoleConfig("pui-case-manager", "PUBLIC"),
-        new CcdRoleConfig("caseworker-pcs-superuser", "PUBLIC")
+        new CcdRoleConfig("caseworker-pcs-superuser", "PUBLIC"),
+        new CcdRoleConfig("bailiff-admin", "PUBLIC")
     };
 
 

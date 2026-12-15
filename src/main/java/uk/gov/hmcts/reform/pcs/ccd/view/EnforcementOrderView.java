@@ -5,6 +5,8 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.BailiffAssignmentPolicy;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import java.util.Optional;
 
@@ -18,6 +20,11 @@ public class EnforcementOrderView {
 
     public void setCaseFields(PCSCase pcsCase, long caseReference, State state) {
         setHasEnforcementDraftData(caseReference, state, pcsCase);
+    }
+
+    public void setBailiffAssignmentFields(PCSCase pcsCase, PcsCaseEntity entity) {
+        pcsCase.setBailiffAssignmentAvailable(
+            BailiffAssignmentPolicy.eligibleApplications(entity).size() == 1 ? YesOrNo.YES : YesOrNo.NO);
     }
 
     private void setHasEnforcementDraftData(long caseReference, State state, PCSCase pcsCase) {

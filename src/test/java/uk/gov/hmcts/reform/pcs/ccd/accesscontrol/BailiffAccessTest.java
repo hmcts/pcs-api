@@ -20,10 +20,10 @@ class BailiffAccessTest {
     }
 
     @Test
-    void shouldGrantCreateReadUpdateToTheThreeBailiffPersonas() {
+    void shouldGrantCreateReadUpdateToBailiffAdministrator() {
         SetMultimap<HasRole, Permission> grants = underTest.getGrants();
 
-        for (UserRole role : Set.of(UserRole.BAILIFF, UserRole.BAILIFF_ADMIN, UserRole.BAILIFF_MANAGER)) {
+        for (UserRole role : Set.of(UserRole.BAILIFF_ADMIN)) {
             assertThat(grants.get(role)).isEqualTo(Permission.CRU);
         }
     }
@@ -33,7 +33,7 @@ class BailiffAccessTest {
         SetMultimap<HasRole, Permission> grants = underTest.getGrants();
 
         assertThat(grants.keySet()).containsExactlyInAnyOrder(
-            UserRole.BAILIFF, UserRole.BAILIFF_ADMIN, UserRole.BAILIFF_MANAGER
+            UserRole.BAILIFF_ADMIN
         );
     }
 }

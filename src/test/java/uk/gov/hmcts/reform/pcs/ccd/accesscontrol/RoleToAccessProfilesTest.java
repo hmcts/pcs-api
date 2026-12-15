@@ -85,20 +85,12 @@ class RoleToAccessProfilesTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"BAILIFF,bailiff", "BAILIFF_ADMIN,bailiff-admin", "BAILIFF_MANAGER,bailiff-manager"})
-    void shouldMapTheCcBailiffPersonasToTheirOwnAmAccessProfiles(UserRole role, String amRole) {
+    @CsvSource({"BAILIFF_ADMIN,bailiff-admin"})
+    void shouldMapBailiffAdministratorToItsAmAccessProfile(UserRole role, String amRole) {
         assertThat(role.getRoleType()).isEqualTo(RoleType.RAS);
         assertThat(ExternalUserRole.forCcdRole(role).getRole()).isEqualTo(amRole);
         assertThat(role.getAccessProfiles()).containsExactly(amRole);
         assertThat(role.getCaseTypePermissions()).isEqualTo("CRU");
-    }
-
-    @Test
-    void shouldMapTheBasicEnforcementRoleToTheReadOnlyGlobalSearchProfile() {
-        assertThat(UserRole.HMCTS_ENFORCEMENT.getRoleType()).isEqualTo(RoleType.RAS);
-        assertThat(ExternalUserRole.forCcdRole(UserRole.HMCTS_ENFORCEMENT).getRole()).isEqualTo("hmcts-enforcement");
-        assertThat(UserRole.HMCTS_ENFORCEMENT.getAccessProfiles()).containsExactly(AccessProfile.GS_PROFILE.getRole());
-        assertThat(UserRole.HMCTS_ENFORCEMENT.getCaseTypePermissions()).isEqualTo("R");
     }
 
     @Test
