@@ -1,0 +1,16 @@
+export const chooseAnApplication = {
+  mainHeader: `Dewis cais`,
+  youCannotApplyToSuspendParagraph: `Ni allwch wneud cais i atal (stopio neu ohirio) troi allan ar-lein.`,
+  youMustApplyByPostParagraph: `Rhaid i chi wneud cais drwy'r post:`,
+  readTheGuidanceLink: `darllenwch y canllawiau yn egluro sut i ohirio troi allan (GOV.UK, yn agor mewn tab newydd)`,
+  fillN244FormLink: `llenwch ffurflen N244`,
+  findYourDefendantCourtLink: `chwiliwch am fanylion eich llys lleol`,
+  sendTheCompletedFormList: `anfonwch y ffurflen wedi’i llenwi i’r llys, neu ei danfon â llaw`,
+  whatDoYouWantToApplyForQuestion: `Beth ydych chi eisiau gwneud cais amdano?`,
+  adjournTheHearingRadioOption: `Gohirio (oedi) y gwrandawiad - Gallwch wneud cais i newid gwrandawiad llys yr hawlydd i amser neu ddyddiad diweddarach`,
+  setAsideRadioOption: `Gofyn i'r llys roi penderfyniad y mae'r llys wedi'i wneud o'r naill du (canslo) - Gallwch ofyn i'r llys roi ei orchymyn o'r naill du os oes gennych reswm da. Er enghraifft, os nad oeddech yn gallu mynychu'r gwrandawiad llys oherwydd eich bod yn sâl.`,
+  somethingElseRadioOption: `Rhywbeth arall - Gwneud cais am rywbeth na restrwyd uchod`,
+  continueButton: ` Yn ôl `,
+  previousButton: `Previous`,
+  cancelLink: `Canslo`,
+};
