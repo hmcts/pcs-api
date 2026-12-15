@@ -166,9 +166,6 @@ public class PCSCase {
     )
     private ClaimMadeFor claimMadeFor;
 
-    @CCD(searchable = false)
-    private ClientClaimantDetails clientClaimantDetails;
-
     @CCD(access = {ClaimantAccess.class, DefendantAccess.class})
     private List<ListValue<Party>> allClaimants;
 
@@ -298,23 +295,31 @@ public class PCSCase {
     private VerticalYesNo mediationAttempted;
 
     @CCD(
+        label = "Give details about the attempted mediation and what the outcome was",
+        hint = "You can enter up to 250 characters",
+        typeOverride = TextArea
+    )
+    @Deprecated
+    private String mediationAttemptedDetails;
+
+    @CCD(
         label = "Have you tried to reach a settlement with the defendants?"
     )
     private VerticalYesNo settlementAttempted;
+
+    @CCD(
+        label = "Explain what steps you’ve taken to reach a settlement",
+        hint = "You can enter up to 250 characters",
+        typeOverride = TextArea
+    )
+    @Deprecated
+    private String settlementAttemptedDetails;
 
     @CCD(
         label = "Have you served notice to the defendants?",
         access = {CitizenAccess.class, DefendantReadAccess.class}
     )
     private YesOrNo noticeServed;
-
-    @CCD(
-        label = NOTICE_NOT_SERVED_REASON_LABEL,
-        hint = "You can enter up to 500 characters",
-        typeOverride = TextArea,
-        access = {CitizenAccess.class, DefendantReadAccess.class}
-    )
-    private String noticeNotServedReason;
 
     @JsonUnwrapped(prefix = "notice_")
     @CCD(access = {ClaimantAccess.class, CitizenAccess.class, DefendantReadAccess.class})

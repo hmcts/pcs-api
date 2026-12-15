@@ -13,6 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.AddressValidator;
@@ -57,20 +58,22 @@ public class ClientClaimantDetailsPage implements CcdPageConfiguration {
                 ---
                 Enter the claimant’s name (individual or organisation).
                 """)
-            .complex(PCSCase::getClientClaimantDetails)
-                .mandatory(ClientClaimantDetails::getClientClaimantType)
-                .mandatory(ClientClaimantDetails::getFirstName)
-                .mandatory(ClientClaimantDetails::getLastName)
-                .mandatory(ClientClaimantDetails::getOrganisationName)
-                .readonly(ClientClaimantDetails::getAddressSectionLabel)
-                .complex(ClientClaimantDetails::getRegisteredAddress)
-                    .mandatory(AddressUK::getAddressLine1)
-                    .optional(AddressUK::getAddressLine2)
-                    .optional(AddressUK::getAddressLine3)
-                    .mandatory(AddressUK::getPostTown)
-                    .optional(AddressUK::getCounty)
-                    .optional(AddressUK::getCountry)
-                    .mandatoryWithLabel(AddressUK::getPostCode, "Postcode")
+            .complex(PCSCase::getPrivateLandlordClaim)
+                .complex(PrivateLandlordClaim::getClientClaimantDetails)
+                    .mandatory(ClientClaimantDetails::getClientClaimantType)
+                    .mandatory(ClientClaimantDetails::getFirstName)
+                    .mandatory(ClientClaimantDetails::getLastName)
+                    .mandatory(ClientClaimantDetails::getOrganisationName)
+                    .readonly(ClientClaimantDetails::getAddressSectionLabel)
+                    .complex(ClientClaimantDetails::getRegisteredAddress)
+                        .mandatory(AddressUK::getAddressLine1)
+                        .optional(AddressUK::getAddressLine2)
+                        .optional(AddressUK::getAddressLine3)
+                        .mandatory(AddressUK::getPostTown)
+                        .optional(AddressUK::getCounty)
+                        .optional(AddressUK::getCountry)
+                        .mandatoryWithLabel(AddressUK::getPostCode, "Postcode")
+                    .done()
                 .done()
             .done()
             .label("clientClaimantDetailsPage-saveAndReturn", CommonPageContent.SAVE_AND_RETURN);
@@ -79,7 +82,7 @@ public class ClientClaimantDetailsPage implements CcdPageConfiguration {
     private AboutToStartOrSubmitResponse<PCSCase, State> midEvent(CaseDetails<PCSCase, State> details,
                                                                   CaseDetails<PCSCase, State> detailsBefore) {
         PCSCase caseData = details.getData();
-        ClientClaimantDetails client = caseData.getClientClaimantDetails();
+        ClientClaimantDetails client = caseData.privateLandlordClaim().getClientClaimantDetails();
 
         List<String> validationErrors = validate(client);
         if (!validationErrors.isEmpty()) {

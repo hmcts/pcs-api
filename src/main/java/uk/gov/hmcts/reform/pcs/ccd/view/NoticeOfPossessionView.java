@@ -98,7 +98,7 @@ public class NoticeOfPossessionView {
 
     private static void setPrivateLandlordFields(PCSCase pcsCase, NoticeOfPossessionEntity noticeOfPossessionEntity) {
         if (pcsCase.getLegislativeCountry() != LegislativeCountry.WALES) {
-            pcsCase.setNoticeNotServedReason(noticeOfPossessionEntity.getNoticeStatement());
+            pcsCase.privateLandlordClaim().setNoticeNotServedReason(noticeOfPossessionEntity.getNoticeStatement());
         }
 
         NoticeServedDetails noticeServedDetails = pcsCase.getNoticeServedDetails();

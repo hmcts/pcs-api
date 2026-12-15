@@ -100,7 +100,7 @@ class NoticeOfPossessionServicePrivateLandlordTest {
                                       .postedDate(FIRST_MARCH)
                                       .build());
         pcsCase.setNoticeServed(YesOrNo.NO);
-        pcsCase.setNoticeNotServedReason("The tenant left");
+        pcsCase.privateLandlordClaim().setNoticeNotServedReason("The tenant left");
 
         NoticeOfPossessionEntity entity = underTest.createNoticeOfPossessionEntity(pcsCase);
 

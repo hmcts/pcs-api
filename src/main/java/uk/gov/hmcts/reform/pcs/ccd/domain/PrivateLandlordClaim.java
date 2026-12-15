@@ -9,6 +9,8 @@ import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.type.FieldType;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGroundReasons;
@@ -17,6 +19,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround
 
 import java.util.List;
 import java.util.Set;
+
+import static uk.gov.hmcts.ccd.sdk.type.FieldType.TextArea;
 
 /**
  * The answers only a legal representative's claim for a private landlord asks for. They are grouped so the case
@@ -65,4 +69,15 @@ public class PrivateLandlordClaim {
     @JsonUnwrapped(prefix = "plWalesOtherReasons_")
     private IntroductoryDemotedOtherGroundReason privateLandlordOtherContractReasonsWales;
 
+
+    @CCD(searchable = false)
+    private ClientClaimantDetails clientClaimantDetails;
+
+    @CCD(
+        label = PCSCase.NOTICE_NOT_SERVED_REASON_LABEL,
+        hint = "You can enter up to 500 characters",
+        typeOverride = TextArea,
+        access = {CitizenAccess.class, DefendantReadAccess.class}
+    )
+    private String noticeNotServedReason;
 }

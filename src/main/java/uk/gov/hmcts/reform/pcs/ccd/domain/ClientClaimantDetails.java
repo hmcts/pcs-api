@@ -93,7 +93,8 @@ public class ClientClaimantDetails implements ClaimantContactDetails {
         if (!ClaimMadeFor.isForClient(claimMadeFor)) {
             return Optional.empty();
         }
-        return Optional.ofNullable(pcsCase.getClientClaimantDetails()).filter(ClientClaimantDetails::hasName);
+        return Optional.ofNullable(pcsCase.getPrivateLandlordClaim())
+            .map(PrivateLandlordClaim::getClientClaimantDetails).filter(ClientClaimantDetails::hasName);
     }
 
     /**

@@ -85,7 +85,7 @@ public class NoticeOfPossessionService {
         if (noticeServed == YesOrNo.NO) {
             noticeOfPossessionEntity.setNoticeStatement(wales
                 ? walesNoticeDetails.getNoticeStatement()
-                : pcsCase.getNoticeNotServedReason());
+                : pcsCase.privateLandlordClaim().getNoticeNotServedReason());
             return noticeOfPossessionEntity;
         }
         if (noticeServed != YesOrNo.YES) {

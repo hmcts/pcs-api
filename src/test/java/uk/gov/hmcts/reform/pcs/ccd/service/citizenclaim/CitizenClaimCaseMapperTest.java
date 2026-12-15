@@ -275,7 +275,7 @@ class CitizenClaimCaseMapperTest {
         PCSCase claimCase = underTest.toClaimCase(claim, false);
 
         assertThat(claimCase.getNoticeServed()).isEqualTo(YesOrNo.NO);
-        assertThat(claimCase.getNoticeNotServedReason()).isEqualTo("Not required");
+        assertThat(claimCase.privateLandlordClaim().getNoticeNotServedReason()).isEqualTo("Not required");
         assertThat(claimCase.getNoticeServedDetails()).isNull();
         assertThat(claimCase.getWalesNoticeDetails()).isNull();
     }

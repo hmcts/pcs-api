@@ -124,7 +124,17 @@ public class CitizenClaimCaseMapper {
         mapDefendants(builder, claim.getDefendants());
         mapCircumstances(builder, claim.getCircumstances());
         mapOtherInformation(builder, claim.getOtherInformation());
-        return builder.build();
+        PCSCase claimCase = builder.build();
+        if (!wales) {
+            claimCase.privateLandlordClaim().setNoticeNotServedReason(englandNoticeNotServedReason(claim.getNotice()));
+        }
+        return claimCase;
+    }
+
+    private static String englandNoticeNotServedReason(CitizenClaimNotice notice) {
+        return notice != null && notice.getNoticeServed() == VerticalYesNo.NO
+            ? blankToNull(notice.getNoNoticeReason())
+            : null;
     }
 
     private static void mapDefendants(PCSCase.PCSCaseBuilder builder, List<ListValue<DefendantDetails>> items) {
@@ -318,7 +328,7 @@ public class CitizenClaimCaseMapper {
                 .noticeStatement(noNoticeReason)
                 .build());
         } else {
-            builder.noticeServed(noticeServed).noticeNotServedReason(noNoticeReason);
+            builder.noticeServed(noticeServed);
         }
 
         if (served) {

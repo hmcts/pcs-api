@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -123,11 +124,12 @@ class ResumeClaimTest extends BasePageTest {
         setPageUnderTest(resumeClaimWithRealMapper());
         PCSCase draft = PCSCase.builder()
             .claimMadeFor(ClaimMadeFor.A_CLIENT)
-            .clientClaimantDetails(ClientClaimantDetails.builder()
+            .privateLandlordClaim(PrivateLandlordClaim.builder()
+                .clientClaimantDetails(ClientClaimantDetails.builder()
                                        .clientClaimantType(ClientClaimantType.INDIVIDUAL)
                                        .firstName("Jo")
                                        .lastName("Smith")
-                                       .build())
+                                       .build()).build())
             .build();
         when(draftCaseDataService.getUnsubmittedCaseData(TEST_CASE_REFERENCE, eventId))
             .thenReturn(Optional.of(draft));
@@ -139,7 +141,7 @@ class ResumeClaimTest extends BasePageTest {
 
         // Then
         assertThat(resumed.getClaimMadeFor()).isEqualTo(expectedClaimMadeFor);
-        assertThat(resumed.getClientClaimantDetails() != null).isEqualTo(expectClientDetails);
+        assertThat(resumed.privateLandlordClaim().getClientClaimantDetails() != null).isEqualTo(expectClientDetails);
     }
 
     private static FeatureFlags flags(VerticalYesNo lrPrivateLandlord) {

@@ -73,7 +73,7 @@ class NoticeOfPossessionViewPrivateLandlordTest {
 
         underTest.setCaseFields(pcsCase, caseWith(ClaimantType.PRIVATE_LANDLORD, notice));
 
-        assertThat(pcsCase.getNoticeNotServedReason()).isEqualTo("The tenant left");
+        assertThat(pcsCase.privateLandlordClaim().getNoticeNotServedReason()).isEqualTo("The tenant left");
     }
 
     @Test
@@ -87,7 +87,7 @@ class NoticeOfPossessionViewPrivateLandlordTest {
         underTest.setCaseFields(pcsCase, caseWith(ClaimantType.PRIVATE_LANDLORD, notice));
 
         assertThat(pcsCase.getWalesNoticeDetails().getNoticeStatement()).isEqualTo("I am a landlord under a tenancy");
-        assertThat(pcsCase.getNoticeNotServedReason()).isNull();
+        assertThat(pcsCase.privateLandlordClaim().getNoticeNotServedReason()).isNull();
         assertThat(pcsCase.getNoticeServedDetails().getServiceMethods()).isNull();
     }
 
@@ -127,7 +127,7 @@ class NoticeOfPossessionViewPrivateLandlordTest {
 
         underTest.setCaseFields(pcsCase, pcsCaseEntity);
 
-        assertThat(pcsCase.getNoticeNotServedReason()).isEqualTo("The tenant left");
+        assertThat(pcsCase.privateLandlordClaim().getNoticeNotServedReason()).isEqualTo("The tenant left");
     }
 
     @Test
