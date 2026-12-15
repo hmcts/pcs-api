@@ -14,16 +14,20 @@ export async function fetchFeePayments(): Promise<FeePaymentInfo[]> {
 }
 
 export async function unpaidServiceRequestReferences(): Promise<string[]> {
-  return (await fetchFeePayments())
-    .filter(fee => fee.serviceRequestReference && fee.paymentStatus !== 'PAID')
-    .map(fee => fee.serviceRequestReference as string);
+  return [...new Set((await fetchFeePayments())
+    .filter(fee => fee.serviceRequestReference && fee.paymentStatus !== 'PAID' && Number(fee.amount) > 0)
+    .map(fee => fee.serviceRequestReference as string))];
 }
 
-export async function paymentStatuses(references: string[]): Promise<(string | undefined)[]> {
+export async function paymentStatus(reference: string): Promise<string | undefined> {
   try {
     const fees = await fetchFeePayments();
-    return references.map(reference => fees.find(fee => fee.serviceRequestReference === reference)?.paymentStatus);
-  } catch {
-    return references.map(() => undefined);
+    return fees.find(fee => fee.serviceRequestReference === reference)?.paymentStatus;
+  } catch (error) {
+    const status = Axios.isAxiosError(error) ? error.response?.status : undefined;
+    if (status !== undefined && status < 500) {
+      throw error;
+    }
+    return undefined;
   }
 }
