@@ -28,8 +28,11 @@ import { performAction } from '@utils/controller';
 import { fetchCurrentUserTokenApiData } from '@data/api-data/fetchCurrentUser.api.data';
 import { formatDateTimeBST } from '@utils/common/string.utils';
 import { IdamUtils } from '@hmcts/playwright-common';
-import { actionRetries, LONG_TIMEOUT, SHORT_TIMEOUT, VERY_SHORT_TIMEOUT } from 'playwright.config';
+import { actionRetries, LONG_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, VERY_SHORT_TIMEOUT } from 'playwright.config';
 import { midEventLRRespondPossessionClaimApiData } from '@data/api-data/respondPossessionClaimMidEventLR.api.data';
+
+// Submit runs slow callbacks; with a 60s timeout, 5 attempts would block for ~6 minutes before failing.
+const SUBMIT_RETRIES = 2;
 
 export let caseInfo: { id: string; fid: string; state: string } = { id: '', fid: '', state: '' };
 
@@ -110,18 +113,23 @@ export class CreateCaseAPIAction implements IAction {
   }
 
   private async submitCaseAPI(caseData: actionData): Promise<void> {
-    const submitCaseApi = Axios.create(submitCaseEventTokenApiData.submitCaseEventTokenApiInstance());
-    let submitCasePayloadData: any;
+    // Axios defaults to no timeout, so a hung request would otherwise wait for the gateway to give up.
+    const submitCaseApi = Axios.create({
+      ...submitCaseEventTokenApiData.submitCaseEventTokenApiInstance(),
+      timeout: LONG_TIMEOUT,
+    });
+    const submitCasePayloadData: any = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
     try {
-      const tokenSubmitResponse = await this.apiRetry(() => submitCaseApi.get(submitCaseEventTokenApiData.submitCaseEventTokenApiEndPoint()));
-      process.env.SUBMIT_EVENT_TOKEN = tokenSubmitResponse.data.token;
-      submitCasePayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
-      const submitResponse = await this.apiRetry(() => submitCaseApi.post(submitCaseApiData.submitCaseApiEndPoint(), {
-        data: submitCasePayloadData,
-        event: { id: submitCaseApiData.submitCaseEventName },
-        event_token: process.env.SUBMIT_EVENT_TOKEN,
-      })
-      );
+      // Fetch a fresh event token on every attempt: a token used by a timed-out submit cannot be reused.
+      const submitResponse = await this.apiRetry(async () => {
+        const tokenSubmitResponse = await submitCaseApi.get(submitCaseEventTokenApiData.submitCaseEventTokenApiEndPoint());
+        process.env.SUBMIT_EVENT_TOKEN = tokenSubmitResponse.data.token;
+        return submitCaseApi.post(submitCaseApiData.submitCaseApiEndPoint(), {
+          data: submitCasePayloadData,
+          event: { id: submitCaseApiData.submitCaseEventName },
+          event_token: process.env.SUBMIT_EVENT_TOKEN,
+        }, { timeout: VERY_LONG_TIMEOUT });
+      }, SUBMIT_RETRIES);
       caseInfo.id = submitResponse.data.id;
       caseInfo.fid = submitResponse.data.id.replace(/(.{4})(?=.)/g, "$1-");
       caseInfo.state = submitResponse.data.state;
