@@ -215,23 +215,6 @@ class UnpaidFeeRepricingServiceTest {
     }
 
     @Test
-    void shouldLeaveEnforcementUnchanged() {
-        FeePaymentEntity feePayment = FeePaymentEntity.builder()
-            .id(FEE_PAYMENT_ID)
-            .serviceRequestReference("SR-ENF")
-            .taskData("{}")
-            .paymentCallbackHandlerType(PaymentCallbackHandlerType.ENFORCEMENT)
-            .build();
-        eligible(feePayment);
-
-        underTest.repriceUnpaidServiceRequests();
-
-        verify(paymentService, never()).createServiceRequestInPayments(any());
-        verify(genAppFeeCalculator, never()).getApplicationFeeDetails(any(GenAppEntity.class));
-        assertThat(feePayment.getServiceRequestReference()).isEqualTo("SR-ENF");
-    }
-
-    @Test
     void shouldLeaveTheRowWhenCreatingTheServiceRequestFails() throws Exception {
         FeePaymentEntity feePayment = claimPayment(null, "SR-OLD");
         eligible(feePayment);

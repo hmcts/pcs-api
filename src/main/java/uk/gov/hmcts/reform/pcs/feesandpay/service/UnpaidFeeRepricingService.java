@@ -78,10 +78,6 @@ public class UnpaidFeeRepricingService {
             || feePayment.getPaymentStatus() == PaymentStatus.PARTIALLY_PAID) {
             return;
         }
-        if (feePayment.getPaymentCallbackHandlerType() == PaymentCallbackHandlerType.ENFORCEMENT) {
-            log.info("Skipping fee payment {} because enforcement is not re-priced", feePaymentId);
-            return;
-        }
 
         Optional<FeeDetails> updatedFee = currentFee(feePayment);
         if (updatedFee.isEmpty()) {
