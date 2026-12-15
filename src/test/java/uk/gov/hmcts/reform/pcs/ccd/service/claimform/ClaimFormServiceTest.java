@@ -9,7 +9,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -17,6 +16,8 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionException;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.GenerationDetails;
@@ -63,7 +64,6 @@ class ClaimFormServiceTest {
     @Spy
     private SystemEventExecutor systemEventExecutor = new ImmediateSystemEventExecutor();
 
-    @InjectMocks
     private ClaimFormService claimFormService;
 
     private ListAppender<ILoggingEvent> logAppender;
@@ -71,7 +71,9 @@ class ClaimFormServiceTest {
 
     @BeforeEach
     void captureLogs() {
-        claimFormService.retryPauseMillis = 0;
+        claimFormService = new ClaimFormService(persistenceService, documentGenerator, rentStatementGenerator,
+                                                documentImportService, claimActivityLogService,
+                                                systemEventExecutor, 0);
         serviceLogger = (Logger) LoggerFactory.getLogger(ClaimFormService.class);
         logAppender = new ListAppender<>();
         logAppender.start();
@@ -257,7 +259,7 @@ class ClaimFormServiceTest {
 
         verify(rentStatementGenerator, times(3)).generate(rentStatement);
         verify(documentImportService, never()).deleteDocument(anyString());
-        assertSingleStatementErrorWithTerminalFailureMdc("render failed");
+        assertSingleStatementErrorWithMissingStatementMdc("render failed");
         InOrder order = inOrder(persistenceService, claimActivityLogService);
         order.verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, null);
         order.verify(claimActivityLogService).logGenerationFailure(eq(CASE_REFERENCE),
@@ -279,15 +281,15 @@ class ClaimFormServiceTest {
         verifyNoInteractions(rentStatementGenerator);
         verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, null);
         verify(claimActivityLogService).logGenerationFailure(eq(CASE_REFERENCE), any(GenerationDetails.class));
-        assertSingleStatementErrorWithTerminalFailureMdc("Unable to read the submitted citizen claim");
+        assertSingleStatementErrorWithMissingStatementMdc("Unable to read the submitted citizen claim");
     }
 
     @Test
-    void treatsAnUnmappableSubmissionAsASoftFailure() {
+    void treatsAnyNonInfrastructureErrorBuildingTheStatementPayloadAsASoftFailure() {
         ClaimFormPayload payload = ClaimFormPayload.builder().build();
         when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
         when(persistenceService.buildRentStatementPayload(CASE_REFERENCE))
-            .thenThrow(new IllegalArgumentException("cannot convert"));
+            .thenThrow(new NullPointerException("unexpected null"));
         when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
         when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(true);
 
@@ -312,6 +314,47 @@ class ClaimFormServiceTest {
         verify(persistenceService, never()).attach(anyLong(), anyString(), any());
         verifyNoInteractions(rentStatementGenerator, claimActivityLogService);
         assertThat(logAppender.list).noneMatch(event -> event.getLevel() == Level.ERROR);
+    }
+
+    @Test
+    void propagatesATransactionFailureBuildingTheStatementPayload() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE))
+            .thenThrow(new CannotCreateTransactionException("no connection"));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+
+        assertThatThrownBy(() -> claimFormService.generateAndAttach(CASE_REFERENCE))
+            .isInstanceOf(TransactionException.class);
+
+        verify(documentImportService).deleteDocument(DM_STORE_URL);
+        verify(persistenceService, never()).attach(anyLong(), anyString(), any());
+    }
+
+    @Test
+    void failsTheTaskAndDeletesTheRendersWhenInterruptedDuringTheRetryPause() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        RentStatementPayload rentStatement = RentStatementPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(rentStatementGenerator.generate(rentStatement)).thenThrow(new RuntimeException("render failed"));
+        Thread.currentThread().interrupt();
+
+        try {
+            assertThatThrownBy(() -> claimFormService.generateAndAttach(CASE_REFERENCE))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Interrupted while retrying the rent statement render")
+                .hasCauseInstanceOf(InterruptedException.class);
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            Thread.interrupted();
+        }
+
+        verify(rentStatementGenerator, times(1)).generate(rentStatement);
+        verify(documentImportService).deleteDocument(DM_STORE_URL);
+        verify(persistenceService, never()).attach(anyLong(), anyString(), any());
+        verifyNoInteractions(claimActivityLogService);
     }
 
     @Test
@@ -366,7 +409,7 @@ class ClaimFormServiceTest {
         verify(documentImportService, never()).deleteDocument(anyString());
     }
 
-    private void assertSingleStatementErrorWithTerminalFailureMdc(String reason) {
+    private void assertSingleStatementErrorWithMissingStatementMdc(String reason) {
         assertThat(logAppender.list).filteredOn(event -> event.getLevel() == Level.ERROR)
             .singleElement()
             .satisfies(event -> {
@@ -374,10 +417,11 @@ class ClaimFormServiceTest {
                     .isEqualTo("Rent statement not generated for case " + CASE_REFERENCE
                                    + ", claim form attached without it");
                 assertThat(event.getMDCPropertyMap())
-                    .containsEntry("terminalFailure", "true")
+                    .containsEntry("rentStatementMissing", "true")
+                    .doesNotContainKey("terminalFailure")
                     .containsEntry("failureReason", reason);
             });
-        assertThat(MDC.get("terminalFailure")).isNull();
+        assertThat(MDC.get("rentStatementMissing")).isNull();
         assertThat(MDC.get("failureReason")).isNull();
     }
 }

@@ -32,8 +32,8 @@ public class ClaimFormGenerationComponent {
     // customDimensions, so the failure can be found and alerted on by case without parsing messages.
     private static final String MDC_CASE_REFERENCE = "caseReference";
     private static final String MDC_TASK_NAME = "taskName";
-    public static final String MDC_TERMINAL_FAILURE = "terminalFailure";
-    public static final String MDC_FAILURE_REASON = "failureReason";
+    private static final String MDC_TERMINAL_FAILURE = "terminalFailure";
+    private static final String MDC_FAILURE_REASON = "failureReason";
 
     public static final TaskDescriptor<ClaimFormTaskData> CLAIM_FORM_TASK_DESCRIPTOR =
         TaskDescriptor.of(CLAIM_FORM_GENERATION_TASK_NAME, ClaimFormTaskData.class);

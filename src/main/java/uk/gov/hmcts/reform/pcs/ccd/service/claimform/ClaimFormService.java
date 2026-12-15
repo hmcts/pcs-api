@@ -2,7 +2,10 @@ package uk.gov.hmcts.reform.pcs.ccd.service.claimform;
 
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionException;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
 import uk.gov.hmcts.ccd.sdk.SystemEventResult;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
@@ -15,17 +18,14 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static uk.gov.hmcts.reform.pcs.ccd.task.ClaimFormGenerationComponent.MDC_FAILURE_REASON;
-import static uk.gov.hmcts.reform.pcs.ccd.task.ClaimFormGenerationComponent.MDC_TERMINAL_FAILURE;
-
 /**
  * Generates the claim form and attaches it to the claim, where it shows under "Statements of case".
  * For a citizen claim whose proof of arrears is the rent statement created in the journey, the rent statement
  * is rendered too and attached in the same system event. The rent statement is a soft failure: the claim form
  * always attaches. A render that fails is retried in place (3 attempts); a statement that still cannot be
- * rendered, or whose stored submission cannot be read or mapped, is skipped. Once the claim form has attached,
+ * rendered, or whose payload cannot be built, is skipped. Once the claim form has attached,
  * the failure is recorded in the claim activity log and one error is logged. A failure of the database itself
- * is not soft: it propagates so the task is retried as a whole.
+ * is not soft, nor is an interrupt during the retry pause: they propagate so the task is retried as a whole.
  *
  * <p>Orchestration only: the Docmosis render runs outside any transaction, between a read-only
  * payload build and a short write transaction that attaches the document — see
@@ -38,8 +38,8 @@ public class ClaimFormService {
 
     private static final int RENDER_ATTEMPTS = 3;
 
-    /** Base pause between rent statement render attempts; doubled each retry. Package-private for tests. */
-    long retryPauseMillis = 2000;
+    private static final String MDC_RENT_STATEMENT_MISSING = "rentStatementMissing";
+    private static final String MDC_FAILURE_REASON = "failureReason";
 
     private final ClaimFormPersistenceService persistenceService;
     private final ClaimFormDocumentGenerator documentGenerator;
@@ -47,19 +47,24 @@ public class ClaimFormService {
     private final DocumentImportService documentImportService;
     private final ClaimActivityLogService claimActivityLogService;
     private final SystemEventExecutor systemEventExecutor;
+    /** Base pause between rent statement render attempts; doubled each retry. */
+    private final long retryPauseMillis;
 
     public ClaimFormService(ClaimFormPersistenceService persistenceService,
                             ClaimFormDocumentGenerator documentGenerator,
                             RentStatementDocumentGenerator rentStatementGenerator,
                             DocumentImportService documentImportService,
                             ClaimActivityLogService claimActivityLogService,
-                            SystemEventExecutor systemEventExecutor) {
+                            SystemEventExecutor systemEventExecutor,
+                            @Value("${claim-form.rent-statement.retry-pause-millis:2000}")
+                            long retryPauseMillis) {
         this.persistenceService = persistenceService;
         this.documentGenerator = documentGenerator;
         this.rentStatementGenerator = rentStatementGenerator;
         this.documentImportService = documentImportService;
         this.claimActivityLogService = claimActivityLogService;
         this.systemEventExecutor = systemEventExecutor;
+        this.retryPauseMillis = retryPauseMillis;
     }
 
     public void generateAndAttach(long caseReference) {
@@ -96,17 +101,18 @@ public class ClaimFormService {
     }
 
     /**
-     * The rent statement is a soft failure. A stored submission that cannot be read or mapped
-     * ({@link IllegalStateException} or {@link IllegalArgumentException}) or a render that still fails after
-     * {@link #RENDER_ATTEMPTS} attempts is returned as the result's failure, and the claim form is attached
-     * alone. Anything else, such as a {@link org.springframework.dao.DataAccessException} when the database is
-     * down, propagates so the whole task fails and db-scheduler retries it.
+     * The rent statement is a soft failure. Any {@link RuntimeException} building the payload, or a render that
+     * still fails after {@link #RENDER_ATTEMPTS} attempts, is returned as the result's failure and the claim form
+     * is attached alone. Infrastructure failures ({@link DataAccessException}, {@link TransactionException}) and
+     * an interrupt during the retry pause propagate, so the whole task fails and db-scheduler retries it.
      */
     private RentStatementResult renderRentStatementIfAny(long caseReference) {
         Optional<RentStatementPayload> rentStatement;
         try {
             rentStatement = persistenceService.buildRentStatementPayload(caseReference);
-        } catch (IllegalStateException | IllegalArgumentException e) {
+        } catch (DataAccessException | TransactionException e) {
+            throw e;
+        } catch (RuntimeException e) {
             return RentStatementResult.failed(e);
         }
         if (rentStatement.isEmpty()) {
@@ -119,8 +125,8 @@ public class ClaimFormService {
                 return RentStatementResult.rendered(rentStatementGenerator.generate(rentStatement.get()));
             } catch (RuntimeException e) {
                 lastFailure = e;
-                if (attempt < RENDER_ATTEMPTS && !pauseBeforeRetry(attempt)) {
-                    break;
+                if (attempt < RENDER_ATTEMPTS) {
+                    pauseBeforeRetry(attempt);
                 }
             }
         }
@@ -130,15 +136,14 @@ public class ClaimFormService {
     /**
      * Waits {@code retryPauseMillis} doubled for each earlier retry: 2s then 4s by default.
      *
-     * @return false when interrupted, in which case the caller stops retrying
+     * @throws IllegalStateException when interrupted, after restoring the interrupt flag
      */
-    private boolean pauseBeforeRetry(int attempt) {
+    private void pauseBeforeRetry(int attempt) {
         try {
             Thread.sleep(retryPauseMillis << (attempt - 1));
-            return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return false;
+            throw new IllegalStateException("Interrupted while retrying the rent statement render", e);
         }
     }
 
@@ -150,13 +155,13 @@ public class ClaimFormService {
             log.error("Failed to record rent statement generation failure for case {}", caseReference, e);
         }
 
-        MDC.put(MDC_TERMINAL_FAILURE, "true");
+        MDC.put(MDC_RENT_STATEMENT_MISSING, "true");
         MDC.put(MDC_FAILURE_REASON, String.valueOf(cause.getMessage()));
         try {
             log.error("Rent statement not generated for case {}, claim form attached without it",
                       caseReference, cause);
         } finally {
-            MDC.remove(MDC_TERMINAL_FAILURE);
+            MDC.remove(MDC_RENT_STATEMENT_MISSING);
             MDC.remove(MDC_FAILURE_REASON);
         }
     }
