@@ -10,6 +10,8 @@ import com.google.common.collect.ImmutableSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -817,43 +819,37 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
             .containsExactlyInAnyOrder("Jane Landlord", "Sam Sharer");
     }
 
-    @Test
+    @ParameterizedTest(name = "with grounds: {0}")
+    @ValueSource(booleans = {true, false})
     @DisplayName("A claim on an excluded tenancy files its grounds as the introductory, demoted and other journey does")
-    void shouldSubmitAnExcludedTenancyClaimWithAndWithoutGrounds() throws Exception {
-        long withGrounds = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
-        long withoutGrounds = withGrounds + 1;
-        for (long caseReference : new long[] {withGrounds, withoutGrounds}) {
-            caseService.createCase(caseReference, PROPERTY_ADDRESS,
-                                   CitizenClaimEligibility.builder().claimantType(ClaimantType.PRIVATE_LANDLORD)
-                                       .build(),
-                                   LegislativeCountry.ENGLAND, null);
-            CitizenPossessionClaim answers = completeClaim();
-            answers.getTenancy().setTenancyType(CitizenClaimTenancyType.EXCLUDED);
-            boolean hasGrounds = caseReference == withGrounds;
-            answers.getGrounds().setHasExcludedGrounds(VerticalYesNo.from(hasGrounds));
-            answers.getGrounds().setExcludedGrounds(hasGrounds
-                ? Set.of(IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS) : null);
-            answers.getGrounds().setExcludedReason("The occupier is a lodger");
+    void shouldSubmitAnExcludedTenancyClaimWithAndWithoutGrounds(boolean hasGrounds) throws Exception {
+        long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
+        caseService.createCase(caseReference, PROPERTY_ADDRESS,
+                               CitizenClaimEligibility.builder().claimantType(ClaimantType.PRIVATE_LANDLORD)
+                                   .build(),
+                               LegislativeCountry.ENGLAND, null);
+        CitizenPossessionClaim answers = completeClaim();
+        answers.getTenancy().setTenancyType(CitizenClaimTenancyType.EXCLUDED);
+        answers.getGrounds().setHasExcludedGrounds(VerticalYesNo.from(hasGrounds));
+        answers.getGrounds().setExcludedGrounds(hasGrounds
+            ? Set.of(IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS) : null);
+        answers.getGrounds().setExcludedReason("The occupier is a lodger");
 
-            PcsCaseEntity createdCase = pcsCaseService.loadCase(caseReference);
-            submitService.submit(createdCase, answers, applicableAnswers.of(answers));
-            entityManager.flush();
-            entityManager.clear();
-        }
+        PcsCaseEntity createdCase = pcsCaseService.loadCase(caseReference);
+        submitService.submit(createdCase, answers, applicableAnswers.of(answers));
+        entityManager.flush();
+        entityManager.clear();
 
-        assertThat(pcsCaseRepository.findByCaseReference(withGrounds).orElseThrow().getTenancyLicence().getType())
+        assertThat(pcsCaseRepository.findByCaseReference(caseReference).orElseThrow().getTenancyLicence().getType())
             .isEqualTo(CombinedLicenceType.EXCLUDED_TENANCY);
-        assertThat(jdbcTypeOf(withoutGrounds)).isEqualTo("EXCLUDED_TENANCY");
-        assertThat(pcsCaseRepository.findByCaseReference(withGrounds).orElseThrow()
+        assertThat(jdbcTypeOf(caseReference)).isEqualTo("EXCLUDED_TENANCY");
+        assertThat(pcsCaseRepository.findByCaseReference(caseReference).orElseThrow()
                        .getClaims().getFirst().getClaimGrounds())
             .extracting(ClaimGroundEntity::getCategory, ClaimGroundEntity::getCode, ClaimGroundEntity::getReason)
-            .containsExactly(tuple(ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER, "ABSOLUTE_GROUNDS",
-                                   "The occupier is a lodger"));
-        assertThat(pcsCaseRepository.findByCaseReference(withoutGrounds).orElseThrow()
-                       .getClaims().getFirst().getClaimGrounds())
-            .extracting(ClaimGroundEntity::getCategory, ClaimGroundEntity::getCode, ClaimGroundEntity::getReason)
-            .containsExactly(tuple(ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER_NO_GROUNDS, "NO_GROUNDS",
-                                   "The occupier is a lodger"));
+            .containsExactly(hasGrounds
+                ? tuple(ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER, "ABSOLUTE_GROUNDS", "The occupier is a lodger")
+                : tuple(ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER_NO_GROUNDS, "NO_GROUNDS",
+                        "The occupier is a lodger"));
     }
 
     @Test
