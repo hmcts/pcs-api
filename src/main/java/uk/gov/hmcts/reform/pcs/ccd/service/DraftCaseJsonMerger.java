@@ -65,6 +65,18 @@ public class DraftCaseJsonMerger {
         return objectMapper.writeValueAsString(draftObject);
     }
 
+    /**
+     * Deletes the top-level keys from a draft's JSON, so a patch can replace them wholesale.
+     */
+    public String removeKeys(String draftJson, Set<String> keys) throws JsonProcessingException {
+        JsonNode draft = objectMapper.readTree(draftJson);
+        if (draft instanceof ObjectNode draftObject) {
+            draftObject.remove(keys);
+            return objectMapper.writeValueAsString(draftObject);
+        }
+        return draftJson;
+    }
+
     private void remove(ObjectNode draft, JsonPointer pointer) {
         JsonNode parent = draft.at(pointer.head());
         if (parent instanceof ObjectNode parentObject) {

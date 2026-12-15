@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -45,6 +46,7 @@ class ClearedAnswersFlowTest {
     private final ObjectMapper objectMapper = new JacksonConfiguration().draftCaseDataObjectMapper();
     private final DraftCaseJsonMerger merger = new DraftCaseJsonMerger(objectMapper);
     private final AtomicReference<String> storedDraft = new AtomicReference<>();
+    private final TaskListRegistry taskListRegistry = new TaskListRegistry();
 
     @Mock
     private DraftCaseDataService draftCaseDataService;
@@ -57,10 +59,10 @@ class ClearedAnswersFlowTest {
 
     @BeforeEach
     void setUp() {
-        TaskListRegistry taskListRegistry = new TaskListRegistry();
         TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
         taskList.setEventPages(() -> new EventPages(
-            Map.of(CONTACT_PAGE, Set.of("claimantContactPhoneNumber"),
+            Map.of(CONTACT_PAGE, Set.of("claimantContactPhoneNumber", "overriddenClaimantContactEmail",
+                                    "isCorrectClaimantContactEmail"),
                    WANT_TO_UPLOAD_PAGE, Set.of("wantToUploadDocuments"),
                    UPLOAD_PAGE, Set.of("additionalDocuments"),
                    REASONS_PAGE, Set.of("additionalReasonsForPossession")),
@@ -75,7 +77,9 @@ class ClearedAnswersFlowTest {
             String patch = objectMapper.writeValueAsString(invocation.getArgument(1));
             DraftChanges changes = invocation.getArgument(3);
             String existing = storedDraft.get();
-            String merged = existing == null ? patch : merger.mergeJson(existing, patch);
+            String base = existing == null || changes.replacedKeys().isEmpty()
+                ? existing : merger.removeKeys(existing, changes.replacedKeys());
+            String merged = base == null ? patch : merger.mergeJson(base, patch);
             storedDraft.set(merger.applyChanges(merged, changes));
             return null;
         }).when(draftCaseDataService).patchUnsubmittedEventData(anyLong(), any(), any(), any(DraftChanges.class));
@@ -245,4 +249,89 @@ class ClearedAnswersFlowTest {
         // Then
         assertThat(submitPayload.getNoticeServed()).isNull();
     }
+
+    @Test
+    void shouldNotSubmitAnOverrideEmailTheUserNoLongerNeedsOnceTheyConfirmTheEmailIsCorrect() throws Exception {
+        // Given: an override was saved, and the user now says the email is correct, so Manage Case drops it
+        storedDraft.set("""
+            {"isCorrectClaimantContactEmail":"NO","overriddenClaimantContactEmail":"rejected@example.com",
+             "savedPageIds":["contactPreferences"]}""");
+        PCSCase payload = PCSCase.builder().claimantContactPreferences(ClaimantContactPreferences.builder()
+            .isCorrectClaimantContactEmail(VerticalYesNo.YES).build()).build();
+
+        // When
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, CONTACT_PAGE, payload);
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, CONTACT_PAGE, true, payload,
+                              underTest.snapshot(payload));
+        PCSCase submitPayload = PCSCase.builder().build();
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, submitPayload);
+
+        // Then
+        assertThat(objectMapper.readTree(storedDraft.get()).has("overriddenClaimantContactEmail")).isFalse();
+        assertThat(submitPayload.getClaimantContactPreferences().getOverriddenClaimantContactEmail()).isNull();
+        assertThat(submitPayload.getClaimantContactPreferences().getIsCorrectClaimantContactEmail())
+            .isEqualTo(VerticalYesNo.YES);
+    }
+
+    @Test
+    void shouldReplaceANestedAnswerWholesaleSoPartsTheUserRemovedDoNotComeBack() throws Exception {
+        // Given: the draft has the reasons; the user answers No, so Manage Case sends no reasons
+        storedDraft.set("""
+            {"additionalReasonsForPossession":{"hasReasons":"YES","reasons":"old reason"}}""");
+        PCSCase payload = PCSCase.builder()
+            .additionalReasonsForPossession(AdditionalReasons.builder().hasReasons(VerticalYesNo.NO).build())
+            .build();
+
+        // When
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, REASONS_PAGE, payload);
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, REASONS_PAGE, true, payload,
+                              underTest.snapshot(payload));
+        PCSCase submitPayload = PCSCase.builder().build();
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, submitPayload);
+
+        // Then
+        assertThat(objectMapper.readTree(storedDraft.get()).get("additionalReasonsForPossession").has("reasons"))
+            .isFalse();
+        assertThat(submitPayload.getAdditionalReasonsForPossession().getHasReasons()).isEqualTo(VerticalYesNo.NO);
+        assertThat(submitPayload.getAdditionalReasonsForPossession().getReasons()).isNull();
+    }
+
+    @Test
+    void shouldReopenLaterSectionsButKeepTheirAnswersWhenAnEarlierAnswerChanges() {
+        // Given: the user finished About you and Notice with an answer each
+        TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+        TaskListSection<PCSCase> aboutYou = TaskListSection.<PCSCase>builder("about", "About you", "G")
+            .terminalPages(CONTACT_PAGE).build();
+        TaskListSection<PCSCase> notice = TaskListSection.<PCSCase>builder("notice", "Notice", "G")
+            .terminalPages("noticeLast").build();
+        taskList.addSection(aboutYou);
+        aboutYou.addPage(CONTACT_PAGE);
+        taskList.addSection(notice);
+        notice.addPage(WANT_TO_UPLOAD_PAGE);
+        notice.addPage("noticeLast");
+        taskList.setEventPages(() -> new EventPages(
+            Map.of(CONTACT_PAGE, Set.of("claimantContactPhoneNumber"), WANT_TO_UPLOAD_PAGE,
+                   Set.of("wantToUploadDocuments")), Map.of()));
+        taskListRegistry.register(resumePossessionClaim, taskList);
+        storedDraft.set("""
+            {"claimantContactPhoneNumber":"0123","wantToUploadDocuments":"YES",
+             "savedPageIds":["contactPreferences","wantToUploadDocuments","noticeLast"]}""");
+        PCSCase answers = PCSCase.builder().build();
+        assertThat(taskList.statuses(answers, underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim)))
+            .extracting(SectionStatus::status).containsExactly(TaskStatus.DONE, TaskStatus.DONE);
+
+        // When: the user changes the phone number on About you and continues
+        PCSCase payload = PCSCase.builder().claimantContactPreferences(ClaimantContactPreferences.builder()
+            .claimantContactPhoneNumber("0456").build()).build();
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, CONTACT_PAGE, payload);
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, CONTACT_PAGE, true, payload,
+                              underTest.snapshot(payload));
+
+        // Then: Notice is In progress, not Available, because it still has its answer
+        PCSCase draftAnswers = PCSCase.builder().wantToUploadDocuments(VerticalYesNo.YES).build();
+        assertThat(taskList.statuses(draftAnswers, underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim),
+                                     underTest.sectionIdsWithAnswers(resumePossessionClaim, draftAnswers)))
+            .extracting(SectionStatus::status).containsExactly(TaskStatus.DONE, TaskStatus.IN_PROGRESS);
+    }
+
 }

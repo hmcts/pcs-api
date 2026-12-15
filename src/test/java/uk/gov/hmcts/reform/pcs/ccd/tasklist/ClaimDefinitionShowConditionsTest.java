@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 /**
  * Reads the definition written by {@code generateCCDConfig} and checks the evaluator understands every page show
@@ -37,10 +38,12 @@ class ClaimDefinitionShowConditionsTest {
 
         assertThat(conditions).isNotEmpty();
         JsonNode noData = new ObjectMapper().createObjectNode();
+        // evaluate and fieldReferences throw for a condition the evaluator cannot read, where isVisible would
+        // quietly treat the page as shown
         conditions.forEach((page, condition) -> {
-            assertThat(ShowConditionEvaluator.evaluate(condition, noData))
-                .as("page %s condition %s evaluates", page, condition)
-                .isNotNull();
+            assertThatCode(() -> ShowConditionEvaluator.evaluate(condition, noData))
+                .as("page %s condition %s is understood", page, condition)
+                .doesNotThrowAnyException();
             assertThat(ShowConditionEvaluator.fieldReferences(condition))
                 .as("page %s condition %s names its fields", page, condition)
                 .isNotEmpty();

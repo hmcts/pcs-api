@@ -187,4 +187,29 @@ class TaskListTest {
         assertThat(branching.isCompleted(new Claim("England", true), Set.of("short"))).isFalse();
         assertThat(branching.isCompleted(new Claim("England", false), Set.of("short"))).isTrue();
     }
+
+    @Test
+    void shouldBeInProgressWhenASectionHasAnswersButNoPageIsSaved() {
+        List<SectionStatus<Claim>> statuses = underTest.statuses(new Claim("England", true), Set.of(), Set.of("about"));
+
+        assertThat(statuses).extracting(SectionStatus::status)
+            .containsExactly(TaskStatus.IN_PROGRESS, TaskStatus.AVAILABLE, TaskStatus.NOT_AVAILABLE_YET);
+    }
+
+    @Test
+    void shouldBeDoneWhenATerminalPageIsSavedWhateverAnswersItHas() {
+        List<SectionStatus<Claim>> statuses = underTest.statuses(new Claim("England", true), Set.of("aboutLast"),
+                                                                 Set.of("about"));
+
+        assertThat(statuses.getFirst().status()).isEqualTo(TaskStatus.DONE);
+    }
+
+    @Test
+    void shouldNotUnlockASectionThatNeedsOthersJustBecauseTheyHaveAnswers() {
+        List<SectionStatus<Claim>> statuses = underTest.statuses(new Claim("England", true), Set.of(),
+                                                                 Set.of("about", "rent", "submit"));
+
+        assertThat(statuses.getLast().status()).isEqualTo(TaskStatus.NOT_AVAILABLE_YET);
+    }
+
 }

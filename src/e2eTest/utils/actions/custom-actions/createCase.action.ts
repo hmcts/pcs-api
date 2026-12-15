@@ -94,6 +94,7 @@ export class CreateCaseAction implements IAction {
       ['selectAddress', () => this.selectAddress(page, fieldName)],
       ['submitAddressCheckYourAnswers', () => this.submitAddressCheckYourAnswers()],
       ['provideMoreDetailsOfClaim', () => this.provideMoreDetailsOfClaim(page)],
+      ['openAboutYouTask', () => this.openAboutYouTask(page)],
       ['extractCaseIdFromAlert', () => this.extractCaseIdFromAlert(page)],
       ['selectClaimantType', () => this.selectClaimantType(fieldName)],
       ['reloginAndFindTheCase', () => this.reloginAndFindTheCase(fieldName)],
@@ -157,7 +158,7 @@ export class CreateCaseAction implements IAction {
       ['validateErrorPage', () => this.validateErrorPage(fieldName as actionRecord)],
       ['noticeOfChangeSuccessful', () => this.noticeOfChangeSuccessful( page, fieldName as actionRecord)],
       ['createPartialClaimDetails', () => this.createPartialClaimDetails()],
-      ['resumePartialClaim', () => this.resumePartialClaim()],
+      ['resumePartialClaim', () => this.resumePartialClaim(page)],
       ['selectAnEvent', () => this.selectAnEvent(fieldName as actionRecord)],
       ['getAllPartyDetails', () => this.getAllPartyDetails(fieldName as actionRecord)],
 
@@ -827,6 +828,13 @@ export class CreateCaseAction implements IAction {
     await performAction('clickButton', addressDetails.continueButton);
   }
 
+  private async openAboutYouTask(page: Page) {
+    await performAction('clickLink', provideMoreDetailsOfClaim.aboutYouLink);
+    const headings = [provideMoreDetailsOfClaim.claimMadeForHeader, claimantInformation.mainHeader];
+    const anyHeading = new RegExp(headings.map(heading => heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
+    await expect(page.locator('h1').first()).toHaveText(anyHeading, { timeout: LONG_TIMEOUT });
+  }
+
   private async provideMoreDetailsOfClaim(page: Page) {
     await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
     await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
@@ -835,8 +843,7 @@ export class CreateCaseAction implements IAction {
       }).toPass({
         timeout: VERY_LONG_TIMEOUT,
       });
-    await performAction('clickLink', provideMoreDetailsOfClaim.aboutYouLink);
-    await performValidation('mainHeader', claimantInformation.mainHeader);
+    await this.openAboutYouTask(page);
   }
 
   private async selectAdditionalReasonsForPossession(reasons: actionData) {
@@ -2062,9 +2069,8 @@ export class CreateCaseAction implements IAction {
     await performAction('clickButtonAndVerifyPageNavigation', claimType.continueButton, contactPreferences.mainHeader);
   }
 
-  private async resumePartialClaim() {
-    await performAction('clickLink', provideMoreDetailsOfClaim.aboutYouLink);
-    await performValidation('mainHeader', claimantInformation.mainHeader);
+  private async resumePartialClaim(page: Page) {
+    await this.openAboutYouTask(page);
     await performValidation('radioButtonChecked', claimantInformation.yesRadioOption, true);
     await performAction('clickButtonAndVerifyPageNavigation', claimantInformation.continueButton, claimantType.mainHeader);
     await performValidation('radioButtonChecked', claimantType.englandRegisteredProviderForSocialHousingDynamicRadioOption, true);

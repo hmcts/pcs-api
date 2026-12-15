@@ -467,7 +467,10 @@ public class DraftCaseDataService {
 
     private String mergeCaseDataJson(String baseCaseDataJson, String patchCaseDataJson, DraftChanges changes) {
         try {
-            return applyChanges(draftCaseJsonMerger.mergeJson(baseCaseDataJson, patchCaseDataJson), changes);
+            String base = changes.replacedKeys().isEmpty()
+                ? baseCaseDataJson
+                : draftCaseJsonMerger.removeKeys(baseCaseDataJson, changes.replacedKeys());
+            return applyChanges(draftCaseJsonMerger.mergeJson(base, patchCaseDataJson), changes);
         } catch (IOException e) {
             log.error("Unable to merge case data patch JSON", e);
             throw new UnsubmittedDataException("Failed to update draft case data", e);

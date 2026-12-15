@@ -286,33 +286,115 @@ class DraftProgressServiceTest {
         // Then
         verify(draftCaseDataService).patchUnsubmittedEventData(
             CASE_REFERENCE, caseData, resumePossessionClaim,
-            new DraftChanges(Set.of("wantToUploadDocuments"), Set.of(), Set.of()));
+            new DraftChanges(Set.of("wantToUploadDocuments"), Set.of(), Set.of(), Set.of("wantToUploadDocuments")));
     }
 
     @Test
-    void shouldUnsaveTheTerminalPagesOfSectionsTheSavedPagesSectionInvalidates() {
-        // Given
-        TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
-        TaskListSection<PCSCase> tenancy = TaskListSection.<PCSCase>builder("tenancy", "Tenancy", "Group").build();
-        TaskListSection<PCSCase> notice = TaskListSection.<PCSCase>builder("notice", "Notice", "Group")
-            .invalidatedBy("tenancy")
-            .terminalPages("noticeDetails")
-            .build();
-        taskList.addSection(tenancy);
-        tenancy.addPage("groundsPage");
-        taskList.addSection(notice);
-        notice.addPage("noticeDetails");
-        taskListRegistry.register(resumePossessionClaim, taskList);
-        PCSCase caseData = PCSCase.builder().build();
+    void shouldReopenEveryLaterSectionWhenAPageChangesAnAnswer() {
+        // Given: the draft has Yes, and the user now answers No
+        givenSectionsWithAnswerOnFirstPage();
+        givenDraft("{\"noticeServed\":\"YES\"}");
+        PCSCase caseData = PCSCase.builder().noticeServed(YesOrNo.NO).build();
 
         // When
-        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "groundsPage", true, caseData,
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "aboutPage", true, caseData,
+                              underTest.snapshot(caseData));
+
+        // Then: later sections lose their terminal pages, and the section saved does not
+        verify(draftCaseDataService).patchUnsubmittedEventData(
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of("aboutPage"), Set.of(), Set.of("tenancyLast", "circumstancesLast"),
+                             Set.of("noticeServed")));
+    }
+
+    @Test
+    void shouldReopenNothingWhenAPageIsSavedAgainWithTheSameAnswers() {
+        // Given
+        givenSectionsWithAnswerOnFirstPage();
+        givenDraft("{\"noticeServed\":\"YES\",\"savedPageIds\":[\"aboutPage\",\"tenancyLast\"]}");
+        PCSCase caseData = PCSCase.builder().noticeServed(YesOrNo.YES).build();
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "aboutPage", true, caseData,
                               underTest.snapshot(caseData));
 
         // Then
         verify(draftCaseDataService).patchUnsubmittedEventData(
             CASE_REFERENCE, caseData, resumePossessionClaim,
-            new DraftChanges(Set.of("groundsPage"), Set.of(), Set.of("noticeDetails")));
+            new DraftChanges(Set.of("aboutPage"), Set.of(), Set.of(), Set.of("noticeServed")));
+    }
+
+    @Test
+    void shouldNotReopenEarlierSectionsWhenALaterPageChangesAnAnswer() {
+        // Given
+        givenSectionsWithAnswerOnFirstPage();
+        givenDraft("{\"noticeServed\":\"YES\"}");
+        PCSCase caseData = PCSCase.builder().noticeServed(YesOrNo.YES).build();
+
+        // When: a page of the last section is saved
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "circumstancesPage", true, caseData,
+                              underTest.snapshot(caseData));
+
+        // Then
+        verify(draftCaseDataService).patchUnsubmittedEventData(
+            CASE_REFERENCE, caseData, resumePossessionClaim, new DraftChanges(Set.of("circumstancesPage"), Set.of()));
+    }
+
+    @Test
+    void shouldFindTheSectionsThatHaveAnAnswerOnAShownPage() {
+        // Given
+        TaskList<PCSCase> taskList = givenSectionsWithAnswerOnFirstPage();
+        taskList.setEventPages(() -> new EventPages(
+            Map.of("aboutPage", Set.of("noticeServed", "claimantType"),
+                   "tenancyPage", Set.of("claimMadeFor"),
+                   "circumstancesPage", Set.of("additionalDocuments")),
+            Map.of("circumstancesPage", "wantToUploadDocuments=\"YES\"")));
+        PCSCase answers = PCSCase.builder()
+            .claimMadeFor(ClaimMadeFor.A_CLIENT)
+            .additionalDocuments(java.util.List.of())
+            .build();
+
+        // When
+        Set<String> sectionIds = underTest.sectionIdsWithAnswers(resumePossessionClaim, answers);
+
+        // Then: tenancy has an answer; about you has only the options of a list, and circumstances has none
+        assertThat(sectionIds).containsExactly("tenancy");
+    }
+
+    @Test
+    void shouldNotCountTheOptionsOfAListAsAnAnswerButCountTheChoice() throws Exception {
+        // Given
+        TaskList<PCSCase> taskList = givenSectionsWithAnswerOnFirstPage();
+        taskList.setEventPages(() -> new EventPages(Map.of("aboutPage", Set.of("claimantType")), Map.of()));
+        PCSCase optionsOnly = objectMapper.readValue(
+            "{\"claimantType\":{\"listItems\":[{\"code\":\"A\",\"label\":\"A\"}]}}", PCSCase.class);
+        PCSCase chosen = objectMapper.readValue(
+            "{\"claimantType\":{\"value\":{\"code\":\"A\",\"label\":\"A\"},\"listItems\":[]}}",
+            PCSCase.class);
+
+        // Then
+        assertThat(underTest.sectionIdsWithAnswers(resumePossessionClaim, optionsOnly)).isEmpty();
+        assertThat(underTest.sectionIdsWithAnswers(resumePossessionClaim, chosen)).containsExactly("about");
+    }
+
+    private TaskList<PCSCase> givenSectionsWithAnswerOnFirstPage() {
+        TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+        TaskListSection<PCSCase> about = TaskListSection.<PCSCase>builder("about", "About", "Group").build();
+        TaskListSection<PCSCase> tenancy = TaskListSection.<PCSCase>builder("tenancy", "Tenancy", "Group")
+            .terminalPages("tenancyLast").build();
+        taskList.addSection(about);
+        about.addPage("aboutPage");
+        taskList.addSection(tenancy);
+        tenancy.addPage("tenancyPage");
+        tenancy.addPage("tenancyLast");
+        TaskListSection<PCSCase> circumstances = TaskListSection
+            .<PCSCase>builder("circumstances", "Circumstances", "Group").terminalPages("circumstancesLast").build();
+        taskList.addSection(circumstances);
+        circumstances.addPage("circumstancesPage");
+        circumstances.addPage("circumstancesLast");
+        taskList.setEventPages(() -> new EventPages(Map.of("aboutPage", Set.of("noticeServed")), Map.of()));
+        taskListRegistry.register(resumePossessionClaim, taskList);
+        return taskList;
     }
 
     @Test

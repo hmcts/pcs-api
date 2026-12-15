@@ -19,7 +19,6 @@ import {
   claimantType,
   claimType,
   claimantInformation,
-  provideMoreDetailsOfClaim,
   defendantDetails,
   contactPreferences,
   tenancyLicenceDetails,
@@ -101,8 +100,7 @@ test.describe('[Create Case - Resume a saved claim from the task list] @nightly 
     await performAction('clickButtonAndVerifyPageNavigation', claimType.continueButton, contactPreferences.mainHeader);
     await performAction('signOut');
     await performAction('reloginAndFindTheCase', user.localAuthorityOrg1Usr1);
-    await performAction('clickLink', provideMoreDetailsOfClaim.aboutYouLink);
-    await performValidation('mainHeader', claimantInformation.mainHeader);
+    await performAction('openAboutYouTask');
     await performValidation('radioButtonChecked', claimantInformation.yesRadioOption, true);
     await performAction('clickButtonAndVerifyPageNavigation', claimantInformation.continueButton, claimantType.mainHeader);
     await performValidation('radioButtonChecked', claimantType.englandRegisteredProviderForSocialHousingDynamicRadioOption, true);

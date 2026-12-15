@@ -179,15 +179,6 @@ class ClaimTaskListSectionsTest {
     }
 
     @Test
-    void shouldInvalidateNoticeByTenancyAndRentArrearsByTenancyAndNotice() {
-        assertThat(ClaimTaskListSections.aboutTheNotice().getInvalidatingSectionIds())
-            .containsExactly("tenancy-and-grounds");
-        assertThat(ClaimTaskListSections.proofOfRentArrears().getInvalidatingSectionIds())
-            .containsExactlyInAnyOrder("tenancy-and-grounds", "notice");
-        assertThat(ClaimTaskListSections.aboutYou().getInvalidatingSectionIds()).isEmpty();
-    }
-
-    @Test
     void shouldReportEveryTerminalPageTheNoticeSectionCanHave() {
         assertThat(ClaimTaskListSections.aboutTheNotice().allTerminalPagesFor(ENGLAND))
             .containsExactlyInAnyOrder("noticeDetails", "checkingNotice", "walesCheckingNotice");

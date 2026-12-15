@@ -1255,4 +1255,25 @@ class DraftCaseDataServiceTest {
         when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
     }
 
+    @Test
+    void shouldTakeReplacedKeysFromThePatchAloneWhenPatchingExistingDraft() throws JsonProcessingException {
+        // Given
+        PCSCase newCaseData = mock(PCSCase.class);
+        when(objectMapper.writeValueAsString(newCaseData)).thenReturn("new json");
+        DraftChanges changes = new DraftChanges(Set.of(), Set.of(), Set.of(), Set.of("reasons"));
+
+        DraftCaseDataEntity draftCaseDataEntity = mock(DraftCaseDataEntity.class);
+        when(draftCaseDataEntity.getCaseData()).thenReturn("existing json");
+        when(draftCaseJsonMerger.removeKeys("existing json", Set.of("reasons"))).thenReturn("existing without");
+        when(draftCaseJsonMerger.mergeJson("existing without", "new json")).thenReturn("merged json");
+        when(draftCaseJsonMerger.applyChanges("merged json", changes)).thenReturn("merged with changes");
+        stubUserDraft(Optional.of(draftCaseDataEntity));
+
+        // When
+        underTest.patchUnsubmittedEventData(CASE_REFERENCE, newCaseData, eventId, changes);
+
+        // Then
+        verify(draftCaseDataEntity).setCaseData("merged with changes");
+    }
+
 }

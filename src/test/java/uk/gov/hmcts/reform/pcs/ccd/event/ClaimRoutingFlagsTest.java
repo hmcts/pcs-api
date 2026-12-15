@@ -69,7 +69,9 @@ class ClaimRoutingFlagsTest {
             .thenAnswer(invocation -> Optional.ofNullable(storedDraft.get()));
         lenient().doAnswer(invocation -> {
             String patch = objectMapper.writeValueAsString(invocation.getArgument(1));
-            storedDraft.set(merger.applyChanges(merger.mergeJson(storedDraft.get(), patch), invocation.getArgument(3)));
+            DraftChanges changes = invocation.getArgument(3);
+            String base = merger.removeKeys(storedDraft.get(), changes.replacedKeys());
+            storedDraft.set(merger.applyChanges(merger.mergeJson(base, patch), changes));
             return null;
         }).when(draftCaseDataService).patchUnsubmittedEventData(anyLong(), any(), any(), any(DraftChanges.class));
 

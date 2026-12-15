@@ -274,4 +274,19 @@ class DraftCaseJsonMergerTest {
             .containsExactly("a", "c", "d");
     }
 
+    @Test
+    void shouldRemoveTopLevelKeysSoAPatchReplacesThemWholesale() throws JsonProcessingException {
+        // Given
+        String draft = "{\"reasons\":{\"has\":\"YES\",\"text\":\"old\"},\"other\":\"kept\"}";
+
+        // When
+        String replaced = underTest.mergeJson(underTest.removeKeys(draft, Set.of("reasons")),
+                                              "{\"reasons\":{\"has\":\"NO\"}}");
+
+        // Then
+        JsonNode json = objectMapper.readTree(replaced);
+        assertThat(json.at("/reasons")).isEqualTo(objectMapper.readTree("{\"has\":\"NO\"}"));
+        assertThat(json.get("other").asText()).isEqualTo("kept");
+    }
+
 }

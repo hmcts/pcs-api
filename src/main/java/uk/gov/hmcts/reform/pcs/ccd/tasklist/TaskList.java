@@ -51,6 +51,15 @@ public class TaskList<T> {
      * that requires other sections is Not available yet until each of them, where it applies, is Done.
      */
     public List<SectionStatus<T>> statuses(T data, Set<String> savedPageIds) {
+        return statuses(data, savedPageIds, Set.of());
+    }
+
+    /**
+     * As above, and a section that has answers in the draft is In progress even before a page of it is saved.
+     *
+     * @param sectionIdsWithAnswers IDs of sections whose pages have an answer in the draft
+     */
+    public List<SectionStatus<T>> statuses(T data, Set<String> savedPageIds, Set<String> sectionIdsWithAnswers) {
         List<TaskListSection<T>> applicable = sections.stream()
             .filter(section -> section.appliesTo(data))
             .toList();
@@ -58,23 +67,28 @@ public class TaskList<T> {
         return applicable.stream()
             .map(section -> new SectionStatus<>(
                 section,
-                statusOf(section, applicable, data, savedPageIds),
+                statusOf(section, applicable, data, savedPageIds, sectionIdsWithAnswers),
                 section.entryPageFor(data)))
             .toList();
     }
 
     public String render(T data, Set<String> savedPageIds) {
-        return TaskListRenderer.render(eventId, statuses(data, savedPageIds));
+        return render(data, savedPageIds, Set.of());
+    }
+
+    public String render(T data, Set<String> savedPageIds, Set<String> sectionIdsWithAnswers) {
+        return TaskListRenderer.render(eventId, statuses(data, savedPageIds, sectionIdsWithAnswers));
     }
 
     private TaskStatus statusOf(TaskListSection<T> section,
                                 List<TaskListSection<T>> applicable,
                                 T data,
-                                Set<String> savedPageIds) {
+                                Set<String> savedPageIds,
+                                Set<String> sectionIdsWithAnswers) {
         if (!prerequisitesAreDone(section, applicable, data, savedPageIds)) {
             return TaskStatus.NOT_AVAILABLE_YET;
         }
-        return ownStatus(section, data, savedPageIds);
+        return ownStatus(section, data, savedPageIds, sectionIdsWithAnswers);
     }
 
     private boolean prerequisitesAreDone(TaskListSection<T> section,
@@ -88,10 +102,12 @@ public class TaskList<T> {
             .allMatch(other -> other.isCompleted(data, savedPageIds));
     }
 
-    private TaskStatus ownStatus(TaskListSection<T> section, T data, Set<String> savedPageIds) {
+    private TaskStatus ownStatus(TaskListSection<T> section, T data, Set<String> savedPageIds,
+                                 Set<String> sectionIdsWithAnswers) {
         if (section.isCompleted(data, savedPageIds)) {
             return TaskStatus.DONE;
         }
-        return section.hasSavedPage(savedPageIds) ? TaskStatus.IN_PROGRESS : TaskStatus.AVAILABLE;
+        boolean started = section.hasSavedPage(savedPageIds) || sectionIdsWithAnswers.contains(section.getId());
+        return started ? TaskStatus.IN_PROGRESS : TaskStatus.AVAILABLE;
     }
 }
