@@ -8,7 +8,8 @@ import { expect, test } from '@utils/test-fixtures';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { waitForSpinner } from '@utils/common/locator.utils';
-import { VERY_LONG_TIMEOUT } from 'playwright.config';
+import { SHORT_TIMEOUT, VERY_LONG_TIMEOUT } from 'playwright.config';
+import { fetchFeePayments } from '@utils/common/feePayment.utils';
 import {
   cancelPayment,
   caseSummary,
@@ -19,10 +20,12 @@ import {
   user
 } from '@data/page-data';
 import { history } from '@data/page-data/history.page.data';
-import {BrowserContext, Page} from "@playwright/test";
+import {Browser, BrowserContext, Page} from "@playwright/test";
 import {refundAndRemission} from "@data/user-data/staff.user.data";
 import {dismissCookieBanner} from '@config/cookie-banner';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
+
+const CALLBACK_TIMEOUT = 5 * 60 * 1000;
 
 test.use({ storageState: undefined });
 
@@ -36,6 +39,36 @@ async function clearBrowserSession(page: Page, context: BrowserContext): Promise
       // Ignore if storage is not accessible
     }
   });
+}
+
+async function payByCardOnGovPay(browser: Browser): Promise<void> {
+  await performAction('clickPayNowLink', serviceRequest.payNowLink);
+  await performAction('selectPaymentByCard', {
+    amountLabel: serviceRequest.amountToPayLabel,
+    payByOption: serviceRequest.payByCardRadioOption,
+    continueButton: serviceRequest.continueButton
+  });
+  const browserName = browser.browserType().name();
+  if (browserName === 'chromium') {
+    await performValidation('mainHeader', enterPaymentDetails.mainHeader);
+  } else {
+    await performValidation('mainHeader', enterPaymentDetails.cardDetailsMainHeader);
+  }
+  await performAction('enterPaymentDetails', {
+    cardInput: enterPaymentDetails.cardNoInputText,
+    monthInput: enterPaymentDetails.monthTextInput,
+    yearInput: enterPaymentDetails.yearTextInput,
+    nameInput: enterPaymentDetails.nameOnCardTextInput,
+    cardSecInput: enterPaymentDetails.cardSecurityCodeTextInput,
+    address1Input: enterPaymentDetails.addressLine1TextInput,
+    address2Input: enterPaymentDetails.addressLine2TextInput,
+    townInput: enterPaymentDetails.TownOrCityTextInput,
+    countryInput: enterPaymentDetails.countryTextInput,
+    postCodeInput: enterPaymentDetails.postcodeTextInput,
+    emailInput: enterPaymentDetails.emailTextInput
+  });
+  await performValidation('mainHeader', confirmYourPayment.mainHeader);
+  await performAction('clickButton', confirmYourPayment.confirmButton);
 }
 
 test.beforeEach(async ({ page, context }) => {
@@ -90,33 +123,7 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
   });
 
   test('Fee And Pay - Pay by Card', async ({ page, context, browser }) => {
-    await performAction('clickPayNowLink', serviceRequest.payNowLink);
-    await performAction('selectPaymentByCard', {
-      amountLabel: serviceRequest.amountToPayLabel,
-      payByOption: serviceRequest.payByCardRadioOption,
-      continueButton: serviceRequest.continueButton
-    });
-    const browserName = browser.browserType().name();
-    if (browserName === 'chromium') {
-      await performValidation('mainHeader', enterPaymentDetails.mainHeader);
-    } else {
-      await performValidation('mainHeader', enterPaymentDetails.cardDetailsMainHeader);
-    }
-    await performAction('enterPaymentDetails', {
-      cardInput: enterPaymentDetails.cardNoInputText,
-      monthInput: enterPaymentDetails.monthTextInput,
-      yearInput: enterPaymentDetails.yearTextInput,
-      nameInput: enterPaymentDetails.nameOnCardTextInput,
-      cardSecInput: enterPaymentDetails.cardSecurityCodeTextInput,
-      address1Input: enterPaymentDetails.addressLine1TextInput,
-      address2Input: enterPaymentDetails.addressLine2TextInput,
-      townInput: enterPaymentDetails.TownOrCityTextInput,
-      countryInput: enterPaymentDetails.countryTextInput,
-      postCodeInput: enterPaymentDetails.postcodeTextInput,
-      emailInput: enterPaymentDetails.emailTextInput
-    });
-    await performValidation('mainHeader', confirmYourPayment.mainHeader);
-    await performAction('clickButton', confirmYourPayment.confirmButton);
+    await payByCardOnGovPay(browser);
     await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
     await performAction('clickButton', serviceRequest.returnToServiceRequestLink);
     await page.waitForLoadState();
@@ -131,6 +138,24 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
       endState: history.endStateTableHeader,
       historyStatus: history.caseIssuedTableHeader
     });
+  });
+
+  test('Fee And Pay - Card payment is reported back to the case by the payment callback', async ({ browser }) => {
+    test.skip(
+      Boolean(process.env.MANAGE_CASE_BASE_URL?.includes('api-pr')),
+      'The ccpay callback is only verified in AAT, see POFCC-229'
+    );
+    await payByCardOnGovPay(browser);
+    await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
+    await expect.poll(
+      async () => (await fetchFeePayments()).map(fee => fee.paymentStatus),
+      {
+        message: 'pcs-api never received the /payment-update callback from ccpay: check the service request callback ' +
+          'URL, the ccpay-service-callback-topic subscription and the callback function URL allow-list and S2S',
+        timeout: CALLBACK_TIMEOUT,
+        intervals: [SHORT_TIMEOUT],
+      }
+    ).toContain('PAID');
   });
 
   test('Fee And Pay - Cancel Payment from You Card Details Page', async ({ page, context, browser }) => {
