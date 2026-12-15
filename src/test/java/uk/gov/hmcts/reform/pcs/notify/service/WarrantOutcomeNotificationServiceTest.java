@@ -25,7 +25,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.notify.PebbleEmailTemplate;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationRecipient;
-import uk.gov.hmcts.reform.pcs.notify.template.TemplateLanguage;
+import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplateLanguage;
 import uk.gov.hmcts.reform.pcs.notify.template.WarrantOutcomeEmailTemplate;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.TemplatePersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.enforcement.WarrantOutcomePersonalisation;
@@ -116,7 +116,7 @@ class WarrantOutcomeNotificationServiceTest {
         // Then
         verify(emailService).sendEmail(eq(claimantRecipient),
                                        eq(expectedEmailTemplate),
-                                       eq(TemplateLanguage.ENGLISH),
+                                       eq(EmailTemplateLanguage.ENGLISH),
                                        personalisationCaptor.capture(),
                                        eq(NotificationClaimType.ENFORCEMENT)
         );
@@ -192,7 +192,7 @@ class WarrantOutcomeNotificationServiceTest {
         // Then
         verify(emailService).sendEmail(eq(claimantRecipient),
                                        eq(expectedEmailTemplate),
-                                       eq(TemplateLanguage.ENGLISH),
+                                       eq(EmailTemplateLanguage.ENGLISH),
                                        personalisationCaptor.capture(),
                                        eq(NotificationClaimType.ENFORCEMENT)
         );
@@ -246,7 +246,7 @@ class WarrantOutcomeNotificationServiceTest {
     @ParameterizedTest
     @MethodSource("languageScenarios")
     void shouldSetLanguageBasedOnLegislativeCountry(LegislativeCountry legislativeCountry,
-                                                    TemplateLanguage expectedTemplateLanguage) {
+                                                    EmailTemplateLanguage expectedTemplateLanguage) {
         // Given
         when(pcsCaseEntity.getLegislativeCountry()).thenReturn(legislativeCountry);
 
@@ -298,7 +298,7 @@ class WarrantOutcomeNotificationServiceTest {
         // Then
         verify(emailService).sendEmail(eq(claimantRecipient),
                                        any(),
-                                       eq(TemplateLanguage.ENGLISH),
+                                       eq(EmailTemplateLanguage.ENGLISH),
                                        personalisationCaptor.capture(),
                                        eq(NotificationClaimType.ENFORCEMENT)
         );
@@ -436,12 +436,12 @@ class WarrantOutcomeNotificationServiceTest {
 
     private static Stream<Arguments> languageScenarios() {
         return Stream.of(
-            arguments(LegislativeCountry.ENGLAND, TemplateLanguage.ENGLISH),
-            arguments(LegislativeCountry.WALES, TemplateLanguage.WELSH),
-            arguments(LegislativeCountry.SCOTLAND, TemplateLanguage.ENGLISH),
-            arguments(LegislativeCountry.ISLE_OF_MAN, TemplateLanguage.ENGLISH),
-            arguments(LegislativeCountry.CHANNEL_ISLANDS, TemplateLanguage.ENGLISH),
-            arguments(LegislativeCountry.NORTHERN_IRELAND, TemplateLanguage.ENGLISH)
+            arguments(LegislativeCountry.ENGLAND, EmailTemplateLanguage.ENGLISH),
+            arguments(LegislativeCountry.WALES, EmailTemplateLanguage.WELSH),
+            arguments(LegislativeCountry.SCOTLAND, EmailTemplateLanguage.ENGLISH),
+            arguments(LegislativeCountry.ISLE_OF_MAN, EmailTemplateLanguage.ENGLISH),
+            arguments(LegislativeCountry.CHANNEL_ISLANDS, EmailTemplateLanguage.ENGLISH),
+            arguments(LegislativeCountry.NORTHERN_IRELAND, EmailTemplateLanguage.ENGLISH)
         );
     }
 

@@ -10,7 +10,7 @@ import uk.gov.hmcts.reform.pcs.notify.PebbleEmailTemplate;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationRecipient;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
-import uk.gov.hmcts.reform.pcs.notify.template.TemplateLanguage;
+import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplateLanguage;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.PreRenderedPersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.TemplatePersonalisation;
 
@@ -43,7 +43,7 @@ public class EmailService {
      */
     public void sendEmail(NotificationRecipient recipient,
                           PebbleEmailTemplate pebbleEmailTemplate,
-                          TemplateLanguage templateLanguage,
+                          EmailTemplateLanguage templateLanguage,
                           TemplatePersonalisation templatePersonalisation,
                           NotificationClaimType notificationType) {
 
@@ -79,7 +79,7 @@ public class EmailService {
         return writer.toString().trim();
     }
 
-    private static String getEmailSubject(PebbleEmailTemplate emailTemplate, TemplateLanguage templateLanguage) {
+    private static String getEmailSubject(PebbleEmailTemplate emailTemplate, EmailTemplateLanguage templateLanguage) {
         return switch (templateLanguage) {
             case ENGLISH -> getEnglishSubject(emailTemplate);
             case WELSH -> getEnglishSubject(emailTemplate) + " / " + getWelshSubject(emailTemplate);

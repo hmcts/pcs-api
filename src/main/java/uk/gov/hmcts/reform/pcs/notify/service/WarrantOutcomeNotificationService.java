@@ -14,7 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationRecipient;
-import uk.gov.hmcts.reform.pcs.notify.template.TemplateLanguage;
+import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplateLanguage;
 import uk.gov.hmcts.reform.pcs.notify.template.WarrantOutcomeEmailTemplate;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.enforcement.WarrantOutcomePersonalisation;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
@@ -53,11 +53,11 @@ public class WarrantOutcomeNotificationService {
             .ifPresent(emailTemplate -> {
                 PartyEntity claimantParty = partyService.getPrimaryClaimantPartyEntity(pcsCaseEntity);
 
-                TemplateLanguage templateLanguage;
+                EmailTemplateLanguage templateLanguage;
                 if (pcsCaseEntity.getLegislativeCountry() == LegislativeCountry.WALES) {
-                    templateLanguage = TemplateLanguage.WELSH;
+                    templateLanguage = EmailTemplateLanguage.WELSH;
                 } else {
-                    templateLanguage = TemplateLanguage.ENGLISH;
+                    templateLanguage = EmailTemplateLanguage.ENGLISH;
                 }
 
                 ClaimEntity mainClaim = pcsCaseEntity.getMainClaim();

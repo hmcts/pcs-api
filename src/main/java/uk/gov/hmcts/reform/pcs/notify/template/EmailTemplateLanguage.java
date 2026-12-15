@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 
 @Getter
 @RequiredArgsConstructor
-public enum TemplateLanguage {
+public enum EmailTemplateLanguage {
 
     ENGLISH("en"),
     WELSH("cy");

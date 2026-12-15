@@ -17,7 +17,7 @@ import org.mockito.quality.Strictness;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationRecipient;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
-import uk.gov.hmcts.reform.pcs.notify.template.TemplateLanguage;
+import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplateLanguage;
 import uk.gov.hmcts.reform.pcs.notify.template.WarrantOutcomeEmailTemplate;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.TemplatePersonalisation;
 
@@ -61,8 +61,8 @@ class EmailServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(TemplateLanguage.class)
-    void shouldRenderTemplateSpecificToTemplateLanguage(TemplateLanguage templateLanguage) throws IOException {
+    @EnumSource(EmailTemplateLanguage.class)
+    void shouldRenderTemplateSpecificToTemplateLanguage(EmailTemplateLanguage templateLanguage) throws IOException {
         NotificationRecipient recipient = mock(NotificationRecipient.class);
         TemplatePersonalisation personalisation = mock(TemplatePersonalisation.class);
         WarrantOutcomeEmailTemplate emailTemplate = WARRANT_OUTCOME_OTHER_INTERIM_RETURN;
@@ -90,7 +90,7 @@ class EmailServiceTest {
         PebbleTemplate pebbleTemplate = stubPebbleTemplate("some rendered content");
 
         // When
-        underTest.sendEmail(recipient, WARRANT_OUTCOME_EXPIRED, TemplateLanguage.WELSH, personalisation, ENFORCEMENT);
+        underTest.sendEmail(recipient, WARRANT_OUTCOME_EXPIRED, EmailTemplateLanguage.WELSH, personalisation, ENFORCEMENT);
 
         // Then
         verify(pebbleTemplate).evaluate(any(Writer.class), templateContextCaptor.capture());
@@ -110,7 +110,7 @@ class EmailServiceTest {
         underTest.sendEmail(
             recipient,
             WARRANT_OUTCOME_OTHER_INTERIM_RETURN,
-            TemplateLanguage.WELSH,
+            EmailTemplateLanguage.WELSH,
             personalisation,
             notificationType
         );
@@ -130,7 +130,7 @@ class EmailServiceTest {
 
     @ParameterizedTest
     @MethodSource("subjectLanguageScenarios")
-    void shouldSetSubjectBasedOnTemplateLanguage(TemplateLanguage templateLanguage,
+    void shouldSetSubjectBasedOnTemplateLanguage(EmailTemplateLanguage templateLanguage,
                                                  WarrantOutcomeEmailTemplate emailTemplate,
                                                  String expectedSubject) throws IOException {
 
@@ -164,12 +164,12 @@ class EmailServiceTest {
     private static Stream<Arguments> subjectLanguageScenarios() {
         return Stream.of(
             arguments(
-                TemplateLanguage.ENGLISH,
+                EmailTemplateLanguage.ENGLISH,
                 WARRANT_OUTCOME_EXPIRED,
                 "Your warrant has expired"
             ),
             arguments(
-                TemplateLanguage.WELSH,
+                EmailTemplateLanguage.WELSH,
                 WARRANT_OUTCOME_EXPIRED,
                 "Your warrant has expired / Mae eich warant wedi dod i ben"
             )
