@@ -35,10 +35,8 @@ public enum FeatureFlag {
     // Gives chosen users the updated Manage hearing before case management release 2, which gives it to all court
     // staff.
     MANAGE_HEARING_R2("manage-hearing-r-2-enabled", false, true),
-    BAILIFF_MANAGEMENT_ENABLED("bailiff-management-enabled", false),
     PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false),
     FEE_REFRESH("fee-refresh-enabled", false);
-    PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false);
 
     private final String key;
     private final boolean defaultValue;
