@@ -1,8 +1,10 @@
 package uk.gov.hmcts.reform.pcs.ccd.tasklist;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import uk.gov.hmcts.ccd.sdk.api.DisplayContext;
 import uk.gov.hmcts.ccd.sdk.api.Field;
 import uk.gov.hmcts.ccd.sdk.api.FieldCollection;
+import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -11,7 +13,9 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * What an event's pages ask for and when they are shown, read from the SDK's field collection.
+ * What an event's pages ask for and when they are shown, read from the SDK's field collection. Only a page's
+ * editable fields, those the user can answer, count as the page's own; a read-only or never-shown field is routing
+ * state that Manage Case leaves out of a payload.
  *
  * <p>The field IDs there are the JSON keys of the case data: fields of {@code @JsonUnwrapped} objects appear flat
  * with their prefix, and a complex field appears under its own name.
@@ -29,12 +33,13 @@ public final class EventPages {
     }
 
     /**
-     * A key that appears on exactly one page belongs to that page. A key shown on several pages is left out,
-     * because the answer on any one of them is not the whole story.
+     * An editable key that appears on exactly one page belongs to that page. A key shown on several pages is left
+     * out, because the answer on any one of them is not the whole story.
      */
     @SuppressWarnings({"rawtypes", "unchecked"})
     public static EventPages from(FieldCollection fieldCollection) {
         Map<String, Set<String>> pagesByKey = new HashMap<>();
+        Set<String> editableKeys = new HashSet<>();
         Map<String, String> conditions = new HashMap<>();
         if (fieldCollection != null) {
             if (fieldCollection.getFields() != null) {
@@ -42,6 +47,9 @@ public final class EventPages {
                     Field field = builder.build();
                     if (field.getPage() != null && field.getId() != null) {
                         pagesByKey.computeIfAbsent(field.getId(), id -> new HashSet<>()).add(field.getPage());
+                        if (isEditable(field)) {
+                            editableKeys.add(field.getId());
+                        }
                     }
                 }
             }
@@ -52,11 +60,17 @@ public final class EventPages {
 
         Map<String, Set<String>> owned = new HashMap<>();
         pagesByKey.forEach((key, pages) -> {
-            if (pages.size() == 1) {
+            if (pages.size() == 1 && editableKeys.contains(key)) {
                 owned.computeIfAbsent(pages.iterator().next(), page -> new HashSet<>()).add(key);
             }
         });
         return new EventPages(owned, conditions);
+    }
+
+    @SuppressWarnings("rawtypes")
+    private static boolean isEditable(Field field) {
+        DisplayContext context = field.getContext();
+        return context != DisplayContext.ReadOnly && !ShowConditions.NEVER_SHOW.equals(field.getShowCondition());
     }
 
     public Set<String> ownedKeys(String pageId) {

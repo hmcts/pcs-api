@@ -187,10 +187,4 @@ class TaskListTest {
         assertThat(branching.isCompleted(new Claim("England", true), Set.of("short"))).isFalse();
         assertThat(branching.isCompleted(new Claim("England", false), Set.of("short"))).isTrue();
     }
-
-    @Test
-    void shouldFindSectionById() {
-        assertThat(underTest.findSection("rent")).contains(rent);
-        assertThat(underTest.findSection("missing")).isEmpty();
-    }
 }

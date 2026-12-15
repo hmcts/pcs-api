@@ -2,8 +2,10 @@ package uk.gov.hmcts.reform.pcs.ccd.tasklist;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import uk.gov.hmcts.ccd.sdk.api.DisplayContext;
 import uk.gov.hmcts.ccd.sdk.api.Field;
 import uk.gov.hmcts.ccd.sdk.api.FieldCollection;
+import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 
 import java.util.List;
 import java.util.Map;
@@ -83,4 +85,25 @@ class EventPagesTest {
     void shouldBeEmptyWithoutAFieldCollection() {
         assertThat(EventPages.from(null).ownedKeys("anything")).isEmpty();
     }
+
+    @Test
+    void shouldOnlyTreatEditableFieldsAsAPagesOwn() {
+        // Given: routing flags are read-only or never shown, which Manage Case leaves out of a payload
+        FieldCollection fieldCollection = FieldCollection.builder()
+            .fields(List.of(
+                Field.builder().id("reasons").page("p").context(DisplayContext.Optional),
+                Field.builder().id("mandatoryAnswer").page("p").context(DisplayContext.Mandatory),
+                Field.builder().id("details").page("p").context(DisplayContext.Complex),
+                Field.builder().id("showRentSectionPage").page("p").context(DisplayContext.ReadOnly),
+                Field.builder().id("hiddenOptional").page("p").context(DisplayContext.Optional)
+                    .showCondition(ShowConditions.NEVER_SHOW)))
+            .build();
+
+        // When
+        EventPages pages = EventPages.from(fieldCollection);
+
+        // Then
+        assertThat(pages.ownedKeys("p")).containsExactlyInAnyOrder("reasons", "mandatoryAnswer", "details");
+    }
+
 }

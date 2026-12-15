@@ -3,7 +3,6 @@ package uk.gov.hmcts.reform.pcs.ccd.tasklist;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -44,10 +43,6 @@ public class TaskList<T> {
 
     public List<TaskListSection<T>> getSections() {
         return List.copyOf(sections);
-    }
-
-    public Optional<TaskListSection<T>> findSection(String sectionId) {
-        return sections.stream().filter(section -> section.getId().equals(sectionId)).findFirst();
     }
 
     /**

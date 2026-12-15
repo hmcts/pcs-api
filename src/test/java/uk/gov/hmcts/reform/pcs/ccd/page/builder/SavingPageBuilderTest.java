@@ -157,8 +157,11 @@ class SavingPageBuilderTest {
 
             // Then
             assertThat(taskList.getSections()).containsExactly(first, second);
-            assertThat(first.getPageIds()).containsExactly("a", "b");
-            assertThat(second.getPageIds()).containsExactly("c");
+            assertThat(first.containsPage("a")).isTrue();
+            assertThat(first.containsPage("b")).isTrue();
+            assertThat(first.containsPage("c")).isFalse();
+            assertThat(first.containsPage("before-any-section")).isFalse();
+            assertThat(second.containsPage("c")).isTrue();
         }
 
         @Test
@@ -170,7 +173,7 @@ class SavingPageBuilderTest {
             underTest.section(section).page("a");
 
             // Then
-            assertThat(section.getPageIds()).isEmpty();
+            assertThat(section.containsPage("a")).isFalse();
         }
 
         @Test

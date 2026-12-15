@@ -108,7 +108,7 @@ class ClearedAnswersFlowTest {
     }
 
     @Test
-    void shouldNotSubmitAdditionalDocumentsOnceTheUserChangesTheirAnswerFromYesToNo() throws Exception {
+    void shouldLeaveOutAdditionalDocumentsOnceTheUserChangesTheirAnswerFromYesToNo() throws Exception {
         // Given: documents were uploaded when the answer was Yes
         storedDraft.set("""
             {"wantToUploadDocuments":"YES",
@@ -121,17 +121,24 @@ class ClearedAnswersFlowTest {
         assertThat(payload.getAdditionalDocuments()).as("not restored before the callback").isNull();
         underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, WANT_TO_UPLOAD_PAGE, true, payload,
                               underTest.snapshot(payload));
+        assertThat(underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim))
+            .containsExactlyInAnyOrder(WANT_TO_UPLOAD_PAGE, UPLOAD_PAGE);
 
         // And later submits from a deep link to the final section
         PCSCase submitPayload = PCSCase.builder().build();
         underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, submitPayload);
 
         // Then
-        assertThat(objectMapper.readTree(storedDraft.get()).has("additionalDocuments")).isFalse();
         assertThat(submitPayload.getAdditionalDocuments()).isNull();
         assertThat(submitPayload.getWantToUploadDocuments()).isEqualTo(VerticalYesNo.NO);
-        assertThat(underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim))
+        assertThat(underTest.savedVisiblePageIds(CASE_REFERENCE, resumePossessionClaim, submitPayload))
             .containsExactly(WANT_TO_UPLOAD_PAGE);
+
+        // And the draft still holds the documents, in case the user changes the answer back
+        assertThat(objectMapper.readTree(storedDraft.get()).has("additionalDocuments")).isTrue();
+        PCSCase changedBack = PCSCase.builder().wantToUploadDocuments(VerticalYesNo.YES).build();
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, WANT_TO_UPLOAD_PAGE, changedBack);
+        assertThat(changedBack.getAdditionalDocuments()).hasSize(1);
     }
 
     @Test

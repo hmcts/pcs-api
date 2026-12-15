@@ -69,6 +69,15 @@ class CreateAndResumePossessionClaimEventsCallbackTests extends BaseApi {
         apiSteps.checkStatusCode(200);
         apiSteps.theResponseBodyMatchesTheExpectedResponse(
             "/responses/createPossessionClaim-submitEventCallbackResponse.json");
+
+        String nextSteps = "case_details.case_data.nextStepsMarkdown";
+        apiSteps.theResponseBodyStringMatches(nextSteps, "Provide more details about your claim");
+        apiSteps.theResponseBodyStringMatches(
+            nextSteps,
+            "<a[^>]*href=\"[^\"]*/trigger/resumePossessionClaim/resumePossessionClaim"
+                + "(claimMadeForPage|claimantInformation)\"[^>]*>About you and your contact preferences</a>");
+        // Every section other than About you waits for it, and Proof of rent arrears does not apply yet
+        apiSteps.theResponseBodyStringContainsTimes(nextSteps, "Not available yet", 6);
     }
 
     @Title("resumePossessionClaim start event callback test - returns 200")

@@ -18,7 +18,6 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -47,7 +46,6 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 import static java.util.Optional.ofNullable;
@@ -170,7 +168,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
     /**
      * A legal representative enters the event at a task list section rather than at the resume page, so the saved
      * answers are loaded here. The resume page is then hidden, and its answer cleared so a saved 'start again'
-     * cannot discard the draft. Answers for the private landlord journey are dropped while it is switched off.
+     * cannot discard the draft.
      */
     private void loadSavedAnswersForLegalRepresentative(long caseReference, PCSCase caseData) {
         if (caseData.getHasUnsubmittedCaseData() != YesOrNo.YES || securityContextService.isCitizen()) {
@@ -179,13 +177,6 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
         draftProgressService.mergeSavedAnswers(caseReference, resumePossessionClaim, caseData);
         caseData.setHasUnsubmittedCaseData(YesOrNo.NO);
         caseData.setResumeClaimKeepAnswers(null);
-
-        if (!FeatureFlags.isLrPrivateLandlordMakeAClaimEnabled(caseData)) {
-            caseData.setClaimMadeFor(null);
-            caseData.setClientClaimantDetails(null);
-            draftProgressService.discardFromDraft(
-                caseReference, resumePossessionClaim, Set.of("claimMadeFor", "clientClaimantDetails"));
-        }
     }
 
     private void setUnsubmittedCaseDataFlag(long caseReference, PCSCase caseData) {

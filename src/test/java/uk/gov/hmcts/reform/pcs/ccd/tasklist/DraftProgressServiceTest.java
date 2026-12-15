@@ -8,8 +8,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
+import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseJsonMerger;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftChanges;
@@ -23,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -251,13 +255,160 @@ class DraftProgressServiceTest {
     }
 
     @Test
-    void shouldDiscardKeysFromTheDraftWithoutChangingOtherAnswers() {
+    void shouldChangeNothingButTheAnswersWhenThePageIsRejected() {
+        // Given
+        givenPages(Map.of("rent", Set.of("showRentSectionPage")), Map.of());
+        PCSCase caseData = PCSCase.builder().showRentSectionPage(YesOrNo.YES).noticeServed(YesOrNo.YES).build();
+        JsonNode before = underTest.snapshot(caseData);
+        caseData.setShowRentSectionPage(null);
+        caseData.setNoticeServed(null);
+
         // When
-        underTest.discardFromDraft(CASE_REFERENCE, resumePossessionClaim, Set.of("claimMadeFor"));
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "checkingNotice", false, caseData, before);
 
         // Then
         verify(draftCaseDataService).patchUnsubmittedEventData(
-            CASE_REFERENCE, Map.of(), resumePossessionClaim, new DraftChanges(Set.of(), Set.of("/claimMadeFor")));
+            CASE_REFERENCE, caseData, resumePossessionClaim, DraftChanges.NONE);
+    }
+
+    @Test
+    void shouldNotDeleteTheAnswersOfAHiddenPageWhenSaving() {
+        // Given: wantToUploadDocuments is now No, which hides the upload page
+        givenPages(Map.of("uploadAdditionalDocuments", Set.of("additionalDocuments"),
+                          "wantToUploadDocuments", Set.of("wantToUploadDocuments")),
+                   Map.of("uploadAdditionalDocuments", "wantToUploadDocuments=\"YES\""));
+        PCSCase caseData = PCSCase.builder().wantToUploadDocuments(VerticalYesNo.NO).build();
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "wantToUploadDocuments", true, caseData,
+                              underTest.snapshot(caseData));
+
+        // Then
+        verify(draftCaseDataService).patchUnsubmittedEventData(
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of("wantToUploadDocuments"), Set.of(), Set.of()));
+    }
+
+    @Test
+    void shouldUnsaveTheTerminalPagesOfSectionsTheSavedPagesSectionInvalidates() {
+        // Given
+        TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+        TaskListSection<PCSCase> tenancy = TaskListSection.<PCSCase>builder("tenancy", "Tenancy", "Group").build();
+        TaskListSection<PCSCase> notice = TaskListSection.<PCSCase>builder("notice", "Notice", "Group")
+            .invalidatedBy("tenancy")
+            .terminalPages("noticeDetails")
+            .build();
+        taskList.addSection(tenancy);
+        tenancy.addPage("groundsPage");
+        taskList.addSection(notice);
+        notice.addPage("noticeDetails");
+        taskListRegistry.register(resumePossessionClaim, taskList);
+        PCSCase caseData = PCSCase.builder().build();
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "groundsPage", true, caseData,
+                              underTest.snapshot(caseData));
+
+        // Then
+        verify(draftCaseDataService).patchUnsubmittedEventData(
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of("groundsPage"), Set.of(), Set.of("noticeDetails")));
+    }
+
+    @Test
+    void shouldNotMergeFeatureFlagsBackFromTheDraftAndUseLiveOnesWhenThePayloadHasNone() throws Exception {
+        // Given
+        givenLiveFlags(VerticalYesNo.YES);
+        givenDraft(objectMapper.writeValueAsString(PCSCase.builder()
+            .featureFlags(FeatureFlags.builder().lrPrivateLandlordMakeAClaimEnabled(VerticalYesNo.NO)
+                              .release1dot2Enabled(VerticalYesNo.YES).build())
+            .noticeServed(YesOrNo.YES)
+            .build()));
+        PCSCase payload = PCSCase.builder().build();
+
+        // When
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, payload);
+
+        // Then
+        assertThat(payload.getFeatureFlags().getLrPrivateLandlordMakeAClaimEnabled()).isEqualTo(VerticalYesNo.YES);
+        assertThat(payload.getFeatureFlags().getRelease1dot2Enabled()).isNull();
+        assertThat(payload.getNoticeServed()).isEqualTo(YesOrNo.YES);
+    }
+
+    @Test
+    void shouldKeepThePayloadsFeatureFlags() throws Exception {
+        // Given
+        givenLiveFlags(VerticalYesNo.YES);
+        givenDraft(objectMapper.writeValueAsString(PCSCase.builder().noticeServed(YesOrNo.YES).build()));
+        FeatureFlags payloadFlags = FeatureFlags.builder().lrPrivateLandlordMakeAClaimEnabled(VerticalYesNo.NO).build();
+        PCSCase payload = PCSCase.builder().featureFlags(payloadFlags).build();
+
+        // When
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, payload);
+
+        // Then
+        assertThat(payload.getFeatureFlags()).isEqualTo(payloadFlags);
+    }
+
+    @Test
+    void shouldKeepPrivateLandlordAnswersOutOfTheMergeWhileTheJourneyIsOffWithoutTouchingTheDraft()
+        throws Exception {
+        // Given
+        givenLiveFlags(VerticalYesNo.NO);
+        String saved = objectMapper.writeValueAsString(PCSCase.builder()
+            .claimMadeFor(ClaimMadeFor.A_CLIENT).noticeServed(YesOrNo.YES).build());
+        givenDraft(saved);
+        PCSCase payload = PCSCase.builder().build();
+
+        // When
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, payload);
+
+        // Then
+        assertThat(payload.getClaimMadeFor()).isNull();
+        assertThat(payload.getNoticeServed()).isEqualTo(YesOrNo.YES);
+        verify(draftCaseDataService, never()).patchUnsubmittedEventData(
+            org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(DraftChanges.class));
+    }
+
+    @Test
+    void shouldMergePrivateLandlordAnswersWhileTheJourneyIsOn() throws Exception {
+        // Given
+        givenLiveFlags(VerticalYesNo.YES);
+        givenDraft(objectMapper.writeValueAsString(PCSCase.builder().claimMadeFor(ClaimMadeFor.A_CLIENT).build()));
+        PCSCase payload = PCSCase.builder().build();
+
+        // When
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, payload);
+
+        // Then
+        assertThat(payload.getClaimMadeFor()).isEqualTo(ClaimMadeFor.A_CLIENT);
+    }
+
+    @Test
+    void shouldJudgePageVisibilityByLiveFeatureFlags() {
+        // Given
+        givenLiveFlags(VerticalYesNo.NO);
+        givenPages(Map.of(), Map.of("claimMadeForPage", "featureFlags.lrPrivateLandlordMakeAClaimEnabled=\"YES\""));
+        givenDraft("{\"savedPageIds\":[\"claimMadeForPage\",\"claimantInformation\"]}");
+        PCSCase answers = PCSCase.builder()
+            .featureFlags(FeatureFlags.builder().lrPrivateLandlordMakeAClaimEnabled(VerticalYesNo.YES).build())
+            .build();
+
+        // When
+        Set<String> saved = underTest.savedVisiblePageIds(CASE_REFERENCE, resumePossessionClaim, answers);
+
+        // Then
+        assertThat(saved).containsExactly("claimantInformation");
+    }
+
+    private void givenLiveFlags(VerticalYesNo privateLandlordMakeAClaim) {
+        doAnswer(invocation -> {
+            PCSCase target = invocation.getArgument(0);
+            target.setFeatureFlags(FeatureFlags.builder()
+                                       .lrPrivateLandlordMakeAClaimEnabled(privateLandlordMakeAClaim).build());
+            return null;
+        }).when(featureFlagView).setCaseFields(org.mockito.ArgumentMatchers.any(PCSCase.class));
     }
 
     private void givenDraft(String json) {

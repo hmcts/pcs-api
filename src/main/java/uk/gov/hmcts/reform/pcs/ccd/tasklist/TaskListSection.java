@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.tasklist;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -22,8 +21,10 @@ public final class TaskListSection<T> {
     private final Function<T, String> entryPage;
     private final Predicate<T> appliesWhen;
     private final Function<T, Set<String>> terminalPages;
+    private final Set<String> possibleTerminalPages;
     private final boolean requiresOtherSectionsDone;
     private final Set<String> requiredSectionIds;
+    private final Set<String> invalidatingSectionIds;
     private final List<String> pageIds = new ArrayList<>();
 
     private TaskListSection(Builder<T> builder) {
@@ -33,8 +34,10 @@ public final class TaskListSection<T> {
         this.entryPage = builder.entryPage;
         this.appliesWhen = builder.appliesWhen;
         this.terminalPages = builder.terminalPages;
+        this.possibleTerminalPages = Set.copyOf(builder.possibleTerminalPages);
         this.requiresOtherSectionsDone = builder.requiresOtherSectionsDone;
         this.requiredSectionIds = Set.copyOf(builder.requiredSectionIds);
+        this.invalidatingSectionIds = Set.copyOf(builder.invalidatingSectionIds);
     }
 
     public static <T> Builder<T> builder(String id, String title, String group) {
@@ -61,8 +64,12 @@ public final class TaskListSection<T> {
         return requiredSectionIds;
     }
 
-    public List<String> getPageIds() {
-        return Collections.unmodifiableList(pageIds);
+    public Set<String> getInvalidatingSectionIds() {
+        return invalidatingSectionIds;
+    }
+
+    public boolean containsPage(String pageId) {
+        return pageIds.contains(pageId);
     }
 
     public void addPage(String pageId) {
@@ -91,6 +98,15 @@ public final class TaskListSection<T> {
         return terminalPages.apply(data);
     }
 
+    /**
+     * Every page that is a terminal page for some data, together with the ones for {@code data}.
+     */
+    public Set<String> allTerminalPagesFor(T data) {
+        Set<String> pages = new HashSet<>(possibleTerminalPages);
+        pages.addAll(terminalPagesFor(data));
+        return pages;
+    }
+
     public boolean hasSavedPage(Set<String> savedPageIds) {
         return pageIds.stream().anyMatch(savedPageIds::contains);
     }
@@ -107,8 +123,10 @@ public final class TaskListSection<T> {
         private Function<T, String> entryPage;
         private Predicate<T> appliesWhen = data -> true;
         private Function<T, Set<String>> terminalPages = data -> Set.of();
+        private final Set<String> possibleTerminalPages = new HashSet<>();
         private boolean requiresOtherSectionsDone;
         private final Set<String> requiredSectionIds = new HashSet<>();
+        private final Set<String> invalidatingSectionIds = new HashSet<>();
 
         private Builder(String id, String title, String group) {
             this.id = id;
@@ -129,6 +147,7 @@ public final class TaskListSection<T> {
         public Builder<T> terminalPages(String... pageIds) {
             Set<String> pages = Set.of(pageIds);
             this.terminalPages = data -> pages;
+            possibleTerminalPages.addAll(pages);
             return this;
         }
 
@@ -138,10 +157,27 @@ public final class TaskListSection<T> {
         }
 
         /**
+         * Every page the terminal pages function can ever return, for when a section is invalidated.
+         */
+        public Builder<T> possibleTerminalPages(String... pageIds) {
+            possibleTerminalPages.addAll(Set.of(pageIds));
+            return this;
+        }
+
+        /**
          * The section is Not available yet until each named section, where it applies, is Done.
          */
         public Builder<T> requires(String... sectionIds) {
             requiredSectionIds.addAll(Set.of(sectionIds));
+            return this;
+        }
+
+        /**
+         * Saving any page of a named section takes this section's terminal pages out of the saved pages, so it
+         * is In progress until it is continued again.
+         */
+        public Builder<T> invalidatedBy(String... sectionIds) {
+            invalidatingSectionIds.addAll(Set.of(sectionIds));
             return this;
         }
 

@@ -58,7 +58,6 @@ export class ActionRegistry {
     ['selectAddress', new CreateCaseAction()],
     ['submitAddressCheckYourAnswers', new CreateCaseAction()],
     ['extractCaseIdFromAlert', new CreateCaseAction()],
-    ['selectResumeClaimOption', new CreateCaseAction()],
     ['selectClaimantType', new CreateCaseAction()],
     ['addDefendantDetails', new CreateCaseAction()],
     ['selectRentArrearsPossessionGround', new CreateCaseAction()],
