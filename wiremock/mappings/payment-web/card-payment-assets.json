@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/payment-web/assets/govuk-frontend.min.css"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "text/css",
+      "Cache-Control": "max-age=86400"
+    },
+    "bodyFileName": "payment-web/govuk-frontend.min.css"
+  }
+}
