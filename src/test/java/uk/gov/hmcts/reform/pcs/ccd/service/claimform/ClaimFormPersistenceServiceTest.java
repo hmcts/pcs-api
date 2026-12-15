@@ -221,6 +221,20 @@ class ClaimFormPersistenceServiceTest {
     }
 
     @Test
+    void buildsTheRentStatementInEnglishWhenEnglishIsForced() throws Exception {
+        ClaimEntity claim = citizenClaim();
+        CitizenClaimSubmissionEntity stored = submission(claim, rentArrears(
+            CitizenClaimRentProofType.TABLE, rows()));
+        when(claim.getLanguageUsed()).thenReturn(LanguageUsed.WELSH);
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(stored));
+
+        assertThat(service(true).buildRentStatementPayload(CASE_REFERENCE, true)).hasValueSatisfying(statement -> {
+            assertThat(statement.isWelsh()).isFalse();
+            assertThat(statement.getRentStatementRows().getFirst().getDateDue()).isEqualTo("1 June 2026");
+        });
+    }
+
+    @Test
     void buildsNoRentStatementWhenTheProofIsAnUpload() throws Exception {
         ClaimEntity claim = citizenClaim();
         // a citizen who switched from creating a statement to uploading one still has the rows stored

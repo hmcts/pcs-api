@@ -139,14 +139,20 @@ public class ClaimFormService {
             }
         }
         if (rentStatement.get().isWelsh()) {
-            // Welsh dates stay on the English template: rebuilding the payload in English is not worth it here
             log.warn("Welsh rent statement template {} failed to render for case {}, trying the English template",
                      RentStatementDocumentGenerator.WELSH_TEMPLATE_ID, caseReference, lastFailure);
             try {
-                return RentStatementResult.rendered(
-                    rentStatementGenerator.generateWithEnglishTemplate(rentStatement.get()));
+                // English template, so English dates: rebuild the payload rather than reuse the Welsh one
+                RentStatementPayload english = persistenceService.buildRentStatementPayload(caseReference, true)
+                    .orElseThrow(() -> new IllegalStateException("No English rent statement payload"));
+                return RentStatementResult.rendered(rentStatementGenerator.generateWithEnglishTemplate(english));
             } catch (RuntimeException e) {
-                e.addSuppressed(lastFailure);
+                if (isInfrastructureFailure(e)) {
+                    throw e;
+                }
+                if (e != lastFailure) {
+                    e.addSuppressed(lastFailure);
+                }
                 return RentStatementResult.failed(e);
             }
         }
