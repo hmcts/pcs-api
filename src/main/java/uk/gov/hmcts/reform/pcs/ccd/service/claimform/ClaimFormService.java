@@ -3,6 +3,8 @@ package uk.gov.hmcts.reform.pcs.ccd.service.claimform;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
+import jakarta.persistence.PersistenceException;
+import org.hibernate.HibernateException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.TransactionException;
@@ -14,6 +16,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
 import uk.gov.hmcts.reform.pcs.document.model.rentstatement.RentStatementPayload;
 
+import java.sql.SQLException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -95,7 +98,11 @@ public class ClaimFormService {
                 reportRentStatementFailure(caseReference, statement.failure());
             }
         } catch (Exception e) {
+            // Delete while the interrupt flag is still clear, so the dm-store call is not itself interrupted
             deleteRenderedDocuments(caseReference, dmStoreUrl, rentStatementUrl);
+            if (e.getCause() instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
             throw e;
         }
     }
@@ -110,9 +117,10 @@ public class ClaimFormService {
         Optional<RentStatementPayload> rentStatement;
         try {
             rentStatement = persistenceService.buildRentStatementPayload(caseReference);
-        } catch (DataAccessException | TransactionException e) {
-            throw e;
         } catch (RuntimeException e) {
+            if (isInfrastructureFailure(e)) {
+                throw e;
+            }
             return RentStatementResult.failed(e);
         }
         if (rentStatement.isEmpty()) {
@@ -130,19 +138,44 @@ public class ClaimFormService {
                 }
             }
         }
+        if (rentStatement.get().isWelsh()) {
+            // Welsh dates stay on the English template: rebuilding the payload in English is not worth it here
+            log.warn("Welsh rent statement template {} failed to render for case {}, trying the English template",
+                     RentStatementDocumentGenerator.WELSH_TEMPLATE_ID, caseReference, lastFailure);
+            try {
+                return RentStatementResult.rendered(
+                    rentStatementGenerator.generateWithEnglishTemplate(rentStatement.get()));
+            } catch (RuntimeException e) {
+                e.addSuppressed(lastFailure);
+                return RentStatementResult.failed(e);
+            }
+        }
         return RentStatementResult.failed(lastFailure);
+    }
+
+    private static boolean isInfrastructureFailure(Throwable failure) {
+        if (failure instanceof DataAccessException || failure instanceof TransactionException
+            || failure instanceof PersistenceException || failure instanceof HibernateException) {
+            return true;
+        }
+        for (Throwable t = failure; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof SQLException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
      * Waits {@code retryPauseMillis} doubled for each earlier retry: 2s then 4s by default.
      *
-     * @throws IllegalStateException when interrupted, after restoring the interrupt flag
+     * @throws IllegalStateException when interrupted; the interrupt flag is left clear for the caller to restore
+     *                               once it has cleaned up (see {@link #generateAndAttach})
      */
     private void pauseBeforeRetry(int attempt) {
         try {
             Thread.sleep(retryPauseMillis << (attempt - 1));
         } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while retrying the rent statement render", e);
         }
     }

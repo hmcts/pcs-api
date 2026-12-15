@@ -84,7 +84,7 @@ public class RentStatementBuilder {
         List<CitizenClaimRentPeriodEntry> dues = inPeriod.stream()
             .filter(entry -> entry.getAmountDue() != null)
             .sorted(Comparator.comparing(entry -> dueDate(entry, periodStart),
-                Comparator.nullsLast(Comparator.naturalOrder())))
+                Comparator.nullsFirst(Comparator.naturalOrder())))
             .toList();
         List<CitizenClaimRentPeriodEntry> payments = inPeriod.stream()
             .filter(entry -> entry.getAmountPaid() != null)

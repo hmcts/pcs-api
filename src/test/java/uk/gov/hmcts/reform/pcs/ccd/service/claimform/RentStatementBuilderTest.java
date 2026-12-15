@@ -350,6 +350,20 @@ class RentStatementBuilderTest {
         assertThat(row.get("cumulativeArrears").asText()).isEqualTo("£950.00");
     }
 
+    @Test
+    void putsAnUndatedDueFirstSoThePaymentLandsOnTheDatedDueWhenThereIsNoPeriodStart() {
+        RentStatementPayload payload = build(
+            new CitizenClaimRentPeriodEntry(null, date("2026-03-01"), money("500"), null, null),
+            new CitizenClaimRentPeriodEntry(null, null, money("500"), null, null),
+            new CitizenClaimRentPeriodEntry(null, null, null, date("2026-03-05"), money("500")));
+
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDateDue)
+            .containsExactly("", "1 March 2026");
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDatePaid)
+            .containsExactly(RentStatementBuilder.NO_PAYMENT_DATE, "5 March 2026");
+        assertThat(cumulative(payload)).containsExactly("£500.00", "£500.00");
+    }
+
     private RentStatementPayload build(CitizenClaimRentPeriodEntry... entries) {
         return underTest.build(new ArrayList<>(List.of(entries)), false).orElseThrow();
     }
