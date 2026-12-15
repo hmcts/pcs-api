@@ -48,7 +48,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.inOrder;
@@ -126,18 +125,15 @@ class PostedEvidenceTest {
     @Test
     @DisplayName("Keeps the evidence pages exactly as posted, and nothing else of the letter")
     void shouldKeepOnlyTheEvidenceAsPosted() throws IOException {
-        when(postedEvidenceStore.store(anyLong(), any(), any(), any())).thenReturn(postedEvidence());
+        when(postedEvidenceStore.store(any(), any())).thenReturn(postedEvidence());
 
         SentLetter sent = send();
 
-        ArgumentCaptor<byte[]> letter = ArgumentCaptor.forClass(byte[].class);
         ArgumentCaptor<byte[]> kept = ArgumentCaptor.forClass(byte[].class);
-        verify(postedEvidenceStore).store(eq(1234567890123456L), eq(LetterType.DEFENDANT_CLAIM_PACK),
-            letter.capture(), kept.capture());
-        assertThat(letter.getValue()).isEqualTo(posted());
+        verify(postedEvidenceStore).store(eq(LetterType.DEFENDANT_CLAIM_PACK), kept.capture());
         assertThat(sent.postedEvidence()).isEqualTo(postedEvidence());
 
-        List<String> postedPages = pages(letter.getValue());
+        List<String> postedPages = pages(posted());
         List<String> keptPages = pages(kept.getValue());
         // Coversheet, access code letter and claim form, each on its own sheet, then the kept evidence page for
         // page, then the blank forms.
@@ -157,7 +153,7 @@ class PostedEvidenceTest {
     @Test
     @DisplayName("Lays the letter out as one call over all its documents would")
     void shouldPostTheSamePagesAsTheLetterBuiltInOneCall() throws IOException {
-        when(postedEvidenceStore.store(anyLong(), any(), any(), any())).thenReturn(postedEvidence());
+        when(postedEvidenceStore.store(any(), any())).thenReturn(postedEvidence());
         send();
         final List<String> posted = pages(posted());
 
@@ -179,7 +175,7 @@ class PostedEvidenceTest {
     @Test
     @DisplayName("Posts nothing when the evidence cannot be stored")
     void shouldPostNothingWhenTheEvidenceCannotBeStored() {
-        when(postedEvidenceStore.store(anyLong(), any(), any(), any()))
+        when(postedEvidenceStore.store(any(), any()))
             .thenThrow(new IllegalStateException("CDAM unavailable"));
 
         assertThatThrownBy(this::send).hasMessage("CDAM unavailable");
@@ -190,12 +186,12 @@ class PostedEvidenceTest {
     @Test
     @DisplayName("Stores the evidence before Send Letter is asked to post the letter")
     void shouldStoreTheEvidenceBeforePosting() {
-        when(postedEvidenceStore.store(anyLong(), any(), any(), any())).thenReturn(postedEvidence());
+        when(postedEvidenceStore.store(any(), any())).thenReturn(postedEvidence());
 
         send();
 
         InOrder order = inOrder(postedEvidenceStore, sendLetterApi);
-        order.verify(postedEvidenceStore).store(anyLong(), any(), any(), any());
+        order.verify(postedEvidenceStore).store(any(), any());
         order.verify(sendLetterApi).sendLetter(eq("s2s"), any(LetterV3.class));
     }
 
@@ -206,13 +202,13 @@ class PostedEvidenceTest {
             address, List.of(accessCode, claimForm), List.of());
 
         assertThat(sent.postedEvidence()).isNull();
-        verify(postedEvidenceStore, never()).store(anyLong(), any(), any(), any());
+        verify(postedEvidenceStore, never()).store(any(), any());
     }
 
     @Test
     @DisplayName("Fits evidence PDFs onto A4 portrait clear of the edges, without rendering them")
     void shouldFitEvidencePdfsClearOfTheEdges() throws IOException {
-        when(postedEvidenceStore.store(anyLong(), any(), any(), any())).thenReturn(postedEvidence());
+        when(postedEvidenceStore.store(any(), any())).thenReturn(postedEvidence());
         when(letterDocumentFetcher.fetchBytes(tenancyAgreement.getDocumentId())).thenReturn(blackLandscapePage());
 
         send();
@@ -276,7 +272,7 @@ class PostedEvidenceTest {
 
     private static PostedEvidence postedEvidence() {
         return new PostedEvidence(UUID.fromString("00000000-0000-0000-0000-000000000001"), "url", "binary",
-            "CPD-01-IN1-evidence.pdf", 1L, "a".repeat(64), "b".repeat(64));
+            "CPD-01-IN1-evidence.pdf", 1L);
     }
 
     private static List<String> pages(byte[] pdf) throws IOException {

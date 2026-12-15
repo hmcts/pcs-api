@@ -84,7 +84,7 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
         pcsCase.addParty(defendant);
         pcsCase.addParty(claimant);
         DocumentEntity claimForm = DocumentEntity.builder().type(DocumentType.CLAIM).fileName("Claim form.pdf")
-            .build();
+            .url("http://dm-store/documents/" + UUID.randomUUID()).build();
         pcsCase.addDocument(claimForm);
         pcsCaseRepository.saveAndFlush(pcsCase);
         List<PackDocumentRef> pack = List.of(new PackDocumentRef(claimForm.getId(), DocumentType.CLAIM, null, false));

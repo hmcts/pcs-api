@@ -40,18 +40,19 @@ public interface LetterRepository extends JpaRepository<LetterEntity, UUID> {
      */
     @Modifying
     @Query(nativeQuery = true, value = "INSERT INTO letter "
-        + "(letter_id, claim_activity_log_id, status, recipient_name, recipient_address, evidence_document_id, "
-        + "letter_sha256, evidence_sha256) "
-        + "VALUES (:letterId, :claimActivityLogId, 'CREATED', :recipientName, :recipientAddress, "
-        + ":evidenceDocumentId, :letterSha256, :evidenceSha256) "
+        + "(letter_id, claim_activity_log_id, status, recipient_name, recipient_address) "
+        + "VALUES (:letterId, :claimActivityLogId, 'CREATED', :recipientName, :recipientAddress) "
         + "ON CONFLICT (letter_id) DO NOTHING")
     void createIfAbsent(@Param("letterId") UUID letterId,
                         @Param("claimActivityLogId") Integer claimActivityLogId,
                         @Param("recipientName") String recipientName,
-                        @Param("recipientAddress") String[] recipientAddress,
-                        @Param("evidenceDocumentId") UUID evidenceDocumentId,
-                        @Param("letterSha256") String letterSha256,
-                        @Param("evidenceSha256") String evidenceSha256);
+                        @Param("recipientAddress") String[] recipientAddress);
+
+    /** Links a letter to the document keeping its evidence as posted. */
+    @Modifying
+    @Query(nativeQuery = true, value = "INSERT INTO letter_posted_evidence (letter_id, document_id) "
+        + "VALUES (:letterId, :documentId)")
+    void keepPostedEvidence(@Param("letterId") UUID letterId, @Param("documentId") UUID documentId);
 
     List<LetterEntity> findAllByClaimActivity_PcsCase_Id(UUID caseId);
 

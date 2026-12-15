@@ -70,6 +70,14 @@ public class CaseBundleDefinition implements CaseEventHook {
      * queued a render, false when the bundle is up to date, bundles are off, or there is no such case.
      */
     boolean submit(long caseReference) {
+        return submit(caseReference, DocJobs.Priority.NORMAL);
+    }
+
+    /**
+     * Submits as {@link #submit(long)} does, at {@code priority}: background work renders after bundles for case
+     * events.
+     */
+    boolean submit(long caseReference, DocJobs.Priority priority) {
         DocJobs docJobs = jobs.getIfAvailable();
         if (docJobs == null) {
             return false;
@@ -77,7 +85,8 @@ public class CaseBundleDefinition implements CaseEventHook {
         // The documents are queried rather than read from the case's list: an event can save or delete a document
         // without touching a list it has already loaded.
         return cases.findByCaseReference(caseReference).map(pcsCase -> docJobs.submit(
-            caseReference, NAME, build(pcsCase, documents.findByPcsCase_Id(pcsCase.getId())))).orElse(false);
+            caseReference, NAME, build(pcsCase, documents.findByPcsCase_Id(pcsCase.getId())), priority))
+            .orElse(false);
     }
 
     static PdfRequest build(PcsCaseEntity pcsCase, List<DocumentEntity> documents) {

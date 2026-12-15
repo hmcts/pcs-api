@@ -16,9 +16,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.List;
 
 /**
@@ -46,7 +43,7 @@ public class PostedEvidenceStore {
         this.documentIdExtractor = documentIdExtractor;
     }
 
-    public PostedEvidence store(long caseReference, LetterType letterType, byte[] letter, byte[] evidence) {
+    public PostedEvidence store(LetterType letterType, byte[] evidence) {
         String fileName = letterType.getCode() + "-evidence.pdf";
         Document stored = caseDocumentClientApi.uploadDocuments(
             systemUpdateUserTokenProvider.getAuthToken(),
@@ -56,18 +53,18 @@ public class PostedEvidenceStore {
         ).getDocuments().getFirst();
         String url = stored.links.self.href;
         return new PostedEvidence(documentIdExtractor.extractDocumentId(url), url, stored.links.binary.href,
-            fileName, evidence.length, sha256(letter), sha256(evidence));
+            fileName, evidence.length);
     }
 
-    static String sha256(byte[] bytes) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
+    private static final class PdfFile implements MultipartFile {
+
+        private final String fileName;
+        private final byte[] content;
+
+        private PdfFile(String fileName, byte[] content) {
+            this.fileName = fileName;
+            this.content = content;
         }
-    }
-
-    private record PdfFile(String fileName, byte[] content) implements MultipartFile {
 
         @Override
         public String getName() {

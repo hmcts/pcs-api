@@ -30,8 +30,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -93,8 +93,7 @@ class AccessCodeActivityLogServiceTest {
         UUID letterId = UUID.randomUUID();
         UUID storedId = UUID.randomUUID();
         PostedEvidence evidence = new PostedEvidence(storedId, "http://dm-store/documents/" + storedId,
-            "http://dm-store/documents/" + storedId + "/binary", "CPD-01-IN1-evidence.pdf", 1234L, "a".repeat(64),
-            "b".repeat(64));
+            "http://dm-store/documents/" + storedId + "/binary", "CPD-01-IN1-evidence.pdf", 1234L);
         when(claimActivityLogRepository.save(any())).thenAnswer(call -> {
             ClaimActivityLogEntity activity = call.getArgument(0);
             activity.setId(7);
@@ -120,8 +119,8 @@ class AccessCodeActivityLogServiceTest {
             assertThat(document.getUrl()).isEqualTo(evidence.url());
             assertThat(document.getSize()).isEqualTo(1234L);
         });
-        verify(letterRepository).createIfAbsent(eq(letterId), eq(7), eq("Jane Doe"), any(),
-            eq(documentRowId), eq("a".repeat(64)), eq("b".repeat(64)));
+        verify(letterRepository).createIfAbsent(eq(letterId), eq(7), eq("Jane Doe"), any());
+        verify(letterRepository).keepPostedEvidence(letterId, documentRowId);
     }
 
     @Test
@@ -131,15 +130,14 @@ class AccessCodeActivityLogServiceTest {
         UUID letterId = UUID.randomUUID();
         when(claimActivityLogRepository.save(any())).thenAnswer(call -> call.getArgument(0));
         when(letterRepository.existsById(letterId)).thenReturn(true);
-        PostedEvidence evidence = new PostedEvidence(UUID.randomUUID(), "url", "binary", "evidence.pdf", 1L,
-            "a".repeat(64), "b".repeat(64));
+        PostedEvidence evidence = new PostedEvidence(UUID.randomUUID(), "url", "binary", "evidence.pdf", 1L);
 
         underTest.recordPackSent(pcsCase, party, null,
             new SentLetter(letterId, "Jane Doe", List.of("1 High Street"), List.of(), evidence));
 
         verifyNoInteractions(documentRepository);
-        verify(letterRepository).createIfAbsent(eq(letterId), any(), eq("Jane Doe"), any(), isNull(), isNull(),
-            isNull());
+        verify(letterRepository).createIfAbsent(eq(letterId), any(), eq("Jane Doe"), any());
+        verify(letterRepository, never()).keepPostedEvidence(any(), any());
     }
 
     @Test
