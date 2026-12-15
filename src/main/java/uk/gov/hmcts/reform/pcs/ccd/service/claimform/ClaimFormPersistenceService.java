@@ -88,6 +88,15 @@ public class ClaimFormPersistenceService {
      */
     @Transactional(readOnly = true)
     public Optional<RentStatementPayload> buildRentStatementPayload(long caseReference) {
+        return buildRentStatementPayload(caseReference, false);
+    }
+
+    /**
+     * As {@link #buildRentStatementPayload(long)}, but {@code forceEnglish} builds the dates in English whatever the
+     * claim's language, for rendering on the English template when the Welsh one cannot be rendered.
+     */
+    @Transactional(readOnly = true)
+    public Optional<RentStatementPayload> buildRentStatementPayload(long caseReference, boolean forceEnglish) {
         ClaimEntity claim = pcsCaseService.loadCase(caseReference).getClaims().getFirst();
         if (!claim.isCitizenClaim()) {
             return Optional.empty();
@@ -102,7 +111,7 @@ public class ClaimFormPersistenceService {
             .filter(rentArrears -> rentArrears.getProofType() == CitizenClaimRentProofType.TABLE)
             .map(CitizenClaimRentArrears::getRentHistoryTable)
             .map(table -> table.stream().filter(Objects::nonNull).map(ListValue::getValue).toList())
-            .flatMap(entries -> rentStatementBuilder.build(entries, useWelsh(claim)));
+            .flatMap(entries -> rentStatementBuilder.build(entries, useWelsh(claim) && !forceEnglish));
     }
 
     /**

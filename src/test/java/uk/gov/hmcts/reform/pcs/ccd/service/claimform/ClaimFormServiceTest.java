@@ -9,6 +9,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -26,8 +27,10 @@ import uk.gov.hmcts.reform.pcs.ccd.service.ImmediateSystemEventExecutor;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
 import uk.gov.hmcts.reform.pcs.document.model.rentstatement.RentStatementPayload;
+import uk.gov.hmcts.reform.pcs.document.model.rentstatement.RentStatementRow;
 
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -357,12 +360,21 @@ class ClaimFormServiceTest {
         when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
         when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
         when(rentStatementGenerator.generate(rentStatement)).thenThrow(new RuntimeException("no template"));
-        when(rentStatementGenerator.generateWithEnglishTemplate(rentStatement)).thenReturn("https://dm-store/eng");
+        RentStatementPayload english = RentStatementPayload.builder()
+            .rentStatementRows(List.of(RentStatementRow.builder().dateDue("1 June 2026").build())).build();
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE, true)).thenReturn(Optional.of(english));
+        when(rentStatementGenerator.generateWithEnglishTemplate(english)).thenReturn("https://dm-store/eng");
         when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, "https://dm-store/eng")).thenReturn(true);
 
         claimFormService.generateAndAttach(CASE_REFERENCE);
 
         verify(rentStatementGenerator, times(3)).generate(rentStatement);
+        // the fallback renders a payload rebuilt in English, not the Welsh one
+        verify(rentStatementGenerator, never()).generateWithEnglishTemplate(rentStatement);
+        ArgumentCaptor<RentStatementPayload> rendered = ArgumentCaptor.forClass(RentStatementPayload.class);
+        verify(rentStatementGenerator).generateWithEnglishTemplate(rendered.capture());
+        assertThat(rendered.getValue().isWelsh()).isFalse();
+        assertThat(rendered.getValue().getRentStatementRows().getFirst().getDateDue()).isEqualTo("1 June 2026");
         verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, "https://dm-store/eng");
         verifyNoInteractions(claimActivityLogService);
         assertThat(logAppender.list).anyMatch(event -> event.getLevel() == Level.WARN
@@ -378,8 +390,48 @@ class ClaimFormServiceTest {
         when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
         when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
         when(rentStatementGenerator.generate(rentStatement)).thenThrow(new RuntimeException("no template"));
-        when(rentStatementGenerator.generateWithEnglishTemplate(rentStatement))
+        RentStatementPayload english = RentStatementPayload.builder().build();
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE, true)).thenReturn(Optional.of(english));
+        when(rentStatementGenerator.generateWithEnglishTemplate(english))
             .thenThrow(new RuntimeException("docmosis down"));
+        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(true);
+
+        claimFormService.generateAndAttach(CASE_REFERENCE);
+
+        verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, null);
+        verify(claimActivityLogService).logGenerationFailure(eq(CASE_REFERENCE), any(GenerationDetails.class));
+    }
+
+    @Test
+    void isASoftFailureNotASelfSuppressionWhenTheFallbackRethrowsTheLastWelshFailure() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        RentStatementPayload rentStatement = RentStatementPayload.builder().welsh(true).build();
+        RentStatementPayload english = RentStatementPayload.builder().build();
+        RuntimeException same = new RuntimeException("docmosis down");
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE, true)).thenReturn(Optional.of(english));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(rentStatementGenerator.generate(rentStatement)).thenThrow(same);
+        when(rentStatementGenerator.generateWithEnglishTemplate(english)).thenThrow(same);
+        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(true);
+
+        claimFormService.generateAndAttach(CASE_REFERENCE);
+
+        verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, null);
+        verify(claimActivityLogService).logGenerationFailure(eq(CASE_REFERENCE), any(GenerationDetails.class));
+    }
+
+    @Test
+    void isASoftFailureWhenRebuildingTheEnglishPayloadFails() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        RentStatementPayload rentStatement = RentStatementPayload.builder().welsh(true).build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE, true))
+            .thenThrow(new IllegalStateException("bad rows"));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(rentStatementGenerator.generate(rentStatement)).thenThrow(new RuntimeException("no template"));
         when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(true);
 
         claimFormService.generateAndAttach(CASE_REFERENCE);
