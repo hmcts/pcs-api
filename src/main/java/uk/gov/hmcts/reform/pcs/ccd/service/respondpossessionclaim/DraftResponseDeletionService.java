@@ -20,9 +20,9 @@ public class DraftResponseDeletionService {
     @Transactional
     public void deleteRespondPossessionClaimBatch(long discardDays) {
         Instant cutoff = Instant.now().minus(discardDays, ChronoUnit.DAYS);
-        log.info("Running deletion of Respond Possession Claim at a cut off of {}", cutoff);
+        log.info("Running deletion of Respond Possession Claim drafts last modified before {}", cutoff);
         int numberRemoved = draftCaseDataRepository
-            .deleteByEventIdAndCutoff(EventId.respondPossessionClaim, cutoff);
+            .deleteByEventIdAndLastModifiedBefore(EventId.respondPossessionClaim, cutoff);
         log.info("Removed: {} cases.", numberRemoved);
     }
 
