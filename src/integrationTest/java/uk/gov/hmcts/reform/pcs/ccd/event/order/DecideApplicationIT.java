@@ -67,8 +67,9 @@ class DecideApplicationIT extends OrderEventIT {
 
     private static final String WHAT_ORDER_WANTED = "The hearing on 14 October is adjourned to the first open date.";
     private static final String DRAFT_ORDER_WORDING = "<ol><li>The hearing is <strong>adjourned</strong>.</li></ol>";
-    private static final UUID FORM_ID = UUID.randomUUID();
-    private static final UUID WITNESS_STATEMENT_ID = UUID.randomUUID();
+    // Each test files the application on a new case, and each DM Store file is recorded once.
+    private final UUID formId = UUID.randomUUID();
+    private final UUID witnessStatementId = UUID.randomUUID();
 
     @Autowired
     private CcdEventTestSupport<PCSCase, State> events;
@@ -92,10 +93,10 @@ class DecideApplicationIT extends OrderEventIT {
                 .draftOrderWording(DRAFT_ORDER_WORDING)
                 .applicationSubmittedDate(LocalDateTime.of(2026, 10, 1, 9, 30)).build();
             // The application form is the submission document and filed with the application.
-            DocumentEntity form = document(pcsCase, genApp, FORM_ID, "application-form.pdf");
+            DocumentEntity form = document(pcsCase, genApp, formId, "application-form.pdf");
             genApp.setSubmissionDocument(form);
             genApp.getDocuments().add(form);
-            genApp.getDocuments().add(document(pcsCase, genApp, WITNESS_STATEMENT_ID, "witness-statement.pdf"));
+            genApp.getDocuments().add(document(pcsCase, genApp, witnessStatementId, "witness-statement.pdf"));
             pcsCase.addGenApp(genApp);
         });
         genAppId = jdbcTemplate.queryForObject("SELECT ga.id FROM general_application ga JOIN pcs_case pc "
@@ -144,8 +145,8 @@ class DecideApplicationIT extends OrderEventIT {
         assertThat(start.caseContext().applications().get(1).draftOrderWording()).isNull();
         assertThat(application.documents()).extracting(ApplicationDocument::id, ApplicationDocument::fileName)
             .containsExactly(
-                tuple(FORM_ID, "application-form.pdf"),
-                tuple(WITNESS_STATEMENT_ID, "witness-statement.pdf"));
+                tuple(formId, "application-form.pdf"),
+                tuple(witnessStatementId, "witness-statement.pdf"));
     }
 
     private static final String DECIDED_ELSEWHERE = "Another order has decided application GA1. ";
@@ -168,8 +169,11 @@ class DecideApplicationIT extends OrderEventIT {
             .extracting(Application::id).containsExactly(genAppId);
 
         issue(listed);
+        // Listing it for a hearing leaves it open; disposing of it closes it.
+        assertThat(genAppState()).isEqualTo("GEN_APP_ISSUED");
         Order freeform = judgeDecides(genAppId, "freeform");
         issue(freeform);
+        assertThat(genAppState()).isEqualTo("GEN_APP_CLOSED");
 
         Order dismissed = asCaseworkerReviewing(dismissedId).start().order();
         assertThat(asCaseworkerReviewing(dismissedId).submitExpectingRejection(issueRequest(dismissed)).errors())
@@ -199,6 +203,37 @@ class DecideApplicationIT extends OrderEventIT {
                 List.of(), HIGH_COURT, true, List.of(), true, NO_ORDER));
         assertThat(asCaseworkerReviewing(undecided.id()).submitExpectingRejection(changed).errors())
             .containsExactly(DECIDED_ELSEWHERE + ConfirmOrderReview.RETURN_TO_JUDGE_TO_DECIDE);
+    }
+
+    @Test
+    @DisplayName("refuses an order that decides one application twice, leaving it open")
+    void refusesDecidingAnApplicationTwice() {
+        Order order = judgeDecides(genAppId, "dismiss");
+
+        ConfirmOrderReviewRequest twice = new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(),
+            null, null, new Issue(new IssuedOrder(order.orderType(), order.formData(), WORDING, "the order",
+                List.of(new ApplicationDecision(genAppId, GenAppDecision.DISPOSED),
+                    new ApplicationDecision(genAppId, GenAppDecision.LISTED))),
+                List.of(), HIGH_COURT, true, List.of(), true, NO_ORDER));
+        assertThat(asCaseworkerReviewing(order.id()).submitExpectingRejection(twice).errors())
+            .containsExactly(OrderTasks.DECIDED_TWICE);
+        assertThat(genAppState()).isEqualTo("GEN_APP_ISSUED");
+    }
+
+    @Test
+    @DisplayName("closes an application court staff say the order's wording disposes of, though the judge's answers "
+        + "did not decide it")
+    void closesAnApplicationCourtStaffRecordAsDisposedOf() {
+        Order order = judgeDecides(genAppId, "none");
+
+        asCaseworkerReviewing(order.id()).submitExpectingSuccess(new ConfirmOrderReviewRequest(ISSUE, order.id(),
+            order.version(), null, null, new Issue(new IssuedOrder(order.orderType(), order.formData(), WORDING,
+                "the order", List.of(new ApplicationDecision(genAppId, GenAppDecision.DISPOSED))),
+                List.of(), HIGH_COURT, true, List.of(), true, NO_ORDER)));
+
+        assertThat(genAppState()).isEqualTo("GEN_APP_CLOSED");
+        assertThat(events.external(caseReference, MAKE_ORDER).as(judge).start().caseContext().applications())
+            .isEmpty();
     }
 
     @Test
@@ -324,6 +359,11 @@ class DecideApplicationIT extends OrderEventIT {
         assertThat(events.external(caseReference, MAKE_ORDER).as(otherJudge)
             .withClientContext(Map.of("genAppId", genAppId.toString())).startExpectingRejection())
             .containsExactly(MakeOrder.NOT_OPEN);
+    }
+
+    private String genAppState() {
+        return jdbcTemplate.queryForObject("SELECT state FROM general_application WHERE id = ?", String.class,
+            genAppId);
     }
 
     private void issue(Order order) {

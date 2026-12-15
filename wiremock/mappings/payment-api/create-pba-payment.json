@@ -9,10 +9,26 @@
       "Content-Type": "application/json"
     },
     "jsonBody": {
-      "payment_reference": "payment-ref-{{request.path.serviceRequestReference}}",
-      "status": "Initiated",
+      "payment_reference": "RC-{{request.path.serviceRequestReference}}",
+      "status": "Success",
       "date_created": "2026-08-03T10:21:50.085Z"
     },
-    "transformers": ["response-template"]
-  }
+    "transformers": [
+      "response-template"
+    ]
+  },
+  "serveEventListeners": [
+    {
+      "name": "webhook",
+      "parameters": {
+        "method": "PUT",
+        "url": "http://host.docker.internal:3206/payment-update",
+        "headers": {
+          "Content-Type": "application/json",
+          "ServiceAuthorization": "Bearer pcs_api"
+        },
+        "body": "{\"service_request_reference\": \"{{originalRequest.path.serviceRequestReference}}\", \"service_request_status\": \"Paid\", \"payment\": {\"payment_reference\": \"RC-{{originalRequest.path.serviceRequestReference}}\", \"payment_method\": \"payment by account\"}}"
+      }
+    }
+  ]
 }
