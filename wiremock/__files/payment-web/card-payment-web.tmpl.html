@@ -1,32 +1,261 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="en" class="govuk-template govuk-template--rebranded">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport"
-        content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
-  <meta http-equiv="X-UA-Compatible" content="ie=edge">
-  <title>Fake Payment Web</title>
-
+  <meta charset="utf-8">
+  <title>Enter card details - GOV.UK Pay</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="/payment-web/assets/govuk-frontend.min.css">
   <style>
-    li {
-      line-height: 2.5;
-    }
+    .payment-summary { border-top: 5px solid #1d70b8; background: #f3f2f1; padding: 15px 20px; margin-bottom: 30px; }
+    
   </style>
-
-
 </head>
-<body>
-
-<h2>Fake Payment Web</h2>
-<h3>Choose a payment status</h3>
-
-<ul>
-  <li><a href="{{ request.query.return }}/internal-ref-for-Success/confirmation">Success</a></li>
-  <li><a href="{{ request.query.return }}/internal-ref-for-Failed/confirmation">Failed</a></li>
-  <li><a href="{{ request.query.return }}/internal-ref-for-Pending/confirmation">Pending</a></li>
-  <li><a href="{{ request.query.return }}/internal-ref-for-Declined/confirmation">Declined</a></li>
-  <li><a href="{{ request.query.return }}/internal-ref-for-Initiated/confirmation">Initiated</a></li>
-</ul>
-
+<body class="govuk-template__body govuk-frontend-supported">
+  <a href="#main-content" class="govuk-skip-link">Skip to main content</a>
+  <header class="govuk-header" data-module="govuk-header">
+    <div class="govuk-header__container govuk-width-container">
+      <div class="govuk-header__logo">
+        <a href="https://www.gov.uk/" class="govuk-header__link govuk-header__link--homepage">
+          <span class="govuk-header__logotype-text" style="font-weight:700;font-size:30px;color:#fff">GOV.UK</span>
+        </a>
+      </div>
+    </div>
+  </header>
+  <div class="govuk-width-container">
+    <div class="govuk-phase-banner">
+      <p class="govuk-phase-banner__content">
+        <strong class="govuk-tag govuk-phase-banner__content__tag">Test service</strong>
+        <span class="govuk-phase-banner__text">This is a test payment service.</span>
+      </p>
+    </div>
+  </div>
+  <div class="govuk-width-container govuk-main-wrapper">
+    <div class="govuk-grid-row govuk-!-margin-bottom-9">
+      <main class="govuk-grid-column-two-thirds" id="main-content" role="main">
+        <div class="govuk-notification-banner" role="region" aria-labelledby="govuk-notification-banner-title" data-module="govuk-notification-banner">
+          <div class="govuk-notification-banner__header">
+            <h2 class="govuk-notification-banner__title" id="govuk-notification-banner-title">Important</h2>
+          </div>
+          <div class="govuk-notification-banner__content">
+            <p class="govuk-notification-banner__heading">This is a test page. No money will be taken.</p>
+            <p class="govuk-body">Contact the service you’re trying to pay for if you are trying to make a payment.</p>
+          </div>
+        </div>
+        <div class="payment-summary">
+          <h2 class="govuk-heading-m">Payment summary</h2>
+          <p id="payment-description" class="govuk-body">card payment</p>
+          <p class="govuk-body govuk-!-margin-bottom-0">
+            Total amount:
+            <span id="amount" class="govuk-!-font-size-36 govuk-!-font-weight-bold">£{{#if request.query.amount}}{{replace (replace (replace (replace (replace request.query.amount '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}</span>
+          </p>
+        </div>
+        <div id="error-summary" class="govuk-error-summary" hidden data-module="govuk-error-summary" tabindex="-1">
+          <div role="alert">
+            <h2 class="govuk-error-summary__title">The following fields are missing or contain errors</h2>
+            <div class="govuk-error-summary__body"><ul class="govuk-list govuk-error-summary__list" id="error-list"></ul></div>
+          </div>
+        </div>
+        <h1 class="govuk-heading-l">Enter card details</h1>
+        <form id="card-details" method="POST" action="/payment-web/card-payment" novalidate>
+          <input type="hidden" name="return" value="{{#if request.query.return}}{{replace (replace (replace (replace (replace request.query.return '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}">
+          <input type="hidden" name="amount" value="{{#if request.query.amount}}{{replace (replace (replace (replace (replace request.query.amount '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}">
+          <input type="hidden" name="sr" value="{{#if request.query.sr}}{{replace (replace (replace (replace (replace request.query.sr '&' '&amp;') '<' '&lt;') '>' '&gt;') '"' '&quot;') "'" '&#39;'}}{{/if}}">
+          <div class="govuk-form-group" data-field="card-no">
+            <label class="govuk-label govuk-label--s" for="card-no" id="card-no-lbl">Card number</label>
+            <div class="govuk-hint" id="card-no-hint">Accepted credit and debit card types: Visa, Mastercard, American Express, JCB, Diners Club, Discover</div>
+            <p class="govuk-error-message" hidden id="error-card-no"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+            <input class="govuk-input govuk-!-width-three-quarters" id="card-no" name="cardNo" type="text" inputmode="numeric" autocomplete="cc-number" spellcheck="false">
+          </div>
+          <div class="govuk-form-group" data-field="expiry-month">
+            <fieldset class="govuk-fieldset" role="group" aria-describedby="expiry-date-hint">
+              <legend class="govuk-fieldset__legend govuk-fieldset__legend--s" id="expiry-month-lbl">Expiry date</legend>
+              <div class="govuk-hint" id="expiry-date-hint">For example, 10/{{now format='yy' offset='3 years'}}</div>
+              <p class="govuk-error-message" hidden id="error-expiry-month"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+              <div class="govuk-date-input">
+                <div class="govuk-date-input__item">
+                  <div class="govuk-form-group">
+                    <label class="govuk-label govuk-date-input__label" for="expiry-month">Month</label>
+                    <input class="govuk-input govuk-date-input__input govuk-input--width-2" id="expiry-month" name="expiryMonth" type="text" inputmode="numeric" autocomplete="cc-exp-month" maxlength="2">
+                  </div>
+                </div>
+                <div class="govuk-date-input__item">
+                  <div class="govuk-form-group">
+                    <label class="govuk-label govuk-date-input__label" for="expiry-year">Year</label>
+                    <input class="govuk-input govuk-date-input__input govuk-input--width-4" id="expiry-year" name="expiryYear" type="text" inputmode="numeric" autocomplete="cc-exp-year" maxlength="4">
+                  </div>
+                </div>
+              </div>
+            </fieldset>
+          </div>
+          <div class="govuk-form-group" data-field="cardholder-name">
+            <label class="govuk-label govuk-label--s" for="cardholder-name" id="cardholder-name-lbl">Name on card</label>
+            <p class="govuk-error-message" hidden id="error-cardholder-name"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+            <input class="govuk-input govuk-!-width-three-quarters" id="cardholder-name" name="cardholderName" type="text" autocomplete="cc-name" spellcheck="false">
+          </div>
+          <div class="govuk-form-group" data-field="cvc">
+            <label class="govuk-label govuk-label--s" for="cvc" id="cvc-lbl">Card security code</label>
+            <div class="govuk-hint" id="cvc-hint">The last 3 digits on the back of the card</div>
+            <p class="govuk-error-message" hidden id="error-cvc"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+            <input class="govuk-input govuk-input--width-4" id="cvc" name="cvc" type="text" inputmode="numeric" autocomplete="cc-csc" maxlength="4">
+          </div>
+          <div class="govuk-!-width-three-quarters govuk-!-padding-top-4 govuk-!-margin-top-8">
+            <fieldset class="govuk-fieldset" aria-describedby="address-hint">
+              <legend class="govuk-fieldset__legend"><h2 class="govuk-heading-m govuk-!-margin-bottom-1">Billing address</h2></legend>
+              <div id="address-hint" class="govuk-body govuk-!-margin-bottom-6">This is the address associated with the card</div>
+              <div class="govuk-form-group">
+                <label class="govuk-label" for="address-country">Country or territory</label>
+                <select class="govuk-select" id="address-country" name="addressCountry">
+                  <option selected>United Kingdom</option>
+                  <option>Ireland</option>
+                  <option>France</option>
+                  <option>Germany</option>
+                  <option>Spain</option>
+                  <option>United States</option>
+                </select>
+              </div>
+          <div class="govuk-form-group" data-field="address-line-1">
+            <label class="govuk-label" for="address-line-1" id="address-line-1-lbl">Address line 1</label>
+            <p class="govuk-error-message" hidden id="error-address-line-1"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+            <input class="govuk-input govuk-!-width-full" id="address-line-1" name="addressLine1" type="text" autocomplete="billing address-line1">
+          </div>
+          <div class="govuk-form-group" data-field="address-line-2">
+            <label class="govuk-label" for="address-line-2" id="address-line-2-lbl">Address line 2 (optional)</label>
+            <p class="govuk-error-message" hidden id="error-address-line-2"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+            <input class="govuk-input govuk-!-width-full" id="address-line-2" name="addressLine2" type="text" autocomplete="billing address-line2">
+          </div>
+          <div class="govuk-form-group" data-field="address-city">
+            <label class="govuk-label" for="address-city" id="address-city-lbl">Town or city</label>
+            <p class="govuk-error-message" hidden id="error-address-city"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+            <input class="govuk-input govuk-!-width-three-quarters" id="address-city" name="addressCity" type="text" autocomplete="billing address-level2">
+          </div>
+          <div class="govuk-form-group" data-field="address-postcode">
+            <label class="govuk-label" for="address-postcode" id="address-postcode-lbl">Postcode</label>
+            <p class="govuk-error-message" hidden id="error-address-postcode"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+            <input class="govuk-input govuk-input--width-10" id="address-postcode" name="addressPostcode" type="text" autocomplete="billing postal-code">
+          </div>
+            </fieldset>
+          </div>
+          <div class="govuk-!-width-three-quarters govuk-!-padding-top-4 govuk-!-margin-top-4">
+            <fieldset class="govuk-fieldset">
+              <legend class="govuk-fieldset__legend"><h2 class="govuk-heading-m">Contact details</h2></legend>
+          <div class="govuk-form-group" data-field="email">
+            <label class="govuk-label" for="email" id="email-lbl">Email</label>
+            <div class="govuk-hint" id="email-hint">We’ll send your payment confirmation here</div>
+            <p class="govuk-error-message" hidden id="error-email"><span class="govuk-visually-hidden">Error:</span> <span class="msg"></span></p>
+            <input class="govuk-input govuk-!-width-full" id="email" name="email" type="email" autocomplete="email" spellcheck="false">
+          </div>
+            </fieldset>
+          </div>
+          <button type="submit" class="govuk-button" data-module="govuk-button" id="submit-card-details">Continue</button>
+        </form>
+        <p class="govuk-body"><a class="govuk-link" id="cancel-payment" href="/payment-web/card-payment/cancel?return={{urlEncode request.query.return}}&amount={{urlEncode request.query.amount}}">Cancel payment</a></p>
+      </main>
+    </div>
+  </div>
+  <footer class="govuk-footer">
+    <div class="govuk-width-container">
+      <div class="govuk-footer__meta">
+        <div class="govuk-footer__meta-item govuk-footer__meta-item--grow">
+          <p class="govuk-body-s">A local stand-in for GOV.UK Pay, served by WireMock. No money will be taken.</p>
+        </div>
+      </div>
+    </div>
+  </footer>
+  <script>
+  (function () {
+    var form = document.getElementById('card-details');
+    var value = function (id) { return document.getElementById(id).value.trim(); };
+    var luhn = function (digits) {
+      var sum = 0;
+      for (var i = 0; i < digits.length; i++) {
+        var d = Number(digits[digits.length - 1 - i]);
+        if (i % 2 === 1) { d *= 2; if (d > 9) { d -= 9; } }
+        sum += d;
+      }
+      return sum % 10 === 0;
+    };
+    var isAmex = function (digits) { return /^3[47]/.test(digits); };
+    var cardNumber = document.getElementById('card-no');
+    cardNumber.addEventListener('input', function () {
+      var amex = isAmex(cardNumber.value.replace(/\D/g, ''));
+      document.getElementById('cvc-hint').textContent = amex
+        ? 'The last 4 digits after the card number on the front'
+        : 'The last 3 digits on the back of the card';
+    });
+    var check = function () {
+      var errors = [];
+      var digits = value('card-no').replace(/[\s-]/g, '');
+      if (!/^\d+$/.test(digits) || !luhn(digits)) {
+        errors.push(['card-no', 'Enter a valid card number']);
+      } else if (digits.length < 12 || digits.length > 19) {
+        errors.push(['card-no', 'Card number is not the correct length']);
+      }
+      var month = Number(value('expiry-month'));
+      var yearText = value('expiry-year');
+      var year = yearText.length === 2 ? 2000 + Number(yearText) : Number(yearText);
+      if (!/^\d{1,2}$/.test(value('expiry-month')) || month < 1 || month > 12 || !/^(\d{2}|\d{4})$/.test(yearText)) {
+        errors.push(['expiry-month', 'Enter a valid expiry date']);
+      } else {
+        var now = new Date();
+        if (year < now.getFullYear() || (year === now.getFullYear() && month < now.getMonth() + 1)) {
+          errors.push(['expiry-month', 'Enter an expiry date in the future']);
+        }
+      }
+      if (!value('cardholder-name')) {
+        errors.push(['cardholder-name', 'Enter the name as it appears on the card']);
+      }
+      var cvc = value('cvc');
+      if (!(isAmex(digits) ? /^\d{4}$/ : /^\d{3}$/).test(cvc)) {
+        errors.push(['cvc', 'Enter a valid card security code']);
+      }
+      if (!value('address-line-1')) {
+        errors.push(['address-line-1', 'Enter address line 1, typically the building and street']);
+      }
+      if (!value('address-city')) {
+        errors.push(['address-city', 'Enter a valid town/city']);
+      }
+      var postcode = value('address-postcode');
+      var uk = document.getElementById('address-country').value === 'United Kingdom';
+      if (!postcode || (uk && !/^[A-Za-z]{1,2}\d[A-Za-z\d]?\s*\d[A-Za-z]{2}$/.test(postcode))) {
+        errors.push(['address-postcode', 'Enter a valid postcode']);
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value('email'))) {
+        errors.push(['email', 'Enter a valid email']);
+      }
+      return { errors: errors, digits: digits };
+    };
+    form.addEventListener('submit', function (event) {
+      var result = check();
+      document.querySelectorAll('[data-field]').forEach(function (group) {
+        group.classList.remove('govuk-form-group--error');
+        group.querySelector('.govuk-error-message').setAttribute('hidden', '');
+      });
+      var list = document.getElementById('error-list');
+      list.innerHTML = '';
+      if (result.errors.length === 0) {
+        cardNumber.value = result.digits;
+        return;
+      }
+      event.preventDefault();
+      result.errors.forEach(function (error) {
+        var group = document.querySelector('[data-field="' + error[0] + '"]');
+        group.classList.add('govuk-form-group--error');
+        var message = document.getElementById('error-' + error[0]);
+        message.querySelector('.msg').textContent = error[1];
+        message.removeAttribute('hidden');
+        var item = document.createElement('li');
+        var link = document.createElement('a');
+        link.href = '#' + error[0];
+        link.textContent = error[1];
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+      var summary = document.getElementById('error-summary');
+      summary.removeAttribute('hidden');
+      summary.focus();
+    });
+  })();
+  </script>
 </body>
 </html>

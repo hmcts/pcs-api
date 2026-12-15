@@ -52,7 +52,7 @@ class HmcHearingRetrievalHandlerTest {
         handler.handle(notification);
 
         // then
-        verify(hmcHearingService).getHearing("2000000001");
+        verify(hmcHearingService).getHearing("1234567890123456", "2000000001");
         verifyNoMoreInteractions(hmcHearingService);
     }
 
@@ -73,7 +73,8 @@ class HmcHearingRetrievalHandlerTest {
     void shouldPropagateHmcFailure() {
         // given
         HmcHearingResponse notification = notification();
-        when(hmcHearingService.getHearing("2000000001")).thenThrow(new IllegalStateException("HMC unavailable"));
+        when(hmcHearingService.getHearing("1234567890123456", "2000000001"))
+            .thenThrow(new IllegalStateException("HMC unavailable"));
 
         // when
         // then

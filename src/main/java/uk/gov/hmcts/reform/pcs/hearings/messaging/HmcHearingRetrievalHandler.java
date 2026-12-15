@@ -19,7 +19,7 @@ public class HmcHearingRetrievalHandler implements HmcHearingNotificationHandler
 
     @Override
     public void handle(HmcHearingResponse notification) {
-        hmcHearingService.getHearing(notification.getHearingID());
+        hmcHearingService.getHearing(notification.getCaseRef(), notification.getHearingID());
         log.info("Retrieved hearing {} for case {} from HMC", notification.getHearingID(),
                  notification.getCaseRef());
     }

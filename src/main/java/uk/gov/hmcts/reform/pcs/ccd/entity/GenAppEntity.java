@@ -134,9 +134,14 @@ public class GenAppEntity {
 
     private BigDecimal feeAmountReceived;
 
-    /** An issued application is open; nothing records yet what an order decided about it. */
+    /** An issued application is open until an issued order disposes of it. */
     public boolean isOpen() {
         return state == GenAppState.GEN_APP_ISSUED;
+    }
+
+    /** Closes the application once an issued order has disposed of it. */
+    public void close() {
+        state = GenAppState.GEN_APP_CLOSED;
     }
 
 }
