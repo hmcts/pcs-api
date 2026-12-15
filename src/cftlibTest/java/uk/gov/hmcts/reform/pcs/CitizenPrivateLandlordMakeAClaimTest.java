@@ -1,5 +1,7 @@
 package uk.gov.hmcts.reform.pcs;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthAgreementClaimant;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -8,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.ccd.client.model.CaseResource;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
@@ -20,15 +23,14 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
@@ -267,7 +269,8 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
             .occupationLicenceDetailsWales(tenancy.getOccupationLicenceDetailsWales())
             .tenancy(tenancy.getTenancy())
             .grounds(grounds)
-            .notice(CitizenClaimNotice.builder().noticeServed(VerticalYesNo.NO).build())
+            .noticeServed(YesOrNo.NO)
+            .walesNoticeDetails(WalesNoticeDetails.builder().noticeServed(YesOrNo.NO).build())
             .rentArrears(CitizenClaimRentArrears.builder()
                              .rentAmount(new BigDecimal("1250.00"))
                              .rentFrequency(RentPaymentFrequency.MONTHLY)
@@ -291,15 +294,13 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
                                                 .amountDue(new BigDecimal("1250.00")))))
                              .moneyJudgmentWanted(VerticalYesNo.YES)
                              .build())
-            .otherInformation(CitizenClaimOtherInformation.builder()
-                                  .languageUsed(LanguageUsed.ENGLISH)
-                                  .generalApplicationIntent(VerticalYesNo.NO)
-                                  .build())
+            .languageUsed(LanguageUsed.ENGLISH)
+            .applicationWithClaim(VerticalYesNo.NO)
             .helpWithFees(CitizenClaimHelpWithFees.builder().needHwf(VerticalYesNo.NO).build())
-            .submission(CitizenClaimSubmission.builder()
-                            .statementOfTruthAgreed(VerticalYesNo.YES)
-                            .statementOfTruthFullName("Jane Landlord")
-                            .build())
+            .statementOfTruth(StatementOfTruthDetails.builder()
+                                  .agreementClaimant(List.of(StatementOfTruthAgreementClaimant.BELIEVE_TRUE))
+                                  .fullNameParty("Jane Landlord")
+                                  .build())
             .build();
     }
 

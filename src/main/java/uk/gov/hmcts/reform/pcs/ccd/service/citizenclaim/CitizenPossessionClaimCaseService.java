@@ -7,7 +7,6 @@ import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -194,16 +193,10 @@ public class CitizenPossessionClaimCaseService {
 
     /** The claim without what only pcs-api may set, and without what describes only the request that sent it. */
     public static CitizenPossessionClaim withoutServerOwnedFields(CitizenPossessionClaim claim) {
-        CitizenClaimSubmission submission = claim.getSubmission();
         return claim.toBuilder()
             .propertyAddress(null)
             .draftVersion(null)
-            .submission(submission == null ? null : submission.toBuilder()
-                .serviceRequestReference(null)
-                .feeAmount(null)
-                .paymentStatus(null)
-                .helpWithFeesReference(null)
-                .build())
+            .submission(null)
             .saveForLater(null)
             .build();
     }

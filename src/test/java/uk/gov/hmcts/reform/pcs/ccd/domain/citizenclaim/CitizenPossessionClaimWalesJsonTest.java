@@ -27,7 +27,7 @@ class CitizenPossessionClaimWalesJsonTest {
         CitizenPossessionClaim claim = read("""
             {"citizenPossessionClaim": {
               "confirmedSections": ["wales-documents-cya"],
-              "otherInformation": {"uploadedDocumentChecklist": ["ENERGY_PERFORMANCE_CERTIFICATE"]},
+              "documentsYouveUploaded": ["ENERGY_PERFORMANCE_CERTIFICATE"],
               "occupationLicenceDetailsWales": {
                 "occupationLicenceTypeWales": "STANDARD_CONTRACT",
                 "licenceStartDate": "2024-03-01",
@@ -54,7 +54,7 @@ class CitizenPossessionClaimWalesJsonTest {
 
         CitizenClaimTenancy tenancy = claim.getTenancy();
         assertThat(claim.getConfirmedSections()).containsExactly(CitizenClaimSection.WALES_DOCUMENTS);
-        assertThat(claim.getOtherInformation().getUploadedDocumentChecklist())
+        assertThat(claim.getDocumentsYouveUploaded())
             .containsExactly(UploadedDocumentChecklistType.ENERGY_PERFORMANCE_CERTIFICATE);
         OccupationLicenceDetailsWales contract = claim.getOccupationLicenceDetailsWales();
         assertThat(contract.getOccupationLicenceTypeWales()).isEqualTo(OccupationLicenceTypeWales.STANDARD_CONTRACT);

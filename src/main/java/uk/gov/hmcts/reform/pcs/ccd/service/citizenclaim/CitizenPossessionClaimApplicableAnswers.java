@@ -1,23 +1,29 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import org.apache.commons.lang3.StringUtils;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantCircumstances;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantCircumstances;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
@@ -68,9 +74,11 @@ public class CitizenPossessionClaimApplicableAnswers {
             applicable.setRentArrears(null);
         }
         reduceRentArrears(applicable.getRentArrears());
-        applicable.setNotice(reduceNotice(applicable.getNotice(), applicable.isWales()));
+        reduceNotice(applicable);
         reduceArrearsAtNoticeDate(applicable);
-        reduceOtherInformation(applicable.getOtherInformation(), applicable.isWales());
+        reduceCircumstances(applicable);
+        reduceOtherInformation(applicable);
+        reduceStatementOfTruth(applicable.getStatementOfTruth());
         reduceHelpWithFees(applicable.getHelpWithFees());
 
         return applicable;
@@ -507,61 +515,48 @@ public class CitizenPossessionClaimApplicableAnswers {
         }
     }
 
-    private static CitizenClaimNotice reduceNotice(CitizenClaimNotice notice, boolean wales) {
-        if (notice == null) {
-            return null;
+    private static void reduceNotice(CitizenPossessionClaim claim) {
+        boolean wales = claim.isWales();
+        WalesNoticeDetails walesNotice = claim.getWalesNoticeDetails();
+        if (wales) {
+            claim.setNoticeServed(null);
+            claim.setNoticeNotServedReason(null);
+        } else {
+            claim.setWalesNoticeDetails(null);
         }
-        if (notice.getNoticeServed() != VerticalYesNo.YES) {
-            return CitizenClaimNotice.builder()
-                .noticeServed(notice.getNoticeServed())
-                .noNoticeReason(notice.getNoNoticeReason())
-                .build();
+        if (!claim.noticeWasServed()) {
+            claim.setNoticeServedDetails(null);
+            if (walesNotice != null && wales) {
+                walesNotice.setTypeOfNoticeServed(null);
+            }
+            return;
         }
-        notice.setNoNoticeReason(null);
+        if (wales) {
+            walesNotice.setNoticeStatement(null);
+        } else {
+            claim.setNoticeNotServedReason(null);
+        }
+        NoticeServedDetails details = claim.getNoticeServedDetails();
+        if (details == null) {
+            return;
+        }
         // Wales types the notice served in; England chooses it
         if (wales) {
-            notice.setNoticeType(null);
+            details.setNoticeType(null);
+        }
+        if (details.getNoticeType() != NoticeType.OTHER) {
+            details.setOtherNoticeTypeDetails(null);
+        }
+        PrivateLandlordNoticeMethods.clearUntickedMethods(details);
+        if (details.getPrivateLandlordAbleToUploadDocument() == VerticalYesNo.NO) {
+            details.setDocuments(null);
         } else {
-            notice.setWalesNoticeType(null);
+            details.setUnableToUploadReason(null);
         }
-        if (notice.getNoticeType() != CitizenClaimNoticeType.OTHER) {
-            notice.setNoticeTypeOther(null);
-        }
-        Set<CitizenClaimNoticeMethod> methods =
-            notice.getNoticeMethods() != null ? notice.getNoticeMethods() : Set.of();
-        if (!methods.contains(CitizenClaimNoticeMethod.FIRST_CLASS_POST)) {
-            notice.setPostedDate(null);
-        }
-        if (!methods.contains(CitizenClaimNoticeMethod.PERMITTED_PLACE)) {
-            notice.setDeliveredDate(null);
-        }
-        if (!methods.contains(CitizenClaimNoticeMethod.PERSONALLY_HANDED)) {
-            notice.setHandedToName(null);
-            notice.setHandedDate(null);
-        }
-        if (!methods.contains(CitizenClaimNoticeMethod.EMAIL)) {
-            notice.setEmailedTo(null);
-            notice.setEmailedDate(null);
-        }
-        if (!methods.contains(CitizenClaimNoticeMethod.OTHER_ELECTRONIC)) {
-            notice.setOtherElectronicDetails(null);
-            notice.setOtherElectronicDate(null);
-        }
-        if (!methods.contains(CitizenClaimNoticeMethod.OTHER)) {
-            notice.setOtherMethodDetails(null);
-            notice.setOtherMethodDate(null);
-        }
-        if (notice.getNoticeAvailable() == VerticalYesNo.NO) {
-            notice.setNoticeDocuments(null);
-        } else {
-            notice.setNoticeUnavailableReason(null);
-        }
-        return notice;
     }
 
     private static void reduceArrearsAtNoticeDate(CitizenPossessionClaim claim) {
-        CitizenClaimNotice notice = claim.getNotice();
-        if (claim.getRentArrears() != null && (notice == null || notice.getNoticeServed() != VerticalYesNo.YES)) {
+        if (claim.getRentArrears() != null && !claim.noticeWasServed()) {
             claim.getRentArrears().setArrearsAtNoticeDate(null);
         }
     }
@@ -578,13 +573,55 @@ public class CitizenPossessionClaimApplicableAnswers {
         }
     }
 
-    private static void reduceOtherInformation(CitizenClaimOtherInformation otherInformation, boolean wales) {
-        if (otherInformation != null && otherInformation.getHasOtherReasons() != VerticalYesNo.YES) {
-            otherInformation.setOtherReasonsDetail(null);
+    private static void reduceCircumstances(CitizenPossessionClaim claim) {
+        ClaimantCircumstances claimant = claim.getClaimantCircumstances();
+        if (claimant == null && claim.getClaimantCircumstancesAnswered() == VerticalYesNo.YES) {
+            claimant = ClaimantCircumstances.builder().build();
+            claim.setClaimantCircumstances(claimant);
         }
-        if (otherInformation != null && !wales) {
-            otherInformation.setUploadedDocumentChecklist(null);
+        if (claimant != null) {
+            claimant.setClaimantCircumstancesDetails(blankToNull(claimant.getClaimantCircumstancesDetails()));
+            claimant.setClaimantCircumstancesSelect(
+                VerticalYesNo.from(claimant.getClaimantCircumstancesDetails() != null));
         }
+        DefendantCircumstances defendant = claim.getDefendantCircumstances();
+        if (defendant == null && claim.getDefendantCircumstancesAnswered() == VerticalYesNo.YES) {
+            defendant = DefendantCircumstances.builder().build();
+            claim.setDefendantCircumstances(defendant);
+        }
+        if (defendant != null) {
+            defendant.setDefendantCircumstancesInfo(blankToNull(defendant.getDefendantCircumstancesInfo()));
+            defendant.setHasDefendantCircumstancesInfo(
+                VerticalYesNo.from(defendant.getDefendantCircumstancesInfo() != null));
+        }
+    }
+
+    private static void reduceOtherInformation(CitizenPossessionClaim claim) {
+        AdditionalReasons reasons = claim.getAdditionalReasonsForPossession();
+        if (reasons != null && reasons.getHasReasons() != VerticalYesNo.YES) {
+            reasons.setReasons(null);
+        }
+        if (!claim.isWales()) {
+            claim.setDocumentsYouveUploaded(null);
+        }
+    }
+
+    // A citizen signs the statement of truth as the claimant
+    private static void reduceStatementOfTruth(StatementOfTruthDetails statementOfTruth) {
+        if (statementOfTruth == null) {
+            return;
+        }
+        statementOfTruth.setCompletedBy(StatementOfTruthCompletedBy.CLAIMANT);
+        statementOfTruth.setPositionParty(blankToNull(statementOfTruth.getPositionParty()));
+        statementOfTruth.setAgreementClaimantLegalRep(null);
+        statementOfTruth.setAgreementDefendantLegalRep(null);
+        statementOfTruth.setFullNameLegalRep(null);
+        statementOfTruth.setFirmNameLegalRep(null);
+        statementOfTruth.setPositionLegalRep(null);
+    }
+
+    private static String blankToNull(String text) {
+        return StringUtils.isBlank(text) ? null : text;
     }
 
 }

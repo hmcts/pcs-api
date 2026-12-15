@@ -1,5 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
@@ -88,9 +90,12 @@ public final class CitizenPossessionClaimFixtures {
         tenancy.setDepositProtected(VerticalYesNo.YES);
         tenancy.setDepositSchemeNumber("DPS-0001");
         tenancy.setHouseInMultipleOccupation(VerticalYesNo.NO);
-        claim.getNotice().setNoticeType(null);
-        claim.getNotice().setNoticeTypeOther(null);
-        claim.getNotice().setWalesNoticeType("Form RHW20");
+        claim.setNoticeServed(null);
+        claim.getNoticeServedDetails().setNoticeType(null);
+        claim.setWalesNoticeDetails(WalesNoticeDetails.builder()
+            .noticeServed(YesOrNo.YES)
+            .typeOfNoticeServed("Form RHW20")
+            .build());
 
         claim.setGrounds(CitizenClaimGrounds.builder()
             .hasRentArrearsGrounds(VerticalYesNo.YES)

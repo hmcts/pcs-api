@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -35,8 +36,8 @@ class CitizenPossessionClaimJsonTest {
         assertThat(claim.getDefendants()).hasSize(2);
         assertThat(claim.getGrounds().getRentArrearsGrounds())
             .containsExactlyInAnyOrder(PrivateLandlordAssuredGround.GROUND_8, PrivateLandlordAssuredGround.GROUND_10);
-        assertThat(claim.getNotice().getNoticeMethods())
-            .containsExactlyInAnyOrder(CitizenClaimNoticeMethod.FIRST_CLASS_POST, CitizenClaimNoticeMethod.EMAIL);
+        assertThat(claim.getNoticeServedDetails().getServiceMethods())
+            .containsExactlyInAnyOrder(NoticeServiceMethod.FIRST_CLASS_POST, NoticeServiceMethod.EMAIL);
 
         CitizenClaimRentArrears rentArrears = claim.getRentArrears();
         assertThat(rentArrears.getRentAmount()).isEqualByComparingTo(new BigDecimal("1250.00"));
@@ -62,10 +63,10 @@ class CitizenPossessionClaimJsonTest {
 
         assertThat(json.at("/rentArrears/currentArrears").asText()).isEqualTo("500000");
         assertThat(json.at("/rentArrears/rentHistoryTable/0/value/amountDue").asText()).isEqualTo("125000");
-        assertThat(json.at("/tenancyLicenceDetails/PrivateLandlordTypeOfTenancyLicence").asText())
+        assertThat(json.at("/tenancy_PrivateLandlordTypeOfTenancyLicence").asText())
             .isEqualTo("ASSURED_TENANCY");
-        assertThat(json.at("/tenancyLicenceDetails/TenancyLicenceDate").asText()).isEqualTo("2023-04-01");
-        assertThat(json.at("/submission/statementOfTruthAgreed").asText()).isEqualTo("YES");
+        assertThat(json.at("/tenancy_TenancyLicenceDate").asText()).isEqualTo("2023-04-01");
+        assertThat(json.at("/statementOfTruth/agreementClaimant/0").asText()).isEqualTo("BELIEVE_TRUE");
     }
 
     @Test
@@ -95,9 +96,9 @@ class CitizenPossessionClaimJsonTest {
         claim.getGrounds().setHasExcludedGrounds(VerticalYesNo.YES);
         claim.getGrounds().setExcludedGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL));
         claim.getGrounds().setExcludedReason("Noise");
-        claim.getOtherInformation().setEqualityQuestionsChoice(CitizenClaimEqualityChoice.CONTINUE);
-        claim.getOtherInformation().setPcqId("pcq-1");
-        claim.getOtherInformation().setSupportFlags(Flags.builder().partyName("Jane Landlord")
+        claim.setEqualityQuestionsChoice(CitizenClaimEqualityChoice.CONTINUE);
+        claim.setPcqId("pcq-1");
+        claim.setSupportFlags(Flags.builder().partyName("Jane Landlord")
             .roleOnCase("Claimant").details(List.of()).build());
         PCSCase pcsCase = PCSCase.builder().citizenPossessionClaim(claim).build();
 
@@ -108,7 +109,7 @@ class CitizenPossessionClaimJsonTest {
         assertThat(json.at("/additionalClaimants/0/value/claimantType").asText())
             .isEqualTo("INDIVIDUAL");
         assertThat(json.at("/grounds/excludedGrounds/0").asText()).isEqualTo("ANTI_SOCIAL");
-        assertThat(json.at("/otherInformation/equalityQuestionsChoice").asText()).isEqualTo("CONTINUE");
+        assertThat(json.at("/equalityQuestionsChoice").asText()).isEqualTo("CONTINUE");
     }
 
     @Test

@@ -11,8 +11,7 @@ import java.util.Set;
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.TextArea;
 
 /**
- * The date and details of each way something was served: a notice, or a Welsh contract's written terms or
- * mandatory documents.
+ * The date and details of each way a Welsh contract's written terms or mandatory documents were served.
  */
 @SuperBuilder(toBuilder = true)
 @Data

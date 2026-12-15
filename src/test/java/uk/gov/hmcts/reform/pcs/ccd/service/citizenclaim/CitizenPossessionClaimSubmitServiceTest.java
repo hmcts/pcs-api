@@ -1,5 +1,8 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantCircumstances;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantCircumstances;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.FeignException;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,11 +31,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
@@ -228,7 +228,7 @@ class CitizenPossessionClaimSubmitServiceTest {
         ClaimService claimService = new ClaimService(
             claimRepository, claimGroundService(), new PossessionAlternativesService(),
             new AsbProhibitedConductService(), new RentArrearsService(), new NoticeOfPossessionService(),
-            new StatementOfTruthService(null, null), clock);
+            new StatementOfTruthService(null, null, clock), clock);
         PcsCaseService pcsCaseService = new PcsCaseService(
             pcsCaseRepository, mock(PcsCaseHardDeleteRepository.class), mock(NotificationRepository.class),
             mock(ClaimPartyOrganisationRepository.class), mock(ClaimPartyContactDetailsRepository.class),
@@ -243,7 +243,7 @@ class CitizenPossessionClaimSubmitServiceTest {
                                                   new RegulatedTenancyRentSectionRoutingPolicy())));
         underTest = new CitizenPossessionClaimSubmitService(
             pcsCaseService, pcsCaseRepository, partyService, caseFlagService, new CitizenClaimCaseMapper(),
-            addressMapper, submissionRepository, feeService, paymentService, objectMapper, clock);
+            addressMapper, submissionRepository, feeService, paymentService, objectMapper);
     }
 
     private CitizenPossessionClaimSubmitService.SubmittedClaim submit(CitizenPossessionClaim claim) {
@@ -258,12 +258,10 @@ class CitizenPossessionClaimSubmitServiceTest {
     @Test
     void shouldTreatABlankAnsweredCircumstancesPageAsNoInformationProvided() {
         CitizenPossessionClaim blank = CitizenPossessionClaimFixtures.completeClaim().toBuilder()
-            .circumstances(CitizenClaimCircumstances.builder()
-                               .defendantCircumstances("")
-                               .claimantCircumstances("")
-                               .defendantCircumstancesAnswered(VerticalYesNo.YES)
-                               .claimantCircumstancesAnswered(VerticalYesNo.YES)
-                               .build())
+            .claimantCircumstances(ClaimantCircumstances.builder().claimantCircumstancesDetails("").build())
+            .defendantCircumstances(DefendantCircumstances.builder().defendantCircumstancesInfo("").build())
+            .defendantCircumstancesAnswered(VerticalYesNo.YES)
+            .claimantCircumstancesAnswered(VerticalYesNo.YES)
             .build();
 
         submit(blank);
@@ -469,8 +467,8 @@ class CitizenPossessionClaimSubmitServiceTest {
     void shouldRecordThePcqIdAndSaveTheSupportFlagsOnTheClaimant() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         Flags flags = Flags.builder().partyName("Jane Landlord").roleOnCase("Claimant").details(List.of()).build();
-        claim.getOtherInformation().setPcqId("pcq-123");
-        claim.getOtherInformation().setSupportFlags(flags);
+        claim.setPcqId("pcq-123");
+        claim.setSupportFlags(flags);
 
         submit(claim);
 
@@ -742,8 +740,8 @@ class CitizenPossessionClaimSubmitServiceTest {
     @Test
     void shouldRecordTheDescriptionOfAnOtherNoticeType() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getNotice().setNoticeType(CitizenClaimNoticeType.OTHER);
-        claim.getNotice().setNoticeTypeOther("Section 8 notice (old form)");
+        claim.getNoticeServedDetails().setNoticeType(NoticeType.OTHER);
+        claim.getNoticeServedDetails().setOtherNoticeTypeDetails("Section 8 notice (old form)");
 
         submit(claim);
 
@@ -1039,7 +1037,7 @@ class CitizenPossessionClaimSubmitServiceTest {
     @Test
     void shouldWriteNoNoticeDetailsWhenNoticeWasNotServed() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getNotice().setNoticeServed(VerticalYesNo.NO);
+        claim.setNoticeServed(YesOrNo.NO);
 
         submit(claim);
 
@@ -1215,7 +1213,7 @@ class CitizenPossessionClaimSubmitServiceTest {
         CitizenPossessionClaim stored = objectMapper.readValue(
             submissionCaptor.getValue().getSubmittedClaim(), CitizenPossessionClaim.class);
         assertThat(stored).isEqualTo(claim.toBuilder().propertyAddress(CASE_ADDRESS).build());
-        assertThat(stored.getNotice().getEmailedTo()).isEqualTo("tom.tenant@example.com");
+        assertThat(stored.getNoticeServedDetails().getEmailAddress()).isEqualTo("tom.tenant@example.com");
         assertThat(stored.getPropertyAddress()).isEqualTo(CASE_ADDRESS);
         assertThat(stored.getDraftVersion()).isNull();
     }
@@ -1328,15 +1326,15 @@ class CitizenPossessionClaimSubmitServiceTest {
     @Test
     void shouldRecordEveryNoticeMethodWithItsOwnDateAndDetailsInOfferedOrder() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getNotice().setNoticeMethods(Set.of(CitizenClaimNoticeMethod.OTHER, CitizenClaimNoticeMethod.EMAIL,
-                                                  CitizenClaimNoticeMethod.PERSONALLY_HANDED,
-                                                  CitizenClaimNoticeMethod.FIRST_CLASS_POST));
-        claim.getNotice().setPostedDate(LocalDate.of(2026, 8, 1));
-        claim.getNotice().setHandedToName("Tom Tenant");
-        claim.getNotice().setHandedDate(LocalDate.of(2026, 8, 2));
-        claim.getNotice().setEmailedDate(LocalDate.of(2026, 8, 3));
-        claim.getNotice().setOtherMethodDetails("Left with the neighbour");
-        claim.getNotice().setOtherMethodDate(LocalDate.of(2026, 8, 4));
+        claim.getNoticeServedDetails().setServiceMethods(Set.of(NoticeServiceMethod.OTHER, NoticeServiceMethod.EMAIL,
+                                                  NoticeServiceMethod.PERSONALLY_HANDED,
+                                                  NoticeServiceMethod.FIRST_CLASS_POST));
+        claim.getNoticeServedDetails().setPostedDate(LocalDate.of(2026, 8, 1));
+        claim.getNoticeServedDetails().setPersonName("Tom Tenant");
+        claim.getNoticeServedDetails().setHandedOverDate(LocalDate.of(2026, 8, 2));
+        claim.getNoticeServedDetails().setEmailSentDate(LocalDate.of(2026, 8, 3));
+        claim.getNoticeServedDetails().setOtherExplanation("Left with the neighbour");
+        claim.getNoticeServedDetails().setOtherDate(LocalDate.of(2026, 8, 4));
 
         submit(claim);
 
@@ -1360,11 +1358,11 @@ class CitizenPossessionClaimSubmitServiceTest {
     @Test
     void shouldRecordTheEarliestServedMethodAsThePrimaryOne() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getNotice().setNoticeMethods(Set.of(CitizenClaimNoticeMethod.FIRST_CLASS_POST,
-                                                  CitizenClaimNoticeMethod.EMAIL));
-        claim.getNotice().setPostedDate(LocalDate.of(2026, 8, 5));
-        claim.getNotice().setEmailedTo("tom.tenant@example.com");
-        claim.getNotice().setEmailedDate(LocalDate.of(2026, 8, 3));
+        claim.getNoticeServedDetails().setServiceMethods(Set.of(NoticeServiceMethod.FIRST_CLASS_POST,
+                                                  NoticeServiceMethod.EMAIL));
+        claim.getNoticeServedDetails().setPostedDate(LocalDate.of(2026, 8, 5));
+        claim.getNoticeServedDetails().setEmailAddress("tom.tenant@example.com");
+        claim.getNoticeServedDetails().setEmailSentDate(LocalDate.of(2026, 8, 3));
 
         submit(claim);
 
@@ -1381,9 +1379,9 @@ class CitizenPossessionClaimSubmitServiceTest {
     @Test
     void shouldRecordTheDetailsOfASinglePrimaryMethodAsBefore() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getNotice().setNoticeMethods(Set.of(CitizenClaimNoticeMethod.OTHER_ELECTRONIC));
-        claim.getNotice().setOtherElectronicDetails("WhatsApp message");
-        claim.getNotice().setOtherElectronicDate(LocalDate.of(2026, 8, 5));
+        claim.getNoticeServedDetails().setServiceMethods(Set.of(NoticeServiceMethod.OTHER_ELECTRONIC));
+        claim.getNoticeServedDetails().setOtherElectronicExplanation("WhatsApp message");
+        claim.getNoticeServedDetails().setOtherElectronicDate(LocalDate.of(2026, 8, 5));
 
         submit(claim);
 
@@ -1400,8 +1398,8 @@ class CitizenPossessionClaimSubmitServiceTest {
     @Test
     void shouldRecordWhyNoticeWasNotServedAndNoMethods() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getNotice().setNoticeServed(VerticalYesNo.NO);
-        claim.getNotice().setNoNoticeReason("The tenancy does not need a notice.");
+        claim.setNoticeServed(YesOrNo.NO);
+        claim.setNoticeNotServedReason("The tenancy does not need a notice.");
 
         submit(claim);
 

@@ -1,5 +1,9 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
@@ -9,8 +13,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
@@ -18,6 +20,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEnt
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWeekday;
@@ -558,24 +561,80 @@ class CitizenPossessionClaimApplicableAnswersTest {
     }
 
     @Test
+    void shouldSignTheStatementOfTruthAsTheClaimant() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getStatementOfTruth().setCompletedBy(null);
+        claim.getStatementOfTruth().setPositionParty(" ");
+        claim.getStatementOfTruth().setFullNameLegalRep("Not asked");
+
+        StatementOfTruthDetails statementOfTruth = underTest.of(claim).getStatementOfTruth();
+
+        assertThat(statementOfTruth.getCompletedBy()).isEqualTo(StatementOfTruthCompletedBy.CLAIMANT);
+        assertThat(statementOfTruth.getPositionParty()).isNull();
+        assertThat(statementOfTruth.getFullNameLegalRep()).isNull();
+        assertThat(statementOfTruth.getFullNameParty()).isEqualTo("Jane Landlord");
+    }
+
+    @Test
+    void shouldRecordWhetherCircumstancesWereGivenFromTheTextAndTheAnsweredMarker() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getClaimantCircumstances().setClaimantCircumstancesSelect(null);
+        claim.getClaimantCircumstances().setClaimantCircumstancesDetails(" ");
+        claim.setDefendantCircumstances(null);
+
+        CitizenPossessionClaim applicable = underTest.of(claim);
+
+        assertThat(applicable.getClaimantCircumstances().getClaimantCircumstancesSelect())
+            .isEqualTo(VerticalYesNo.NO);
+        assertThat(applicable.getClaimantCircumstances().getClaimantCircumstancesDetails()).isNull();
+        assertThat(applicable.getDefendantCircumstances().getHasDefendantCircumstancesInfo())
+            .isEqualTo(VerticalYesNo.NO);
+    }
+
+    @Test
     void shouldIgnoreNoticeDetailsUnlessNoticeWasServed() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getNotice().setNoticeServed(VerticalYesNo.NO);
+        claim.setNoticeServed(YesOrNo.NO);
+        claim.setNoticeNotServedReason("Not needed");
 
-        assertThat(underTest.of(claim).getNotice())
-            .isEqualTo(CitizenClaimNotice.builder().noticeServed(VerticalYesNo.NO).build());
+        CitizenPossessionClaim applicable = underTest.of(claim);
+
+        assertThat(applicable.getNoticeServed()).isEqualTo(YesOrNo.NO);
+        assertThat(applicable.getNoticeNotServedReason()).isEqualTo("Not needed");
+        assertThat(applicable.getNoticeServedDetails()).isNull();
+        assertThat(applicable.getWalesNoticeDetails()).isNull();
     }
 
     @Test
     void shouldIgnoreTheDetailsOfNoticeMethodsThatWereNotChosen() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getNotice().setNoticeMethods(Set.of(CitizenClaimNoticeMethod.FIRST_CLASS_POST));
+        claim.getNoticeServedDetails().setServiceMethods(Set.of(NoticeServiceMethod.FIRST_CLASS_POST));
 
-        CitizenClaimNotice notice = underTest.of(claim).getNotice();
+        NoticeServedDetails notice = underTest.of(claim).getNoticeServedDetails();
 
         assertThat(notice.getPostedDate()).isNotNull();
-        assertThat(notice.getEmailedTo()).isNull();
-        assertThat(notice.getEmailedDate()).isNull();
+        assertThat(notice.getEmailAddress()).isNull();
+        assertThat(notice.getEmailSentDate()).isNull();
+        assertThat(notice.getDocuments()).hasSize(1);
+    }
+
+    @Test
+    void shouldKeepTheWalesNoticeStatementOnlyWhenNoNoticeWasServed() {
+        CitizenPossessionClaim served = CitizenPossessionClaimFixtures.completeWalesClaim();
+        served.getWalesNoticeDetails().setNoticeStatement("Not asked");
+        CitizenPossessionClaim notServed = CitizenPossessionClaimFixtures.completeWalesClaim();
+        notServed.getWalesNoticeDetails().setNoticeServed(YesOrNo.NO);
+        notServed.getWalesNoticeDetails().setNoticeStatement("Not needed");
+
+        CitizenPossessionClaim applicableServed = underTest.of(served);
+        CitizenPossessionClaim applicableNotServed = underTest.of(notServed);
+
+        assertThat(applicableServed.getWalesNoticeDetails().getNoticeStatement()).isNull();
+        assertThat(applicableServed.getWalesNoticeDetails().getTypeOfNoticeServed()).isEqualTo("Form RHW20");
+        assertThat(applicableServed.getNoticeServed()).isNull();
+        assertThat(applicableNotServed.getWalesNoticeDetails().getNoticeStatement()).isEqualTo("Not needed");
+        assertThat(applicableNotServed.getWalesNoticeDetails().getTypeOfNoticeServed()).isNull();
+        assertThat(applicableNotServed.getNoticeServedDetails()).isNull();
     }
 
     @Test
@@ -657,7 +716,7 @@ class CitizenPossessionClaimApplicableAnswersTest {
     @Test
     void shouldIgnoreTheArrearsAtTheNoticeDateWhenNoNoticeWasServed() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getNotice().setNoticeServed(VerticalYesNo.NO);
+        claim.setNoticeServed(YesOrNo.NO);
 
         CitizenPossessionClaim applicable = underTest.of(claim);
 

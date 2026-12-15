@@ -92,11 +92,13 @@ public class NoticeOfPossessionService {
             return noticeOfPossessionEntity;
         }
 
+        NoticeServedDetails noticeServedDetails = pcsCase.getNoticeServedDetails();
         if (wales) {
             noticeOfPossessionEntity.setNoticeType(walesNoticeDetails.getTypeOfNoticeServed());
+        } else if (noticeServedDetails != null) {
+            noticeOfPossessionEntity.setNoticeType(noticeServedDetails.noticeTypeDescription());
         }
 
-        NoticeServedDetails noticeServedDetails = pcsCase.getNoticeServedDetails();
         if (noticeServedDetails == null) {
             return noticeOfPossessionEntity;
         }

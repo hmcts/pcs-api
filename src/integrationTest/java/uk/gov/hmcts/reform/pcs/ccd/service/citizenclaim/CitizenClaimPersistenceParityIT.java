@@ -1,5 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -183,8 +185,8 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
     @DisplayName("An England assured tenancy claim with rent arrears")
     void englandAssuredWithRentArrears() throws Exception {
         CitizenPossessionClaim answers = completeClaim();
-        answers.getOtherInformation().setPcqId("pcq-0001");
-        answers.getOtherInformation().setSupportFlags(Flags.builder()
+        answers.setPcqId("pcq-0001");
+        answers.setSupportFlags(Flags.builder()
             .details(List.of(ListValue.<FlagDetail>builder()
                                  .id("2b1d7a5e-4c4b-4a0c-9a0e-3f8e2b1c0d11")
                                  .value(FlagDetail.builder()
@@ -326,7 +328,7 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
     @DisplayName("A Wales claim keeps the uploaded documents checklist")
     void walesClaimKeepsTheUploadedDocumentsChecklist() throws Exception {
         CitizenPossessionClaim answers = walesStandardClaim();
-        answers.getOtherInformation().setUploadedDocumentChecklist(
+        answers.setDocumentsYouveUploaded(
             Set.of(UploadedDocumentChecklistType.OCCUPATION_LICENCE,
                    UploadedDocumentChecklistType.ENERGY_PERFORMANCE_CERTIFICATE));
 
@@ -507,9 +509,12 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
         tenancy.setLandlordRegistrationNumber("RN0001");
         tenancy.setDepositReceived(VerticalYesNo.NO);
         tenancy.setHouseInMultipleOccupation(VerticalYesNo.NO);
-        answers.getNotice().setNoticeType(null);
-        answers.getNotice().setNoticeTypeOther(null);
-        answers.getNotice().setWalesNoticeType("Form RHW20");
+        answers.setNoticeServed(null);
+        answers.getNoticeServedDetails().setNoticeType(null);
+        answers.setWalesNoticeDetails(WalesNoticeDetails.builder()
+            .noticeServed(YesOrNo.YES)
+            .typeOfNoticeServed("Form RHW20")
+            .build());
         return answers;
     }
 

@@ -6,23 +6,19 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.reform.pcs.ccd.annotation.JacksonMoneyGBP;
-import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 
 import java.math.BigDecimal;
 
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.MoneyGBP;
 
+/**
+ * Read only: the claim fee and how it is being paid, set by pcs-api once the claim is submitted.
+ */
 @Builder(toBuilder = true)
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class CitizenClaimSubmission {
-
-    private VerticalYesNo statementOfTruthAgreed;
-
-    private String statementOfTruthFullName;
-
-    private String statementOfTruthPosition;
 
     private String serviceRequestReference;
 

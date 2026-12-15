@@ -1,5 +1,8 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -14,8 +17,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
@@ -143,12 +144,12 @@ class CitizenPossessionClaimValidatorTest {
             CitizenPossessionClaimValidator.WHO_IS_CLAIMING_NOT_ELIGIBLE,
             "REQUIRED:claimant",
             "REQUIRED:defendants",
-            "REQUIRED:tenancyLicenceDetails.PrivateLandlordTypeOfTenancyLicence",
+            "REQUIRED:tenancy_PrivateLandlordTypeOfTenancyLicence",
             "REQUIRED:grounds",
-            "REQUIRED:notice.noticeServed",
+            "REQUIRED:noticeServed",
             "REQUIRED:helpWithFees.needHwf",
-            "REQUIRED:otherInformation.languageUsed",
-            "REQUIRED:submission.statementOfTruthAgreed"
+            "REQUIRED:languageUsed",
+            "REQUIRED:statementOfTruth.agreementClaimant"
         );
     }
 
@@ -474,7 +475,7 @@ class CitizenPossessionClaimValidatorTest {
         claim.getTenancyLicenceDetails().setDetailsOfOtherTypeOfTenancyLicence(null);
 
         assertThat(validate(claim))
-            .containsExactly("REQUIRED:tenancyLicenceDetails.DetailsOfOtherTypeOfTenancyLicence");
+            .containsExactly("REQUIRED:tenancy_DetailsOfOtherTypeOfTenancyLicence");
     }
 
     @Test
@@ -803,11 +804,11 @@ class CitizenPossessionClaimValidatorTest {
     @Test
     void shouldNeedTheDescriptionOfAnOtherNoticeType() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getNotice().setNoticeType(CitizenClaimNoticeType.OTHER);
+        claim.getNoticeServedDetails().setNoticeType(NoticeType.OTHER);
 
-        assertThat(validate(claim)).containsExactly("REQUIRED:notice.noticeTypeOther");
+        assertThat(validate(claim)).containsExactly("REQUIRED:notice_OtherNoticeTypeDetails");
 
-        claim.getNotice().setNoticeTypeOther("Section 8 notice (old form)");
+        claim.getNoticeServedDetails().setOtherNoticeTypeDetails("Section 8 notice (old form)");
         assertThat(validate(claim)).isEmpty();
     }
 
@@ -841,7 +842,7 @@ class CitizenPossessionClaimValidatorTest {
     void shouldAcceptEmailAddressesUpToTheRfcLimit() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getClaimant().setEmailAddress(emailOfLength(254));
-        claim.getNotice().setEmailedTo(emailOfLength(254));
+        claim.getNoticeServedDetails().setEmailAddress(emailOfLength(254));
 
         assertThat(validate(claim)).isEmpty();
     }
@@ -850,10 +851,10 @@ class CitizenPossessionClaimValidatorTest {
     void shouldRefuseEmailAddressesOverTheRfcLimit() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getClaimant().setEmailAddress(emailOfLength(255));
-        claim.getNotice().setEmailedTo(emailOfLength(255));
+        claim.getNoticeServedDetails().setEmailAddress(emailOfLength(255));
 
         assertThat(validate(claim))
-            .containsExactly("TOO_LONG:claimant.emailAddress", "TOO_LONG:notice.emailedTo");
+            .containsExactly("TOO_LONG:claimant.emailAddress", "TOO_LONG:notice_EmailAddress");
     }
 
     @Test
@@ -885,27 +886,27 @@ class CitizenPossessionClaimValidatorTest {
     @Test
     void shouldNeedTheDetailsOfAServedNotice() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getNotice().setNoticeType(null);
-        claim.getNotice().setNoticeMethods(Set.of(CitizenClaimNoticeMethod.PERSONALLY_HANDED,
-                                                  CitizenClaimNoticeMethod.OTHER));
+        claim.getNoticeServedDetails().setNoticeType(null);
+        claim.getNoticeServedDetails().setServiceMethods(Set.of(NoticeServiceMethod.PERSONALLY_HANDED,
+                                                  NoticeServiceMethod.OTHER));
 
         assertThat(validate(claim)).containsExactly(
-            "REQUIRED:notice.noticeType",
-            "REQUIRED:notice.handedToName",
-            "REQUIRED:notice.handedDate",
-            "REQUIRED:notice.otherMethodDetails",
-            "REQUIRED:notice.otherMethodDate");
+            "REQUIRED:notice_NoticeType",
+            "REQUIRED:notice_PersonName",
+            "REQUIRED:notice_HandedOverDate",
+            "REQUIRED:notice_OtherExplanation",
+            "REQUIRED:notice_OtherDate");
     }
 
     @Test
     void shouldNeedAtLeastOneNoticeMethodAndTheDatesOfEachChosenOne() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getNotice().setNoticeMethods(null);
-        assertThat(validate(claim)).containsExactly("REQUIRED:notice.noticeMethods");
+        claim.getNoticeServedDetails().setServiceMethods(null);
+        assertThat(validate(claim)).containsExactly("REQUIRED:notice_ServiceMethods");
 
-        claim.getNotice().setNoticeMethods(Set.of(CitizenClaimNoticeMethod.EMAIL));
-        claim.getNotice().setEmailedDate(null);
-        assertThat(validate(claim)).containsExactly("REQUIRED:notice.emailedDate");
+        claim.getNoticeServedDetails().setServiceMethods(Set.of(NoticeServiceMethod.EMAIL));
+        claim.getNoticeServedDetails().setEmailSentDate(null);
+        assertThat(validate(claim)).containsExactly("REQUIRED:notice_EmailSentDate");
     }
 
     @Test
@@ -919,7 +920,7 @@ class CitizenPossessionClaimValidatorTest {
     @Test
     void shouldNotNeedTheArrearsAtTheNoticeDateWhenNoticeWasNotServed() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getNotice().setNoticeServed(VerticalYesNo.NO);
+        claim.setNoticeServed(YesOrNo.NO);
         claim.getRentArrears().setArrearsAtNoticeDate(null);
 
         assertThat(validate(claim)).isEmpty();
@@ -928,9 +929,9 @@ class CitizenPossessionClaimValidatorTest {
     @Test
     void shouldNotNeedNoticeDetailsWhenNoticeWasNotServed() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getNotice().setNoticeServed(VerticalYesNo.NO);
-        claim.getNotice().setNoticeType(null);
-        claim.getNotice().setNoticeMethods(null);
+        claim.setNoticeServed(YesOrNo.NO);
+        claim.getNoticeServedDetails().setNoticeType(null);
+        claim.getNoticeServedDetails().setServiceMethods(null);
 
         assertThat(validate(claim)).isEmpty();
     }
@@ -938,12 +939,12 @@ class CitizenPossessionClaimValidatorTest {
     @Test
     void shouldNeedTheStatementOfTruthName() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getSubmission().setStatementOfTruthFullName(" ");
+        claim.getStatementOfTruth().setFullNameParty(" ");
 
-        assertThat(validate(claim)).containsExactly("REQUIRED:submission.statementOfTruthFullName");
+        assertThat(validate(claim)).containsExactly("REQUIRED:statementOfTruth.fullNameParty");
 
-        claim.getSubmission().setStatementOfTruthFullName("x".repeat(101));
-        assertThat(validate(claim)).containsExactly("TOO_LONG:submission.statementOfTruthFullName");
+        claim.getStatementOfTruth().setFullNameParty("x".repeat(101));
+        assertThat(validate(claim)).containsExactly("TOO_LONG:statementOfTruth.fullNameParty");
     }
 
     @Test
@@ -970,8 +971,8 @@ class CitizenPossessionClaimValidatorTest {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getGrounds().setHasOtherGrounds(VerticalYesNo.NO);
         claim.getGrounds().setOtherGrounds(Set.of(PrivateLandlordAssuredGround.GROUND_11));
-        claim.getNotice().setNoticeMethods(Set.of(CitizenClaimNoticeMethod.FIRST_CLASS_POST));
-        claim.getNotice().setEmailedTo("x".repeat(300));
+        claim.getNoticeServedDetails().setServiceMethods(Set.of(NoticeServiceMethod.FIRST_CLASS_POST));
+        claim.getNoticeServedDetails().setEmailAddress("x".repeat(300));
         claim.getRentArrears().setRentFrequency(RentPaymentFrequency.MONTHLY);
         claim.getRentArrears().setOtherFrequencyDetails("x".repeat(61));
         claim.setAdditionalDefendants(VerticalYesNo.NO);
@@ -1051,13 +1052,13 @@ class CitizenPossessionClaimValidatorTest {
     @Test
     void shouldLimitTheNoNoticeReasonOnlyWhenNoNoticeWasServed() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getNotice().setNoNoticeReason("x".repeat(501));
+        claim.setNoticeNotServedReason("x".repeat(501));
         assertThat(validate(claim)).isEmpty();
 
-        claim.getNotice().setNoticeServed(VerticalYesNo.NO);
-        assertThat(validate(claim)).containsExactly("TOO_LONG:notice.noNoticeReason");
+        claim.setNoticeServed(YesOrNo.NO);
+        assertThat(validate(claim)).containsExactly("TOO_LONG:noticeNotServedReason");
 
-        claim.getNotice().setNoNoticeReason("x".repeat(500));
+        claim.setNoticeNotServedReason("x".repeat(500));
         assertThat(validate(claim)).isEmpty();
     }
 

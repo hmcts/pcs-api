@@ -115,7 +115,6 @@ class CitizenMakePossessionClaimDraftSavePageTest extends BasePageTest {
         givenTheCase(true);
         PCSCase caseData = caseData();
         caseData.getCitizenPossessionClaim().setSubmission(CitizenClaimSubmission.builder()
-                                                                .statementOfTruthAgreed(VerticalYesNo.YES)
                                                                 .serviceRequestReference("forged")
                                                                 .feeAmount(BigDecimal.ONE)
                                                                 .paymentStatus("PAID")
@@ -123,11 +122,9 @@ class CitizenMakePossessionClaimDraftSavePageTest extends BasePageTest {
 
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
 
-        CitizenClaimSubmission echoed = response.getData().getCitizenPossessionClaim().getSubmission();
-        assertThat(echoed.getStatementOfTruthAgreed()).isEqualTo(VerticalYesNo.YES);
-        assertThat(echoed.getServiceRequestReference()).isNull();
-        assertThat(echoed.getFeeAmount()).isNull();
-        assertThat(echoed.getPaymentStatus()).isNull();
+        assertThat(response.getData().getCitizenPossessionClaim().getSubmission()).isNull();
+        assertThat(response.getData().getCitizenPossessionClaim().getStatementOfTruth())
+            .isEqualTo(caseData.getCitizenPossessionClaim().getStatementOfTruth());
     }
 
     @Test

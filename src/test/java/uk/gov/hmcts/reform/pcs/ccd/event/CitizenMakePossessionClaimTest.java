@@ -148,7 +148,7 @@ class CitizenMakePossessionClaimTest extends BaseEventTest {
         SubmitResponse<State> response = callSubmitHandler(reviewed(DRAFT_VERSION));
 
         assertThat(response.getErrors())
-            .containsExactly("REQUIRED:tenancyLicenceDetails.PrivateLandlordTypeOfTenancyLicence");
+            .containsExactly("REQUIRED:tenancy_PrivateLandlordTypeOfTenancyLicence");
         verify(submitService, never()).submit(any(), any(), any());
         verify(caseService, never()).deleteDraft(anyLong());
     }

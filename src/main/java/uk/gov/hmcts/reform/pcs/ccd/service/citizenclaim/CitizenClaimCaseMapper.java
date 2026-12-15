@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.util.CollectionUtils;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.DynamicList;
@@ -9,30 +10,18 @@ import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocumentType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
-import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
@@ -52,9 +41,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedDiscre
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGroundReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedMandatoryGround;
-import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthAgreementClaimant;
-import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
-import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
@@ -65,13 +51,11 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessi
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractMandatoryGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WalesDocuments;
 import uk.gov.hmcts.reform.pcs.ccd.service.DailyRentCalculator;
-import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -113,28 +97,27 @@ public class CitizenClaimCaseMapper {
             .claimAgainstTrespassers(VerticalYesNo.NO)
             .citizenPossessionClaim(claim)
             .tenancyLicenceDetails(claim.getTenancyLicenceDetails())
-            .occupationLicenceDetailsWales(claim.getOccupationLicenceDetailsWales());
+            .occupationLicenceDetailsWales(claim.getOccupationLicenceDetailsWales())
+            .noticeServed(claim.getNoticeServed())
+            .walesNoticeDetails(claim.getWalesNoticeDetails())
+            .noticeServedDetails(claim.getNoticeServedDetails())
+            .claimantCircumstances(claim.getClaimantCircumstances())
+            .defendantCircumstances(claim.getDefendantCircumstances())
+            .additionalReasonsForPossession(claim.getAdditionalReasonsForPossession())
+            .wantToUploadDocuments(VerticalYesNo.from(!CollectionUtils.isEmpty(claim.getOtherDocuments())))
+            .applicationWithClaim(claim.getApplicationWithClaim())
+            .languageUsed(claim.getLanguageUsed())
+            .documentsYouveUploaded(claim.getDocumentsYouveUploaded())
+            .statementOfTruth(claim.getStatementOfTruth());
 
         mapRent(builder, claim.getRentArrears());
         mapRentArrears(builder, claim.getRentArrears());
-        mapNotice(builder, claim.getNotice(), wales);
         mapGrounds(builder, claim, wales);
-        mapStatementOfTruth(builder, claim.getSubmission());
         mapDocuments(builder, claim, wales);
         mapDefendants(builder, claim.getDefendants());
-        mapCircumstances(builder, claim.getCircumstances());
-        mapOtherInformation(builder, claim.getOtherInformation());
         PCSCase claimCase = builder.build();
-        if (!wales) {
-            claimCase.privateLandlordClaim().setNoticeNotServedReason(englandNoticeNotServedReason(claim.getNotice()));
-        }
+        claimCase.privateLandlordClaim().setNoticeNotServedReason(claim.getNoticeNotServedReason());
         return claimCase;
-    }
-
-    private static String englandNoticeNotServedReason(CitizenClaimNotice notice) {
-        return notice != null && notice.getNoticeServed() == VerticalYesNo.NO
-            ? blankToNull(notice.getNoNoticeReason())
-            : null;
     }
 
     private static void mapDefendants(PCSCase.PCSCaseBuilder builder, List<ListValue<DefendantDetails>> items) {
@@ -157,62 +140,8 @@ public class CitizenClaimCaseMapper {
                                       .toList());
     }
 
-    private static void mapCircumstances(PCSCase.PCSCaseBuilder builder, CitizenClaimCircumstances circumstances) {
-        if (circumstances == null) {
-            return;
-        }
-        builder
-            .claimantCircumstances(ClaimantCircumstances.builder()
-                .claimantCircumstancesSelect(providedIfText(circumstances.getClaimantCircumstances()))
-                .claimantCircumstancesDetails(blankToNull(circumstances.getClaimantCircumstances()))
-                .build())
-            .defendantCircumstances(DefendantCircumstances.builder()
-                .hasDefendantCircumstancesInfo(providedIfText(circumstances.getDefendantCircumstances()))
-                .defendantCircumstancesInfo(blankToNull(circumstances.getDefendantCircumstances()))
-                .build());
-    }
-
-    private static void mapOtherInformation(PCSCase.PCSCaseBuilder builder,
-                                            CitizenClaimOtherInformation otherInformation) {
-        if (otherInformation == null) {
-            return;
-        }
-        List<ListValue<Document>> otherDocuments = otherInformation.getOtherDocuments();
-        builder
-            .additionalReasonsForPossession(AdditionalReasons.builder()
-                .hasReasons(otherInformation.getHasOtherReasons())
-                .reasons(otherInformation.getOtherReasonsDetail())
-                .build())
-            .wantToUploadDocuments(VerticalYesNo.from(otherDocuments != null && !otherDocuments.isEmpty()))
-            .applicationWithClaim(otherInformation.getGeneralApplicationIntent())
-            .languageUsed(otherInformation.getLanguageUsed())
-            .documentsYouveUploaded(otherInformation.getUploadedDocumentChecklist());
-    }
-
-    private static VerticalYesNo providedIfText(String text) {
-        return VerticalYesNo.from(StringUtils.isNotBlank(text));
-    }
-
-    /**
-     * The description of the type of notice served: what a Wales claim typed in, else the type chosen.
-     */
-    public static String noticeTypeDescription(CitizenClaimNotice notice) {
-        if (StringUtils.isNotBlank(notice.getWalesNoticeType())) {
-            return notice.getWalesNoticeType();
-        }
-        CitizenClaimNoticeType noticeType = notice.getNoticeType();
-        if (noticeType == null) {
-            return null;
-        }
-        if (noticeType == CitizenClaimNoticeType.OTHER && StringUtils.isNotBlank(notice.getNoticeTypeOther())) {
-            return notice.getNoticeTypeOther();
-        }
-        return noticeType.getLabel();
-    }
-
     private static void mapDocuments(PCSCase.PCSCaseBuilder builder, CitizenPossessionClaim claim, boolean wales) {
         CitizenClaimTenancy tenancy = claim.getTenancy();
-        CitizenClaimOtherInformation otherInformation = claim.getOtherInformation();
 
         // The written terms and the HMO licence have no document type of their own yet, so go in as other documents
         List<ListValue<Document>> otherDocuments = new ArrayList<>();
@@ -231,9 +160,7 @@ public class CitizenClaimCaseMapper {
             addAll(otherDocuments, tenancy.getWrittenTermsDocuments());
             addAll(otherDocuments, tenancy.getHmoLicenceDocuments());
         }
-        if (otherInformation != null) {
-            addAll(otherDocuments, otherInformation.getOtherDocuments());
-        }
+        addAll(otherDocuments, claim.getOtherDocuments());
         if (!otherDocuments.isEmpty()) {
             builder.additionalDocuments(otherDocuments.stream()
                                             .filter(item -> item != null && item.getValue() != null)
@@ -311,68 +238,6 @@ public class CitizenClaimCaseMapper {
                 .statementDocuments(rentArrears.getRentStatementDocuments())
                 .build())
             .arrearsJudgmentWanted(rentArrears.getMoneyJudgmentWanted());
-    }
-
-    private static void mapNotice(PCSCase.PCSCaseBuilder builder, CitizenClaimNotice notice, boolean wales) {
-        if (notice == null || notice.getNoticeServed() == null) {
-            return;
-        }
-        boolean served = notice.getNoticeServed() == VerticalYesNo.YES;
-        YesOrNo noticeServed = YesOrNo.from(served);
-        String noNoticeReason = served ? null : blankToNull(notice.getNoNoticeReason());
-
-        if (wales) {
-            builder.walesNoticeDetails(WalesNoticeDetails.builder()
-                .noticeServed(noticeServed)
-                .typeOfNoticeServed(served ? noticeTypeDescription(notice) : null)
-                .noticeStatement(noNoticeReason)
-                .build());
-        } else {
-            builder.noticeServed(noticeServed);
-        }
-
-        if (served) {
-            builder.noticeServedDetails(noticeServedDetails(notice));
-        }
-    }
-
-    private static NoticeServedDetails noticeServedDetails(CitizenClaimNotice notice) {
-        Set<CitizenClaimNoticeMethod> methods = notice.getNoticeMethods() != null
-            ? notice.getNoticeMethods() : Set.of();
-        NoticeServedDetails details = NoticeServedDetails.builder()
-            .privateLandlordAbleToUploadDocument(notice.getNoticeAvailable())
-            .unableToUploadReason(notice.getNoticeUnavailableReason())
-            .documents(notice.getNoticeDocuments())
-            .serviceMethods(methods.stream()
-                                .filter(Objects::nonNull)
-                                .map(CitizenClaimNoticeMethod::getNoticeServiceMethod)
-                                .collect(Collectors.toCollection(() -> EnumSet.noneOf(NoticeServiceMethod.class))))
-            .build();
-
-        methods.stream().filter(Objects::nonNull).forEach(method -> PrivateLandlordNoticeMethods.setFor(
-            details, method.getNoticeServiceMethod(), methodDate(notice, method), methodDetails(notice, method)));
-        return details;
-    }
-
-    private static LocalDate methodDate(CitizenClaimNotice notice, CitizenClaimNoticeMethod method) {
-        return switch (method) {
-            case FIRST_CLASS_POST -> notice.getPostedDate();
-            case PERMITTED_PLACE -> notice.getDeliveredDate();
-            case PERSONALLY_HANDED -> notice.getHandedDate();
-            case EMAIL -> notice.getEmailedDate();
-            case OTHER_ELECTRONIC -> notice.getOtherElectronicDate();
-            case OTHER -> notice.getOtherMethodDate();
-        };
-    }
-
-    private static String methodDetails(CitizenClaimNotice notice, CitizenClaimNoticeMethod method) {
-        return blankToNull(switch (method) {
-            case FIRST_CLASS_POST, PERMITTED_PLACE -> null;
-            case PERSONALLY_HANDED -> notice.getHandedToName();
-            case EMAIL -> notice.getEmailedTo();
-            case OTHER_ELECTRONIC -> notice.getOtherElectronicDetails();
-            case OTHER -> notice.getOtherMethodDetails();
-        });
     }
 
     private static void mapGrounds(PCSCase.PCSCaseBuilder builder, CitizenPossessionClaim claim, boolean wales) {
@@ -667,15 +532,6 @@ public class CitizenClaimCaseMapper {
         builder.privateLandlordClaim(PrivateLandlordClaim.builder()
             .groundsForPossession(possessionGrounds.build())
             .assuredGroundReasons(reasons)
-            .build());
-    }
-
-    private static void mapStatementOfTruth(PCSCase.PCSCaseBuilder builder, CitizenClaimSubmission submission) {
-        builder.statementOfTruth(StatementOfTruthDetails.builder()
-            .completedBy(StatementOfTruthCompletedBy.CLAIMANT)
-            .agreementClaimant(List.of(StatementOfTruthAgreementClaimant.BELIEVE_TRUE))
-            .fullNameParty(submission.getStatementOfTruthFullName())
-            .positionParty(blankToNull(submission.getStatementOfTruthPosition()))
             .build());
     }
 

@@ -28,13 +28,11 @@ class CitizenPossessionClaimTenancyAndGroundsJsonTest {
     void shouldReadTheFrontendShapedTenancyAndGrounds() throws Exception {
         String json = """
             {"citizenPossessionClaim": {
-              "tenancyLicenceDetails": {
-                "PrivateLandlordTypeOfTenancyLicence": "REGULATED_TENANCY",
-                "DetailsOfOtherTypeOfTenancyLicence": "Details",
-                "TenancyLicenceDate": "2023-04-01",
-                "HasCopyOfTenancyLicence": "NO",
-                "ReasonsForNoTenancyLicenceDocuments": "Lost it"
-              },
+              "tenancy_PrivateLandlordTypeOfTenancyLicence": "REGULATED_TENANCY",
+              "tenancy_DetailsOfOtherTypeOfTenancyLicence": "Details",
+              "tenancy_TenancyLicenceDate": "2023-04-01",
+              "tenancy_HasCopyOfTenancyLicence": "NO",
+              "tenancy_ReasonsForNoTenancyLicenceDocuments": "Lost it",
               "grounds": {
                 "hasRentArrearsGrounds": "YES",
                 "rentArrearsGrounds": ["GROUND_8", "GROUND_10"],
@@ -99,9 +97,9 @@ class CitizenPossessionClaimTenancyAndGroundsJsonTest {
         String stored = objectMapper.writeValueAsString(pcsCase);
         JsonNode json = objectMapper.readTree(stored).get("citizenPossessionClaim");
 
-        assertThat(json.at("/tenancyLicenceDetails/PrivateLandlordTypeOfTenancyLicence").asText())
+        assertThat(json.at("/tenancy_PrivateLandlordTypeOfTenancyLicence").asText())
             .isEqualTo("ASSURED_TENANCY");
-        assertThat(json.at("/tenancyLicenceDetails/TenancyLicenceDate").asText()).isEqualTo("2023-04-01");
+        assertThat(json.at("/tenancy_TenancyLicenceDate").asText()).isEqualTo("2023-04-01");
         assertThat(json.at("/grounds/regulatedGrounds/0").asText()).isEqualTo("REGULATED_GROUND_20");
         assertThat(objectMapper.readValue(stored, PCSCase.class).getCitizenPossessionClaim()).isEqualTo(claim);
     }

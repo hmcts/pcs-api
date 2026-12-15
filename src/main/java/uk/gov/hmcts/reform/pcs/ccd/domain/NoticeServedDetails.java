@@ -1,11 +1,13 @@
 package uk.gov.hmcts.reform.pcs.ccd.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.FieldType;
@@ -182,4 +184,24 @@ public class NoticeServedDetails {
             typeOverride = TextArea
     )
     private String unableToUploadReason;
+
+    @CCD(label = "What type of notice did you serve?")
+    private NoticeType noticeType;
+
+    @CCD(label = "What type of notice did you serve?", max = 60)
+    private String otherNoticeTypeDetails;
+
+    /**
+     * The type of notice served in England: the details given for an "Other" type, otherwise the type's name.
+     */
+    @JsonIgnore
+    public String noticeTypeDescription() {
+        if (noticeType == null) {
+            return null;
+        }
+        if (noticeType == NoticeType.OTHER && StringUtils.isNotBlank(otherNoticeTypeDetails)) {
+            return otherNoticeTypeDetails;
+        }
+        return noticeType.getLabel();
+    }
 }

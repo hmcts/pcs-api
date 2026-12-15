@@ -1,12 +1,11 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
@@ -203,11 +202,21 @@ class CitizenPossessionClaimWalesLandlordTest {
     @Test
     void shouldNeedTheTypedNoticeTypeInWalesInsteadOfTheChoice() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        claim.getNotice().setWalesNoticeType(" ");
-        claim.getNotice().setNoticeType(CitizenClaimNoticeType.NOTICE_TO_QUIT);
+        claim.getWalesNoticeDetails().setTypeOfNoticeServed(" ");
+        claim.getNoticeServedDetails().setNoticeType(NoticeType.NOTICE_TO_QUIT);
 
-        assertThat(validate(claim)).containsExactly("REQUIRED:notice.walesNoticeType");
-        assertThat(applicableAnswers.of(claim).getNotice().getNoticeType()).isNull();
+        assertThat(validate(claim)).containsExactly("REQUIRED:walesTypeOfNoticeServed");
+        assertThat(applicableAnswers.of(claim).getNoticeServedDetails().getNoticeType()).isNull();
+    }
+
+    @Test
+    void shouldLimitTheTypedWalesNoticeTypeToTheLengthTheCaseFieldAllows() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
+        claim.getWalesNoticeDetails().setTypeOfNoticeServed("x".repeat(10));
+        assertThat(validate(claim)).isEmpty();
+
+        claim.getWalesNoticeDetails().setTypeOfNoticeServed("x".repeat(11));
+        assertThat(validate(claim)).containsExactly("TOO_LONG:walesTypeOfNoticeServed");
     }
 
     @Test
@@ -250,9 +259,7 @@ class CitizenPossessionClaimWalesLandlordTest {
     void shouldClearTheWalesAnswersAndChecklistForAPropertyInEngland() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
         claim.getEligibility().setLegislativeCountry(LegislativeCountry.ENGLAND);
-        claim.setOtherInformation(CitizenClaimOtherInformation.builder()
-                                      .uploadedDocumentChecklist(Set.of(UploadedDocumentChecklistType.DEPOSIT_SCHEME))
-                                      .build());
+        claim.setDocumentsYouveUploaded(Set.of(UploadedDocumentChecklistType.DEPOSIT_SCHEME));
 
         CitizenPossessionClaim applicable = applicableAnswers.of(claim);
 
@@ -260,8 +267,8 @@ class CitizenPossessionClaimWalesLandlordTest {
         assertThat(applicable.getTenancy().getRentSmartWalesLicensed()).isNull();
         assertThat(applicable.getTenancy().getDepositReceived()).isNull();
         assertThat(applicable.getTenancy().getEnergyPerformanceServed()).isNull();
-        assertThat(applicable.getNotice().getWalesNoticeType()).isNull();
-        assertThat(applicable.getOtherInformation().getUploadedDocumentChecklist()).isNull();
+        assertThat(applicable.getWalesNoticeDetails()).isNull();
+        assertThat(applicable.getDocumentsYouveUploaded()).isNull();
     }
 
     private static void answerNo(CitizenClaimTenancy tenancy, String answer) {

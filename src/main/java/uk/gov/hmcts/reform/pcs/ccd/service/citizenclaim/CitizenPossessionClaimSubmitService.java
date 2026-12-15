@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.ccd.sdk.type.Flags;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.FeignException;
@@ -15,8 +16,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
@@ -25,9 +24,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.HelpWithFeesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.citizenclaim.CitizenClaimSubmissionEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
@@ -45,8 +42,6 @@ import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeService;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
-import java.time.Clock;
-import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Set;
 
@@ -70,7 +65,6 @@ public class CitizenPossessionClaimSubmitService {
     private final FeeService feeService;
     private final PaymentService paymentService;
     private final ObjectMapper objectMapper;
-    private final Clock utcClock;
 
     public CitizenPossessionClaimSubmitService(PcsCaseService pcsCaseService,
                                                PcsCaseRepository pcsCaseRepository,
@@ -81,8 +75,7 @@ public class CitizenPossessionClaimSubmitService {
                                                CitizenClaimSubmissionRepository submissionRepository,
                                                FeeService feeService,
                                                PaymentService paymentService,
-                                               @Qualifier("draftCaseDataObjectMapper") ObjectMapper objectMapper,
-                                               Clock utcClock) {
+                                               @Qualifier("draftCaseDataObjectMapper") ObjectMapper objectMapper) {
         this.pcsCaseService = pcsCaseService;
         this.pcsCaseRepository = pcsCaseRepository;
         this.partyService = partyService;
@@ -93,7 +86,6 @@ public class CitizenPossessionClaimSubmitService {
         this.feeService = feeService;
         this.paymentService = paymentService;
         this.objectMapper = objectMapper;
-        this.utcClock = utcClock;
     }
 
     /**
@@ -136,7 +128,7 @@ public class CitizenPossessionClaimSubmitService {
         claimCase.setPropertyAddress(claim.getPropertyAddress());
         pcsCaseService.allocateRegionId(claimCase);
         pcsCaseService.createMainClaimOnCase(caseReference, claimCase);
-        recordClaimantSupport(claimant, applicable.getOtherInformation(), caseReference);
+        recordClaimantSupport(claimant, applicable.getSupportFlags(), caseReference);
 
         ClaimEntity claimEntity = pcsCaseEntity.getMainClaim();
         recordAnswersTheCaseDataHasNoFieldFor(claimEntity, pcsCaseEntity, applicable, wales);
@@ -165,10 +157,9 @@ public class CitizenPossessionClaimSubmitService {
      * The support the claimant asked for in the citizen service, recorded as their party's flags as the defendant's
      * response records the defendant's.
      */
-    private void recordClaimantSupport(PartyEntity claimant, CitizenClaimOtherInformation otherInformation,
-                                       long caseReference) {
-        if (otherInformation != null) {
-            caseFlagService.saveReasonableAdjustmentFlags(claimant, otherInformation.getSupportFlags(), caseReference);
+    private void recordClaimantSupport(PartyEntity claimant, Flags supportFlags, long caseReference) {
+        if (supportFlags != null) {
+            caseFlagService.saveReasonableAdjustmentFlags(claimant, supportFlags, caseReference);
         }
     }
 
@@ -188,17 +179,6 @@ public class CitizenPossessionClaimSubmitService {
             rentArrears.setTotalRentArrearsDate(rentArrearsAnswers.getCurrentArrearsDate());
             rentArrears.setArrearsAtNoticeDate(rentArrearsAnswers.getArrearsAtNoticeDate());
             rentArrears.setProofType(rentArrearsAnswers.getProofType());
-        }
-
-        NoticeOfPossessionEntity notice = claimEntity.getNoticeOfPossession();
-        CitizenClaimNotice noticeAnswers = applicable.getNotice();
-        if (!wales && notice != null && noticeAnswers != null && noticeAnswers.getNoticeServed() == VerticalYesNo.YES) {
-            notice.setNoticeType(CitizenClaimCaseMapper.noticeTypeDescription(noticeAnswers));
-        }
-
-        StatementOfTruthEntity statementOfTruth = claimEntity.getStatementOfTruth();
-        if (statementOfTruth != null) {
-            statementOfTruth.setCompletedDate(LocalDateTime.now(utcClock));
         }
 
         recordUnaskedGroundReasons(claimEntity, applicable, wales);

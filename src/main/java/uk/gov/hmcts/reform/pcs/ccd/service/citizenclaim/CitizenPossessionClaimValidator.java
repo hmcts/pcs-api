@@ -1,30 +1,32 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthAgreementClaimant;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimCircumstances;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
@@ -66,6 +68,8 @@ public class CitizenPossessionClaimValidator {
     private static final int SHORT_TEXT_MAX = 250;
     private static final int EMAIL_MAX = 254;
     private static final int REASON_MAX = 500;
+    // The Wales notice type's CCD field allows 10 characters
+    private static final int WALES_NOTICE_TYPE_MAX = 10;
     private static final int CIRCUMSTANCES_MAX = 950;
     private static final int OTHER_REASONS_MAX = 6400;
     private static final int ADDRESS_LINE_MAX = 100;
@@ -101,12 +105,12 @@ public class CitizenPossessionClaimValidator {
         validateDefendants(claim, errors);
         validateTenancy(claim, errors);
         validateGrounds(claim, errors);
-        validateNotice(claim.getNotice(), claim.isWales(), errors);
+        validateNotice(claim, errors);
         validateRentArrears(claim, errors);
-        validateCircumstances(claim.getCircumstances(), errors);
+        validateCircumstances(claim, errors);
         validateHelpWithFees(claim.getHelpWithFees(), errors);
-        validateOtherInformation(claim.getOtherInformation(), errors);
-        validateSubmission(claim.getSubmission(), errors);
+        validateOtherInformation(claim, errors);
+        validateStatementOfTruth(claim.getStatementOfTruth(), errors);
         // A Wales claim that cannot go ahead: the frontend stops the claimant first, this stops a submit that slips by
         claim.walesBlocks().forEach(block -> errors.add(BLOCKED_PREFIX + block));
 
@@ -251,14 +255,14 @@ public class CitizenPossessionClaimValidator {
         }
         TenancyLicenceDetails tenancy = claim.getTenancyLicenceDetails();
         if (tenancy == null || tenancy.getPrivateLandlordTypeOfTenancyLicence() == null) {
-            errors.add(required("tenancyLicenceDetails.PrivateLandlordTypeOfTenancyLicence"));
+            errors.add(required("tenancy_PrivateLandlordTypeOfTenancyLicence"));
             return;
         }
         if (tenancy.getPrivateLandlordTypeOfTenancyLicence() == PrivateLandlordTenancyLicenceType.OTHER) {
-            requireText(errors, "tenancyLicenceDetails.DetailsOfOtherTypeOfTenancyLicence",
+            requireText(errors, "tenancy_DetailsOfOtherTypeOfTenancyLicence",
                         tenancy.getDetailsOfOtherTypeOfTenancyLicence(), REASON_MAX);
         }
-        maxLength(errors, "tenancyLicenceDetails.ReasonsForNoTenancyLicenceDocuments",
+        maxLength(errors, "tenancy_ReasonsForNoTenancyLicenceDocuments",
                   tenancy.getReasonsForNoTenancyLicenceDocuments(), REASON_MAX);
     }
 
@@ -591,60 +595,78 @@ public class CitizenPossessionClaimValidator {
                                            reasons.get(ground), REASON_MAX));
     }
 
-    private static void validateNotice(CitizenClaimNotice notice, boolean wales, List<String> errors) {
-        if (notice == null || notice.getNoticeServed() == null) {
-            errors.add(required("notice.noticeServed"));
+    private static void validateNotice(CitizenPossessionClaim claim, List<String> errors) {
+        boolean wales = claim.isWales();
+        WalesNoticeDetails walesNotice = claim.getWalesNoticeDetails();
+        YesOrNo served = wales
+            ? Optional.ofNullable(walesNotice).map(WalesNoticeDetails::getNoticeServed).orElse(null)
+            : claim.getNoticeServed();
+        if (served == null) {
+            errors.add(required(wales ? "walesNoticeServed" : "noticeServed"));
             return;
         }
-        if (notice.getNoticeServed() == VerticalYesNo.YES) {
-            validateServedNotice(notice, wales, errors);
+        NoticeServedDetails details = claim.getNoticeServedDetails();
+        if (served == YesOrNo.YES) {
+            if (wales) {
+                requireText(errors, "walesTypeOfNoticeServed", walesNotice.getTypeOfNoticeServed(),
+                            WALES_NOTICE_TYPE_MAX);
+            }
+            validateServedNotice(details, wales, errors);
+        } else if (wales) {
+            maxLength(errors, "walesNoticeStatement", walesNotice.getNoticeStatement(), REASON_MAX);
         } else {
-            maxLength(errors, "notice.noNoticeReason", notice.getNoNoticeReason(), REASON_MAX);
+            maxLength(errors, "noticeNotServedReason", claim.getNoticeNotServedReason(), REASON_MAX);
         }
-        maxLength(errors, "notice.noticeUnavailableReason", notice.getNoticeUnavailableReason(), REASON_MAX);
-        maxLength(errors, "notice.handedToName", notice.getHandedToName(), SHORT_TEXT_MAX);
-        maxLength(errors, "notice.emailedTo", notice.getEmailedTo(), EMAIL_MAX);
-        maxLength(errors, "notice.otherElectronicDetails", notice.getOtherElectronicDetails(), SHORT_TEXT_MAX);
-        maxLength(errors, "notice.otherMethodDetails", notice.getOtherMethodDetails(), SHORT_TEXT_MAX);
-        if (notice.getNoticeType() == CitizenClaimNoticeType.OTHER) {
-            requireText(errors, "notice.noticeTypeOther", notice.getNoticeTypeOther(), NAME_MAX);
+        if (details == null) {
+            return;
+        }
+        maxLength(errors, "notice_UnableToUploadReason", details.getUnableToUploadReason(), REASON_MAX);
+        maxLength(errors, "notice_PersonName", details.getPersonName(), SHORT_TEXT_MAX);
+        maxLength(errors, "notice_EmailAddress", details.getEmailAddress(), EMAIL_MAX);
+        maxLength(errors, "notice_OtherElectronicExplanation", details.getOtherElectronicExplanation(),
+                  SHORT_TEXT_MAX);
+        maxLength(errors, "notice_OtherExplanation", details.getOtherExplanation(), SHORT_TEXT_MAX);
+        if (details.getNoticeType() == NoticeType.OTHER) {
+            requireText(errors, "notice_OtherNoticeTypeDetails", details.getOtherNoticeTypeDetails(),
+                        NAME_MAX);
         } else {
-            maxLength(errors, "notice.noticeTypeOther", notice.getNoticeTypeOther(), NAME_MAX);
+            maxLength(errors, "notice_OtherNoticeTypeDetails", details.getOtherNoticeTypeDetails(),
+                      NAME_MAX);
         }
     }
 
-    private static void validateServedNotice(CitizenClaimNotice notice, boolean wales, List<String> errors) {
-        if (wales) {
-            requireText(errors, "notice.walesNoticeType", notice.getWalesNoticeType(), NAME_MAX);
-        } else if (notice.getNoticeType() == null) {
-            errors.add(required("notice.noticeType"));
+    private static void validateServedNotice(NoticeServedDetails details, boolean wales, List<String> errors) {
+        if (!wales && (details == null || details.getNoticeType() == null)) {
+            errors.add(required("notice_NoticeType"));
         }
-        Set<CitizenClaimNoticeMethod> methods = notice.getNoticeMethods();
+        Set<NoticeServiceMethod> methods = details == null ? null : details.getServiceMethods();
         if (methods == null || methods.isEmpty() || methods.stream().anyMatch(Objects::isNull)) {
-            errors.add(required("notice.noticeMethods"));
+            errors.add(required("notice_ServiceMethods"));
         }
         if (methods == null) {
             return;
         }
         methods.stream().filter(Objects::nonNull).sorted().forEach(method -> {
             switch (method) {
-                case FIRST_CLASS_POST -> requireDate(errors, "notice.postedDate", notice.getPostedDate());
-                case PERMITTED_PLACE -> requireDate(errors, "notice.deliveredDate", notice.getDeliveredDate());
+                case FIRST_CLASS_POST -> requireDate(errors, "notice_PostedDate", details.getPostedDate());
+                case DELIVERED_PERMITTED_PLACE ->
+                    requireDate(errors, "notice_DeliveredDate", details.getDeliveredDate());
                 case PERSONALLY_HANDED -> {
-                    requirePresent(errors, "notice.handedToName", notice.getHandedToName());
-                    requireDate(errors, "notice.handedDate", notice.getHandedDate());
+                    requirePresent(errors, "notice_PersonName", details.getPersonName());
+                    requireDate(errors, "notice_HandedOverDate", details.getHandedOverDate());
                 }
                 case EMAIL -> {
-                    requirePresent(errors, "notice.emailedTo", notice.getEmailedTo());
-                    requireDate(errors, "notice.emailedDate", notice.getEmailedDate());
+                    requirePresent(errors, "notice_EmailAddress", details.getEmailAddress());
+                    requireDate(errors, "notice_EmailSentDate", details.getEmailSentDate());
                 }
                 case OTHER_ELECTRONIC -> {
-                    requirePresent(errors, "notice.otherElectronicDetails", notice.getOtherElectronicDetails());
-                    requireDate(errors, "notice.otherElectronicDate", notice.getOtherElectronicDate());
+                    requirePresent(errors, "notice_OtherElectronicExplanation",
+                                   details.getOtherElectronicExplanation());
+                    requireDate(errors, "notice_OtherElectronicDate", details.getOtherElectronicDate());
                 }
                 case OTHER -> {
-                    requirePresent(errors, "notice.otherMethodDetails", notice.getOtherMethodDetails());
-                    requireDate(errors, "notice.otherMethodDate", notice.getOtherMethodDate());
+                    requirePresent(errors, "notice_OtherExplanation", details.getOtherExplanation());
+                    requireDate(errors, "notice_OtherDate", details.getOtherDate());
                 }
             }
         });
@@ -671,8 +693,7 @@ public class CitizenPossessionClaimValidator {
         CitizenClaimRentArrears rentArrears = claim.getRentArrears();
         if (claim.hasRentArrearsGround()) {
             requireRent(rentArrears, errors);
-            if (claim.getNotice() != null
-                && claim.getNotice().getNoticeServed() == VerticalYesNo.YES
+            if (claim.noticeWasServed()
                 && (rentArrears == null || rentArrears.getArrearsAtNoticeDate() == null)) {
                 errors.add(required("rentArrears.arrearsAtNoticeDate"));
             }
@@ -715,14 +736,15 @@ public class CitizenPossessionClaimValidator {
         }
     }
 
-    private static void validateCircumstances(CitizenClaimCircumstances circumstances, List<String> errors) {
-        if (circumstances == null) {
-            return;
+    private static void validateCircumstances(CitizenPossessionClaim claim, List<String> errors) {
+        if (claim.getDefendantCircumstances() != null) {
+            maxLength(errors, "defendantCircumstances.defendantCircumstancesInfo",
+                      claim.getDefendantCircumstances().getDefendantCircumstancesInfo(), CIRCUMSTANCES_MAX);
         }
-        maxLength(errors, "circumstances.defendantCircumstances",
-                  circumstances.getDefendantCircumstances(), CIRCUMSTANCES_MAX);
-        maxLength(errors, "circumstances.claimantCircumstances",
-                  circumstances.getClaimantCircumstances(), CIRCUMSTANCES_MAX);
+        if (claim.getClaimantCircumstances() != null) {
+            maxLength(errors, "claimantCircumstances.claimantCircumstancesDetails",
+                      claim.getClaimantCircumstances().getClaimantCircumstancesDetails(), CIRCUMSTANCES_MAX);
+        }
     }
 
     private static void validateHelpWithFees(CitizenClaimHelpWithFees helpWithFees, List<String> errors) {
@@ -752,22 +774,25 @@ public class CitizenPossessionClaimValidator {
         }
     }
 
-    private static void validateOtherInformation(CitizenClaimOtherInformation otherInformation, List<String> errors) {
-        if (otherInformation == null || otherInformation.getLanguageUsed() == null) {
-            errors.add(required("otherInformation.languageUsed"));
+    private static void validateOtherInformation(CitizenPossessionClaim claim, List<String> errors) {
+        if (claim.getLanguageUsed() == null) {
+            errors.add(required("languageUsed"));
             return;
         }
-        maxLength(errors, "otherInformation.otherReasonsDetail",
-                  otherInformation.getOtherReasonsDetail(), OTHER_REASONS_MAX);
+        if (claim.getAdditionalReasonsForPossession() != null) {
+            maxLength(errors, "additionalReasonsForPossession.reasons",
+                      claim.getAdditionalReasonsForPossession().getReasons(), OTHER_REASONS_MAX);
+        }
     }
 
-    private static void validateSubmission(CitizenClaimSubmission submission, List<String> errors) {
-        if (submission == null || submission.getStatementOfTruthAgreed() != VerticalYesNo.YES) {
-            errors.add(required("submission.statementOfTruthAgreed"));
+    private static void validateStatementOfTruth(StatementOfTruthDetails statementOfTruth, List<String> errors) {
+        if (statementOfTruth == null || statementOfTruth.getAgreementClaimant() == null
+            || !statementOfTruth.getAgreementClaimant().contains(StatementOfTruthAgreementClaimant.BELIEVE_TRUE)) {
+            errors.add(required("statementOfTruth.agreementClaimant"));
             return;
         }
-        requireText(errors, "submission.statementOfTruthFullName", submission.getStatementOfTruthFullName(), 100);
-        maxLength(errors, "submission.statementOfTruthPosition", submission.getStatementOfTruthPosition(), 100);
+        requireText(errors, "statementOfTruth.fullNameParty", statementOfTruth.getFullNameParty(), 100);
+        maxLength(errors, "statementOfTruth.positionParty", statementOfTruth.getPositionParty(), 100);
     }
 
     private static void requireText(List<String> errors, String path, String value, int max) {

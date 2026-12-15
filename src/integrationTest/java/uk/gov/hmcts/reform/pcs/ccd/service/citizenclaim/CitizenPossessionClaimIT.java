@@ -1,5 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.kagkarlsson.scheduler.ScheduledExecution;
@@ -43,7 +45,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherTenancyGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRegulatedGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
@@ -54,6 +55,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWalesGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
@@ -375,23 +377,24 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         long caseReference = newDraftCase();
         CitizenPossessionClaim withOther = CitizenPossessionClaim.builder()
             .draftVersion(startedVersion(caseReference))
-            .otherInformation(CitizenClaimOtherInformation.builder()
-                .otherDocuments(List.of(ListValue.<Document>builder().id("doc-1").value(
-                    Document.builder().url("http://dm-store/documents/3")
-                        .binaryUrl("http://dm-store/documents/3/binary").filename("letters.pdf").build()).build()))
-                .hasOtherReasons(VerticalYesNo.YES)
-                .otherReasonsDetail("The tenant has refused access for repairs.")
-                .generalApplicationIntent(VerticalYesNo.NO)
-                .build())
+            .otherDocuments(List.of(ListValue.<Document>builder().id("doc-1").value(
+                Document.builder().url("http://dm-store/documents/3")
+                    .binaryUrl("http://dm-store/documents/3/binary").filename("letters.pdf").build()).build()))
+            .additionalReasonsForPossession(AdditionalReasons.builder()
+                                                .hasReasons(VerticalYesNo.YES)
+                                                .reasons("The tenant has refused access for repairs.")
+                                                .build())
+            .applicationWithClaim(VerticalYesNo.NO)
             .build();
 
         assertThat(saveDraft(caseReference, withOther).getErrors()).isNullOrEmpty();
 
-        CitizenClaimOtherInformation other = caseService.loadDraft(caseReference).orElseThrow().getOtherInformation();
+        CitizenPossessionClaim other = caseService.loadDraft(caseReference).orElseThrow();
         assertThat(other.getOtherDocuments().getFirst().getValue().getFilename()).isEqualTo("letters.pdf");
-        assertThat(other.getHasOtherReasons()).isEqualTo(VerticalYesNo.YES);
-        assertThat(other.getOtherReasonsDetail()).isEqualTo("The tenant has refused access for repairs.");
-        assertThat(other.getGeneralApplicationIntent()).isEqualTo(VerticalYesNo.NO);
+        assertThat(other.getAdditionalReasonsForPossession().getHasReasons()).isEqualTo(VerticalYesNo.YES);
+        assertThat(other.getAdditionalReasonsForPossession().getReasons())
+            .isEqualTo("The tenant has refused access for repairs.");
+        assertThat(other.getApplicationWithClaim()).isEqualTo(VerticalYesNo.NO);
     }
 
     @Test
@@ -718,7 +721,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         long caseReference = newDraftCase();
         CitizenPossessionClaim answers = completeClaimOrThrow();
         answers.setDraftVersion(startedVersion(caseReference));
-        answers.getSubmission().setHelpWithFeesReference("HWF-FOR-GED");
+        answers.setSubmission(CitizenClaimSubmission.builder().helpWithFeesReference("HWF-FOR-GED").build());
         Long savedVersion = saveDraft(caseReference, answers).getData().getCitizenPossessionClaim().getDraftVersion();
 
         SubmitResponse<State> submitted = configuredEvent().getSubmitHandler()
@@ -841,9 +844,12 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         tenancy.setLandlordRegistrationNumber("RN0001");
         tenancy.setDepositReceived(VerticalYesNo.NO);
         tenancy.setHouseInMultipleOccupation(VerticalYesNo.NO);
-        answers.getNotice().setNoticeType(null);
-        answers.getNotice().setNoticeTypeOther(null);
-        answers.getNotice().setWalesNoticeType("Form RHW20");
+        answers.setNoticeServed(null);
+        answers.getNoticeServedDetails().setNoticeType(null);
+        answers.setWalesNoticeDetails(WalesNoticeDetails.builder()
+            .noticeServed(YesOrNo.YES)
+            .typeOfNoticeServed("Form RHW20")
+            .build());
     }
 
     /**
@@ -965,10 +971,10 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
                                LegislativeCountry.ENGLAND, null);
 
         CitizenPossessionClaim answers = completeClaim();
-        answers.getNotice().setNoticeMethods(Set.of(CitizenClaimNoticeMethod.EMAIL,
-                                                    CitizenClaimNoticeMethod.PERSONALLY_HANDED));
-        answers.getNotice().setHandedToName("Tom Tenant");
-        answers.getNotice().setHandedDate(LocalDate.of(2026, 8, 2));
+        answers.getNoticeServedDetails().setServiceMethods(Set.of(NoticeServiceMethod.EMAIL,
+                                                    NoticeServiceMethod.PERSONALLY_HANDED));
+        answers.getNoticeServedDetails().setPersonName("Tom Tenant");
+        answers.getNoticeServedDetails().setHandedOverDate(LocalDate.of(2026, 8, 2));
         answers.getRentArrears().setProofType(CitizenClaimRentProofType.TABLE);
         answers.getRentArrears().setRentHistoryTable(List.of(ListValue.<CitizenClaimRentPeriodEntry>builder()
             .value(CitizenClaimRentPeriodEntry.builder()

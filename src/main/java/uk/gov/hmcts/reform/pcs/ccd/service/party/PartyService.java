@@ -20,7 +20,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.UnderlesseeMortgageeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
@@ -114,9 +113,8 @@ public class PartyService {
                 "No claimant party on case " + pcsCaseEntity.getCaseReference()));
         claimant.setRemoved(false);
         applyCitizenClaimantDetails(claimant, claim.getClaimant());
-        CitizenClaimOtherInformation otherInformation = claim.getOtherInformation();
-        if (otherInformation != null && isNotBlank(otherInformation.getPcqId())) {
-            claimant.setPcqId(otherInformation.getPcqId());
+        if (isNotBlank(claim.getPcqId())) {
+            claimant.setPcqId(claim.getPcqId());
         }
         claimEntity.addParty(partyRepository.save(claimant), PartyRole.CLAIMANT);
 

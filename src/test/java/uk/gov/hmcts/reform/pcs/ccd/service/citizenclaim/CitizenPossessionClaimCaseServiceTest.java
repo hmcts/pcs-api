@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -246,8 +247,8 @@ class CitizenPossessionClaimCaseServiceTest {
         CitizenPossessionClaim claim = CitizenPossessionClaim.builder()
             .propertyAddress(ADDRESS)
             .draftVersion(3L)
+            .languageUsed(LanguageUsed.WELSH)
             .submission(CitizenClaimSubmission.builder()
-                            .statementOfTruthAgreed(VerticalYesNo.YES)
                             .serviceRequestReference("forged")
                             .feeAmount(BigDecimal.TEN)
                             .paymentStatus("PAID")
@@ -268,11 +269,8 @@ class CitizenPossessionClaimCaseServiceTest {
         CitizenPossessionClaim stored = draftCaptor.getValue().getCitizenPossessionClaim();
         assertThat(stored.getPropertyAddress()).isNull();
         assertThat(stored.getDraftVersion()).isNull();
-        assertThat(stored.getSubmission().getStatementOfTruthAgreed()).isEqualTo(VerticalYesNo.YES);
-        assertThat(stored.getSubmission().getServiceRequestReference()).isNull();
-        assertThat(stored.getSubmission().getFeeAmount()).isNull();
-        assertThat(stored.getSubmission().getPaymentStatus()).isNull();
-        assertThat(stored.getSubmission().getHelpWithFeesReference()).isNull();
+        assertThat(stored.getLanguageUsed()).isEqualTo(LanguageUsed.WELSH);
+        assertThat(stored.getSubmission()).isNull();
         verify(draftCaseDataService, never()).patchUnsubmittedEventData(any(Long.class), any(), any());
     }
 

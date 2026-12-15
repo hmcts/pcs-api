@@ -6,15 +6,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
@@ -28,7 +25,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGroundReasonsFields;
-import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.ClaimGroundService;
@@ -38,7 +34,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesStandardClaimGroundServic
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
@@ -134,44 +129,17 @@ class CitizenClaimCaseMapperTest {
     }
 
     @Test
-    void shouldMapEveryNoticeMethodWithItsOwnDateAndDetails() {
+    void shouldHandTheNoticeAnswersToTheClaimAsTheyAre() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.setNotice(CitizenClaimNotice.builder()
-            .noticeServed(VerticalYesNo.YES)
-            .noticeMethods(Set.of(CitizenClaimNoticeMethod.EMAIL, CitizenClaimNoticeMethod.PERMITTED_PLACE))
-            .emailedTo("tenant@example.com")
-            .emailedDate(LocalDate.of(2026, 3, 2))
-            .deliveredDate(LocalDate.of(2026, 3, 1))
-            .noticeAvailable(VerticalYesNo.NO)
-            .noticeUnavailableReason("Lost")
-            .build());
+        claim.setNoticeNotServedReason("Not asked");
+        claim.setWalesNoticeDetails(WalesNoticeDetails.builder().noticeServed(YesOrNo.NO).build());
 
         PCSCase claimCase = underTest.toClaimCase(claim, false);
 
         assertThat(claimCase.getNoticeServed()).isEqualTo(YesOrNo.YES);
-        NoticeServedDetails details = claimCase.getNoticeServedDetails();
-        assertThat(details.getServiceMethods())
-            .containsExactlyInAnyOrder(NoticeServiceMethod.EMAIL, NoticeServiceMethod.DELIVERED_PERMITTED_PLACE);
-        assertThat(details.getEmailAddress()).isEqualTo("tenant@example.com");
-        assertThat(details.getEmailSentDate()).isEqualTo(LocalDate.of(2026, 3, 2));
-        assertThat(details.getDeliveredDate()).isEqualTo(LocalDate.of(2026, 3, 1));
-        assertThat(details.getPrivateLandlordAbleToUploadDocument()).isEqualTo(VerticalYesNo.NO);
-        assertThat(details.getUnableToUploadReason()).isEqualTo("Lost");
-    }
-
-    @Test
-    void shouldMapAWalesNoticeThatWasNotServedToItsStatement() {
-        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.setNotice(CitizenClaimNotice.builder()
-            .noticeServed(VerticalYesNo.NO)
-            .noNoticeReason("Not required")
-            .build());
-
-        PCSCase claimCase = underTest.toClaimCase(claim, true);
-
-        assertThat(claimCase.getWalesNoticeDetails().getNoticeServed()).isEqualTo(YesOrNo.NO);
-        assertThat(claimCase.getWalesNoticeDetails().getNoticeStatement()).isEqualTo("Not required");
-        assertThat(claimCase.getNoticeServedDetails()).isNull();
+        assertThat(claimCase.privateLandlordClaim().getNoticeNotServedReason()).isEqualTo("Not asked");
+        assertThat(claimCase.getWalesNoticeDetails()).isSameAs(claim.getWalesNoticeDetails());
+        assertThat(claimCase.getNoticeServedDetails()).isSameAs(claim.getNoticeServedDetails());
     }
 
     @Test
@@ -196,16 +164,12 @@ class CitizenClaimCaseMapperTest {
     }
 
     @Test
-    void shouldMapTheStatementOfTruthAsTheClaimantsAgreement() {
+    void shouldHandTheStatementOfTruthToTheClaimAsItIs() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getSubmission().setStatementOfTruthPosition(" ");
 
         PCSCase claimCase = underTest.toClaimCase(claim, false);
 
-        assertThat(claimCase.getStatementOfTruth().getCompletedBy()).isEqualTo(StatementOfTruthCompletedBy.CLAIMANT);
-        assertThat(claimCase.getStatementOfTruth().getFullNameParty())
-            .isEqualTo(claim.getSubmission().getStatementOfTruthFullName());
-        assertThat(claimCase.getStatementOfTruth().getPositionParty()).isNull();
+        assertThat(claimCase.getStatementOfTruth()).isSameAs(claim.getStatementOfTruth());
         assertThat(claimCase.getLegislativeCountry()).isEqualTo(LegislativeCountry.ENGLAND);
     }
 
@@ -262,22 +226,6 @@ class CitizenClaimCaseMapperTest {
         assertThat(claimCase.getOccupationLicenceDetailsWales())
             .isSameAs(claim.getOccupationLicenceDetailsWales());
         assertThat(claimCase.getTenancyLicenceDetails()).isNull();
-    }
-
-    @Test
-    void shouldMapAnEnglandNoticeThatWasNotServedToItsReason() {
-        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.setNotice(CitizenClaimNotice.builder()
-            .noticeServed(VerticalYesNo.NO)
-            .noNoticeReason("Not required")
-            .build());
-
-        PCSCase claimCase = underTest.toClaimCase(claim, false);
-
-        assertThat(claimCase.getNoticeServed()).isEqualTo(YesOrNo.NO);
-        assertThat(claimCase.privateLandlordClaim().getNoticeNotServedReason()).isEqualTo("Not required");
-        assertThat(claimCase.getNoticeServedDetails()).isNull();
-        assertThat(claimCase.getWalesNoticeDetails()).isNull();
     }
 
 }

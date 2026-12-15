@@ -1,24 +1,36 @@
 package uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.ccd.sdk.type.Document;
+import uk.gov.hmcts.ccd.sdk.type.Flags;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.HasDraftVersion;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.UploadedDocumentChecklistType;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.util.LinkedHashSet;
@@ -53,7 +65,9 @@ public class CitizenPossessionClaim implements HasDraftVersion {
     // Draft only: the frontend's record of the claimant confirming there are no more defendants
     private VerticalYesNo defendantsConfirmed;
 
-    // England only
+    // England only. Unwrapped with the case data's prefix: these types name their members in UpperCamelCase, which a
+    // nested complex field would not match in the definition
+    @JsonUnwrapped(prefix = "tenancy_")
     private TenancyLicenceDetails tenancyLicenceDetails;
 
     // Wales only
@@ -63,15 +77,54 @@ public class CitizenPossessionClaim implements HasDraftVersion {
 
     private CitizenClaimGrounds grounds;
 
-    private CitizenClaimNotice notice;
+    // England only
+    private YesOrNo noticeServed;
+
+    // England only
+    private String noticeNotServedReason;
+
+    // Wales only
+    @JsonUnwrapped(prefix = "wales")
+    private WalesNoticeDetails walesNoticeDetails;
+
+    @JsonUnwrapped(prefix = "notice_")
+    private NoticeServedDetails noticeServedDetails;
 
     private CitizenClaimRentArrears rentArrears;
 
-    private CitizenClaimCircumstances circumstances;
+    private ClaimantCircumstances claimantCircumstances;
 
-    private CitizenClaimOtherInformation otherInformation;
+    private DefendantCircumstances defendantCircumstances;
+
+    // Draft only: the frontend's record that Save and continue was pressed on each circumstances page, so an empty
+    // answer still counts as answered. Not read when the claim is submitted.
+    private VerticalYesNo claimantCircumstancesAnswered;
+
+    private VerticalYesNo defendantCircumstancesAnswered;
+
+    private AdditionalReasons additionalReasonsForPossession;
+
+    // Documents the claimant uploads with the claim; each is filed as an "Other" additional document
+    private List<ListValue<Document>> otherDocuments;
+
+    // Wales only
+    private Set<UploadedDocumentChecklistType> documentsYouveUploaded;
+
+    private VerticalYesNo applicationWithClaim;
+
+    private LanguageUsed languageUsed;
+
+    // Reasonable adjustment flags returned by the Your Support (cui-ra) service for the claimant
+    private Flags supportFlags;
+
+    private CitizenClaimEqualityChoice equalityQuestionsChoice;
+
+    // Reserved before the claimant is handed to PCQ; PCQ correlates their answers by it
+    private String pcqId;
 
     private CitizenClaimHelpWithFees helpWithFees;
+
+    private StatementOfTruthDetails statementOfTruth;
 
     private CitizenClaimSubmission submission;
 
@@ -90,6 +143,30 @@ public class CitizenPossessionClaim implements HasDraftVersion {
     @JsonIgnore
     public boolean isWales() {
         return eligibility != null && eligibility.getLegislativeCountry() == LegislativeCountry.WALES;
+    }
+
+    // Jackson creates an unwrapped object even when the JSON has none of its fields; an empty one is kept as none
+    public void setTenancyLicenceDetails(TenancyLicenceDetails tenancyLicenceDetails) {
+        this.tenancyLicenceDetails = new TenancyLicenceDetails().equals(tenancyLicenceDetails)
+            ? null : tenancyLicenceDetails;
+    }
+
+    public void setWalesNoticeDetails(WalesNoticeDetails walesNoticeDetails) {
+        this.walesNoticeDetails = new WalesNoticeDetails().equals(walesNoticeDetails) ? null : walesNoticeDetails;
+    }
+
+    public void setNoticeServedDetails(NoticeServedDetails noticeServedDetails) {
+        this.noticeServedDetails = new NoticeServedDetails().equals(noticeServedDetails) ? null : noticeServedDetails;
+    }
+
+    /**
+     * Whether the claimant served notice: asked in England on its own, and in Wales with the notice details.
+     */
+    @JsonIgnore
+    public boolean noticeWasServed() {
+        return isWales()
+            ? walesNoticeDetails != null && walesNoticeDetails.getNoticeServed() == YesOrNo.YES
+            : noticeServed == YesOrNo.YES;
     }
 
     /**
