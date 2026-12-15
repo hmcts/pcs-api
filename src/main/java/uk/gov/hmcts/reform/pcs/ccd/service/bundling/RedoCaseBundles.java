@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.bundling;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.DocJobs;
 import uk.gov.hmcts.ccd.sdk.jobs.CaseJob;
 import uk.gov.hmcts.ccd.sdk.jobs.CaseJobOutcome;
 import uk.gov.hmcts.ccd.sdk.jobs.CaseMetadata;
@@ -31,6 +32,8 @@ public class RedoCaseBundles implements CaseJob {
 
     @Override
     public CaseJobOutcome apply(CaseMetadata metadata) {
-        return bundle.submit(metadata.reference()) ? CaseJobOutcome.applied() : CaseJobOutcome.skipped();
+        // Background work: bundles for cases people are working on render first.
+        return bundle.submit(metadata.reference(), DocJobs.Priority.BACKGROUND)
+            ? CaseJobOutcome.applied() : CaseJobOutcome.skipped();
     }
 }

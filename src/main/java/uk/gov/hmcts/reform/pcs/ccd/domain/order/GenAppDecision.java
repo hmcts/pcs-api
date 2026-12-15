@@ -9,5 +9,10 @@ public enum GenAppDecision {
     /** Dealt with, so closed: no other order decides it. */
     DISPOSED,
     /** Listed for a hearing, which leaves the application to be decided. */
-    LISTED
+    LISTED;
+
+    /** Whether the decision disposes of the application, so that no other order decides it. */
+    public boolean disposes() {
+        return this == DISPOSED;
+    }
 }

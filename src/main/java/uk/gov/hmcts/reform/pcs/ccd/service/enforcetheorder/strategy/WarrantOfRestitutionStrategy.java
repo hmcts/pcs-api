@@ -44,7 +44,8 @@ public class WarrantOfRestitutionStrategy implements EnforcementTypeStrategy {
         if (enforcementOrder.getWarrantOfRestitutionDetails() != null
                 && !CollectionUtils.isEmpty(
                         enforcementOrder.getWarrantOfRestitutionDetails().getAdditionalDocuments())) {
-            List<DocumentEntity> documentEntities = documentService.createAllDocuments(enforcementOrder);
+            List<DocumentEntity> documentEntities = documentService.createAllDocuments(enforcementOrder,
+                enforcementOrderEntity.getPcsCase());
             enforcementOrderEntity.addDocuments(documentEntities);
             enforcementOrderRepository.save(enforcementOrderEntity);
         }
