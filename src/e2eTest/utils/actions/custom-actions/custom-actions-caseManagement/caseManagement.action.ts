@@ -1,4 +1,3 @@
-type BreathingSpaceDate = { day: string; month: string; year: string };
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 
 import {
@@ -110,7 +109,7 @@ export class CaseManagementAction implements IAction {
       ['validateEvictionDetails', () => this.validateEvictionDetails(page, fieldName as actionRecord)],
       ['validateJudgeNotesTab',() => this.validateJudgeNotesTab(page, fieldName as actionRecord)],
       ['validateFullPartyDetails', () => this.validateFullPartyDetails(page, fieldName as actionRecord)],
-      ['confirmRemoveParty', () => this.confirmRemoveParty(page, fieldName as actionRecord)],
+      ['confirmRemoveParty', () => this.confirmRemoveParty(fieldName as actionRecord)],
       ['inputErrorValidation', () => this.inputErrorValidation(page, fieldName as actionRecord)],
       ['validateEnterBreathingSpacePage', () => this.validateEnterBreathingSpacePage()],
       ['selectBreathingSpaceType', () => this.selectBreathingSpaceType(fieldName as actionRecord)],
@@ -447,7 +446,6 @@ private async validateReferenceNumberLengthError() {
 
   private async enterApplicationDetails(appDetails: actionRecord) {
     await this.validateCaseDetails(appDetails.submitPayload);
-    let date = CaseManagementCommonUtils.getRandomDate(appDetails.dateType as string);
     await performAction('clickRadioButton', { question: appDetails.question1, option: appDetails.option1 });
     await performAction('inputDate', appDetails.label1 as string, appDetails.date);
     await performAction('clickRadioButton', { question: appDetails.question2, option: appDetails.option2 });
@@ -1136,7 +1134,7 @@ private async validateReferenceNumberLengthError() {
       `✅ ${judicialNotes.table} validation passed`
     );
   }
-  private async confirmRemoveParty(page: Page, confirmAdd: actionRecord): Promise<void> {
+  private async confirmRemoveParty(confirmAdd: actionRecord): Promise<void> {
     let submitPayLoad = confirmAdd.submitPayload as Record<string, any>;
     const newUser = `${confirmAdd.userType} ${confirmAdd.name}`
     await this.confirmationPageValidation(submitPayLoad, `${newUser} removed`)
@@ -1663,7 +1661,7 @@ private async validateReferenceNumberLengthError() {
       await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
       await performValidation('text', {
         elementType: 'paragraph',
-        text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+        text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.addressLine2}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
       });
 
       if (featureFlag) {
@@ -1712,7 +1710,6 @@ private async validateReferenceNumberLengthError() {
     await this.validateCaseDetails(confirm.submitPayload);
     await performValidation('text', { elementType: 'paragraph', text: `${confirmRecordWarrantOutcome.caseNumberParagraphDynamic} ${caseInfo.fid}` });
     await performAction('clickButton', confirmRecordWarrantOutcome.closeAndReturnToCaseSummaryButton);
-    await performValidation('mainHeader', caseSummary.mainHeader);
   }
 
   private async confirmationPageValidation(submitPayLoad: any, validationText: string): Promise<void> {

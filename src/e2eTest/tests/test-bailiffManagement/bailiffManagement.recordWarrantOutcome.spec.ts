@@ -1,7 +1,7 @@
-import { createCaseApiData, enforceWarrantApiData, makeAnApplicationApiData, submitCaseApiData } from '@data/api-data';
+import { createCaseApiData, enforceWarrantApiData, submitCaseApiData } from '@data/api-data';
 import { initializeExecutor } from '@utils/controller';
 import { test, expect } from '@utils/test-fixtures';
-import { caseInfo, defendantUserDetails } from '@utils/actions/custom-actions';
+import { caseInfo } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import { caseSummary, user } from '@data/page-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
@@ -27,16 +27,6 @@ test.beforeEach(async ({ page, context }) => {
   await performAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
   await performAction('updatePaymentAPI');
   await performAction('getCaseAPI', 'Link Solicitor');
-
-  for (const defendant of defendantUserDetails) {
-    await performAction('makeAnApplicationAPI', {
-      data: makeAnApplicationApiData.makeAnApplicationAdjournPayload(
-        defendant.id,
-        defendant.name
-      ),
-    });
-  };
-
   await performAction('enforceCaseAPI', { data: enforceWarrantApiData.enforceCasePayloadYesJourney });
   await performAction('updatePaymentAPI');
   await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
@@ -75,22 +65,18 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
       // Yesterday at 10:30, so the eviction is in the past but after the warrant was issued.
       const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
       const evictionDateTime = `${yesterday.getDate()}/${yesterday.getMonth() + 1}/${yesterday.getFullYear()}/10/30`;
-
       await test.step(`Given the user selects the "${caseSummary.recordWarrant}" event from the event dropdown`, async () => {
         await performAction('selectAnEvent', { eventType: caseSummary.recordWarrant });
         await performValidation('mainHeader', recordWarrantReturn.mainHeader);
       });
-
       await test.step('And the user validates the eviction details on the Record warrant return screen', async () => {
         await performAction('validateEvictionDetails', {
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
         });
       });
-
       await test.step('And the user validates the error messages on the Record warrant return screen', async () => {
         await performAction('errorValidationRecordWarrantReturn', recordWarrantReturn.errorValidation);
       });
-
       await test.step('When the user records a final return with outcome, return name, eviction date and time and additional details', async () => {
         await performAction('recordWarrantReturn', {
           question: recordWarrantReturn.returnSelectLabel,
@@ -104,7 +90,6 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
           nextPage: cya.mainHeader,
         });
       });
-
       await test.step('Then the warrant return is submitted successfully from the Check your answers screen', async () => {
         await performAction('clickButton', cya.submitButton);
         await performAction('confirmRecordWarrantOutcome', {
@@ -129,13 +114,11 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
         await performAction('selectAnEvent', { eventType: caseSummary.recordWarrant });
         await performValidation('mainHeader', recordWarrantReturn.mainHeader);
       });
-
       await test.step('And the user validates the eviction details on the Record warrant return screen', async () => {
         await performAction('validateEvictionDetails', {
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
         });
       });
-
       await test.step(`When the user records a final return with outcome "${recordWarrantReturn.outcomeEvictionUnsuccessfulOption}", return name "${recordWarrantReturn.returnNameEvictionUnsuccessfulOption}" and additional details`, async () => {
         await performAction('recordWarrantReturn', {
           question: recordWarrantReturn.returnSelectLabel,
@@ -149,7 +132,6 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
           nextPage: cya.mainHeader,
         });
       });
-
       await test.step('Then the warrant return is submitted successfully from the Check your answers screen', async () => {
         await performAction('clickButton', cya.submitButton);
         await performAction('confirmRecordWarrantOutcome', {
@@ -174,13 +156,11 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
         await performAction('selectAnEvent', { eventType: caseSummary.recordWarrant });
         await performValidation('mainHeader', recordWarrantReturn.mainHeader);
       });
-
       await test.step('And the user validates the eviction details on the Record warrant return screen', async () => {
         await performAction('validateEvictionDetails', {
           submitPayload: submitCaseApiData.submitCasePayloadCaseFileView(),
         });
       });
-
       await test.step(`When the user records an "${recordWarrantReturn.returnInterimOption}" return with return name "${recordWarrantReturn.returnNameInterimOption}" and additional details`, async () => {
         await performAction('recordWarrantReturn', {
           question: recordWarrantReturn.returnSelectLabel,
@@ -193,7 +173,6 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
           nextPage: cya.mainHeader,
         });
       });
-
       await test.step('Then the warrant return is submitted successfully from the Check your answers screen', async () => {
         await performAction('clickButton', cya.submitButton);
         await performAction('confirmRecordWarrantOutcome', {
@@ -218,12 +197,10 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
       const returnName = recordWarrantReturn.returnNameEvictionUnsuccessfulOption;
       const changedReturnName = CaseManagementCommonUtils.getRandomElementForAnArray(
         recordWarrantReturn.returnNameEvictionUnsuccessfulOptions.filter(name => name !== returnName))!;
-
       await test.step(`Given the user selects the "${caseSummary.recordWarrant}" event from the event dropdown`, async () => {
         await performAction('selectAnEvent', { eventType: caseSummary.recordWarrant });
         await performValidation('mainHeader', recordWarrantReturn.mainHeader);
       });
-
       await test.step(`And the user records a final return with outcome "${recordWarrantReturn.outcomeEvictionSuccessfulOption}"`, async () => {
         await performAction('recordWarrantReturn', {
           question: recordWarrantReturn.returnSelectLabel,
@@ -237,11 +214,9 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
           nextPage: cya.mainHeader,
         });
       });
-
       await test.step(`When the user selects "${cya.cancelLink}" on the Check your answers screen`, async () => {
         await performAction('cancelRecordWarrantOutcome');
       });
-
       await test.step(`Then the entered answers are not saved when the user reopens the "${caseSummary.recordWarrant}" event`, async () => {
         await performAction('selectAnEvent', { eventType: caseSummary.recordWarrant });
         await performValidation('mainHeader', recordWarrantReturn.mainHeader);
@@ -252,7 +227,6 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
           { label: recordWarrantReturn.additionalDetailsTextLabel },
           { expected: '' });
       });
-
       await test.step(`When the user records a final return with outcome "${recordWarrantReturn.outcomeEvictionUnsuccessfulOption}" and return name "${returnName}"`, async () => {
         await performAction('recordWarrantReturn', {
           question: recordWarrantReturn.returnSelectLabel,
@@ -266,7 +240,6 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
           nextPage: cya.mainHeader,
         });
       });
-
       await test.step(`And the user selects "${recordWarrantReturn.changeLinkDynamic}" for the return name and changes it to "${changedReturnName}"`, async () => {
         await performAction('changeRecordWarrantOutcome', {
           cyaLabel: recordWarrantReturn.returnNameSelectLabel,
@@ -280,7 +253,6 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
           option: changedReturnName,
         });
       });
-
       await test.step(`And the user selects "${cya.previousButton}" and amends the additional details`, async () => {
         await performAction('previousRecordWarrantOutcome', {
           retainedAnswers: {
@@ -292,7 +264,6 @@ test.describe('Bailiff management - Bailiff records warrant outcome @nightly', a
           additionalDetails: amendedAdditionalDetailsText,
         });
       });
-
       await test.step('Then the warrant return is submitted successfully with the changed answers', async () => {
         await performAction('clickButton', cya.submitButton);
         await performAction('confirmRecordWarrantOutcome', {
