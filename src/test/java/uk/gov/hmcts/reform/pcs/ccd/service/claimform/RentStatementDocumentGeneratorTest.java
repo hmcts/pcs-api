@@ -45,4 +45,13 @@ class RentStatementDocumentGeneratorTest {
         assertThat(generator.generate(payload)).isEqualTo("https://dm-store/welsh");
     }
 
+    @Test
+    void canRenderAWelshPayloadOnTheEnglishTemplate() {
+        RentStatementPayload payload = RentStatementPayload.builder().welsh(true).build();
+        when(docAssemblyService.generateDocument(payload, ENGLISH, OutputType.PDF, "Rent statement"))
+            .thenReturn("https://dm-store/english");
+
+        assertThat(generator.generateWithEnglishTemplate(payload)).isEqualTo("https://dm-store/english");
+    }
+
 }

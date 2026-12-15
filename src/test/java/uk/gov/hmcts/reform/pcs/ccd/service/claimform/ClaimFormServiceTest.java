@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import org.hibernate.HibernateException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,8 +27,10 @@ import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
 import uk.gov.hmcts.reform.pcs.document.model.rentstatement.RentStatementPayload;
 
+import java.sql.SQLException;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,6 +39,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
@@ -317,6 +321,74 @@ class ClaimFormServiceTest {
     }
 
     @Test
+    void propagatesAHibernateFailureBuildingTheStatementPayload() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE))
+            .thenThrow(new HibernateException("session closed"));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+
+        assertThatThrownBy(() -> claimFormService.generateAndAttach(CASE_REFERENCE))
+            .isInstanceOf(HibernateException.class);
+
+        verify(documentImportService).deleteDocument(DM_STORE_URL);
+        verify(persistenceService, never()).attach(anyLong(), anyString(), any());
+    }
+
+    @Test
+    void propagatesAFailureCausedByASqlException() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenThrow(
+            new IllegalStateException("wrapped", new SQLException("connection reset")));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+
+        assertThatThrownBy(() -> claimFormService.generateAndAttach(CASE_REFERENCE))
+            .isInstanceOf(IllegalStateException.class);
+
+        verify(persistenceService, never()).attach(anyLong(), anyString(), any());
+    }
+
+    @Test
+    void fallsBackToTheEnglishTemplateWhenTheWelshRenderFails() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        RentStatementPayload rentStatement = RentStatementPayload.builder().welsh(true).build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(rentStatementGenerator.generate(rentStatement)).thenThrow(new RuntimeException("no template"));
+        when(rentStatementGenerator.generateWithEnglishTemplate(rentStatement)).thenReturn("https://dm-store/eng");
+        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, "https://dm-store/eng")).thenReturn(true);
+
+        claimFormService.generateAndAttach(CASE_REFERENCE);
+
+        verify(rentStatementGenerator, times(3)).generate(rentStatement);
+        verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, "https://dm-store/eng");
+        verifyNoInteractions(claimActivityLogService);
+        assertThat(logAppender.list).anyMatch(event -> event.getLevel() == Level.WARN
+            && event.getFormattedMessage().contains("CV-PCS-GRS-WEL-Rent-Statement.docx"));
+        assertThat(logAppender.list).noneMatch(event -> event.getLevel() == Level.ERROR);
+    }
+
+    @Test
+    void isASoftFailureOnlyWhenTheEnglishFallbackFailsToo() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        RentStatementPayload rentStatement = RentStatementPayload.builder().welsh(true).build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(rentStatementGenerator.generate(rentStatement)).thenThrow(new RuntimeException("no template"));
+        when(rentStatementGenerator.generateWithEnglishTemplate(rentStatement))
+            .thenThrow(new RuntimeException("docmosis down"));
+        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(true);
+
+        claimFormService.generateAndAttach(CASE_REFERENCE);
+
+        verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, null);
+        verify(claimActivityLogService).logGenerationFailure(eq(CASE_REFERENCE), any(GenerationDetails.class));
+    }
+
+    @Test
     void propagatesATransactionFailureBuildingTheStatementPayload() {
         ClaimFormPayload payload = ClaimFormPayload.builder().build();
         when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
@@ -339,6 +411,11 @@ class ClaimFormServiceTest {
         when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
         when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
         when(rentStatementGenerator.generate(rentStatement)).thenThrow(new RuntimeException("render failed"));
+        AtomicBoolean interruptedAtDelete = new AtomicBoolean(true);
+        doAnswer(invocation -> {
+            interruptedAtDelete.set(Thread.currentThread().isInterrupted());
+            return null;
+        }).when(documentImportService).deleteDocument(DM_STORE_URL);
         Thread.currentThread().interrupt();
 
         try {
@@ -347,6 +424,7 @@ class ClaimFormServiceTest {
                 .hasMessage("Interrupted while retrying the rent statement render")
                 .hasCauseInstanceOf(InterruptedException.class);
             assertThat(Thread.currentThread().isInterrupted()).isTrue();
+            assertThat(interruptedAtDelete).isFalse();
         } finally {
             Thread.interrupted();
         }

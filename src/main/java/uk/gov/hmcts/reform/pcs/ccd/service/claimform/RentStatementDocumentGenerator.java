@@ -34,6 +34,16 @@ public class RentStatementDocumentGenerator {
                                                   OUTPUT_FILENAME);
     }
 
+    /**
+     * Renders the statement on the English template whatever the payload's language. Used when the Welsh template
+     * cannot be rendered; the payload's dates stay as built.
+     *
+     * @return dm-store URL of the generated PDF
+     */
+    public String generateWithEnglishTemplate(RentStatementPayload payload) {
+        return docAssemblyService.generateDocument(payload, TEMPLATE_ID, OutputType.PDF, OUTPUT_FILENAME);
+    }
+
     private String templateId(RentStatementPayload payload) {
         return payload.isWelsh() ? WELSH_TEMPLATE_ID : TEMPLATE_ID;
     }
