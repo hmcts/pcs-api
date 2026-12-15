@@ -93,8 +93,9 @@ public class DocumentsView {
                 .map(DocumentEntity::getId)
                 .toList());
 
-        // Posted evidence is a record of what was printed; users granted the flag see it, to check the print.
-        boolean showPostedEvidence = pcsCaseEntity.getDocuments().stream()
+        // Posted evidence is a record of what was printed; court staff granted the flag see it, to check the print.
+        boolean showPostedEvidence = GenAppVisibilityService.isInternalUser(userRoles.roles())
+            && pcsCaseEntity.getDocuments().stream()
             .anyMatch(document -> document.getType() == DocumentType.POSTED_EVIDENCE)
             && featureToggleService.isEnabled(FeatureFlag.POSTED_EVIDENCE_CASE_FILE_VIEW);
 

@@ -255,6 +255,8 @@ class DocumentsViewTest {
             .type(DocumentType.DEFENDANT_ACCESS_CODE)
             .build();
         when(pcsCaseEntity.getDocuments()).thenReturn(List.of(postedEvidence, accessCodeLetter));
+        when(userRoleService.getCurrentUserCaseRoles(TEST_CASE_REFERENCE))
+            .thenReturn(new UserRoles(CURRENT_USER_ID, List.of(CaseworkerRoles.CASEWORKER_ROLES[0].getRole())));
         when(featureToggleService.isEnabled(FeatureFlag.POSTED_EVIDENCE_CASE_FILE_VIEW)).thenReturn(true);
 
         underTest.setCaseFields(pcsCase, pcsCaseEntity, ORGANISATION_ID);
@@ -267,6 +269,22 @@ class DocumentsViewTest {
             });
         // The case bundle is unchanged.
         assertThat(DocumentsView.isVisibleToInternalReaders(postedEvidence)).isFalse();
+    }
+
+    @Test
+    void shouldNotShowPostedEvidenceToAPartyEvenIfGrantedTheFlag() {
+        DocumentEntity postedEvidence = DocumentEntity.builder()
+            .id(UUID.randomUUID())
+            .fileName("CPD-01-IN1-evidence.pdf")
+            .url("evidence-url")
+            .type(DocumentType.POSTED_EVIDENCE)
+            .build();
+        when(pcsCaseEntity.getDocuments()).thenReturn(List.of(postedEvidence));
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.POSTED_EVIDENCE_CASE_FILE_VIEW)).thenReturn(true);
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity, ORGANISATION_ID);
+
+        assertThat(pcsCase.getAllDocuments()).isEmpty();
     }
 
     @Test
