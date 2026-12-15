@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.event.caseworker.manageparty;
 
 import com.google.common.collect.ImmutableSet;
+import jakarta.persistence.EntityManager;
 import org.hibernate.StaleObjectStateException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -79,6 +80,8 @@ class ManagePartyOptimisticLockingIT extends AbstractPostgresContainerIT {
     private JdbcTemplate jdbc;
     @Autowired
     private DataSource dataSource;
+    @Autowired
+    private EntityManager entityManager;
 
     private CcdEventTestSupport.Actor staff;
     private CcdEventTestSupport.Actor otherStaff;
@@ -283,14 +286,33 @@ class ManagePartyOptimisticLockingIT extends AbstractPostgresContainerIT {
         assertThat(stored(firstDefendant).getEmailAddress()).isEqualTo("first@test.com");
     }
 
-    @Test
-    void migrationBackfillsNullVersionsAndPreservesExistingVersions() {
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void migrationBackfillsNullVersionsAndPreservesExistingVersions(boolean deferredTrigger) {
         transaction.executeWithoutResult(status -> {
             // Reproduce the old schema and data; roll back all DDL and data after this test.
             jdbc.execute("ALTER TABLE public.party ALTER COLUMN version DROP NOT NULL, "
                              + "ALTER COLUMN version DROP DEFAULT");
             jdbc.update("UPDATE public.party SET version = NULL WHERE id = ?", firstDefendant);
             jdbc.update("UPDATE public.party SET version = 7 WHERE id = ?", secondDefendant);
+
+            if (deferredTrigger) {
+                jdbc.execute("""
+                    CREATE FUNCTION pg_temp.check_party_version() RETURNS trigger LANGUAGE plpgsql AS $$
+                    BEGIN
+                        IF NEW.version IS NULL THEN
+                            RAISE EXCEPTION 'Party version must be set';
+                        END IF;
+                        RETURN NEW;
+                    END
+                    $$
+                    """);
+                jdbc.execute("""
+                    CREATE CONSTRAINT TRIGGER check_party_version
+                    AFTER UPDATE ON public.party DEFERRABLE INITIALLY DEFERRED
+                    FOR EACH ROW EXECUTE FUNCTION pg_temp.check_party_version()
+                    """);
+            }
 
             new ResourceDatabasePopulator(new ClassPathResource(
                 "db/migration/V069__party_optimistic_locking.sql")).execute(dataSource);
@@ -308,6 +330,20 @@ class ManagePartyOptimisticLockingIT extends AbstractPostgresContainerIT {
             assertThat(backfilled.getVersion()).isEqualTo(1);
             status.setRollbackOnly();
         });
+    }
+
+    @Test
+    void hibernateDoesNotInitialiseAnExistingNullVersionWhenReadingOrUpdating() {
+        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+            jdbc.execute("ALTER TABLE public.party ALTER COLUMN version DROP NOT NULL");
+            jdbc.update("UPDATE public.party SET version = NULL WHERE id = ?", firstDefendant);
+
+            PartyEntity legacyParty = parties.findById(firstDefendant).orElseThrow();
+            assertThat(legacyParty.getVersion()).isNull();
+            legacyParty.setEmailAddress("legacy@test.com");
+
+            entityManager.flush();
+        })).isInstanceOf(NullPointerException.class);
     }
 
     private List<UUID> partyIds(PartyRole role) {
