@@ -26,9 +26,6 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class PostedEvidenceStoreTest {
 
-    // SHA-256 of "letter"
-    private static final String LETTER_SHA256 = "f80105efab6d863fd8fc243d269094469e2277e8f12e5a0a9f401e88494f7b4b";
-
     @Mock
     private CaseDocumentClientApi caseDocumentClientApi;
     @Mock
@@ -37,7 +34,7 @@ class PostedEvidenceStoreTest {
     private IdamTokenProvider systemUpdateUserTokenProvider;
 
     @Test
-    void shouldStoreTheEvidenceAsARestrictedPcsDocumentAndHashBothFiles() {
+    void shouldStoreTheEvidenceAsARestrictedPcsDocument() {
         UUID id = UUID.randomUUID();
         when(systemUpdateUserTokenProvider.getAuthToken()).thenReturn("Bearer system");
         when(authTokenGenerator.generate()).thenReturn("s2s");
@@ -47,7 +44,7 @@ class PostedEvidenceStoreTest {
             systemUpdateUserTokenProvider, new DocumentIdExtractor());
 
         PostedEvidence stored = underTest.store(LetterType.DEFENDANT_CLAIM_PACK,
-            "letter".getBytes(StandardCharsets.UTF_8), "evidence".getBytes(StandardCharsets.UTF_8));
+            "evidence".getBytes(StandardCharsets.UTF_8));
 
         ArgumentCaptor<DocumentUploadRequest> request = ArgumentCaptor.forClass(DocumentUploadRequest.class);
         verify(caseDocumentClientApi).uploadDocuments(eq("Bearer system"), eq("s2s"), request.capture());
@@ -62,8 +59,6 @@ class PostedEvidenceStoreTest {
         assertThat(stored.url()).isEqualTo("http://dm-store/documents/" + id);
         assertThat(stored.binaryUrl()).isEqualTo("http://dm-store/documents/" + id + "/binary");
         assertThat(stored.size()).isEqualTo(8);
-        assertThat(stored.letterSha256()).isEqualTo(LETTER_SHA256);
-        assertThat(stored.evidenceSha256()).hasSize(64).isNotEqualTo(LETTER_SHA256);
     }
 
     private static UploadResponse response(UUID id) {

@@ -201,7 +201,7 @@ public class BulkPrintService {
                             String recipientName, AddressUK address, BulkPrintLetterAssembler.AssembledLetter letter,
                             List<DocumentEntity> leftOut) {
         PostedEvidence postedEvidence = letter.evidence() == null ? null
-            : postedEvidenceStore.store(letterType, letter.pdf(), letter.evidence());
+            : postedEvidenceStore.store(letterType, letter.evidence());
         Document mergedLetter = new Document(Base64.getEncoder().encodeToString(letter.pdf()), SINGLE_COPY);
         List<String> addressLines = addressLines(address);
         LetterV3 letterV3 = new LetterV3(letterType.getCode(), List.of(mergedLetter),

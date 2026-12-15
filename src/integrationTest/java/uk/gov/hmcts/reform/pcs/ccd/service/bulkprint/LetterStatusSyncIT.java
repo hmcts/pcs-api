@@ -81,18 +81,16 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
         UUID letterId = UUID.randomUUID();
         UUID storedId = UUID.randomUUID();
         PostedEvidence evidence = new PostedEvidence(storedId, "http://dm-store:8080/documents/" + storedId,
-            "http://dm-store:8080/documents/" + storedId + "/binary", "CPD-01-IN1-evidence.pdf", 2048L,
-            "a".repeat(64), "b".repeat(64));
+            "http://dm-store:8080/documents/" + storedId + "/binary", "CPD-01-IN1-evidence.pdf", 2048L);
 
         accessCodeActivityLogService.recordPackSent(recipient.getPcsCase(), recipient,
             PackDetails.sent(LetterType.DEFENDANT_CLAIM_PACK, List.of(), letterId),
             new SentLetter(letterId, "Jane Doe", List.of("1 High Street"), List.of(), evidence));
 
-        LetterEntity letter = letterRepository.findById(letterId).orElseThrow();
-        assertThat(letter.getLetterSha256()).isEqualTo("a".repeat(64));
-        assertThat(letter.getEvidenceSha256()).isEqualTo("b".repeat(64));
+        UUID evidenceDocumentId = jdbcTemplate.queryForObject(
+            "SELECT document_id FROM letter_posted_evidence WHERE letter_id = ?", UUID.class, letterId);
         Map<String, Object> document = jdbcTemplate.queryForMap(
-            "SELECT type, document_id, party_id, case_id FROM document WHERE id = ?", letter.getEvidenceDocumentId());
+            "SELECT type, document_id, party_id, case_id FROM document WHERE id = ?", evidenceDocumentId);
         assertThat(document.get("type")).isEqualTo("POSTED_EVIDENCE");
         assertThat(document.get("document_id")).isEqualTo(storedId);
         assertThat(document.get("party_id")).isEqualTo(recipient.getId());
@@ -100,7 +98,7 @@ class LetterStatusSyncIT extends AbstractPostgresContainerIT {
         // Saving it schedules attaching it in CDAM, which clears the time to live it was stored with.
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM scheduled_tasks WHERE task_name = "
             + "'attach-document-task' AND task_instance = ?", Integer.class,
-            letter.getEvidenceDocumentId().toString())).isEqualTo(1);
+            evidenceDocumentId.toString())).isEqualTo(1);
     }
 
     @Test

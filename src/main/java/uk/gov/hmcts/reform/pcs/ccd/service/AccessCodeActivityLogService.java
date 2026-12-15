@@ -75,9 +75,10 @@ public class AccessCodeActivityLogService {
             save(pcsCase, recipient, ClaimActivityType.PACK_SENT, ClaimActivityStatus.SUCCESS, details);
         PostedEvidence evidence = sent.postedEvidence();
         // Send Letter answers an identical request with the earlier letter, whose evidence is already kept.
-        if (evidence == null || letterRepository.existsById(sent.letterId())) {
-            letterRepository.createIfAbsent(sent.letterId(), activity.getId(), sent.recipientName(),
-                sent.recipientAddress().toArray(String[]::new), null, null, null);
+        boolean keepEvidence = evidence != null && !letterRepository.existsById(sent.letterId());
+        letterRepository.createIfAbsent(sent.letterId(), activity.getId(), sent.recipientName(),
+            sent.recipientAddress().toArray(String[]::new));
+        if (!keepEvidence) {
             return;
         }
         DocumentEntity document = documentRepository.save(DocumentEntity.builder()
@@ -91,9 +92,7 @@ public class AccessCodeActivityLogService {
             .contentType("application/pdf")
             .size(evidence.size())
             .build());
-        letterRepository.createIfAbsent(sent.letterId(), activity.getId(), sent.recipientName(),
-            sent.recipientAddress().toArray(String[]::new), document.getId(), evidence.letterSha256(),
-            evidence.evidenceSha256());
+        letterRepository.keepPostedEvidence(sent.letterId(), document.getId());
     }
 
     /**
