@@ -12,11 +12,15 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityStatus;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.GenerationDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimActivityLogEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.LetterRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PostedEvidence;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.SentLetter;
 
 /**
@@ -32,6 +36,7 @@ public class AccessCodeActivityLogService {
 
     private final ClaimActivityLogRepository claimActivityLogRepository;
     private final LetterRepository letterRepository;
+    private final DocumentRepository documentRepository;
     private final ObjectMapper objectMapper;
 
     public void logSuccess(PcsCaseEntity pcsCase, PartyEntity party, ClaimActivityType activityType) {
@@ -60,15 +65,34 @@ public class AccessCodeActivityLogService {
      * One pack dispatch to a recipient succeeded; {@link PackDetails} records the pack type and contents
      * and is the bulk-print dedup source, so it commits in its own transaction: the post is irreversible,
      * and the send runs outside any caller transaction. The letter Send Letter accepted is recorded in the
-     * same transaction, so the status sync can follow it.
+     * same transaction, so the status sync can follow it, with the letter's evidence as posted when it was kept: it
+     * becomes a document on the case, which attaches it in CDAM, and no user sees them in case file view.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordPackSent(PcsCaseEntity pcsCase, PartyEntity recipient, PackDetails details,
                                SentLetter sent) {
         ClaimActivityLogEntity activity =
             save(pcsCase, recipient, ClaimActivityType.PACK_SENT, ClaimActivityStatus.SUCCESS, details);
+        PostedEvidence evidence = sent.postedEvidence();
+        // Send Letter answers an identical request with the earlier letter, whose evidence is already kept.
+        boolean keepEvidence = evidence != null && !letterRepository.existsById(sent.letterId());
         letterRepository.createIfAbsent(sent.letterId(), activity.getId(), sent.recipientName(),
             sent.recipientAddress().toArray(String[]::new));
+        if (!keepEvidence) {
+            return;
+        }
+        DocumentEntity document = documentRepository.save(DocumentEntity.builder()
+            .pcsCase(pcsCase)
+            .party(recipient)
+            .type(DocumentType.POSTED_EVIDENCE)
+            .documentId(evidence.documentId())
+            .url(evidence.url())
+            .binaryUrl(evidence.binaryUrl())
+            .fileName(evidence.fileName())
+            .contentType("application/pdf")
+            .size(evidence.size())
+            .build());
+        letterRepository.keepPostedEvidence(sent.letterId(), document.getId());
     }
 
     /**
