@@ -2,6 +2,7 @@ import { expect, Page } from "@playwright/test";
 import { EnforcementCommonUtils } from "@utils/actions/element-actions/enforcementUtils.action";
 import { IValidation, validationRecord } from "@utils/interfaces";
 import { waitForInteractive } from "@utils/common/locator.utils";
+import { escapeForRegex } from "@utils/common/string.utils";
 
 export class ValidatePrePopulatedValues implements IValidation {
   async validate(page: Page, validation: string, fieldName: validationRecord, data: validationRecord): Promise<void> {
@@ -57,8 +58,9 @@ export class ValidatePrePopulatedValues implements IValidation {
    * revealed dropdowns) are ignored.
    */
   private async validateLabelledFieldValue(page: Page, fieldName: validationRecord, data: validationRecord): Promise<void> {
-    const field = page.getByLabel(String(fieldName.label), { exact: true }).filter({ visible: true });
-    await expect(field, `Expected exactly one visible field labelled "${fieldName.label}"`).toHaveCount(1);
+    const labelPattern = new RegExp(`^\\s*${escapeForRegex(String(fieldName.label))}(\\s*\\(optional\\))?\\s*$`, 'i');
+    const field = page.getByLabel(labelPattern).filter({ visible: true });
+    await expect(field, `Expected exactly one visible field labelled "${fieldName.label}" (or "${fieldName.label} (Optional)")`).toHaveCount(1);
     const tagName = await field.evaluate(element => element.tagName.toLowerCase());
     const retrieved = tagName === 'select'
       ? ((await field.locator('option:checked').textContent()) ?? '').trim()

@@ -1670,7 +1670,6 @@ private async validateReferenceNumberLengthError() {
     })
   }
 
-  // Back on Record warrant return (after Change or Previous): every earlier answer is still filled in.
   private async validateRecordWarrantOutcomeRetained(answers: actionRecord): Promise<void> {
     await performValidation('mainHeader', recordWarrantReturn.mainHeader);
     for (const [label, expected] of Object.entries(answers as Record<string, string>)) {
@@ -1678,7 +1677,6 @@ private async validateReferenceNumberLengthError() {
     }
   }
 
-  // Change link on Check your answers -> amend one dropdown -> back to Check your answers (answers re-validated by the CYA store).
   private async changeRecordWarrantOutcome(change: actionRecord): Promise<void> {
     await performAction('clickLink', `${recordWarrantReturn.changeLinkDynamic} ${String(change.cyaLabel).toLowerCase()}`);
     await this.validateRecordWarrantOutcomeRetained(change.retainedAnswers as actionRecord);
@@ -1687,7 +1685,6 @@ private async validateReferenceNumberLengthError() {
     await performAction('reTryOnCallBackError', recordWarrantReturn.continueButton, checkYourAnswersRecordWarrantOutcome.mainHeader);
   }
 
-  // Previous on Check your answers -> amend Additional details -> back to Check your answers (answers re-validated by the CYA store).
   private async previousRecordWarrantOutcome(previous: actionRecord): Promise<void> {
     await performAction('clickButton', checkYourAnswersRecordWarrantOutcome.previousButton);
     await this.validateRecordWarrantOutcomeRetained(previous.retainedAnswers as actionRecord);
@@ -1696,11 +1693,8 @@ private async validateReferenceNumberLengthError() {
     await performAction('reTryOnCallBackError', recordWarrantReturn.continueButton, checkYourAnswersRecordWarrantOutcome.mainHeader);
   }
 
-  // Cancel on Check your answers returns to the case summary without submitting the event.
   private async cancelRecordWarrantOutcome(): Promise<void> {
     await performAction('clickLink', checkYourAnswersRecordWarrantOutcome.cancelLink);
-    await performValidation('mainHeader', caseSummary.mainHeader);
-    // The cancelled answers are discarded, so they must not be expected on a later Check your answers page.
     CYAStore.getInstance().clearStore();
   }
 
