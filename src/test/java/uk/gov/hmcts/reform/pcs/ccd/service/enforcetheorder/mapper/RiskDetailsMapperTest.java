@@ -1,5 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper;
 
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.modelmapper.ModelMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -116,6 +118,32 @@ class RiskDetailsMapperTest {
             assertThat(result.getVerbalThreatsDetails()).isNull();
             assertThat(result.getRiskCategories()).isEmpty();
         }
+
+        @ParameterizedTest
+        @EnumSource(value = YesNoNotSure.class, names = {"NO", "NOT_SURE"})
+        @DisplayName("does not persist risk categories or details when no risk to bailiff")
+        void doesNotPersistRiskDetailsWhenNoRisk(YesNoNotSure anyRisk) {
+            EnforcementOrderEntity orderEntity = new EnforcementOrderEntity();
+            EnforcementOrder order = EnforcementOrder.builder()
+                .chooseEnforcementType(buildEnforcementTypes(SelectEnforcementType.WARRANT))
+                .warrantDetails(WarrantDetails.builder()
+                                    .anyRiskToBailiff(anyRisk)
+                                    .riskCategories(Set.of(RiskCategory.VIOLENT_OR_AGGRESSIVE,
+                                                           RiskCategory.FIREARMS_POSSESSION))
+                                    .riskDetails(RiskDetails.builder()
+                                                     .violentDetails("Violent")
+                                                     .firearmsDetails("Firearms")
+                                                     .build())
+                                    .build())
+                .build();
+
+            RiskProfileEntity result = mapper.toEntity(orderEntity, order);
+
+            assertThat(result.getAnyRiskToBailiff()).isEqualTo(anyRisk);
+            assertThat(result.getRiskCategories()).isEmpty();
+            assertThat(result.getViolentDetails()).isNull();
+            assertThat(result.getFirearmsDetails()).isNull();
+        }
     }
 
     @Nested
@@ -200,6 +228,32 @@ class RiskDetailsMapperTest {
             assertThat(result.getViolentDetails()).isNull();
             assertThat(result.getVerbalThreatsDetails()).isNull();
             assertThat(result.getRiskCategories()).isEmpty();
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = YesNoNotSure.class, names = {"NO", "NOT_SURE"})
+        @DisplayName("does not persist risk categories or details when no risk to bailiff")
+        void doesNotPersistRiskDetailsWhenNoRisk(YesNoNotSure anyRisk) {
+            EnforcementOrderEntity orderEntity = new EnforcementOrderEntity();
+            EnforcementOrder order = EnforcementOrder.builder()
+                .chooseEnforcementType(buildEnforcementTypes(SelectEnforcementType.WARRANT_OF_RESTITUTION))
+                .warrantOfRestitutionDetails(WarrantOfRestitutionDetails.builder()
+                                    .anyRiskToBailiff(anyRisk)
+                                    .riskCategories(Set.of(RiskCategory.VIOLENT_OR_AGGRESSIVE,
+                                                           RiskCategory.FIREARMS_POSSESSION))
+                                    .riskDetails(RiskDetails.builder()
+                                                     .violentDetails("Violent")
+                                                     .firearmsDetails("Firearms")
+                                                     .build())
+                                    .build())
+                .build();
+
+            RiskProfileEntity result = mapper.toEntity(orderEntity, order);
+
+            assertThat(result.getAnyRiskToBailiff()).isEqualTo(anyRisk);
+            assertThat(result.getRiskCategories()).isEmpty();
+            assertThat(result.getViolentDetails()).isNull();
+            assertThat(result.getFirearmsDetails()).isNull();
         }
     }
 }

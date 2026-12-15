@@ -49,14 +49,10 @@ public class RiskDetailsMapper {
     }
 
     private void applyWarrantDetails(WarrantDetails warrantDetails, RiskProfileEntity riskProfileEntity) {
-        riskProfileEntity.setAnyRiskToBailiff(warrantDetails.getAnyRiskToBailiff());
-        applyRiskCategories(
-            warrantDetails.getAnyRiskToBailiff(), warrantDetails.getRiskCategories(), riskProfileEntity);
-
-        RiskDetails riskDetails = warrantDetails.getRiskDetails();
-        if (riskDetails != null) {
-            modelMapper.map(riskDetails, riskProfileEntity);
-        }
+        applyRisk(warrantDetails.getAnyRiskToBailiff(),
+                  warrantDetails.getRiskCategories(),
+                  warrantDetails.getRiskDetails(),
+                  riskProfileEntity);
     }
 
     private void applyRawWarrantDetails(RawWarrantDetails rawWarrantDetails, RiskProfileEntity entity) {
@@ -73,13 +69,10 @@ public class RiskDetailsMapper {
 
     private void applyWarrantOfRestitutionDetails(WarrantOfRestitutionDetails details,
                                                   RiskProfileEntity riskProfileEntity) {
-        riskProfileEntity.setAnyRiskToBailiff(details.getAnyRiskToBailiff());
-        applyRiskCategories(
-            details.getAnyRiskToBailiff(), details.getRiskCategories(), riskProfileEntity);
-        RiskDetails riskDetails = details.getRiskDetails();
-        if (riskDetails != null) {
-            modelMapper.map(riskDetails, riskProfileEntity);
-        }
+        applyRisk(details.getAnyRiskToBailiff(),
+                  details.getRiskCategories(),
+                  details.getRiskDetails(),
+                  riskProfileEntity);
     }
 
     private void applyRawWarrantRestDetails(RawWarrantRestDetails details, RiskProfileEntity entity) {
@@ -94,10 +87,24 @@ public class RiskDetailsMapper {
         }
     }
 
-    private void applyRiskCategories(YesNoNotSure anyRisk, Set<RiskCategory> categories, RiskProfileEntity entity) {
+    private void applyRisk(YesNoNotSure anyRisk, Set<RiskCategory> categories,
+                           RiskDetails riskDetails, RiskProfileEntity entity) {
+        entity.setAnyRiskToBailiff(anyRisk);
         entity.getRiskCategories().clear();
-        if (anyRisk == YesNoNotSure.YES && categories != null) {
+
+        // no categories or detail text persisted
+        if (anyRisk != YesNoNotSure.YES) {
+            return;
+        }
+
+        // map the categories
+        if (categories != null) {
             entity.getRiskCategories().addAll(categories);
+        }
+
+        // map the risk details text/s
+        if (riskDetails != null) {
+            modelMapper.map(riskDetails, entity);
         }
     }
 }
