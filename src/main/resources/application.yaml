@@ -144,7 +144,7 @@ azure:
 
 hmc:
   deployment-id: ${HMC_DEPLOYMENT_ID:}
-  api-url: ${HMC_API_URL:http://localhost:8084}
+  api-url: ${HMC_API_URL:http://localhost:8083}
   serviceId: ${HMC_SERVICE_ID:AAA3}
 
 rd-judicial:
