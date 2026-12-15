@@ -16,7 +16,7 @@ import uk.gov.hmcts.reform.pcs.hearings.model.DeleteHearingRequest;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingRequest;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.UpdateHearingRequest;
-import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingsResponse;
+import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
 
 
 @SuppressWarnings({"PMD.UseObjectForClearerAPI"})
@@ -55,7 +55,7 @@ public interface HmcHearingApi {
     );
 
     @GetMapping(HEARING_ENDPOINT + "/{id}")
-    GetHearingsResponse getHearing(
+    GetHearingResponse getHearing(
         @RequestHeader(AUTHORIZATION) String authorisation,
         @RequestHeader(SERVICE_AUTHORIZATION) String serviceAuthorization,
         @RequestHeader(value = HMCTS_DEPLOYMENT_ID, required = false) String hmctsDeploymentId,
