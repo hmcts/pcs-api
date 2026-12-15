@@ -93,14 +93,11 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
   });
 
   test('Fee And Pay - Pay by Card', async ({ page, context, browser }) => {
-    const isPreview = Boolean(process.env.MANAGE_CASE_BASE_URL?.includes('api-pr'));
     let unpaidReferences: string[] = [];
-    if (!isPreview) {
-      await expect(async () => {
-        unpaidReferences = await unpaidServiceRequestReferences();
-        expect(unpaidReferences, 'the case has exactly one unpaid fee service request before paying').toHaveLength(1);
-      }).toPass({ timeout: VERY_LONG_TIMEOUT });
-    }
+    await expect(async () => {
+      unpaidReferences = await unpaidServiceRequestReferences();
+      expect(unpaidReferences, 'the case has exactly one unpaid fee service request before paying').toHaveLength(1);
+    }).toPass({ timeout: VERY_LONG_TIMEOUT });
     await performAction('clickPayNowLink', serviceRequest.payNowLink);
     await performAction('selectPaymentByCard', {
       amountLabel: serviceRequest.amountToPayLabel,
@@ -129,14 +126,12 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
     await performValidation('mainHeader', confirmYourPayment.mainHeader);
     await performAction('clickButton', confirmYourPayment.confirmButton);
     await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
-    if (!isPreview) {
-      await expect.poll(() => paymentStatus(unpaidReferences[0]), {
-        message: 'pcs-api never received the /payment-update callback from ccpay: check the service request callback ' +
-          'URL, the ccpay-service-callback-topic subscription and the callback function URL allow-list and S2S',
-        timeout: CALLBACK_TIMEOUT,
-        intervals: [SHORT_TIMEOUT],
-      }).toBe('PAID');
-    }
+    await expect.poll(() => paymentStatus(unpaidReferences[0]), {
+      message: 'pcs-api never received the /payment-update callback from ccpay: check the service request callback ' +
+        'URL, the ccpay-service-callback-topic subscription and the callback function URL allow-list and S2S',
+      timeout: CALLBACK_TIMEOUT,
+      intervals: [SHORT_TIMEOUT],
+    }).toBe('PAID');
     await performAction('clickButton', serviceRequest.returnToServiceRequestLink);
     await page.waitForLoadState();
     await waitForSpinner(page);
