@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.quality.Strictness;
 import uk.gov.hmcts.reform.pcs.notify.PebbleEmailTemplate;
+import uk.gov.hmcts.reform.pcs.notify.exception.EmailServiceException;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationRecipient;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
@@ -30,6 +31,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -167,6 +169,52 @@ class EmailServiceTest {
             .containsEntry("subject", expectedSubject);
     }
 
+    @ParameterizedTest
+    @EnumSource(value = TestEmailTemplate.class, names = {"NULL_ENGLISH_SUBJECT", "BLANK_ENGLISH_SUBJECT"})
+    void shouldThrowExceptionIfEnglishSubjectIsNullOrBlank(TestEmailTemplate emailTemplate) throws IOException {
+        NotificationRecipient recipient = mock(NotificationRecipient.class);
+        TemplatePersonalisation personalisation = mock(TemplatePersonalisation.class);
+
+        stubPebbleTemplate("some rendered content");
+
+        // When
+        Throwable throwable = catchThrowable(() -> underTest.sendEmail(
+            recipient,
+            emailTemplate,
+            EmailTemplateLanguage.ENGLISH,
+            personalisation,
+            ENFORCEMENT
+        ));
+
+        // Then
+        assertThat(throwable)
+            .isInstanceOf(EmailServiceException.class)
+            .hasMessage("No English email subject set for %s", emailTemplate.name());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = TestEmailTemplate.class, names = {"NULL_WELSH_SUBJECT", "BLANK_WELSH_SUBJECT"})
+    void shouldThrowExceptionIfWelshSubjectIsNullOrBlank(TestEmailTemplate emailTemplate) throws IOException {
+        NotificationRecipient recipient = mock(NotificationRecipient.class);
+        TemplatePersonalisation personalisation = mock(TemplatePersonalisation.class);
+
+        stubPebbleTemplate("some rendered content");
+
+        // When
+        Throwable throwable = catchThrowable(() -> underTest.sendEmail(
+            recipient,
+            emailTemplate,
+            EmailTemplateLanguage.WELSH,
+            personalisation,
+            ENFORCEMENT
+        ));
+
+        // Then
+        assertThat(throwable)
+            .isInstanceOf(EmailServiceException.class)
+            .hasMessage("No Welsh email subject set for %s", emailTemplate.name());
+    }
+
     private static Stream<Arguments> subjectLanguageScenarios() {
         return Stream.of(
             arguments(
@@ -197,7 +245,11 @@ class EmailServiceTest {
     @Getter
     @RequiredArgsConstructor
     private enum TestEmailTemplate implements PebbleEmailTemplate {
-        TEST_TEMPLATE("Test English subject", "Test Welsh subject", "test/template/path");
+        TEST_TEMPLATE("Test English subject", "Test Welsh subject", "test/template/path"),
+        NULL_ENGLISH_SUBJECT(null, "Test Welsh subject", "test/template/path"),
+        BLANK_ENGLISH_SUBJECT("", "Test Welsh subject", "test/template/path"),
+        NULL_WELSH_SUBJECT("Test English subject", null, "test/template/path"),
+        BLANK_WELSH_SUBJECT("Test English subject", "", "test/template/path");
 
         final String englishSubject;
         final String welshSubject;

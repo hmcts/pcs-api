@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.exception.TemplateRenderingException;
 import uk.gov.hmcts.reform.pcs.notify.PebbleEmailTemplate;
+import uk.gov.hmcts.reform.pcs.notify.exception.EmailServiceException;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationRecipient;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
@@ -89,7 +90,7 @@ public class EmailService {
     private static String getEnglishSubject(PebbleEmailTemplate emailTemplate) {
         String englishSubject = emailTemplate.getEnglishSubject();
         if (StringUtils.isBlank(englishSubject)) {
-            throw new RuntimeException("No English email subject set for " + emailTemplate);
+            throw new EmailServiceException("No English email subject set for " + emailTemplate);
         }
         return englishSubject;
     }
@@ -97,7 +98,7 @@ public class EmailService {
     private static String getWelshSubject(PebbleEmailTemplate emailTemplate) {
         String welshSubject = emailTemplate.getWelshSubject();
         if (StringUtils.isBlank(welshSubject)) {
-            throw new RuntimeException("No Welsh email subject set for " + emailTemplate);
+            throw new EmailServiceException("No Welsh email subject set for " + emailTemplate);
         }
         return welshSubject;
     }
