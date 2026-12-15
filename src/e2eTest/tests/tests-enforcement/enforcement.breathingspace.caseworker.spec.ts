@@ -25,7 +25,6 @@ test.beforeEach(async ({ page }) => {
     payLoad: submitCaseApiData.submitCasePayload(),
   });
   await performAction('updatePaymentAPI');
-  // Login and cookie consent are handled globally via storageState in global-setup.config.ts
   await performAction('navigateToUrl', caseSummaryUrl());
   await performValidation('mainHeader', caseSummary.mainHeader);
 });
@@ -62,7 +61,6 @@ test.describe('[Enforcement - Breathing Space Caseworker] HDPI-6354 @nightly', a
       });
 
       await test.step('AC04: Enforce the order is not available to the claimant after breathing space', async () => {
-        // Load the case list first so the case page is fetched again, not just re-shown from the same document.
         await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
         await performAction('navigateToUrl', caseSummaryUrl());
         await performValidation('mainHeader', caseSummary.mainHeader);
@@ -79,10 +77,6 @@ test.describe('[Enforcement - Breathing Space Caseworker] HDPI-6354 @nightly', a
   );
 });
 
-/*
- * HDPI-6345: continues the HDPI-6354 flow - claim (beforeEach), caseworker enters breathing space, caseworker lifts it.
- * The caseworker steps run in their own signed-out session so the shared LA login is never signed out.
- */
 test.describe('[Enforcement - Lift Breathing Space Caseworker] @nightly', async () => {
   test('Caseworker lifts breathing space after entering it',
     {
@@ -94,7 +88,7 @@ test.describe('[Enforcement - Lift Breathing Space Caseworker] @nightly', async 
           description:
             'HDPI-6345 AC01 Display Lift Breathing Space event, AC02 Navigate to Lift Breathing Space screen, ' +
             'AC03 Display Lift Breathing Space screen, AC04 Display type of Breathing Space (Standard, Mental Health Crisis Moratorium, Not provided), ' +
-            'AC05 No Previous button (interim: shown disabled, BA to confirm), ' +
+            'AC05 Previous button shown disabled (agreed with BA), ' +
             'AC06 Continue to Breathing Space Will Be Lifted screen, AC07 Cancel Lift Breathing Space',
         },
       ],

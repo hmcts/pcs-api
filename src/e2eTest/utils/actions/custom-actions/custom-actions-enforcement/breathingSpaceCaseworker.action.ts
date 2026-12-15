@@ -143,7 +143,6 @@ export class BreathingSpaceCaseworkerAction implements IAction {
     if (!browser) {
       throw new Error('liftBreathingSpaceAsCaseworkerInNewSession: no browser available to open a caseworker session.');
     }
-    // Direct Playwright: a separate signed-out context, so the shared LA login used by the spec is never signed out.
     const caseworkerContext = await browser.newContext({
       viewport: page.viewportSize(),
       storageState: { cookies: [], origins: [] },
@@ -237,8 +236,6 @@ export class BreathingSpaceCaseworkerAction implements IAction {
       eventType: caseSummary.enterBreathingSpaceEvent,
       nextPage: enterBreathingSpace.mainHeader,
     });
-    // Same field order as the HDPI-6354 happy path (date, type, then reference): the reference is filled last so the
-    // date field has lost focus before Continue, otherwise the first Continue click is used up by the date blur.
     await performCaseManagementAction(
       'inputDate',
       enterBreathingSpace.whenDidBreathingSpaceStartQuestion,
@@ -285,13 +282,10 @@ export class BreathingSpaceCaseworkerAction implements IAction {
     await performValidation('text', { elementType: 'paragraph', text: typeDisplay });
     await performValidation('elementNotToBeVisible', liftBreathingSpace.typeOfBreathingSpaceHiddenLabel);
 
-    // Direct Playwright: no shared validation counts form controls; AC03/AC04 need the screen to have none (read-only).
     const main = page.locator('main');
     for (const role of ['textbox', 'radio', 'checkbox', 'combobox'] as const) {
       await expect(main.getByRole(role)).toHaveCount(0);
     }
-    // Direct Playwright: no shared validation checks a disabled button. AC05 interim (TODO HDPI-6345): the AC says
-    // Previous must not be displayed; the app shows it disabled (standard ExUI first page) until the BA confirms.
     await expect(main.getByRole('button', { name: liftBreathingSpace.previousButton, exact: true })).toBeDisabled();
   }
 
