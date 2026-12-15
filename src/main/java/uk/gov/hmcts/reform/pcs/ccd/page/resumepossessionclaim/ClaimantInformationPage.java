@@ -39,6 +39,7 @@ public class ClaimantInformationPage implements CcdPageConfiguration {
                 featureFlagNotEnabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM),
                 fieldEquals("claimMadeFor", ClaimMadeFor.MY_ORGANISATION)
             ))
+            .readonly(PCSCase::getFeatureFlags, NEVER_SHOW, true)
             .label("claimantInformation-separator", "---")
             .complex(PCSCase::getClaimantInformation)
             .readonly(ClaimantInformation::getOrgNameFound, NEVER_SHOW, true)

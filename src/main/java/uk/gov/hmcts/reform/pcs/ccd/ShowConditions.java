@@ -46,12 +46,7 @@ public class ShowConditions {
     }
 
     public static String featureFlagsEnabled(FeatureFlag... featureFlags) {
-        return Arrays.stream(featureFlags)
-            .map(featureFlag -> {
-                String name = getCcdFieldName(featureFlag);
-                return "featureFlags.%s=\"YES\"".formatted(name);
-            })
-            .collect(Collectors.joining(" AND "));
+        return featureFlagConditions("YES", featureFlags);
     }
 
     // True when the flag is off or not set, so the flag-off journey still shows if the flags are missing.
@@ -60,10 +55,14 @@ public class ShowConditions {
     }
 
     public static String featureFlagsDisabled(FeatureFlag... featureFlags) {
+        return featureFlagConditions("NO", featureFlags);
+    }
+
+    private static String featureFlagConditions(String value, FeatureFlag... featureFlags) {
         return Arrays.stream(featureFlags)
             .map(featureFlag -> {
                 String name = getCcdFieldName(featureFlag);
-                return "featureFlags.%s=\"NO\"".formatted(name);
+                return "featureFlags.%s=\"%s\"".formatted(name, value);
             })
             .collect(Collectors.joining(" AND "));
     }

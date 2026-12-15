@@ -22,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormAdditionalClaim
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormGround;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -32,6 +33,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.Mockito.mock;
 
 class ClaimFormPayloadBuilderPrivateLandlordTest {
 
@@ -43,7 +45,8 @@ class ClaimFormPayloadBuilderPrivateLandlordTest {
     @BeforeEach
     void setUp() {
         builder = new ClaimFormPayloadBuilder(new CaseReferenceFormatter(),
-                                              new ClaimFormPartyMapper(new CaseNameFormatter()), UK_CLOCK);
+                                              new ClaimFormPartyMapper(new CaseNameFormatter()), UK_CLOCK,
+                                              mock(FeatureToggleService.class));
     }
 
     @Test
