@@ -13,6 +13,7 @@ import uk.gov.hmcts.reform.pcs.feesandpay.client.PCSFeesClient;
 import uk.gov.hmcts.reform.pcs.feesandpay.exception.FeeNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -23,6 +24,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.FEE_REFRESH;
 
 @ExtendWith(MockitoExtension.class)
 class RealFeeServiceTest {
@@ -31,12 +33,15 @@ class RealFeeServiceTest {
     private PCSFeesClient pcsFeesClient;
     @Mock
     private FeeRegisterCacheService feeRegisterCacheService;
+    @Mock
+    private FeatureToggleService featureToggleService;
 
     @InjectMocks
     private FeeService underTest;
 
     @Test
-    void shouldReadAFlatFeeFromTheCache() {
+    void shouldReadAFlatFeeFromTheCacheWhenFeeRefreshIsEnabled() {
+        when(featureToggleService.isEnabled(FEE_REFRESH)).thenReturn(true);
         FeeDetails cached = FeeDetails.builder()
             .code("FEE0412")
             .description("Recovery of Land - County Court")
@@ -50,6 +55,41 @@ class RealFeeServiceTest {
         assertThat(feeDetails).isEqualTo(cached);
         verify(feeRegisterCacheService).getFlatFee(FeeType.CASE_ISSUE_FEE);
         verifyNoInteractions(pcsFeesClient);
+    }
+
+    @Test
+    void shouldLookUpAFlatFeeLiveWhenFeeRefreshIsDisabled() {
+        when(featureToggleService.isEnabled(FEE_REFRESH)).thenReturn(false);
+        BigDecimal amountOrVolume = new BigDecimal("2500.00");
+        FeeLookupResponseDto response = FeeLookupResponseDto.builder()
+            .code("FEE0412")
+            .description("Recovery of Land - County Court")
+            .version(4)
+            .feeAmount(new BigDecimal("404.00"))
+            .build();
+        when(pcsFeesClient.lookupFee(FeeType.CASE_ISSUE_FEE, amountOrVolume)).thenReturn(response);
+
+        FeeDetails feeDetails = underTest.getFee(FeeType.CASE_ISSUE_FEE, amountOrVolume);
+
+        assertThat(feeDetails.getCode()).isEqualTo("FEE0412");
+        assertThat(feeDetails.getFeeAmount()).isEqualTo(new BigDecimal("404.00"));
+        verifyNoInteractions(feeRegisterCacheService);
+    }
+
+    @Test
+    void shouldThrowFeeNotFoundExceptionWhenFlatLookupFailsAndFeeRefreshIsDisabled() {
+        when(featureToggleService.isEnabled(FEE_REFRESH)).thenReturn(false);
+        Request request = Request.create(
+            Request.HttpMethod.GET, "/fees/lookup", new HashMap<>(), null, new RequestTemplate());
+        when(pcsFeesClient.lookupFee(FeeType.GEN_APP_STANDARD_FEE, null))
+            .thenThrow(new NotFound("Fee not found", request, null, null));
+
+        assertThatThrownBy(() -> underTest.getFee(FeeType.GEN_APP_STANDARD_FEE))
+            .isInstanceOf(FeeNotFoundException.class)
+            .hasMessageContaining("Unable to retrieve fee: " + FeeType.GEN_APP_STANDARD_FEE)
+            .hasCauseInstanceOf(NotFound.class);
+
+        verifyNoInteractions(feeRegisterCacheService);
     }
 
     @Test
