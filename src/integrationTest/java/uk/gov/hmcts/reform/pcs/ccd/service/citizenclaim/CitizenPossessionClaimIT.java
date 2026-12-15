@@ -641,6 +641,28 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         return AddressUK.builder().addressLine1("1 Test Street").postTown("Bradford").postCode(postcode).build();
     }
 
+    @Test
+    @DisplayName("A Help with Fees reference the client sends in the submission is not kept, and no Help with Fees is"
+        + " recorded")
+    void shouldNotKeepAClientSuppliedHelpWithFeesReferenceInTheSubmission() {
+        long caseReference = newDraftCase();
+        CitizenPossessionClaim answers = completeClaimOrThrow();
+        answers.setDraftVersion(startedVersion(caseReference));
+        answers.getSubmission().setHelpWithFeesReference("HWF-FOR-GED");
+        Long savedVersion = saveDraft(caseReference, answers).getData().getCitizenPossessionClaim().getDraftVersion();
+
+        SubmitResponse<State> submitted = configuredEvent().getSubmitHandler()
+            .submit(new EventPayload<>(caseReference, reviewed(savedVersion), null));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(submitted.getErrors()).isNullOrEmpty();
+        assertThat(submitted.getState()).isEqualTo(State.PENDING_CASE_ISSUED);
+        ClaimEntity claim = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow().getClaims().getFirst();
+        assertThat(submissionRepository.findByClaimId(claim.getId())).singleElement()
+            .satisfies(row -> assertThat(row.getSubmittedClaim()).doesNotContain("HWF-FOR-GED"));
+    }
+
     private long newDraftCase() {
         long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
         caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
