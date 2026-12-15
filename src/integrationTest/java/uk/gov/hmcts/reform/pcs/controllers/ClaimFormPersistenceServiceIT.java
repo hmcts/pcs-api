@@ -60,7 +60,7 @@ class ClaimFormPersistenceServiceIT extends AbstractPostgresContainerIT {
         long caseReference = 1781000000000011L;
         final PcsCaseEntity caseEntity = caseCreationHelper.createTestCaseWithParty(
             caseReference, UUID.randomUUID().toString(), PartyRole.CLAIMANT);
-        doReturn(importedDocument()).when(documentImportService)
+        doReturn(importedDocument(caseEntity)).when(documentImportService)
             .addDocumentToCase(eq(caseReference), anyString(), any());
         doThrow(new RuntimeException("activity log write failed"))
             .when(claimActivityLogService).logGenerationSuccess(caseReference);
@@ -79,7 +79,7 @@ class ClaimFormPersistenceServiceIT extends AbstractPostgresContainerIT {
         long caseReference = 1781000000000012L;
         final PcsCaseEntity caseEntity = caseCreationHelper.createTestCaseWithParty(
             caseReference, UUID.randomUUID().toString(), PartyRole.CLAIMANT);
-        doReturn(importedDocument()).when(documentImportService)
+        doReturn(importedDocument(caseEntity)).when(documentImportService)
             .addDocumentToCase(eq(caseReference), anyString(), any());
 
         claimFormPersistenceService.attach(caseReference, DM_STORE_URL);
@@ -92,9 +92,12 @@ class ClaimFormPersistenceServiceIT extends AbstractPostgresContainerIT {
         verify(claimActivityLogService).logGenerationSuccess(caseReference);
     }
 
-    private static DocumentEntity importedDocument() {
+    private static DocumentEntity importedDocument(PcsCaseEntity pcsCase) {
+        UUID documentId = UUID.randomUUID();
         return DocumentEntity.builder()
-            .documentId(UUID.randomUUID())
+            .pcsCase(pcsCase)
+            .documentId(documentId)
+            .url("http://dm-store/documents/" + documentId)
             .categoryId(CaseFileCategory.STATEMENTS_OF_CASE.getId())
             .build();
     }

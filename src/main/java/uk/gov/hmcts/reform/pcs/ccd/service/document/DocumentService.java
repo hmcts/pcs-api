@@ -86,20 +86,24 @@ public class DocumentService {
      * Production code uses {@link #buildDocumentEntitiesForCase(PCSCase)} directly; this overload
      * remains for tests and callers that need persisted entities in one step.
      */
-    public List<DocumentEntity> createAllDocuments(PCSCase pcsCase) {
+    public List<DocumentEntity> createAllDocuments(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         List<DocumentEntity> documents = buildDocumentEntitiesForCase(pcsCase);
 
         if (documents.isEmpty()) {
             return List.of();
         }
 
-        return documentRepository.saveAll(documents);
+        return saveOnCase(documents, pcsCaseEntity);
     }
 
-    public List<DocumentEntity> createAllDocuments(EnforcementOrder enforcementOrder) {
-        return documentRepository.saveAll(
-            createDocumentEntities(getWarrantOfRestitutionDocuments(enforcementOrder))
-        );
+    public List<DocumentEntity> createAllDocuments(EnforcementOrder enforcementOrder, PcsCaseEntity pcsCaseEntity) {
+        return saveOnCase(createDocumentEntities(getWarrantOfRestitutionDocuments(enforcementOrder)), pcsCaseEntity);
+    }
+
+    // The case must be set before saving: the row is inserted as it is when saved, and case_id is required.
+    private List<DocumentEntity> saveOnCase(List<DocumentEntity> documents, PcsCaseEntity pcsCaseEntity) {
+        documents.forEach(document -> document.setPcsCase(pcsCaseEntity));
+        return documentRepository.saveAll(documents);
     }
 
     private List<DocumentHolder> getPcsCaseDocuments(PCSCase pcsCase) {
@@ -507,8 +511,9 @@ public class DocumentService {
                 Optional.of(CaseFileCategory.ENFORCEMENT);
             case NOTICE_SERVED,
                  POLICE_REPORT,
-                 // Defendant access-code letters aren't shown on the case file
+                 // Defendant access-code letters and posted evidence aren't shown on the case file
                  DEFENDANT_ACCESS_CODE,
+                 POSTED_EVIDENCE,
                  DOCUMENTS_SUPPORTING_A_COUNTERCLAIM,
                  OTHER ->
                 Optional.empty();
