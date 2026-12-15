@@ -25,14 +25,6 @@ public record DraftChanges(Set<String> savedPageIds, Set<String> removedPointers
         replacedKeys = Set.copyOf(replacedKeys);
     }
 
-    public DraftChanges(Set<String> savedPageIds, Set<String> removedPointers) {
-        this(savedPageIds, removedPointers, Set.of(), Set.of());
-    }
-
-    public DraftChanges(Set<String> savedPageIds, Set<String> removedPointers, Set<String> unsavedPageIds) {
-        this(savedPageIds, removedPointers, unsavedPageIds, Set.of());
-    }
-
     public boolean isEmpty() {
         return savedPageIds.isEmpty() && removedPointers.isEmpty() && unsavedPageIds.isEmpty()
             && replacedKeys.isEmpty();

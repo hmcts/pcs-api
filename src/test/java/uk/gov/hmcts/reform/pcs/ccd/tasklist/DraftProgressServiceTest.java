@@ -170,7 +170,8 @@ class DraftProgressServiceTest {
 
         // Then
         verify(draftCaseDataService).patchUnsubmittedEventData(
-            CASE_REFERENCE, caseData, resumePossessionClaim, new DraftChanges(Set.of("noticeDetails"), Set.of()));
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of("noticeDetails"), Set.of(), Set.of(), Set.of()));
     }
 
     @Test
@@ -213,7 +214,7 @@ class DraftProgressServiceTest {
             CASE_REFERENCE, caseData, resumePossessionClaim,
             new DraftChanges(Set.of("checkingNotice"),
                              Set.of("/showRentSectionPage", "/claimantContactPhoneNumber"),
-                             Set.of("rent")));
+                             Set.of("rent"), Set.of()));
     }
 
     @Test
@@ -337,7 +338,8 @@ class DraftProgressServiceTest {
 
         // Then
         verify(draftCaseDataService).patchUnsubmittedEventData(
-            CASE_REFERENCE, caseData, resumePossessionClaim, new DraftChanges(Set.of("circumstancesPage"), Set.of()));
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of("circumstancesPage"), Set.of(), Set.of(), Set.of()));
     }
 
     @Test
@@ -503,4 +505,40 @@ class DraftProgressServiceTest {
         taskList.setEventPages(() -> new EventPages(ownedKeys, showConditions));
         taskListRegistry.register(resumePossessionClaim, taskList);
     }
+
+    @Test
+    void shouldReopenNothingWhenAnAnswerIsGivenForTheFirstTime() {
+        // Given: the draft holds no answer for the key, and later sections are saved
+        givenSectionsWithAnswerOnFirstPage();
+        givenDraft("{\"savedPageIds\":[\"tenancyLast\"]}");
+        PCSCase caseData = PCSCase.builder().noticeServed(YesOrNo.YES).build();
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "aboutPage", true, caseData,
+                              underTest.snapshot(caseData));
+
+        // Then
+        verify(draftCaseDataService).patchUnsubmittedEventData(
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of("aboutPage"), Set.of(), Set.of(), Set.of("noticeServed")));
+    }
+
+    @Test
+    void shouldReopenLaterSectionsWhenASavedAnswerIsCleared() {
+        // Given
+        givenSectionsWithAnswerOnFirstPage();
+        givenDraft("{\"noticeServed\":\"YES\"}");
+        PCSCase caseData = PCSCase.builder().build();
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "aboutPage", true, caseData,
+                              underTest.snapshot(caseData));
+
+        // Then
+        verify(draftCaseDataService).patchUnsubmittedEventData(
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of("aboutPage"), Set.of("/noticeServed"),
+                             Set.of("tenancyLast", "circumstancesLast"), Set.of("noticeServed")));
+    }
+
 }

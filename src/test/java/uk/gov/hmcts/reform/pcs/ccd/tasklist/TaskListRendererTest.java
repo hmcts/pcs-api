@@ -18,7 +18,7 @@ class TaskListRendererTest {
         addSection(taskList, "evidence", "Upload documents", "2. Provide evidence", "uploadPage");
 
         // When
-        String html = taskList.render(new Object(), Set.of());
+        String html = taskList.render(new Object(), Set.of(), Set.of());
 
         // Then
         assertThat(html)
@@ -37,7 +37,7 @@ class TaskListRendererTest {
         addSection(taskList, "about", "About you", "Group", "aboutPage");
 
         // When
-        String html = taskList.render(new Object(), Set.of());
+        String html = taskList.render(new Object(), Set.of(), Set.of());
 
         // Then
         assertThat(html)
@@ -57,7 +57,7 @@ class TaskListRendererTest {
         addSection(taskList, "done", "Done one", "Group", "p3");
 
         // When
-        String html = taskList.render(new Object(), Set.of("p2", "p3"));
+        String html = taskList.render(new Object(), Set.of("p2", "p3"), Set.of());
 
         // Then
         assertThat(html)
@@ -78,7 +78,7 @@ class TaskListRendererTest {
         submit.addPage("submitPage");
 
         // When
-        String html = taskList.render(new Object(), Set.of());
+        String html = taskList.render(new Object(), Set.of(), Set.of());
 
         // Then
         assertThat(html)
@@ -94,7 +94,7 @@ class TaskListRendererTest {
         addSection(taskList, "about", "Rent & <arrears>", "Group", "aboutPage");
 
         // When
-        String html = taskList.render(new Object(), Set.of());
+        String html = taskList.render(new Object(), Set.of(), Set.of());
 
         // Then
         assertThat(html).contains("Rent &amp; &lt;arrears&gt;").doesNotContain("<arrears>");
@@ -107,7 +107,7 @@ class TaskListRendererTest {
         addSection(taskList, "about", "About you", "Group", "aboutPage");
 
         // When
-        String html = taskList.render(new Object(), Set.of());
+        String html = taskList.render(new Object(), Set.of(), Set.of());
 
         // Then
         assertThat(html.lines()).allSatisfy(line -> {

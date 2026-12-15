@@ -50,10 +50,6 @@ public class TaskList<T> {
      * terminal pages has been saved, In progress once any of its pages has, and Available otherwise. A section
      * that requires other sections is Not available yet until each of them, where it applies, is Done.
      */
-    public List<SectionStatus<T>> statuses(T data, Set<String> savedPageIds) {
-        return statuses(data, savedPageIds, Set.of());
-    }
-
     /**
      * As above, and a section that has answers in the draft is In progress even before a page of it is saved.
      *
@@ -70,10 +66,6 @@ public class TaskList<T> {
                 statusOf(section, applicable, data, savedPageIds, sectionIdsWithAnswers),
                 section.entryPageFor(data)))
             .toList();
-    }
-
-    public String render(T data, Set<String> savedPageIds) {
-        return render(data, savedPageIds, Set.of());
     }
 
     public String render(T data, Set<String> savedPageIds, Set<String> sectionIdsWithAnswers) {

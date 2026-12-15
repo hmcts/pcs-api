@@ -317,7 +317,7 @@ class ClearedAnswersFlowTest {
             {"claimantContactPhoneNumber":"0123","wantToUploadDocuments":"YES",
              "savedPageIds":["contactPreferences","wantToUploadDocuments","noticeLast"]}""");
         PCSCase answers = PCSCase.builder().build();
-        assertThat(taskList.statuses(answers, underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim)))
+        assertThat(taskList.statuses(answers, underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim), Set.of()))
             .extracting(SectionStatus::status).containsExactly(TaskStatus.DONE, TaskStatus.DONE);
 
         // When: the user changes the phone number on About you and continues
@@ -332,6 +332,61 @@ class ClearedAnswersFlowTest {
         assertThat(taskList.statuses(draftAnswers, underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim),
                                      underTest.sectionIdsWithAnswers(resumePossessionClaim, draftAnswers)))
             .extracting(SectionStatus::status).containsExactly(TaskStatus.DONE, TaskStatus.IN_PROGRESS);
+    }
+
+    @Test
+    void shouldNotReopenALaterSectionWhenAnEarlierSectionIsAnsweredForTheFirstTime() {
+        // Given: notice is done, and defendants has no answer in the draft yet
+        givenDefendantsTenancyAndNoticeSections();
+        storedDraft.set("{\"savedPageIds\":[\"tenancyLast\",\"noticeLast\"]}");
+
+        // When: the user answers defendants for the first time
+        PCSCase payload = PCSCase.builder().noticeServed(YesOrNo.YES).build();
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, "defendantsPage", payload);
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "defendantsPage", true, payload,
+                              underTest.snapshot(payload));
+
+        // Then
+        assertThat(underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim))
+            .containsExactlyInAnyOrder("tenancyLast", "noticeLast", "defendantsPage");
+    }
+
+    @Test
+    void shouldReopenNoticeWhenAnAnswerInTheTenancySectionChanges() {
+        // Given
+        givenDefendantsTenancyAndNoticeSections();
+        storedDraft.set("{\"wantToUploadDocuments\":\"YES\",\"savedPageIds\":[\"tenancyLast\",\"noticeLast\"]}");
+
+        // When: the user changes the tenancy answer
+        PCSCase payload = PCSCase.builder().wantToUploadDocuments(VerticalYesNo.NO).build();
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, "tenancyPage", payload);
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "tenancyPage", true, payload,
+                              underTest.snapshot(payload));
+
+        // Then
+        assertThat(underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim))
+            .containsExactlyInAnyOrder("tenancyLast", "tenancyPage");
+    }
+
+    private void givenDefendantsTenancyAndNoticeSections() {
+        TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+        TaskListSection<PCSCase> defendants = TaskListSection.<PCSCase>builder("defendants", "Defendants", "G")
+            .terminalPages("defendantsPage").build();
+        TaskListSection<PCSCase> tenancy = TaskListSection.<PCSCase>builder("tenancy", "Tenancy", "G")
+            .terminalPages("tenancyLast").build();
+        taskList.addSection(defendants);
+        defendants.addPage("defendantsPage");
+        taskList.addSection(tenancy);
+        tenancy.addPage("tenancyPage");
+        tenancy.addPage("tenancyLast");
+        TaskListSection<PCSCase> notice = TaskListSection.<PCSCase>builder("notice", "Notice", "G")
+            .terminalPages("noticeLast").build();
+        taskList.addSection(notice);
+        notice.addPage("noticeLast");
+        taskList.setEventPages(() -> new EventPages(
+            Map.of("defendantsPage", Set.of("noticeServed"), "tenancyPage", Set.of("wantToUploadDocuments")),
+            Map.of()));
+        taskListRegistry.register(resumePossessionClaim, taskList);
     }
 
 }

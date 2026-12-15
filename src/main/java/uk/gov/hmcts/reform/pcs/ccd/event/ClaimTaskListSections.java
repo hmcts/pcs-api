@@ -22,6 +22,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.Occup
 final class ClaimTaskListSections {
 
     private static final String ABOUT_YOU = "about-you";
+    private static final String TENANCY = "tenancy-and-grounds";
+    private static final String NOTICE = "notice";
     private static final String YOUR_CLAIM = "1. Your claim";
     private static final String PROVIDE_EVIDENCE = "2. Provide evidence";
     private static final String REVIEW_AND_SUBMIT = "3. Review and submit";
@@ -64,7 +66,7 @@ final class ClaimTaskListSections {
 
     static TaskListSection<PCSCase> aboutTheTenancy() {
         return TaskListSection.<PCSCase>builder(
-                "tenancy-and-grounds", "About the tenancy and your grounds for possession", YOUR_CLAIM)
+                TENANCY, "About the tenancy and your grounds for possession", YOUR_CLAIM)
             .requires(ABOUT_YOU)
             .entryPage(data -> isWales(data) ? OCCUPATION_CONTRACT_DETAILS : TENANCY_LICENCE_DETAILS)
             .terminalPages(MEDIATION_AND_SETTLEMENT)
@@ -72,8 +74,8 @@ final class ClaimTaskListSections {
     }
 
     static TaskListSection<PCSCase> aboutTheNotice() {
-        return TaskListSection.<PCSCase>builder("notice", "About the notice you served", YOUR_CLAIM)
-            .requires(ABOUT_YOU)
+        return TaskListSection.<PCSCase>builder(NOTICE, "About the notice you served", YOUR_CLAIM)
+            .requires(ABOUT_YOU, TENANCY)
             .possibleTerminalPages(NOTICE_DETAILS, CHECKING_NOTICE, WALES_CHECKING_NOTICE)
             .entryPage(data -> isWales(data) ? WALES_CHECKING_NOTICE : CHECKING_NOTICE)
             .terminalPages(data -> data.noticeServedForCountry() == YES
@@ -84,7 +86,7 @@ final class ClaimTaskListSections {
 
     static TaskListSection<PCSCase> proofOfRentArrears() {
         return TaskListSection.<PCSCase>builder("rent-arrears", "Proof of rent arrears", YOUR_CLAIM)
-            .requires(ABOUT_YOU)
+            .requires(ABOUT_YOU, TENANCY, NOTICE)
             .appliesWhen(data -> data.getShowRentSectionPage() == YES)
             .entryPage(data -> RENT_DETAILS)
             .terminalPages(MONEY_JUDGMENT)
@@ -96,6 +98,7 @@ final class ClaimTaskListSections {
             .requires(ABOUT_YOU)
             .entryPage(data -> CLAIMANT_CIRCUMSTANCES)
             .terminalPages(ClaimTaskListSections::circumstancesTerminalPages)
+            .possibleTerminalPages(ADDITIONAL_REASONS, UNDERLESSEE_DETAILS, UNDERLESSEE_ENTITLED)
             .build();
     }
 
@@ -104,6 +107,7 @@ final class ClaimTaskListSections {
             .requires(ABOUT_YOU)
             .entryPage(data -> isWales(data) ? UPLOAD_REQUIRED_DOCUMENTS_WALES : WANT_TO_UPLOAD_DOCUMENTS)
             .terminalPages(ClaimTaskListSections::uploadTerminalPages)
+            .possibleTerminalPages(DOCUMENTS_CHECKLIST, UPLOAD_ADDITIONAL_DOCUMENTS, WANT_TO_UPLOAD_DOCUMENTS)
             .build();
     }
 

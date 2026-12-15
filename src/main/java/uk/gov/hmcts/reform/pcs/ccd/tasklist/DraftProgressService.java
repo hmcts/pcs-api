@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseJsonMerger;
@@ -36,7 +37,8 @@ import java.util.stream.StreamSupport;
  * of the earlier sections' answers. {@link #mergeSavedAnswers} puts the saved draft back underneath the payload. It
  * reads the draft without the answers of pages whose show condition is false, the page being continued, the resume
  * page's routing answers, the feature flags, and the private landlord answers while that journey is switched off.
- * Reading never changes the draft, so a wrong guess about a show condition loses nothing.
+ * Reading never changes the draft, so a wrong guess about a show condition cannot delete an answer from it.
+ * It can still leave an answer out of what a callback sees and of what is submitted.
  *
  * <p>{@link #saveAnswers} patches the draft and records the saved page. It deletes from the draft only what the
  * page's own callback cleared, or what the user emptied on the page, and takes the affected pages out of the saved
@@ -100,12 +102,12 @@ public class DraftProgressService {
         draftCaseDataService.getUnsubmittedCaseDataJson(caseReference, eventId).ifPresent(savedJson -> {
             try {
                 EventPages pages = pagesFor(eventId);
-                JsonNode liveFlags = liveFeatureFlags();
+                FeatureFlags liveFlagValues = liveFeatureFlags();
 
                 ObjectNode draft = (ObjectNode) objectMapper.readTree(savedJson);
                 draft.remove(TRANSIENT_KEYS);
                 draft.remove(pages.ownedKeys(currentPageId));
-                if (!privateLandlordJourneyIsOn(liveFlags)) {
+                if (!privateLandlordJourneyIsOn(liveFlagValues)) {
                     draft.remove(PRIVATE_LANDLORD_KEYS);
                 }
 
@@ -113,6 +115,7 @@ public class DraftProgressService {
                 ObjectNode merged = (ObjectNode) objectMapper.readTree(draftCaseJsonMerger.mergeJson(
                     objectMapper.writeValueAsString(draft), payloadJson));
 
+                JsonNode liveFlags = asJson(liveFlagValues);
                 Set<String> hiddenKeys = pages.answerKeysOf(
                     pages.hiddenPages(withLiveFlags(merged, liveFlags), currentPageSet(currentPageId)));
                 if (!hiddenKeys.isEmpty()) {
@@ -191,7 +194,7 @@ public class DraftProgressService {
     public Set<String> savedVisiblePageIds(long caseReference, EventId eventId, PCSCase answers) {
         Set<String> saved = new HashSet<>(savedPageIds(caseReference, eventId));
         saved.removeAll(pagesFor(eventId).hiddenPages(
-            withLiveFlags(snapshot(answers), liveFeatureFlags()), Set.of()));
+            withLiveFlags(snapshot(answers), asJson(liveFeatureFlags())), Set.of()));
         return saved;
     }
 
@@ -201,7 +204,7 @@ public class DraftProgressService {
      */
     public Set<String> sectionIdsWithAnswers(EventId eventId, PCSCase answers) {
         EventPages pages = pagesFor(eventId);
-        JsonNode data = withLiveFlags(snapshot(answers), liveFeatureFlags());
+        JsonNode data = withLiveFlags(snapshot(answers), asJson(liveFeatureFlags()));
         Set<String> hidden = pages.hiddenPages(data, Set.of());
         Set<String> sectionIds = new HashSet<>();
         taskListRegistry.find(eventId).ifPresent(taskList -> taskList.getSections().stream()
@@ -213,18 +216,17 @@ public class DraftProgressService {
         return sectionIds;
     }
 
-    /** Whether the user's answer for any of the keys differs from what the draft holds, an empty answer being none. */
+    /** Whether the user's answer for any of the keys replaces or clears one the draft held. */
     private boolean changesAnAnswer(long caseReference, EventId eventId, Set<String> keys, JsonNode after) {
         JsonNode saved = draftCaseDataService.getUnsubmittedCaseDataJson(caseReference, eventId)
             .map(this::readTree)
             .orElse(null);
-        return keys.stream().anyMatch(key -> !sameAnswer(saved == null ? null : saved.get(key), after.get(key)));
+        return keys.stream().anyMatch(key -> replacesAnAnswer(saved == null ? null : saved.get(key), after.get(key)));
     }
 
-    private static boolean sameAnswer(JsonNode saved, JsonNode now) {
-        boolean savedIsEmpty = isEmpty(saved);
-        boolean nowIsEmpty = isEmpty(now);
-        return savedIsEmpty || nowIsEmpty ? savedIsEmpty && nowIsEmpty : saved.equals(now);
+    /** A change is an answer the draft held being replaced or cleared; a first answer is not one. */
+    private static boolean replacesAnAnswer(JsonNode saved, JsonNode now) {
+        return !isEmpty(saved) && (isEmpty(now) || !saved.equals(now));
     }
 
     private Set<String> terminalPagesOfLaterSections(EventId eventId, String pageId, PCSCase caseData) {
@@ -248,22 +250,18 @@ public class DraftProgressService {
     }
 
     /** The flags as they are now, which a saved draft's flags may no longer be. Null when none can be read. */
-    private JsonNode liveFeatureFlags() {
+    private FeatureFlags liveFeatureFlags() {
         PCSCase live = PCSCase.builder().build();
         featureFlagView.setCaseFields(live);
-        return live.getFeatureFlags() == null ? null : objectMapper.valueToTree(live.getFeatureFlags());
+        return live.getFeatureFlags();
     }
 
-    private boolean privateLandlordJourneyIsOn(JsonNode liveFlags) {
-        if (liveFlags == null) {
-            return false;
-        }
-        try {
-            return FeatureFlags.isLrPrivateLandlordMakeAClaimEnabled(
-                PCSCase.builder().featureFlags(objectMapper.treeToValue(liveFlags, FeatureFlags.class)).build());
-        } catch (JsonProcessingException e) {
-            throw new UnsubmittedDataException("Failed to read feature flags", e);
-        }
+    private JsonNode asJson(FeatureFlags flags) {
+        return flags == null ? null : objectMapper.valueToTree(flags);
+    }
+
+    private static boolean privateLandlordJourneyIsOn(FeatureFlags liveFlags) {
+        return liveFlags != null && liveFlags.getLrPrivateLandlordMakeAClaimEnabled() == VerticalYesNo.YES;
     }
 
     /** Show conditions refer to the feature flags, so they are evaluated against the live ones. */

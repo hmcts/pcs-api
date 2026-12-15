@@ -6,6 +6,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.SectionStatus;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskList;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListSection;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskStatus;
@@ -146,19 +147,70 @@ class ClaimTaskListSectionsTest {
         PCSCase rentApplies = ENGLAND.toBuilder().showRentSectionPage(YesOrNo.YES).build();
 
         // When
-        List<TaskStatus> beforeAboutYou = taskList.statuses(rentApplies, Set.of("claimantInformation")).stream()
-            .map(status -> status.status()).toList();
-        List<TaskStatus> afterAboutYou = taskList.statuses(rentApplies, Set.of("contactPreferences")).stream()
-            .map(status -> status.status()).toList();
+        List<TaskStatus> beforeAboutYou = statusesOf(taskList, rentApplies, Set.of("claimantInformation"));
+        List<TaskStatus> afterAboutYou = statusesOf(taskList, rentApplies, Set.of("contactPreferences"));
+        List<TaskStatus> afterTenancy = statusesOf(taskList, rentApplies,
+                                                   Set.of("contactPreferences", "mediationAndSettlement"));
+        List<TaskStatus> afterNotice = statusesOf(taskList, rentApplies,
+            Set.of("contactPreferences", "mediationAndSettlement", "checkingNotice"));
 
-        // Then
+        // Then: sections are defendants, tenancy, notice, rent arrears, circumstances and upload documents
         assertThat(beforeAboutYou).containsExactly(
             TaskStatus.IN_PROGRESS, TaskStatus.NOT_AVAILABLE_YET, TaskStatus.NOT_AVAILABLE_YET,
             TaskStatus.NOT_AVAILABLE_YET, TaskStatus.NOT_AVAILABLE_YET, TaskStatus.NOT_AVAILABLE_YET,
             TaskStatus.NOT_AVAILABLE_YET);
         assertThat(afterAboutYou).containsExactly(
-            TaskStatus.DONE, TaskStatus.AVAILABLE, TaskStatus.AVAILABLE, TaskStatus.AVAILABLE,
+            TaskStatus.DONE, TaskStatus.AVAILABLE, TaskStatus.AVAILABLE, TaskStatus.NOT_AVAILABLE_YET,
+            TaskStatus.NOT_AVAILABLE_YET, TaskStatus.AVAILABLE, TaskStatus.AVAILABLE);
+        assertThat(afterTenancy).containsExactly(
+            TaskStatus.DONE, TaskStatus.AVAILABLE, TaskStatus.DONE, TaskStatus.AVAILABLE,
+            TaskStatus.NOT_AVAILABLE_YET, TaskStatus.AVAILABLE, TaskStatus.AVAILABLE);
+        assertThat(afterNotice).containsExactly(
+            TaskStatus.DONE, TaskStatus.AVAILABLE, TaskStatus.DONE, TaskStatus.DONE,
             TaskStatus.AVAILABLE, TaskStatus.AVAILABLE, TaskStatus.AVAILABLE);
+    }
+
+    @Test
+    void shouldDeclareEveryTerminalPageOfASectionWhoseTerminalPageDependsOnTheData() {
+        List<TaskListSection<PCSCase>> sections = List.of(
+            ClaimTaskListSections.aboutYou(), ClaimTaskListSections.aboutTheDefendants(),
+            ClaimTaskListSections.aboutTheTenancy(), ClaimTaskListSections.aboutTheNotice(),
+            ClaimTaskListSections.proofOfRentArrears(), ClaimTaskListSections.circumstances(),
+            ClaimTaskListSections.uploadDocuments(), ClaimTaskListSections.checkYourAnswersAndSubmit());
+        FeatureFlags walesFlagsOn = FeatureFlags.builder().release1dot2Enabled(VerticalYesNo.YES)
+            .walesMakeAClaimEnabled(VerticalYesNo.YES).build();
+
+        for (LegislativeCountry country : List.of(LegislativeCountry.ENGLAND, LegislativeCountry.WALES)) {
+            for (YesOrNo privateLandlord : java.util.Arrays.asList(YesOrNo.YES, null)) {
+                for (YesOrNo noticeServed : java.util.Arrays.asList(YesOrNo.YES, YesOrNo.NO, null)) {
+                    for (VerticalYesNo underlessee : java.util.Arrays.asList(VerticalYesNo.YES, VerticalYesNo.NO)) {
+                        for (VerticalYesNo upload : java.util.Arrays.asList(VerticalYesNo.YES, VerticalYesNo.NO)) {
+                            for (FeatureFlags flags : java.util.Arrays.asList(walesFlagsOn, null)) {
+                                PCSCase data = PCSCase.builder().legislativeCountry(country)
+                                    .claimantTypePrivateLandlord(privateLandlord).noticeServed(noticeServed)
+                                    .walesNoticeDetails(WalesNoticeDetails.builder().noticeServed(noticeServed)
+                                                            .build())
+                                    .hasUnderlesseeOrMortgagee(underlessee).wantToUploadDocuments(upload)
+                                    .featureFlags(flags).build();
+                                sections.forEach(section -> assertThat(section.getPossibleTerminalPages())
+                                    .as("section %s", section.getId())
+                                    .containsAll(section.terminalPagesFor(data)));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static List<TaskStatus> statusesOf(TaskList<PCSCase> taskList, PCSCase data,
+                                               Set<String> savedPageIds) {
+        return taskList.statuses(data, savedPageIds, Set.of()).stream().map(status -> status.status()).toList();
+    }
+
+    private static List<SectionStatus<PCSCase>> sectionStatuses(TaskList<PCSCase> taskList, PCSCase data,
+                                                                Set<String> savedPageIds) {
+        return taskList.statuses(data, savedPageIds, Set.of());
     }
 
     @Test
@@ -173,8 +225,9 @@ class ClaimTaskListSectionsTest {
         submit.addPage("generalApplication");
 
         // Then
-        assertThat(taskList.statuses(ENGLAND, Set.of()).getLast().status()).isEqualTo(TaskStatus.NOT_AVAILABLE_YET);
-        assertThat(taskList.statuses(ENGLAND, Set.of("defendantsDetails")).getLast().status())
+        assertThat(sectionStatuses(taskList, ENGLAND, Set.of()).getLast().status())
+            .isEqualTo(TaskStatus.NOT_AVAILABLE_YET);
+        assertThat(sectionStatuses(taskList, ENGLAND, Set.of("defendantsDetails")).getLast().status())
             .isEqualTo(TaskStatus.AVAILABLE);
     }
 

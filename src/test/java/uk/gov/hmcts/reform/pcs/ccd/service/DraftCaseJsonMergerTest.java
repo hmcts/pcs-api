@@ -210,7 +210,7 @@ class DraftCaseJsonMergerTest {
         String draft = "{\"noticeServed\":\"Yes\",\"savedPageIds\":[\"b\",\"a\"]}";
 
         // When
-        String result = underTest.applyChanges(draft, new DraftChanges(Set.of("c", "a"), Set.of()));
+        String result = underTest.applyChanges(draft, new DraftChanges(Set.of("c", "a"), Set.of(), Set.of(), Set.of()));
 
         // Then
         JsonNode json = objectMapper.readTree(result);
@@ -222,7 +222,7 @@ class DraftCaseJsonMergerTest {
     void shouldRecordSavedPagesOnADraftWithNone() throws JsonProcessingException {
         // When
         String result = underTest.applyChanges("{\"noticeServed\":\"Yes\"}",
-                                               new DraftChanges(Set.of("a"), Set.of()));
+                                               new DraftChanges(Set.of("a"), Set.of(), Set.of(), Set.of()));
 
         // Then
         assertThat(objectMapper.readTree(result).get("savedPageIds")).extracting(JsonNode::asText)
@@ -238,7 +238,8 @@ class DraftCaseJsonMergerTest {
 
         // When
         String result = underTest.applyChanges(
-            draft, new DraftChanges(Set.of(), Set.of("/showRentSectionPage", "/noticeServedDetails/serviceMethod")));
+            draft, new DraftChanges(
+                Set.of(), Set.of("/showRentSectionPage", "/noticeServedDetails/serviceMethod"), Set.of(), Set.of()));
 
         // Then
         JsonNode json = objectMapper.readTree(result);
@@ -250,7 +251,8 @@ class DraftCaseJsonMergerTest {
     @Test
     void shouldIgnoreRemovalOfValuesTheDraftDoesNotHave() throws JsonProcessingException {
         // When
-        String result = underTest.applyChanges("{\"a\":1}", new DraftChanges(Set.of(), Set.of("/b", "/c/d")));
+        String result = underTest.applyChanges(
+            "{\"a\":1}", new DraftChanges(Set.of(), Set.of("/b", "/c/d"), Set.of(), Set.of()));
 
         // Then
         assertThat(objectMapper.readTree(result)).isEqualTo(objectMapper.readTree("{\"a\":1}"));
@@ -267,7 +269,8 @@ class DraftCaseJsonMergerTest {
         String draft = "{\"savedPageIds\":[\"a\",\"b\",\"c\"]}";
 
         // When
-        String result = underTest.applyChanges(draft, new DraftChanges(Set.of("d"), Set.of(), Set.of("b", "x")));
+        String result = underTest.applyChanges(
+            draft, new DraftChanges(Set.of("d"), Set.of(), Set.of("b", "x"), Set.of()));
 
         // Then
         assertThat(objectMapper.readTree(result).get("savedPageIds")).extracting(JsonNode::asText)

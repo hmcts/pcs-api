@@ -49,7 +49,7 @@ class TaskListTest {
 
     @Test
     void shouldMakeSectionsAvailableWhenNoPagesSaved() {
-        List<SectionStatus<Claim>> statuses = underTest.statuses(new Claim("England", true), Set.of());
+        List<SectionStatus<Claim>> statuses = statusesOf(new Claim("England", true), Set.of());
 
         assertThat(statuses).extracting(SectionStatus::status)
             .containsExactly(TaskStatus.AVAILABLE, TaskStatus.AVAILABLE, TaskStatus.NOT_AVAILABLE_YET);
@@ -57,7 +57,7 @@ class TaskListTest {
 
     @Test
     void shouldBeInProgressWhenSomeButNotTerminalPagesSaved() {
-        List<SectionStatus<Claim>> statuses = underTest.statuses(new Claim("England", true),
+        List<SectionStatus<Claim>> statuses = statusesOf(new Claim("England", true),
                                                                  Set.of("aboutEngland"));
 
         assertThat(statuses.getFirst().status()).isEqualTo(TaskStatus.IN_PROGRESS);
@@ -65,7 +65,7 @@ class TaskListTest {
 
     @Test
     void shouldBeDoneWhenTerminalPageSaved() {
-        List<SectionStatus<Claim>> statuses = underTest.statuses(new Claim("England", true),
+        List<SectionStatus<Claim>> statuses = statusesOf(new Claim("England", true),
                                                                  Set.of("aboutLast"));
 
         assertThat(statuses.getFirst().status()).isEqualTo(TaskStatus.DONE);
@@ -73,7 +73,7 @@ class TaskListTest {
 
     @Test
     void shouldIgnoreSavedPagesFromOtherSections() {
-        List<SectionStatus<Claim>> statuses = underTest.statuses(new Claim("England", true),
+        List<SectionStatus<Claim>> statuses = statusesOf(new Claim("England", true),
                                                                  Set.of("rentFirst"));
 
         assertThat(statuses).extracting(SectionStatus::status)
@@ -82,14 +82,14 @@ class TaskListTest {
 
     @Test
     void shouldOmitSectionsThatDoNotApply() {
-        List<SectionStatus<Claim>> statuses = underTest.statuses(new Claim("England", false), Set.of());
+        List<SectionStatus<Claim>> statuses = statusesOf(new Claim("England", false), Set.of());
 
         assertThat(statuses).extracting(status -> status.section().getId()).containsExactly("about", "submit");
     }
 
     @Test
     void shouldMakeFinalSectionAvailableOnceEveryApplicableSectionIsDone() {
-        List<SectionStatus<Claim>> statuses = underTest.statuses(new Claim("England", true),
+        List<SectionStatus<Claim>> statuses = statusesOf(new Claim("England", true),
                                                                  Set.of("aboutLast", "rentLast"));
 
         assertThat(statuses).extracting(SectionStatus::status)
@@ -98,7 +98,7 @@ class TaskListTest {
 
     @Test
     void shouldNotWaitForSectionsThatDoNotApply() {
-        List<SectionStatus<Claim>> statuses = underTest.statuses(new Claim("England", false),
+        List<SectionStatus<Claim>> statuses = statusesOf(new Claim("England", false),
                                                                  Set.of("aboutLast"));
 
         assertThat(statuses).extracting(SectionStatus::status)
@@ -107,7 +107,7 @@ class TaskListTest {
 
     @Test
     void shouldKeepFinalSectionBlockedWhileAnotherSectionIsInProgress() {
-        List<SectionStatus<Claim>> statuses = underTest.statuses(new Claim("England", true),
+        List<SectionStatus<Claim>> statuses = statusesOf(new Claim("England", true),
                                                                  Set.of("aboutLast", "rentFirst", "sot"));
 
         assertThat(statuses.getLast().status()).isEqualTo(TaskStatus.NOT_AVAILABLE_YET);
@@ -115,7 +115,7 @@ class TaskListTest {
 
     @Test
     void shouldBeDoneOnceFinalSectionTerminalPageSavedAndOthersDone() {
-        List<SectionStatus<Claim>> statuses = underTest.statuses(new Claim("England", true),
+        List<SectionStatus<Claim>> statuses = statusesOf(new Claim("England", true),
                                                                  Set.of("aboutLast", "rentLast", "sot"));
 
         assertThat(statuses.getLast().status()).isEqualTo(TaskStatus.DONE);
@@ -143,29 +143,37 @@ class TaskListTest {
         underTest.addSection(gated);
         gated.addPage("gatedPage");
 
-        assertThat(underTest.statuses(new Claim("England", false), Set.of()))
+        assertThat(statusesOf(new Claim("England", false), Set.of()))
             .filteredOn(status -> status.section() == gated)
             .extracting(SectionStatus::status)
             .containsExactly(TaskStatus.AVAILABLE);
     }
 
+    private List<SectionStatus<Claim>> statusesOf(Claim claim, Set<String> savedPages) {
+        return underTest.statuses(claim, savedPages, Set.of());
+    }
+
+    private List<SectionStatus<Claim>> statusesOf(Claim claim, Set<String> savedPages, Set<String> withAnswers) {
+        return underTest.statuses(claim, savedPages, withAnswers);
+    }
+
     private TaskStatus statusOf(String sectionId, Set<String> savedPages) {
-        return underTest.statuses(new Claim("England", true), savedPages).stream()
+        return statusesOf(new Claim("England", true), savedPages).stream()
             .filter(status -> status.section().getId().equals(sectionId))
             .findFirst().orElseThrow().status();
     }
 
     @Test
     void shouldResolveEntryPageFromCaseData() {
-        assertThat(underTest.statuses(new Claim("Wales", true), Set.of()).getFirst().entryPage())
+        assertThat(statusesOf(new Claim("Wales", true), Set.of()).getFirst().entryPage())
             .isEqualTo("aboutWales");
-        assertThat(underTest.statuses(new Claim("England", true), Set.of()).getFirst().entryPage())
+        assertThat(statusesOf(new Claim("England", true), Set.of()).getFirst().entryPage())
             .isEqualTo("aboutEngland");
     }
 
     @Test
     void shouldDefaultEntryPageToFirstPageOfSection() {
-        assertThat(underTest.statuses(new Claim("England", true), Set.of()).get(1).entryPage())
+        assertThat(statusesOf(new Claim("England", true), Set.of()).get(1).entryPage())
             .isEqualTo("rentFirst");
     }
 
@@ -190,7 +198,7 @@ class TaskListTest {
 
     @Test
     void shouldBeInProgressWhenASectionHasAnswersButNoPageIsSaved() {
-        List<SectionStatus<Claim>> statuses = underTest.statuses(new Claim("England", true), Set.of(), Set.of("about"));
+        List<SectionStatus<Claim>> statuses = statusesOf(new Claim("England", true), Set.of(), Set.of("about"));
 
         assertThat(statuses).extracting(SectionStatus::status)
             .containsExactly(TaskStatus.IN_PROGRESS, TaskStatus.AVAILABLE, TaskStatus.NOT_AVAILABLE_YET);
@@ -198,7 +206,7 @@ class TaskListTest {
 
     @Test
     void shouldBeDoneWhenATerminalPageIsSavedWhateverAnswersItHas() {
-        List<SectionStatus<Claim>> statuses = underTest.statuses(new Claim("England", true), Set.of("aboutLast"),
+        List<SectionStatus<Claim>> statuses = statusesOf(new Claim("England", true), Set.of("aboutLast"),
                                                                  Set.of("about"));
 
         assertThat(statuses.getFirst().status()).isEqualTo(TaskStatus.DONE);
@@ -206,7 +214,7 @@ class TaskListTest {
 
     @Test
     void shouldNotUnlockASectionThatNeedsOthersJustBecauseTheyHaveAnswers() {
-        List<SectionStatus<Claim>> statuses = underTest.statuses(new Claim("England", true), Set.of(),
+        List<SectionStatus<Claim>> statuses = statusesOf(new Claim("England", true), Set.of(),
                                                                  Set.of("about", "rent", "submit"));
 
         assertThat(statuses.getLast().status()).isEqualTo(TaskStatus.NOT_AVAILABLE_YET);

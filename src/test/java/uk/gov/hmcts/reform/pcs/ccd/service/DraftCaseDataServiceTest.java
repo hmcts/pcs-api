@@ -1190,7 +1190,7 @@ class DraftCaseDataServiceTest {
         // Given
         PCSCase newCaseData = mock(PCSCase.class);
         when(objectMapper.writeValueAsString(newCaseData)).thenReturn("new json");
-        DraftChanges changes = new DraftChanges(Set.of("pageA"), Set.of("/cleared"));
+        DraftChanges changes = new DraftChanges(Set.of("pageA"), Set.of("/cleared"), Set.of(), Set.of());
 
         DraftCaseDataEntity draftCaseDataEntity = mock(DraftCaseDataEntity.class);
         when(draftCaseDataEntity.getCaseData()).thenReturn("existing json");
@@ -1210,7 +1210,7 @@ class DraftCaseDataServiceTest {
         // Given
         PCSCase newCaseData = mock(PCSCase.class);
         when(objectMapper.writeValueAsString(newCaseData)).thenReturn("new json");
-        DraftChanges changes = new DraftChanges(Set.of("pageA"), Set.of());
+        DraftChanges changes = new DraftChanges(Set.of("pageA"), Set.of(), Set.of(), Set.of());
         when(draftCaseJsonMerger.applyChanges("new json", changes)).thenReturn("new json with pages");
         stubUserDraft(Optional.empty());
 

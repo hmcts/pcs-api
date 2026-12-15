@@ -106,6 +106,10 @@ public final class TaskListSection<T> {
         return pages;
     }
 
+    public Set<String> getPossibleTerminalPages() {
+        return possibleTerminalPages;
+    }
+
     public boolean hasSavedPage(Set<String> savedPageIds) {
         return pageIds.stream().anyMatch(savedPageIds::contains);
     }
