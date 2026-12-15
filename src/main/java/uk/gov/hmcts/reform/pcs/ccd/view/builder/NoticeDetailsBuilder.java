@@ -1,9 +1,9 @@
 package uk.gov.hmcts.reform.pcs.ccd.view.builder;
 
+import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
-
-import lombok.RequiredArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -11,11 +11,17 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.NoticeServiceMethodTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.NoticeTabDetails;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.view.DocumentsView;
+import uk.gov.hmcts.reform.pcs.ccd.view.PrivateLandlordNoticeRecords;
+import uk.gov.hmcts.reform.pcs.ccd.view.PrivateLandlordNoticeRecords.Methods;
 import uk.gov.hmcts.reform.pcs.ccd.view.UploadTimestampProvider;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
@@ -23,9 +29,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.NO_ANSWER;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.formatDateTime;
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.isPrivateLandlord;
 
 @Component
 @RequiredArgsConstructor
@@ -34,11 +42,33 @@ public class NoticeDetailsBuilder {
     private final UploadTimestampProvider uploadTimestampProvider;
 
     public NoticeTabDetails buildNoticeTabDetails(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
-        if (pcsCase.getLegislativeCountry() == LegislativeCountry.WALES) {
-            return buildNoticeTabDetailsWales(pcsCase, pcsCaseEntity);
+        NoticeTabDetails noticeTabDetails;
+        if (isPrivateLandlord(pcsCase, pcsCaseEntity)) {
+            noticeTabDetails = buildPrivateLandlordNoticeTabDetails(pcsCase, pcsCaseEntity);
+        } else if (pcsCase.getLegislativeCountry() == LegislativeCountry.WALES) {
+            noticeTabDetails = buildNoticeTabDetailsWales(pcsCase, pcsCaseEntity);
+        } else {
+            noticeTabDetails = buildNoticeTabDetailsEngland(pcsCase, pcsCaseEntity);
         }
+        if (pcsCase.getLegislativeCountry() != LegislativeCountry.WALES) {
+            addEnglandNoticeType(noticeTabDetails, pcsCaseEntity);
+        }
+        return noticeTabDetails;
+    }
 
-        return buildNoticeTabDetailsEngland(pcsCase, pcsCaseEntity);
+    /**
+     * A citizen claim records the type of notice served in England, which the case data has no field for.
+     */
+    private void addEnglandNoticeType(NoticeTabDetails noticeTabDetails, PcsCaseEntity pcsCaseEntity) {
+        if (StringUtils.isNotBlank(noticeTabDetails.getTypeOfNoticeServed())) {
+            return;
+        }
+        mainClaim(pcsCaseEntity)
+            .map(ClaimEntity::getNoticeOfPossession)
+            .filter(notice -> notice.getNoticeServed() == YesOrNo.YES)
+            .map(NoticeOfPossessionEntity::getNoticeType)
+            .filter(StringUtils::isNotBlank)
+            .ifPresent(noticeTabDetails::setTypeOfNoticeServed);
     }
 
     private NoticeTabDetails buildNoticeTabDetailsEngland(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
@@ -88,6 +118,66 @@ public class NoticeDetailsBuilder {
         populateNoticeDetails(noticeTabDetails, pcsCase.getNoticeServedDetails(), pcsCaseEntity);
 
         return noticeTabDetails;
+    }
+
+    private NoticeTabDetails buildPrivateLandlordNoticeTabDetails(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
+        boolean wales = pcsCase.getLegislativeCountry() == LegislativeCountry.WALES;
+        WalesNoticeDetails walesNoticeDetails = pcsCase.getWalesNoticeDetails();
+        YesOrNo noticeServed = pcsCase.noticeServedForCountry();
+
+        NoticeTabDetails noticeTabDetails = NoticeTabDetails.builder()
+            .noticeServed(noticeServed != null ? noticeServed.getValue() : NO_ANSWER)
+            .build();
+
+        if (noticeServed == YesOrNo.NO) {
+            noticeTabDetails.setStatement(wales ? walesNoticeDetails.getNoticeStatement()
+                                              : pcsCase.getNoticeNotServedReason());
+            return noticeTabDetails;
+        }
+        if (noticeServed != YesOrNo.YES) {
+            return noticeTabDetails;
+        }
+
+        if (wales) {
+            noticeTabDetails.setTypeOfNoticeServed(walesNoticeDetails.getTypeOfNoticeServed());
+        }
+
+        NoticeServedDetails noticeServedDetails = pcsCase.getNoticeServedDetails();
+        noticeTabDetails.setNoticeDate(NO_ANSWER);
+        if (noticeServedDetails == null) {
+            return noticeTabDetails;
+        }
+
+        Methods recorded = PrivateLandlordNoticeRecords.of(noticeServedDetails, pcsCaseEntity);
+        recorded.primary().ifPresent(primary -> {
+            if (primary.date() != null) {
+                noticeTabDetails.setNoticeDate(primary.date().format(DATE_FORMATTER));
+            }
+        });
+
+        List<ListValue<NoticeServiceMethodTabDetails>> methods = recorded.all().stream()
+            .map(method -> ListValue.<NoticeServiceMethodTabDetails>builder()
+                .id(method.method().name())
+                .value(NoticeServiceMethodTabDetails.builder()
+                           .method(method.method().getLabel())
+                           .dateServed(formatDate(method.date()))
+                           .details(method.details())
+                           .build())
+                .build())
+            .toList();
+        noticeTabDetails.setNoticeServiceMethods(methods.isEmpty() ? null : methods);
+
+        VerticalYesNo ableToUpload = noticeServedDetails.getPrivateLandlordAbleToUploadDocument();
+        noticeTabDetails.setNoticeUploaded(ableToUpload != null ? ableToUpload.getLabel() : NO_ANSWER);
+        noticeTabDetails.setNoticeDocuments(getNoticeStatement(pcsCaseEntity));
+        noticeTabDetails.setReasonsForNoNoticeDocument(
+            ableToUpload == VerticalYesNo.NO ? noticeServedDetails.getUnableToUploadReason() : null);
+
+        return noticeTabDetails;
+    }
+
+    private static String formatDate(LocalDate date) {
+        return date != null ? date.format(DATE_FORMATTER) : NO_ANSWER;
     }
 
     private void populateNoticeDetails(
@@ -162,7 +252,7 @@ public class NoticeDetailsBuilder {
     }
 
     private List<ListValue<Document>> getNoticeStatement(PcsCaseEntity pcsCaseEntity) {
-        if (CollectionUtils.isEmpty(pcsCaseEntity.getDocuments())) {
+        if (pcsCaseEntity == null || CollectionUtils.isEmpty(pcsCaseEntity.getDocuments())) {
             return List.of();
         }
 

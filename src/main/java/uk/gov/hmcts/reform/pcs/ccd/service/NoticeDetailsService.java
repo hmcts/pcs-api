@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service;
 
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
@@ -11,6 +12,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Service
@@ -26,6 +28,34 @@ public class NoticeDetailsService {
     private static final String NOTICE_OTHER_EXPLANATION_LABEL = "Other";
     private static final String NAME_OF_PERSON_DOCUMENT_LEFT_WITH_LABEL = "Name of person the document was left with";
     private static final String EMAIL_ADDRESS_LABEL = "What email address was the document sent to?";
+    private static final String SELECT_SERVICE_METHOD_ERROR = "Select how you served the notice";
+    private static final String DETAILS_OF_SERVICE_REQUIRED_ERROR = "Enter how the notice was served";
+    private static final Map<NoticeServiceMethod, String> PRIVATE_LANDLORD_DETAILS_REQUIRED_ERRORS = Map.of(
+            NoticeServiceMethod.PERSONALLY_HANDED, "Enter the name of the person the document was left with",
+            NoticeServiceMethod.EMAIL, "Enter the email address the document was sent to",
+            NoticeServiceMethod.OTHER_ELECTRONIC, DETAILS_OF_SERVICE_REQUIRED_ERROR,
+            NoticeServiceMethod.OTHER, DETAILS_OF_SERVICE_REQUIRED_ERROR
+    );
+    private static final Map<NoticeServiceMethod, String> PRIVATE_LANDLORD_DATE_REQUIRED_ERRORS = Map.of(
+            NoticeServiceMethod.FIRST_CLASS_POST, "Enter the date the document was posted",
+            NoticeServiceMethod.DELIVERED_PERMITTED_PLACE, "Enter the date the document was delivered",
+            NoticeServiceMethod.PERSONALLY_HANDED, "Enter the date the document was handed over",
+            NoticeServiceMethod.EMAIL, "Enter the date the document was emailed",
+            NoticeServiceMethod.OTHER_ELECTRONIC, "Enter the date the message was sent",
+            NoticeServiceMethod.OTHER, "Enter the date the document was served"
+    );
+
+    private static final Map<NoticeServiceMethod, String> PRIVATE_LANDLORD_DATE_FUTURE_ERRORS = Map.of(
+            NoticeServiceMethod.FIRST_CLASS_POST, "The date the notice was posted cannot be today or in the future",
+            NoticeServiceMethod.DELIVERED_PERMITTED_PLACE,
+                "The date the notice was delivered cannot be today or in the future",
+            NoticeServiceMethod.PERSONALLY_HANDED,
+                "The date the notice was handed over cannot be today or in the future",
+            NoticeServiceMethod.EMAIL, "The date the notice was emailed cannot be today or in the future",
+            NoticeServiceMethod.OTHER_ELECTRONIC,
+                "The date the notice was sent cannot be today or in the future",
+            NoticeServiceMethod.OTHER, "The date the notice was served cannot be today or in the future"
+    );
 
     private final TextAreaValidationService textAreaValidationService;
 
@@ -75,6 +105,68 @@ public class NoticeDetailsService {
                 TextAreaValidationService.FieldValidation.of(
                         noticeServedDetails.getOtherElectronicExplanation(),
                         NOTICE_OTHER_ELECTRONIC_METHOD_EXPLANATION_LABEL,
+                        TextAreaValidationService.SHORT_TEXT_LIMIT
+                ),
+                TextAreaValidationService.FieldValidation.of(
+                        noticeServedDetails.getUnableToUploadReason(),
+                        NOTICE_UNABLE_TO_UPLOAD_DOCUMENT_TXT,
+                        TextAreaValidationService.MEDIUM_TEXT_LIMIT
+                )
+        ));
+
+        return errors;
+    }
+
+    /**
+     * A private landlord ticks every method the notice was served by, and gives a date for each.
+     */
+    public List<String> validatePrivateLandlordNoticeDetails(NoticeServedDetails noticeServedDetails) {
+        List<String> errors = new ArrayList<>();
+
+        if (noticeServedDetails == null) {
+            errors.add(SELECT_SERVICE_METHOD_ERROR);
+            return errors;
+        }
+
+        List<NoticeServiceMethod> methods = PrivateLandlordNoticeMethods.tickedMethods(noticeServedDetails);
+        if (methods.isEmpty()) {
+            errors.add(SELECT_SERVICE_METHOD_ERROR);
+        }
+
+        for (NoticeServiceMethod method : methods) {
+            String details = PrivateLandlordNoticeMethods.detailsFor(noticeServedDetails, method);
+            String detailsRequiredError = PRIVATE_LANDLORD_DETAILS_REQUIRED_ERRORS.get(method);
+            if (detailsRequiredError != null && StringUtils.isBlank(details)) {
+                errors.add(detailsRequiredError);
+            }
+
+            LocalDate date = PrivateLandlordNoticeMethods.dateFor(noticeServedDetails, method);
+            if (date == null) {
+                errors.add(PRIVATE_LANDLORD_DATE_REQUIRED_ERRORS.get(method));
+            } else if (isTodayOrFutureDate(date)) {
+                errors.add(PRIVATE_LANDLORD_DATE_FUTURE_ERRORS.get(method));
+            }
+        }
+
+        errors.addAll(textAreaValidationService.validateMultipleTextAreas(
+                TextAreaValidationService.FieldValidation.of(
+                        noticeServedDetails.getPersonName(),
+                        NAME_OF_PERSON_DOCUMENT_LEFT_WITH_LABEL,
+                        TextAreaValidationService.SHORT_TEXT_LIMIT
+                ),
+                TextAreaValidationService.FieldValidation.of(
+                        noticeServedDetails.getEmailAddress(),
+                        EMAIL_ADDRESS_LABEL,
+                        TextAreaValidationService.SHORT_TEXT_LIMIT
+                ),
+                TextAreaValidationService.FieldValidation.of(
+                        noticeServedDetails.getOtherElectronicExplanation(),
+                        NOTICE_OTHER_ELECTRONIC_METHOD_EXPLANATION_LABEL,
+                        TextAreaValidationService.SHORT_TEXT_LIMIT
+                ),
+                TextAreaValidationService.FieldValidation.of(
+                        noticeServedDetails.getOtherExplanation(),
+                        NOTICE_OTHER_EXPLANATION_LABEL,
                         TextAreaValidationService.SHORT_TEXT_LIMIT
                 ),
                 TextAreaValidationService.FieldValidation.of(

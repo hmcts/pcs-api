@@ -9,10 +9,13 @@ import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.exception.UnsubmittedDataException;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
@@ -24,6 +27,7 @@ public class ResumeClaim implements CcdPageConfiguration {
 
     private final DraftCaseDataService draftCaseDataService;
     private final ModelMapper modelMapper;
+    private final FeatureToggleService featureToggleService;
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -61,6 +65,9 @@ public class ResumeClaim implements CcdPageConfiguration {
         log.debug("Resuming claim - keep existing answers = " + caseData.getResumeClaimKeepAnswers());
 
         if (caseData.getResumeClaimKeepAnswers() == YesOrNo.YES) {
+            final FeatureFlags currentFeatureFlags = caseData.getFeatureFlags();
+            caseData.setFeatureFlags(null);
+
             draftCaseDataService.getUnsubmittedCaseData(caseReference, resumePossessionClaim)
                 .ifPresentOrElse(
                     unsubmittedCaseData -> modelMapper.map(unsubmittedCaseData, caseData),
@@ -68,6 +75,13 @@ public class ResumeClaim implements CcdPageConfiguration {
                         throw new UnsubmittedDataException("No unsubmitted case data found for case " + caseReference);
                     }
                 );
+
+            // Pages follow the flags read when this event started, not those saved with the draft.
+            caseData.setFeatureFlags(currentFeatureFlags);
+            if (!featureToggleService.isEnabled(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM)) {
+                caseData.setClaimMadeFor(null);
+                caseData.setClientClaimantDetails(null);
+            }
         }
 
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()

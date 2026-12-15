@@ -7,6 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
@@ -129,6 +130,42 @@ class DefendantResponseViewTest {
         assertThat(pcsCase.getPossessionClaimResponse()).isNull();
         verify(defendantResponseService, never()).getSubmittedResponse(any(Long.class));
         verify(accessValidator, never()).validateAndGetDefendant(any(), any());
+    }
+
+    @Test
+    void shouldNameAnIndividualClientClaimantOfALegalRepClaim() {
+        stubCitizenUser(UUID.randomUUID().toString());
+        PcsCaseEntity caseEntity = buildCaseEntityWithClaimantIndividual();
+        when(caseEntity.getCaseReference()).thenReturn(CASE_REFERENCE);
+        when(caseEntity.isCitizenClaim()).thenReturn(false);
+        when(defendantResponseService.hasSubmittedResponse(CASE_REFERENCE)).thenReturn(true);
+        when(defendantResponseService.getSubmittedResponse(CASE_REFERENCE))
+            .thenReturn(PossessionClaimResponse.builder().build());
+        PartyEntity claimant = caseEntity.getClaims().getFirst().getClaimParties().getFirst().getParty();
+        when(claimant.getFirstName()).thenReturn("Jo");
+        when(claimant.getLastName()).thenReturn("Smith");
+
+        PCSCase pcsCase = PCSCase.builder().build();
+        underTest.setCaseFields(pcsCase, caseEntity);
+
+        assertThat(pcsCase.getPossessionClaimResponse().getClaimantOrganisations())
+            .extracting(ListValue::getValue).containsExactly("Jo Smith");
+    }
+
+    @Test
+    void shouldLeaveAnIndividualCitizenClaimantOutOfTheOrganisations() {
+        stubCitizenUser(UUID.randomUUID().toString());
+        PcsCaseEntity caseEntity = buildCaseEntityWithClaimantIndividual();
+        when(caseEntity.getCaseReference()).thenReturn(CASE_REFERENCE);
+        when(caseEntity.isCitizenClaim()).thenReturn(true);
+        when(defendantResponseService.hasSubmittedResponse(CASE_REFERENCE)).thenReturn(true);
+        when(defendantResponseService.getSubmittedResponse(CASE_REFERENCE))
+            .thenReturn(PossessionClaimResponse.builder().build());
+
+        PCSCase pcsCase = PCSCase.builder().build();
+        underTest.setCaseFields(pcsCase, caseEntity);
+
+        assertThat(pcsCase.getPossessionClaimResponse().getClaimantOrganisations()).isNull();
     }
 
     private void stubCitizenUser(String userId) {

@@ -44,6 +44,12 @@ public class ClaimFormPayload implements FormPayload {
     private boolean hasClaimantAddressLine2;
     private boolean hasClaimantAddressLine3;
     private boolean hasClaimantCounty;
+    // A legal representative's client claimant: the address the client gave, kept apart from the firm's
+    // service address.
+    private ClaimFormAddress claimantRegisteredAddress;
+    private boolean showClaimantRegisteredAddress;
+    private List<ClaimFormAdditionalClaimantRow> additionalClaimants;
+    private boolean showAdditionalClaimants;
     private boolean showExemptLandlordQuestion;
     private String claimantIsExemptLandlord;
 
@@ -67,6 +73,13 @@ public class ClaimFormPayload implements FormPayload {
     private boolean showDescriptionOfGrounds;
     @JsonProperty("isNoOrAbsoluteOrOtherGrounds")
     private boolean isNoOrAbsoluteOrOtherGrounds;
+    // Private landlord claims: the assured grounds of the Renters' Rights Act list, and regulated tenancy grounds.
+    @JsonProperty("isPrivateLandlordClaim")
+    private boolean isPrivateLandlordClaim;
+    private boolean showPrivateLandlordAssuredGrounds;
+    private boolean showRegulatedGrounds;
+    private boolean showRegulatedOwedRent;
+    private String regulatedOwedRentYesNo;
     // One row per Absolute/Other/No-grounds ground; nameAndNumber is the bracket label (null = no-grounds).
     private List<ClaimFormGround> whyClaimingPossessionGrounds;
     private String hasAdditionalReasonsYesNo;
@@ -96,9 +109,16 @@ public class ClaimFormPayload implements FormPayload {
     private boolean showPreviousStepsFreeText;
     private String previousStepsFreeText;
     private String judgmentRequestedYesNo;
+    private String arrearsAtNoticeDate;
+    private boolean showArrearsAtNoticeDate;
+    private String currentArrearsDate;
+    private boolean showCurrentArrearsDate;
+    private String rentProofTypeLabel;
+    private boolean showRentProofType;
 
     // ---------- Pre-action ----------
     private String preActionProtocolFollowedYesNo;
+    private boolean showPreActionProtocolFollowed;
     private boolean showPreActionProtocolNotFollowedReason;
     private String preActionProtocolNotFollowedReason;
     private boolean showMediationAttempted;
@@ -128,14 +148,22 @@ public class ClaimFormPayload implements FormPayload {
     private String noticeServedToEmail;
     private String noticeOtherElectronicDetails;
     private String noticeOtherMeansDetails;
-    private boolean showNoticeUploadQuestion;   // No source yet; always false, so the upload rows stay hidden.
+    // Every method the notice was served by; citizen and legal rep private landlord claims record them.
+    private List<ClaimFormNoticeMethodRow> noticeServiceMethods;
+    private boolean showNoticeServiceMethods;
+    // Citizen claims only; the ExUI claim form does not print the upload answer.
+    private boolean showNoticeUploadQuestion;
     private VerticalYesNo noticeUploadedYesNo;
     private boolean noticeUploadedYes;
     private boolean noticeUploadedNo;
-    private String noticeNotUploadedReason;     // No source yet; null until the source field is identified.
+    private String noticeNotUploadedReason;
 
     // ---------- Tenancy / licence ----------
     private String tenancyTypeLabel;
+    @JsonProperty("isRegulatedTenancy")
+    private boolean isRegulatedTenancy;
+    @JsonProperty("isExcludedTenancy")
+    private boolean isExcludedTenancy;
     private String tenancyStartDate;
     private boolean showTenancyStartDate;
     private VerticalYesNo tenancyUploadedYesNo;

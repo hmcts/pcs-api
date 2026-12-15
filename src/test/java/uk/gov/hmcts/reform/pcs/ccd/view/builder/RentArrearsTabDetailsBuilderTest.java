@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
@@ -12,9 +14,15 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.ClaimGroundSummary;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.RentArrearsTabDetails;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,10 +30,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RentArrearsTabDetailsBuilderTest {
 
     private RentArrearsTabDetailsBuilder rentArrearsTabDetailsBuilder;
+    private PcsCaseEntity pcsCaseEntity;
+    private ClaimEntity claim;
 
     @BeforeEach
     void setUp() {
         rentArrearsTabDetailsBuilder = new RentArrearsTabDetailsBuilder();
+        pcsCaseEntity = new PcsCaseEntity();
+        claim = ClaimEntity.builder().claimantType(ClaimantType.PRIVATE_LANDLORD).pcsCase(pcsCaseEntity).build();
+        pcsCaseEntity.setClaims(new ArrayList<>(List.of(claim)));
     }
 
     @Test
@@ -39,7 +52,8 @@ class RentArrearsTabDetailsBuilderTest {
             .build();
 
         // When
-        RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder.buildRentArrearsTabDetails(pcsCase);
+        RentArrearsTabDetails rentArrearsDetails =
+            rentArrearsTabDetailsBuilder.buildRentArrearsTabDetails(pcsCase, pcsCaseEntity);
 
         // Then
         assertThat(rentArrearsDetails.getCalculationFrequency()).isEqualTo("Weekly");
@@ -57,7 +71,8 @@ class RentArrearsTabDetailsBuilderTest {
             .build();
 
         // When
-        RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder.buildRentArrearsTabDetails(pcsCase);
+        RentArrearsTabDetails rentArrearsDetails =
+            rentArrearsTabDetailsBuilder.buildRentArrearsTabDetails(pcsCase, pcsCaseEntity);
 
         // Then
         assertThat(rentArrearsDetails.getDailyRate()).isEqualTo("£2.34");
@@ -73,7 +88,8 @@ class RentArrearsTabDetailsBuilderTest {
             .build();
 
         // When
-        RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder.buildRentArrearsTabDetails(pcsCase);
+        RentArrearsTabDetails rentArrearsDetails =
+            rentArrearsTabDetailsBuilder.buildRentArrearsTabDetails(pcsCase, pcsCaseEntity);
 
         // Then
         assertThat(rentArrearsDetails.getDailyRate()).isEqualTo("£3.40");
@@ -109,7 +125,7 @@ class RentArrearsTabDetailsBuilderTest {
 
         // When
         RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder
-            .buildRentArrearsTabDetails(pcsCase);
+            .buildRentArrearsTabDetails(pcsCase, pcsCaseEntity);
 
         // Then
         assertThat(rentArrearsDetails.getCalculationFrequency()).isEqualTo("Other frequency");
@@ -122,7 +138,7 @@ class RentArrearsTabDetailsBuilderTest {
 
         // When
         RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder
-            .buildRentArrearsTabDetails(pcsCase);
+            .buildRentArrearsTabDetails(pcsCase, pcsCaseEntity);
 
         // Then
         assertThat(rentArrearsDetails).isNull();
@@ -138,7 +154,7 @@ class RentArrearsTabDetailsBuilderTest {
 
         // When
         RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder
-            .buildRentArrearsTabDetails(pcsCase);
+            .buildRentArrearsTabDetails(pcsCase, pcsCaseEntity);
 
         // Then
         assertThat(rentArrearsDetails).isNull();
@@ -165,7 +181,7 @@ class RentArrearsTabDetailsBuilderTest {
 
         // When
         RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder
-            .buildRentArrearsTabDetails(pcsCase);
+            .buildRentArrearsTabDetails(pcsCase, pcsCaseEntity);
 
         // Then
         assertThat(rentArrearsDetails).isNull();
@@ -187,7 +203,7 @@ class RentArrearsTabDetailsBuilderTest {
 
         // When
         RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder
-            .buildRentArrearsTabDetails(pcsCase);
+            .buildRentArrearsTabDetails(pcsCase, pcsCaseEntity);
 
         // Then
         assertThat(rentArrearsDetails.getRentAmount()).isEqualTo("£100");
@@ -222,7 +238,7 @@ class RentArrearsTabDetailsBuilderTest {
 
         // When
         RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder
-            .buildDetailedRentArrearsTabDetails(pcsCase, false);
+            .buildDetailedRentArrearsTabDetails(pcsCase, pcsCaseEntity, false);
 
         // Then
         assertThat(rentArrearsDetails.getRentAmount()).isEqualTo("£4");
@@ -261,7 +277,7 @@ class RentArrearsTabDetailsBuilderTest {
 
         // When
         RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder
-            .buildDetailedRentArrearsTabDetails(pcsCase, false);
+            .buildDetailedRentArrearsTabDetails(pcsCase, pcsCaseEntity, false);
 
         // Then
         assertThat(rentArrearsDetails.getRentStatement()).isNull();
@@ -298,7 +314,7 @@ class RentArrearsTabDetailsBuilderTest {
 
         // When
         RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder
-            .buildDetailedRentArrearsTabDetails(pcsCase, false);
+            .buildDetailedRentArrearsTabDetails(pcsCase, pcsCaseEntity, false);
 
         // Then
         assertThat(rentArrearsDetails.getCalculationFrequency()).isEqualTo("Other");
@@ -312,7 +328,7 @@ class RentArrearsTabDetailsBuilderTest {
 
         // When
         RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder
-            .buildDetailedRentArrearsTabDetails(pcsCase, false);
+            .buildDetailedRentArrearsTabDetails(pcsCase, pcsCaseEntity, false);
 
         // Then
         assertThat(rentArrearsDetails.getRentAmount()).isEqualTo(" ");
@@ -356,7 +372,7 @@ class RentArrearsTabDetailsBuilderTest {
 
         // When
         RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder
-            .buildDetailedRentArrearsTabDetails(pcsCase, false);
+            .buildDetailedRentArrearsTabDetails(pcsCase, pcsCaseEntity, false);
 
         // Then
         assertThat(rentArrearsDetails).isNull();
@@ -373,7 +389,7 @@ class RentArrearsTabDetailsBuilderTest {
 
         // When
         RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder
-            .buildDetailedRentArrearsTabDetails(pcsCase, false);
+            .buildDetailedRentArrearsTabDetails(pcsCase, pcsCaseEntity, false);
 
         // Then
         assertThat(rentArrearsDetails.getRentAmount()).isEqualTo(" ");
@@ -418,7 +434,7 @@ class RentArrearsTabDetailsBuilderTest {
 
         // When
         RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder
-            .buildDetailedRentArrearsTabDetails(pcsCase, false);
+            .buildDetailedRentArrearsTabDetails(pcsCase, pcsCaseEntity, false);
 
         // Then
         assertThat(rentArrearsDetails.getCalculationFrequency()).isNull();
@@ -456,7 +472,7 @@ class RentArrearsTabDetailsBuilderTest {
 
         // When
         RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder
-            .buildDetailedRentArrearsTabDetails(pcsCase, true);
+            .buildDetailedRentArrearsTabDetails(pcsCase, pcsCaseEntity, true);
 
         // Then
         assertThat(rentArrearsDetails.getRentStatement()).isEqualTo(documents);
@@ -494,7 +510,7 @@ class RentArrearsTabDetailsBuilderTest {
 
         // When
         RentArrearsTabDetails rentArrearsDetails = rentArrearsTabDetailsBuilder
-            .buildDetailedRentArrearsTabDetails(pcsCase, false);
+            .buildDetailedRentArrearsTabDetails(pcsCase, pcsCaseEntity, false);
 
         // Then
         assertThat(rentArrearsDetails.getRentStatement()).isEqualTo(documents);
@@ -505,5 +521,91 @@ class RentArrearsTabDetailsBuilderTest {
         return ListValue.<T>builder()
             .value(value)
             .build();
+    }
+
+    private void recordArrears() {
+        claim.setNoticeOfPossession(NoticeOfPossessionEntity.builder()
+                                        .noticeServed(YesOrNo.YES)
+                                        .noticeDate(LocalDate.of(2026, 8, 1))
+                                        .build());
+        claim.setRentArrears(RentArrearsEntity.builder()
+                                 .totalRentArrears(new BigDecimal("5000.00"))
+                                 .totalRentArrearsDate(LocalDate.of(2026, 11, 1))
+                                 .arrearsAtNoticeDate(new BigDecimal("3750.50"))
+                                 .proofType(CitizenClaimRentProofType.TABLE)
+                                 .build());
+    }
+
+    private static PCSCase rentCase(LegislativeCountry country) {
+        return PCSCase.builder()
+            .legislativeCountry(country)
+            .showRentSectionPage(YesOrNo.YES)
+            .rentArrears(RentArrearsSection.builder().total(new BigDecimal("5000")).build())
+            .build();
+    }
+
+    @Test
+    void shouldAddTheRecordedArrearsToTheDetailsTabInEnglandAndWales() {
+        recordArrears();
+
+        for (LegislativeCountry country : List.of(LegislativeCountry.ENGLAND, LegislativeCountry.WALES)) {
+            RentArrearsTabDetails tab = rentArrearsTabDetailsBuilder
+                .buildDetailedRentArrearsTabDetails(rentCase(country), pcsCaseEntity, false);
+
+            assertThat(tab.getArrearsAtNoticeDate()).isEqualTo("£3750.50");
+            assertThat(tab.getArrearsAtNoticeServedDate()).isEqualTo("1 August 2026");
+            assertThat(tab.getArrearsTotalDate()).isEqualTo("1 November 2026");
+            assertThat(tab.getProofType()).isEqualTo(CitizenClaimRentProofType.TABLE.getLabel());
+        }
+    }
+
+    @Test
+    void shouldAddTheRecordedArrearsToTheSummaryInTheSummaryDateFormat() {
+        recordArrears();
+        PCSCase pcsCase = PCSCase.builder()
+            .rentArrears(RentArrearsSection.builder().total(new BigDecimal("5000")).build())
+            .build();
+
+        RentArrearsTabDetails tab = rentArrearsTabDetailsBuilder.buildRentArrearsTabDetails(pcsCase, pcsCaseEntity);
+
+        assertThat(tab.getArrearsAtNoticeDate()).isEqualTo("£3750.50");
+        assertThat(tab.getArrearsAtNoticeServedDate()).isEqualTo("01/08/2026");
+        assertThat(tab.getArrearsTotalDate()).isEqualTo("01/11/2026");
+        assertThat(tab.getProofType()).isNull();
+    }
+
+    @Test
+    void shouldShowTheServedDateOfANoticeThatStoredOnlyADateAndTime() {
+        claim.setNoticeOfPossession(NoticeOfPossessionEntity.builder()
+                                        .noticeServed(YesOrNo.YES)
+                                        .noticeDateTime(LocalDate.of(2026, 8, 1).atTime(9, 0))
+                                        .build());
+        claim.setRentArrears(RentArrearsEntity.builder().arrearsAtNoticeDate(new BigDecimal("3750")).build());
+
+        RentArrearsTabDetails tab = rentArrearsTabDetailsBuilder
+            .buildDetailedRentArrearsTabDetails(rentCase(LegislativeCountry.ENGLAND), pcsCaseEntity, false);
+
+        assertThat(tab.getArrearsAtNoticeServedDate()).isEqualTo("1 August 2026");
+    }
+
+    @Test
+    void shouldAddNothingWhenTheClaimRecordsNoArrearsAnswers() {
+        claim.setRentArrears(RentArrearsEntity.builder().totalRentArrears(new BigDecimal("5000")).build());
+
+        RentArrearsTabDetails tab = rentArrearsTabDetailsBuilder
+            .buildDetailedRentArrearsTabDetails(rentCase(LegislativeCountry.ENGLAND), pcsCaseEntity, false);
+
+        assertThat(tab.getArrearsAtNoticeDate()).isNull();
+        assertThat(tab.getArrearsAtNoticeServedDate()).isNull();
+        assertThat(tab.getArrearsTotalDate()).isNull();
+        assertThat(tab.getProofType()).isNull();
+    }
+
+    @Test
+    void shouldCopeWithoutAClaim() {
+        RentArrearsTabDetails tab = rentArrearsTabDetailsBuilder
+            .buildDetailedRentArrearsTabDetails(rentCase(LegislativeCountry.ENGLAND), null, false);
+
+        assertThat(tab.getArrearsTotalDate()).isNull();
     }
 }

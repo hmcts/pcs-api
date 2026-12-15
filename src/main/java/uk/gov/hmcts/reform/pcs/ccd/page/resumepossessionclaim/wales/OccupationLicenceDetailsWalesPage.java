@@ -10,15 +10,23 @@ import org.springframework.stereotype.Component;
 import lombok.AllArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundReason;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsReasonsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.WALES;
 
 /**
@@ -47,6 +55,9 @@ public class OccupationLicenceDetailsWalesPage implements CcdPageConfiguration {
             .page(OCCUPATION_CONTRACT_DETAILS, this::midEvent)
             .pageLabel(OCCUPATION_CONTRACT_DETAILS_LABEL)
             .showCondition(WALES)
+            .complex(PCSCase::getPrivateLandlordClaim)
+                .readonly(PrivateLandlordClaim::getShowPrivateLandlordOtherContractGroundsWales, NEVER_SHOW, true)
+            .done()
             .complex(PCSCase::getOccupationLicenceDetailsWales)
             .label("OccupationLicenceDetailsWales-info", """
                 ---
@@ -110,7 +121,37 @@ public class OccupationLicenceDetailsWalesPage implements CcdPageConfiguration {
                 occupationLicenceDetailsWales.getLicenceDocuments()));
         }
 
+        if (validationErrors.isEmpty() && occupationLicenceDetailsWales != null) {
+            boolean privateLandlordOtherContract = caseData.isPrivateLandlordCase()
+                && occupationLicenceDetailsWales.getOccupationLicenceTypeWales() == OccupationLicenceTypeWales.OTHER;
+            caseData.privateLandlordClaim()
+                .setShowPrivateLandlordOtherContractGroundsWales(YesOrNo.from(privateLandlordOtherContract));
+            if (caseData.isPrivateLandlordCase()) {
+                clearGroundsNotAskedFor(caseData, occupationLicenceDetailsWales.getOccupationLicenceTypeWales());
+            }
+        }
+
         return textAreaValidationService.createValidationResponse(caseData, validationErrors);
+    }
+
+    // A private landlord's grounds for a contract type no longer chosen.
+    private static void clearGroundsNotAskedFor(PCSCase caseData, OccupationLicenceTypeWales type) {
+        if (type != OccupationLicenceTypeWales.STANDARD_CONTRACT) {
+            caseData.setGroundsForPossessionWales(new GroundsForPossessionWales());
+        }
+        if (type != OccupationLicenceTypeWales.SECURE_CONTRACT) {
+            caseData.setSecureContractGroundsForPossessionWales(new SecureContractGroundsForPossessionWales());
+        }
+        if (type != OccupationLicenceTypeWales.OTHER) {
+            caseData.privateLandlordClaim().setPrivateLandlordOtherContractGroundsWales(null);
+            caseData.privateLandlordClaim().setShowPrivateLandlordOtherContractReasonsWales(null);
+            caseData.privateLandlordClaim()
+                .setPrivateLandlordOtherContractReasonsWales(new IntroductoryDemotedOtherGroundReason());
+        } else {
+            caseData.setGroundsReasonsWales(new GroundsReasonsWales());
+            caseData.setShowReasonsForGroundsPageWales(YesOrNo.NO);
+            caseData.setShowASBQuestionsPageWales(YesOrNo.NO);
+        }
     }
 
     /**
