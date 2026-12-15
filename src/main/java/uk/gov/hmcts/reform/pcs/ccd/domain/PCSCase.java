@@ -24,6 +24,7 @@ import uk.gov.hmcts.ccd.sdk.type.SearchCriteria;
 import uk.gov.hmcts.ccd.sdk.type.TTL;
 import uk.gov.hmcts.ccd.sdk.type.WaysToPay;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.SolicitorAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AcaSystemUserAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BundleReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseLinkingAccess;
@@ -785,6 +786,13 @@ public class PCSCase {
     private XuiGenAppRequest xuiGenAppRequest;
 
     @CCD(
+        label = "Add document",
+        hint = "Upload a document to the system",
+        access = SolicitorAccess.class
+    )
+    private List<ListValue<AdditionalDocument>> genAppStatementDocuments;
+
+    @CCD(
         access = DefendantAccess.class,
         searchable = false
     )
@@ -1335,7 +1343,7 @@ public class PCSCase {
     @CCD(label = "Are you sure you want to permanently delete this case? You will no longer be able to view "
             + "the details in the future.")
     private YesOrNo deleteDraftClaim;
-    
+
     public boolean caseManagementR2Enabled() {
         return featureFlags != null && featureFlags.getCaseManagementR2Enabled() == VerticalYesNo.YES;
     }

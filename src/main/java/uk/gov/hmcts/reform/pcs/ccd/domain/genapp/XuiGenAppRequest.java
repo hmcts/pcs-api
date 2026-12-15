@@ -90,7 +90,7 @@ public class XuiGenAppRequest implements GenAppRequest {
     private String transferStatement;
 
     @CCD(
-        label = "Detail the draft order the claimant would like the judge to consider",
+        label = "Detail the draft order the Claimant would like the judge to consider",
         hint = "Set out the full text of the draft order you want the judge to approve for this application. "
             + "Use the same format as when submitting a draft word order (for example, with numbered paragraphs "
             + "and any standard wording).",

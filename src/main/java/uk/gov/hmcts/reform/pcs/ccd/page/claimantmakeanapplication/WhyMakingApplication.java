@@ -5,6 +5,7 @@ import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
@@ -29,6 +30,8 @@ public class WhyMakingApplication implements CcdPageConfiguration {
 
     private static final String WRITE_STATEMENT_SELECTED =
         ShowConditions.fieldEquals("xui_genapp_StatementMethod", StatementMethod.WRITE_STATEMENT);
+    private static final String UPLOAD_STATEMENT_SELECTED =
+        ShowConditions.fieldEquals("xui_genapp_StatementMethod", StatementMethod.UPLOAD_STATEMENT);
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -38,10 +41,21 @@ public class WhyMakingApplication implements CcdPageConfiguration {
             .showCondition(ShowConditions.fieldEquals("xui_genapp_ApplicationType", GenAppType.TRANSFER_TO_HIGH_COURT))
             .label("cma-whyMakingApplication-lineSeparator", "---")
             .label("cma-whyMakingApplication-info", INFO_MARKDOWN)
+            .readonly(PCSCase::getLegislativeCountry, ShowConditions.NEVER_SHOW, true)
             .complex(PCSCase::getXuiGenAppRequest)
             .mandatory(XuiGenAppRequest::getStatementMethod)
             .mandatory(XuiGenAppRequest::getTransferStatement, WRITE_STATEMENT_SELECTED)
-            .mandatory(XuiGenAppRequest::getTransferDraftOrder, WRITE_STATEMENT_SELECTED)
+            .done()
+            .list(PCSCase::getGenAppStatementDocuments, UPLOAD_STATEMENT_SELECTED)
+                .readonly(AdditionalDocument::getDocumentType, ShowConditions.NEVER_SHOW, true)
+                .mandatory(AdditionalDocument::getDocumentTypeEngland,
+                           ShowConditions.or(ShowConditions.ENGLAND, "documentTypeEngland=\"*\""))
+                .mandatory(AdditionalDocument::getDocumentTypeWales,
+                           ShowConditions.or(ShowConditions.WALES, "documentTypeWales=\"*\""))
+                .mandatory(AdditionalDocument::getDocument)
+                .done()
+            .complex(PCSCase::getXuiGenAppRequest)
+            .mandatory(XuiGenAppRequest::getTransferDraftOrder)
             .done();
     }
 
