@@ -1483,7 +1483,7 @@ export class HearingsAndOrdersAction implements IAction {
     if (s.noticeType && s.noticeType !== 'Neither') {
       const statement = s.noticeType.includes('without')
         ? 'If you were not notified of the application or the order was made without a hearing, you may apply to set aside, vary, or stay the order.'
-        : "As this order was made on the Court's own initiative, any party affected by the order may apply to set aside, vary, or stay the order.";
+        : "As this order was made of the Court's own initiative, any party affected by the order may apply to set aside, vary, or stay the order.";
       items.push({ text: `${statement} Any such application must be made by 4pm on ${s.noticeDays}.` });
     }
     return items;
