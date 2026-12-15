@@ -5,7 +5,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
-import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState;
@@ -113,18 +112,10 @@ public class DocumentsView {
                        .filename(entity.getFileName())
                        .url(entity.getUrl())
                        .binaryUrl(entity.getBinaryUrl())
-                       .categoryId(categoryId(entity))
+                       .categoryId(entity.getCategoryId())
                        .uploadTimestamp(uploadTimestampProvider.uploadTimestamp(entity))
                        .build())
             .build();
-    }
-
-    // Case file view shows every folder to every user, so posted evidence goes in an existing one: a folder of its
-    // own would show, empty, to users not granted the flag.
-    private static String categoryId(DocumentEntity entity) {
-        return entity.getType() == DocumentType.POSTED_EVIDENCE
-            ? CaseFileCategory.CORRESPONDENCE.getId()
-            : entity.getCategoryId();
     }
 
     private boolean isDocumentVisibleToUser(DocumentEntity documentEntity, PcsCaseEntity pcsCaseEntity,

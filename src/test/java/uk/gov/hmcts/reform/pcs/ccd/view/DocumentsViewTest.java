@@ -245,7 +245,7 @@ class DocumentsViewTest {
             .id(UUID.randomUUID())
             .fileName("CPD-01-IN1-evidence.pdf")
             .url("evidence-url")
-            .categoryId("uncategorisedDocuments")
+            .categoryId("correspondence")
             .type(DocumentType.POSTED_EVIDENCE)
             .build();
         DocumentEntity accessCodeLetter = DocumentEntity.builder()
