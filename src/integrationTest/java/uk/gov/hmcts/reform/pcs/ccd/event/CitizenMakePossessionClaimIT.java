@@ -528,6 +528,28 @@ class CitizenMakePossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("saves the other documents, other reasons and general application answers, and reads them back")
+    void savesTheOtherInformation() {
+        CitizenPossessionClaim withOther = claimFrom(startedClaim().getDraftVersion(), "Billy");
+        withOther.setOtherInformation(CitizenClaimOtherInformation.builder()
+            .otherDocuments(List.of(ListValue.<Document>builder().id("doc-1").value(
+                Document.builder().url("http://dm-store/documents/3")
+                    .binaryUrl("http://dm-store/documents/3/binary").filename("letters.pdf").build()).build()))
+            .hasOtherReasons(VerticalYesNo.YES)
+            .otherReasonsDetail("The tenant has refused access for repairs.")
+            .generalApplicationIntent(VerticalYesNo.NO)
+            .build());
+
+        assertThat(saveDraft(withOther).getErrors()).isNullOrEmpty();
+
+        CitizenClaimOtherInformation other = startedClaim().getOtherInformation();
+        assertThat(other.getOtherDocuments().getFirst().getValue().getFilename()).isEqualTo("letters.pdf");
+        assertThat(other.getHasOtherReasons()).isEqualTo(VerticalYesNo.YES);
+        assertThat(other.getOtherReasonsDetail()).isEqualTo("The tenant has refused access for repairs.");
+        assertThat(other.getGeneralApplicationIntent()).isEqualTo(VerticalYesNo.NO);
+    }
+
+    @Test
     @DisplayName("saves the Wales occupation contract, mandatory documents and grounds on a Wales claim, without the "
         + "details of a way of serving that is not ticked")
     void savesTheWalesAnswers() {

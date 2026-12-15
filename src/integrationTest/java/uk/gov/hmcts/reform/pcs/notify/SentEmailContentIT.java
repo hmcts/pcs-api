@@ -23,7 +23,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
+// Tests share one database: a context running scheduled tasks would take other tests' tasks.
+@SpringBootTest(properties = {"db-scheduler.executor-enabled=false", "testing-support.enabled=false"})
 @ActiveProfiles("integration")
 @Transactional
 @DisplayName("Sent email content")

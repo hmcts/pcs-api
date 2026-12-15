@@ -25,7 +25,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.GenAppDecision;
-import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderCosts;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderSeal;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
@@ -113,9 +112,11 @@ public class OrderEntity {
     /** Whether the order permits a warrant or writ of restitution, recorded when it is issued. */
     private Boolean restitutionPermitted;
 
-    /** What the order says about costs, recorded when it is issued; none if it says nothing. */
-    @Enumerated(EnumType.STRING)
-    private OrderCosts costs;
+    /**
+     * Whether the order transfers enforcement of the possession order to the High Court, recorded when it is
+     * issued.
+     */
+    private Boolean highCourtEnforcement;
 
     /** The judge's name as IDAM had it when they started the order, for the order's document. */
     @Column(updatable = false)

@@ -1,13 +1,13 @@
--- V077 records each DM Store file once. Test environments hold many document rows that share a file, because
+-- V078 records each DM Store file once. Test environments hold many document rows that share a file, because
 -- the e2e suite used to attach one upload to every case it created; prod has none. On a test environment, keep
 -- the first row recorded for each file and delete the others, unlinking what points at them. Elsewhere, stop
--- if any file is shared, before V077 tries to build its index.
+-- if any file is shared, before V078 tries to build its index.
 DO $$
 BEGIN
     IF NOT ('${deploymentEnvironment}' IN ('aat', 'demo', 'perftest', 'ithc', 'local')
             OR '${deploymentEnvironment}' LIKE 'pcs-api-pr-%') THEN
         IF EXISTS (SELECT 1 FROM document WHERE document_id IS NOT NULL GROUP BY document_id HAVING count(*) > 1) THEN
-            RAISE EXCEPTION 'document rows share a DM Store file in %; resolve them before V077',
+            RAISE EXCEPTION 'document rows share a DM Store file in %; resolve them before V078',
                 '${deploymentEnvironment}';
         END IF;
         RETURN;

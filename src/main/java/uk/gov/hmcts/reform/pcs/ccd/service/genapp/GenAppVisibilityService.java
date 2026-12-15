@@ -40,7 +40,7 @@ public class GenAppVisibilityService {
             return false;
         }
 
-        if (genAppEntity.getState() != GenAppState.GEN_APP_ISSUED) {
+        if (!GenAppState.isIssued(genAppEntity.getState())) {
             return false;
         }
 
@@ -102,7 +102,7 @@ public class GenAppVisibilityService {
     /** Case file view, the case bundle and the system user's documents all follow this rule. */
     public static boolean isGenAppDocumentVisibleToInternalUsers(GenAppEntity genAppEntity) {
         return genAppEntity.getWithoutNotice() == VerticalYesNo.YES
-            || genAppEntity.getState() == GenAppState.GEN_APP_ISSUED;
+            || GenAppState.isIssued(genAppEntity.getState());
     }
 
     public List<GenAppEntity> getVisibleGenAppsToUser(Collection<GenAppEntity> genApps,
