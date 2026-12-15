@@ -1,0 +1,284 @@
+pcsCase:
+  baseLocation: 366572
+  caseManagementLocation: 366572
+  claims:
+    -
+      additionalDefendants: YES
+      additionalDocsProvided: YES
+      additionalReasons: The tenant has refused access for repairs.
+      additionalReasonsProvided: YES
+      againstTrespassers: NO
+      claimDocuments:
+        -
+          document:
+            binaryUrl: http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000001/binary
+            categoryId: propertyDocuments
+            claimDocuments:
+              -
+                <cycle>
+            fileName: tenancy - Claimant 1.pdf
+            type: OCCUPATION_LICENCE
+            url: http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000001
+        -
+          document:
+            binaryUrl: http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000002/binary
+            categoryId: propertyDocuments
+            claimDocuments:
+              -
+                <cycle>
+            fileName: notice - Claimant 1.pdf
+            type: POSSESSION_NOTICE
+            url: http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000002
+        -
+          document:
+            binaryUrl: http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000003/binary
+            categoryId: uncategorisedDocuments
+            claimDocuments:
+              -
+                <cycle>
+            fileName: letters - Claimant 1.pdf
+            type: OTHER
+            url: http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000003
+        -
+          document:
+            binaryUrl: http://dm-store/documents/b3ad8f8e-5118-39d5-b3db-8ed3851cd197/binary
+            categoryId: propertyDocuments
+            claimDocuments:
+              -
+                <cycle>
+            fileName: eicr - Claimant 1.pdf
+            type: EICR_REPORT
+            url: http://dm-store/documents/b3ad8f8e-5118-39d5-b3db-8ed3851cd197
+        -
+          document:
+            binaryUrl: http://dm-store/documents/f6ea5ee8-c391-33bb-9d65-5b9987372f4c/binary
+            categoryId: propertyDocuments
+            claimDocuments:
+              -
+                <cycle>
+            fileName: epc - Claimant 1.pdf
+            type: ENERGY_PERFORMANCE_CERTIFICATE
+            url: http://dm-store/documents/f6ea5ee8-c391-33bb-9d65-5b9987372f4c
+      claimGrounds:
+        -
+          category: WALES_STANDARD_OTHER_DISCRETIONARY
+          code: ANTISOCIAL_BEHAVIOUR_S157
+          isRentArrears: false
+          reason: Noise every night
+      claimParties:
+        -
+          party:
+            address:
+              addressLine1: 2 Owner Road
+              postTown: Leeds
+              postcode: LS1 1AA
+            addressKnown: YES
+            claimCreator: true
+            claimParties:
+              -
+                <cycle>
+            contactPreferences:
+              contactByEmail: YES
+              contactByPhone: YES
+              contactByPost: YES
+              contactByText: NO
+            emailAddress: jane.landlord@example.com
+            firstName: Jane
+            idamId: 8d2b3c0e-5f3a-4d43-9a3e-6a1a1d3b9c11
+            lastName: Landlord
+            nameKnown: YES
+            nameOverridden: NO
+            orgName: Jane Landlord
+            phoneNumber: 07700900000
+            phoneNumberProvided: YES
+            removed: false
+          rank: 1
+          role: CLAIMANT
+        -
+          party:
+            address:
+              addressLine1: 9 Elsewhere Lane
+              postTown: York
+              postcode: YO1 7HH
+            addressKnown: YES
+            addressSameAsProperty: NO
+            claimCreator: false
+            claimParties:
+              -
+                <cycle>
+            nameKnown: NO
+            removed: false
+          rank: 2
+          role: DEFENDANT
+        -
+          party:
+            addressKnown: YES
+            addressSameAsProperty: YES
+            claimCreator: false
+            claimParties:
+              -
+                <cycle>
+            firstName: Tom
+            lastName: Tenant
+            nameKnown: YES
+            removed: false
+          rank: 1
+          role: DEFENDANT
+      claimantCircumstances: I rely on the rent to pay my mortgage.
+      claimantCircumstancesProvided: YES
+      claimantType: PRIVATE_LANDLORD
+      defendantCircumstances: The tenant has lost their job.
+      defendantCircumstancesProvided: YES
+      dueToRentArrears: NO
+      electricalInstallationConditionProvided: YES
+      energyPerformanceCertificateProvided: YES
+      gasSafetyReportProvided: NO
+      genAppExpected: NO
+      languageUsed: ENGLISH
+      noGasSafetyReportReason: The property has no gas supply
+      noticeOfPossession:
+        claim:
+          <cycle>
+        isAbleToUploadDocument: YES
+        noticeDate: 2026-08-01
+        noticeServed: YES
+        noticeType: Form RHW20
+        serviceMethods:
+          -
+            details: tom.tenant@example.com
+            displayOrder: 2
+            method: EMAIL
+            servedDate: 2026-08-01
+          -
+            displayOrder: 1
+            method: FIRST_CLASS_POST
+            servedDate: 2026-08-01
+        servingMethod: FIRST_CLASS_POST
+      statementOfTruth:
+        accepted: YES
+        claim:
+          <cycle>
+        completedBy: CLAIMANT
+        fullName: Jane Landlord
+      underlesseeOrMortgagee: NO
+  documents:
+    -
+      binaryUrl: http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000001/binary
+      categoryId: propertyDocuments
+      claimDocuments:
+        -
+          document:
+            <cycle>
+      fileName: tenancy - Claimant 1.pdf
+      type: OCCUPATION_LICENCE
+      url: http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000001
+    -
+      binaryUrl: http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000002/binary
+      categoryId: propertyDocuments
+      claimDocuments:
+        -
+          document:
+            <cycle>
+      fileName: notice - Claimant 1.pdf
+      type: POSSESSION_NOTICE
+      url: http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000002
+    -
+      binaryUrl: http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000003/binary
+      categoryId: uncategorisedDocuments
+      claimDocuments:
+        -
+          document:
+            <cycle>
+      fileName: letters - Claimant 1.pdf
+      type: OTHER
+      url: http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000003
+    -
+      binaryUrl: http://dm-store/documents/b3ad8f8e-5118-39d5-b3db-8ed3851cd197/binary
+      categoryId: propertyDocuments
+      claimDocuments:
+        -
+          document:
+            <cycle>
+      fileName: eicr - Claimant 1.pdf
+      type: EICR_REPORT
+      url: http://dm-store/documents/b3ad8f8e-5118-39d5-b3db-8ed3851cd197
+    -
+      binaryUrl: http://dm-store/documents/f6ea5ee8-c391-33bb-9d65-5b9987372f4c/binary
+      categoryId: propertyDocuments
+      claimDocuments:
+        -
+          document:
+            <cycle>
+      fileName: epc - Claimant 1.pdf
+      type: ENERGY_PERFORMANCE_CERTIFICATE
+      url: http://dm-store/documents/f6ea5ee8-c391-33bb-9d65-5b9987372f4c
+  legislativeCountry: WALES
+  parties:
+    -
+      address:
+        addressLine1: 2 Owner Road
+        postTown: Leeds
+        postcode: LS1 1AA
+      addressKnown: YES
+      claimCreator: true
+      claimParties:
+        -
+          party:
+            <cycle>
+          rank: 1
+          role: CLAIMANT
+      contactPreferences:
+        contactByEmail: YES
+        contactByPhone: YES
+        contactByPost: YES
+        contactByText: NO
+      emailAddress: jane.landlord@example.com
+      firstName: Jane
+      idamId: 8d2b3c0e-5f3a-4d43-9a3e-6a1a1d3b9c11
+      lastName: Landlord
+      nameKnown: YES
+      nameOverridden: NO
+      orgName: Jane Landlord
+      phoneNumber: 07700900000
+      phoneNumberProvided: YES
+      removed: false
+    -
+      address:
+        addressLine1: 9 Elsewhere Lane
+        postTown: York
+        postcode: YO1 7HH
+      addressKnown: YES
+      addressSameAsProperty: NO
+      claimCreator: false
+      claimParties:
+        -
+          party:
+            <cycle>
+          rank: 2
+          role: DEFENDANT
+      nameKnown: NO
+      removed: false
+    -
+      addressKnown: YES
+      addressSameAsProperty: YES
+      claimCreator: false
+      claimParties:
+        -
+          party:
+            <cycle>
+          rank: 1
+          role: DEFENDANT
+      firstName: Tom
+      lastName: Tenant
+      nameKnown: YES
+      removed: false
+  propertyAddress:
+    addressLine1: 1 Test Street
+    postTown: Llanfairfechan
+    postcode: LL33 0HA
+  regionId: 4
+  tenancyLicence:
+    hasCopyOfTenancyLicence: YES
+    startDate: 2023-04-01
+    type: STANDARD_CONTRACT
+citizenClaimSubmission: 1 row

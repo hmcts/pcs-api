@@ -19,6 +19,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.UnderlesseeMortgageeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -39,6 +43,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -60,19 +66,11 @@ public class PartyService {
     private final PostcodeValidator postcodeValidator;
 
     public void createAllParties(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity, ClaimEntity claimEntity) {
-        var orgDetails = organisationService.getOrganisationDetailsForCurrentUser();
-        claimEntity.setLegalRepOrganisationName(legalRepOrganisationName(orgDetails, pcsCase));
-        PartyEntity claimant = findClaimantStub(pcsCaseEntity).orElseGet(PartyEntity::new);
-        populateClaimant(claimant, pcsCase, orgDetails.getOrganisationIdentifier(), orgDetails.getOrgProfileId());
-        pcsCaseEntity.addParty(claimant);
-        claimEntity.addParty(claimant, PartyRole.CLAIMANT);
-
-        createAdditionalClaimants(pcsCase, claimant).forEach(
-            additionalClaimant -> {
-                pcsCaseEntity.addParty(additionalClaimant);
-                claimEntity.addParty(additionalClaimant, PartyRole.CLAIMANT);
-            }
-        );
+        if (pcsCaseEntity.isCitizenClaim()) {
+            createCitizenClaimants(pcsCase.getCitizenPossessionClaim(), pcsCaseEntity, claimEntity);
+        } else {
+            createLegalRepClaimants(pcsCase, pcsCaseEntity, claimEntity);
+        }
 
         List<PartyEntity> defendants = createDefendants(pcsCase);
         defendants.forEach(
@@ -89,6 +87,97 @@ public class PartyService {
                 claimEntity.addParty(underlesseeOrMortgagee, PartyRole.UNDERLESSEE_OR_MORTGAGEE);
             }
         );
+    }
+
+    private void createLegalRepClaimants(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity, ClaimEntity claimEntity) {
+        var orgDetails = organisationService.getOrganisationDetailsForCurrentUser();
+        claimEntity.setLegalRepOrganisationName(legalRepOrganisationName(orgDetails, pcsCase));
+        PartyEntity claimant = findClaimantStub(pcsCaseEntity).orElseGet(PartyEntity::new);
+        populateClaimant(claimant, pcsCase, orgDetails.getOrganisationIdentifier(), orgDetails.getOrgProfileId());
+        pcsCaseEntity.addParty(claimant);
+        claimEntity.addParty(claimant, PartyRole.CLAIMANT);
+
+        createAdditionalClaimants(pcsCase, claimant).forEach(
+            additionalClaimant -> {
+                pcsCaseEntity.addParty(additionalClaimant);
+                claimEntity.addParty(additionalClaimant, PartyRole.CLAIMANT);
+            }
+        );
+    }
+
+    /**
+     * The claimant who made the claim in the citizen service, on the party created for them with the case, and the
+     * claimants they named alongside them. Manage Case has no fields for a claimant who signs in, so their details are
+     * read from the citizen claim.
+     */
+    private void createCitizenClaimants(CitizenPossessionClaim claim, PcsCaseEntity pcsCaseEntity,
+                                        ClaimEntity claimEntity) {
+        PartyEntity claimant = findClaimantStub(pcsCaseEntity)
+            .orElseThrow(() -> new IllegalStateException(
+                "No claimant party on case " + pcsCaseEntity.getCaseReference()));
+        claimant.setRemoved(false);
+        applyCitizenClaimantDetails(claimant, claim.getClaimant());
+        CitizenClaimOtherInformation otherInformation = claim.getOtherInformation();
+        if (otherInformation != null && isNotBlank(otherInformation.getPcqId())) {
+            claimant.setPcqId(otherInformation.getPcqId());
+        }
+        claimEntity.addParty(partyRepository.save(claimant), PartyRole.CLAIMANT);
+
+        List<PartyEntity> additionalClaimants = Optional.ofNullable(claim.getAdditionalClaimants())
+            .orElse(List.of()).stream()
+            .filter(Objects::nonNull)
+            .map(ListValue::getValue)
+            .filter(Objects::nonNull)
+            .map(details -> {
+                PartyEntity party = new PartyEntity();
+                party.setRemoved(false);
+                applyCitizenClaimantDetails(party, details);
+                return party;
+            })
+            .toList();
+        partyRepository.saveAll(additionalClaimants).forEach(additionalClaimant -> {
+            pcsCaseEntity.addParty(additionalClaimant);
+            claimEntity.addParty(additionalClaimant, PartyRole.CLAIMANT);
+        });
+    }
+
+    private void applyCitizenClaimantDetails(PartyEntity party, CitizenClaimantDetails details) {
+        party.setNameKnown(VerticalYesNo.YES);
+        party.setNameOverridden(YesOrNo.NO);
+        // Claimant name readers (case list, claimant tab, the defendant's journey) use orgName, as ExUI sets it
+        party.setOrgName(citizenClaimantName(details));
+        if (details.getIndividualOrOrganisation() != CitizenClaimantKind.ORGANISATION) {
+            party.setFirstName(details.getFirstName());
+            party.setLastName(details.getLastName());
+        }
+        party.setAddressKnown(VerticalYesNo.YES);
+        party.setAddress(mapAddress(details.getAddress()));
+        party.setEmailAddress(StringUtils.isBlank(details.getEmailAddress()) ? null : details.getEmailAddress());
+
+        boolean phoneProvided = details.getContactByPhone() == VerticalYesNo.YES
+            && isNotBlank(details.getPhoneNumber());
+        party.setPhoneNumberProvided(VerticalYesNo.from(phoneProvided));
+        party.setPhoneNumber(phoneProvided ? details.getPhoneNumber() : null);
+        if (details.getContactByText() == VerticalYesNo.YES) {
+            party.setTextMessageNumber(details.effectiveTextNumber());
+        }
+
+        ContactPreferencesEntity preferences = Optional.ofNullable(party.getContactPreferences())
+            .orElseGet(ContactPreferencesEntity::new);
+        preferences.setContactByEmail(VerticalYesNo.from(isNotBlank(details.getEmailAddress())));
+        preferences.setContactByPhone(details.getContactByPhone());
+        preferences.setContactByText(details.getContactByText());
+        preferences.setContactByPost(VerticalYesNo.YES);
+        party.setContactPreferences(preferences);
+    }
+
+    private static String citizenClaimantName(CitizenClaimantDetails claimant) {
+        if (claimant.getIndividualOrOrganisation() == CitizenClaimantKind.ORGANISATION) {
+            return claimant.getOrganisationName();
+        }
+        return Stream.of(claimant.getFirstName(), claimant.getLastName())
+            .filter(StringUtils::isNotBlank)
+            .collect(Collectors.joining(" "));
     }
 
     public PartyEntity getPartyEntityByEntityId(UUID entityId, long caseReference) {

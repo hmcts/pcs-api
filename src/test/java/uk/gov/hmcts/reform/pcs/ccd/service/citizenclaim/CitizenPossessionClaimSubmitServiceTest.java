@@ -22,7 +22,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -69,21 +68,37 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseHardDeleteRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.ClaimPartyContactDetailsRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.ClaimPartyOrganisationRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.AsbProhibitedConductService;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
+import uk.gov.hmcts.reform.pcs.ccd.service.CaseLinkService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ClaimGroundService;
+import uk.gov.hmcts.reform.pcs.ccd.service.ClaimService;
 import uk.gov.hmcts.reform.pcs.ccd.service.NoticeOfPossessionService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.PossessionAlternativesService;
+import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordTenancyAnswersCleaner;
 import uk.gov.hmcts.reform.pcs.ccd.service.RentArrearsService;
 import uk.gov.hmcts.reform.pcs.ccd.service.StatementOfTruthService;
 import uk.gov.hmcts.reform.pcs.ccd.service.TenancyLicenceService;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.PrivateLandlordClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesSecureClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesStandardClaimGroundService;
+import uk.gov.hmcts.reform.pcs.ccd.service.party.DefendantSupportEligibilityResolver;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.AssuredTenancyRentSectionRoutingPolicy;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.IntroductoryDemotedOtherRentSectionRoutingPolicy;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.RegulatedTenancyRentSectionRoutingPolicy;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.RentSectionRoutingService;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.SecureFlexibleRentSectionRoutingPolicy;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
+import uk.gov.hmcts.reform.pcs.ccd.util.PostcodeValidator;
 import uk.gov.hmcts.reform.pcs.exception.IdamException;
 import uk.gov.hmcts.reform.pcs.feesandpay.exception.FeeNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
@@ -92,7 +107,13 @@ import uk.gov.hmcts.reform.pcs.feesandpay.model.FeesAndPayTaskData;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeService;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
+import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
+import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.postcodecourt.service.PostCodeCourtService;
+import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
+import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -104,6 +125,7 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -131,17 +153,17 @@ class CitizenPossessionClaimSubmitServiceTest {
         .addressLine1("1 Case Street").postTown("Bradford").postCode("BD10 0JB").build();
 
     @Mock
-    private PcsCaseService pcsCaseService;
-    @Mock
     private PcsCaseRepository pcsCaseRepository;
     @Mock
     private ClaimRepository claimRepository;
     @Mock
     private PartyRepository partyRepository;
     @Mock
-    private PartyService partyService;
-    @Mock
     private CaseFlagService caseFlagService;
+    @Mock
+    private FeatureToggleService featureToggleService;
+    @Mock
+    private PostCodeCourtService postCodeCourtService;
     @Mock
     private DocumentService documentService;
     @Mock
@@ -170,6 +192,7 @@ class CitizenPossessionClaimSubmitServiceTest {
 
     private PcsCaseEntity pcsCaseEntity;
     private PartyEntity claimantStub;
+    private PartyService partyService;
     private CitizenPossessionClaimSubmitService underTest;
 
     @BeforeEach
@@ -192,28 +215,33 @@ class CitizenPossessionClaimSubmitServiceTest {
         lenient().when(addressMapper.toAddressEntityAndNormalise(any())).thenAnswer(invocation -> new AddressEntity());
         lenient().when(addressMapper.toAddressUK(pcsCaseEntity.getPropertyAddress())).thenReturn(CASE_ADDRESS);
         lenient().when(feeService.getFee(FeeType.CASE_ISSUE_FEE)).thenReturn(caseIssueFee);
-        lenient().when(partyService.getPartyName(claimantStub)).thenReturn("Jane Landlord");
-        lenient().when(partyService.mapAddress(any())).thenAnswer(invocation -> new AddressEntity());
-        lenient().when(partyService.createDefendant(any(DefendantDetails.class))).thenAnswer(invocation -> {
-            DefendantDetails details = invocation.getArgument(0);
-            PartyEntity defendant = new PartyEntity();
-            defendant.setNameKnown(details.getNameKnown());
-            defendant.setFirstName(details.getFirstName());
-            defendant.setAddressSameAsProperty(details.getAddressSameAsPossession());
-            defendant.setAddress(details.getCorrespondenceAddress() != null ? new AddressEntity() : null);
-            return defendant;
-        });
+        lenient().when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(pcsCaseEntity));
         PaymentServiceResponse serviceRequest = new PaymentServiceResponse();
         serviceRequest.setServiceRequestReference("2026-1762441234567");
         lenient().when(paymentService.createServiceRequest(any())).thenReturn(serviceRequest);
 
         Clock clock = Clock.fixed(Instant.parse("2026-11-06T10:00:00Z"), ZoneOffset.UTC);
+        partyService = new PartyService(partyRepository, addressMapper, mock(OrganisationService.class),
+                                        featureToggleService, mock(PostcodeValidator.class));
+        ClaimService claimService = new ClaimService(
+            claimRepository, claimGroundService(), new PossessionAlternativesService(),
+            new AsbProhibitedConductService(), new RentArrearsService(), new NoticeOfPossessionService(),
+            new StatementOfTruthService(null, null), clock);
+        PcsCaseService pcsCaseService = new PcsCaseService(
+            pcsCaseRepository, mock(PcsCaseHardDeleteRepository.class), mock(NotificationRepository.class),
+            mock(ClaimPartyOrganisationRepository.class), mock(ClaimPartyContactDetailsRepository.class),
+            submissionRepository, claimService, partyService, documentService, mock(DocumentImportService.class),
+            new TenancyLicenceService(), addressMapper, mock(CaseLinkService.class), caseFlagService,
+            postCodeCourtService, mock(LocationReferenceService.class), mock(SecurityContextService.class),
+            mock(DefendantSupportEligibilityResolver.class), featureToggleService,
+            new PrivateLandlordTenancyAnswersCleaner(),
+            new RentSectionRoutingService(List.of(new AssuredTenancyRentSectionRoutingPolicy(),
+                                                  new SecureFlexibleRentSectionRoutingPolicy(),
+                                                  new IntroductoryDemotedOtherRentSectionRoutingPolicy(),
+                                                  new RegulatedTenancyRentSectionRoutingPolicy())));
         underTest = new CitizenPossessionClaimSubmitService(
-            pcsCaseService, pcsCaseRepository, claimRepository, partyRepository, partyService, caseFlagService,
-            documentService, new CitizenClaimCaseMapper(), claimGroundService(),
-            new TenancyLicenceService(), new RentArrearsService(), new NoticeOfPossessionService(),
-            new StatementOfTruthService(null, null), addressMapper, submissionRepository, feeService,
-            paymentService, objectMapper, clock);
+            pcsCaseService, pcsCaseRepository, partyService, new CitizenClaimCaseMapper(), addressMapper,
+            submissionRepository, feeService, paymentService, objectMapper, clock);
     }
 
     private CitizenPossessionClaimSubmitService.SubmittedClaim submit(CitizenPossessionClaim claim) {
@@ -888,7 +916,7 @@ class CitizenPossessionClaimSubmitServiceTest {
 
         submit(claim);
 
-        verify(partyService).mapAddress(claim.getClaimant().getAddress());
+        verify(addressMapper).toAddressEntityAndNormalise(claim.getClaimant().getAddress());
     }
 
     @Test
@@ -998,7 +1026,7 @@ class CitizenPossessionClaimSubmitServiceTest {
         assertThat(pcsCaseEntity.getTenancyLicence().getRentAmount()).isNull();
         assertThat(pcsCaseEntity.getTenancyLicence().getRentFrequency()).isNull();
         verify(documentService).createAllDocuments(documentCaseCaptor.capture(), any(PcsCaseEntity.class));
-        assertThat(documentCaseCaptor.getValue().getRentArrears()).isNull();
+        assertThat(documentCaseCaptor.getValue().getRentArrears().getStatementDocuments()).isNull();
 
         verify(submissionRepository).save(submissionCaptor.capture());
         assertThat(submissionCaptor.getValue().getSubmittedClaim()).contains("rentHistoryTable");
@@ -1046,14 +1074,8 @@ class CitizenPossessionClaimSubmitServiceTest {
         PartyEntity secondDefendant = claimParties.get(2).getParty();
         assertThat(secondDefendant.getNameKnown()).isEqualTo(VerticalYesNo.NO);
         assertThat(secondDefendant.getAddress()).isNotNull();
-        verify(partyService).createDefendant(DefendantDetails.builder()
-                                                 .nameKnown(VerticalYesNo.NO)
-                                                 .addressKnown(VerticalYesNo.YES)
-                                                 .addressSameAsPossession(VerticalYesNo.NO)
-                                                 .correspondenceAddress(
-                                                     CitizenPossessionClaimFixtures.completeClaim().getDefendants()
-                                                         .get(1).getValue().getAddress())
-                                                 .build());
+        verify(addressMapper).toAddressEntityAndNormalise(
+            CitizenPossessionClaimFixtures.completeClaim().getDefendants().get(1).getValue().getAddress());
     }
 
     @Test

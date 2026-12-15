@@ -9,6 +9,11 @@ import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantCircumstances;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantCircumstances;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -20,6 +25,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimCircumstances;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
@@ -51,10 +58,20 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedMandat
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthAgreementClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsReasonsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PrivateLandlordDiscretionaryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessionWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractMandatoryGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WalesDocuments;
 import uk.gov.hmcts.reform.pcs.ccd.service.DailyRentCalculator;
 import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.math.BigDecimal;
@@ -64,12 +81,14 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Translates a citizen's private landlord claim into the case data a legal representative's claim holds, so the
@@ -79,15 +98,24 @@ import java.util.stream.Collectors;
 public class CitizenClaimCaseMapper {
 
     /**
-     * The case data the legal-rep claim services read for the tenancy, rent, rent arrears, notice, grounds and
-     * statement of truth of the claim. The grounds are those of an assured, regulated or "Other" tenancy or
-     * contract; other claims' grounds are not mapped.
+     * The case data a legal representative's claim holds, for the case creation both journeys share. The claimant
+     * and the claimants alongside them are read from the claim itself, as Manage Case has no fields for a
+     * claimant who signs in.
      */
     public PCSCase toClaimCase(CitizenPossessionClaim claim, boolean wales) {
         PCSCase.PCSCaseBuilder builder = PCSCase.builder()
             .legislativeCountry(wales ? LegislativeCountry.WALES : LegislativeCountry.ENGLAND)
             // The legal-rep services take their private landlord paths from this answer
-            .claimantTypePrivateLandlord(YesOrNo.YES);
+            .claimantTypePrivateLandlord(YesOrNo.YES)
+            .claimantType(DynamicStringList.builder()
+                              .value(DynamicStringListElement.builder()
+                                         .code(ClaimantType.PRIVATE_LANDLORD.name())
+                                         .label(ClaimantType.PRIVATE_LANDLORD.getLabel())
+                                         .build())
+                              .build())
+            // The eligibility questions turn away a claim against trespassers
+            .claimAgainstTrespassers(VerticalYesNo.NO)
+            .citizenPossessionClaim(claim);
 
         mapTenancy(builder, claim.getTenancy(), wales);
         mapRent(builder, claim.getRentArrears());
@@ -96,7 +124,78 @@ public class CitizenClaimCaseMapper {
         mapGrounds(builder, claim, wales);
         mapStatementOfTruth(builder, claim.getSubmission());
         mapDocuments(builder, claim, wales);
+        mapDefendants(builder, claim.getDefendants());
+        mapCircumstances(builder, claim.getCircumstances());
+        mapOtherInformation(builder, claim.getOtherInformation());
         return builder.build();
+    }
+
+    private static void mapDefendants(PCSCase.PCSCaseBuilder builder, List<ListValue<CitizenClaimDefendant>> items) {
+        List<DefendantDetails> defendants = items == null ? List.of() : items.stream()
+            .filter(Objects::nonNull)
+            .map(ListValue::getValue)
+            .filter(Objects::nonNull)
+            .map(CitizenClaimCaseMapper::toDefendantDetails)
+            .toList();
+        if (defendants.isEmpty()) {
+            return;
+        }
+        List<DefendantDetails> additional = defendants.subList(1, defendants.size());
+        builder.defendant1(defendants.getFirst())
+            .addAnotherDefendant(VerticalYesNo.from(!additional.isEmpty()))
+            .additionalDefendants(additional.stream()
+                                      .map(details -> ListValue.<DefendantDetails>builder()
+                                          .id(UUID.randomUUID().toString())
+                                          .value(details)
+                                          .build())
+                                      .toList());
+    }
+
+    private static DefendantDetails toDefendantDetails(CitizenClaimDefendant defendant) {
+        return DefendantDetails.builder()
+            .nameKnown(defendant.getNameKnown())
+            .firstName(defendant.getFirstName())
+            .lastName(defendant.getLastName())
+            .addressKnown(defendant.getAddressKnown())
+            .addressSameAsPossession(defendant.getAddressSameAsProperty())
+            .correspondenceAddress(defendant.getAddress())
+            .build();
+    }
+
+    private static void mapCircumstances(PCSCase.PCSCaseBuilder builder, CitizenClaimCircumstances circumstances) {
+        if (circumstances == null) {
+            return;
+        }
+        builder
+            .claimantCircumstances(ClaimantCircumstances.builder()
+                .claimantCircumstancesSelect(providedIfText(circumstances.getClaimantCircumstances()))
+                .claimantCircumstancesDetails(blankToNull(circumstances.getClaimantCircumstances()))
+                .build())
+            .defendantCircumstances(DefendantCircumstances.builder()
+                .hasDefendantCircumstancesInfo(providedIfText(circumstances.getDefendantCircumstances()))
+                .defendantCircumstancesInfo(blankToNull(circumstances.getDefendantCircumstances()))
+                .build());
+    }
+
+    private static void mapOtherInformation(PCSCase.PCSCaseBuilder builder,
+                                            CitizenClaimOtherInformation otherInformation) {
+        if (otherInformation == null) {
+            return;
+        }
+        List<ListValue<Document>> otherDocuments = otherInformation.getOtherDocuments();
+        builder
+            .additionalReasonsForPossession(AdditionalReasons.builder()
+                .hasReasons(otherInformation.getHasOtherReasons())
+                .reasons(otherInformation.getOtherReasonsDetail())
+                .build())
+            .wantToUploadDocuments(VerticalYesNo.from(otherDocuments != null && !otherDocuments.isEmpty()))
+            .applicationWithClaim(otherInformation.getGeneralApplicationIntent())
+            .languageUsed(otherInformation.getLanguageUsed())
+            .documentsYouveUploaded(otherInformation.getUploadedDocumentChecklist());
+    }
+
+    private static VerticalYesNo providedIfText(String text) {
+        return VerticalYesNo.from(StringUtils.isNotBlank(text));
     }
 
     /**
@@ -124,10 +223,16 @@ public class CitizenClaimCaseMapper {
         List<ListValue<Document>> otherDocuments = new ArrayList<>();
         if (tenancy != null && wales) {
             builder.requiredDocumentsWales(WalesDocuments.builder()
-                                               .energyPerformance(tenancy.getEnergyPerformanceDocuments())
-                                               .gasSafetyReport(tenancy.getGasSafetyReportDocuments())
-                                               .electricalInstallation(tenancy.getElectricalInstallationDocuments())
-                                               .build());
+                .hasEnergyPerformanceCertificate(tenancy.getHasEnergyPerformanceCertificate())
+                .energyPerformance(tenancy.getEnergyPerformanceDocuments())
+                .noEpcReason(tenancy.getNoEnergyPerformanceCertificateReason())
+                .hasGasSafetyReport(tenancy.getHasGasSafetyReport())
+                .gasSafetyReport(tenancy.getGasSafetyReportDocuments())
+                .noGasReportReason(tenancy.getNoGasSafetyReportReason())
+                .hasElectricalInstallationConditionReport(tenancy.getHasElectricalInstallationConditionReport())
+                .electricalInstallation(tenancy.getElectricalInstallationDocuments())
+                .noEicrReason(tenancy.getNoElectricalInstallationConditionReason())
+                .build());
             addAll(otherDocuments, tenancy.getWrittenTermsDocuments());
             addAll(otherDocuments, tenancy.getHmoLicenceDocuments());
         }
@@ -296,22 +401,17 @@ public class CitizenClaimCaseMapper {
         });
     }
 
-    /**
-     * Whether the legal-rep claim ground services build the grounds of the claim: those of an assured, regulated or
-     * "Other" tenancy or contract. The grounds of an excluded tenancy and of a Wales secure or standard contract
-     * are not mapped.
-     */
-    public static boolean mapsGrounds(CitizenPossessionClaim claim, boolean wales) {
-        return claim.isOtherTenancy() || (!wales && !claim.isExcludedTenancy());
-    }
-
     private static void mapGrounds(PCSCase.PCSCaseBuilder builder, CitizenPossessionClaim claim, boolean wales) {
         CitizenClaimGrounds grounds = claim.getGrounds();
-        if (grounds == null || !mapsGrounds(claim, wales)) {
+        if (grounds == null) {
             return;
         }
         if (claim.isOtherTenancy()) {
             mapOtherTenancyGrounds(builder, grounds, wales);
+        } else if (wales) {
+            mapWalesGrounds(builder, grounds, claim.isSecureContract());
+        } else if (claim.isExcludedTenancy()) {
+            mapExcludedGrounds(builder, grounds);
         } else if (claim.isRegulatedTenancy()) {
             mapRegulatedGrounds(builder, grounds);
         } else {
@@ -345,6 +445,173 @@ public class CitizenClaimCaseMapper {
                     .introductoryDemotedOrOtherGrounds(chosen)
                     .build())
                 .introductoryDemotedOtherGroundReason(reasons);
+        }
+    }
+
+    /**
+     * The grounds of an excluded tenancy, as a legal-rep claim on an introductory, demoted or other tenancy holds
+     * them. The claimant gives one reason, so it is kept once, on the ground the claim form reads it from: the
+     * absolute or other ground (which answer "why is the claimant claiming possession"), else the first antisocial
+     * or breach ground.
+     */
+    private static void mapExcludedGrounds(PCSCase.PCSCaseBuilder builder, CitizenClaimGrounds grounds) {
+        String reason = blankToNull(grounds.getExcludedReason());
+        IntroductoryDemotedOtherGroundReason reasons = new IntroductoryDemotedOtherGroundReason();
+        if (grounds.getHasExcludedGrounds() != VerticalYesNo.YES) {
+            reasons.setNoGrounds(reason);
+            builder
+                .introductoryDemotedOrOtherGroundsForPossession(IntroductoryDemotedOtherGroundsForPossession.builder()
+                    .hasIntroductoryDemotedOtherGroundsForPossession(VerticalYesNo.NO)
+                    .build())
+                .introductoryDemotedOtherGroundReason(reasons);
+            return;
+        }
+        Set<IntroductoryDemotedOrOtherGrounds> chosen = grounds.getExcludedGrounds() == null
+            ? EnumSet.noneOf(IntroductoryDemotedOrOtherGrounds.class)
+            : grounds.getExcludedGrounds().stream().filter(Objects::nonNull)
+                .collect(Collectors.toCollection(() -> EnumSet.noneOf(IntroductoryDemotedOrOtherGrounds.class)));
+        Stream.of(IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS, IntroductoryDemotedOrOtherGrounds.OTHER,
+                  IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL,
+                  IntroductoryDemotedOrOtherGrounds.BREACH_OF_THE_TENANCY)
+            .filter(chosen::contains)
+            .findFirst()
+            .ifPresent(ground -> setReason(reasons, ground, reason));
+        builder
+            .introductoryDemotedOrOtherGroundsForPossession(IntroductoryDemotedOtherGroundsForPossession.builder()
+                .hasIntroductoryDemotedOtherGroundsForPossession(VerticalYesNo.YES)
+                .introductoryDemotedOrOtherGrounds(chosen)
+                .otherGroundDescription(chosen.contains(IntroductoryDemotedOrOtherGrounds.OTHER)
+                                            ? blankToNull(grounds.getExcludedOtherGroundDetails()) : null)
+                .build())
+            .introductoryDemotedOtherGroundReason(reasons);
+    }
+
+    private static void setReason(IntroductoryDemotedOtherGroundReason reasons,
+                                  IntroductoryDemotedOrOtherGrounds ground, String reason) {
+        switch (ground) {
+            case ABSOLUTE_GROUNDS -> reasons.setAbsoluteGrounds(reason);
+            case ANTI_SOCIAL -> reasons.setAntiSocialBehaviourGround(reason);
+            case BREACH_OF_THE_TENANCY -> reasons.setBreachOfTheTenancyGround(reason);
+            case OTHER -> reasons.setOtherGround(reason);
+            case RENT_ARREARS -> { }
+        }
+    }
+
+    /**
+     * The grounds of a Wales standard or secure contract, as a legal-rep private landlord claim holds them. The
+     * citizen journey names a secure contract's grounds by their standard contract codes.
+     */
+    private static void mapWalesGrounds(PCSCase.PCSCaseBuilder builder, CitizenClaimGrounds grounds,
+                                        boolean secureContract) {
+        Set<DiscretionaryGroundWales> discretionary = nonNulls(grounds.getWalesDiscretionaryGrounds(),
+                                                               DiscretionaryGroundWales.class);
+        Set<MandatoryGroundWales> mandatory = nonNulls(grounds.getWalesMandatoryGrounds(), MandatoryGroundWales.class);
+        Set<EstateManagementGroundsWales> estateGrounds =
+            discretionary.contains(DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160)
+                ? grounds.chosenEstateManagementGrounds() : Set.of();
+        Set<PrivateLandlordDiscretionaryGroundWales> privateLandlordDiscretionary = discretionary.stream()
+            .map(ground -> PrivateLandlordDiscretionaryGroundWales.valueOf(ground.name()))
+            .collect(Collectors.toCollection(() -> EnumSet.noneOf(PrivateLandlordDiscretionaryGroundWales.class)));
+        if (grounds.hasOtherGround()) {
+            privateLandlordDiscretionary.add(PrivateLandlordDiscretionaryGroundWales.OTHERS);
+        }
+        String othersDetails = blankToNull(grounds.getOtherGroundsDetails());
+        Map<String, String> reasonsByGround = grounds.walesReasonsByGround();
+        GroundsReasonsWales reasons = new GroundsReasonsWales();
+
+        if (secureContract) {
+            builder.secureContractGroundsForPossessionWales(SecureContractGroundsForPossessionWales.builder()
+                .privateLandlordDiscretionaryGrounds(privateLandlordDiscretionary)
+                .privateLandlordOtherGroundsDetails(othersDetails)
+                .mandatoryGrounds(mandatory.stream()
+                                      .map(CitizenClaimGrounds::toSecureContractGround)
+                                      .collect(Collectors.toCollection(
+                                          () -> EnumSet.noneOf(SecureContractMandatoryGroundsWales.class))))
+                .estateManagementGrounds(estateGrounds)
+                .build());
+            mandatory.forEach(ground -> setSecureMandatoryReason(reasons, ground, reasonsByGround.get(ground.name())));
+            if (discretionary.contains(DiscretionaryGroundWales.OTHER_BREACH_OF_CONTRACT_S157)) {
+                reasons.setSecureOtherBreachOfContractReason(
+                    reasonsByGround.get(DiscretionaryGroundWales.OTHER_BREACH_OF_CONTRACT_S157.name()));
+            }
+            estateGrounds.forEach(ground -> setSecureEstateReason(reasons, ground, reasonsByGround.get(ground.name())));
+        } else {
+            builder.groundsForPossessionWales(GroundsForPossessionWales.builder()
+                .privateLandlordDiscretionaryGrounds(privateLandlordDiscretionary)
+                .privateLandlordOtherGroundsDetails(othersDetails)
+                .mandatoryGrounds(mandatory)
+                .estateManagementGrounds(estateGrounds)
+                .build());
+            mandatory.forEach(ground ->
+                setStandardMandatoryReason(reasons, ground, reasonsByGround.get(ground.name())));
+            if (discretionary.contains(DiscretionaryGroundWales.OTHER_BREACH_OF_CONTRACT_S157)) {
+                reasons.setOtherBreachSection157Reason(
+                    reasonsByGround.get(DiscretionaryGroundWales.OTHER_BREACH_OF_CONTRACT_S157.name()));
+            }
+            estateGrounds.forEach(ground ->
+                setStandardEstateReason(reasons, ground, reasonsByGround.get(ground.name())));
+        }
+        builder.groundsReasonsWales(reasons);
+    }
+
+    private static <E extends Enum<E>> Set<E> nonNulls(Set<E> chosen, Class<E> type) {
+        return chosen == null ? EnumSet.noneOf(type) : chosen.stream().filter(Objects::nonNull)
+            .collect(Collectors.toCollection(() -> EnumSet.noneOf(type)));
+    }
+
+    private static void setStandardMandatoryReason(GroundsReasonsWales reasons, MandatoryGroundWales ground,
+                                                   String reason) {
+        switch (ground) {
+            case FAILURE_TO_GIVE_UP_POSSESSION_S170 -> reasons.setFailToGiveUpS170Reason(reason);
+            case LANDLORD_NOTICE_PERIODIC_S178 -> reasons.setLandlordNoticePeriodicS178Reason(reason);
+            case SERIOUS_ARREARS_PERIODIC_S181 -> reasons.setSeriousArrearsPeriodicS181Reason(reason);
+            case LANDLORD_NOTICE_FT_END_S186 -> reasons.setLandlordNoticeFtEndS186Reason(reason);
+            case SERIOUS_ARREARS_FIXED_TERM_S187 -> reasons.setSeriousArrearsFixedTermS187Reason(reason);
+            case FAIL_TO_GIVE_UP_BREAK_NOTICE_S191 -> reasons.setFailToGiveUpBreakNoticeS191Reason(reason);
+            case LANDLORD_BREAK_CLAUSE_S199 -> reasons.setLandlordBreakClauseS199Reason(reason);
+            case CONVERTED_FIXED_TERM_SCH12_25B2 -> reasons.setConvertedFixedTermSch1225B2Reason(reason);
+        }
+    }
+
+    private static void setSecureMandatoryReason(GroundsReasonsWales reasons, MandatoryGroundWales ground,
+                                                 String reason) {
+        switch (CitizenClaimGrounds.toSecureContractGround(ground)) {
+            case FAILURE_TO_GIVE_UP_POSSESSION_S170 ->
+                reasons.setSecureFailureToGiveUpPossessionSection170Reason(reason);
+            case LANDLORD_NOTICE_S186 -> reasons.setSecureLandlordNoticeSection186Reason(reason);
+            case FAILURE_TO_GIVE_UP_POSSESSION_S191 ->
+                reasons.setSecureFailureToGiveUpPossessionSection191Reason(reason);
+            case LANDLORD_NOTICE_S199 -> reasons.setSecureLandlordNoticeSection199Reason(reason);
+        }
+    }
+
+    private static void setStandardEstateReason(GroundsReasonsWales reasons, EstateManagementGroundsWales ground,
+                                                String reason) {
+        switch (ground) {
+            case BUILDING_WORKS -> reasons.setBuildingWorksReason(reason);
+            case REDEVELOPMENT_SCHEMES -> reasons.setRedevelopmentSchemesReason(reason);
+            case CHARITIES -> reasons.setCharitiesReason(reason);
+            case DISABLED_SUITABLE_DWELLING -> reasons.setDisabledSuitableDwellingReason(reason);
+            case HOUSING_ASSOCIATIONS_AND_TRUSTS -> reasons.setHousingAssociationsAndTrustsReason(reason);
+            case SPECIAL_NEEDS_DWELLINGS -> reasons.setSpecialNeedsDwellingsReason(reason);
+            case RESERVE_SUCCESSORS -> reasons.setReserveSuccessorsReason(reason);
+            case JOINT_CONTRACT_HOLDERS -> reasons.setJointContractHoldersReason(reason);
+            case OTHER_ESTATE_MANAGEMENT_REASONS -> reasons.setOtherEstateManagementReasonsReason(reason);
+        }
+    }
+
+    private static void setSecureEstateReason(GroundsReasonsWales reasons, EstateManagementGroundsWales ground,
+                                              String reason) {
+        switch (ground) {
+            case BUILDING_WORKS -> reasons.setSecureBuildingWorksReason(reason);
+            case REDEVELOPMENT_SCHEMES -> reasons.setSecureRedevelopmentSchemesReason(reason);
+            case CHARITIES -> reasons.setSecureCharitiesReason(reason);
+            case DISABLED_SUITABLE_DWELLING -> reasons.setSecureDisabledSuitableDwellingReason(reason);
+            case HOUSING_ASSOCIATIONS_AND_TRUSTS -> reasons.setSecureHousingAssociationsAndTrustsReason(reason);
+            case SPECIAL_NEEDS_DWELLINGS -> reasons.setSecureSpecialNeedsDwellingsReason(reason);
+            case RESERVE_SUCCESSORS -> reasons.setSecureReserveSuccessorsReason(reason);
+            case JOINT_CONTRACT_HOLDERS -> reasons.setSecureJointContractHoldersReason(reason);
+            case OTHER_ESTATE_MANAGEMENT_REASONS -> reasons.setSecureOtherEstateManagementReasonsReason(reason);
         }
     }
 

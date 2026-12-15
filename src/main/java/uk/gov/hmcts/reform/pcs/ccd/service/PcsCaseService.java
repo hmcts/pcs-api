@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.CaseFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseHardDeleteRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
@@ -37,9 +38,12 @@ import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.Set;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PROVIDER_OF_SOCIAL_HOUSING;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.COMMUNITY_LANDLORD;
@@ -104,6 +108,9 @@ public class PcsCaseService {
         claimEntity.addClaimDocuments(documentEntities);
         pcsCaseEntity.addClaim(claimEntity);
         partyService.createAllParties(pcsCase, pcsCaseEntity, claimEntity);
+        if (pcsCaseEntity.isCitizenClaim()) {
+            recordClaimantSupport(caseReference, pcsCase.getPartySupport(), pcsCaseEntity);
+        }
         pcsCaseEntity.setTenancyLicence(tenancyLicenceService.createTenancyLicenceEntity(pcsCase));
         pcsCaseEntity.setRegionId(pcsCase.getRegionId());
         pcsCaseEntity.setBaseLocation(pcsCase.getCaseManagementLocationNumber());
@@ -118,6 +125,24 @@ public class PcsCaseService {
         pcsCaseRepository.save(pcsCaseEntity);
     }
     
+    /**
+     * The support a citizen claimant asked for in the citizen service, recorded as their party's flags as the
+     * defendant's response records the defendant's.
+     */
+    private void recordClaimantSupport(long caseReference, List<ListValue<PartySupport>> partySupport,
+                                       PcsCaseEntity pcsCaseEntity) {
+        if (partySupport == null) {
+            return;
+        }
+        Map<String, PartyEntity> partiesById = pcsCaseEntity.getParties().stream()
+            .filter(party -> party.getId() != null)
+            .collect(Collectors.toMap(party -> party.getId().toString(), Function.identity()));
+        partySupport.stream()
+            .filter(support -> support.getValue() != null && partiesById.containsKey(support.getId()))
+            .forEach(support -> caseFlagService.saveReasonableAdjustmentFlags(
+                partiesById.get(support.getId()), support.getValue().getSupportFlags(), caseReference));
+    }
+
     // Manage Case drops answers on hidden pages at submit, so the No is recorded here, not by a mid-event.
     private void recordNoUnderlesseeOrMortgagee(PCSCase pcsCase) {
         pcsCase.setHasUnderlesseeOrMortgagee(VerticalYesNo.NO);
