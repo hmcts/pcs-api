@@ -1,5 +1,11 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.claimform;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
@@ -7,6 +13,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import uk.gov.hmcts.ccd.sdk.SystemEventExecutor;
 import uk.gov.hmcts.reform.pcs.ccd.service.ImmediateSystemEventExecutor;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
@@ -16,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.document.model.rentstatement.RentStatementPayload
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -48,6 +56,22 @@ class ClaimFormServiceTest {
 
     @InjectMocks
     private ClaimFormService claimFormService;
+
+    private ListAppender<ILoggingEvent> logAppender;
+    private Logger serviceLogger;
+
+    @BeforeEach
+    void captureLogs() {
+        serviceLogger = (Logger) LoggerFactory.getLogger(ClaimFormService.class);
+        logAppender = new ListAppender<>();
+        logAppender.start();
+        serviceLogger.addAppender(logAppender);
+    }
+
+    @AfterEach
+    void releaseLogs() {
+        serviceLogger.detachAppender(logAppender);
+    }
 
     @Test
     void buildsThenRendersOutsideTransactionThenAttaches() {
@@ -119,19 +143,52 @@ class ClaimFormServiceTest {
     }
 
     @Test
-    void attachesNothingAndDeletesTheClaimFormWhenTheRentStatementFailsToRender() {
+    void attachesTheClaimFormAloneAndLogsOneErrorWhenTheRentStatementFailsToRender() {
         ClaimFormPayload payload = ClaimFormPayload.builder().build();
         RentStatementPayload rentStatement = RentStatementPayload.builder().build();
         when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
         when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
         when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
         when(rentStatementGenerator.generate(rentStatement)).thenThrow(new RuntimeException("render failed"));
+        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(true);
+
+        claimFormService.generateAndAttach(CASE_REFERENCE);
+
+        verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, null);
+        verify(documentImportService, never()).deleteDocument(anyString());
+        assertThat(logAppender.list).filteredOn(event -> event.getLevel() == Level.ERROR)
+            .singleElement()
+            .satisfies(event -> assertThat(event.getFormattedMessage())
+                .contains("Rent statement not generated for case " + CASE_REFERENCE));
+    }
+
+    @Test
+    void attachesTheClaimFormAloneWhenTheRentStatementPayloadCannotBeBuilt() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE))
+            .thenThrow(new IllegalStateException("no claim"));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, null)).thenReturn(true);
+
+        claimFormService.generateAndAttach(CASE_REFERENCE);
+
+        verifyNoInteractions(rentStatementGenerator);
+        verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, null);
+        assertThat(logAppender.list).filteredOn(event -> event.getLevel() == Level.ERROR).hasSize(1);
+    }
+
+    @Test
+    void rethrowsWithoutRenderingAStatementWhenTheClaimFormRenderFails() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(documentGenerator.generate(payload)).thenThrow(new RuntimeException("claim form render failed"));
 
         assertThatThrownBy(() -> claimFormService.generateAndAttach(CASE_REFERENCE))
-            .hasMessage("render failed");
+            .hasMessage("claim form render failed");
 
+        verifyNoInteractions(rentStatementGenerator);
         verify(persistenceService, never()).attach(anyLong(), anyString(), any());
-        verify(documentImportService).deleteDocument(DM_STORE_URL);
     }
 
     @Test
