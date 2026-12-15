@@ -270,7 +270,8 @@ public class PaymentService {
                     }
                     if (isUnpaidCallbackForPaidRow(paymentStatusCallback, feePaymentEntity)) {
                         log.error(
-                            "Fee payment {} is already paid. Callback for service request {} with status {} was ignored",
+                            "Fee payment {} is already paid."
+                                + " Callback for service request {} with status {} was ignored",
                             feePaymentEntity.getId(),
                             paymentStatusCallback.getServiceRequestReference(),
                             paymentStatusCallback.getServiceRequestStatus()
