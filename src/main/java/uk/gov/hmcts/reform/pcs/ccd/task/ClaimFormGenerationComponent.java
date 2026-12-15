@@ -32,8 +32,8 @@ public class ClaimFormGenerationComponent {
     // customDimensions, so the failure can be found and alerted on by case without parsing messages.
     private static final String MDC_CASE_REFERENCE = "caseReference";
     private static final String MDC_TASK_NAME = "taskName";
-    private static final String MDC_TERMINAL_FAILURE = "terminalFailure";
-    private static final String MDC_FAILURE_REASON = "failureReason";
+    public static final String MDC_TERMINAL_FAILURE = "terminalFailure";
+    public static final String MDC_FAILURE_REASON = "failureReason";
 
     public static final TaskDescriptor<ClaimFormTaskData> CLAIM_FORM_TASK_DESCRIPTOR =
         TaskDescriptor.of(CLAIM_FORM_GENERATION_TASK_NAME, ClaimFormTaskData.class);
@@ -72,12 +72,12 @@ public class ClaimFormGenerationComponent {
                 MDC.put(MDC_CASE_REFERENCE, caseReferenceString);
                 MDC.put(MDC_TASK_NAME, CLAIM_FORM_GENERATION_TASK_NAME);
 
-                int attempt = executionContext.getExecution().consecutiveFailures + 1;
-                boolean finalAttempt = isFinalAttempt(attempt);
                 try {
-                    claimFormService.generateAndAttach(caseReference, finalAttempt);
+                    claimFormService.generateAndAttach(caseReference);
                     return new CompletionHandler.OnCompleteRemove<>();
                 } catch (Exception e) {
+                    int attempt = executionContext.getExecution().consecutiveFailures + 1;
+                    boolean finalAttempt = isFinalAttempt(attempt);
                     // Only the final (terminal) attempt is logged - intermediate retries are tracked by
                     // db-scheduler in scheduled_tasks.consecutive_failures and stay out of the app logs.
                     if (finalAttempt) {
