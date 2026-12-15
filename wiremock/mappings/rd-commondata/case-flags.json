@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/refdata/commondata/caseflags/service-id=AAA3"
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "flags": [
+        {
+          "FlagDetails": []
+        }
+      ]
+    }
+  }
+}
