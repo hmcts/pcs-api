@@ -22,7 +22,6 @@ import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationRecipient;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplateLanguage;
-import uk.gov.hmcts.reform.pcs.notify.template.WarrantOutcomeEmailTemplate;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.TemplatePersonalisation;
 
 import java.io.IOException;
@@ -45,8 +44,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 import static uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType.ENFORCEMENT;
-import static uk.gov.hmcts.reform.pcs.notify.template.WarrantOutcomeEmailTemplate.WARRANT_OUTCOME_EXPIRED;
-import static uk.gov.hmcts.reform.pcs.notify.template.WarrantOutcomeEmailTemplate.WARRANT_OUTCOME_OTHER_INTERIM_RETURN;
 
 @ExtendWith(MockitoExtension.class)
 class EmailServiceTest {
