@@ -28,6 +28,6 @@ CREATE INDEX idx_notice_service_method_notice_of_possession_id
 -- The arrears on the day notice was served, the day total_rent_arrears was worked out, and how the arrears
 -- are proved: UPLOAD_STATEMENT or TABLE.
 ALTER TABLE public.rent_arrears
-    ADD COLUMN arrears_at_notice_date numeric(18,2),
+    ADD COLUMN arrears_at_notice numeric(18,2),
     ADD COLUMN total_rent_arrears_date date,
     ADD COLUMN proof_type varchar(20);
