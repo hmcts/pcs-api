@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.ObjectUtils;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.CounterClaimState;
@@ -19,6 +20,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDocumentVisibilityService;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppVisibilityService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.Collections;
 import java.util.List;
@@ -36,6 +39,7 @@ public class DocumentsView {
     private final UploadTimestampProvider uploadTimestampProvider;
     private final SecurityContextService securityContextService;
     private final OrderRepository orderRepository;
+    private final FeatureToggleService featureToggleService;
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity, String organisationId) {
         // CDAM only serves a document attached to a case to a user who can see it in the case. Bulk print and
@@ -89,9 +93,14 @@ public class DocumentsView {
                 .map(DocumentEntity::getId)
                 .toList());
 
+        // Posted evidence is a record of what was printed; users granted the flag see it, to check the print.
+        boolean showPostedEvidence = pcsCaseEntity.getDocuments().stream()
+            .anyMatch(document -> document.getType() == DocumentType.POSTED_EVIDENCE)
+            && featureToggleService.isEnabled(FeatureFlag.POSTED_EVIDENCE_CASE_FILE_VIEW);
+
         return pcsCaseEntity.getDocuments().stream()
-            .filter(documentEntity -> this.isDocumentVisibleToUser(documentEntity, pcsCaseEntity, userRoles,
-                                                                   organisationId, recipients))
+            .filter(documentEntity -> showPostedEvidence && documentEntity.getType() == DocumentType.POSTED_EVIDENCE
+                || this.isDocumentVisibleToUser(documentEntity, pcsCaseEntity, userRoles, organisationId, recipients))
             .map(this::toListValue)
             .collect(Collectors.toList());
     }
@@ -103,10 +112,18 @@ public class DocumentsView {
                        .filename(entity.getFileName())
                        .url(entity.getUrl())
                        .binaryUrl(entity.getBinaryUrl())
-                       .categoryId(entity.getCategoryId())
+                       .categoryId(categoryId(entity))
                        .uploadTimestamp(uploadTimestampProvider.uploadTimestamp(entity))
                        .build())
             .build();
+    }
+
+    // Case file view shows every folder to every user, so posted evidence goes in an existing one: a folder of its
+    // own would show, empty, to users not granted the flag.
+    private static String categoryId(DocumentEntity entity) {
+        return entity.getType() == DocumentType.POSTED_EVIDENCE
+            ? CaseFileCategory.CORRESPONDENCE.getId()
+            : entity.getCategoryId();
     }
 
     private boolean isDocumentVisibleToUser(DocumentEntity documentEntity, PcsCaseEntity pcsCaseEntity,

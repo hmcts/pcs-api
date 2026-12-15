@@ -29,6 +29,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.accesscode.AccessCodeLetterLanguage;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDocumentVisibilityService;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppVisibilityService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -67,6 +69,8 @@ class DocumentsViewTest {
 
     @Mock
     private OrderRepository orderRepository;
+    @Mock
+    private FeatureToggleService featureToggleService;
 
     private PCSCase pcsCase;
 
@@ -82,7 +86,7 @@ class DocumentsViewTest {
 
         underTest = new DocumentsView(userRoleService, genAppVisibilityService,
             enforcementDocumentVisibilityService, new UploadTimestampProvider(), securityContextService,
-            orderRepository);
+            orderRepository, featureToggleService);
     }
 
     @Test
@@ -233,6 +237,53 @@ class DocumentsViewTest {
             .satisfies(document -> assertThat(document.getValue().getFilename()).isEqualTo("claim.pdf"));
         // What internal users see is also what goes in the case bundle.
         assertThat(DocumentsView.isVisibleToInternalReaders(postedEvidence)).isFalse();
+    }
+
+    @Test
+    void shouldShowPostedEvidenceInCorrespondenceToUsersGrantedTheFlag() {
+        DocumentEntity postedEvidence = DocumentEntity.builder()
+            .id(UUID.randomUUID())
+            .fileName("CPD-01-IN1-evidence.pdf")
+            .url("evidence-url")
+            .categoryId("uncategorisedDocuments")
+            .type(DocumentType.POSTED_EVIDENCE)
+            .build();
+        DocumentEntity accessCodeLetter = DocumentEntity.builder()
+            .id(UUID.randomUUID())
+            .fileName("access-code.pdf")
+            .url("access-code-url")
+            .type(DocumentType.DEFENDANT_ACCESS_CODE)
+            .build();
+        when(pcsCaseEntity.getDocuments()).thenReturn(List.of(postedEvidence, accessCodeLetter));
+        when(featureToggleService.isEnabled(FeatureFlag.POSTED_EVIDENCE_CASE_FILE_VIEW)).thenReturn(true);
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity, ORGANISATION_ID);
+
+        // Access code letters stay out; the flag only shows posted evidence.
+        assertThat(pcsCase.getAllDocuments()).singleElement()
+            .satisfies(document -> {
+                assertThat(document.getValue().getFilename()).isEqualTo("CPD-01-IN1-evidence.pdf");
+                assertThat(document.getValue().getCategoryId()).isEqualTo("correspondence");
+            });
+        // The case bundle is unchanged.
+        assertThat(DocumentsView.isVisibleToInternalReaders(postedEvidence)).isFalse();
+    }
+
+    @Test
+    void shouldNotEvaluateThePostedEvidenceFlagForACaseWithoutPostedEvidence() {
+        DocumentEntity claim = DocumentEntity.builder()
+            .id(UUID.randomUUID())
+            .fileName("claim.pdf")
+            .url("claim-url")
+            .categoryId("statementsOfCase")
+            .build();
+        when(pcsCaseEntity.getDocuments()).thenReturn(List.of(claim));
+
+        underTest.setCaseFields(pcsCase, pcsCaseEntity, ORGANISATION_ID);
+
+        assertThat(pcsCase.getAllDocuments()).singleElement()
+            .satisfies(document -> assertThat(document.getValue().getCategoryId()).isEqualTo("statementsOfCase"));
+        verifyNoInteractions(featureToggleService);
     }
 
     @Test
