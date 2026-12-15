@@ -109,7 +109,7 @@ public class ClaimFormPayloadBuilder {
         partyMapper.mapUnderlessees(partiesByRole(claim, PartyRole.UNDERLESSEE_OR_MORTGAGEE), payloadBuilder);
 
         mapGrounds(claim.getClaimGrounds(), pcsCase.getTenancyLicence(), payloadBuilder);
-        mapNotice(claim.getNoticeOfPossession(), claim.isCitizenClaim(), payloadBuilder);
+        mapNotice(claim.getNoticeOfPossession(), claim.isPrivateLandlordClaim(), payloadBuilder);
         mapTenancyLicence(pcsCase.getTenancyLicence(), payloadBuilder);
         mapRentArrears(claim.getRentArrears(), payloadBuilder);
         mapAsbProhibitedConduct(claim.getAsbProhibitedConductEntity(), payloadBuilder);
@@ -148,9 +148,8 @@ public class ClaimFormPayloadBuilder {
         // equivalent of.
         payloadBuilder.showDescriptionOfGrounds(
             (isEngland || claim.isPrivateLandlordClaim()) && hasOtherGround);
-        payloadBuilder.showAsbSection(isWales && hasWalesAsbGround
-            && (!claim.isCitizenClaim() || claim.getAsbProhibitedConductEntity() != null));
-        // ExUI England claims never record a notice type, so only citizen claims show it in England.
+        payloadBuilder.showAsbSection(isWales && hasWalesAsbGround && claim.getAsbProhibitedConductEntity() != null);
+        // Manage Case does not ask for the type of notice served in England, so it shows only when one was recorded.
         boolean hasNoticeType = claim.getNoticeOfPossession() != null
             && isPopulated(claim.getNoticeOfPossession().getNoticeType());
         payloadBuilder.showNoticeType(noticeServedYes && (isWales || hasNoticeType));
@@ -470,7 +469,7 @@ public class ClaimFormPayloadBuilder {
         payloadBuilder.isNoOrAbsoluteOrOtherGrounds(hasAbsolute || hasOther);
     }
 
-    private void mapNotice(NoticeOfPossessionEntity notice, boolean citizenClaim,
+    private void mapNotice(NoticeOfPossessionEntity notice, boolean privateLandlordClaim,
                             ClaimFormPayload.ClaimFormPayloadBuilder payloadBuilder) {
         if (notice == null) {
             return;
@@ -502,7 +501,7 @@ public class ClaimFormPayloadBuilder {
         payloadBuilder.noticeServiceMethods(serviceMethods.isEmpty() ? null : serviceMethods);
         payloadBuilder.showNoticeServiceMethods(isYes(noticeServedEnum) && !serviceMethods.isEmpty());
 
-        if (citizenClaim) {
+        if (privateLandlordClaim) {
             mapNoticeUpload(notice, noticeServedEnum, payloadBuilder);
         } else {
             clearNoticeUploadFlags(payloadBuilder);
@@ -567,7 +566,7 @@ public class ClaimFormPayloadBuilder {
         }
     }
 
-    // The ExUI claim form does not print the "can you upload the notice?" answer, though ExUI records it.
+    // A social landlord's claim form does not print the "can you upload the notice?" answer, though it is recorded.
     private void clearNoticeUploadFlags(ClaimFormPayload.ClaimFormPayloadBuilder payloadBuilder) {
         payloadBuilder.showNoticeUploadQuestion(false);
         payloadBuilder.noticeUploadedYes(false);

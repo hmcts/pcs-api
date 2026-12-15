@@ -2,9 +2,6 @@ package uk.gov.hmcts.reform.pcs.ccd.view.builder;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -21,8 +18,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -30,21 +25,16 @@ import java.util.HashSet;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.lenient;
 
-@ExtendWith(MockitoExtension.class)
-class CitizenClaimTabDetailsBuilderTest {
+class PrivateLandlordClaimTabDetailsBuilderTest {
 
-    @Mock
-    private FeatureToggleService featureToggleService;
-
-    private CitizenClaimTabDetailsBuilder underTest;
+    private PrivateLandlordClaimTabDetailsBuilder underTest;
     private PcsCaseEntity pcsCaseEntity;
     private ClaimEntity claim;
 
     @BeforeEach
     void setUp() {
-        underTest = new CitizenClaimTabDetailsBuilder(featureToggleService);
+        underTest = new PrivateLandlordClaimTabDetailsBuilder();
         pcsCaseEntity = new PcsCaseEntity();
         pcsCaseEntity.setLegislativeCountry(LegislativeCountry.ENGLAND);
         pcsCaseEntity.setParties(new HashSet<>());
@@ -62,11 +52,6 @@ class CitizenClaimTabDetailsBuilderTest {
                                    .build());
     }
 
-    private void flag(boolean enabled) {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM))
-            .thenReturn(enabled);
-    }
-
     private PartyEntity claimant(String name) {
         PartyEntity party = new PartyEntity();
         party.setOrgName(name);
@@ -76,7 +61,6 @@ class CitizenClaimTabDetailsBuilderTest {
 
     @Test
     void shouldListEveryClaimantInTheSummaryAndDetailsTabs() {
-        flag(true);
         claimant("Jane Landlord");
         claimant("Joe Landlord");
         claimant("Jill Landlord");
@@ -97,7 +81,6 @@ class CitizenClaimTabDetailsBuilderTest {
 
     @Test
     void shouldShowTheFirstClaimantsContactPreferencesAndTextNumber() {
-        flag(true);
         PartyEntity first = claimant("Jane Landlord");
         first.setTextMessageNumber("07700 900123");
         first.setContactPreferences(ContactPreferencesEntity.builder()
@@ -120,7 +103,6 @@ class CitizenClaimTabDetailsBuilderTest {
 
     @Test
     void shouldLeaveTheTextNumberOutWhenTheClaimantDoesNotWantTexts() {
-        flag(true);
         PartyEntity first = claimant("Jane Landlord");
         first.setTextMessageNumber("07700 900123");
         first.setContactPreferences(ContactPreferencesEntity.builder()
@@ -139,7 +121,6 @@ class CitizenClaimTabDetailsBuilderTest {
 
     @Test
     void shouldShowTheStatementOfTruthAndLanguageUsed() {
-        flag(true);
         claim.setLanguageUsed(LanguageUsed.ENGLISH_AND_WELSH);
         claim.setStatementOfTruth(StatementOfTruthEntity.builder()
                                       .fullName("Jane Landlord")
@@ -158,8 +139,7 @@ class CitizenClaimTabDetailsBuilderTest {
     }
 
     @Test
-    void shouldLeaveTheDetailsAndSummaryTabsAloneForALegalRepresentativeClaim() {
-        flag(true);
+    void shouldLeaveTheDetailsAndSummaryTabsAloneForASocialLandlordClaim() {
         claim.setClaimantType(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING);
         claimCreator(null, "ORG1");
         claim.setLanguageUsed(LanguageUsed.ENGLISH);
@@ -187,22 +167,23 @@ class CitizenClaimTabDetailsBuilderTest {
     }
 
     @Test
-    void shouldLeaveTheDetailsTabAloneWithTheFlagOff() {
-        flag(false);
+    void shouldNameAnIndividualClaimantByTheirFirstAndLastNames() {
         claimant("Jane Landlord");
-        claimant("Joe Landlord");
+        PartyEntity individual = new PartyEntity();
+        individual.setFirstName("Sam");
+        individual.setLastName("Sharer");
+        claim.addParty(individual, PartyRole.CLAIMANT);
         CaseDetailsTab details = CaseDetailsTab.builder()
             .claimantInformation(ClaimantInformationTabDetails.builder().claimantName("Jane Landlord").build())
             .build();
 
         underTest.addCaseDetails(details, pcsCaseEntity);
 
-        assertThat(details.getClaimantInformation().getOtherClaimantNames()).isNull();
+        assertThat(details.getClaimantInformation().getOtherClaimantNames()).isEqualTo("Sam Sharer");
     }
 
     @Test
-    void shouldLeaveTheDetailsTabAloneForALegalRepresentativePrivateLandlordClaim() {
-        flag(true);
+    void shouldShowTheSameForALegalRepresentativePrivateLandlordClaim() {
         claimCreator(null, "ORG1");
         claim.setLanguageUsed(LanguageUsed.ENGLISH);
         claim.setStatementOfTruth(StatementOfTruthEntity.builder().fullName("A Solicitor").build());
@@ -215,15 +196,13 @@ class CitizenClaimTabDetailsBuilderTest {
 
         underTest.addCaseDetails(details, pcsCaseEntity);
 
-        assertThat(details).isEqualTo(CaseDetailsTab.builder()
-            .claimDetails(ClaimTabDetails.builder().build())
-            .claimantInformation(ClaimantInformationTabDetails.builder().claimantName("Jane Landlord").build())
-            .build());
+        assertThat(details.getClaimDetails().getLanguageUsed()).isEqualTo(LanguageUsed.ENGLISH.getLabel());
+        assertThat(details.getClaimantInformation().getOtherClaimantNames()).isEqualTo("Joe Landlord");
+        assertThat(details.getStatementOfTruthDetails().getFullName()).isEqualTo("A Solicitor");
     }
 
     @Test
-    void shouldShowTheCitizenAnswersOfAWalesClaimMadeByACitizen() {
-        flag(true);
+    void shouldShowThePrivateLandlordAnswersOfAWalesClaim() {
         pcsCaseEntity.setLegislativeCountry(LegislativeCountry.WALES);
         claim.setLanguageUsed(LanguageUsed.ENGLISH);
         claimant("Jane Landlord");
@@ -240,8 +219,7 @@ class CitizenClaimTabDetailsBuilderTest {
     }
 
     @Test
-    void shouldLeaveTheDetailsTabAloneForAWalesLegalRepresentativeClaim() {
-        flag(true);
+    void shouldLeaveTheDetailsTabAloneForAWalesCommunityLandlordClaim() {
         pcsCaseEntity.setLegislativeCountry(LegislativeCountry.WALES);
         claim.setClaimantType(ClaimantType.COMMUNITY_LANDLORD);
         claimCreator(null, "ORG1");

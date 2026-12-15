@@ -240,8 +240,8 @@ class CitizenPossessionClaimSubmitServiceTest {
                                                   new IntroductoryDemotedOtherRentSectionRoutingPolicy(),
                                                   new RegulatedTenancyRentSectionRoutingPolicy())));
         underTest = new CitizenPossessionClaimSubmitService(
-            pcsCaseService, pcsCaseRepository, partyService, new CitizenClaimCaseMapper(), addressMapper,
-            submissionRepository, feeService, paymentService, objectMapper, clock);
+            pcsCaseService, pcsCaseRepository, partyService, caseFlagService, new CitizenClaimCaseMapper(),
+            addressMapper, submissionRepository, feeService, paymentService, objectMapper, clock);
     }
 
     private CitizenPossessionClaimSubmitService.SubmittedClaim submit(CitizenPossessionClaim claim) {
@@ -355,7 +355,7 @@ class CitizenPossessionClaimSubmitServiceTest {
             .toList();
         assertThat(claimants.getFirst()).isSameAs(claimantStub);
         PartyEntity individual = claimants.get(1);
-        assertThat(individual.getOrgName()).isEqualTo("Sam Sharer");
+        assertThat(individual.getOrgName()).isNull();
         assertThat(individual.getFirstName()).isEqualTo("Sam");
         assertThat(individual.getNameKnown()).isEqualTo(VerticalYesNo.YES);
         assertThat(individual.getEmailAddress()).isEqualTo("sam@example.com");
@@ -830,10 +830,10 @@ class CitizenPossessionClaimSubmitServiceTest {
     }
 
     @Test
-    void shouldNameAnIndividualClaimantInOrgNameAsExUiDoes() {
+    void shouldNameAnIndividualClaimantByTheirNamesAsALegalRepresentativesClientIs() {
         submit(CitizenPossessionClaimFixtures.completeClaim());
 
-        assertThat(claimantStub.getOrgName()).isEqualTo("Jane Landlord");
+        assertThat(claimantStub.getOrgName()).isNull();
         assertThat(claimantStub.getFirstName()).isEqualTo("Jane");
         assertThat(claimantStub.getLastName()).isEqualTo("Landlord");
     }

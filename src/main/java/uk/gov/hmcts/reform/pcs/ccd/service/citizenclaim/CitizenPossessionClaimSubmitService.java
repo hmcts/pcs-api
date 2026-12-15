@@ -9,11 +9,9 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
-import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.payments.response.PaymentServiceResponse;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.PartySupport;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
@@ -36,6 +34,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
@@ -50,7 +49,6 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -67,6 +65,7 @@ public class CitizenPossessionClaimSubmitService {
     private final PcsCaseService pcsCaseService;
     private final PcsCaseRepository pcsCaseRepository;
     private final PartyService partyService;
+    private final CaseFlagService caseFlagService;
     private final CitizenClaimCaseMapper caseMapper;
     private final AddressMapper addressMapper;
     private final CitizenClaimSubmissionRepository submissionRepository;
@@ -78,6 +77,7 @@ public class CitizenPossessionClaimSubmitService {
     public CitizenPossessionClaimSubmitService(PcsCaseService pcsCaseService,
                                                PcsCaseRepository pcsCaseRepository,
                                                PartyService partyService,
+                                               CaseFlagService caseFlagService,
                                                CitizenClaimCaseMapper caseMapper,
                                                AddressMapper addressMapper,
                                                CitizenClaimSubmissionRepository submissionRepository,
@@ -88,6 +88,7 @@ public class CitizenPossessionClaimSubmitService {
         this.pcsCaseService = pcsCaseService;
         this.pcsCaseRepository = pcsCaseRepository;
         this.partyService = partyService;
+        this.caseFlagService = caseFlagService;
         this.caseMapper = caseMapper;
         this.addressMapper = addressMapper;
         this.submissionRepository = submissionRepository;
@@ -135,11 +136,11 @@ public class CitizenPossessionClaimSubmitService {
 
         PCSCase claimCase = caseMapper.toClaimCase(applicable, wales);
         claimCase.setPropertyAddress(claim.getPropertyAddress());
-        claimCase.setPartySupport(claimantSupport(claimant, applicable.getOtherInformation()));
         pcsCaseService.allocateRegionId(claimCase);
         pcsCaseService.createMainClaimOnCase(caseReference, claimCase);
+        recordClaimantSupport(claimant, applicable.getOtherInformation(), caseReference);
 
-        ClaimEntity claimEntity = pcsCaseEntity.getClaims().getFirst();
+        ClaimEntity claimEntity = pcsCaseEntity.getMainClaim();
         recordAnswersTheCaseDataHasNoFieldFor(claimEntity, pcsCaseEntity, applicable, wales);
         submissionRepository.save(CitizenClaimSubmissionEntity.builder()
                                       .claim(claimEntity)
@@ -162,15 +163,15 @@ public class CitizenPossessionClaimSubmitService {
                 "No claimant party on case " + pcsCaseEntity.getCaseReference()));
     }
 
-    private static List<ListValue<PartySupport>> claimantSupport(PartyEntity claimant,
-                                                                 CitizenClaimOtherInformation otherInformation) {
-        if (otherInformation == null || otherInformation.getSupportFlags() == null) {
-            return null;
+    /**
+     * The support the claimant asked for in the citizen service, recorded as their party's flags as the defendant's
+     * response records the defendant's.
+     */
+    private void recordClaimantSupport(PartyEntity claimant, CitizenClaimOtherInformation otherInformation,
+                                       long caseReference) {
+        if (otherInformation != null) {
+            caseFlagService.saveReasonableAdjustmentFlags(claimant, otherInformation.getSupportFlags(), caseReference);
         }
-        return List.of(ListValue.<PartySupport>builder()
-                           .id(claimant.getId().toString())
-                           .value(PartySupport.builder().supportFlags(otherInformation.getSupportFlags()).build())
-                           .build());
     }
 
     /**

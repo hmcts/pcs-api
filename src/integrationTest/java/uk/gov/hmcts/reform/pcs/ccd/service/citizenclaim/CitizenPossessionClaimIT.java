@@ -280,8 +280,8 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
             "select hwf_reference from help_with_fees where id in (select hwf_id from fee_payment "
                 + "where possession_claim_id = ?)", String.class, claim.getId()))
             .containsExactly("HWF-A1B-23C");
-        assertThat(submissionRepository.findByClaimId(claim.getId())).singleElement()
-            .satisfies(row -> assertThat(row.getSubmittedClaim()).contains("HWF-A1B-23C"));
+        assertThat(submissionRepository.findByClaimId(claim.getId())).hasValueSatisfying(
+            row -> assertThat(row.getSubmittedClaim()).contains("HWF-A1B-23C"));
     }
 
     @Test
@@ -567,6 +567,38 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("Creating a claim makes the case for the landlord, in the property's country, with their answers as "
+        + "its first draft")
+    void createsTheCaseForTheLandlord() {
+        long caseReference = newCaseReference();
+
+        assertThat(createClaim(caseReference, ENGLISH_PROPERTY, createEligibility(null)).getErrors()).isNullOrEmpty();
+
+        PcsCaseEntity created = pcsCaseService.loadCase(caseReference);
+        assertThat(created.getLegislativeCountry()).isEqualTo(LegislativeCountry.ENGLAND);
+        assertThat(created.getParties()).singleElement().satisfies(party -> {
+            assertThat(party.getIdamId()).isEqualTo(USER_ID);
+            assertThat(party.isClaimCreator()).isTrue();
+            assertThat(party.getOrganisationId()).isNull();
+        });
+        JsonNode draft = draftJson(caseReference).path("citizenPossessionClaim");
+        assertThat(draft.path("propertyAddress").path("PostCode").asText()).isEqualTo("BD10 0JB");
+        assertThat(draft.path("eligibility").path("claimantType").asText()).isEqualTo("PRIVATE_LANDLORD");
+        assertThat(draft.path("eligibility").path("isTrespass").asText()).isEqualTo("NO");
+        assertThat(draft.path("eligibility").path("whoIsClaiming").asText()).isEqualTo("MYSELF");
+        assertThat(draft.path("eligibility").path("legislativeCountry").asText()).isEqualTo("England");
+    }
+
+    @Test
+    @DisplayName("Creating a claim is refused while the journey is switched off")
+    void refusesToCreateAClaimWhileTheJourneyIsOff() {
+        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM);
+
+        assertThat(createClaim(ENGLISH_PROPERTY, createEligibility(null)).getErrors())
+            .containsExactly(CitizenCreatePossessionClaim.SERVICE_NOT_AVAILABLE);
+    }
+
+    @Test
     @DisplayName("Creating a claim makes a new case each time, however many claims the landlord has started")
     void createsANewCaseEachTime() {
         long first = newCaseReference();
@@ -695,8 +727,8 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         assertThat(submitted.getErrors()).isNullOrEmpty();
         assertThat(submitted.getState()).isEqualTo(State.PENDING_CASE_ISSUED);
         ClaimEntity claim = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow().getClaims().getFirst();
-        assertThat(submissionRepository.findByClaimId(claim.getId())).singleElement()
-            .satisfies(row -> assertThat(row.getSubmittedClaim()).doesNotContain("HWF-FOR-GED"));
+        assertThat(submissionRepository.findByClaimId(claim.getId())).hasValueSatisfying(
+            row -> assertThat(row.getSubmittedClaim()).doesNotContain("HWF-FOR-GED"));
     }
 
     private long newDraftCase() {
@@ -893,8 +925,8 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
             .extracting(ListValue::getValue)
             .containsExactly("Jane Landlord");
 
-        assertThat(submissionRepository.findByClaimId(claim.getId())).singleElement()
-            .satisfies(row -> assertThat(row.getSubmittedClaim())
+        assertThat(submissionRepository.findByClaimId(claim.getId())).hasValueSatisfying(
+            row -> assertThat(row.getSubmittedClaim())
                 .contains("tom.tenant@example.com", "rentHistoryTable", "\"rentDueDay\": 1")
                 .doesNotContain("confirmedSections"));
     }
@@ -994,7 +1026,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
             .getClaims().getFirst();
         assertThat(claim.getClaimParties())
             .filteredOn(party -> party.getRole() == PartyRole.CLAIMANT)
-            .extracting(party -> party.getParty().getOrgName())
+            .extracting(party -> party.getParty().getFirstName() + " " + party.getParty().getLastName())
             .containsExactlyInAnyOrder("Jane Landlord", "Sam Sharer");
     }
 
@@ -1436,7 +1468,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         entityManager.clear();
         UUID claimId = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow()
             .getClaims().getFirst().getId();
-        assertThat(submissionRepository.findByClaimId(claimId)).hasSize(1);
+        assertThat(submissionRepository.findByClaimId(claimId)).isPresent();
         entityManager.clear();
 
         pcsCaseService.deleteCase(caseReference);

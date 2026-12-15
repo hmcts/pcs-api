@@ -151,7 +151,7 @@ public class ClaimFormPayload implements FormPayload {
     // Every method the notice was served by; citizen and legal rep private landlord claims record them.
     private List<ClaimFormNoticeMethodRow> noticeServiceMethods;
     private boolean showNoticeServiceMethods;
-    // Citizen claims only; the ExUI claim form does not print the upload answer.
+    // Private landlord claims only; a social landlord's claim form does not print the upload answer.
     private boolean showNoticeUploadQuestion;
     private VerticalYesNo noticeUploadedYesNo;
     private boolean noticeUploadedYes;

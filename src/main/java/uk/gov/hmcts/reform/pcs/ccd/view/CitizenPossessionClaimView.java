@@ -27,14 +27,15 @@ public class CitizenPossessionClaimView {
     private final CitizenPossessionClaimCaseService citizenPossessionClaimCaseService;
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
-        if (!featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)) {
+        if (!featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)
+            || !pcsCaseEntity.isCitizenClaim()) {
             return;
         }
 
         Optional.ofNullable(pcsCaseEntity.getMainClaim())
             .flatMap(ClaimEntity::latestClaimFeePayment)
             .filter(payment -> payment.getServiceRequestReference() != null || payment.getHelpWithFees() != null)
-            .filter(payment -> pcsCaseEntity.isCitizenClaim() && isCurrentUserClaimCreator(pcsCaseEntity))
+            .filter(payment -> isCurrentUserClaimCreator(pcsCaseEntity))
             .ifPresent(payment -> pcsCase.setCitizenPossessionClaim(
                 CitizenPossessionClaim.builder()
                     .submission(CitizenClaimSubmission.builder()

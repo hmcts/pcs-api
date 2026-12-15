@@ -103,7 +103,6 @@ pcsCase:
             lastName: Sharer
             nameKnown: YES
             nameOverridden: NO
-            orgName: Sam Sharer
             phoneNumber: 07700900001
             phoneNumberProvided: YES
             removed: false
@@ -131,7 +130,6 @@ pcsCase:
             lastName: Landlord
             nameKnown: YES
             nameOverridden: NO
-            orgName: Jane Landlord
             phoneNumber: 07700900000
             phoneNumberProvided: YES
             removed: false
@@ -266,7 +264,6 @@ pcsCase:
       lastName: Sharer
       nameKnown: YES
       nameOverridden: NO
-      orgName: Sam Sharer
       phoneNumber: 07700900001
       phoneNumberProvided: YES
       removed: false
@@ -317,7 +314,6 @@ pcsCase:
       lastName: Landlord
       nameKnown: YES
       nameOverridden: NO
-      orgName: Jane Landlord
       phoneNumber: 07700900000
       phoneNumberProvided: YES
       removed: false

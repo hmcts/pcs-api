@@ -43,8 +43,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -144,9 +142,9 @@ public class PartyService {
     private void applyCitizenClaimantDetails(PartyEntity party, CitizenClaimantDetails details) {
         party.setNameKnown(VerticalYesNo.YES);
         party.setNameOverridden(YesOrNo.NO);
-        // Claimant name readers (case list, claimant tab, the defendant's journey) use orgName, as ExUI sets it
-        party.setOrgName(citizenClaimantName(details));
-        if (details.getIndividualOrOrganisation() != CitizenClaimantKind.ORGANISATION) {
+        if (details.getIndividualOrOrganisation() == CitizenClaimantKind.ORGANISATION) {
+            party.setOrgName(details.getOrganisationName());
+        } else {
             party.setFirstName(details.getFirstName());
             party.setLastName(details.getLastName());
         }
@@ -169,15 +167,6 @@ public class PartyService {
         preferences.setContactByText(details.getContactByText());
         preferences.setContactByPost(VerticalYesNo.YES);
         party.setContactPreferences(preferences);
-    }
-
-    private static String citizenClaimantName(CitizenClaimantDetails claimant) {
-        if (claimant.getIndividualOrOrganisation() == CitizenClaimantKind.ORGANISATION) {
-            return claimant.getOrganisationName();
-        }
-        return Stream.of(claimant.getFirstName(), claimant.getLastName())
-            .filter(StringUtils::isNotBlank)
-            .collect(Collectors.joining(" "));
     }
 
     public PartyEntity getPartyEntityByEntityId(UUID entityId, long caseReference) {

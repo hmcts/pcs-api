@@ -1,6 +1,10 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.ManyToOne;
 import org.hibernate.Hibernate;
@@ -9,6 +13,8 @@ import org.hibernate.annotations.UpdateTimestamp;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,9 +23,15 @@ import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.FlagDetail;
 import uk.gov.hmcts.ccd.sdk.type.Flags;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.reform.authorisation.generators.AuthTokenGenerator;
+import uk.gov.hmcts.reform.ccd.client.CaseAssignmentApi;
+import uk.gov.hmcts.reform.ccd.client.model.CaseAssignmentUserRolesResource;
 import uk.gov.hmcts.reform.payments.response.PaymentServiceResponse;
+import uk.gov.hmcts.ccd.sdk.CaseViewRequest;
+import uk.gov.hmcts.reform.pcs.ccd.PCSCaseView;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
@@ -47,6 +59,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimFormPayloadBuilder;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
@@ -83,6 +96,7 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.atLeastOnce;
@@ -100,6 +114,7 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
 
     private static final String SNAPSHOT_DIR = "src/integrationTest/resources/citizenclaim/parity";
     private static final String USER_ID = "8d2b3c0e-5f3a-4d43-9a3e-6a1a1d3b9c11";
+    private static final String CASEWORKER_ID = "0f5e7a1c-2b3d-4e5f-8a9b-0c1d2e3f4a5b";
     private static final String COMPLETE_CLAIM_JSON = "/citizenclaim/complete-citizen-possession-claim.json";
     private static final AddressUK ENGLISH_PROPERTY = AddressUK.builder()
         .addressLine1("1 Test Street").postTown("Bradford").postCode("BD10 0JB").build();
@@ -135,6 +150,16 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
     private FeatureToggleService featureToggleService;
     @Autowired
     private LocationReferenceService locationReferenceService;
+    @Autowired
+    private PCSCaseView pcsCaseView;
+    @Autowired
+    private ObjectMapper objectMapper;
+    @Autowired
+    private AuthTokenGenerator authTokenGenerator;
+    @Autowired
+    private CaseAssignmentApi caseAssignmentApi;
+    @Autowired
+    private ClaimFormPayloadBuilder claimFormPayloadBuilder;
 
     @BeforeEach
     void setUp() throws IOException {
@@ -324,13 +349,92 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
         assertThat(persisted.getCaseSubtypeKey()).isNull();
     }
 
+    @ParameterizedTest
+    @EnumSource(value = LegislativeCountry.class, names = {"ENGLAND", "WALES"})
+    @DisplayName("A claim reads the same, in the tabs and on the claim form, whether a citizen or a legal "
+        + "representative made it")
+    void readsTheSameWhoeverMadeTheClaim(LegislativeCountry country) throws Exception {
+        doReturn("Bearer user").when(securityContextService).getCurrentUserAuthToken();
+        doReturn("s2s").when(authTokenGenerator).generate();
+        doReturn(CaseAssignmentUserRolesResource.builder().caseAssignmentUserRoles(List.of()).build())
+            .when(caseAssignmentApi).getUserRoles(anyString(), anyString(), anyList(), anyList());
+        CitizenPossessionClaim answers = country == LegislativeCountry.WALES ? walesStandardClaim() : completeClaim();
+        answers.getClaimant().setMultipleClaimants(VerticalYesNo.YES);
+        answers.setAdditionalClaimants(List.of(additionalClaimant(CitizenClaimAdditionalClaimant.builder()
+            .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL)
+            .firstName("Sam").lastName("Sharer")
+            .address(ENGLISH_PROPERTY)
+            .contactByPhone(VerticalYesNo.NO).contactByText(VerticalYesNo.NO)
+            .build())));
+        long caseReference = submitClaim(country, answers);
+        final ClaimRead citizenRead = read(caseReference);
+
+        PcsCaseEntity pcsCase = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow();
+        pcsCase.getParties().stream().filter(party -> party.isClaimCreator()).forEach(creator -> {
+            creator.setIdamId(null);
+            creator.setOrganisationId("ORG1");
+        });
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(pcsCaseRepository.findByCaseReference(caseReference).orElseThrow().isCitizenClaim()).isFalse();
+
+        assertThat(read(caseReference)).isEqualTo(citizenRead);
+    }
+
+    /**
+     * What a claim reads as, as JSON with list order and the ids the view gives list items on each read left out.
+     */
+    private record ClaimRead(String summaryTab, String caseDetailsTab, String casePartiesTab, String claimForm) {
+    }
+
+    private static final Pattern GENERATED_ID =
+        Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+
+    private String normalised(Object value) {
+        JsonNode tree = sortArrays(objectMapper.valueToTree(value));
+        return GENERATED_ID.matcher(tree.toString()).replaceAll("<id>");
+    }
+
+    private static JsonNode sortArrays(JsonNode node) {
+        if (node.isArray()) {
+            List<JsonNode> items = new ArrayList<>();
+            node.forEach(item -> items.add(sortArrays(item)));
+            items.sort(Comparator.comparing(item -> GENERATED_ID.matcher(item.toString()).replaceAll("<id>")));
+            ArrayNode sorted = JsonNodeFactory.instance.arrayNode();
+            items.forEach(sorted::add);
+            return sorted;
+        }
+        if (node.isObject()) {
+            ObjectNode copy = JsonNodeFactory.instance.objectNode();
+            node.properties().forEach(field -> copy.set(field.getKey(), sortArrays(field.getValue())));
+            return copy;
+        }
+        return node;
+    }
+
+    /**
+     * The claim as a caseworker reads it, so what the viewer may see does not depend on who made the claim.
+     */
+    private ClaimRead read(long caseReference) {
+        doReturn(UserInfo.builder().uid(CASEWORKER_ID).roles(List.of("caseworker-pcs")).build())
+            .when(securityContextService).getCurrentUserDetails();
+        doReturn(CASEWORKER_ID).when(securityContextService).getCurrentUserId();
+        PCSCase viewed = pcsCaseView.getCase(new CaseViewRequest<>(caseReference, State.PENDING_CASE_ISSUED));
+        ClaimRead read = new ClaimRead(normalised(viewed.getSummaryTab()), normalised(viewed.getCaseDetailsTab()),
+                                       normalised(viewed.getCasePartiesTab()),
+                                       normalised(claimFormPayloadBuilder.build(
+                                           pcsCaseRepository.findByCaseReference(caseReference).orElseThrow())));
+        entityManager.clear();
+        return read;
+    }
+
     private String submit(LegislativeCountry country, CitizenPossessionClaim answers) {
         long caseReference = submitClaim(country, answers);
         PcsCaseEntity persisted = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow();
         StringBuilder snapshot = new StringBuilder();
         new EntityDump(snapshot).dump("pcsCase", persisted, 0);
         submissionRepository.findByClaimId(persisted.getClaims().getFirst().getId())
-            .forEach(row -> snapshot.append("citizenClaimSubmission: 1 row\n"));
+            .ifPresent(row -> snapshot.append("citizenClaimSubmission: 1 row\n"));
         return snapshot.toString();
     }
 

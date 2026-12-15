@@ -15,8 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
+import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -25,18 +24,15 @@ import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.DATE_FORMATTER;
 
 /**
- * Adds to the tabs what only a citizen claim shows: the other claimants, the first claimant's contact preferences,
- * the statement of truth and the language the claim was made in. Legal representative claims do not show them.
- * Behind the private landlord make a claim flag.
+ * Adds to the tabs what a private landlord's claim holds and a social landlord's does not: the other claimants, the
+ * first claimant's contact preferences, the statement of truth and the language the claim was made in.
  */
 @Component
 @RequiredArgsConstructor
-public class CitizenClaimTabDetailsBuilder {
-
-    private final FeatureToggleService featureToggleService;
+public class PrivateLandlordClaimTabDetailsBuilder {
 
     public void addSummaryOtherClaimantNames(SummaryTab summaryTab, PcsCaseEntity pcsCaseEntity) {
-        if (summaryTab == null || summaryTab.getClaimantDetails() == null || !isCitizenClaim(pcsCaseEntity)) {
+        if (summaryTab == null || summaryTab.getClaimantDetails() == null || !isPrivateLandlordClaim(pcsCaseEntity)) {
             return;
         }
         summaryTab.getClaimantDetails().setOtherClaimantNames(otherClaimantNames(pcsCaseEntity.getMainClaim()));
@@ -47,7 +43,7 @@ public class CitizenClaimTabDetailsBuilder {
      * claim was made in to the Case Details tab.
      */
     public void addCaseDetails(CaseDetailsTab caseDetailsTab, PcsCaseEntity pcsCaseEntity) {
-        if (caseDetailsTab == null || !isCitizenClaim(pcsCaseEntity)) {
+        if (caseDetailsTab == null || !isPrivateLandlordClaim(pcsCaseEntity)) {
             return;
         }
         ClaimEntity claim = pcsCaseEntity.getMainClaim();
@@ -73,15 +69,9 @@ public class CitizenClaimTabDetailsBuilder {
         }
     }
 
-    private boolean isCitizenClaim(PcsCaseEntity pcsCaseEntity) {
-        return featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)
-            && pcsCaseEntity != null
-            && hasCitizenClaim(pcsCaseEntity);
-    }
-
-    private static boolean hasCitizenClaim(PcsCaseEntity pcsCaseEntity) {
-        return mainClaim(pcsCaseEntity)
-            .map(ClaimEntity::isCitizenClaim)
+    private static boolean isPrivateLandlordClaim(PcsCaseEntity pcsCaseEntity) {
+        return pcsCaseEntity != null && mainClaim(pcsCaseEntity)
+            .map(ClaimEntity::isPrivateLandlordClaim)
             .orElse(false);
     }
 
@@ -98,7 +88,8 @@ public class CitizenClaimTabDetailsBuilder {
 
     private static String otherClaimantNames(ClaimEntity claim) {
         String names = claimants(claim).stream().skip(1)
-            .map(PartyEntity::getOrgName)
+            .map(party -> PartyDisplayMapper.displayName(party.getOrgName(), party.getFirstName(),
+                                                         party.getLastName()))
             .filter(StringUtils::isNotBlank)
             .collect(Collectors.joining(", "));
         return names.isEmpty() ? null : names;

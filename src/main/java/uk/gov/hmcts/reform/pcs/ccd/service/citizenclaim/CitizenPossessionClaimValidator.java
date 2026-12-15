@@ -681,12 +681,14 @@ public class CitizenPossessionClaimValidator {
     private static void requireRentInterval(CitizenClaimRentArrears rentArrears, List<String> errors) {
         if (rentArrears.getRentPaymentPattern() == null) {
             errors.add(required("rentArrears.rentPaymentPattern"));
-        } else if (rentArrears.getRentPaymentPattern() == CitizenClaimRentPaymentPattern.FIXED_INTERVALS
-            && rentArrears.getProofType() == CitizenClaimRentProofType.TABLE) {
-            if (rentArrears.getRentIntervalCount() == null || rentArrears.getRentIntervalCount() < 1) {
+        } else if (rentArrears.getRentPaymentPattern() == CitizenClaimRentPaymentPattern.FIXED_INTERVALS) {
+            boolean createsStatement = rentArrears.getProofType() == CitizenClaimRentProofType.TABLE;
+            Integer count = rentArrears.getRentIntervalCount();
+            // The daily rent is worked out from any count given, so one under 1 is refused whatever the proof
+            if (createsStatement && count == null || count != null && count < 1) {
                 errors.add(required("rentArrears.rentIntervalCount"));
             }
-            if (rentArrears.getRentIntervalUnit() == null) {
+            if (createsStatement && rentArrears.getRentIntervalUnit() == null) {
                 errors.add(required("rentArrears.rentIntervalUnit"));
             }
         }

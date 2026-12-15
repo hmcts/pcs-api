@@ -95,7 +95,6 @@ pcsCase:
             lastName: Landlord
             nameKnown: YES
             nameOverridden: NO
-            orgName: Jane Landlord
             pcqId: pcq-0001
             phoneNumber: 07700900000
             phoneNumberProvided: YES
@@ -246,7 +245,6 @@ pcsCase:
       lastName: Landlord
       nameKnown: YES
       nameOverridden: NO
-      orgName: Jane Landlord
       pcqId: pcq-0001
       phoneNumber: 07700900000
       phoneNumberProvided: YES

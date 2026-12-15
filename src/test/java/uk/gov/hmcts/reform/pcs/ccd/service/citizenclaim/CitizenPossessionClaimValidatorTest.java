@@ -373,6 +373,19 @@ class CitizenPossessionClaimValidatorTest {
         assertThat(validate(claim)).isEmpty();
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {0, -2})
+    void shouldRefuseAnIntervalCountUnderOneWhateverTheProof(int count) {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getRentArrears().setRentFrequency(RentPaymentFrequency.OTHER);
+        claim.getRentArrears().setRentPaymentPattern(CitizenClaimRentPaymentPattern.FIXED_INTERVALS);
+        claim.getRentArrears().setProofType(CitizenClaimRentProofType.UPLOAD_STATEMENT);
+        claim.getRentArrears().setRentIntervalCount(count);
+        claim.getRentArrears().setRentIntervalUnit(CitizenClaimRentIntervalUnit.WEEKS);
+
+        assertThat(validate(claim)).containsExactly("REQUIRED:rentArrears.rentIntervalCount");
+    }
+
     @Test
     void shouldNotNeedAnIntervalForInformalRent() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
