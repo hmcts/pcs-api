@@ -87,6 +87,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaim
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.CaseDetailsTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.parties.CasePartiesTab;
+import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.BreathingSpaceTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.SummaryTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.ASBQuestionsDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
@@ -479,6 +480,9 @@ public class PCSCase {
     @JsonUnwrapped(prefix = "wales")
     @CCD
     private GroundsReasonsWales groundsReasonsWales;
+
+    @CCD(searchable = false)
+    private YesOrNo hasActiveBreathingSpace;
 
     @JsonUnwrapped
     @CCD
@@ -1089,6 +1093,13 @@ public class PCSCase {
     @CCD(searchable = false, access = {PartyVisibleTabAccess.class})
     private SummaryTab summaryTab;
 
+    @CCD(
+        label = "Breathing space details",
+        searchable = false,
+        access = {InternalTabAccess.class}
+    )
+    private BreathingSpaceTabDetails breathingSpaceSummaryDetails;
+
     @JsonUnwrapped(prefix = "detailsTab_")
     @CCD(access = {PartyVisibleTabAccess.class})
     private CaseDetailsTab caseDetailsTab;
@@ -1320,6 +1331,10 @@ public class PCSCase {
         typeOverride = FieldType.TTL
     )
     private TTL ttl;
+
+    @CCD(label = "Are you sure you want to permanently delete this case? You will no longer be able to view "
+            + "the details in the future.")
+    private YesOrNo deleteDraftClaim;
     
     public boolean caseManagementR2Enabled() {
         return featureFlags != null && featureFlags.getCaseManagementR2Enabled() == VerticalYesNo.YES;
