@@ -79,13 +79,36 @@ test.describe('[Enforcement - Breathing Space Caseworker] HDPI-6354 @nightly', a
   );
 });
 
+/*
+ * HDPI-6345: continues the HDPI-6354 flow - claim (beforeEach), caseworker enters breathing space, caseworker lifts it.
+ * The caseworker steps run in their own signed-out session so the shared LA login is never signed out.
+ */
 test.describe('[Enforcement - Lift Breathing Space Caseworker] @nightly', async () => {
-    test('Caseworker lifts breathing space after entering it - Lift event, screen, Cancel and Save and continue @enforcement @regression',
+  test('Caseworker lifts breathing space after entering it',
+    {
+      tag: ['@enforcement', '@regression'],
+      annotation: [
+        { type: 'issue', description: 'HDPI-6345' },
+        {
+          type: 'ac',
+          description:
+            'HDPI-6345 AC01 Display Lift Breathing Space event, AC02 Navigate to Lift Breathing Space screen, ' +
+            'AC03 Display Lift Breathing Space screen, AC04 Display type of Breathing Space (Standard, Mental Health Crisis Moratorium, Not provided), ' +
+            'AC05 No Previous button (interim: shown disabled, BA to confirm), ' +
+            'AC06 Continue to Breathing Space Will Be Lifted screen, AC07 Cancel Lift Breathing Space',
+        },
+      ],
+    },
     async () => {
-      await performAction('enterBreathingSpaceAsCaseworkerInNewSession');
-      await performAction('liftBreathingSpaceAsCaseworkerInNewSession', {
-        claimantName: submitCaseApiData.submitCasePayload().claimantName,
-        firstDefendant: defendantDetails[0],
+      await test.step('Given the caseworker has entered breathing space on the case', async () => {
+        await performAction('enterBreathingSpaceAsCaseworkerInNewSession');
+      });
+
+      await test.step('When the caseworker lifts breathing space', async () => {
+        await performAction('liftBreathingSpaceAsCaseworkerInNewSession', {
+          claimantName: submitCaseApiData.submitCasePayload().claimantName,
+          defendants: [...defendantDetails],
+        });
       });
     });
 });

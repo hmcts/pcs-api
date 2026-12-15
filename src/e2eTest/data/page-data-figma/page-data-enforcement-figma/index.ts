@@ -42,3 +42,5 @@ export * from '@data/page-data-figma/page-data-enforcement-figma/enforceTheOrder
 export * from '@data/page-data-figma/page-data-enforcement-figma/enforceTheOrderstatementOfTruthWrit.page.data';
 export * from 'data/page-data-figma/page-data-enforcement-figma/payTheClaimFeeConfirm.page.data';
 export * from 'data/page-data-figma/page-data-enforcement-figma/checkYourAnswersEnforcement.page.data';
+export * from '@data/page-data-figma/page-data-enforcement-figma/liftBreathingSpace.page.data';
+export * from '@data/page-data-figma/page-data-enforcement-figma/liftBreathingSpaceConfirm.page.data';

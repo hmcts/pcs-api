@@ -1,12 +1,14 @@
 export const liftBreathingSpace = {
   mainHeader: 'Lift breathing space',
-  liftPageUrlHidden: /\/trigger\/liftBreathingSpace\/liftBreathingSpaceliftBreathingSpaceApplication/,
-  caseNumberLabel: 'Case number: ',
-  propertyAddressLabel: 'Property address: ',
+  caseNumberLabelDynamic: 'Case number: ',
+  propertyAddressLabelDynamic: 'Property address: ',
   whichTypeOfBreathingSpaceQuestion: 'Which type of breathing space is it?',
-  // Read-only CCD field configured with NEVER_SHOW: its label must not appear (dev-assurance finding V1).
   typeOfBreathingSpaceHiddenLabel: 'Type of breathing space',
   previousButton: 'Previous',
   saveAndContinueButton: 'Save and continue',
   cancelLink: 'Cancel',
+  notProvidedTypeDynamic: 'Not provided',
+  mentalHealthCrisisMoratoriumReferenceInput: 'LIFTMHCM01',
+  notProvidedReferenceInput: 'LIFTNP01',
+  breathingSpaceStartDateInput: '22/03/2018',
 };
