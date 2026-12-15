@@ -100,9 +100,10 @@ public class ClaimFormService {
                 reportRentStatementFailure(caseReference, statement.failure());
             }
         } catch (Exception e) {
-            // Delete while the interrupt flag is still clear, so the dm-store call is not itself interrupted
+            // Clear the interrupt flag while the renders are deleted, so the dm-store call is not itself interrupted
+            boolean interrupted = Thread.interrupted() || e.getCause() instanceof InterruptedException;
             deleteRenderedDocuments(caseReference, dmStoreUrl, rentStatementUrl);
-            if (e.getCause() instanceof InterruptedException) {
+            if (interrupted) {
                 Thread.currentThread().interrupt();
             }
             throw e;
@@ -238,13 +239,15 @@ public class ClaimFormService {
     /**
      * Waits {@code retryPauseMillis} doubled for each earlier retry: 2s then 4s by default.
      *
-     * @throws IllegalStateException when interrupted; the interrupt flag is left clear for the caller to restore
-     *                               once it has cleaned up (see {@link #generateAndAttach})
+     * @throws IllegalStateException when interrupted; the interrupt flag is set again, and {@link #generateAndAttach}
+     *                               clears it while it cleans up, then restores it
      */
     private void pauseBeforeRetry(int attempt) {
         try {
             Thread.sleep(retryPauseMillis << (attempt - 1));
         } catch (InterruptedException e) {
+            // Restore the flag for whoever handles the failure; generateAndAttach clears it while it cleans up
+            Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while retrying the rent statement render", e);
         }
     }
