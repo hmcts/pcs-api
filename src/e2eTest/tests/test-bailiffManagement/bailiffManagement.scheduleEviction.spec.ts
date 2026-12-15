@@ -71,7 +71,7 @@ test.describe('Bailiff management - Bailiff schedules eviction @nightly', async 
         await performAction('validateEvictionDetails', { submitPayload: submitCaseApiData.submitCasePayloadCaseFileView() });
       });
       await test.step('And the user sees an error when the date and time is missing or in the past', async () => {
-        await performAction('errorValidationScheduleEviction');
+        await performAction('errorValidationScheduleEviction', scheduleEviction.errorValidation);
       });
       await test.step(`When the user answers "${eviction.dispenseWithService}" to dispense with service and schedules the eviction for today`, async () => {
         await performAction('scheduleEviction', eviction);

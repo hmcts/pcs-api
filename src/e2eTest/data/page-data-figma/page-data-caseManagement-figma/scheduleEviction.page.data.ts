@@ -1,3 +1,9 @@
+// Yesterday 10:30 is in the past wherever the test runs; hour 25 is not a real time.
+const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+const yesterdayDate = `${yesterday.getDate()}/${yesterday.getMonth() + 1}/${yesterday.getFullYear()}`;
+const pastDateTime = `${yesterdayDate}/10/30`;
+const invalidDateTime = `${yesterdayDate}/25/30`;
+
 export const scheduleEviction = {
   mainHeader: `Schedule eviction`,
   evictionDetailsHeader: `Eviction details`,
@@ -18,8 +24,13 @@ export const scheduleEviction = {
   continueButton: `Continue`,
   cancelLink: `Cancel`,
   thereIsAProblemErrorMessageHeader: `There is a problem`,
-  errorMessages: {
-    dateRequired: `Enter the date and time you want to schedule the eviction`,
-    dateInPast: `The date and time of the eviction must be in the future`,
+  errorValidation: `YES`,
+  errorValidationType: { one: `dateTimeField` },
+  errorValidationField: {
+    errorDateTimeField: [
+      { type: `empty`, input: `empty`, errMessage: `Enter the date and time you want to schedule the eviction`, errInlineMessage: `Enter the date and time you want to schedule the eviction` },
+      { type: `invalid`, dateTime: invalidDateTime, errMessage: `Enter a real date and time for the eviction`, errInlineMessage: `Enter a real date and time for the eviction` },
+      { type: `past`, dateTime: pastDateTime, errMessage: `The date and time of the eviction must be in the future`, errInlineMessage: `The date and time of the eviction must be in the future` },
+    ],
   },
 };

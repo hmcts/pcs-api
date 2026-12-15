@@ -108,7 +108,7 @@ export class ActionCMRegistry {
     ['recordWarrantReturn', new CaseManagementAction()],
     ['validateEvictionDetails', new CaseManagementAction()],
     ['validateScheduleEvictionOnLoad', new CaseManagementAction()],
-    ['errorValidationScheduleEviction', new CaseManagementAction()],
+    ['errorValidationScheduleEviction', new ErrorValidationAction()],
     ['scheduleEviction', new CaseManagementAction()],
     ['validateScheduleEvictionCheckYourAnswers', new CaseManagementAction()],
     ['changeScheduleEviction', new CaseManagementAction()],

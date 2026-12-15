@@ -6,7 +6,8 @@ import {
   addReviewDates, changeCaseState, enterGenappApplication, enterGenAppapplicationFee,
   enterGenAppConsentAndNotice, enterGenAppHearingDate, manageHearing, selectDocument, uploadADocument,
   enterGenAppUploadGeneralApplication, addJudicialNotes, recordWarrantReturn,
-  decideEnforcement
+  decideEnforcement,
+  scheduleEviction
 } from '@data/page-data-figma/page-data-caseManagement-figma';
 import { allPartyDetails } from './caseManagement.action';
 import { CaseManagementCommonUtils } from './caseManagementUtils.action';
@@ -31,6 +32,7 @@ export class ErrorValidationAction implements IAction {
       ['errorValidationAddJudicialNotes', () => this.errorValidationAddJudicialNotes(errorFlag as string)],
       ['errorValidationRecordWarrantReturn', () => this.errorValidationRecordWarrantReturn(errorFlag as string)],
       ['errorValidationDecideEnforcementPage', () => this.errorValidationDecideEnforcementPage(errorFlag as string)],
+      ['errorValidationScheduleEviction', () => this.errorValidationScheduleEviction(errorFlag as string)],
     ]);
     const actionToPerform = actionsMap.get(action);
     if (!actionToPerform) throw new Error(`No action found for '${action}'`);
@@ -387,6 +389,23 @@ export class ErrorValidationAction implements IAction {
       });
     }
   }
+  private async errorValidationScheduleEviction(validationReq: string) {
+    if (validationReq === 'YES') {
+      await performAction('inputErrorValidation', {
+        validationType: scheduleEviction.errorValidationType.one,
+        inputArray: scheduleEviction.errorValidationField.errorDateTimeField,
+        header: scheduleEviction.thereIsAProblemErrorMessageHeader,
+        question: scheduleEviction.whenDoYouWantToScheduleQuestion,
+        label1: scheduleEviction.dayTextLabel,
+        label2: scheduleEviction.monthTextLabel,
+        label3: scheduleEviction.yearTextLabel,
+        label4: scheduleEviction.hourTextLabel,
+        label5: scheduleEviction.minuteTextLabel,
+        button: scheduleEviction.continueButton
+      });
+    }
+  }
+
   private async errorValidationDecideEnforcementPage(validationReq: string) {
 
     if (validationReq === 'YES') {

@@ -110,7 +110,6 @@ export class CaseManagementAction implements IAction {
       ['recordWarrantReturn', () => this.recordWarrantReturn(page, fieldName as actionRecord)],
       ['validateEvictionDetails', () => this.validateEvictionDetails(page, fieldName as actionRecord)],
       ['validateScheduleEvictionOnLoad', () => this.validateScheduleEvictionOnLoad(fieldName as actionRecord)],
-      ['errorValidationScheduleEviction', () => this.errorValidationScheduleEviction()],
       ['scheduleEviction', () => this.scheduleEviction(fieldName as actionRecord)],
       ['validateScheduleEvictionCheckYourAnswers', () => this.validateScheduleEvictionCheckYourAnswers(fieldName as actionRecord)],
       ['changeScheduleEviction', () => this.changeScheduleEviction(fieldName as actionRecord)],
@@ -1064,14 +1063,6 @@ private async validateReferenceNumberLengthError() {
     await performValidation('buttonToBeDisabled', scheduleEviction.previousButton);
   }
 
-  private async errorValidationScheduleEviction(): Promise<void> {
-    await performAction('clickButton', scheduleEviction.continueButton);
-    await performValidation('errorMessage', { header: scheduleEviction.thereIsAProblemErrorMessageHeader, message: scheduleEviction.errorMessages.dateRequired });
-    await this.enterScheduledEvictionDateTime(CaseManagementCommonUtils.getScheduledEvictionDateTime(-24 * 60));
-    await performAction('clickButton', scheduleEviction.continueButton);
-    await performValidation('errorMessage', { header: scheduleEviction.thereIsAProblemErrorMessageHeader, message: scheduleEviction.errorMessages.dateInPast });
-  }
-
   private async scheduleEviction(eviction: actionRecord): Promise<void> {
     await performAction('clickRadioButton', { question: scheduleEviction.dispenseWithServiceQuestion, option: eviction.dispenseWithService });
     await this.enterScheduledEvictionDateTime(eviction.dateTime as actionRecord);
@@ -1338,6 +1329,19 @@ private async validateReferenceNumberLengthError() {
               });
             }
             break;
+
+          case 'dateTimeField': {
+            // GOV.UK date and time group (Day, Month, Year, Hour, Minute): item.dateTime is D/M/YYYY/HH/mm; 'empty' clears every field.
+            const labels = [validationArr.label1, validationArr.label2, validationArr.label3, validationArr.label4, validationArr.label5];
+            const values = item.type === 'empty' ? ['', '', '', '', ''] : String(item.dateTime).split('/');
+            for (const [index, label] of labels.entries()) {
+              await performAction('inputText', label, values[index]);
+            }
+            await performAction('clickButton', validationArr.button);
+            await performValidation('inputError', validationArr.question, item.errInlineMessage);
+            await performValidation('errorMessage', { header: validationArr.header, message: item.errMessage });
+            break;
+          }
 
           case 'dateRadioOption':
             let dateOfReview: string = CaseManagementCommonUtils.getRandomDate(item.type as string);
