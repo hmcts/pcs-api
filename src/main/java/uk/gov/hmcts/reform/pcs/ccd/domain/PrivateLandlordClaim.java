@@ -16,6 +16,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGround
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGroundReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGroundReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WelshCompliance;
 
 import java.util.List;
 import java.util.Set;
@@ -80,4 +81,7 @@ public class PrivateLandlordClaim {
         access = {CitizenAccess.class, DefendantReadAccess.class}
     )
     private String noticeNotServedReason;
+
+    @CCD(searchable = false)
+    private WelshCompliance welshCompliance;
 }

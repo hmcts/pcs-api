@@ -1,5 +1,17 @@
 package uk.gov.hmcts.reform.pcs;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsReasonsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PrivateLandlordDiscretionaryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGroundReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredAdditionalMandatoryGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredRentArrearsGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredRentArrearsPossessionGrounds;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DocumentServiceDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WalesDocuments;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WelshCompliance;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthAgreementClaimant;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -15,10 +27,12 @@ import uk.gov.hmcts.reform.ccd.client.model.CaseDetails;
 import uk.gov.hmcts.reform.ccd.client.model.CaseResource;
 import uk.gov.hmcts.reform.ccd.client.model.StartEventResponse;
 import uk.gov.hmcts.reform.idam.client.IdamClient;
-import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
@@ -27,22 +41,14 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentStatement;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWalesGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
-import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
-import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
@@ -114,13 +120,15 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
 
     @Test
     void citizenCanClaimForAPropertyInWalesWithItsGroundsAndMandatoryDocuments() throws Exception {
-        CitizenClaimTenancy walesAnswers = CitizenClaimTenancy.builder()
+        WalesDocuments walesDocuments = WalesDocuments.builder()
             .hasEnergyPerformanceCertificate(VerticalYesNo.NO)
-            .noEnergyPerformanceCertificateReason("Not issued")
+            .noEpcReason("Not issued")
             .hasGasSafetyReport(VerticalYesNo.NO)
-            .noGasSafetyReportReason("No gas supply")
+            .noGasReportReason("No gas supply")
             .hasElectricalInstallationConditionReport(VerticalYesNo.NO)
-            .noElectricalInstallationConditionReason("Not carried out")
+            .noEicrReason("Not carried out")
+            .build();
+        WelshCompliance walesAnswers = WelshCompliance.builder()
             .energyPerformanceServed(VerticalYesNo.NO)
             .noEnergyPerformanceServedReason("Not issued")
             .gasSafetyReportServed(VerticalYesNo.NO)
@@ -128,8 +136,8 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
             .electricalInstallationServed(VerticalYesNo.NO)
             .noElectricalInstallationServedReason("Not carried out")
             .writtenTermsServed(VerticalYesNo.YES)
-            .writtenTermsService(CitizenClaimServiceDetails.builder()
-                                     .methods(Set.of(CitizenClaimNoticeMethod.FIRST_CLASS_POST))
+            .writtenTermsService(DocumentServiceDetails.builder()
+                                     .methods(Set.of(NoticeServiceMethod.FIRST_CLASS_POST))
                                      .postedDate(LocalDate.of(2023, 4, 1))
                                      .build())
             .writtenTermsAvailable(VerticalYesNo.NO)
@@ -146,7 +154,8 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
                                                .hasCopyOfLicence(VerticalYesNo.NO)
                                                .reasonsForNoLicenceDocuments("Lost it")
                                                .build())
-            .tenancy(walesAnswers)
+            .requiredDocumentsWales(walesDocuments)
+            .welshCompliance(walesAnswers)
             .build();
 
         CitizenPossessionClaim startedDraft =
@@ -156,7 +165,7 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
     }
 
     private CitizenPossessionClaim createSaveAndSubmit(AddressUK propertyAddress, CitizenPossessionClaim tenancy,
-                                                       CitizenClaimGrounds grounds) throws Exception {
+                                                       CitizenPossessionClaim grounds) throws Exception {
         CitizenClaimEligibility eligibility = CitizenClaimEligibility.builder()
             .claimantType(ClaimantType.PRIVATE_LANDLORD)
             .isTrespass(VerticalYesNo.NO)
@@ -202,36 +211,34 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
     }
 
 
-    private static CitizenClaimGrounds englandGrounds() {
-        return CitizenClaimGrounds.builder()
-            .hasRentArrearsGrounds(VerticalYesNo.YES)
-            .rentArrearsGrounds(Set.of(PrivateLandlordAssuredGround.GROUND_8))
-            .hasOtherGrounds(VerticalYesNo.YES)
-            .otherGrounds(Set.of(PrivateLandlordAssuredGround.GROUND_1A))
-            .groundReasons(List.of(ListValue.<CitizenClaimGroundReason>builder()
-                                       .value(CitizenClaimGroundReason.builder()
-                                                  .ground(PrivateLandlordAssuredGround.GROUND_1A)
-                                                  .reason("I am selling the property.")
-                                                  .build())
-                                       .build()))
+    private static CitizenPossessionClaim englandGrounds() {
+        return CitizenPossessionClaim.builder()
+            .claimDueToRentArrears(YesOrNo.YES)
+            .assuredRentArrearsPossessionGrounds(AssuredRentArrearsPossessionGrounds.builder()
+                .rentArrearsGrounds(Set.of(AssuredRentArrearsGround.SERIOUS_RENT_ARREARS_GROUND8))
+                .build())
+            .hasOtherAdditionalGrounds(YesOrNo.YES)
+            .groundsForPossession(PrivateLandlordGroundsForPossession.builder()
+                .additionalMandatoryGrounds(Set.of(PrivateLandlordAssuredAdditionalMandatoryGround.GROUND_1A))
+                .build())
+            .assuredGroundReasons(PrivateLandlordAssuredGroundReasons.builder()
+                .ground1A("I am selling the property.")
+                .build())
             .build();
     }
 
-    private static CitizenClaimGrounds walesGrounds() {
-        return CitizenClaimGrounds.builder()
-            .hasRentArrearsGrounds(VerticalYesNo.YES)
-            .walesDiscretionaryGrounds(Set.of(DiscretionaryGroundWales.RENT_ARREARS_S157,
-                                              DiscretionaryGroundWales.OTHER_BREACH_OF_CONTRACT_S157))
-            .walesMandatoryGrounds(Set.of(MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199))
-            .walesGroundReasons(List.of(
-                walesReason(DiscretionaryGroundWales.OTHER_BREACH_OF_CONTRACT_S157, "Keeps a dog"),
-                walesReason(MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199, "Break clause used")))
-            .build();
-    }
-
-    private static ListValue<CitizenClaimWalesGroundReason> walesReason(Enum<?> ground, String reason) {
-        return ListValue.<CitizenClaimWalesGroundReason>builder()
-            .value(CitizenClaimWalesGroundReason.builder().ground(ground.name()).reason(reason).build())
+    private static CitizenPossessionClaim walesGrounds() {
+        return CitizenPossessionClaim.builder()
+            .groundsForPossessionWales(GroundsForPossessionWales.builder()
+                .privateLandlordDiscretionaryGrounds(Set.of(
+                    PrivateLandlordDiscretionaryGroundWales.RENT_ARREARS_S157,
+                    PrivateLandlordDiscretionaryGroundWales.OTHER_BREACH_OF_CONTRACT_S157))
+                .mandatoryGrounds(Set.of(MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199))
+                .build())
+            .groundsReasonsWales(GroundsReasonsWales.builder()
+                .otherBreachSection157Reason("Keeps a dog")
+                .landlordBreakClauseS199Reason("Break clause used")
+                .build())
             .build();
     }
 
@@ -241,7 +248,7 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
 
     private static CitizenPossessionClaim completeAnswers(CitizenClaimEligibility eligibility,
                                                           CitizenPossessionClaim tenancy,
-                                                          CitizenClaimGrounds grounds) {
+                                                          CitizenPossessionClaim grounds) {
         return CitizenPossessionClaim.builder()
             .eligibility(eligibility)
             .claimant(ClientClaimantDetails.builder()
@@ -267,33 +274,44 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
             .additionalDefendants(VerticalYesNo.NO)
             .tenancyLicenceDetails(tenancy.getTenancyLicenceDetails())
             .occupationLicenceDetailsWales(tenancy.getOccupationLicenceDetailsWales())
-            .tenancy(tenancy.getTenancy())
-            .grounds(grounds)
+            .requiredDocumentsWales(tenancy.getRequiredDocumentsWales())
+            .welshCompliance(tenancy.getWelshCompliance())
+            .claimDueToRentArrears(grounds.getClaimDueToRentArrears())
+            .assuredRentArrearsPossessionGrounds(grounds.getAssuredRentArrearsPossessionGrounds())
+            .hasOtherAdditionalGrounds(grounds.getHasOtherAdditionalGrounds())
+            .groundsForPossession(grounds.getGroundsForPossession())
+            .assuredGroundReasons(grounds.getAssuredGroundReasons())
+            .groundsForPossessionWales(grounds.getGroundsForPossessionWales())
+            .groundsReasonsWales(grounds.getGroundsReasonsWales())
             .noticeServed(YesOrNo.NO)
             .walesNoticeDetails(WalesNoticeDetails.builder().noticeServed(YesOrNo.NO).build())
-            .rentArrears(CitizenClaimRentArrears.builder()
-                             .rentAmount(new BigDecimal("1250.00"))
-                             .rentFrequency(RentPaymentFrequency.MONTHLY)
-                             .currentArrears(new BigDecimal("5000.00"))
-                             .rentDueDay(1)
-                             .proofType(CitizenClaimRentProofType.TABLE)
-                             .rentHistoryTable(List.of(
-                                 rentPeriod(CitizenClaimRentPeriodEntry.builder()
-                                                .periodStart(LocalDate.of(2026, 10, 1))
-                                                .dateDue(LocalDate.of(2026, 10, 1))
-                                                .amountDue(new BigDecimal("1250.00"))
-                                                .datePaid(LocalDate.of(2026, 10, 5))
-                                                .amountPaid(new BigDecimal("50.00"))),
-                                 rentPeriod(CitizenClaimRentPeriodEntry.builder()
-                                                .periodStart(LocalDate.of(2026, 10, 1))
-                                                .datePaid(LocalDate.of(2026, 10, 15))
-                                                .amountPaid(new BigDecimal("200.00"))),
-                                 rentPeriod(CitizenClaimRentPeriodEntry.builder()
-                                                .periodStart(LocalDate.of(2026, 11, 1))
-                                                .dateDue(LocalDate.of(2026, 11, 1))
-                                                .amountDue(new BigDecimal("1250.00")))))
-                             .moneyJudgmentWanted(VerticalYesNo.YES)
+            .rentDetails(RentDetails.builder()
+                             .currentRent(new BigDecimal("1250.00"))
+                             .frequency(RentPaymentFrequency.MONTHLY)
                              .build())
+            .rentArrears(RentArrearsSection.builder()
+                             .total(new BigDecimal("5000.00"))
+                             .proofType(RentArrearsProofType.TABLE)
+                             .build())
+            .arrearsJudgmentWanted(VerticalYesNo.YES)
+            .rentStatement(CitizenClaimRentStatement.builder()
+                               .rentDueDay(1)
+                               .rentHistoryTable(List.of(
+                                   rentPeriod(CitizenClaimRentPeriodEntry.builder()
+                                                  .periodStart(LocalDate.of(2026, 10, 1))
+                                                  .dateDue(LocalDate.of(2026, 10, 1))
+                                                  .amountDue(new BigDecimal("1250.00"))
+                                                  .datePaid(LocalDate.of(2026, 10, 5))
+                                                  .amountPaid(new BigDecimal("50.00"))),
+                                   rentPeriod(CitizenClaimRentPeriodEntry.builder()
+                                                  .periodStart(LocalDate.of(2026, 10, 1))
+                                                  .datePaid(LocalDate.of(2026, 10, 15))
+                                                  .amountPaid(new BigDecimal("200.00"))),
+                                   rentPeriod(CitizenClaimRentPeriodEntry.builder()
+                                                  .periodStart(LocalDate.of(2026, 11, 1))
+                                                  .dateDue(LocalDate.of(2026, 11, 1))
+                                                  .amountDue(new BigDecimal("1250.00")))))
+                               .build())
             .languageUsed(LanguageUsed.ENGLISH)
             .applicationWithClaim(VerticalYesNo.NO)
             .helpWithFees(CitizenClaimHelpWithFees.builder().needHwf(VerticalYesNo.NO).build())

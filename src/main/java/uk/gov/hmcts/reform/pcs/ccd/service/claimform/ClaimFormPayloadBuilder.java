@@ -3,7 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.claimform;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsOrBreachOfTenancy;
@@ -638,7 +638,7 @@ public class ClaimFormPayloadBuilder {
         payloadBuilder.showArrearsAtNoticeDate(rent.getArrearsAtNoticeDate() != null);
         payloadBuilder.currentArrearsDate(formatLongDate(rent.getTotalRentArrearsDate()));
         payloadBuilder.showCurrentArrearsDate(rent.getTotalRentArrearsDate() != null);
-        CitizenClaimRentProofType proofType = rent.getProofType();
+        RentArrearsProofType proofType = rent.getProofType();
         payloadBuilder.rentProofTypeLabel(proofType != null ? proofType.getLabel() : null);
         payloadBuilder.showRentProofType(proofType != null);
     }

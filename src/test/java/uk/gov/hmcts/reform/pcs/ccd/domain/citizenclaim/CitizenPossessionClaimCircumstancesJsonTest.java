@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantCircumstances;
-import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseJsonMerger;
@@ -21,7 +20,7 @@ class CitizenPossessionClaimCircumstancesJsonTest {
     void shouldReadTheFrontendShapedCircumstances() throws Exception {
         String json = """
             {"citizenPossessionClaim": {
-              "defendantCircumstances": {"defendantCircumstancesInfo": "The tenant has lost their job"},
+              "defendantCircumstancesInfo": "The tenant has lost their job",
               "claimantCircumstances": {"claimantCircumstancesDetails": "I rely on the rent to pay my mortgage"},
               "confirmedSections": ["situation-cya"]
             }}
@@ -29,7 +28,7 @@ class CitizenPossessionClaimCircumstancesJsonTest {
 
         CitizenPossessionClaim claim = objectMapper.readValue(json, PCSCase.class).getCitizenPossessionClaim();
 
-        assertThat(claim.getDefendantCircumstances().getDefendantCircumstancesInfo())
+        assertThat(claim.getDefendantCircumstancesInfo())
             .isEqualTo("The tenant has lost their job");
         assertThat(claim.getClaimantCircumstances().getClaimantCircumstancesDetails())
             .isEqualTo("I rely on the rent to pay my mortgage");
@@ -39,8 +38,7 @@ class CitizenPossessionClaimCircumstancesJsonTest {
     @Test
     void shouldRoundTripBothAnswersThroughTheDraftStore() throws Exception {
         CitizenPossessionClaim claim = CitizenPossessionClaim.builder()
-            .defendantCircumstances(DefendantCircumstances.builder()
-                                        .defendantCircumstancesInfo("The tenant has lost their job").build())
+            .defendantCircumstancesInfo("The tenant has lost their job")
             .claimantCircumstances(ClaimantCircumstances.builder()
                                        .claimantCircumstancesDetails("I rely on the rent to pay my mortgage").build())
             .build();
@@ -56,7 +54,7 @@ class CitizenPossessionClaimCircumstancesJsonTest {
     // What the frontend sends for a page continued from with nothing written, and for one saved for later
     private static final String BLANK_ANSWERED_JSON = """
         {"citizenPossessionClaim": {
-          "defendantCircumstances": {"defendantCircumstancesInfo": ""},
+          "defendantCircumstancesInfo": "",
           "defendantCircumstancesAnswered": "YES",
           "claimantCircumstances": {"claimantCircumstancesDetails": ""}
         }}
@@ -68,7 +66,7 @@ class CitizenPossessionClaimCircumstancesJsonTest {
             CitizenPossessionClaim claim = mapper.readValue(BLANK_ANSWERED_JSON, PCSCase.class)
                 .getCitizenPossessionClaim();
 
-            assertThat(claim.getDefendantCircumstances().getDefendantCircumstancesInfo()).isEmpty();
+            assertThat(claim.getDefendantCircumstancesInfo()).isEmpty();
             assertThat(claim.getDefendantCircumstancesAnswered()).isEqualTo(VerticalYesNo.YES);
             assertThat(claim.getClaimantCircumstances().getClaimantCircumstancesDetails()).isEmpty();
             assertThat(claim.getClaimantCircumstancesAnswered()).isNull();
@@ -79,22 +77,22 @@ class CitizenPossessionClaimCircumstancesJsonTest {
     void shouldReplaceASavedAnswerWithAnEmptyOneAndLeaveAnUnsentMarkerAlone() throws Exception {
         String saved = """
             {"citizenPossessionClaim": {
-              "defendantCircumstances": {"defendantCircumstancesInfo": "Old answer"},
+              "defendantCircumstancesInfo": "Old answer",
               "defendantCircumstancesAnswered": "YES"
             }}
             """;
         String merged = new DraftCaseJsonMerger(objectMapper).mergeJson(saved, BLANK_ANSWERED_JSON);
 
         JsonNode claim = objectMapper.readTree(merged).at("/citizenPossessionClaim");
-        assertThat(claim.at("/defendantCircumstances/defendantCircumstancesInfo").asText()).isEmpty();
+        assertThat(claim.get("defendantCircumstancesInfo").asText()).isEmpty();
         assertThat(claim.get("defendantCircumstancesAnswered").asText()).isEqualTo("YES");
 
         String saveForLater = """
-            {"citizenPossessionClaim": {"defendantCircumstances": {"defendantCircumstancesInfo": "Half written"}}}
+            {"citizenPossessionClaim": {"defendantCircumstancesInfo": "Half written"}}
             """;
         JsonNode later = objectMapper.readTree(new DraftCaseJsonMerger(objectMapper).mergeJson(merged, saveForLater))
             .at("/citizenPossessionClaim");
-        assertThat(later.at("/defendantCircumstances/defendantCircumstancesInfo").asText()).isEqualTo("Half written");
+        assertThat(later.get("defendantCircumstancesInfo").asText()).isEqualTo("Half written");
         assertThat(later.get("defendantCircumstancesAnswered").asText()).isEqualTo("YES");
     }
 

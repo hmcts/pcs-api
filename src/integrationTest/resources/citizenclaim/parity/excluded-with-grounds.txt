@@ -49,11 +49,13 @@ pcsCase:
           category: INTRODUCTORY_DEMOTED_OTHER
           code: ANTI_SOCIAL
           isRentArrears: false
+          reason: Noise every night
         -
           category: INTRODUCTORY_DEMOTED_OTHER
           code: OTHER
           description: Unlicensed occupier
           isRentArrears: false
+          reason: Subletting
       claimParties:
         -
           party:

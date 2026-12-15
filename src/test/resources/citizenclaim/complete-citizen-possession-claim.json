@@ -69,34 +69,20 @@
         }
       }
     ],
-    "grounds": {
-      "hasRentArrearsGrounds": "YES",
-      "rentArrearsGrounds": [
-        "GROUND_8",
-        "GROUND_10"
-      ],
-      "hasOtherGrounds": "YES",
-      "otherGrounds": [
-        "GROUND_1A",
-        "GROUND_14"
-      ],
-      "groundReasons": [
-        {
-          "id": null,
-          "value": {
-            "ground": "GROUND_1A",
-            "reason": "I am selling the property."
-          }
-        },
-        {
-          "id": null,
-          "value": {
-            "ground": "GROUND_14",
-            "reason": "Repeated noise complaints from neighbours."
-          }
-        }
-      ]
-    },
+    "claimDueToRentArrears": "YES",
+    "rentArrears_RentArrearsGrounds": [
+      "SERIOUS_RENT_ARREARS_GROUND8",
+      "RENT_ARREARS_GROUND10"
+    ],
+    "hasOtherAdditionalGrounds": "YES",
+    "plGrounds_AdditionalMandatoryGrounds": [
+      "GROUND_1A"
+    ],
+    "plGrounds_AdditionalDiscretionaryGrounds": [
+      "GROUND_14"
+    ],
+    "plAssuredReasons_Ground1A": "I am selling the property.",
+    "plAssuredReasons_Ground14": "Repeated noise complaints from neighbours.",
     "noticeServed": "YES",
     "notice_NoticeType": "NOTICE_SEEKING_POSSESSION",
     "notice_ServiceMethods": [
@@ -117,14 +103,18 @@
         }
       }
     ],
-    "rentArrears": {
-      "rentAmount": "125000",
-      "rentFrequency": "MONTHLY",
-      "arrearsAtNoticeDate": "375000",
-      "currentArrears": "500000",
-      "currentArrearsDate": "2026-11-01",
+    "rentDetails_CurrentRent": "125000",
+    "rentDetails_Frequency": "MONTHLY",
+    "rentDetails_CalculatedDailyCharge": "4106",
+    "rentArrears_Total": "500000",
+    "rentArrears_TotalDate": "2026-11-01",
+    "rentArrears_ArrearsAtNoticeDate": "375000",
+    "rentArrears_ProofType": "TABLE",
+    "rentArrears_RecoveryAttempted": "YES",
+    "rentArrears_RecoveryAttemptDetails": "Sent three reminder letters.",
+    "arrearsJudgmentWanted": "YES",
+    "rentStatement": {
       "rentDueDay": 1,
-      "proofType": "TABLE",
       "rentHistoryTable": [
         {
           "id": null,
@@ -152,18 +142,14 @@
             "amountDue": "125000"
           }
         }
-      ],
-      "moneyJudgmentWanted": "YES",
-      "recoverySteps": "Sent three reminder letters."
+      ]
     },
     "claimantCircumstances": {
       "claimantCircumstancesSelect": "YES",
       "claimantCircumstancesDetails": "I rely on the rent to pay my mortgage."
     },
-    "defendantCircumstances": {
-      "hasDefendantCircumstancesInfo": "YES",
-      "defendantCircumstancesInfo": "The tenant has lost their job."
-    },
+    "hasDefendantCircumstancesInfo": "YES",
+    "defendantCircumstancesInfo": "The tenant has lost their job.",
     "defendantCircumstancesAnswered": "YES",
     "claimantCircumstancesAnswered": "YES",
     "otherDocuments": [

@@ -1,5 +1,8 @@
 package uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundReason;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundsForPossession;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredRentArrearsGround;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -7,14 +10,13 @@ import uk.gov.hmcts.ccd.sdk.type.Flags;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
-import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -34,23 +36,24 @@ class CitizenPossessionClaimJsonTest {
         assertThat(claim.getEligibility().getClaimantType()).isEqualTo(ClaimantType.PRIVATE_LANDLORD);
         assertThat(claim.getClaimant().getContactByPhone()).isEqualTo(VerticalYesNo.YES);
         assertThat(claim.getDefendants()).hasSize(2);
-        assertThat(claim.getGrounds().getRentArrearsGrounds())
-            .containsExactlyInAnyOrder(PrivateLandlordAssuredGround.GROUND_8, PrivateLandlordAssuredGround.GROUND_10);
+        assertThat(claim.getAssuredRentArrearsPossessionGrounds().getRentArrearsGrounds()).containsExactlyInAnyOrder(
+            AssuredRentArrearsGround.SERIOUS_RENT_ARREARS_GROUND8, AssuredRentArrearsGround.RENT_ARREARS_GROUND10);
+        assertThat(claim.getAssuredGroundReasons().getGround1A()).isEqualTo("I am selling the property.");
         assertThat(claim.getNoticeServedDetails().getServiceMethods())
             .containsExactlyInAnyOrder(NoticeServiceMethod.FIRST_CLASS_POST, NoticeServiceMethod.EMAIL);
 
-        CitizenClaimRentArrears rentArrears = claim.getRentArrears();
-        assertThat(rentArrears.getRentAmount()).isEqualByComparingTo(new BigDecimal("1250.00"));
-        assertThat(rentArrears.getRentFrequency()).isEqualTo(RentPaymentFrequency.MONTHLY);
-        assertThat(rentArrears.getRentDueDay()).isEqualTo(1);
-        assertThat(rentArrears.getProofType()).isEqualTo(CitizenClaimRentProofType.TABLE);
-        assertThat(rentArrears.getRentHistoryTable()).hasSize(3);
-        CitizenClaimRentPeriodEntry september = rentArrears.getRentHistoryTable().getFirst().getValue();
+        CitizenClaimRentStatement rentStatement = claim.getRentStatement();
+        assertThat(claim.getRentDetails().getCurrentRent()).isEqualByComparingTo(new BigDecimal("1250.00"));
+        assertThat(claim.getRentDetails().getFrequency()).isEqualTo(RentPaymentFrequency.MONTHLY);
+        assertThat(rentStatement.getRentDueDay()).isEqualTo(1);
+        assertThat(claim.getRentArrears().getProofType()).isEqualTo(RentArrearsProofType.TABLE);
+        assertThat(rentStatement.getRentHistoryTable()).hasSize(3);
+        CitizenClaimRentPeriodEntry september = rentStatement.getRentHistoryTable().getFirst().getValue();
         assertThat(september.getPeriodStart()).isEqualTo(LocalDate.of(2026, 9, 1));
         assertThat(september.getAmountDue()).isEqualByComparingTo(new BigDecimal("1250.00"));
         assertThat(september.getDatePaid()).isEqualTo(LocalDate.of(2026, 9, 5));
-        assertThat(rentArrears.getRentHistoryTable().get(1).getValue().getAmountDue()).isNull();
-        assertThat(rentArrears.getRentStatementDocuments()).isNull();
+        assertThat(rentStatement.getRentHistoryTable().get(1).getValue().getAmountDue()).isNull();
+        assertThat(claim.getRentArrears().getStatementDocuments()).isNull();
     }
 
     @Test
@@ -61,8 +64,8 @@ class CitizenPossessionClaimJsonTest {
 
         JsonNode json = objectMapper.valueToTree(pcsCase).get("citizenPossessionClaim");
 
-        assertThat(json.at("/rentArrears/currentArrears").asText()).isEqualTo("500000");
-        assertThat(json.at("/rentArrears/rentHistoryTable/0/value/amountDue").asText()).isEqualTo("125000");
+        assertThat(json.at("/rentArrears_Total").asText()).isEqualTo("500000");
+        assertThat(json.at("/rentStatement/rentHistoryTable/0/value/amountDue").asText()).isEqualTo("125000");
         assertThat(json.at("/tenancy_PrivateLandlordTypeOfTenancyLicence").asText())
             .isEqualTo("ASSURED_TENANCY");
         assertThat(json.at("/tenancy_TenancyLicenceDate").asText()).isEqualTo("2023-04-01");
@@ -93,9 +96,10 @@ class CitizenPossessionClaimJsonTest {
                        .contactByPhone(VerticalYesNo.NO).contactByText(VerticalYesNo.NO)
                        .build())
             .build()));
-        claim.getGrounds().setHasExcludedGrounds(VerticalYesNo.YES);
-        claim.getGrounds().setExcludedGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL));
-        claim.getGrounds().setExcludedReason("Noise");
+        claim.setIntroductoryDemotedOrOtherGroundsForPossession(IntroductoryDemotedOtherGroundsForPossession.builder()
+            .introductoryDemotedOrOtherGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL)).build());
+        claim.setIntroductoryDemotedOtherGroundReason(
+            IntroductoryDemotedOtherGroundReason.builder().antiSocialBehaviourGround("Noise").build());
         claim.setEqualityQuestionsChoice(CitizenClaimEqualityChoice.CONTINUE);
         claim.setPcqId("pcq-1");
         claim.setSupportFlags(Flags.builder().partyName("Jane Landlord")
@@ -108,7 +112,8 @@ class CitizenPossessionClaimJsonTest {
         JsonNode json = objectMapper.valueToTree(pcsCase).get("citizenPossessionClaim");
         assertThat(json.at("/additionalClaimants/0/value/claimantType").asText())
             .isEqualTo("INDIVIDUAL");
-        assertThat(json.at("/grounds/excludedGrounds/0").asText()).isEqualTo("ANTI_SOCIAL");
+        assertThat(json.at("/introGrounds_IntroductoryDemotedOrOtherGrounds/0").asText()).isEqualTo("ANTI_SOCIAL");
+        assertThat(json.at("/antiSocialBehaviourGround").asText()).isEqualTo("Noise");
         assertThat(json.at("/equalityQuestionsChoice").asText()).isEqualTo("CONTINUE");
     }
 

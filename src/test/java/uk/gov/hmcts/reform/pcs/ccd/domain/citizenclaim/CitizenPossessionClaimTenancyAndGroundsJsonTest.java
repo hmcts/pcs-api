@@ -1,5 +1,13 @@
 package uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim;
 
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedDiscretionaryGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGroundReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredAdditionalMandatoryGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredRentArrearsPossessionGrounds;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredRentArrearsGround;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -10,7 +18,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
-import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 
@@ -33,20 +40,15 @@ class CitizenPossessionClaimTenancyAndGroundsJsonTest {
               "tenancy_TenancyLicenceDate": "2023-04-01",
               "tenancy_HasCopyOfTenancyLicence": "NO",
               "tenancy_ReasonsForNoTenancyLicenceDocuments": "Lost it",
-              "grounds": {
-                "hasRentArrearsGrounds": "YES",
-                "rentArrearsGrounds": ["GROUND_8", "GROUND_10"],
-                "otherGrounds": ["OTHER"],
-                "regulatedGrounds": ["REGULATED_GROUND_1", "REGULATED_GROUND_10A"],
-                "regulatedGroundReasons": [
-                  {"id": "1", "value": {"ground": "REGULATED_GROUND_10A", "reason": "No right to rent"}}
-                ],
-                "excludedGrounds": ["RENT_ARREARS", "OTHER"],
-                "otherTenancyGrounds": ["ANTI_SOCIAL"],
-                "otherTenancyGroundReasons": [
-                  {"id": "1", "value": {"ground": "ANTI_SOCIAL", "reason": "Noise"}}
-                ]
-              }
+              "claimDueToRentArrears": "YES",
+              "rentArrears_RentArrearsGrounds": ["SERIOUS_RENT_ARREARS_GROUND8", "RENT_ARREARS_GROUND10"],
+              "plGrounds_RegulatedDiscretionaryGrounds": ["REGULATED_GROUND_1", "REGULATED_GROUND_10A"],
+              "plRegulatedReasons_Ground10A": "No right to rent",
+              "introGrounds_IntroductoryDemotedOrOtherGrounds": ["RENT_ARREARS", "OTHER"],
+              "introGrounds_OtherGroundDescription": "Lodger",
+              "antiSocialBehaviourGround": "Noise",
+              "possessionGroundsWales_MandatoryGrounds": ["LANDLORD_BREAK_CLAUSE_S199"],
+              "walesLandlordBreakClauseS199Reason": "Break clause used"
             }}
             """;
 
@@ -58,16 +60,25 @@ class CitizenPossessionClaimTenancyAndGroundsJsonTest {
         assertThat(tenancy.getTenancyLicenceDate()).isEqualTo(LocalDate.of(2023, 4, 1));
         assertThat(tenancy.getHasCopyOfTenancyLicence()).isEqualTo(VerticalYesNo.NO);
         assertThat(tenancy.getReasonsForNoTenancyLicenceDocuments()).isEqualTo("Lost it");
-        assertThat(claim.getGrounds().getRentArrearsGrounds())
-            .containsExactlyInAnyOrder(PrivateLandlordAssuredGround.GROUND_8, PrivateLandlordAssuredGround.GROUND_10);
-        assertThat(claim.getGrounds().getRegulatedGrounds()).containsExactlyInAnyOrder(
-            PrivateLandlordRegulatedGround.REGULATED_GROUND_1, PrivateLandlordRegulatedGround.REGULATED_GROUND_10A);
-        assertThat(claim.getGrounds().getRegulatedGroundReasons().getFirst().getValue().getGround())
-            .isEqualTo(PrivateLandlordRegulatedGround.REGULATED_GROUND_10A);
-        assertThat(claim.getGrounds().getExcludedGrounds()).containsExactlyInAnyOrder(
-            IntroductoryDemotedOrOtherGrounds.RENT_ARREARS, IntroductoryDemotedOrOtherGrounds.OTHER);
-        assertThat(claim.getGrounds().getOtherTenancyGroundReasons().getFirst().getValue().getReason())
-            .isEqualTo("Noise");
+        assertThat(claim.getClaimDueToRentArrears()).isEqualTo(YesOrNo.YES);
+        assertThat(claim.getAssuredRentArrearsPossessionGrounds().getRentArrearsGrounds()).containsExactlyInAnyOrder(
+            AssuredRentArrearsGround.SERIOUS_RENT_ARREARS_GROUND8, AssuredRentArrearsGround.RENT_ARREARS_GROUND10);
+        assertThat(claim.getGroundsForPossession().getRegulatedDiscretionaryGrounds()).containsExactlyInAnyOrder(
+            PrivateLandlordRegulatedDiscretionaryGround.REGULATED_GROUND_1,
+            PrivateLandlordRegulatedDiscretionaryGround.REGULATED_GROUND_10A);
+        assertThat(claim.getRegulatedGroundReasons().reasonFor(PrivateLandlordRegulatedGround.REGULATED_GROUND_10A))
+            .isEqualTo("No right to rent");
+        assertThat(claim.getIntroductoryDemotedOrOtherGroundsForPossession().getIntroductoryDemotedOrOtherGrounds())
+            .containsExactlyInAnyOrder(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS,
+                                       IntroductoryDemotedOrOtherGrounds.OTHER);
+        assertThat(claim.getIntroductoryDemotedOrOtherGroundsForPossession().getOtherGroundDescription())
+            .isEqualTo("Lodger");
+        assertThat(claim.getIntroductoryDemotedOtherGroundReason().getAntiSocialBehaviourGround()).isEqualTo("Noise");
+        assertThat(claim.getGroundsForPossessionWales().getMandatoryGrounds())
+            .containsExactly(MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199);
+        assertThat(claim.getGroundsReasonsWales().getLandlordBreakClauseS199Reason()).isEqualTo("Break clause used");
+        assertThat(claim.getSecureContractGroundsForPossessionWales()).isNull();
+        assertThat(claim.getAssuredGroundReasons()).isNull();
     }
 
     @Test
@@ -82,15 +93,14 @@ class CitizenPossessionClaimTenancyAndGroundsJsonTest {
                                  .binaryUrl("http://dm-store/documents/a.pdf/binary")
                                  .filename("a.pdf").build()).build()))
                          .build())
-            .grounds(CitizenClaimGrounds.builder()
-                         .hasRentArrearsGrounds(VerticalYesNo.YES)
-                         .rentArrearsGrounds(Set.of(PrivateLandlordAssuredGround.GROUND_8))
-                         .groundReasons(List.of(ListValue.<CitizenClaimGroundReason>builder().id("1").value(
-                             CitizenClaimGroundReason.builder()
-                                 .ground(PrivateLandlordAssuredGround.GROUND_8).reason("Owed rent").build())
-                             .build()))
-                         .regulatedGrounds(Set.of(PrivateLandlordRegulatedGround.REGULATED_GROUND_20))
+            .claimDueToRentArrears(YesOrNo.YES)
+            .assuredRentArrearsPossessionGrounds(AssuredRentArrearsPossessionGrounds.builder()
+                         .rentArrearsGrounds(Set.of(AssuredRentArrearsGround.SERIOUS_RENT_ARREARS_GROUND8))
                          .build())
+            .groundsForPossession(PrivateLandlordGroundsForPossession.builder()
+                         .additionalMandatoryGrounds(Set.of(PrivateLandlordAssuredAdditionalMandatoryGround.GROUND_1A))
+                         .build())
+            .assuredGroundReasons(PrivateLandlordAssuredGroundReasons.builder().ground1A("Selling").build())
             .build();
         PCSCase pcsCase = PCSCase.builder().citizenPossessionClaim(claim).build();
 
@@ -100,7 +110,11 @@ class CitizenPossessionClaimTenancyAndGroundsJsonTest {
         assertThat(json.at("/tenancy_PrivateLandlordTypeOfTenancyLicence").asText())
             .isEqualTo("ASSURED_TENANCY");
         assertThat(json.at("/tenancy_TenancyLicenceDate").asText()).isEqualTo("2023-04-01");
-        assertThat(json.at("/grounds/regulatedGrounds/0").asText()).isEqualTo("REGULATED_GROUND_20");
+        assertThat(json.at("/claimDueToRentArrears").asText()).isEqualTo("YES");
+        assertThat(json.at("/rentArrears_RentArrearsGrounds/0").asText()).isEqualTo("SERIOUS_RENT_ARREARS_GROUND8");
+        assertThat(json.at("/plGrounds_AdditionalMandatoryGrounds/0").asText()).isEqualTo("GROUND_1A");
+        assertThat(json.at("/plAssuredReasons_Ground1A").asText()).isEqualTo("Selling");
+        assertThat(json.has("grounds")).isFalse();
         assertThat(objectMapper.readValue(stored, PCSCase.class).getCitizenPossessionClaim()).isEqualTo(claim);
     }
 

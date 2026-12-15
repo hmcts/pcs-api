@@ -8,7 +8,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
@@ -2398,7 +2398,7 @@ class ClaimFormPayloadBuilderTest {
                 .totalRentArrears(new BigDecimal("5000.00"))
                 .totalRentArrearsDate(LocalDate.of(2026, 11, 1))
                 .arrearsAtNoticeDate(new BigDecimal("3750.00"))
-                .proofType(CitizenClaimRentProofType.TABLE)
+                .proofType(RentArrearsProofType.TABLE)
                 .build());
 
             ClaimFormPayload payload = builder.build(pcsCase);
@@ -2423,7 +2423,7 @@ class ClaimFormPayloadBuilderTest {
             assertThat(payload.isShowCurrentArrearsDate()).isTrue();
             assertThat(payload.getCurrentArrearsDate()).isEqualTo("1 November 2026");
             assertThat(payload.isShowRentProofType()).isTrue();
-            assertThat(payload.getRentProofTypeLabel()).isEqualTo(CitizenClaimRentProofType.TABLE.getLabel());
+            assertThat(payload.getRentProofTypeLabel()).isEqualTo(RentArrearsProofType.TABLE.getLabel());
             assertThat(payload.isShowPreActionProtocolFollowed()).isFalse();
         }
 

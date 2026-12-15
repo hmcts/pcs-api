@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.annotation.JacksonMoneyGBP;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.TextArea;
@@ -47,6 +48,20 @@ public class RentArrearsSection {
     )
     @JacksonMoneyGBP
     private BigDecimal total;
+
+    @CCD(label = "Date the rent arrears total was worked out")
+    private LocalDate totalDate;
+
+    @CCD(
+        label = "Rent arrears on the date notice was served",
+        min = 0,
+        typeOverride = FieldType.MoneyGBP
+    )
+    @JacksonMoneyGBP
+    private BigDecimal arrearsAtNoticeDate;
+
+    @CCD(label = "How the rent arrears are shown")
+    private RentArrearsProofType proofType;
 
     @CCD(
         label = "Have there been previous steps taken to recover rent arrears?",

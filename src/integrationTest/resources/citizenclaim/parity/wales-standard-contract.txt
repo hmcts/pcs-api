@@ -97,6 +97,7 @@ pcsCase:
           category: WALES_STANDARD_OTHER_MANDATORY
           code: SERIOUS_ARREARS_PERIODIC_S181
           isRentArrears: true
+          reason: Three months unpaid
       claimParties:
         -
           party:

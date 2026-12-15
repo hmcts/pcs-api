@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
@@ -532,7 +532,7 @@ class RentArrearsTabDetailsBuilderTest {
                                  .totalRentArrears(new BigDecimal("5000.00"))
                                  .totalRentArrearsDate(LocalDate.of(2026, 11, 1))
                                  .arrearsAtNoticeDate(new BigDecimal("3750.50"))
-                                 .proofType(CitizenClaimRentProofType.TABLE)
+                                 .proofType(RentArrearsProofType.TABLE)
                                  .build());
     }
 
@@ -555,7 +555,7 @@ class RentArrearsTabDetailsBuilderTest {
             assertThat(tab.getArrearsAtNoticeDate()).isEqualTo("£3750.50");
             assertThat(tab.getArrearsAtNoticeServedDate()).isEqualTo("1 August 2026");
             assertThat(tab.getArrearsTotalDate()).isEqualTo("1 November 2026");
-            assertThat(tab.getProofType()).isEqualTo(CitizenClaimRentProofType.TABLE.getLabel());
+            assertThat(tab.getProofType()).isEqualTo(RentArrearsProofType.TABLE.getLabel());
         }
     }
 

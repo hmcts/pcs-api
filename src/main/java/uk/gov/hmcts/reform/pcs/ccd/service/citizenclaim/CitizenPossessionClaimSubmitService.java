@@ -10,21 +10,14 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
-import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.payments.response.PaymentServiceResponse;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
-import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
-import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.HelpWithFeesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.citizenclaim.CitizenClaimSubmissionEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
@@ -43,7 +36,6 @@ import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.util.Locale;
-import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType.CLAIM;
 
@@ -131,7 +123,6 @@ public class CitizenPossessionClaimSubmitService {
         recordClaimantSupport(claimant, applicable.getSupportFlags(), caseReference);
 
         ClaimEntity claimEntity = pcsCaseEntity.getMainClaim();
-        recordAnswersTheCaseDataHasNoFieldFor(claimEntity, pcsCaseEntity, applicable, wales);
         submissionRepository.save(CitizenClaimSubmissionEntity.builder()
                                       .claim(claimEntity)
                                       .submittedClaim(submittedAnswers)
@@ -161,56 +152,6 @@ public class CitizenPossessionClaimSubmitService {
         if (supportFlags != null) {
             caseFlagService.saveReasonableAdjustmentFlags(claimant, supportFlags, caseReference);
         }
-    }
-
-    /**
-     * What a citizen claim records that a legal representative's claim has no case data for: whether a claim on a
-     * tenancy other than an assured one is for rent arrears, the rent arrears dates and proof, the type of notice
-     * served in England, whether a Wales occupation contract is held, when the statement of truth was signed, and
-     * the reasons given for grounds a legal representative is not asked a reason for.
-     */
-    private void recordAnswersTheCaseDataHasNoFieldFor(ClaimEntity claimEntity, PcsCaseEntity pcsCaseEntity,
-                                                       CitizenPossessionClaim applicable, boolean wales) {
-        claimEntity.setDueToRentArrears(YesOrNo.from(applicable.hasRentArrearsGround()));
-
-        RentArrearsEntity rentArrears = claimEntity.getRentArrears();
-        CitizenClaimRentArrears rentArrearsAnswers = applicable.getRentArrears();
-        if (rentArrears != null && rentArrearsAnswers != null) {
-            rentArrears.setTotalRentArrearsDate(rentArrearsAnswers.getCurrentArrearsDate());
-            rentArrears.setArrearsAtNoticeDate(rentArrearsAnswers.getArrearsAtNoticeDate());
-            rentArrears.setProofType(rentArrearsAnswers.getProofType());
-        }
-
-        recordUnaskedGroundReasons(claimEntity, applicable, wales);
-    }
-
-    /**
-     * A legal representative gives the antisocial behaviour details of a Wales claim on their own pages, and no
-     * reason for rent arrears on an excluded tenancy; a citizen gives a reason for each.
-     */
-    private static void recordUnaskedGroundReasons(ClaimEntity claimEntity, CitizenPossessionClaim applicable,
-                                                   boolean wales) {
-        CitizenClaimGrounds grounds = applicable.getGrounds();
-        if (grounds == null) {
-            return;
-        }
-        if (wales) {
-            String antisocialGround = DiscretionaryGroundWales.ANTISOCIAL_BEHAVIOUR_S157.name();
-            setReasonOnGround(claimEntity, antisocialGround, grounds.walesReasonsByGround().get(antisocialGround));
-        } else if (applicable.isExcludedTenancy() && grounds.getHasExcludedGrounds() == VerticalYesNo.YES
-            && Set.of(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS).equals(grounds.getExcludedGrounds())) {
-            setReasonOnGround(claimEntity, IntroductoryDemotedOrOtherGrounds.RENT_ARREARS.name(),
-                              CitizenClaimCaseMapper.blankToNull(grounds.getExcludedReason()));
-        }
-    }
-
-    private static void setReasonOnGround(ClaimEntity claimEntity, String code, String reason) {
-        if (reason == null) {
-            return;
-        }
-        claimEntity.getClaimGrounds().stream()
-            .filter(ground -> code.equals(ground.getCode()))
-            .forEach(ground -> ground.setReason(reason));
     }
 
     /**

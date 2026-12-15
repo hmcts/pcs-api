@@ -44,7 +44,6 @@ pcsCase:
           category: INTRODUCTORY_DEMOTED_OTHER
           code: RENT_ARREARS
           isRentArrears: true
-          reason: The occupier is a lodger
       claimParties:
         -
           party:
