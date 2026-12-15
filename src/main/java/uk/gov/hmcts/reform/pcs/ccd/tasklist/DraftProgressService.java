@@ -103,6 +103,12 @@ public class DraftProgressService {
      */
     @SuppressWarnings("unchecked")
     public <T> JsonNode mergeSavedAnswers(long caseReference, EventId eventId, String currentPageId, T caseData) {
+        return mergeSavedAnswers(caseReference, eventId, currentPageId, caseData, false);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> JsonNode mergeSavedAnswers(long caseReference, EventId eventId, String currentPageId, T caseData,
+                                           boolean forSubmit) {
         if (securityContextService.isCitizen()) {
             return null;
         }
@@ -123,8 +129,9 @@ public class DraftProgressService {
                     objectMapper.writeValueAsString(draft), payloadJson));
 
                 JsonNode liveFlags = asJson(liveFlagValues);
-                Set<String> hiddenKeys = pages.answerKeysOf(
-                    pages.hiddenPages(withLiveFlags(merged, liveFlags), currentPageSet(currentPageId)));
+                Set<String> hiddenPages = pages.hiddenPages(withLiveFlags(merged, liveFlags),
+                                                            currentPageSet(currentPageId));
+                Set<String> hiddenKeys = forSubmit ? pages.ownedKeysOf(hiddenPages) : pages.answerKeysOf(hiddenPages);
                 if (!hiddenKeys.isEmpty()) {
                     pages.removeAnswers(draft, hiddenKeys);
                     merged = (ObjectNode) objectMapper.readTree(draftCaseJsonMerger.mergeJson(
@@ -139,6 +146,14 @@ public class DraftProgressService {
                 throw new UnsubmittedDataException("Failed to read saved answers", e);
             }
         }).orElse(null);
+    }
+
+    /**
+     * As {@link #mergeSavedAnswers}, for the data a submit builds the claim from: nothing a hidden page owns is
+     * brought back, including answers other pages' conditions refer to, which a mid-event keeps for routing.
+     */
+    public <T> void mergeSavedAnswersForSubmit(long caseReference, EventId eventId, T caseData) {
+        mergeSavedAnswers(caseReference, eventId, null, caseData, true);
     }
 
     /**

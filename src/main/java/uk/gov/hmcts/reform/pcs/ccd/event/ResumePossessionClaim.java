@@ -172,15 +172,68 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
     /**
      * A legal representative enters the event at a task list section rather than at the resume page, so the saved
      * answers are loaded here. The resume page is then hidden, and its answer cleared so a saved 'start again'
-     * cannot discard the draft.
+     * cannot discard the draft. What the saved draft holds of the values filled in for the current user wins over
+     * them, and they apply only where it holds none.
      */
     private void loadSavedAnswersForLegalRepresentative(long caseReference, PCSCase caseData) {
         if (caseData.getHasUnsubmittedCaseData() != YesOrNo.YES || securityContextService.isCitizen()) {
             return;
         }
+
+        StartFilledValues startValues = StartFilledValues.takeFrom(caseData);
+
         draftProgressService.mergeSavedAnswers(caseReference, resumePossessionClaim, caseData);
+
+        startValues.restoreMissing(caseData);
         caseData.setHasUnsubmittedCaseData(YesOrNo.NO);
         caseData.setResumeClaimKeepAnswers(null);
+    }
+
+    /**
+     * The values start fills in for the current user, which a saved draft's own values take precedence over.
+     */
+    private record StartFilledValues(YesOrNo orgNameFound, String claimantName, String contactEmail,
+                                     AddressUK organisationAddress, String formattedAddress,
+                                     YesOrNo orgAddressFound) {
+
+        static StartFilledValues takeFrom(PCSCase caseData) {
+            ClaimantInformation information = caseData.getClaimantInformation();
+            ClaimantContactPreferences preferences = caseData.getClaimantContactPreferences();
+            final StartFilledValues values = new StartFilledValues(
+                information.getOrgNameFound(), information.getClaimantName(),
+                preferences.getClaimantContactEmail(), preferences.getOrganisationAddress(),
+                preferences.getFormattedClaimantContactAddress(), preferences.getOrgAddressFound());
+            information.setOrgNameFound(null);
+            information.setClaimantName(null);
+            preferences.setClaimantContactEmail(null);
+            preferences.setOrganisationAddress(null);
+            preferences.setFormattedClaimantContactAddress(null);
+            preferences.setOrgAddressFound(null);
+            return values;
+        }
+
+        void restoreMissing(PCSCase caseData) {
+            ClaimantInformation information = caseData.getClaimantInformation();
+            ClaimantContactPreferences preferences = caseData.getClaimantContactPreferences();
+            if (information.getOrgNameFound() == null) {
+                information.setOrgNameFound(orgNameFound);
+            }
+            if (information.getClaimantName() == null) {
+                information.setClaimantName(claimantName);
+            }
+            if (preferences.getClaimantContactEmail() == null) {
+                preferences.setClaimantContactEmail(contactEmail);
+            }
+            if (preferences.getOrganisationAddress() == null) {
+                preferences.setOrganisationAddress(organisationAddress);
+            }
+            if (preferences.getFormattedClaimantContactAddress() == null) {
+                preferences.setFormattedClaimantContactAddress(formattedAddress);
+            }
+            if (preferences.getOrgAddressFound() == null) {
+                preferences.setOrgAddressFound(orgAddressFound);
+            }
+        }
     }
 
     private void setUnsubmittedCaseDataFlag(long caseReference, PCSCase caseData) {
@@ -198,7 +251,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
         long caseReference = eventPayload.caseReference();
         PCSCase pcsCase = eventPayload.caseData();
 
-        draftProgressService.mergeSavedAnswers(caseReference, resumePossessionClaim, pcsCase);
+        draftProgressService.mergeSavedAnswersForSubmit(caseReference, resumePossessionClaim, pcsCase);
 
         if (pcsCase.getCompletionNextStep() == SUBMIT_AND_PAY_NOW) {
             if (!draftProgressService.isReadyToSubmit(caseReference, resumePossessionClaim, pcsCase)) {

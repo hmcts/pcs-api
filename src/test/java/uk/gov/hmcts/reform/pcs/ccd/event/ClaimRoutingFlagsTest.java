@@ -90,7 +90,7 @@ class ClaimRoutingFlagsTest {
         // Then: the routing flag is kept, in the draft and for the rent section
         assertThat(payload.getShowRentSectionPage()).isEqualTo(YesOrNo.YES);
         PCSCase submitPayload = PCSCase.builder().build();
-        service.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, submitPayload);
+        service.mergeSavedAnswersForSubmit(CASE_REFERENCE, resumePossessionClaim, submitPayload);
         assertThat(submitPayload.getShowRentSectionPage()).isEqualTo(YesOrNo.YES);
         assertThat(ClaimTaskListSections.proofOfRentArrears().appliesTo(submitPayload)).isTrue();
         assertThat(readTree(storedDraft.get()).has("noRentArrears_Reasons")).as("the cleared answer").isFalse();

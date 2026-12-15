@@ -243,6 +243,15 @@ public final class EventPages {
     }
 
     /**
+     * Every key the given pages own, whatever other conditions refer to it.
+     */
+    public Set<String> ownedKeysOf(Set<String> pages) {
+        Set<String> keys = new HashSet<>();
+        pages.forEach(page -> keys.addAll(ownedKeys(page)));
+        return keys;
+    }
+
+    /**
      * Pages that own at least one of {@code keys}, other than {@code exceptPage}.
      */
     public Set<String> pagesOwning(Set<String> keys, String exceptPage) {

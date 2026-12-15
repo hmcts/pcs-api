@@ -649,6 +649,9 @@ class PCSCaseViewTest {
                 .thenReturn(true);
             when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
                 .thenReturn(Optional.of(PCSCase.builder().build()));
+            when(draftProgressService.savedVisiblePageIds(
+                eq(CASE_REFERENCE), eq(resumePossessionClaim), any(PCSCase.class)))
+                .thenReturn(Set.of("defendantsDetails"));
 
             // When
             PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
@@ -659,6 +662,25 @@ class PCSCaseViewTest {
                 .contains("href=\"/cases/case-details/PCS/PCS/${[CASE_REFERENCE]}/trigger/"
                               + "startPossessionClaimAgain\">Start again</a>");
             assertThat(markdown.indexOf("Start again")).isLessThan(markdown.indexOf("Cancel"));
+        }
+
+        @Test
+        void shouldTreatADraftWithNoSavedPagesAsNoDraft() {
+            // Given
+            when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(true);
+            when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(Optional.of(PCSCase.builder().build()));
+
+            // When
+            PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
+
+            // Then
+            assertThat(pcsCase.getNextStepsMarkdown())
+                .contains("Provide more details about your claim")
+                .contains("Your answers will be saved from this point")
+                .doesNotContain("Resume claim")
+                .doesNotContain("Start again");
         }
 
         @Test

@@ -412,6 +412,52 @@ class ResumePossessionClaimTest extends BaseEventTest {
         }
 
         @Test
+        void shouldKeepTheSavedContactEmailOverTheCurrentUsersWhenLoadingTheDraft() {
+            // Given
+            when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(true);
+            when(userDetails.getSub()).thenReturn("colleague@test.com");
+            doAnswer(invocation -> {
+                PCSCase target = invocation.getArgument(2);
+                target.getClaimantContactPreferences().setClaimantContactEmail("saved@test.com");
+                return null;
+            }).when(draftProgressService).mergeSavedAnswers(
+                org.mockito.ArgumentMatchers.eq(TEST_CASE_REFERENCE),
+                org.mockito.ArgumentMatchers.eq(resumePossessionClaim),
+                org.mockito.ArgumentMatchers.any(PCSCase.class));
+            PCSCase caseData = PCSCase.builder()
+                .propertyAddress(mock(AddressUK.class))
+                .legislativeCountry(ENGLAND)
+                .build();
+
+            // When
+            PCSCase updatedCaseData = callStartHandler(caseData);
+
+            // Then
+            assertThat(updatedCaseData.getClaimantContactPreferences().getClaimantContactEmail())
+                .isEqualTo("saved@test.com");
+        }
+
+        @Test
+        void shouldUseTheCurrentUsersContactEmailWhenTheDraftHoldsNone() {
+            // Given
+            when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(true);
+            when(userDetails.getSub()).thenReturn("colleague@test.com");
+            PCSCase caseData = PCSCase.builder()
+                .propertyAddress(mock(AddressUK.class))
+                .legislativeCountry(ENGLAND)
+                .build();
+
+            // When
+            PCSCase updatedCaseData = callStartHandler(caseData);
+
+            // Then
+            assertThat(updatedCaseData.getClaimantContactPreferences().getClaimantContactEmail())
+                .isEqualTo("colleague@test.com");
+        }
+
+        @Test
         void shouldSummariseTheMergedAnswersAfterLoadingThem() {
             // Given
             when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))
@@ -670,7 +716,7 @@ class ResumePossessionClaimTest extends BaseEventTest {
             // Then
             InOrder inOrder = inOrder(draftProgressService, pcsCaseService);
             inOrder.verify(draftProgressService)
-                .mergeSavedAnswers(TEST_CASE_REFERENCE, resumePossessionClaim, caseData);
+                .mergeSavedAnswersForSubmit(TEST_CASE_REFERENCE, resumePossessionClaim, caseData);
             inOrder.verify(pcsCaseService).createMainClaimOnCase(TEST_CASE_REFERENCE, caseData);
         }
 

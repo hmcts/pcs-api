@@ -712,6 +712,29 @@ class DraftProgressServiceTest {
     }
 
     @Test
+    void shouldLeaveOutRoutingAnswersOfHiddenPagesAtSubmitOnly() {
+        // Given: the entitled page is hidden for a private landlord, and another page's condition reads its answer
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
+        taskList.setEventPages(() -> new EventPages(
+            Map.of("entitledPage", Set.of("hasUnderlesseeOrMortgagee")),
+            Map.of("entitledPage", "claimantTypePrivateLandlord!=\"Yes\"",
+                   "detailsPage", "hasUnderlesseeOrMortgagee=\"YES\"")));
+        taskListRegistry.register(resumePossessionClaim, taskList);
+        givenDraft("{\"hasUnderlesseeOrMortgagee\":\"YES\",\"claimantTypePrivateLandlord\":\"YES\"}");
+        PCSCase midEvent = PCSCase.builder().build();
+        PCSCase submit = PCSCase.builder().build();
+
+        // When
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, midEvent);
+        underTest.mergeSavedAnswersForSubmit(CASE_REFERENCE, resumePossessionClaim, submit);
+
+        // Then
+        assertThat(midEvent.getHasUnderlesseeOrMortgagee()).isEqualTo(VerticalYesNo.YES);
+        assertThat(submit.getHasUnderlesseeOrMortgagee()).isNull();
+        assertThat(submit.getClaimantTypePrivateLandlord()).isEqualTo(YesOrNo.YES);
+    }
+
+    @Test
     void shouldRefuseSubmitWhenTheDraftHasBeenEmptied() {
         // Given
         givenSectionsWithAnswerOnFirstPage();

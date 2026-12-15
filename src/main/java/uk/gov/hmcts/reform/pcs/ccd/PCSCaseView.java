@@ -331,12 +331,13 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
             ? draftProgressService.everSavedVisiblePageIds(caseReference, resumePossessionClaim, answers)
             : Set.of();
 
-        String heading = hasUnsubmittedCaseData ? "Resume claim" : "Provide more details about your claim";
-        String introduction = hasUnsubmittedCaseData
+        boolean hasProgress = !savedPageIds.isEmpty() || !everSavedPageIds.isEmpty();
+        String heading = hasProgress ? "Resume claim" : "Provide more details about your claim";
+        String introduction = hasProgress
             ? "You've already answered some questions about this claim."
             : "Your answers will be saved from this point so you can return to your draft later.";
 
-        String startAgain = hasUnsubmittedCaseData
+        String startAgain = hasProgress
             ? """
             <p class="govuk-body govuk-!-font-size-19">
             <span><a class="govuk-link--no-visited-state" href="%s">Start again</a></span>
