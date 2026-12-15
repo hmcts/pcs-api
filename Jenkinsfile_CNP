@@ -82,6 +82,9 @@ withPipeline(type, product, component) {
     //   AppPipelineDsl.PactRoles.CONSUMER
     // ])
     setPreviewEnvVars(githubApi)
+    // Playwright workers for the preview e2e run: WORKERS if set on the job, otherwise 4.
+    // Lower it if testing-support calls 500 (preview pcs-api has a 2-connection DB pool).
+    env.E2E_WORKERS = env.WORKERS ?: "4"
     // pr-values:ccd-am is a standalone alternative to pr-values:ccd (brings its own full CCD stack
     // plus RAS/ORM) — apply only one of the two labels to a PR, never both.
     if (hasLabel(githubApi, "pr-values:ccd") || hasLabel(githubApi, "pr-values:ccd-am")) {
