@@ -137,7 +137,7 @@ Short name</description>
           <text></text>
         </inputEntry>
         <inputEntry id="UnaryTests_1o9uf1g">
-          <text>"ReviewAdjournGenApp","ReviewSetAsideGenApp","TranslateDefendantSubmittedDocument","TranslateClaimantSubmittedDocument","TranslateCaseworkerUploadedDocument"</text>
+          <text>"ReviewAdjournGenApp","ReviewSetAsideGenApp","TranslateDefendantSubmittedDocument","TranslateClaimantSubmittedDocument","TranslateCaseworkerUploadedDocument","TranslateDocument"</text>
         </inputEntry>
         <outputEntry id="LiteralExpression_1vuc06b">
           <text>"majorPriority"</text>
@@ -197,7 +197,7 @@ Short name</description>
           <text></text>
         </inputEntry>
         <inputEntry id="UnaryTests_msgaddmsg3">
-          <text>"ReviewMessageJudge","ReviewMessageStaff"</text>
+          <text>"ReviewMessageJudge","ReviewMessageStaff","TranslateDocument"</text>
         </inputEntry>
         <outputEntry id="LiteralExpression_msgaddmsg4">
           <text>"additionalProperties_messageId"</text>
@@ -377,7 +377,7 @@ Short name</description>
           <text></text>
         </inputEntry>
         <inputEntry id="UnaryTests_0t4gfyx">
-          <text>"ReviewDefendantResponseAndCounterclaim","ReviewAdditionalDocumentsClaim","ReviewAdditionalDocumentsGenApp","ReviewAdditionalDocumentsCounterclaim","ReviewDateDue","TranslateDefendantSubmittedDocument","TranslateClaimantSubmittedDocument","TranslateCaseworkerUploadedDocument","ConfirmOrderReview","ReviewMessageStaff"</text>
+          <text>"ReviewDefendantResponseAndCounterclaim","ReviewAdditionalDocumentsClaim","ReviewAdditionalDocumentsGenApp","ReviewAdditionalDocumentsCounterclaim","ReviewDateDue","TranslateDefendantSubmittedDocument","TranslateClaimantSubmittedDocument","TranslateCaseworkerUploadedDocument","TranslateDocument","ConfirmOrderReview","ReviewMessageStaff"</text>
         </inputEntry>
         <outputEntry id="LiteralExpression_15pmpia">
           <text>"workType"</text>
@@ -557,7 +557,7 @@ Short name</description>
           <text></text>
         </inputEntry>
         <inputEntry id="UnaryTests_1tvak6q">
-          <text>"NewClaimCreateNewHearing", "ReviewDefendantResponseAndCounterclaim", "ReviewAdditionalDocumentsClaim", "ReviewAdditionalDocumentsGenApp", "ReviewAdditionalDocumentsCounterclaim", "ReviewCaseFlagRequest", "ReviewCaseFlag", "ReviewFailedPayment", "ReviewDateDue", "TranslateDefendantSubmittedDocument", "TranslateClaimantSubmittedDocument", "TranslateCaseworkerUploadedDocument", "ConfirmOrderReview", "ReviewOrderQuery","ReviewMessageJudge","ReviewMessageStaff"</text>
+          <text>"NewClaimCreateNewHearing", "ReviewDefendantResponseAndCounterclaim", "ReviewAdditionalDocumentsClaim", "ReviewAdditionalDocumentsGenApp", "ReviewAdditionalDocumentsCounterclaim", "ReviewCaseFlagRequest", "ReviewCaseFlag", "ReviewFailedPayment", "ReviewDateDue", "TranslateDefendantSubmittedDocument", "TranslateClaimantSubmittedDocument", "TranslateCaseworkerUploadedDocument", "TranslateDocument", "ConfirmOrderReview", "ReviewOrderQuery","ReviewMessageJudge","ReviewMessageStaff"</text>
         </inputEntry>
         <outputEntry id="LiteralExpression_14ewc8f">
           <text>"dueDateIntervalDays"</text>

@@ -518,6 +518,17 @@ class PackSkipRulesTest {
             .hasMessageStartingWith("No claimants found for claim");
     }
 
+    @Test
+    @DisplayName("a submitted response in Welsh needs an order translated, without holding hearing notices")
+    void orderNeedsTranslationWhenAResponseIsInWelsh() {
+        ClaimEntity claim = ClaimEntity.builder().languageUsed(LanguageUsed.ENGLISH).build();
+        PcsCaseEntity pcsCase = PcsCaseEntity.builder().claims(List.of(claim))
+            .defendantResponses(List.of(submittedDefence(LanguageUsed.WELSH))).build();
+
+        assertThat(underTest.orderNeedsTranslation(pcsCase)).isTrue();
+        assertThat(underTest.shouldSkipHearingNoticePack(pcsCase, claim)).isFalse();
+    }
+
     private void enableRelease13() {
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
     }

@@ -1,0 +1,8 @@
+### Translate document
+
+This document needs translating into {{language}}:
+<a href="/documentsv2/{{documentId}}/binary" target="_blank" rel="noopener noreferrer">{{filename}}</a>.
+
+Translate it, then
+<a href="/cases/case-details/{{caseReference}}/trigger/uploadTranslation?tid=${[id]}">upload the translation</a>.
+Both versions will be sent out, and the task will close.

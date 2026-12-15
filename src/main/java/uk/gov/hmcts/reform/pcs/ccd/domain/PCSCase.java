@@ -861,6 +861,9 @@ public class PCSCase {
     @CCD(searchable = false)
     private String messageTaskMessageId;
 
+    @JsonUnwrapped
+    private TranslationUpload translation;
+
     /** The subject of the message being replied to, which the reply page and check your answers show. */
     @CCD(label = "Message subject", searchable = false)
     private String messageReplySubject;
