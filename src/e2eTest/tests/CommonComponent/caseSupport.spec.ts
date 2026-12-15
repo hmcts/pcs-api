@@ -1,7 +1,6 @@
 import {initializeExecutor, performAction, performValidation} from '@utils/controller';
 import {allPartyDetails, caseNumber} from '@utils/actions/custom-actions/createCase.action';
-import {expect, test} from '@utils/test-fixtures';
-import { SHORT_TIMEOUT, VERY_LONG_TIMEOUT } from 'playwright.config';
+import {test} from '@utils/test-fixtures';
 import {createCaseApiData, submitCaseApiData} from '@data/api-data';
 import {caseSummary, home, user} from '@data/page-data';
 import {reviewSupport} from '@data/page-data-figma/page-data-common-component/reviewSupport.page.data';
@@ -232,63 +231,33 @@ test.describe('Create and Manage Support Events @nightly @CC @supportEvents', as
 
 });
 
-async function caseworkerAddsEvidenceByLiveLinkFlag(page: Page): Promise<void> {
-  await performAction('login', { email: user.hearingCenterAdmin.email, password: process.env.IDAM_PCS_USER_PASSWORD });
-  await dismissCookieBanner(page, 'analytics');
-  await performAction('navigateToCaseSummary');
-  await performAction('canCreatePartyLevelFlag', { condition: 'yes', name: `${partyNames[0].firstName} ${partyNames[0].lastName}` });
-}
-
-async function legalRepTakesOnDefendant1(page: Page, context: BrowserContext): Promise<void> {
-  await clearBrowserSession(page, context);
-  await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
-  await performAction('login', {email: user.claimantSolicitorForGATest.email, password: user.claimantSolicitorForGATest.password});
-  await dismissCookieBanner(page, 'analytics');
-  await performAction('clickTab', home.noticeOfChangeTab);
-  await performAction('noticeOfChange', { caseRefNo: caseInfo.id });
-  await performAction('clientDetails', { firstName: partyNames[0].firstName, lastName: partyNames[0].lastName });
-  await performAction('checkAndSubmit', { caseRefNo: caseInfo.id, firstName: partyNames[0].firstName, lastName: partyNames[0].lastName });
-  await performAction('noticeOfChangeSuccessful', { caseRefNo: caseInfo.fid });
-  await expect(async () => {
-    await performAction('navigateToCaseSummary');
-    await expect(page.getByText(caseSummary.nextStepEventList, { exact: true }).first()).toBeVisible({ timeout: SHORT_TIMEOUT });
-  }).toPass({ timeout: VERY_LONG_TIMEOUT });
-}
-
-async function legalRepRequestsEvidenceByLiveLink(): Promise<void> {
-  await performAction('selectAnEvent', { eventType: caseSummary.requestSupport });
-  await performValidation('mainHeader', reviewSupport.mainHeader);
-  await performAction('selectRadioButtonInYourSupport', {
-    optionToSelect: `${partyNames[0].firstName} ${partyNames[0].lastName} ${reviewSupport.whoIsTheSupportForOption}`,
-    continueButton: reviewSupport.continueButton,
-    headerToCheck: reviewSupport.supporTypeHeader
-  });
-  await performAction('selectRadioButtonInYourSupport', {
-    optionToSelect: reviewSupport.specialMeasureOption,
-    continueButton: reviewSupport.continueButton,
-    headerToCheck: reviewSupport.specialMeasureHeader
-  });
-  await performAction('selectRadioButtonInYourSupport', {
-    optionToSelect: reviewSupport.evidenceByLiveLinkOption,
-    continueButton: reviewSupport.continueButton,
-    headerToCheck: reviewSupport.addCommentLabel
-  });
-  await performAction('inputText', reviewSupport.addCommentLabel, reviewSupport.addCommentText);
-  await performAction('clickButton', reviewSupport.continueButton);
-  await performAction('clickButton', reviewSupport.submitButton);
-}
-
 test.describe('Support flags clash with flags already saved on the party @nightly @CC @supportEvents', async () => {
 
   test('Request support - a support flag the caseworker already added cannot be requested again', {
     annotation: [{ type: 'issue', description: 'HDPI-9882' }],
   }, async ({page, context}) => {
     await test.step('Given a caseworker has added an Active "Evidence by live link" flag to defendant 1', async () => {
-      await caseworkerAddsEvidenceByLiveLinkFlag(page);
+      await performAction('login', { email: user.hearingCenterAdmin.email, password: process.env.IDAM_PCS_USER_PASSWORD });
+      await dismissCookieBanner(page, 'analytics');
+      await performAction('navigateToCaseSummary');
+      await performAction('canCreatePartyLevelFlag', { condition: 'yes', name: `${partyNames[0].firstName} ${partyNames[0].lastName}` });
     });
     await test.step('When the defendant\'s legal rep requests the same support', async () => {
-      await legalRepTakesOnDefendant1(page, context);
-      await legalRepRequestsEvidenceByLiveLink();
+      await clearBrowserSession(page, context);
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await performAction('login', {email: user.claimantSolicitorForGATest.email, password: user.claimantSolicitorForGATest.password});
+      await dismissCookieBanner(page, 'analytics');
+      await performAction('clickTab', home.noticeOfChangeTab);
+      await performAction('takeOnCaseAsLegalRep', {
+        caseRefNo: caseInfo.id, caseFid: caseInfo.fid, firstName: partyNames[0].firstName, lastName: partyNames[0].lastName
+      });
+      await performAction('requestSupportForParty', {
+        partyName: `${partyNames[0].firstName} ${partyNames[0].lastName}`,
+        supportType: reviewSupport.specialMeasureOption,
+        supportTypeHeader: reviewSupport.specialMeasureHeader,
+        supportOption: reviewSupport.evidenceByLiveLinkOption,
+        comment: reviewSupport.addCommentText
+      });
     });
     await test.step('Then the duplicate flag error is shown', async () => {
       await performAction('errorVerificationForLanguageFlag', reviewFlagDetails.errorText);
@@ -299,12 +268,28 @@ test.describe('Support flags clash with flags already saved on the party @nightl
     annotation: [{ type: 'issue', description: 'HDPI-9882' }],
   }, async ({page, context}) => {
     await test.step('Given a caseworker added an "Evidence by live link" flag to defendant 1 and made it Inactive', async () => {
-      await caseworkerAddsEvidenceByLiveLinkFlag(page);
+      await performAction('login', { email: user.hearingCenterAdmin.email, password: process.env.IDAM_PCS_USER_PASSWORD });
+      await dismissCookieBanner(page, 'analytics');
+      await performAction('navigateToCaseSummary');
+      await performAction('canCreatePartyLevelFlag', { condition: 'yes', name: `${partyNames[0].firstName} ${partyNames[0].lastName}` });
       await performAction('canManagePartyLevelFlag', 'yes');
     });
     await test.step('When the defendant\'s legal rep requests the same support', async () => {
-      await legalRepTakesOnDefendant1(page, context);
-      await legalRepRequestsEvidenceByLiveLink();
+      await clearBrowserSession(page, context);
+      await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
+      await performAction('login', {email: user.claimantSolicitorForGATest.email, password: user.claimantSolicitorForGATest.password});
+      await dismissCookieBanner(page, 'analytics');
+      await performAction('clickTab', home.noticeOfChangeTab);
+      await performAction('takeOnCaseAsLegalRep', {
+        caseRefNo: caseInfo.id, caseFid: caseInfo.fid, firstName: partyNames[0].firstName, lastName: partyNames[0].lastName
+      });
+      await performAction('requestSupportForParty', {
+        partyName: `${partyNames[0].firstName} ${partyNames[0].lastName}`,
+        supportType: reviewSupport.specialMeasureOption,
+        supportTypeHeader: reviewSupport.specialMeasureHeader,
+        supportOption: reviewSupport.evidenceByLiveLinkOption,
+        comment: reviewSupport.addCommentText
+      });
     });
     await test.step('Then the request is saved', async () => {
       await performValidation('bannerAlert', `Case #.* has been updated with event: Request support`);
