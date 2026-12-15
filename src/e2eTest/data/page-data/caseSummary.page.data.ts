@@ -35,5 +35,14 @@ export const caseSummary = {
   resumeDraftApplicationEvent: 'Resume draft application',
   deleteDraftResponse: 'Delete draft response',
   addJudicialNote: 'Add a judicial note',
-  decideEnforcement: 'Decide enforcement'
+  decideEnforcement: 'Decide enforcement',
+  enforcementNotAvailableError: 'This action is not available',
+  callbackErrorsHeader: 'Errors',
+  enforcementEventIds: {
+    enforceTheOrder: 'enforceTheOrder',
+    resumeEnforcementOrder: 'resumeEnforcementOrder',
+    confirmEviction: 'confirmEviction',
+    deleteDraftApplication: 'deleteDraftApplication',
+    enterBreathingSpace: 'enterBreathingSpace'
+  }
 }

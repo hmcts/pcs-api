@@ -1,6 +1,7 @@
 import { test } from '@utils/test-fixtures';
 import { initializeExecutor } from '@utils/controller';
 import { initializeEnforcementExecutor, performAction, performValidation } from '@utils/controller-enforcement';
+import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 import { caseInfo } from '@utils/actions/custom-actions/createCaseAPI.action';
 import { defendantDetails, fieldsMap, moneyMap } from '@utils/actions/custom-actions/custom-actions-enforcement/enforcement.action';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
@@ -14,6 +15,7 @@ const caseSummaryUrl = () =>
 test.beforeEach(async ({ page }) => {
   initializeExecutor(page);
   initializeEnforcementExecutor(page);
+  await performAction('skipTestIfFlagOff', LD_FLAGS.ENFORCEMENT);
   defendantDetails.length = 0;
   moneyMap.clear();
   fieldsMap.clear();
