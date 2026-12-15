@@ -126,6 +126,12 @@ test.describe('[Common Component Fee And Pay] @nightly @CC @feeAndPay' , async (
     await performValidation('mainHeader', confirmYourPayment.mainHeader);
     await performAction('clickButton', confirmYourPayment.confirmButton);
     await performValidation('mainHeader', serviceRequest.paymentSuccessMainHeader);
+    await expect.poll(() => paymentStatus(unpaidReferences[0]), {
+      message: 'pcs-api never received the /payment-update callback from ccpay: check the service request callback ' +
+        'URL, the ccpay-service-callback-topic subscription and the callback function URL allow-list and S2S',
+      timeout: CALLBACK_TIMEOUT,
+      intervals: [SHORT_TIMEOUT],
+    }).toBe('PAID');
     await performAction('clickButton', serviceRequest.returnToServiceRequestLink);
     await page.waitForLoadState();
     await waitForSpinner(page);
