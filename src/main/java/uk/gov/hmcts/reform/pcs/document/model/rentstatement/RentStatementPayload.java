@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.document.model.rentstatement;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Builder;
 import lombok.Data;
 import uk.gov.hmcts.reform.docassembly.domain.FormPayload;
@@ -16,5 +17,12 @@ public class RentStatementPayload implements FormPayload {
 
     private List<RentStatementRow> rentStatementRows;
     private String totalArrears;
+
+    /**
+     * Whether the statement is for a Welsh claim. Not part of the template's contract: it is how
+     * {@code RentStatementDocumentGenerator} picks the template.
+     */
+    @JsonIgnore
+    private boolean welsh;
 
 }

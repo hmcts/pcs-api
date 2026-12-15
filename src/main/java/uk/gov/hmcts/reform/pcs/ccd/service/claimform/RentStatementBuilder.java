@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.claimform;
 
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
+import uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter;
 import uk.gov.hmcts.reform.pcs.document.model.rentstatement.RentStatementPayload;
 import uk.gov.hmcts.reform.pcs.document.model.rentstatement.RentStatementRow;
 
@@ -12,10 +13,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.TreeMap;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatGbp;
-import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatLongDate;
 
 /**
  * Turns the rent statement a citizen created in the journey into the rows of the rent statement document.
@@ -38,14 +39,18 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.format
 public class RentStatementBuilder {
 
     static final String NO_PAYMENT_DATE = "N/A";
+    // TODO HDPI-10074: "N/A" is still English on the Welsh statement; drop the Welsh translation in here once
+    // the Welsh Language Unit has supplied it.
+    static final String NO_PAYMENT_DATE_WELSH = "N/A";
 
     /**
      * Builds the statement document's payload from the created rent statement.
      *
      * @param entries the rows of the created rent statement
+     * @param welsh   whether to write the statement in Welsh: Welsh month names and the Welsh "no payment" text
      * @return the payload, or empty when there is nothing to put in a statement
      */
-    public Optional<RentStatementPayload> build(List<CitizenClaimRentPeriodEntry> entries) {
+    public Optional<RentStatementPayload> build(List<CitizenClaimRentPeriodEntry> entries, boolean welsh) {
         if (entries == null || entries.stream().noneMatch(Objects::nonNull)) {
             return Optional.empty();
         }
@@ -65,12 +70,13 @@ public class RentStatementBuilder {
         BigDecimal arrears = BigDecimal.ZERO;
         for (Line line : lines) {
             arrears = arrears.add(zeroIfNull(line.amountDue)).subtract(zeroIfNull(line.amountPaid));
-            rows.add(row(line.dateDue, line.amountDue, line.datePaid, line.amountPaid, arrears));
+            rows.add(row(line.dateDue, line.amountDue, line.datePaid, line.amountPaid, arrears, welsh));
         }
 
         return Optional.of(RentStatementPayload.builder()
             .rentStatementRows(rows)
             .totalArrears(formatGbp(arrears))
+            .welsh(welsh)
             .build());
     }
 
@@ -150,12 +156,16 @@ public class RentStatementBuilder {
     }
 
     private static RentStatementRow row(LocalDate dateDue, BigDecimal amountDue,
-                                        LocalDate datePaid, BigDecimal amountPaid, BigDecimal arrears) {
+                                        LocalDate datePaid, BigDecimal amountPaid, BigDecimal arrears,
+                                        boolean welsh) {
         boolean paid = amountPaid != null;
+        Function<LocalDate, String> dateFormat = welsh ? FormFieldFormatter::formatLongDateWelsh
+            : FormFieldFormatter::formatLongDate;
         return RentStatementRow.builder()
-            .dateDue(orEmpty(formatLongDate(dateDue)))
+            .dateDue(orEmpty(dateFormat.apply(dateDue)))
             .amountDue(orEmpty(formatGbp(amountDue)))
-            .datePaid(paid && datePaid != null ? formatLongDate(datePaid) : NO_PAYMENT_DATE)
+            .datePaid(paid && datePaid != null ? dateFormat.apply(datePaid)
+                : welsh ? NO_PAYMENT_DATE_WELSH : NO_PAYMENT_DATE)
             .amountPaid(formatGbp(paid ? amountPaid : BigDecimal.ZERO))
             .cumulativeArrears(formatGbp(arrears))
             .build();

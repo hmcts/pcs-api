@@ -16,6 +16,9 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class RentStatementDocumentGeneratorTest {
 
+    private static final String ENGLISH = "CV-PCS-GRS-ENG-Rent-Statement.docx";
+    private static final String WELSH = "CV-PCS-GRS-WEL-Rent-Statement.docx";
+
     @Mock
     private DocAssemblyService docAssemblyService;
 
@@ -23,16 +26,23 @@ class RentStatementDocumentGeneratorTest {
     private RentStatementDocumentGenerator generator;
 
     @Test
-    void delegatesToDocAssemblyServiceWithTheRentStatementTemplate() {
+    void usesTheEnglishRentStatementTemplate() {
         RentStatementPayload payload = RentStatementPayload.builder().build();
-        when(docAssemblyService.generateDocument(
-            payload, "CV-PCS-GRS-ENG-Rent-Statement.docx", OutputType.PDF, "Rent statement"))
+        when(docAssemblyService.generateDocument(payload, ENGLISH, OutputType.PDF, "Rent statement"))
             .thenReturn("https://dm-store/rent");
 
         assertThat(generator.generate(payload)).isEqualTo("https://dm-store/rent");
 
-        verify(docAssemblyService).generateDocument(
-            payload, "CV-PCS-GRS-ENG-Rent-Statement.docx", OutputType.PDF, "Rent statement");
+        verify(docAssemblyService).generateDocument(payload, ENGLISH, OutputType.PDF, "Rent statement");
+    }
+
+    @Test
+    void usesTheWelshTemplateForAWelshPayload() {
+        RentStatementPayload payload = RentStatementPayload.builder().welsh(true).build();
+        when(docAssemblyService.generateDocument(payload, WELSH, OutputType.PDF, "Rent statement"))
+            .thenReturn("https://dm-store/welsh");
+
+        assertThat(generator.generate(payload)).isEqualTo("https://dm-store/welsh");
     }
 
 }

@@ -3,12 +3,14 @@ package uk.gov.hmcts.reform.pcs.ccd.service.claimform;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
@@ -46,6 +48,7 @@ public class ClaimFormPersistenceService {
     private final DocumentRepository documentRepository;
     private final ObjectMapper objectMapper;
     private final CitizenPossessionClaimApplicableAnswers applicableAnswers;
+    private final boolean welshRentStatementEnabled;
 
     public ClaimFormPersistenceService(PcsCaseService pcsCaseService,
                                        ClaimFormPayloadBuilder payloadBuilder,
@@ -55,7 +58,9 @@ public class ClaimFormPersistenceService {
                                        RentStatementBuilder rentStatementBuilder,
                                        DocumentRepository documentRepository,
                                        @Qualifier("draftCaseDataObjectMapper") ObjectMapper objectMapper,
-                                       CitizenPossessionClaimApplicableAnswers applicableAnswers) {
+                                       CitizenPossessionClaimApplicableAnswers applicableAnswers,
+                                       @Value("${claim-form.rent-statement.welsh-template-enabled:false}")
+                                       boolean welshRentStatementEnabled) {
         this.pcsCaseService = pcsCaseService;
         this.payloadBuilder = payloadBuilder;
         this.documentImportService = documentImportService;
@@ -65,6 +70,7 @@ public class ClaimFormPersistenceService {
         this.documentRepository = documentRepository;
         this.objectMapper = objectMapper;
         this.applicableAnswers = applicableAnswers;
+        this.welshRentStatementEnabled = welshRentStatementEnabled;
     }
 
     @Transactional(readOnly = true)
@@ -96,7 +102,18 @@ public class ClaimFormPersistenceService {
             .filter(rentArrears -> rentArrears.getProofType() == CitizenClaimRentProofType.TABLE)
             .map(CitizenClaimRentArrears::getRentHistoryTable)
             .map(table -> table.stream().filter(Objects::nonNull).map(ListValue::getValue).toList())
-            .flatMap(rentStatementBuilder::build);
+            .flatMap(entries -> rentStatementBuilder.build(entries, useWelsh(claim)));
+    }
+
+    /**
+     * One decision for both the date language and the template: a Welsh claim (Welsh or English and Welsh, as
+     * elsewhere in pcs-api) gets a Welsh statement only once the Welsh template is switched on, so until it is
+     * deployed the whole statement stays English.
+     */
+    private boolean useWelsh(ClaimEntity claim) {
+        LanguageUsed language = claim.getLanguageUsed();
+        boolean welshClaim = language == LanguageUsed.WELSH || language == LanguageUsed.ENGLISH_AND_WELSH;
+        return welshClaim && welshRentStatementEnabled;
     }
 
     private CitizenPossessionClaim readClaim(String submittedClaim) {
