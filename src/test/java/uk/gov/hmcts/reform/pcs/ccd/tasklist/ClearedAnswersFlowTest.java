@@ -365,7 +365,12 @@ class ClearedAnswersFlowTest {
 
         // Then
         assertThat(underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim))
-            .containsExactlyInAnyOrder("tenancyLast", "tenancyPage");
+            .containsExactly("tenancyPage");
+        TaskList<PCSCase> taskList = taskListRegistry.find(resumePossessionClaim).orElseThrow();
+        assertThat(taskList.statuses(PCSCase.builder().build(),
+                                     underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim), Set.of()))
+            .extracting(SectionStatus::status)
+            .containsExactly(TaskStatus.AVAILABLE, TaskStatus.IN_PROGRESS, TaskStatus.AVAILABLE);
     }
 
     private void givenDefendantsTenancyAndNoticeSections() {

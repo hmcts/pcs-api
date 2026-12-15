@@ -22,10 +22,6 @@ public class TaskList<T> {
         this.eventId = eventId;
     }
 
-    public String getEventId() {
-        return eventId;
-    }
-
     /**
      * Where the event's page fields and show conditions come from, once all its pages are configured.
      */
@@ -48,10 +44,8 @@ public class TaskList<T> {
     /**
      * Statuses of the sections that apply to the claim, in declared order. A section is Done once one of its
      * terminal pages has been saved, In progress once any of its pages has, and Available otherwise. A section
-     * that requires other sections is Not available yet until each of them, where it applies, is Done.
-     */
-    /**
-     * As above, and a section that has answers in the draft is In progress even before a page of it is saved.
+     * that requires other sections is Not available yet until each of them, where it applies, is Done. A section
+     * that has answers in the draft is In progress even before a page of it is saved.
      *
      * @param sectionIdsWithAnswers IDs of sections whose pages have an answer in the draft
      */

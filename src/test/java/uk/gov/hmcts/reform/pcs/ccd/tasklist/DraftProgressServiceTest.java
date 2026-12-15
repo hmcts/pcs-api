@@ -541,4 +541,92 @@ class DraftProgressServiceTest {
                              Set.of("tenancyLast", "circumstancesLast"), Set.of("noticeServed")));
     }
 
+    @Test
+    void shouldNotBeReadyToSubmitWhileASectionIsNotDone() {
+        // Given: about (no terminal page), tenancy (tenancyLast) and circumstances, then a final section
+        TaskList<PCSCase> taskList = givenSectionsWithAnswerOnFirstPage();
+        TaskListSection<PCSCase> submit = TaskListSection.<PCSCase>builder("submit", "Submit", "Group")
+            .requiresOtherSectionsDone().terminalPages("sot").build();
+        taskList.addSection(submit);
+        submit.addPage("generalApplication");
+        PCSCase answers = PCSCase.builder().build();
+
+        // When / Then
+        givenDraft("{\"savedPageIds\":[\"tenancyLast\"]}");
+        assertThat(underTest.isReadyToSubmit(CASE_REFERENCE, resumePossessionClaim, answers)).isFalse();
+    }
+
+    @Test
+    void shouldBeReadyToSubmitOnceAllSectionsButTheFinalOneAreDone() {
+        // Given
+        TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+        TaskListSection<PCSCase> about = TaskListSection.<PCSCase>builder("about", "About", "Group")
+            .terminalPages("aboutLast").build();
+        TaskListSection<PCSCase> submit = TaskListSection.<PCSCase>builder("submit", "Submit", "Group")
+            .requiresOtherSectionsDone().terminalPages("sot").build();
+        taskList.addSection(about);
+        about.addPage("aboutLast");
+        taskList.addSection(submit);
+        submit.addPage("sot");
+        taskListRegistry.register(resumePossessionClaim, taskList);
+        PCSCase answers = PCSCase.builder().build();
+
+        // Then
+        givenDraft("{\"savedPageIds\":[\"aboutLast\"]}");
+        assertThat(underTest.isReadyToSubmit(CASE_REFERENCE, resumePossessionClaim, answers)).isTrue();
+    }
+
+    @Test
+    void shouldNotBeReadyToSubmitWithoutADraft() {
+        // Given
+        TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+        TaskListSection<PCSCase> about = TaskListSection.<PCSCase>builder("about", "About", "Group")
+            .terminalPages("aboutLast").build();
+        taskList.addSection(about);
+        about.addPage("aboutLast");
+        taskListRegistry.register(resumePossessionClaim, taskList);
+        when(draftCaseDataService.getUnsubmittedCaseDataJson(CASE_REFERENCE, resumePossessionClaim))
+            .thenReturn(Optional.empty());
+
+        // Then
+        assertThat(underTest.isReadyToSubmit(CASE_REFERENCE, resumePossessionClaim, PCSCase.builder().build()))
+            .isFalse();
+    }
+
+    @Test
+    void shouldNotHoldCitizensToTheTaskList() {
+        // Given
+        when(securityContextService.isCitizen()).thenReturn(true);
+
+        // Then
+        assertThat(underTest.isReadyToSubmit(CASE_REFERENCE, resumePossessionClaim, PCSCase.builder().build()))
+            .isTrue();
+    }
+
+    @Test
+    void shouldReopenAPagesOwnSectionWhenItChangesAnAnswerButNotWhenItCompletesTheSection() {
+        // Given: tenancyPage is not a terminal page of its section, and tenancyLast is
+        givenSectionsWithAnswerOnFirstPage();
+        taskListRegistry.find(resumePossessionClaim).orElseThrow()
+            .setEventPages(() -> new EventPages(
+                Map.of("tenancyPage", Set.of("noticeServed"), "tenancyLast", Set.of("noticeServed")), Map.of()));
+        givenDraft("{\"noticeServed\":\"YES\"}");
+        PCSCase caseData = PCSCase.builder().noticeServed(YesOrNo.NO).build();
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "tenancyPage", true, caseData,
+                              underTest.snapshot(caseData));
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "tenancyLast", true, caseData,
+                              underTest.snapshot(caseData));
+
+        // Then
+        verify(draftCaseDataService).patchUnsubmittedEventData(
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of("tenancyPage"), Set.of(), Set.of("tenancyLast", "circumstancesLast"),
+                             Set.of("noticeServed")));
+        verify(draftCaseDataService).patchUnsubmittedEventData(
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of("tenancyLast"), Set.of(), Set.of("circumstancesLast"), Set.of("noticeServed")));
+    }
+
 }

@@ -62,6 +62,9 @@ import static uk.gov.hmcts.reform.pcs.feesandpay.task.FeesAndPayTaskComponent.FE
 @AllArgsConstructor
 public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole> {
 
+    public static final String TASK_LIST_NOT_COMPLETE =
+        "You must complete every section of the task list before you submit your claim";
+
     private final PcsCaseService pcsCaseService;
     private final PartyService partyService;
     private final SecurityContextService securityContextService;
@@ -197,6 +200,9 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
         draftProgressService.mergeSavedAnswers(caseReference, resumePossessionClaim, pcsCase);
 
         if (pcsCase.getCompletionNextStep() == SUBMIT_AND_PAY_NOW) {
+            if (!draftProgressService.isReadyToSubmit(caseReference, resumePossessionClaim, pcsCase)) {
+                return SubmitResponse.<State>builder().errors(List.of(TASK_LIST_NOT_COMPLETE)).build();
+            }
             return submitClaim(caseReference, pcsCase);
         } else {
             notificationService.sendClaimantDraftSavedForLaterEmailNotification(caseReference, pcsCase);

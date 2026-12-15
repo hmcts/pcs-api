@@ -145,8 +145,8 @@ public class DraftProgressService {
      * a part of an answer that the user removed does not survive in the draft. Those that are now empty, which the
      * user cleared, are removed. So are answers that were in {@code before} but a callback has since cleared, which
      * a patch of non-null values cannot clear; a page that loses answers to a callback is no longer recorded as
-     * saved. When the page changes the value of one of its keys, every later section is re-opened: its terminal
-     * pages are no longer recorded as saved.
+     * saved. When the page changes the value of one of its keys, every later section is re-opened, and so is its own
+     * section unless the page completes it: their terminal pages are no longer recorded as saved.
      */
     public void saveAnswers(long caseReference, EventId eventId, String pageId, boolean pageAccepted,
                             PCSCase caseData, JsonNode before) {
@@ -174,7 +174,7 @@ public class DraftProgressService {
         clearedByCallback.forEach(pointer -> clearedKeys.add(JsonPointer.compile(pointer).getMatchingProperty()));
         Set<String> unsaved = pages.pagesOwning(clearedKeys, pageId);
         if (changesAnAnswer(caseReference, eventId, ownedKeys, after)) {
-            unsaved.addAll(terminalPagesOfLaterSections(eventId, pageId, caseData));
+            unsaved.addAll(terminalPagesToReopen(eventId, pageId, caseData));
         }
 
         draftCaseDataService.patchUnsubmittedEventData(
@@ -196,6 +196,22 @@ public class DraftProgressService {
         saved.removeAll(pagesFor(eventId).hiddenPages(
             withLiveFlags(snapshot(answers), asJson(liveFeatureFlags())), Set.of()));
         return saved;
+    }
+
+    /**
+     * Whether every section other than the final one, where it applies, is Done for the merged {@code answers}.
+     * Citizens are not held to the task list.
+     */
+    public boolean isReadyToSubmit(long caseReference, EventId eventId, PCSCase answers) {
+        if (securityContextService.isCitizen()) {
+            return true;
+        }
+        return taskListRegistry.find(eventId)
+            .map(taskList -> taskList.statuses(
+                answers, savedVisiblePageIds(caseReference, eventId, answers), Set.of()).stream()
+                .filter(status -> !status.section().requiresOtherSectionsDone())
+                .allMatch(status -> status.status() == TaskStatus.DONE))
+            .orElse(true);
     }
 
     /**
@@ -229,7 +245,11 @@ public class DraftProgressService {
         return !isEmpty(saved) && (isEmpty(now) || !saved.equals(now));
     }
 
-    private Set<String> terminalPagesOfLaterSections(EventId eventId, String pageId, PCSCase caseData) {
+    /**
+     * The terminal pages of every later section, and of the saved page's own section unless the page is one of
+     * them, which completes the section.
+     */
+    private Set<String> terminalPagesToReopen(EventId eventId, String pageId, PCSCase caseData) {
         Set<String> terminalPages = new HashSet<>();
         taskListRegistry.find(eventId).ifPresent(taskList -> {
             List<TaskListSection<PCSCase>> sections = taskList.getSections();
@@ -239,6 +259,9 @@ public class DraftProgressService {
                 .orElse(sections.size());
             sections.stream().skip(current + 1L)
                 .forEach(section -> terminalPages.addAll(section.allTerminalPagesFor(caseData)));
+            if (current < sections.size() && !sections.get(current).allTerminalPagesFor(caseData).contains(pageId)) {
+                terminalPages.addAll(sections.get(current).allTerminalPagesFor(caseData));
+            }
         });
         return terminalPages;
     }

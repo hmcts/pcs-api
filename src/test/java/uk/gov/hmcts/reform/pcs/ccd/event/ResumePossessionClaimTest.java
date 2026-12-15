@@ -60,10 +60,12 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mock.Strictness.LENIENT;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -497,6 +499,43 @@ class ResumePossessionClaimTest extends BaseEventTest {
     }
 
     @Nested
+    @DisplayName("Task list check on submit")
+    class TaskListCheckTests {
+
+        @Test
+        void shouldRefuseToSubmitAndPayWhileASectionIsNotDone() {
+            // Given
+            PCSCase caseData = PCSCase.builder().completionNextStep(SUBMIT_AND_PAY_NOW).build();
+            when(draftProgressService.isReadyToSubmit(TEST_CASE_REFERENCE, resumePossessionClaim, caseData))
+                .thenReturn(false);
+
+            // When
+            SubmitResponse<State> response = callSubmitHandler(caseData);
+
+            // Then
+            assertThat(response.getErrors()).containsExactly(ResumePossessionClaim.TASK_LIST_NOT_COMPLETE);
+            assertThat(response.getState()).isNull();
+            verify(pcsCaseService, never()).createMainClaimOnCase(anyLong(), any());
+            verify(draftCaseDataService, never()).deleteUnsubmittedCaseData(anyLong(), any());
+            verify(schedulerClient, never()).scheduleIfNotExists(any());
+        }
+
+        @Test
+        void shouldSaveForLaterWhateverTheTaskListStatuses() {
+            // Given
+            PCSCase caseData = PCSCase.builder().completionNextStep(CompletionNextStep.SAVE_IT_FOR_LATER).build();
+
+            // When
+            SubmitResponse<State> response = callSubmitHandler(caseData);
+
+            // Then
+            assertThat(response.getErrors()).isNullOrEmpty();
+            assertThat(response.getState()).isEqualTo(State.AWAITING_SUBMISSION_TO_HMCTS);
+            verify(draftProgressService, never()).isReadyToSubmit(anyLong(), any(), any());
+        }
+    }
+
+    @Nested
     @DisplayName("Submit and pay callback tests")
     class SubmitAndPayTests {
 
@@ -507,6 +546,8 @@ class ResumePossessionClaimTest extends BaseEventTest {
 
         @BeforeEach
         void setUp() {
+            lenient().when(draftProgressService.isReadyToSubmit(
+                eq(TEST_CASE_REFERENCE), eq(resumePossessionClaim), any(PCSCase.class))).thenReturn(true);
             when(pcsCaseService.loadCase(TEST_CASE_REFERENCE)).thenReturn(pcsCaseEntity);
             when(partyService.getPrimaryClaimantPartyEntity(pcsCaseEntity)).thenReturn(claimantPartyEntity);
         }
