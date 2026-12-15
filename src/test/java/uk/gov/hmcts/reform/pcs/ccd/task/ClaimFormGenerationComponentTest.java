@@ -92,12 +92,30 @@ class ClaimFormGenerationComponentTest {
     void successfulExecutionReturnsOnCompleteRemove() {
         ClaimFormTaskData data = ClaimFormTaskData.builder().caseReference("1234567812345678").build();
         when(taskInstance.getData()).thenReturn(data);
+        when(executionContext.getExecution()).thenReturn(execution);   // consecutiveFailures = 0 -> attempt 1
 
         CustomTask<ClaimFormTaskData> task = component.claimFormGenerationTask();
         CompletionHandler<ClaimFormTaskData> result = task.execute(taskInstance, executionContext);
 
-        verify(claimFormService).generateAndAttach(1234567812345678L);
+        verify(claimFormService).generateAndAttach(1234567812345678L, false);
         assertThat(result).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
+    }
+
+    @Test
+    @DisplayName("The service is told when this is the final attempt (maxRetries + 1) and only then")
+    void passesTheFinalAttemptFlagToTheService() {
+        ClaimFormTaskData data = ClaimFormTaskData.builder().caseReference("999").build();
+        when(taskInstance.getData()).thenReturn(data);
+        when(executionContext.getExecution()).thenReturn(execution);
+        CustomTask<ClaimFormTaskData> task = component.claimFormGenerationTask();
+
+        execution.consecutiveFailures = maxRetries - 1;
+        task.execute(taskInstance, executionContext);
+        verify(claimFormService).generateAndAttach(999L, false);
+
+        execution.consecutiveFailures = maxRetries;
+        task.execute(taskInstance, executionContext);
+        verify(claimFormService).generateAndAttach(999L, true);
     }
 
     @Test
@@ -106,7 +124,7 @@ class ClaimFormGenerationComponentTest {
         ClaimFormTaskData data = ClaimFormTaskData.builder().caseReference("999").build();
         when(taskInstance.getData()).thenReturn(data);
         when(executionContext.getExecution()).thenReturn(execution);   // consecutiveFailures = 0 -> attempt 1
-        doThrow(mock(RuntimeException.class)).when(claimFormService).generateAndAttach(999L);
+        doThrow(mock(RuntimeException.class)).when(claimFormService).generateAndAttach(999L, false);
 
         CustomTask<ClaimFormTaskData> task = component.claimFormGenerationTask();
 
@@ -123,13 +141,13 @@ class ClaimFormGenerationComponentTest {
         when(taskInstance.getData()).thenReturn(data);
         execution.consecutiveFailures = 1;   // attempt 2 - neither first nor final
         when(executionContext.getExecution()).thenReturn(execution);
-        doThrow(mock(RuntimeException.class)).when(claimFormService).generateAndAttach(999L);
+        doThrow(mock(RuntimeException.class)).when(claimFormService).generateAndAttach(999L, false);
 
         CustomTask<ClaimFormTaskData> task = component.claimFormGenerationTask();
 
         assertThatThrownBy(() -> task.execute(taskInstance, executionContext))
             .isInstanceOf(RuntimeException.class);
-        verify(claimFormService).generateAndAttach(999L);
+        verify(claimFormService).generateAndAttach(999L, false);
         verify(claimActivityLogService, never()).logGenerationFailure(anyLong(), any(GenerationDetails.class));
     }
 
@@ -142,7 +160,7 @@ class ClaimFormGenerationComponentTest {
         // maxRetries + 1, i.e. consecutiveFailures == maxRetries.
         execution.consecutiveFailures = maxRetries;
         when(executionContext.getExecution()).thenReturn(execution);
-        doThrow(mock(RuntimeException.class)).when(claimFormService).generateAndAttach(999L);
+        doThrow(mock(RuntimeException.class)).when(claimFormService).generateAndAttach(999L, true);
 
         CustomTask<ClaimFormTaskData> task = component.claimFormGenerationTask();
 
@@ -160,7 +178,7 @@ class ClaimFormGenerationComponentTest {
         // is not the terminal execution. Using >= here previously double-recorded the failure (HDPI-6478).
         execution.consecutiveFailures = maxRetries - 1;
         when(executionContext.getExecution()).thenReturn(execution);
-        doThrow(mock(RuntimeException.class)).when(claimFormService).generateAndAttach(999L);
+        doThrow(mock(RuntimeException.class)).when(claimFormService).generateAndAttach(999L, false);
 
         CustomTask<ClaimFormTaskData> task = component.claimFormGenerationTask();
 
@@ -176,7 +194,7 @@ class ClaimFormGenerationComponentTest {
         when(taskInstance.getData()).thenReturn(data);
         execution.consecutiveFailures = maxRetries;
         when(executionContext.getExecution()).thenReturn(execution);
-        doThrow(new RuntimeException("generation failed")).when(claimFormService).generateAndAttach(999L);
+        doThrow(new RuntimeException("generation failed")).when(claimFormService).generateAndAttach(999L, true);
         doThrow(new RuntimeException("log write failed"))
             .when(claimActivityLogService).logGenerationFailure(eq(999L), any(GenerationDetails.class));
 
@@ -194,7 +212,7 @@ class ClaimFormGenerationComponentTest {
         when(taskInstance.getData()).thenReturn(data);
         execution.consecutiveFailures = maxRetries;
         when(executionContext.getExecution()).thenReturn(execution);
-        doThrow(new RuntimeException("docassembly 500")).when(claimFormService).generateAndAttach(999L);
+        doThrow(new RuntimeException("docassembly 500")).when(claimFormService).generateAndAttach(999L, true);
 
         CustomTask<ClaimFormTaskData> task = component.claimFormGenerationTask();
         assertThatThrownBy(() -> task.execute(taskInstance, executionContext))
@@ -221,7 +239,7 @@ class ClaimFormGenerationComponentTest {
         ClaimFormTaskData data = ClaimFormTaskData.builder().caseReference("999").build();
         when(taskInstance.getData()).thenReturn(data);
         when(executionContext.getExecution()).thenReturn(execution); // consecutiveFailures = 0 -> attempt 1
-        doThrow(new RuntimeException("transient")).when(claimFormService).generateAndAttach(999L);
+        doThrow(new RuntimeException("transient")).when(claimFormService).generateAndAttach(999L, false);
 
         CustomTask<ClaimFormTaskData> task = component.claimFormGenerationTask();
         assertThatThrownBy(() -> task.execute(taskInstance, executionContext))
