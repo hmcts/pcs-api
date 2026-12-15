@@ -46,10 +46,6 @@ public class WritDetailsMapper {
         }
     }
 
-    private YesOrNo convertYesOrNo(YesOrNo yesOrNo) {
-        return yesOrNo == YesOrNo.YES ? YesOrNo.YES : YesOrNo.NO;
-    }
-
     private VerticalYesNo convertToVerticalYesNo(VerticalYesNo yesOrNo) {
         return yesOrNo == VerticalYesNo.YES ? VerticalYesNo.YES : VerticalYesNo.NO;
     }
