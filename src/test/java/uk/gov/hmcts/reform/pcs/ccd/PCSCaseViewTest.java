@@ -643,6 +643,34 @@ class PCSCaseViewTest {
         }
 
         @Test
+        void shouldOfferToStartAgainAboveCancelWhenDraftExists() {
+            // Given
+            when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(true);
+            when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(Optional.of(PCSCase.builder().build()));
+
+            // When
+            PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
+
+            // Then
+            String markdown = pcsCase.getNextStepsMarkdown();
+            assertThat(markdown)
+                .contains("href=\"/cases/case-details/PCS/PCS/${[CASE_REFERENCE]}/trigger/"
+                              + "startPossessionClaimAgain\">Start again</a>");
+            assertThat(markdown.indexOf("Start again")).isLessThan(markdown.indexOf("Cancel"));
+        }
+
+        @Test
+        void shouldNotOfferToStartAgainWhenThereIsNoDraft() {
+            // When
+            PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
+
+            // Then
+            assertThat(pcsCase.getNextStepsMarkdown()).doesNotContain("Start again");
+        }
+
+        @Test
         void shouldKeepContinueButtonForCitizens() {
             // Given
             when(securityContextService.isCitizen()).thenReturn(true);

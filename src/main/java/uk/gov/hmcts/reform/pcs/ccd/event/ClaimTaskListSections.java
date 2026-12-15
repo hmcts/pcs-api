@@ -5,6 +5,7 @@ import lombok.NoArgsConstructor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimSummaryPage;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListSection;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
@@ -46,7 +47,6 @@ final class ClaimTaskListSections {
     private static final String WANT_TO_UPLOAD_DOCUMENTS = "wantToUploadDocuments";
     private static final String UPLOAD_ADDITIONAL_DOCUMENTS = "uploadAdditionalDocuments";
     private static final String DOCUMENTS_CHECKLIST = "documentsYouveUploadedChecklist";
-    private static final String GENERAL_APPLICATION = "generalApplication";
     private static final String STATEMENT_OF_TRUTH = "statementOfTruth";
 
     static TaskListSection<PCSCase> aboutYou() {
@@ -114,7 +114,7 @@ final class ClaimTaskListSections {
     static TaskListSection<PCSCase> checkYourAnswersAndSubmit() {
         return TaskListSection.<PCSCase>builder(
                 "check-and-submit", "Check your answers and submit", REVIEW_AND_SUBMIT)
-            .entryPage(data -> GENERAL_APPLICATION)
+            .entryPage(data -> ClaimSummaryPage.PAGE_ID)
             .terminalPages(STATEMENT_OF_TRUTH)
             .requiresOtherSectionsDone()
             .build();

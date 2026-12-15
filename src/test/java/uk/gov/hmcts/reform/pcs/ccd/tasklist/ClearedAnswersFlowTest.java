@@ -19,6 +19,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.DraftChanges;
 import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
+import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
 
 import java.util.Map;
 import java.util.Optional;
@@ -70,7 +72,8 @@ class ClearedAnswersFlowTest {
             Map.of(UPLOAD_PAGE, "wantToUploadDocuments=\"YES\"")));
         taskListRegistry.register(resumePossessionClaim, taskList);
         underTest = new DraftProgressService(
-            draftCaseDataService, merger, objectMapper, taskListRegistry, securityContextService, featureFlagView);
+            draftCaseDataService, merger, objectMapper, taskListRegistry, securityContextService, featureFlagView,
+            new TaskListSummaryRenderer(objectMapper, new AddressFormatter(), new MoneyFormatter()));
 
         lenient().when(draftCaseDataService.getUnsubmittedCaseDataJson(CASE_REFERENCE, resumePossessionClaim))
             .thenAnswer(invocation -> Optional.ofNullable(storedDraft.get()));

@@ -412,6 +412,27 @@ class ResumePossessionClaimTest extends BaseEventTest {
         }
 
         @Test
+        void shouldSummariseTheMergedAnswersAfterLoadingThem() {
+            // Given
+            when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(true);
+            when(userDetails.getSub()).thenReturn("user@test.com");
+            PCSCase caseData = PCSCase.builder()
+                .propertyAddress(mock(AddressUK.class))
+                .legislativeCountry(ENGLAND)
+                .build();
+
+            // When
+            callStartHandler(caseData);
+
+            // Then
+            InOrder inOrder = inOrder(draftProgressService);
+            inOrder.verify(draftProgressService)
+                .mergeSavedAnswers(TEST_CASE_REFERENCE, resumePossessionClaim, caseData);
+            inOrder.verify(draftProgressService).setSummary(resumePossessionClaim, caseData);
+        }
+
+        @Test
         void shouldLeaveResumePageForCitizen() {
             // Given
             when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))

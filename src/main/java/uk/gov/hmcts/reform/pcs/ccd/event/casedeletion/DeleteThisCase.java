@@ -12,6 +12,7 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimDraftDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
@@ -38,11 +39,13 @@ public class DeleteThisCase implements CCDConfig<PCSCase, State, UserRole> {
                 .page("deleteThisCase")
                 .pageLabel("Delete this case")
                 .label("deleteDraftClaim-separator", "---")
-                .mandatory(PCSCase::getDeleteDraftClaim);
+                .complex(PCSCase::getClaimDraftDetails)
+                .mandatory(ClaimDraftDetails::getDeleteDraftClaim);
     }
 
     private SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
-        if (eventPayload.caseData().getDeleteDraftClaim() != YesOrNo.YES) {
+        ClaimDraftDetails details = eventPayload.caseData().getClaimDraftDetails();
+        if (details == null || details.getDeleteDraftClaim() != YesOrNo.YES) {
             return SubmitResponse.defaultResponse();
         }
 

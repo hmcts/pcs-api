@@ -232,6 +232,14 @@ class ClaimTaskListSectionsTest {
     }
 
     @Test
+    void shouldEnterTheFinalSectionAtTheClaimSummaryAndCompleteItAtTheStatementOfTruth() {
+        TaskListSection<PCSCase> submit = ClaimTaskListSections.checkYourAnswersAndSubmit();
+
+        assertThat(submit.entryPageFor(ENGLAND)).isEqualTo("claimSummary");
+        assertThat(submit.terminalPagesFor(ENGLAND)).containsExactly("statementOfTruth");
+    }
+
+    @Test
     void shouldReportEveryTerminalPageTheNoticeSectionCanHave() {
         assertThat(ClaimTaskListSections.aboutTheNotice().allTerminalPagesFor(ENGLAND))
             .containsExactlyInAnyOrder("noticeDetails", "checkingNotice", "walesCheckingNotice");

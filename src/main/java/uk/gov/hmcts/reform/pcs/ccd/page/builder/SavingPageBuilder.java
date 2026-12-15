@@ -126,6 +126,7 @@ public class SavingPageBuilder extends PageBuilder {
                     || wrappedMidEventResponse.getErrors().isEmpty();
                 draftProgressService.saveAnswers(
                     caseReference, eventId, pageId, pageAccepted, caseData, answersBeforeCallback);
+                draftProgressService.setSummary(eventId, caseData);
             } else {
                 draftCaseDataService.patchUnsubmittedEventData(caseReference, caseData, eventId);
             }

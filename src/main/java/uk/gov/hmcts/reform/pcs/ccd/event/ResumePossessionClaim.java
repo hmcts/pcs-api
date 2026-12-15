@@ -164,6 +164,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
         pcsCaseService.allocateRegionId(caseData);
 
         loadSavedAnswersForLegalRepresentative(caseReference, caseData);
+        draftProgressService.setSummary(resumePossessionClaim, caseData);
 
         return caseData;
     }

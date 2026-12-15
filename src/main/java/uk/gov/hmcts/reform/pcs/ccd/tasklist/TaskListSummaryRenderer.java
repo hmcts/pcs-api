@@ -1,0 +1,319 @@
+package uk.gov.hmcts.reform.pcs.ccd.tasklist;
+
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
+import com.fasterxml.jackson.databind.BeanDescription;
+import com.fasterxml.jackson.databind.JavaType;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.introspect.AnnotatedMember;
+import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Component;
+import uk.gov.hmcts.ccd.sdk.api.CCD;
+import uk.gov.hmcts.ccd.sdk.api.HasLabel;
+import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.ccd.sdk.type.FieldType;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.annotation.JacksonMoneyGBP;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.EventPages.AnswerField;
+import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Renders the answers of a task list event as GOV.UK summary lists, one group for each task list section.
+ *
+ * <p>A question is listed when its page is shown, the question itself is shown, and the answers hold a value for
+ * it. Its label is the one the page asks it with. Answers that cannot be written as plain text, such as a complex
+ * answer the page does not list the members of, are left out.
+ *
+ * <p>Lines carry no indentation and the output has no blank lines, so Manage Case's markdown handling leaves the
+ * HTML alone.
+ */
+@Component
+public class TaskListSummaryRenderer {
+
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK);
+    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("d MMMM yyyy HH:mm", Locale.UK);
+    private static final String LINE_BREAK = "<br>";
+
+    private final ObjectMapper objectMapper;
+    private final AddressFormatter addressFormatter;
+    private final MoneyFormatter moneyFormatter;
+    private final Map<JavaType, Map<String, Slot>> slotsByType = new ConcurrentHashMap<>();
+
+    public TaskListSummaryRenderer(@Qualifier("draftCaseDataObjectMapper") ObjectMapper objectMapper,
+                                   AddressFormatter addressFormatter,
+                                   MoneyFormatter moneyFormatter) {
+        this.objectMapper = objectMapper;
+        this.addressFormatter = addressFormatter;
+        this.moneyFormatter = moneyFormatter;
+    }
+
+    /**
+     * Where an answer is held in the case data and how its value is read.
+     */
+    private record Slot(JavaType type, boolean money) {
+    }
+
+    private record Row(String label, String valueHtml) {
+    }
+
+    /**
+     * Renders the answers of the sections that apply to {@code data}.
+     *
+     * @param data the case data, which decides which sections apply
+     * @param answers {@code data} as JSON, which decides which pages and questions are shown
+     * @return the summary, or an empty string when nothing has been answered
+     */
+    public <T> String render(TaskList<T> taskList, T data, JsonNode answers) {
+        EventPages pages = taskList.getEventPages();
+        Set<String> hiddenPages = pages.hiddenPages(answers, Set.of());
+        Map<String, Slot> slots = slotsOf(objectMapper.constructType(data.getClass()));
+        Set<String> listed = new HashSet<>();
+
+        StringBuilder html = new StringBuilder();
+        for (TaskListSection<T> section : taskList.getSections()) {
+            if (!section.appliesTo(data)) {
+                continue;
+            }
+            List<Row> rows = new ArrayList<>();
+            for (String pageId : section.getPageIds()) {
+                if (hiddenPages.contains(pageId)) {
+                    continue;
+                }
+                for (AnswerField field : pages.fieldsOf(pageId)) {
+                    if (listed.contains(field.id()) || !isShown(field, answers)) {
+                        continue;
+                    }
+                    List<Row> fieldRows = rowsOf(field, slots.get(field.id()), answers.get(field.id()),
+                                                 pages.pageLabel(pageId));
+                    if (!fieldRows.isEmpty()) {
+                        listed.add(field.id());
+                        rows.addAll(fieldRows);
+                    }
+                }
+            }
+            if (!rows.isEmpty()) {
+                html.append("<h2 class=\"govuk-heading-m\">")
+                    .append(TaskListRenderer.escape(section.getTitle())).append("</h2>\n");
+                html.append(listHtml(rows, "govuk-summary-list"));
+            }
+        }
+        return html.toString();
+    }
+
+    private static boolean isShown(AnswerField field, JsonNode answers) {
+        return field.showCondition() == null || ShowConditionEvaluator.isVisible(field.showCondition(), answers);
+    }
+
+    private List<Row> rowsOf(AnswerField field, Slot slot, JsonNode value, String fallbackLabel) {
+        if (slot == null || isEmpty(value)) {
+            return List.of();
+        }
+        if (field.label().isBlank() && value.isObject() && !isKnownObject(value) && !field.members().isEmpty()) {
+            return memberRows(slot.type(), value, field.members());
+        }
+        String valueHtml = valueHtml(slot, value, field.members());
+        if (valueHtml == null || valueHtml.isBlank()) {
+            return List.of();
+        }
+        return List.of(new Row(field.label().isBlank() ? fallbackLabel : field.label(), valueHtml));
+    }
+
+    private List<Row> memberRows(JavaType type, JsonNode complex, List<AnswerField> members) {
+        Map<String, Slot> memberSlots = slotsOf(type);
+        List<Row> rows = new ArrayList<>();
+        for (AnswerField member : members) {
+            Slot slot = memberSlots.get(member.id());
+            JsonNode value = complex.get(member.id());
+            if (slot == null || isEmpty(value) || member.label().isBlank()) {
+                continue;
+            }
+            String valueHtml = valueHtml(slot, value, member.members());
+            if (valueHtml != null && !valueHtml.isBlank()) {
+                rows.add(new Row(member.label(), valueHtml));
+            }
+        }
+        return rows;
+    }
+
+    /**
+     * The value as HTML, or null when it cannot be written cleanly.
+     */
+    private String valueHtml(Slot slot, JsonNode value, List<AnswerField> members) {
+        if (value.isArray()) {
+            return itemsHtml(slot, value, members);
+        }
+        if (value.isObject()) {
+            String known = knownObjectText(value);
+            if (known != null) {
+                return known;
+            }
+            if (members.isEmpty()) {
+                return null;
+            }
+            List<Row> rows = memberRows(slot.type(), value, members);
+            return rows.isEmpty() ? null : listHtml(rows, "govuk-summary-list govuk-summary-list--no-border");
+        }
+        return leafText(slot, value);
+    }
+
+    private String itemsHtml(Slot slot, JsonNode items, List<AnswerField> members) {
+        JavaType itemType = slot.type().getContentType();
+        if (itemType == null) {
+            return null;
+        }
+        boolean wrapped = itemType.hasRawClass(ListValue.class);
+        Slot itemSlot = new Slot(wrapped ? itemType.containedType(0) : itemType, false);
+        List<String> parts = new ArrayList<>();
+        for (JsonNode item : items) {
+            JsonNode element = wrapped ? item.get("value") : item;
+            if (isEmpty(element) || itemSlot.type() == null) {
+                continue;
+            }
+            String part = valueHtml(itemSlot, element, members);
+            if (part != null && !part.isBlank()) {
+                parts.add(part);
+            }
+        }
+        if (parts.isEmpty()) {
+            return null;
+        }
+        boolean nested = parts.stream().anyMatch(part -> part.startsWith("<dl"));
+        return String.join(nested ? "" : LINE_BREAK, parts);
+    }
+
+    private static boolean isKnownObject(JsonNode value) {
+        return value.has("document_filename") || value.has("AddressLine1") || value.has("PostCode")
+            || value.has("value") && (value.has("list_items") || value.has("listItems"));
+    }
+
+    private String knownObjectText(JsonNode value) {
+        if (value.has("document_filename")) {
+            return TaskListRenderer.escape(value.get("document_filename").asText());
+        }
+        if (value.has("AddressLine1") || value.has("PostCode")) {
+            AddressUK address = objectMapper.convertValue(value, AddressUK.class);
+            return TaskListRenderer.escape(addressFormatter.formatMediumAddress(address, ", "));
+        }
+        if (value.has("value") && (value.has("list_items") || value.has("listItems"))) {
+            return chosenLabels(value.get("value"));
+        }
+        return null;
+    }
+
+    private String chosenLabels(JsonNode chosen) {
+        List<String> labels = new ArrayList<>();
+        if (chosen.isArray()) {
+            chosen.forEach(element -> labels.add(labelOf(element)));
+        } else {
+            labels.add(labelOf(chosen));
+        }
+        labels.removeIf(String::isBlank);
+        return labels.isEmpty() ? null : String.join(LINE_BREAK, labels);
+    }
+
+    private static String labelOf(JsonNode element) {
+        JsonNode label = element.isObject() ? element.get("label") : element;
+        return label == null || label.isNull() ? "" : TaskListRenderer.escape(label.asText());
+    }
+
+    private String leafText(Slot slot, JsonNode value) {
+        Class<?> raw = slot.type().getRawClass();
+        String text = value.asText();
+        try {
+            if (slot.money()) {
+                return TaskListRenderer.escape(moneyFormatter.formatFee(new BigDecimal(text).movePointLeft(2)));
+            }
+            if (raw == YesOrNo.class || raw == Boolean.class || raw == boolean.class) {
+                return "yes".equalsIgnoreCase(text) || "true".equalsIgnoreCase(text) ? "Yes" : "No";
+            }
+            if (raw.isEnum()) {
+                return TaskListRenderer.escape(enumLabel(objectMapper.convertValue(value, raw)));
+            }
+            if (raw == LocalDate.class) {
+                return LocalDate.parse(text).format(DATE);
+            }
+            if (raw == LocalDateTime.class) {
+                return LocalDateTime.parse(text).format(DATE_TIME);
+            }
+        } catch (DateTimeParseException | IllegalArgumentException e) {
+            return TaskListRenderer.escape(text);
+        }
+        return TaskListRenderer.escape(text).replace("\r\n", "\n").replace("\n", LINE_BREAK);
+    }
+
+    private static String enumLabel(Object constant) {
+        if (constant instanceof HasLabel hasLabel && hasLabel.getLabel() != null) {
+            return hasLabel.getLabel();
+        }
+        String name = ((Enum<?>) constant).name().replace('_', ' ').toLowerCase(Locale.UK);
+        return Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    }
+
+    private static String listHtml(List<Row> rows, String classes) {
+        StringBuilder html = new StringBuilder("<dl class=\"" + classes + "\">\n");
+        rows.forEach(row -> html
+            .append("<div class=\"govuk-summary-list__row\">\n")
+            .append("<dt class=\"govuk-summary-list__key\">").append(TaskListRenderer.escape(row.label()))
+            .append("</dt>\n")
+            .append("<dd class=\"govuk-summary-list__value\">").append(row.valueHtml()).append("</dd>\n")
+            .append("</div>\n"));
+        return html.append("</dl>\n").toString();
+    }
+
+    private static boolean isEmpty(JsonNode value) {
+        return value == null
+            || value.isNull()
+            || value.isTextual() && value.asText().isBlank()
+            || (value.isArray() || value.isObject()) && value.isEmpty();
+    }
+
+    private Map<String, Slot> slotsOf(JavaType type) {
+        return slotsByType.computeIfAbsent(type, key -> {
+            Map<String, Slot> slots = new HashMap<>();
+            collectSlots(key, "", slots);
+            return slots;
+        });
+    }
+
+    /**
+     * The keys a type's properties have in JSON, where the properties of an unwrapped object appear flat with
+     * their prefix.
+     */
+    private void collectSlots(JavaType type, String prefix, Map<String, Slot> slots) {
+        BeanDescription description = objectMapper.getSerializationConfig().introspect(type);
+        for (BeanPropertyDefinition property : description.findProperties()) {
+            AnnotatedMember accessor = property.getAccessor();
+            if (accessor == null) {
+                continue;
+            }
+            JsonUnwrapped unwrapped = accessor.getAnnotation(JsonUnwrapped.class);
+            if (unwrapped != null && unwrapped.enabled()) {
+                collectSlots(property.getPrimaryType(), prefix + unwrapped.prefix(), slots);
+            } else {
+                slots.put(prefix + property.getName(), new Slot(property.getPrimaryType(), isMoney(accessor)));
+            }
+        }
+    }
+
+    private static boolean isMoney(AnnotatedMember accessor) {
+        CCD ccd = accessor.getAnnotation(CCD.class);
+        return accessor.hasAnnotation(JacksonMoneyGBP.class) || ccd != null && ccd.typeOverride() == FieldType.MoneyGBP;
+    }
+}

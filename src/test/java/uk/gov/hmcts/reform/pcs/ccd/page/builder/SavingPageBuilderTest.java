@@ -198,6 +198,7 @@ class SavingPageBuilderTest {
             inOrder.verify(pageMidEvent).handle(any(), any());
             inOrder.verify(draftProgressService)
                 .saveAnswers(CASE_REFERENCE, eventId, SECTION_PAGE, true, caseData, snapshot);
+            inOrder.verify(draftProgressService).setSummary(eventId, caseData);
             assertThat(response).isEqualTo(pageResponse);
             verify(draftCaseDataService, never()).patchUnsubmittedEventData(anyLong(), any(), any());
         }

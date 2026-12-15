@@ -21,6 +21,9 @@ import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListRegistry;
 import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListSummaryRenderer;
+import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
 
 import java.util.List;
 import java.util.Optional;
@@ -76,7 +79,8 @@ class ClaimRoutingFlagsTest {
         }).when(draftCaseDataService).patchUnsubmittedEventData(anyLong(), any(), any(), any(DraftChanges.class));
 
         DraftProgressService service = new DraftProgressService(
-            draftCaseDataService, merger, objectMapper, registry, securityContextService, featureFlagView);
+            draftCaseDataService, merger, objectMapper, registry, securityContextService, featureFlagView,
+            new TaskListSummaryRenderer(objectMapper, new AddressFormatter(), new MoneyFormatter()));
 
         // When: the user continues the page, emptying the optional reasons
         PCSCase payload = PCSCase.builder().build();

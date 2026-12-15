@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AlternativesToPoss
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AssuredNoArrearsGroundsForPossessionPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.CheckingNotice;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimMadeForPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimSummaryPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimTypeNotEligibleEngland;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimTypeNotEligibleWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimantCircumstancesPage;
@@ -219,6 +220,7 @@ public class ResumePossessionClaimConfigurer implements PageConfigurer {
             .add(uploadAdditionalDocumentsDetails)
             .add(documentsYouveUploadedChecklistPage)
             .section(checkYourAnswersAndSubmit())
+            .add(new ClaimSummaryPage())
             .add(new GeneralApplication())
             .add(new LanguageUsed())
             .add(new CompletingYourClaim())

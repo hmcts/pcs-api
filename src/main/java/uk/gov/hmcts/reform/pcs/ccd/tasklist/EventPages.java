@@ -7,8 +7,10 @@ import uk.gov.hmcts.ccd.sdk.api.Field;
 import uk.gov.hmcts.ccd.sdk.api.FieldCollection;
 import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -28,6 +30,19 @@ public final class EventPages {
     private final Map<String, String> showConditions;
     private final Map<String, Set<String>> editableMembers;
     private final Set<String> keysUsedInConditions;
+    private final Map<String, List<AnswerField>> pageFields;
+    private final Map<String, String> pageLabels;
+
+    /**
+     * A question the user answers on a page.
+     *
+     * @param id the key of the answer in the case data
+     * @param label the question as the page asks it, blank when the field is labelled by its members
+     * @param showCondition when the question is shown, or null when always
+     * @param members for a complex answer, the members the user can answer
+     */
+    public record AnswerField(String id, String label, String showCondition, List<AnswerField> members) {
+    }
 
     public EventPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions) {
         this(ownedKeys, showConditions, Map.of());
@@ -41,9 +56,17 @@ public final class EventPages {
      */
     public EventPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions,
                       Map<String, Set<String>> editableMembers) {
+        this(ownedKeys, showConditions, editableMembers, Map.of(), Map.of());
+    }
+
+    public EventPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions,
+                      Map<String, Set<String>> editableMembers, Map<String, List<AnswerField>> pageFields,
+                      Map<String, String> pageLabels) {
         this.ownedKeys = ownedKeys;
         this.showConditions = showConditions;
         this.editableMembers = editableMembers;
+        this.pageFields = pageFields;
+        this.pageLabels = pageLabels;
         this.keysUsedInConditions = keysUsedIn(showConditions);
     }
 
@@ -56,6 +79,8 @@ public final class EventPages {
         Map<String, Set<String>> pagesByKey = new HashMap<>();
         Set<String> editableKeys = new HashSet<>();
         Map<String, String> conditions = new HashMap<>();
+        Map<String, List<AnswerField>> answerFields = new HashMap<>();
+        Map<String, List<AnswerField>> membersByRoot = membersByRoot(fieldCollection);
         if (fieldCollection != null) {
             if (fieldCollection.getFields() != null) {
                 for (Field.FieldBuilder builder : fieldCollection.getFields()) {
@@ -64,6 +89,8 @@ public final class EventPages {
                         pagesByKey.computeIfAbsent(field.getId(), id -> new HashSet<>()).add(field.getPage());
                         if (isEditable(field)) {
                             editableKeys.add(field.getId());
+                            answerFields.computeIfAbsent(field.getPage(), page -> new ArrayList<>())
+                                .add(answerField(field, membersByRoot));
                         }
                     }
                 }
@@ -79,7 +106,62 @@ public final class EventPages {
                 owned.computeIfAbsent(pages.iterator().next(), page -> new HashSet<>()).add(key);
             }
         });
-        return new EventPages(owned, conditions, editableMembersOf(fieldCollection));
+        Map<String, String> labels = fieldCollection != null && fieldCollection.getPageLabels() != null
+            ? Map.copyOf(fieldCollection.getPageLabels())
+            : Map.of();
+        return new EventPages(owned, conditions, editableMembersOf(fieldCollection), answerFields, labels);
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static AnswerField answerField(Field field, Map<String, List<AnswerField>> membersByRoot) {
+        return new AnswerField(field.getId(), labelOf(field), field.getShowCondition(),
+                               membersByRoot.getOrDefault(field.getId(), List.of()));
+    }
+
+    @SuppressWarnings("rawtypes")
+    private static String labelOf(Field field) {
+        if (field.getCaseEventFieldLabel() != null && !field.getCaseEventFieldLabel().isBlank()) {
+            return field.getCaseEventFieldLabel().strip();
+        }
+        return field.getLabel() == null ? "" : field.getLabel().strip();
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static Map<String, List<AnswerField>> membersByRoot(FieldCollection fieldCollection) {
+        Map<String, List<AnswerField>> members = new HashMap<>();
+        if (fieldCollection != null && fieldCollection.getComplexFields() != null) {
+            for (FieldCollection.FieldCollectionBuilder complex : fieldCollection.getComplexFields()) {
+                FieldCollection built = complex.build();
+                members.putIfAbsent(built.getRootFieldname(), membersOf(built));
+            }
+        }
+        return members;
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static List<AnswerField> membersOf(FieldCollection complex) {
+        Map<String, List<AnswerField>> nested = membersByRoot(complex);
+        List<AnswerField> members = new ArrayList<>();
+        if (complex.getFields() != null) {
+            for (Field.FieldBuilder builder : complex.getFields()) {
+                Field field = builder.build();
+                if (isEditable(field)) {
+                    members.add(answerField(field, nested));
+                }
+            }
+        }
+        return members;
+    }
+
+    /**
+     * The questions a page asks the user, in the order the page shows them.
+     */
+    public List<AnswerField> fieldsOf(String pageId) {
+        return pageFields.getOrDefault(pageId, List.of());
+    }
+
+    public String pageLabel(String pageId) {
+        return pageLabels.getOrDefault(pageId, "");
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})

@@ -41,6 +41,7 @@ import {
   provideMoreDetailsOfClaim,
   checkingNotice,
   additionalReasonsForPossession,
+  claimSummary,
   generalApplication,
   completingYourClaim,
   rentArrears,
@@ -737,6 +738,8 @@ export class CreateCaseAction implements IAction {
   }
 
   private async selectApplications(option: actionData) {
+    await performValidation('mainHeader', claimSummary.mainHeader);
+    await performAction('clickButton', claimSummary.continueButton);
     await performValidation('text', {elementType: 'paragraph', text: 'Case number: '+caseNumber});
     await performValidation('text', {elementType: 'paragraph', text: 'Property address: '+addressInfo.buildingStreet+', '+addressInfo.townCity+', '+addressInfo.engOrWalPostcode});
     await performAction('clickRadioButton', {question: generalApplication.areYouPlanningToMakeQuestion, option: option});

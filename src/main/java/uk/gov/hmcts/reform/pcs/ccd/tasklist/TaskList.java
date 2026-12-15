@@ -70,6 +70,13 @@ public class TaskList<T> {
             .toList();
     }
 
+    /**
+     * The link that starts another event of the case from its first page.
+     */
+    public String triggerPath(String targetEventId) {
+        return TaskListRenderer.triggerPath(jurisdictionId, caseTypeId, targetEventId);
+    }
+
     public String render(T data, Set<String> savedPageIds, Set<String> everSavedPageIds) {
         return TaskListRenderer.render(
             jurisdictionId, caseTypeId, eventId, statuses(data, savedPageIds, everSavedPageIds));

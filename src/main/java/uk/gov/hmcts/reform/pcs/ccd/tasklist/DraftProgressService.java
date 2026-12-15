@@ -5,10 +5,12 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanWrapper;
 import org.springframework.beans.BeanWrapperImpl;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimDraftDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -44,6 +46,7 @@ import java.util.stream.IntStream;
  * page's own callback cleared, or what the user emptied on the page, and takes the affected pages out of the saved
  * pages. For citizens, merging does nothing and saving is a plain patch.
  */
+@Slf4j
 @Service
 public class DraftProgressService {
 
@@ -65,19 +68,22 @@ public class DraftProgressService {
     private final TaskListRegistry taskListRegistry;
     private final SecurityContextService securityContextService;
     private final FeatureFlagView featureFlagView;
+    private final TaskListSummaryRenderer summaryRenderer;
 
     public DraftProgressService(DraftCaseDataService draftCaseDataService,
                                 DraftCaseJsonMerger draftCaseJsonMerger,
                                 @Qualifier("draftCaseDataObjectMapper") ObjectMapper objectMapper,
                                 TaskListRegistry taskListRegistry,
                                 SecurityContextService securityContextService,
-                                FeatureFlagView featureFlagView) {
+                                FeatureFlagView featureFlagView,
+                                TaskListSummaryRenderer summaryRenderer) {
         this.draftCaseDataService = draftCaseDataService;
         this.draftCaseJsonMerger = draftCaseJsonMerger;
         this.objectMapper = objectMapper;
         this.taskListRegistry = taskListRegistry;
         this.securityContextService = securityContextService;
         this.featureFlagView = featureFlagView;
+        this.summaryRenderer = summaryRenderer;
     }
 
     public <T> void mergeSavedAnswers(long caseReference, EventId eventId, T caseData) {
@@ -131,6 +137,38 @@ public class DraftProgressService {
                 throw new UnsubmittedDataException("Failed to read saved answers", e);
             }
         });
+    }
+
+    /**
+     * Sets the summary of the answers in {@code caseData}, as the event's task list sections group them, for a
+     * page that shows the whole claim. Citizens have no task list, and a summary that cannot be built is left out
+     * rather than stopping the user.
+     */
+    public void setSummary(EventId eventId, PCSCase caseData) {
+        if (securityContextService.isCitizen()) {
+            return;
+        }
+        taskListRegistry.find(eventId).ifPresent(taskList -> {
+            try {
+                String summary = summaryRenderer.render(
+                    taskList, caseData, withLiveFlags(snapshot(caseData), asJson(liveFeatureFlags())));
+                setSummaryMarkdown(caseData, summary.isEmpty() ? null : summary);
+            } catch (RuntimeException e) {
+                log.warn("Could not build the summary of the answers for event {}", eventId, e);
+                setSummaryMarkdown(caseData, null);
+            }
+        });
+    }
+
+    private static void setSummaryMarkdown(PCSCase caseData, String markdown) {
+        ClaimDraftDetails details = caseData.getClaimDraftDetails();
+        if (details == null && markdown != null) {
+            details = new ClaimDraftDetails();
+            caseData.setClaimDraftDetails(details);
+        }
+        if (details != null) {
+            details.setClaimSummaryMarkdown(markdown);
+        }
     }
 
     public <T> JsonNode snapshot(T caseData) {

@@ -24,8 +24,7 @@ final class TaskListRenderer {
 
     static <T> String render(String jurisdictionId, String caseTypeId, String eventId,
                              List<SectionStatus<T>> statuses) {
-        String pagePath = "/cases/case-details/" + jurisdictionId + "/" + caseTypeId
-            + "/${[CASE_REFERENCE]}/trigger/" + eventId + "/" + eventId;
+        String pagePath = triggerPath(jurisdictionId, caseTypeId, eventId) + "/" + eventId;
         Map<String, List<SectionStatus<T>>> byGroup = new LinkedHashMap<>();
         statuses.forEach(status -> byGroup
             .computeIfAbsent(status.section().getGroup(), group -> new ArrayList<>())
@@ -39,6 +38,10 @@ final class TaskListRenderer {
             html.append("</ul>\n");
         });
         return html.toString();
+    }
+
+    static String triggerPath(String jurisdictionId, String caseTypeId, String eventId) {
+        return "/cases/case-details/" + jurisdictionId + "/" + caseTypeId + "/${[CASE_REFERENCE]}/trigger/" + eventId;
     }
 
     private static <T> void appendItem(StringBuilder html, String pagePath, SectionStatus<T> status) {
@@ -67,7 +70,7 @@ final class TaskListRenderer {
         html.append("</li>\n");
     }
 
-    private static String escape(String text) {
+    static String escape(String text) {
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 }

@@ -69,6 +69,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
+import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.startPossessionClaimAgain;
 import static uk.gov.hmcts.reform.pcs.ccd.util.CaseAccessGroupsUtil.deriveCaseAccessGroups;
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
@@ -335,13 +336,22 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
             ? "You've already answered some questions about this claim."
             : "Your answers will be saved from this point so you can return to your draft later.";
 
+        String startAgain = hasUnsubmittedCaseData
+            ? """
+            <p class="govuk-body govuk-!-font-size-19">
+            <span><a class="govuk-link--no-visited-state" href="%s">Start again</a></span>
+            </p>
+            """.formatted(taskList.triggerPath(startPossessionClaimAgain.name()))
+            : "";
+
         return """
             <h2 class="govuk-heading-m">%s</h2>
             <p class="govuk-body">%s</p>
-            %s<p class="govuk-body govuk-!-font-size-19">
+            %s%s<p class="govuk-body govuk-!-font-size-19">
             <span><a class="govuk-link--no-visited-state" href="/cases">Cancel</a></span>
             </p>
-            """.formatted(heading, introduction, taskList.render(answers, savedPageIds, everSavedPageIds));
+            """.formatted(heading, introduction, taskList.render(answers, savedPageIds, everSavedPageIds),
+                          startAgain);
     }
 
     private Optional<PartyEntity> findPartyForCurrentUser(PcsCaseEntity pcsCaseEntity) {

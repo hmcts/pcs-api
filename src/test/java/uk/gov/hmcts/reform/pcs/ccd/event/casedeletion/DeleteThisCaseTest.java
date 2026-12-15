@@ -7,6 +7,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.TTL;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimDraftDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
@@ -44,7 +45,7 @@ class DeleteThisCaseTest extends BaseEventTest {
         // Given
         PCSCase caseData = PCSCase.builder()
                 .ttl(TTL.builder().build())
-                .deleteDraftClaim(YesOrNo.YES)
+                .claimDraftDetails(ClaimDraftDetails.builder().deleteDraftClaim(YesOrNo.YES).build())
                 .build();
 
         setEventUnderTest(underTest);
@@ -63,7 +64,7 @@ class DeleteThisCaseTest extends BaseEventTest {
         // Given
         PCSCase caseData = PCSCase.builder()
                 .ttl(TTL.builder().build())
-                .deleteDraftClaim(YesOrNo.NO)
+                .claimDraftDetails(ClaimDraftDetails.builder().deleteDraftClaim(YesOrNo.NO).build())
                 .build();
 
         setEventUnderTest(underTest);

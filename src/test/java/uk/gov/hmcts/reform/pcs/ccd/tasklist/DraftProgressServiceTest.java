@@ -21,7 +21,10 @@ import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
+import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
+import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -54,7 +57,8 @@ class DraftProgressServiceTest {
     void setUp() {
         underTest = new DraftProgressService(
             draftCaseDataService, new DraftCaseJsonMerger(objectMapper), objectMapper, taskListRegistry,
-            securityContextService, featureFlagView);
+            securityContextService, featureFlagView,
+            new TaskListSummaryRenderer(objectMapper, new AddressFormatter(), new MoneyFormatter()));
     }
 
     @Test
@@ -362,6 +366,56 @@ class DraftProgressServiceTest {
         verify(draftCaseDataService).patchUnsubmittedEventData(
             CASE_REFERENCE, caseData, resumePossessionClaim,
             new DraftChanges(Set.of("aboutPage"), Set.of("/clientClaimantDetails/lastName"), Set.of(), Set.of()));
+    }
+
+    @Test
+    void shouldSummariseTheMergedAnswersIntoTheClaimSummary() {
+        // Given
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
+        TaskListSection<PCSCase> about = TaskListSection.<PCSCase>builder("about", "About", "Group").build();
+        about.addPage("aboutPage");
+        taskList.addSection(about);
+        taskList.setEventPages(() -> new EventPages(
+            Map.of(), Map.of(), Map.of(),
+            Map.of("aboutPage", List.of(new EventPages.AnswerField(
+                "claimDueToRentArrears", "Rent arrears?", null, List.of()))),
+            Map.of()));
+        taskListRegistry.register(resumePossessionClaim, taskList);
+        PCSCase caseData = PCSCase.builder().claimDueToRentArrears(YesOrNo.YES).build();
+
+        // When
+        underTest.setSummary(resumePossessionClaim, caseData);
+
+        // Then
+        assertThat(caseData.getClaimDraftDetails().getClaimSummaryMarkdown())
+            .contains("About").contains("Rent arrears?").contains("Yes");
+    }
+
+    @Test
+    void shouldLeaveTheClaimSummaryEmptyWhenNothingIsAnswered() {
+        // Given
+        givenSectionsWithAnswerOnFirstPage();
+        PCSCase caseData = PCSCase.builder().build();
+
+        // When
+        underTest.setSummary(resumePossessionClaim, caseData);
+
+        // Then
+        assertThat(caseData.getClaimDraftDetails()).isNull();
+    }
+
+    @Test
+    void shouldNotSummariseForCitizens() {
+        // Given
+        givenSectionsWithAnswerOnFirstPage();
+        when(securityContextService.isCitizen()).thenReturn(true);
+        PCSCase caseData = PCSCase.builder().claimDueToRentArrears(YesOrNo.YES).build();
+
+        // When
+        underTest.setSummary(resumePossessionClaim, caseData);
+
+        // Then
+        assertThat(caseData.getClaimDraftDetails()).isNull();
     }
 
     private TaskList<PCSCase> givenSectionsWithAnswerOnFirstPage() {
