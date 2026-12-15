@@ -88,6 +88,7 @@ export class ActionRegistry {
     ['selectClaimType', new CreateCaseAction()],
     ['selectClaimantName', new CreateCaseAction()],
     ['selectClaimantDetails', new CreateCaseWalesAction()],
+    ['validateExemptLandlordCaseDetails', new CreateCaseWalesAction()],
     ['selectDocumentsYouVeUploadedCheckList',new CreateCaseWalesAction()],
     ['selectContactPreferences', new CreateCaseAction()],
     ['housingPossessionClaim', new CreateCaseAction()],
@@ -184,8 +185,8 @@ export class ActionRegistry {
     ['canCreatePartyLevelFlag', new CaseFlagAction()],
     ['canManageCaseLevelFlag', new CaseFlagAction()],
     ['canManagePartyLevelFlag', new CaseFlagAction()],
-    ['canViewCaseAndPartyFlag', new CaseFlagAction()], 
-    ['handleChallengedAccess', new CaseFlagAction()], 
+    ['canViewCaseAndPartyFlag', new CaseFlagAction()],
+    ['handleChallengedAccess', new CaseFlagAction()],
     ['selectCasesToLink', new CaseLinking()],
     ['selectCasesToUnLink', new CaseLinking()],
     ['verifyLinkedCases', new CaseLinking()],
@@ -238,6 +239,7 @@ export class ActionRegistry {
     ['removeFile', new RemoveFileAction()],
     ['getAllPartyDetails', new CreateCaseAction()],
     ['skipTestIfFlagOff', new LaunchDarklyAction()],
+    ['enforceCaseAPI', new CreateCaseAPIAction()],
   ]);
 
   static getAction(actionName: string): IAction {

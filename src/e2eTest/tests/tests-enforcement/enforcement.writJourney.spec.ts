@@ -21,11 +21,11 @@ import {
   defendantInBreathingSpace,
   enforcementApplication,
   languageUsed, missedPayments,
-  nameAndAddressForEviction, statementOfTruth, statementOfTruthWrit,
+  nameAndAddressForEviction, statementOfTruth, caseSummary,
 } from '@data/index.selector.enforcement';
-import { caseSummary } from '@data/page-data-figma/page-data-enforcement-figma';
 import { confirm } from '@data/page-data-figma/page-data-enforcement-figma/confirm.page.data';
 import {home} from "@data/page-data-cy";
+import { chooseAnApplication } from '@data/index.selector.genApps';
 
 let payClaimFeeWrit: ReturnType<typeof payTheClaimFeeConfirm>;
 let sotWrit: ReturnType<typeof statementOfTruth>;
@@ -62,14 +62,30 @@ test.beforeEach(async ({ page }, testInfo) => {
     });
   }
   await performAction('updatePaymentAPI');
-  await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
   // Login and cookie consent are handled globally via storageState in global-setup.config.ts
+  await performAction(
+    'navigateToUrl',
+    `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`
+  );
+
   await expect(async () => {
-    await page.waitForURL(`${process.env.MANAGE_CASE_BASE_URL}/**/**/**/**/**#Summary`);
+    await page.waitForURL(
+      `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`,
+      { waitUntil: 'domcontentloaded' }
+    );
   }).toPass({
     timeout: VERY_LONG_TIMEOUT,
   });
 
+  await page.waitForLoadState();
+
+  await performValidation('mainHeader', caseSummary.mainHeader);
+  await expect(page.getByRole('combobox', { name: caseSummary.nextStepEventList })).toBeVisible({
+    timeout: VERY_LONG_TIMEOUT,
+  });
+  const goButton = page.getByRole('button', { name: caseSummary.go, exact: true });
+  await expect(goButton).toBeVisible({ timeout: VERY_LONG_TIMEOUT });
+  await page.locator('.spinner-container').waitFor({ state: 'detached' });
   payClaimFeeWrit = payTheClaimFeeConfirm(test.info().title);
   sotWrit = statementOfTruth(test.info().title);
 
@@ -380,7 +396,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
   test('Writ - As a Claimant I apply for a "Writ of Possession" through the General Application journey @enforcement', {
     annotation: {
       type: 'issue',
-      description: 'General application journey is a placeholder for now,this test will be fully etched out when this is ready to be developed',
+      description: 'General application journey is a placeholder for now, this test will be fully etched out when this is ready to be developed',
     },
   },
     async () => {
@@ -407,5 +423,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       await performValidation('mainHeader', changeNameAddress.mainHeader);
       await performAction('clickButton', changeNameAddress.continueButton);
       await performValidation('errorMessage', { header: changeNameAddress.eventCouldNotBeCreatedErrorMessageHeader, message: changeNameAddress.errMessageDynamic });
+
+      await performAction('clickLinkAndVerifyNewTabTitle', changeNameAddress.askTheJudgeParagraph, chooseAnApplication.mainHeader);
     });
 });
