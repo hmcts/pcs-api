@@ -83,6 +83,9 @@ public class CitizenClaimGrounds {
 
     private List<ListValue<CitizenClaimWalesGroundReason>> walesGroundReasons;
 
+    /**
+     * The assured grounds chosen, rent arrears grounds and other grounds together.
+     */
     public Set<PrivateLandlordAssuredGround> allGrounds() {
         Set<PrivateLandlordAssuredGround> all = new LinkedHashSet<>();
         Stream.of(rentArrearsGrounds, otherGrounds)
@@ -94,7 +97,8 @@ public class CitizenClaimGrounds {
     }
 
     /**
-     * The reason given for each ground; the last one wins if a ground is listed twice.
+     * The names of the chosen Wales grounds, discretionary before mandatory, with the estate management grounds
+     * straight after section 160.
      */
     public Set<String> walesGroundCodes() {
         Set<String> codes = new LinkedHashSet<>();
@@ -148,8 +152,7 @@ public class CitizenClaimGrounds {
     }
 
     /**
-     * The reason given for each ground of an "Other" tenancy or occupation contract; the last one wins if a ground
-     * is listed twice.
+     * The regulated tenancy grounds chosen, in the order the grounds page lists them.
      */
     public Set<PrivateLandlordRegulatedGround> chosenRegulatedGrounds() {
         Set<PrivateLandlordRegulatedGround> chosen = new LinkedHashSet<>();
@@ -160,7 +163,8 @@ public class CitizenClaimGrounds {
     }
 
     /**
-     * The reason given for each regulated tenancy ground; the last one wins if a ground is listed twice.
+     * Whether a regulated tenancy claim is for rent arrears: Ground 1 is chosen and the claimant said they are owed
+     * rent.
      */
     public boolean hasRegulatedRentArrearsGround() {
         return chosenRegulatedGrounds().contains(PrivateLandlordRegulatedGround.REGULATED_GROUND_1)
@@ -194,10 +198,7 @@ public class CitizenClaimGrounds {
         };
     }
 
-    /**
-     * The ground a legal-rep claim files for a mandatory Wales ground chosen on a secure contract, which the citizen
-     * journey names by its standard contract code.
-     */
+    // Built per call rather than held in a static field, which the CCD SDK would generate as a case field
     public static boolean isWalesRentArrearsGround(String ground) {
         return Stream.of(DiscretionaryGroundWales.RENT_ARREARS_S157,
                          MandatoryGroundWales.SERIOUS_ARREARS_PERIODIC_S181,

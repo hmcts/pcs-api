@@ -398,4 +398,17 @@ class RentStatementBuilderTest {
         return new BigDecimal(pounds);
     }
 
+    @Test
+    void takesTheFirstRowsDueDateFromTheEarliestPaymentWhenNoRentWasDue() {
+        RentStatementPayload payload = build(
+            new CitizenClaimRentPeriodEntry(date("2026-07-01"), date("2026-07-10"), null,
+                                            date("2026-07-15"), money("70")),
+            new CitizenClaimRentPeriodEntry(date("2026-07-01"), date("2026-07-01"), null,
+                                            date("2026-07-06"), money("60")));
+
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDatePaid)
+            .containsExactly("6 July 2026", "15 July 2026");
+        assertThat(payload.getRentStatementRows().getFirst().getDateDue()).isEqualTo("1 July 2026");
+    }
+
 }

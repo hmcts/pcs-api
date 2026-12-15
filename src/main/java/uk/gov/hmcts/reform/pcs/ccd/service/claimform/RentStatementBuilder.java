@@ -94,7 +94,7 @@ public class RentStatementBuilder {
 
         List<Line> lines = new ArrayList<>();
         if (dues.isEmpty()) {
-            CitizenClaimRentPeriodEntry first = inPeriod.getFirst();
+            CitizenClaimRentPeriodEntry first = payments.isEmpty() ? inPeriod.getFirst() : payments.getFirst();
             LocalDate firstDateDue = dueDate(first, periodStart);
             if (payments.isEmpty()) {
                 lines.add(new Line(firstDateDue, null, null, null));
