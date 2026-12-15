@@ -358,4 +358,14 @@ class ClaimFormPersistenceServiceTest {
         assertThat(underTest.buildRentStatementPayload(CASE_REFERENCE).isPresent()).isEqualTo(statement);
     }
 
+    @Test
+    void keepsTheSubmittedCountryWhenTheCaseHasNone() throws Exception {
+        ClaimEntity claim = citizenClaim();
+        CitizenClaimSubmissionEntity stored = submission(claim, rentArrears(
+            CitizenClaimRentProofType.TABLE, rows()));
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(stored));
+
+        assertThat(underTest.buildRentStatementPayload(CASE_REFERENCE)).isPresent();
+    }
+
 }

@@ -108,7 +108,8 @@ public class ClaimFormPersistenceService {
             .map(CitizenClaimSubmissionEntity::getSubmittedClaim)
             .map(this::readClaim)
             // the case's country decides which answers apply, whatever the submitted eligibility says
-            .map(submitted -> CitizenPossessionClaimCaseService.withCaseCountry(submitted, pcsCase))
+            .map(submitted -> pcsCase.getLegislativeCountry() == null
+                ? submitted : CitizenPossessionClaimCaseService.withCaseCountry(submitted, pcsCase))
             // only what applied at submission: no rent arrears ground means no statement
             .map(applicableAnswers::of)
             .map(CitizenPossessionClaim::getRentArrears)

@@ -134,6 +134,9 @@ public class ClaimFormService {
                 rentStatement.get())));
         } catch (RentStatementRenderFailure first) {
             RuntimeException lastFailure = first.getCause() instanceof RuntimeException cause ? cause : first;
+            if (isInfrastructureFailure(lastFailure)) {
+                throw lastFailure;
+            }
             if (!rentStatement.get().isWelsh()) {
                 return RentStatementResult.failed(lastFailure);
             }
@@ -147,12 +150,16 @@ public class ClaimFormService {
                     () -> rentStatementGenerator.generateWithEnglishTemplate(english)));
             } catch (RentStatementRenderFailure second) {
                 RuntimeException failure = second.getCause() instanceof RuntimeException cause ? cause : second;
+                if (isInfrastructureFailure(failure)) {
+                    throw failure;
+                }
                 if (failure != lastFailure) {
                     failure.addSuppressed(lastFailure);
                 }
                 return RentStatementResult.failed(failure);
             } catch (RuntimeException e) {
-                if (isInfrastructureFailure(e)) {
+                // an interrupt is not soft: it propagates so the whole task is retried
+                if (isInfrastructureFailure(e) || e.getCause() instanceof InterruptedException) {
                     throw e;
                 }
                 if (e != lastFailure) {

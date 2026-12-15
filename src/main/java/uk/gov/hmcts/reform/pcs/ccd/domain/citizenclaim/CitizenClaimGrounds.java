@@ -198,6 +198,9 @@ public class CitizenClaimGrounds {
         };
     }
 
+    /**
+     * Whether a Wales ground code is one claimed for rent arrears: section 157, or the mandatory section 181 or 187.
+     */
     // Built per call rather than held in a static field, which the CCD SDK would generate as a case field
     public static boolean isWalesRentArrearsGround(String ground) {
         return Stream.of(DiscretionaryGroundWales.RENT_ARREARS_S157,
