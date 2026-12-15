@@ -33,7 +33,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
@@ -42,9 +42,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherTenancyG
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRegulatedGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWalesGroundReason;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
@@ -52,6 +52,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.UploadedDocumentChecklistType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimUploadedDocumentChecklistEntity;
@@ -249,18 +251,18 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
     @DisplayName("A claim with additional claimants")
     void additionalClaimants() throws Exception {
         CitizenPossessionClaim answers = completeClaim();
-        answers.getClaimant().setMultipleClaimants(VerticalYesNo.YES);
+        answers.setHasAdditionalClaimants(VerticalYesNo.YES);
         answers.setAdditionalClaimants(List.of(
-            additionalClaimant(CitizenClaimAdditionalClaimant.builder()
-                                   .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL)
+            additionalClaimant(AdditionalClaimantDetails.builder()
+                                   .claimantType(AdditionalClaimantType.INDIVIDUAL)
                                    .firstName("Sam").lastName("Sharer")
                                    .address(ENGLISH_PROPERTY)
                                    .emailAddress("sam@example.com")
                                    .contactByPhone(VerticalYesNo.YES).phoneNumber("07700900001")
                                    .contactByText(VerticalYesNo.NO)
                                    .build()),
-            additionalClaimant(CitizenClaimAdditionalClaimant.builder()
-                                   .individualOrOrganisation(CitizenClaimantKind.ORGANISATION)
+            additionalClaimant(AdditionalClaimantDetails.builder()
+                                   .claimantType(AdditionalClaimantType.ORGANISATION)
                                    .organisationName("Sharer Lettings Ltd")
                                    .address(ENGLISH_PROPERTY)
                                    .contactByPhone(VerticalYesNo.NO).contactByText(VerticalYesNo.NO)
@@ -284,7 +286,8 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
     @DisplayName("A regulated tenancy claim")
     void regulatedTenancy() throws Exception {
         CitizenPossessionClaim answers = completeClaim();
-        answers.getTenancy().setTenancyType(CitizenClaimTenancyType.REGULATED);
+        answers.getTenancyLicenceDetails()
+            .setPrivateLandlordTypeOfTenancyLicence(PrivateLandlordTenancyLicenceType.REGULATED_TENANCY);
         answers.setGrounds(CitizenClaimGrounds.builder()
             .regulatedGrounds(Set.of(PrivateLandlordRegulatedGround.REGULATED_GROUND_1,
                                      PrivateLandlordRegulatedGround.REGULATED_GROUND_13))
@@ -302,8 +305,9 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
     @DisplayName("An Other tenancy claim in England")
     void otherTenancy() throws Exception {
         CitizenPossessionClaim answers = completeClaim();
-        answers.getTenancy().setTenancyType(CitizenClaimTenancyType.OTHER);
-        answers.getTenancy().setOtherTenancyTypeDetails("Company let");
+        answers.getTenancyLicenceDetails()
+            .setPrivateLandlordTypeOfTenancyLicence(PrivateLandlordTenancyLicenceType.OTHER);
+        answers.getTenancyLicenceDetails().setDetailsOfOtherTypeOfTenancyLicence("Company let");
         answers.setGrounds(otherTenancyGrounds());
         assertSnapshot("other-tenancy", submit(LegislativeCountry.ENGLAND, answers));
     }
@@ -312,8 +316,8 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
     @DisplayName("An Other contract claim in Wales")
     void walesOtherContract() throws Exception {
         CitizenPossessionClaim answers = walesClaim();
-        answers.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.OTHER);
-        answers.getTenancy().setOtherOccupationContractDetails("Licence");
+        answers.getOccupationLicenceDetailsWales().setOccupationLicenceTypeWales(OccupationLicenceTypeWales.OTHER);
+        answers.getOccupationLicenceDetailsWales().setOtherLicenceTypeDetails("Licence");
         answers.setGrounds(otherTenancyGrounds());
         assertSnapshot("wales-other-contract", submit(LegislativeCountry.WALES, answers));
     }
@@ -359,9 +363,9 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
         doReturn(CaseAssignmentUserRolesResource.builder().caseAssignmentUserRoles(List.of()).build())
             .when(caseAssignmentApi).getUserRoles(anyString(), anyString(), anyList(), anyList());
         CitizenPossessionClaim answers = country == LegislativeCountry.WALES ? walesStandardClaim() : completeClaim();
-        answers.getClaimant().setMultipleClaimants(VerticalYesNo.YES);
-        answers.setAdditionalClaimants(List.of(additionalClaimant(CitizenClaimAdditionalClaimant.builder()
-            .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL)
+        answers.setHasAdditionalClaimants(VerticalYesNo.YES);
+        answers.setAdditionalClaimants(List.of(additionalClaimant(AdditionalClaimantDetails.builder()
+            .claimantType(AdditionalClaimantType.INDIVIDUAL)
             .firstName("Sam").lastName("Sharer")
             .address(ENGLISH_PROPERTY)
             .contactByPhone(VerticalYesNo.NO).contactByText(VerticalYesNo.NO)
@@ -460,6 +464,23 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
         assertThat(actual).isEqualTo(Files.readString(file, StandardCharsets.UTF_8));
     }
 
+    /**
+     * Moves the England tenancy answers of the complete claim onto a Wales occupation contract of the given type.
+     */
+    private static CitizenClaimTenancy walesTenancy(CitizenPossessionClaim answers, OccupationLicenceTypeWales type) {
+        TenancyLicenceDetails englandTenancy = answers.getTenancyLicenceDetails();
+        answers.setTenancyLicenceDetails(null);
+        answers.setOccupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
+            .occupationLicenceTypeWales(type)
+            .licenceStartDate(englandTenancy.getTenancyLicenceDate())
+            .hasCopyOfLicence(englandTenancy.getHasCopyOfTenancyLicence())
+            .licenceDocuments(englandTenancy.getTenancyLicenceDocuments())
+            .build());
+        CitizenClaimTenancy tenancy = new CitizenClaimTenancy();
+        answers.setTenancy(tenancy);
+        return tenancy;
+    }
+
     private CitizenPossessionClaim completeClaim() throws IOException {
         try (InputStream json = getClass().getResourceAsStream(COMPLETE_CLAIM_JSON)) {
             return draftObjectMapper.readValue(json, PCSCase.class).getCitizenPossessionClaim();
@@ -468,7 +489,7 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
 
     private CitizenPossessionClaim walesClaim() throws IOException {
         CitizenPossessionClaim answers = completeClaim();
-        CitizenClaimTenancy tenancy = answers.getTenancy();
+        CitizenClaimTenancy tenancy = walesTenancy(answers, null);
         tenancy.setEnergyPerformanceServed(VerticalYesNo.NO);
         tenancy.setNoEnergyPerformanceServedReason("Not needed");
         tenancy.setGasSafetyReportServed(VerticalYesNo.NO);
@@ -494,8 +515,9 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
 
     private CitizenPossessionClaim walesStandardClaim() throws IOException {
         CitizenPossessionClaim answers = walesClaim();
+        answers.getOccupationLicenceDetailsWales()
+            .setOccupationLicenceTypeWales(OccupationLicenceTypeWales.STANDARD_CONTRACT);
         CitizenClaimTenancy tenancy = answers.getTenancy();
-        tenancy.setOccupationContractType(OccupationLicenceTypeWales.STANDARD_CONTRACT);
         tenancy.setHasEnergyPerformanceCertificate(VerticalYesNo.YES);
         tenancy.setEnergyPerformanceDocuments(List.of(document("epc.pdf")));
         tenancy.setHasGasSafetyReport(VerticalYesNo.NO);
@@ -527,8 +549,9 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
 
     private CitizenPossessionClaim walesSecureClaim() throws IOException {
         CitizenPossessionClaim answers = walesClaim();
+        answers.getOccupationLicenceDetailsWales()
+            .setOccupationLicenceTypeWales(OccupationLicenceTypeWales.SECURE_CONTRACT);
         CitizenClaimTenancy tenancy = answers.getTenancy();
-        tenancy.setOccupationContractType(OccupationLicenceTypeWales.SECURE_CONTRACT);
         tenancy.setHasEnergyPerformanceCertificate(VerticalYesNo.NO);
         tenancy.setNoEnergyPerformanceCertificateReason("Not needed");
         tenancy.setHasGasSafetyReport(VerticalYesNo.NO);
@@ -552,7 +575,8 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
 
     private CitizenPossessionClaim excludedClaim(boolean hasGrounds) throws IOException {
         CitizenPossessionClaim answers = completeClaim();
-        answers.getTenancy().setTenancyType(CitizenClaimTenancyType.EXCLUDED);
+        answers.getTenancyLicenceDetails()
+            .setPrivateLandlordTypeOfTenancyLicence(PrivateLandlordTenancyLicenceType.EXCLUDED_TENANCY);
         answers.getGrounds().setHasExcludedGrounds(VerticalYesNo.from(hasGrounds));
         answers.getGrounds().setExcludedGrounds(hasGrounds
             ? Set.of(IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS, IntroductoryDemotedOrOtherGrounds.OTHER,
@@ -576,9 +600,9 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
             .build();
     }
 
-    private static ListValue<CitizenClaimAdditionalClaimant> additionalClaimant(
-        CitizenClaimAdditionalClaimant claimant) {
-        return ListValue.<CitizenClaimAdditionalClaimant>builder().id(UUID.randomUUID().toString())
+    private static ListValue<AdditionalClaimantDetails> additionalClaimant(
+        AdditionalClaimantDetails claimant) {
+        return ListValue.<AdditionalClaimantDetails>builder().id(UUID.randomUUID().toString())
             .value(claimant).build();
     }
 

@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
@@ -11,6 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
@@ -52,9 +55,17 @@ public final class CitizenPossessionClaimFixtures {
         CitizenPossessionClaim claim = completeClaim();
         claim.getEligibility().setLegislativeCountry(LegislativeCountry.WALES);
 
-        CitizenClaimTenancy tenancy = claim.getTenancy();
-        tenancy.setTenancyType(null);
-        tenancy.setOccupationContractType(OccupationLicenceTypeWales.STANDARD_CONTRACT);
+        TenancyLicenceDetails englandTenancy = claim.getTenancyLicenceDetails();
+        claim.setTenancyLicenceDetails(null);
+        claim.setOccupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
+            .occupationLicenceTypeWales(OccupationLicenceTypeWales.STANDARD_CONTRACT)
+            .licenceStartDate(englandTenancy.getTenancyLicenceDate())
+            .hasCopyOfLicence(englandTenancy.getHasCopyOfTenancyLicence())
+            .licenceDocuments(englandTenancy.getTenancyLicenceDocuments())
+            .build());
+
+        CitizenClaimTenancy tenancy = new CitizenClaimTenancy();
+        claim.setTenancy(tenancy);
         tenancy.setHasEnergyPerformanceCertificate(VerticalYesNo.YES);
         tenancy.setEnergyPerformanceDocuments(List.of(document("epc.pdf")));
         tenancy.setHasGasSafetyReport(VerticalYesNo.NO);
@@ -114,8 +125,9 @@ public final class CitizenPossessionClaimFixtures {
      */
     public static CitizenPossessionClaim completeRegulatedClaim() {
         CitizenPossessionClaim claim = completeClaim();
-        claim.getTenancy().setTenancyType(CitizenClaimTenancyType.REGULATED);
-        claim.getTenancy().setOtherTenancyTypeDetails(null);
+        claim.getTenancyLicenceDetails()
+            .setPrivateLandlordTypeOfTenancyLicence(PrivateLandlordTenancyLicenceType.REGULATED_TENANCY);
+        claim.getTenancyLicenceDetails().setDetailsOfOtherTypeOfTenancyLicence(null);
         claim.setGrounds(CitizenClaimGrounds.builder()
             .regulatedGrounds(Set.of(PrivateLandlordRegulatedGround.REGULATED_GROUND_1,
                                      PrivateLandlordRegulatedGround.REGULATED_GROUND_13))
@@ -135,8 +147,9 @@ public final class CitizenPossessionClaimFixtures {
      */
     public static CitizenPossessionClaim completeOtherTenancyClaim() {
         CitizenPossessionClaim claim = completeClaim();
-        claim.getTenancy().setTenancyType(CitizenClaimTenancyType.OTHER);
-        claim.getTenancy().setOtherTenancyTypeDetails("Company let");
+        claim.getTenancyLicenceDetails()
+            .setPrivateLandlordTypeOfTenancyLicence(PrivateLandlordTenancyLicenceType.OTHER);
+        claim.getTenancyLicenceDetails().setDetailsOfOtherTypeOfTenancyLicence("Company let");
         claim.setGrounds(otherTenancyGrounds());
         return claim;
     }
@@ -147,8 +160,8 @@ public final class CitizenPossessionClaimFixtures {
      */
     public static CitizenPossessionClaim completeWalesOtherContractClaim() {
         CitizenPossessionClaim claim = completeWalesClaim();
-        claim.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.OTHER);
-        claim.getTenancy().setOtherOccupationContractDetails("Licence to occupy");
+        claim.getOccupationLicenceDetailsWales().setOccupationLicenceTypeWales(OccupationLicenceTypeWales.OTHER);
+        claim.getOccupationLicenceDetailsWales().setOtherLicenceTypeDetails("Licence to occupy");
         claim.setGrounds(otherTenancyGrounds());
         return claim;
     }
@@ -160,7 +173,8 @@ public final class CitizenPossessionClaimFixtures {
      */
     public static CitizenPossessionClaim completeWalesSecureContractClaim() {
         CitizenPossessionClaim claim = completeWalesClaim();
-        claim.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.SECURE_CONTRACT);
+        claim.getOccupationLicenceDetailsWales()
+            .setOccupationLicenceTypeWales(OccupationLicenceTypeWales.SECURE_CONTRACT);
         final Set<MandatoryGroundWales> mandatory = Set.of(MandatoryGroundWales.FAILURE_TO_GIVE_UP_POSSESSION_S170,
                                                            MandatoryGroundWales.LANDLORD_NOTICE_FT_END_S186,
                                                            MandatoryGroundWales.FAIL_TO_GIVE_UP_BREAK_NOTICE_S191,

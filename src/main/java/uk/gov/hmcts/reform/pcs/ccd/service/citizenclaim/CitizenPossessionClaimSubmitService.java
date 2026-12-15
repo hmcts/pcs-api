@@ -18,14 +18,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.HelpWithFeesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.citizenclaim.CitizenClaimSubmissionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeOfPossessionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
@@ -196,13 +194,6 @@ public class CitizenPossessionClaimSubmitService {
         CitizenClaimNotice noticeAnswers = applicable.getNotice();
         if (!wales && notice != null && noticeAnswers != null && noticeAnswers.getNoticeServed() == VerticalYesNo.YES) {
             notice.setNoticeType(CitizenClaimCaseMapper.noticeTypeDescription(noticeAnswers));
-        }
-
-        TenancyLicenceEntity tenancyLicence = pcsCaseEntity.getTenancyLicence();
-        CitizenClaimTenancy tenancy = applicable.getTenancy();
-        if (wales && tenancyLicence != null && tenancy != null) {
-            tenancyLicence.setHasCopyOfTenancyLicence(tenancy.getTenancyAgreementAvailable());
-            tenancyLicence.setReasonsForNoTenancyLicence(tenancy.getNoTenancyAgreementReason());
         }
 
         StatementOfTruthEntity statementOfTruth = claimEntity.getStatementOfTruth();

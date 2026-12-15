@@ -15,7 +15,7 @@
       "whoIsClaiming": "MYSELF"
     },
     "claimant": {
-      "individualOrOrganisation": "INDIVIDUAL",
+      "clientClaimantType": "INDIVIDUAL",
       "firstName": "Jane",
       "lastName": "Landlord",
       "address": {
@@ -27,9 +27,9 @@
       "contactByEmail": "YES",
       "contactByPhone": "YES",
       "phoneNumber": "07700900000",
-      "contactByText": "NO",
-      "multipleClaimants": "NO"
+      "contactByText": "NO"
     },
+    "hasAdditionalClaimants": "NO",
     "defendants": [
       {
         "id": null,
@@ -38,7 +38,7 @@
           "firstName": "Tom",
           "lastName": "Tenant",
           "addressKnown": "YES",
-          "addressSameAsProperty": "YES"
+          "addressSameAsPossession": "YES"
         }
       },
       {
@@ -46,8 +46,8 @@
         "value": {
           "nameKnown": "NO",
           "addressKnown": "YES",
-          "addressSameAsProperty": "NO",
-          "address": {
+          "addressSameAsPossession": "NO",
+          "correspondenceAddress": {
             "AddressLine1": "9 Elsewhere Lane",
             "PostTown": "York",
             "PostCode": "YO1 7HH"
@@ -56,11 +56,11 @@
       }
     ],
     "additionalDefendants": "YES",
-    "tenancy": {
-      "tenancyType": "ASSURED",
-      "tenancyStartDate": "2023-04-01",
-      "tenancyAgreementAvailable": "YES",
-      "tenancyAgreementDocuments": [
+    "tenancyLicenceDetails": {
+      "PrivateLandlordTypeOfTenancyLicence": "ASSURED_TENANCY",
+      "TenancyLicenceDate": "2023-04-01",
+      "HasCopyOfTenancyLicence": "YES",
+      "TenancyLicenceDocuments": [
         {
           "id": null,
           "value": {

@@ -18,9 +18,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
@@ -34,13 +35,14 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetail
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWalesGroundReason;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.page.citizenmakepossessionclaim.CitizenMakePossessionClaimDraftSavePage;
@@ -94,23 +96,23 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
 
     @Test
     void citizenCanCreateSaveAndSubmitAClaim() throws Exception {
-        CitizenPossessionClaim startedDraft = createSaveAndSubmit(PROPERTY_ADDRESS, CitizenClaimTenancy.builder()
-            .tenancyType(CitizenClaimTenancyType.ASSURED)
-            .tenancyStartDate(LocalDate.of(2023, 4, 1))
-            .tenancyAgreementAvailable(VerticalYesNo.NO)
-            .noTenancyAgreementReason("Lost it")
-            .build(), englandGrounds());
+        CitizenPossessionClaim tenancy = CitizenPossessionClaim.builder()
+            .tenancyLicenceDetails(TenancyLicenceDetails.builder()
+                                       .privateLandlordTypeOfTenancyLicence(
+                                           PrivateLandlordTenancyLicenceType.ASSURED_TENANCY)
+                                       .tenancyLicenceDate(LocalDate.of(2023, 4, 1))
+                                       .hasCopyOfTenancyLicence(VerticalYesNo.NO)
+                                       .reasonsForNoTenancyLicenceDocuments("Lost it")
+                                       .build())
+            .build();
+        CitizenPossessionClaim startedDraft = createSaveAndSubmit(PROPERTY_ADDRESS, tenancy, englandGrounds());
 
         assertThat(startedDraft.getEligibility().getLegislativeCountry()).isEqualTo(LegislativeCountry.ENGLAND);
     }
 
     @Test
     void citizenCanClaimForAPropertyInWalesWithItsGroundsAndMandatoryDocuments() throws Exception {
-        CitizenClaimTenancy occupationContract = CitizenClaimTenancy.builder()
-            .occupationContractType(OccupationLicenceTypeWales.STANDARD_CONTRACT)
-            .tenancyStartDate(LocalDate.of(2023, 4, 1))
-            .tenancyAgreementAvailable(VerticalYesNo.NO)
-            .noTenancyAgreementReason("Lost it")
+        CitizenClaimTenancy walesAnswers = CitizenClaimTenancy.builder()
             .hasEnergyPerformanceCertificate(VerticalYesNo.NO)
             .noEnergyPerformanceCertificateReason("Not issued")
             .hasGasSafetyReport(VerticalYesNo.NO)
@@ -135,6 +137,15 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
             .depositReceived(VerticalYesNo.NO)
             .houseInMultipleOccupation(VerticalYesNo.NO)
             .build();
+        CitizenPossessionClaim occupationContract = CitizenPossessionClaim.builder()
+            .occupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
+                                               .occupationLicenceTypeWales(OccupationLicenceTypeWales.STANDARD_CONTRACT)
+                                               .licenceStartDate(LocalDate.of(2023, 4, 1))
+                                               .hasCopyOfLicence(VerticalYesNo.NO)
+                                               .reasonsForNoLicenceDocuments("Lost it")
+                                               .build())
+            .tenancy(walesAnswers)
+            .build();
 
         CitizenPossessionClaim startedDraft =
             createSaveAndSubmit(WELSH_PROPERTY_ADDRESS, occupationContract, walesGrounds());
@@ -142,7 +153,7 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
         assertThat(startedDraft.getEligibility().getLegislativeCountry()).isEqualTo(LegislativeCountry.WALES);
     }
 
-    private CitizenPossessionClaim createSaveAndSubmit(AddressUK propertyAddress, CitizenClaimTenancy tenancy,
+    private CitizenPossessionClaim createSaveAndSubmit(AddressUK propertyAddress, CitizenPossessionClaim tenancy,
                                                        CitizenClaimGrounds grounds) throws Exception {
         CitizenClaimEligibility eligibility = CitizenClaimEligibility.builder()
             .claimantType(ClaimantType.PRIVATE_LANDLORD)
@@ -227,12 +238,12 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
     }
 
     private static CitizenPossessionClaim completeAnswers(CitizenClaimEligibility eligibility,
-                                                          CitizenClaimTenancy tenancy,
+                                                          CitizenPossessionClaim tenancy,
                                                           CitizenClaimGrounds grounds) {
         return CitizenPossessionClaim.builder()
             .eligibility(eligibility)
-            .claimant(CitizenClaimClaimant.builder()
-                          .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL)
+            .claimant(ClientClaimantDetails.builder()
+                          .clientClaimantType(ClientClaimantType.INDIVIDUAL)
                           .firstName("Jane")
                           .lastName("Landlord")
                           .address(createTestAddress())
@@ -240,19 +251,21 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
                           .contactByEmail(VerticalYesNo.YES)
                           .contactByPhone(VerticalYesNo.NO)
                           .contactByText(VerticalYesNo.NO)
-                          .multipleClaimants(VerticalYesNo.NO)
                           .build())
-            .defendants(List.of(ListValue.<CitizenClaimDefendant>builder()
-                                    .value(CitizenClaimDefendant.builder()
+            .hasAdditionalClaimants(VerticalYesNo.NO)
+            .defendants(List.of(ListValue.<DefendantDetails>builder()
+                                    .value(DefendantDetails.builder()
                                                .nameKnown(VerticalYesNo.YES)
                                                .firstName("Tom")
                                                .lastName("Tenant")
                                                .addressKnown(VerticalYesNo.YES)
-                                               .addressSameAsProperty(VerticalYesNo.YES)
+                                               .addressSameAsPossession(VerticalYesNo.YES)
                                                .build())
                                     .build()))
             .additionalDefendants(VerticalYesNo.NO)
-            .tenancy(tenancy)
+            .tenancyLicenceDetails(tenancy.getTenancyLicenceDetails())
+            .occupationLicenceDetailsWales(tenancy.getOccupationLicenceDetailsWales())
+            .tenancy(tenancy.getTenancy())
             .grounds(grounds)
             .notice(CitizenClaimNotice.builder().noticeServed(VerticalYesNo.NO).build())
             .rentArrears(CitizenClaimRentArrears.builder()

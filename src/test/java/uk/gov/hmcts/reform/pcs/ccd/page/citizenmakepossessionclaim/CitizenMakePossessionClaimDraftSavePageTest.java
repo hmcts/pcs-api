@@ -10,7 +10,7 @@ import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
@@ -171,7 +171,7 @@ class CitizenMakePossessionClaimDraftSavePageTest extends BasePageTest {
         UserInfo user = UserInfo.builder().sub("billy@example.com").build();
         when(securityContextService.getCurrentUserDetails()).thenReturn(user);
         PCSCase caseData = caseData();
-        CitizenClaimClaimant claimant = caseData.getCitizenPossessionClaim().getClaimant();
+        ClientClaimantDetails claimant = caseData.getCitizenPossessionClaim().getClaimant();
         caseData.getCitizenPossessionClaim().setSaveForLater(VerticalYesNo.YES);
 
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);

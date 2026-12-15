@@ -17,7 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFixtures;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
@@ -83,7 +83,8 @@ class CitizenClaimCaseMapperTest {
     @EnumSource(PrivateLandlordRegulatedGround.class)
     void shouldCarryTheReasonOfEveryRegulatedGroundToTheLegalRepGroundService(PrivateLandlordRegulatedGround ground) {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getTenancy().setTenancyType(CitizenClaimTenancyType.REGULATED);
+        claim.getTenancyLicenceDetails()
+            .setPrivateLandlordTypeOfTenancyLicence(PrivateLandlordTenancyLicenceType.REGULATED_TENANCY);
         claim.setGrounds(CitizenClaimGrounds.builder()
             .regulatedGrounds(Set.of(ground))
             .hasRentArrearsGrounds(VerticalYesNo.YES)
@@ -258,8 +259,8 @@ class CitizenClaimCaseMapperTest {
             .isEqualTo(OccupationLicenceTypeWales.OTHER);
         assertThat(claimCase.getOccupationLicenceDetailsWales().getOtherLicenceTypeDetails())
             .isEqualTo("Licence to occupy");
-        assertThat(claimCase.getOccupationLicenceDetailsWales().getLicenceStartDate())
-            .isEqualTo(claim.getTenancy().getTenancyStartDate());
+        assertThat(claimCase.getOccupationLicenceDetailsWales())
+            .isSameAs(claim.getOccupationLicenceDetailsWales());
         assertThat(claimCase.getTenancyLicenceDetails()).isNull();
     }
 

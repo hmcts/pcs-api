@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.ccd.sdk.type.Flags;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -60,8 +62,9 @@ class CitizenPossessionClaimJsonTest {
 
         assertThat(json.at("/rentArrears/currentArrears").asText()).isEqualTo("500000");
         assertThat(json.at("/rentArrears/rentHistoryTable/0/value/amountDue").asText()).isEqualTo("125000");
-        assertThat(json.at("/tenancy/tenancyType").asText()).isEqualTo("ASSURED");
-        assertThat(json.at("/tenancy/tenancyStartDate").asText()).isEqualTo("2023-04-01");
+        assertThat(json.at("/tenancyLicenceDetails/PrivateLandlordTypeOfTenancyLicence").asText())
+            .isEqualTo("ASSURED_TENANCY");
+        assertThat(json.at("/tenancyLicenceDetails/TenancyLicenceDate").asText()).isEqualTo("2023-04-01");
         assertThat(json.at("/submission/statementOfTruthAgreed").asText()).isEqualTo("YES");
     }
 
@@ -80,11 +83,11 @@ class CitizenPossessionClaimJsonTest {
     @Test
     void shouldRoundTripAdditionalClaimantsExcludedGroundsAndSupportThroughTheDraftStore() throws Exception {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getClaimant().setMultipleClaimants(VerticalYesNo.YES);
-        claim.setAdditionalClaimants(List.of(ListValue.<CitizenClaimAdditionalClaimant>builder()
+        claim.setHasAdditionalClaimants(VerticalYesNo.YES);
+        claim.setAdditionalClaimants(List.of(ListValue.<AdditionalClaimantDetails>builder()
             .id("1")
-            .value(CitizenClaimAdditionalClaimant.builder()
-                       .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL)
+            .value(AdditionalClaimantDetails.builder()
+                       .claimantType(AdditionalClaimantType.INDIVIDUAL)
                        .firstName("Sam").lastName("Sharer")
                        .contactByPhone(VerticalYesNo.NO).contactByText(VerticalYesNo.NO)
                        .build())
@@ -102,7 +105,7 @@ class CitizenPossessionClaimJsonTest {
 
         assertThat(restored.getCitizenPossessionClaim()).isEqualTo(claim);
         JsonNode json = objectMapper.valueToTree(pcsCase).get("citizenPossessionClaim");
-        assertThat(json.at("/additionalClaimants/0/value/individualOrOrganisation").asText())
+        assertThat(json.at("/additionalClaimants/0/value/claimantType").asText())
             .isEqualTo("INDIVIDUAL");
         assertThat(json.at("/grounds/excludedGrounds/0").asText()).isEqualTo("ANTI_SOCIAL");
         assertThat(json.at("/otherInformation/equalityQuestionsChoice").asText()).isEqualTo("CONTINUE");

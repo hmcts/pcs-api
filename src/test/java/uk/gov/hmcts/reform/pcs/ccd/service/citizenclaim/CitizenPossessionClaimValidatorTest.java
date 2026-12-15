@@ -9,8 +9,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
@@ -18,10 +18,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWeekday;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFixtures;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
@@ -29,6 +29,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 
 import java.util.ArrayList;
@@ -142,7 +143,7 @@ class CitizenPossessionClaimValidatorTest {
             CitizenPossessionClaimValidator.WHO_IS_CLAIMING_NOT_ELIGIBLE,
             "REQUIRED:claimant",
             "REQUIRED:defendants",
-            "REQUIRED:tenancy.tenancyType",
+            "REQUIRED:tenancyLicenceDetails.PrivateLandlordTypeOfTenancyLicence",
             "REQUIRED:grounds",
             "REQUIRED:notice.noticeServed",
             "REQUIRED:helpWithFees.needHwf",
@@ -192,7 +193,7 @@ class CitizenPossessionClaimValidatorTest {
     @Test
     void shouldNeedAnAdditionalClaimantWhenThereAreOtherClaimants() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getClaimant().setMultipleClaimants(VerticalYesNo.YES);
+        claim.setHasAdditionalClaimants(VerticalYesNo.YES);
 
         assertThat(validate(claim)).containsExactly("REQUIRED:additionalClaimants");
     }
@@ -206,10 +207,10 @@ class CitizenPossessionClaimValidatorTest {
 
     @Test
     void shouldReportEveryMissingAdditionalClaimantAnswer() {
-        CitizenPossessionClaim claim = claimWithAdditionalClaimant(CitizenClaimAdditionalClaimant.builder().build());
+        CitizenPossessionClaim claim = claimWithAdditionalClaimant(AdditionalClaimantDetails.builder().build());
 
         assertThat(validate(claim)).containsExactly(
-            "REQUIRED:additionalClaimants[0].individualOrOrganisation",
+            "REQUIRED:additionalClaimants[0].claimantType",
             "REQUIRED:additionalClaimants[0].address",
             "REQUIRED:additionalClaimants[0].contactByPhone",
             "REQUIRED:additionalClaimants[0].contactByText"
@@ -218,7 +219,7 @@ class CitizenPossessionClaimValidatorTest {
 
     @Test
     void shouldNeedTheNumbersAnAdditionalClaimantAgreedToBeContactedOn() {
-        CitizenClaimAdditionalClaimant additional = additionalIndividual();
+        AdditionalClaimantDetails additional = additionalIndividual();
         additional.setContactByPhone(VerticalYesNo.YES);
         additional.setContactByText(VerticalYesNo.YES);
         CitizenPossessionClaim claim = claimWithAdditionalClaimant(additional);
@@ -234,7 +235,7 @@ class CitizenPossessionClaimValidatorTest {
 
     @Test
     void shouldCheckAdditionalClaimantNameLengths() {
-        CitizenClaimAdditionalClaimant additional = additionalIndividual();
+        AdditionalClaimantDetails additional = additionalIndividual();
         additional.setFirstName("a".repeat(40));
         additional.setLastName("b".repeat(40));
 
@@ -244,8 +245,8 @@ class CitizenPossessionClaimValidatorTest {
 
     @Test
     void shouldIgnoreAdditionalClaimantsWhenThereAreNoOtherClaimants() {
-        CitizenPossessionClaim claim = claimWithAdditionalClaimant(CitizenClaimAdditionalClaimant.builder().build());
-        claim.getClaimant().setMultipleClaimants(VerticalYesNo.NO);
+        CitizenPossessionClaim claim = claimWithAdditionalClaimant(AdditionalClaimantDetails.builder().build());
+        claim.setHasAdditionalClaimants(VerticalYesNo.NO);
 
         assertThat(validate(claim)).isEmpty();
     }
@@ -297,9 +298,9 @@ class CitizenPossessionClaimValidatorTest {
         assertThat(applicableAnswers.of(claim).getRentArrears()).isNull();
     }
 
-    private static CitizenClaimAdditionalClaimant additionalIndividual() {
-        return CitizenClaimAdditionalClaimant.builder()
-            .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL)
+    private static AdditionalClaimantDetails additionalIndividual() {
+        return AdditionalClaimantDetails.builder()
+            .claimantType(AdditionalClaimantType.INDIVIDUAL)
             .firstName("Sam")
             .lastName("Sharer")
             .address(AddressUK.builder().addressLine1("3 Joint Road").postTown("Leeds").postCode("LS1 1AA").build())
@@ -308,17 +309,18 @@ class CitizenPossessionClaimValidatorTest {
             .build();
     }
 
-    private static CitizenPossessionClaim claimWithAdditionalClaimant(CitizenClaimAdditionalClaimant additional) {
+    private static CitizenPossessionClaim claimWithAdditionalClaimant(AdditionalClaimantDetails additional) {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getClaimant().setMultipleClaimants(VerticalYesNo.YES);
-        claim.setAdditionalClaimants(List.of(ListValue.<CitizenClaimAdditionalClaimant>builder()
+        claim.setHasAdditionalClaimants(VerticalYesNo.YES);
+        claim.setAdditionalClaimants(List.of(ListValue.<AdditionalClaimantDetails>builder()
                                                  .id("1").value(additional).build()));
         return claim;
     }
 
     private static CitizenPossessionClaim excludedClaim() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getTenancy().setTenancyType(CitizenClaimTenancyType.EXCLUDED);
+        claim.getTenancyLicenceDetails()
+            .setPrivateLandlordTypeOfTenancyLicence(PrivateLandlordTenancyLicenceType.EXCLUDED_TENANCY);
         return claim;
     }
 
@@ -469,9 +471,10 @@ class CitizenPossessionClaimValidatorTest {
     @Test
     void shouldNeedDetailsOfAnOtherTenancyType() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeOtherTenancyClaim();
-        claim.getTenancy().setOtherTenancyTypeDetails(null);
+        claim.getTenancyLicenceDetails().setDetailsOfOtherTypeOfTenancyLicence(null);
 
-        assertThat(validate(claim)).containsExactly("REQUIRED:tenancy.otherTenancyTypeDetails");
+        assertThat(validate(claim))
+            .containsExactly("REQUIRED:tenancyLicenceDetails.DetailsOfOtherTypeOfTenancyLicence");
     }
 
     @Test
@@ -530,7 +533,8 @@ class CitizenPossessionClaimValidatorTest {
     @Test
     void shouldDropTheStandardContractOnlyMandatoryGroundsOfASecureContract() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        claim.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.SECURE_CONTRACT);
+        claim.getOccupationLicenceDetailsWales()
+            .setOccupationLicenceTypeWales(OccupationLicenceTypeWales.SECURE_CONTRACT);
         claim.getGrounds().setWalesDiscretionaryGrounds(null);
         claim.getGrounds().setOtherGrounds(null);
         claim.getGrounds().setWalesMandatoryGrounds(Set.of(MandatoryGroundWales.CONVERTED_FIXED_TERM_SCH12_25B2));
@@ -544,7 +548,8 @@ class CitizenPossessionClaimValidatorTest {
     @Test
     void shouldRefuseAStandardContractOnlyGroundOnASecureContractWhenNotReducedFirst() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        claim.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.SECURE_CONTRACT);
+        claim.getOccupationLicenceDetailsWales()
+            .setOccupationLicenceTypeWales(OccupationLicenceTypeWales.SECURE_CONTRACT);
         claim.getGrounds().setWalesMandatoryGrounds(Set.of(MandatoryGroundWales.SERIOUS_ARREARS_PERIODIC_S181));
 
         assertThat(underTest.validateForSubmit(claim)).contains("REQUIRED:grounds.walesMandatoryGrounds");
@@ -554,34 +559,38 @@ class CitizenPossessionClaimValidatorTest {
     void shouldNeedTheOccupationContractTypeInsteadOfTheTenancyTypeForAPropertyInWales() {
         CitizenPossessionClaim claim = walesClaim();
 
-        assertThat(validate(claim)).containsExactly("REQUIRED:tenancy.occupationContractType");
+        assertThat(validate(claim))
+            .containsExactly("REQUIRED:occupationLicenceDetailsWales.occupationLicenceTypeWales");
 
-        claim.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.STANDARD_CONTRACT);
+        claim.getOccupationLicenceDetailsWales()
+            .setOccupationLicenceTypeWales(OccupationLicenceTypeWales.STANDARD_CONTRACT);
         assertThat(validate(claim)).isEmpty();
     }
 
     @Test
     void shouldNeedDetailsOfAnOtherOccupationContract() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesOtherContractClaim();
-        claim.getTenancy().setOtherOccupationContractDetails(null);
+        claim.getOccupationLicenceDetailsWales().setOtherLicenceTypeDetails(null);
 
-        assertThat(validate(claim)).containsExactly("REQUIRED:tenancy.otherOccupationContractDetails");
+        assertThat(validate(claim)).containsExactly("REQUIRED:occupationLicenceDetailsWales.otherLicenceTypeDetails");
 
-        claim.getTenancy().setOtherOccupationContractDetails("x".repeat(501));
-        assertThat(validate(claim)).containsExactly("TOO_LONG:tenancy.otherOccupationContractDetails");
+        claim.getOccupationLicenceDetailsWales().setOtherLicenceTypeDetails("x".repeat(501));
+        assertThat(validate(claim)).containsExactly("TOO_LONG:occupationLicenceDetailsWales.otherLicenceTypeDetails");
     }
 
     @Test
     void shouldNotAskAPropertyInEnglandForTheOccupationContract() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.OTHER);
+        claim.setOccupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
+            .occupationLicenceTypeWales(OccupationLicenceTypeWales.OTHER)
+            .build());
 
         assertThat(validate(claim)).isEmpty();
     }
 
     private static CitizenPossessionClaim walesClaim() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        claim.getTenancy().setOccupationContractType(null);
+        claim.getOccupationLicenceDetailsWales().setOccupationLicenceTypeWales(null);
         return claim;
     }
 
@@ -821,11 +830,11 @@ class CitizenPossessionClaimValidatorTest {
     void shouldRefuseAddressesLongerThanTheirColumns() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getClaimant().getAddress().setAddressLine1("x".repeat(101));
-        claim.getDefendants().get(1).getValue().getAddress().setPostCode("x".repeat(15));
+        claim.getDefendants().get(1).getValue().getCorrespondenceAddress().setPostCode("x".repeat(15));
 
         assertThat(validate(claim)).containsExactly(
             "TOO_LONG:claimant.address.AddressLine1",
-            "TOO_LONG:defendants[1].address.PostCode");
+            "TOO_LONG:defendants[1].correspondenceAddress.PostCode");
     }
 
     @Test
@@ -850,27 +859,27 @@ class CitizenPossessionClaimValidatorTest {
     @Test
     void shouldNeedEachDefendantsNameAndAddressAnswers() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        CitizenClaimDefendant first = claim.getDefendants().get(0).getValue();
+        DefendantDetails first = claim.getDefendants().get(0).getValue();
         first.setNameKnown(null);
         first.setAddressKnown(null);
-        CitizenClaimDefendant second = claim.getDefendants().get(1).getValue();
+        DefendantDetails second = claim.getDefendants().get(1).getValue();
         second.setNameKnown(VerticalYesNo.YES);
-        second.setAddressSameAsProperty(null);
+        second.setAddressSameAsPossession(null);
 
         assertThat(validate(claim)).containsExactly(
             "REQUIRED:defendants[0].nameKnown",
             "REQUIRED:defendants[0].addressKnown",
             "REQUIRED:defendants[1].firstName",
             "REQUIRED:defendants[1].lastName",
-            "REQUIRED:defendants[1].addressSameAsProperty");
+            "REQUIRED:defendants[1].addressSameAsPossession");
     }
 
     @Test
     void shouldNeedADefendantsAddressWhenItIsNotTheProperty() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getDefendants().get(1).getValue().setAddress(null);
+        claim.getDefendants().get(1).getValue().setCorrespondenceAddress(null);
 
-        assertThat(validate(claim)).containsExactly("REQUIRED:defendants[1].address");
+        assertThat(validate(claim)).containsExactly("REQUIRED:defendants[1].correspondenceAddress");
     }
 
     @Test
@@ -946,6 +955,14 @@ class CitizenPossessionClaimValidatorTest {
 
         claim.getClaimant().setLastName("y".repeat(30));
         assertThat(validate(claim)).containsExactly("TOO_LONG:claimant.name");
+    }
+
+    @Test
+    void shouldRequireWhetherTheClaimantIsAnIndividualOrAnOrganisation() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getClaimant().setClientClaimantType(null);
+
+        assertThat(validate(claim)).containsExactly("REQUIRED:claimant.clientClaimantType");
     }
 
     @Test

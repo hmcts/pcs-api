@@ -5,7 +5,7 @@ import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
@@ -18,9 +18,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEnt
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWeekday;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFixtures;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
@@ -28,9 +29,11 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -92,33 +95,39 @@ class CitizenPossessionClaimApplicableAnswersTest {
     void shouldKeepOnlyTheOccupationContractForAPropertyInWales() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getEligibility().setLegislativeCountry(LegislativeCountry.WALES);
-        claim.getTenancy().setOtherTenancyTypeDetails("Company let");
-        claim.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.SECURE_CONTRACT);
-        claim.getTenancy().setOtherOccupationContractDetails("Left from Other");
+        claim.setOccupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
+            .occupationLicenceTypeWales(OccupationLicenceTypeWales.SECURE_CONTRACT)
+            .otherLicenceTypeDetails("Left from Other")
+            .licenceStartDate(LocalDate.of(2023, 4, 1))
+            .hasCopyOfLicence(VerticalYesNo.YES)
+            .reasonsForNoLicenceDocuments("Left from No")
+            .licenceDocuments(claim.getTenancyLicenceDetails().getTenancyLicenceDocuments())
+            .build());
 
-        CitizenClaimTenancy tenancy = underTest.of(claim).getTenancy();
+        CitizenPossessionClaim applicable = underTest.of(claim);
 
-        assertThat(tenancy.getTenancyType()).isNull();
-        assertThat(tenancy.getOtherTenancyTypeDetails()).isNull();
-        assertThat(tenancy.getOccupationContractType()).isEqualTo(OccupationLicenceTypeWales.SECURE_CONTRACT);
-        assertThat(tenancy.getOtherOccupationContractDetails()).isNull();
-        assertThat(tenancy.getTenancyStartDate()).isEqualTo(claim.getTenancy().getTenancyStartDate());
-        assertThat(tenancy.getTenancyAgreementDocuments()).hasSize(1);
+        OccupationLicenceDetailsWales contract = applicable.getOccupationLicenceDetailsWales();
+        assertThat(applicable.getTenancyLicenceDetails()).isNull();
+        assertThat(contract.getOccupationLicenceTypeWales()).isEqualTo(OccupationLicenceTypeWales.SECURE_CONTRACT);
+        assertThat(contract.getOtherLicenceTypeDetails()).isNull();
+        assertThat(contract.getReasonsForNoLicenceDocuments()).isNull();
+        assertThat(contract.getLicenceStartDate()).isEqualTo(LocalDate.of(2023, 4, 1));
+        assertThat(contract.getLicenceDocuments()).hasSize(1);
     }
 
     @Test
     void shouldKeepAdditionalClaimantsOnlyWhenThereAreOtherClaimants() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getClaimant().setMultipleClaimants(VerticalYesNo.YES);
-        claim.setAdditionalClaimants(List.of(ListValue.<CitizenClaimAdditionalClaimant>builder().id("1").value(
-            CitizenClaimAdditionalClaimant.builder()
-                .individualOrOrganisation(CitizenClaimantKind.ORGANISATION)
+        claim.setHasAdditionalClaimants(VerticalYesNo.YES);
+        claim.setAdditionalClaimants(List.of(ListValue.<AdditionalClaimantDetails>builder().id("1").value(
+            AdditionalClaimantDetails.builder()
+                .claimantType(AdditionalClaimantType.ORGANISATION)
                 .firstName("Left").lastName("Over").organisationName("Joint Lettings Ltd")
                 .contactByPhone(VerticalYesNo.NO).phoneNumber("07700900000")
                 .contactByText(VerticalYesNo.NO).textMessageNumber("07700900001")
                 .build()).build()));
 
-        CitizenClaimAdditionalClaimant kept = underTest.of(claim).getAdditionalClaimants().getFirst().getValue();
+        AdditionalClaimantDetails kept = underTest.of(claim).getAdditionalClaimants().getFirst().getValue();
 
         assertThat(kept.getOrganisationName()).isEqualTo("Joint Lettings Ltd");
         assertThat(kept.getFirstName()).isNull();
@@ -126,14 +135,15 @@ class CitizenPossessionClaimApplicableAnswersTest {
         assertThat(kept.getPhoneNumber()).isNull();
         assertThat(kept.getTextMessageNumber()).isNull();
 
-        claim.getClaimant().setMultipleClaimants(VerticalYesNo.NO);
+        claim.setHasAdditionalClaimants(VerticalYesNo.NO);
         assertThat(underTest.of(claim).getAdditionalClaimants()).isNull();
     }
 
     @Test
     void shouldAskOnlyTheExcludedGroundsForAnExcludedTenancy() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getTenancy().setTenancyType(CitizenClaimTenancyType.EXCLUDED);
+        claim.getTenancyLicenceDetails()
+            .setPrivateLandlordTypeOfTenancyLicence(PrivateLandlordTenancyLicenceType.EXCLUDED_TENANCY);
         claim.getGrounds().setHasExcludedGrounds(VerticalYesNo.YES);
         claim.getGrounds().setExcludedGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL));
         claim.getGrounds().setExcludedOtherGroundDetails("Left from Other");
@@ -153,7 +163,8 @@ class CitizenPossessionClaimApplicableAnswersTest {
     @Test
     void shouldKeepTheArrearsForAnExcludedRentArrearsGround() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getTenancy().setTenancyType(CitizenClaimTenancyType.EXCLUDED);
+        claim.getTenancyLicenceDetails()
+            .setPrivateLandlordTypeOfTenancyLicence(PrivateLandlordTenancyLicenceType.EXCLUDED_TENANCY);
         claim.getGrounds().setHasExcludedGrounds(VerticalYesNo.YES);
         claim.getGrounds().setExcludedGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS));
 
@@ -166,7 +177,8 @@ class CitizenPossessionClaimApplicableAnswersTest {
     @Test
     void shouldDropTheArrearsAtTheNoticeDateWhenNoRentArrearsGroundIsClaimed() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getTenancy().setTenancyType(CitizenClaimTenancyType.EXCLUDED);
+        claim.getTenancyLicenceDetails()
+            .setPrivateLandlordTypeOfTenancyLicence(PrivateLandlordTenancyLicenceType.EXCLUDED_TENANCY);
         claim.getGrounds().setHasExcludedGrounds(VerticalYesNo.YES);
         claim.getGrounds().setExcludedGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL));
 
@@ -281,7 +293,8 @@ class CitizenPossessionClaimApplicableAnswersTest {
     @Test
     void shouldKeepOnlyTheSecureContractMandatoryGroundsOnASecureContract() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        claim.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.SECURE_CONTRACT);
+        claim.getOccupationLicenceDetailsWales()
+            .setOccupationLicenceTypeWales(OccupationLicenceTypeWales.SECURE_CONTRACT);
         claim.getGrounds().setWalesMandatoryGrounds(Set.of(MandatoryGroundWales.values()));
 
         CitizenClaimGrounds grounds = underTest.of(claim).getGrounds();
@@ -297,6 +310,7 @@ class CitizenPossessionClaimApplicableAnswersTest {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getGrounds().setWalesDiscretionaryGrounds(Set.of(DiscretionaryGroundWales.RENT_ARREARS_S157));
         claim.getGrounds().setWalesMandatoryGrounds(Set.of(MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199));
+        claim.setTenancy(new CitizenClaimTenancy());
         claim.getTenancy().setHasEnergyPerformanceCertificate(VerticalYesNo.NO);
         claim.getTenancy().setNoEnergyPerformanceCertificateReason("Not asked");
 
@@ -397,14 +411,22 @@ class CitizenPossessionClaimApplicableAnswersTest {
     @Test
     void shouldDropAnOccupationContractForAPropertyInEngland() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getTenancy().setOccupationContractType(OccupationLicenceTypeWales.OTHER);
-        claim.getTenancy().setOtherOccupationContractDetails("Not asked");
+        claim.setOccupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
+            .occupationLicenceTypeWales(OccupationLicenceTypeWales.OTHER)
+            .otherLicenceTypeDetails("Not asked")
+            .build());
+        claim.getTenancyLicenceDetails().setDetailsOfOtherTypeOfTenancyLicence("Not asked for an assured tenancy");
+        claim.getTenancyLicenceDetails().setReasonsForNoTenancyLicenceDocuments("Not asked with a copy");
 
-        CitizenClaimTenancy tenancy = underTest.of(claim).getTenancy();
+        CitizenPossessionClaim applicable = underTest.of(claim);
 
-        assertThat(tenancy.getOccupationContractType()).isNull();
-        assertThat(tenancy.getOtherOccupationContractDetails()).isNull();
-        assertThat(tenancy.getTenancyType()).isEqualTo(CitizenClaimTenancyType.ASSURED);
+        TenancyLicenceDetails tenancy = applicable.getTenancyLicenceDetails();
+        assertThat(applicable.getOccupationLicenceDetailsWales()).isNull();
+        assertThat(tenancy.getPrivateLandlordTypeOfTenancyLicence())
+            .isEqualTo(PrivateLandlordTenancyLicenceType.ASSURED_TENANCY);
+        assertThat(tenancy.getDetailsOfOtherTypeOfTenancyLicence()).isNull();
+        assertThat(tenancy.getReasonsForNoTenancyLicenceDocuments()).isNull();
+        assertThat(tenancy.getTenancyLicenceDocuments()).hasSize(1);
     }
 
     @Test
@@ -413,10 +435,11 @@ class CitizenPossessionClaimApplicableAnswersTest {
         claim.getGrounds().setHasOtherGrounds(VerticalYesNo.NO);
 
         CitizenPossessionClaim applicable = underTest.of(claim);
-        applicable.getTenancy().getTenancyAgreementDocuments().getFirst().getValue().setFilename("renamed.pdf");
+        applicable.getTenancyLicenceDetails().getTenancyLicenceDocuments().getFirst().getValue()
+            .setFilename("renamed.pdf");
 
         assertThat(claim.getGrounds().getOtherGrounds()).isNotEmpty();
-        assertThat(claim.getTenancy().getTenancyAgreementDocuments().getFirst().getValue().getFilename())
+        assertThat(claim.getTenancyLicenceDetails().getTenancyLicenceDocuments().getFirst().getValue().getFilename())
             .isEqualTo("tenancy.pdf");
     }
 
@@ -457,7 +480,7 @@ class CitizenPossessionClaimApplicableAnswersTest {
     void shouldKeepOnlyTheRentEvidenceTheProofTypeNames() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         CitizenClaimRentArrears rentArrears = claim.getRentArrears();
-        rentArrears.setRentStatementDocuments(claim.getTenancy().getTenancyAgreementDocuments());
+        rentArrears.setRentStatementDocuments(claim.getTenancyLicenceDetails().getTenancyLicenceDocuments());
         rentArrears.setRentHistoryTable(List.of(ListValue.<CitizenClaimRentPeriodEntry>builder()
                                                     .value(CitizenClaimRentPeriodEntry.builder().build())
                                                     .build()));

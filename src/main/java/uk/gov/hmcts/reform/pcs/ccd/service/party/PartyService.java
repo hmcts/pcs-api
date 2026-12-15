@@ -12,6 +12,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
@@ -20,8 +21,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.UnderlesseeMortgageeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
@@ -139,10 +138,10 @@ public class PartyService {
         });
     }
 
-    private void applyCitizenClaimantDetails(PartyEntity party, CitizenClaimantDetails details) {
+    private void applyCitizenClaimantDetails(PartyEntity party, ClaimantContactDetails details) {
         party.setNameKnown(VerticalYesNo.YES);
         party.setNameOverridden(YesOrNo.NO);
-        if (details.getIndividualOrOrganisation() == CitizenClaimantKind.ORGANISATION) {
+        if (details.isOrganisation()) {
             party.setOrgName(details.getOrganisationName());
         } else {
             party.setFirstName(details.getFirstName());

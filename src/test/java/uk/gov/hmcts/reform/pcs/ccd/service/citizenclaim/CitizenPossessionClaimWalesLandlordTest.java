@@ -166,6 +166,7 @@ class CitizenPossessionClaimWalesLandlordTest {
     @Test
     void shouldNotBlockAnEnglandClaim() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.setTenancy(new CitizenClaimTenancy());
         claim.getTenancy().setWrittenTermsServed(VerticalYesNo.NO);
 
         assertThat(claim.walesBlocks()).isEmpty();

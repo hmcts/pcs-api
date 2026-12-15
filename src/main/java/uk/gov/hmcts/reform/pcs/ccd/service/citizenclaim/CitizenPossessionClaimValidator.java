@@ -4,14 +4,17 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimCircumstances;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
@@ -24,15 +27,13 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPa
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 
 import java.time.LocalDate;
@@ -40,6 +41,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -97,7 +99,7 @@ public class CitizenPossessionClaimValidator {
         validateClaimant(claim.getClaimant(), errors);
         validateAdditionalClaimants(claim, errors);
         validateDefendants(claim, errors);
-        validateTenancy(claim.getTenancy(), claim.isWales(), errors);
+        validateTenancy(claim, errors);
         validateGrounds(claim, errors);
         validateNotice(claim.getNotice(), claim.isWales(), errors);
         validateRentArrears(claim, errors);
@@ -111,12 +113,17 @@ public class CitizenPossessionClaimValidator {
         return errors;
     }
 
-    private static void validateClaimant(CitizenClaimClaimant claimant, List<String> errors) {
+    private static void validateClaimant(ClientClaimantDetails claimant, List<String> errors) {
         if (claimant == null) {
             errors.add(required("claimant"));
             return;
         }
-        validateClaimantIdentity("claimant", claimant, errors);
+        if (claimant.getClientClaimantType() == null) {
+            errors.add(required("claimant.clientClaimantType"));
+        } else {
+            validateClaimantName("claimant", claimant, errors);
+        }
+        validateClaimantAddress("claimant", claimant, errors);
         // The claim-issued email goes to emailAddress: the account email when contactByEmail is YES, which the
         // frontend copies in, or the one the claimant typed when it is NO
         requireText(errors, "claimant.emailAddress", claimant.getEmailAddress(), EMAIL_MAX);
@@ -134,11 +141,8 @@ public class CitizenPossessionClaimValidator {
         }
     }
 
-    private static void validateClaimantIdentity(String path, CitizenClaimantDetails claimant, List<String> errors) {
-        CitizenClaimantKind kind = claimant.getIndividualOrOrganisation();
-        if (kind == null) {
-            errors.add(required(path + ".individualOrOrganisation"));
-        } else if (kind == CitizenClaimantKind.INDIVIDUAL) {
+    private static void validateClaimantName(String path, ClaimantContactDetails claimant, List<String> errors) {
+        if (!claimant.isOrganisation()) {
             requireText(errors, path + ".firstName", claimant.getFirstName(), NAME_MAX);
             requireText(errors, path + ".lastName", claimant.getLastName(), NAME_MAX);
             if (fitsIn(claimant.getFirstName(), NAME_MAX) && fitsIn(claimant.getLastName(), NAME_MAX)) {
@@ -148,24 +152,27 @@ public class CitizenPossessionClaimValidator {
         } else {
             requireText(errors, path + ".organisationName", claimant.getOrganisationName(), NAME_MAX);
         }
+    }
+
+    private static void validateClaimantAddress(String path, ClaimantContactDetails claimant, List<String> errors) {
         errors.addAll(requireAddress(path + ".address", claimant.getAddress()));
         errors.addAll(validateAddressLengths(path + ".address", claimant.getAddress()));
     }
 
     private static void validateAdditionalClaimants(CitizenPossessionClaim claim, List<String> errors) {
-        if (claim.getClaimant() == null || claim.getClaimant().getMultipleClaimants() != VerticalYesNo.YES) {
+        if (claim.getHasAdditionalClaimants() != VerticalYesNo.YES) {
             return;
         }
         if (CollectionUtils.isEmpty(claim.getAdditionalClaimants())) {
             errors.add(required("additionalClaimants"));
             return;
         }
-        List<CitizenClaimAdditionalClaimant> claimants = claim.getAdditionalClaimants().stream()
+        List<AdditionalClaimantDetails> claimants = claim.getAdditionalClaimants().stream()
             .map(listValue -> listValue == null ? null : listValue.getValue())
             .toList();
         for (int i = 0; i < claimants.size(); i++) {
             String path = "additionalClaimants[" + i + "]";
-            CitizenClaimAdditionalClaimant claimant = claimants.get(i);
+            AdditionalClaimantDetails claimant = claimants.get(i);
             if (claimant == null) {
                 errors.add(required(path));
                 continue;
@@ -174,9 +181,14 @@ public class CitizenPossessionClaimValidator {
         }
     }
 
-    private static void validateAdditionalClaimant(String path, CitizenClaimAdditionalClaimant claimant,
+    private static void validateAdditionalClaimant(String path, AdditionalClaimantDetails claimant,
                                                    List<String> errors) {
-        validateClaimantIdentity(path, claimant, errors);
+        if (claimant.getClaimantType() == null) {
+            errors.add(required(path + ".claimantType"));
+        } else {
+            validateClaimantName(path, claimant, errors);
+        }
+        validateClaimantAddress(path, claimant, errors);
         maxLength(errors, path + ".emailAddress", claimant.getEmailAddress(), EMAIL_MAX);
         if (claimant.getContactByPhone() == null) {
             errors.add(required(path + ".contactByPhone"));
@@ -199,12 +211,12 @@ public class CitizenPossessionClaimValidator {
             errors.add(required("defendants"));
             return;
         }
-        List<CitizenClaimDefendant> defendants = claim.getDefendants().stream()
+        List<DefendantDetails> defendants = claim.getDefendants().stream()
             .map(listValue -> listValue == null ? null : listValue.getValue())
             .toList();
         for (int i = 0; i < defendants.size(); i++) {
             String path = "defendants[" + i + "]";
-            CitizenClaimDefendant defendant = defendants.get(i);
+            DefendantDetails defendant = defendants.get(i);
             if (defendant == null) {
                 errors.add(required(path));
                 continue;
@@ -218,41 +230,50 @@ public class CitizenPossessionClaimValidator {
             if (defendant.getAddressKnown() == null) {
                 errors.add(required(path + ".addressKnown"));
             } else if (defendant.getAddressKnown() == VerticalYesNo.YES) {
-                if (defendant.getAddressSameAsProperty() == null) {
-                    errors.add(required(path + ".addressSameAsProperty"));
-                } else if (defendant.getAddressSameAsProperty() == VerticalYesNo.NO) {
-                    errors.addAll(requireAddress(path + ".address", defendant.getAddress()));
-                    errors.addAll(validateAddressLengths(path + ".address", defendant.getAddress()));
+                if (defendant.getAddressSameAsPossession() == null) {
+                    errors.add(required(path + ".addressSameAsPossession"));
+                } else if (defendant.getAddressSameAsPossession() == VerticalYesNo.NO) {
+                    errors.addAll(requireAddress(path + ".correspondenceAddress",
+                                                 defendant.getCorrespondenceAddress()));
+                    errors.addAll(validateAddressLengths(path + ".correspondenceAddress",
+                                                         defendant.getCorrespondenceAddress()));
                 }
             }
         }
     }
 
-    private static void validateTenancy(CitizenClaimTenancy tenancy, boolean wales, List<String> errors) {
-        if (wales) {
-            validateOccupationContract(tenancy, errors);
+    private static void validateTenancy(CitizenPossessionClaim claim, List<String> errors) {
+        if (claim.isWales()) {
+            validateOccupationContract(claim.getOccupationLicenceDetailsWales(),
+                                       Optional.ofNullable(claim.getTenancy()).orElseGet(CitizenClaimTenancy::new),
+                                       errors);
             return;
         }
-        if (tenancy == null || tenancy.getTenancyType() == null) {
-            errors.add(required("tenancy.tenancyType"));
+        TenancyLicenceDetails tenancy = claim.getTenancyLicenceDetails();
+        if (tenancy == null || tenancy.getPrivateLandlordTypeOfTenancyLicence() == null) {
+            errors.add(required("tenancyLicenceDetails.PrivateLandlordTypeOfTenancyLicence"));
             return;
         }
-        if (tenancy.getTenancyType() == CitizenClaimTenancyType.OTHER) {
-            requireText(errors, "tenancy.otherTenancyTypeDetails", tenancy.getOtherTenancyTypeDetails(), REASON_MAX);
+        if (tenancy.getPrivateLandlordTypeOfTenancyLicence() == PrivateLandlordTenancyLicenceType.OTHER) {
+            requireText(errors, "tenancyLicenceDetails.DetailsOfOtherTypeOfTenancyLicence",
+                        tenancy.getDetailsOfOtherTypeOfTenancyLicence(), REASON_MAX);
         }
-        maxLength(errors, "tenancy.noTenancyAgreementReason", tenancy.getNoTenancyAgreementReason(), REASON_MAX);
+        maxLength(errors, "tenancyLicenceDetails.ReasonsForNoTenancyLicenceDocuments",
+                  tenancy.getReasonsForNoTenancyLicenceDocuments(), REASON_MAX);
     }
 
-    private static void validateOccupationContract(CitizenClaimTenancy tenancy, List<String> errors) {
-        if (tenancy == null || tenancy.getOccupationContractType() == null) {
-            errors.add(required("tenancy.occupationContractType"));
+    private static void validateOccupationContract(OccupationLicenceDetailsWales contract, CitizenClaimTenancy tenancy,
+                                                   List<String> errors) {
+        if (contract == null || contract.getOccupationLicenceTypeWales() == null) {
+            errors.add(required("occupationLicenceDetailsWales.occupationLicenceTypeWales"));
             return;
         }
-        if (tenancy.getOccupationContractType() == OccupationLicenceTypeWales.OTHER) {
-            requireText(errors, "tenancy.otherOccupationContractDetails", tenancy.getOtherOccupationContractDetails(),
-                        REASON_MAX);
+        if (contract.getOccupationLicenceTypeWales() == OccupationLicenceTypeWales.OTHER) {
+            requireText(errors, "occupationLicenceDetailsWales.otherLicenceTypeDetails",
+                        contract.getOtherLicenceTypeDetails(), REASON_MAX);
         }
-        maxLength(errors, "tenancy.noTenancyAgreementReason", tenancy.getNoTenancyAgreementReason(), REASON_MAX);
+        maxLength(errors, "occupationLicenceDetailsWales.reasonsForNoLicenceDocuments",
+                  contract.getReasonsForNoLicenceDocuments(), REASON_MAX);
         validateRequiredDocument(errors, "tenancy.hasEnergyPerformanceCertificate",
                                  tenancy.getHasEnergyPerformanceCertificate(),
                                  "tenancy.noEnergyPerformanceCertificateReason",

@@ -7,11 +7,17 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.HasDraftVersion;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
@@ -30,20 +36,28 @@ public class CitizenPossessionClaim implements HasDraftVersion {
 
     private CitizenClaimEligibility eligibility;
 
-    private CitizenClaimClaimant claimant;
+    private ClientClaimantDetails claimant;
 
-    private List<ListValue<CitizenClaimDefendant>> defendants;
+    private List<ListValue<DefendantDetails>> defendants;
 
     private VerticalYesNo additionalDefendants;
 
-    // The claimants claiming alongside the claimant; kept only when claimant.multipleClaimants is YES
-    private List<ListValue<CitizenClaimAdditionalClaimant>> additionalClaimants;
+    private VerticalYesNo hasAdditionalClaimants;
+
+    // The claimants claiming alongside the claimant; kept only when hasAdditionalClaimants is YES
+    private List<ListValue<AdditionalClaimantDetails>> additionalClaimants;
 
     // Draft only: the frontend's record of the claimant confirming there are no more claimants
     private VerticalYesNo additionalClaimantsConfirmed;
 
     // Draft only: the frontend's record of the claimant confirming there are no more defendants
     private VerticalYesNo defendantsConfirmed;
+
+    // England only
+    private TenancyLicenceDetails tenancyLicenceDetails;
+
+    // Wales only
+    private OccupationLicenceDetailsWales occupationLicenceDetailsWales;
 
     private CitizenClaimTenancy tenancy;
 
@@ -83,9 +97,7 @@ public class CitizenPossessionClaim implements HasDraftVersion {
      */
     @JsonIgnore
     public boolean isExcludedTenancy() {
-        return !isWales()
-            && tenancy != null
-            && tenancy.getTenancyType() == CitizenClaimTenancyType.EXCLUDED;
+        return englandTenancyType() == PrivateLandlordTenancyLicenceType.EXCLUDED_TENANCY;
     }
 
     /**
@@ -94,9 +106,7 @@ public class CitizenPossessionClaim implements HasDraftVersion {
      */
     @JsonIgnore
     public boolean isRegulatedTenancy() {
-        return !isWales()
-            && tenancy != null
-            && tenancy.getTenancyType() == CitizenClaimTenancyType.REGULATED;
+        return englandTenancyType() == PrivateLandlordTenancyLicenceType.REGULATED_TENANCY;
     }
 
     /**
@@ -105,12 +115,9 @@ public class CitizenPossessionClaim implements HasDraftVersion {
      */
     @JsonIgnore
     public boolean isOtherTenancy() {
-        if (tenancy == null) {
-            return false;
-        }
         return isWales()
-            ? tenancy.getOccupationContractType() == OccupationLicenceTypeWales.OTHER
-            : tenancy.getTenancyType() == CitizenClaimTenancyType.OTHER;
+            ? walesContractType() == OccupationLicenceTypeWales.OTHER
+            : englandTenancyType() == PrivateLandlordTenancyLicenceType.OTHER;
     }
 
     /**
@@ -118,9 +125,19 @@ public class CitizenPossessionClaim implements HasDraftVersion {
      */
     @JsonIgnore
     public boolean isSecureContract() {
-        return isWales()
-            && tenancy != null
-            && tenancy.getOccupationContractType() == OccupationLicenceTypeWales.SECURE_CONTRACT;
+        return isWales() && walesContractType() == OccupationLicenceTypeWales.SECURE_CONTRACT;
+    }
+
+    private PrivateLandlordTenancyLicenceType englandTenancyType() {
+        return isWales() || tenancyLicenceDetails == null
+            ? null
+            : tenancyLicenceDetails.getPrivateLandlordTypeOfTenancyLicence();
+    }
+
+    private OccupationLicenceTypeWales walesContractType() {
+        return occupationLicenceDetailsWales == null
+            ? null
+            : occupationLicenceDetailsWales.getOccupationLicenceTypeWales();
     }
 
     /**

@@ -27,7 +27,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
@@ -36,9 +36,11 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWeekday;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFixtures;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
@@ -327,17 +329,17 @@ class CitizenPossessionClaimSubmitServiceTest {
     @Test
     void shouldAddEachAdditionalClaimantAsAClaimantPartyAfterTheClaimant() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getClaimant().setMultipleClaimants(VerticalYesNo.YES);
+        claim.setHasAdditionalClaimants(VerticalYesNo.YES);
         claim.setAdditionalClaimants(List.of(
-            additionalClaimant(CitizenClaimAdditionalClaimant.builder()
-                                   .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL)
+            additionalClaimant(AdditionalClaimantDetails.builder()
+                                   .claimantType(AdditionalClaimantType.INDIVIDUAL)
                                    .firstName("Sam").lastName("Sharer")
                                    .emailAddress("sam@example.com")
                                    .contactByPhone(VerticalYesNo.YES).phoneNumber("07700900111")
                                    .contactByText(VerticalYesNo.YES)
                                    .build()),
-            additionalClaimant(CitizenClaimAdditionalClaimant.builder()
-                                   .individualOrOrganisation(CitizenClaimantKind.ORGANISATION)
+            additionalClaimant(AdditionalClaimantDetails.builder()
+                                   .claimantType(AdditionalClaimantType.ORGANISATION)
                                    .organisationName("Joint Lettings Ltd")
                                    .contactByPhone(VerticalYesNo.NO).contactByText(VerticalYesNo.NO)
                                    .build())));
@@ -371,7 +373,7 @@ class CitizenPossessionClaimSubmitServiceTest {
     @Test
     void shouldAddNoAdditionalClaimantPartiesWhenThereAreNoOtherClaimants() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.setAdditionalClaimants(List.of(additionalClaimant(CitizenClaimAdditionalClaimant.builder().build())));
+        claim.setAdditionalClaimants(List.of(additionalClaimant(AdditionalClaimantDetails.builder().build())));
 
         submit(claim);
 
@@ -476,14 +478,15 @@ class CitizenPossessionClaimSubmitServiceTest {
         verify(caseFlagService).saveReasonableAdjustmentFlags(claimantStub, flags, CASE_REFERENCE);
     }
 
-    private static ListValue<CitizenClaimAdditionalClaimant> additionalClaimant(CitizenClaimAdditionalClaimant value) {
-        return ListValue.<CitizenClaimAdditionalClaimant>builder().id(UUID.randomUUID().toString())
+    private static ListValue<AdditionalClaimantDetails> additionalClaimant(AdditionalClaimantDetails value) {
+        return ListValue.<AdditionalClaimantDetails>builder().id(UUID.randomUUID().toString())
             .value(value).build();
     }
 
     private static CitizenPossessionClaim excludedClaim() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getTenancy().setTenancyType(CitizenClaimTenancyType.EXCLUDED);
+        claim.getTenancyLicenceDetails()
+            .setPrivateLandlordTypeOfTenancyLicence(PrivateLandlordTenancyLicenceType.EXCLUDED_TENANCY);
         return claim;
     }
 
@@ -706,6 +709,7 @@ class CitizenPossessionClaimSubmitServiceTest {
     @Test
     void shouldNotMapRequiredDocumentsForAPropertyInEngland() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.setTenancy(new CitizenClaimTenancy());
         claim.getTenancy().setHasGasSafetyReport(VerticalYesNo.YES);
 
         submit(claim);
@@ -841,7 +845,7 @@ class CitizenPossessionClaimSubmitServiceTest {
     @Test
     void shouldNameAnOrganisationClaimantByItsName() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getClaimant().setIndividualOrOrganisation(CitizenClaimantKind.ORGANISATION);
+        claim.getClaimant().setClientClaimantType(ClientClaimantType.ORGANISATION);
         claim.getClaimant().setOrganisationName("Landlord Lettings Ltd");
 
         submit(claim);
@@ -960,7 +964,7 @@ class CitizenPossessionClaimSubmitServiceTest {
     void shouldUseOnlyTheRentEvidenceTheProofTypeNames() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getRentArrears().setProofType(CitizenClaimRentProofType.UPLOAD_STATEMENT);
-        claim.getRentArrears().setRentStatementDocuments(claim.getTenancy().getTenancyAgreementDocuments());
+        claim.getRentArrears().setRentStatementDocuments(claim.getTenancyLicenceDetails().getTenancyLicenceDocuments());
 
         submit(claim);
 
@@ -984,7 +988,7 @@ class CitizenPossessionClaimSubmitServiceTest {
         assertThat(submissionCaptor.getValue().getSubmittedClaim())
             .contains("tenancy.pdf")
             .doesNotContain("Claimant 1");
-        assertThat(claim.getTenancy().getTenancyAgreementDocuments().getFirst().getValue().getFilename())
+        assertThat(claim.getTenancyLicenceDetails().getTenancyLicenceDocuments().getFirst().getValue().getFilename())
             .isEqualTo("tenancy.pdf");
     }
 
@@ -1075,7 +1079,8 @@ class CitizenPossessionClaimSubmitServiceTest {
         assertThat(secondDefendant.getNameKnown()).isEqualTo(VerticalYesNo.NO);
         assertThat(secondDefendant.getAddress()).isNotNull();
         verify(addressMapper).toAddressEntityAndNormalise(
-            CitizenPossessionClaimFixtures.completeClaim().getDefendants().get(1).getValue().getAddress());
+            CitizenPossessionClaimFixtures.completeClaim().getDefendants().get(1).getValue()
+                .getCorrespondenceAddress());
     }
 
     @Test
@@ -1142,12 +1147,12 @@ class CitizenPossessionClaimSubmitServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"REGULATED, REGULATED_TENANCY", "EXCLUDED, EXCLUDED_TENANCY"})
-    void shouldRecordExcludedAndRegulatedTenanciesAsTheirOwnTypes(CitizenClaimTenancyType tenancyType,
+    @CsvSource({"REGULATED_TENANCY, REGULATED_TENANCY", "EXCLUDED_TENANCY, EXCLUDED_TENANCY"})
+    void shouldRecordExcludedAndRegulatedTenanciesAsTheirOwnTypes(PrivateLandlordTenancyLicenceType tenancyType,
                                                                   CombinedLicenceType expectedType) {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getTenancy().setTenancyType(tenancyType);
-        claim.getTenancy().setOtherTenancyTypeDetails("Not asked for this type");
+        claim.getTenancyLicenceDetails().setPrivateLandlordTypeOfTenancyLicence(tenancyType);
+        claim.getTenancyLicenceDetails().setDetailsOfOtherTypeOfTenancyLicence("Not asked for this type");
 
         submit(claim);
 
@@ -1158,7 +1163,8 @@ class CitizenPossessionClaimSubmitServiceTest {
     @Test
     void shouldKeepTheGroundsOfAnExcludedTenancyAsTheyWereFiledWhenItWasHeldAsOther() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getTenancy().setTenancyType(CitizenClaimTenancyType.EXCLUDED);
+        claim.getTenancyLicenceDetails()
+            .setPrivateLandlordTypeOfTenancyLicence(PrivateLandlordTenancyLicenceType.EXCLUDED_TENANCY);
         claim.getGrounds().setHasExcludedGrounds(VerticalYesNo.YES);
         claim.getGrounds().setExcludedGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS,
                                                      IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS));
@@ -1182,10 +1188,9 @@ class CitizenPossessionClaimSubmitServiceTest {
     void shouldMapTheOccupationContractOfAPropertyInWalesAsTheLegalRepClaimDoes(
         OccupationLicenceTypeWales contractType, CombinedLicenceType expectedType, String expectedDetails) {
         pcsCaseEntity.setLegislativeCountry(LegislativeCountry.WALES);
-        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getEligibility().setLegislativeCountry(LegislativeCountry.WALES);
-        claim.getTenancy().setOccupationContractType(contractType);
-        claim.getTenancy().setOtherOccupationContractDetails("Supported standard contract");
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
+        claim.getOccupationLicenceDetailsWales().setOccupationLicenceTypeWales(contractType);
+        claim.getOccupationLicenceDetailsWales().setOtherLicenceTypeDetails("Supported standard contract");
 
         submit(claim);
 

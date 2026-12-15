@@ -10,15 +10,18 @@ import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.FieldType;
 import uk.gov.hmcts.reform.pcs.ccd.util.PersonNames;
 
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
+
 /**
- * Another claimant a legal representative names on a private landlord's claim, such as a co-owner of the property.
- * The firm is the contact for every claimant, so no contact details are asked for.
+ * Another claimant named on a private landlord's claim, such as a co-owner of the property. On a legal
+ * representative's claim the firm is the contact for every claimant, so the contact details are only asked for when
+ * the landlord makes the claim themselves.
  */
 @Builder
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class AdditionalClaimantDetails {
+public class AdditionalClaimantDetails implements ClaimantContactDetails {
 
     @CCD(
         label = "Is the claimant an individual or a registered company?",
@@ -51,6 +54,27 @@ public class AdditionalClaimantDetails {
 
     @CCD(label = "What is their address?")
     private AddressUK address;
+
+    @CCD(label = "Email address", showCondition = NEVER_SHOW)
+    private String emailAddress;
+
+    @CCD(label = "Can we call them?", showCondition = NEVER_SHOW)
+    private VerticalYesNo contactByPhone;
+
+    @CCD(label = "Phone number", showCondition = NEVER_SHOW)
+    private String phoneNumber;
+
+    @CCD(label = "Can we text them?", showCondition = NEVER_SHOW)
+    private VerticalYesNo contactByText;
+
+    @CCD(label = "Text message number", showCondition = NEVER_SHOW)
+    private String textMessageNumber;
+
+    @Override
+    @JsonIgnore
+    public boolean isOrganisation() {
+        return claimantType == AdditionalClaimantType.ORGANISATION;
+    }
 
     @JsonIgnore
     public String displayName() {

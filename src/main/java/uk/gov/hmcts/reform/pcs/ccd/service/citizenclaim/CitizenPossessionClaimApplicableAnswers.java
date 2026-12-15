@@ -3,10 +3,15 @@ package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
@@ -17,14 +22,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 
 import java.util.ArrayList;
@@ -58,6 +61,7 @@ public class CitizenPossessionClaimApplicableAnswers {
         reduceClaimant(applicable.getClaimant());
         reduceAdditionalClaimants(applicable);
         reduceDefendants(applicable);
+        reduceTenancyLicence(applicable);
         reduceTenancy(applicable.getTenancy(), applicable.isWales());
         reduceGrounds(applicable);
         if (!applicable.hasRentArrearsGround()) {
@@ -73,7 +77,7 @@ public class CitizenPossessionClaimApplicableAnswers {
     }
 
     private static void reduceAdditionalClaimants(CitizenPossessionClaim claim) {
-        if (claim.getClaimant() == null || claim.getClaimant().getMultipleClaimants() != VerticalYesNo.YES) {
+        if (claim.getHasAdditionalClaimants() != VerticalYesNo.YES) {
             claim.setAdditionalClaimants(null);
             return;
         }
@@ -83,14 +87,23 @@ public class CitizenPossessionClaimApplicableAnswers {
         claim.getAdditionalClaimants().forEach(item -> reduceClaimant(item != null ? item.getValue() : null));
     }
 
-    private static void reduceClaimant(CitizenClaimantDetails claimant) {
-        if (claimant == null) {
-            return;
+    private static void reduceClaimant(ClientClaimantDetails claimant) {
+        if (claimant != null) {
+            reduceClaimantDetails(claimant, claimant.getClientClaimantType() != null);
         }
-        if (claimant.getIndividualOrOrganisation() == CitizenClaimantKind.ORGANISATION) {
+    }
+
+    private static void reduceClaimant(AdditionalClaimantDetails claimant) {
+        if (claimant != null) {
+            reduceClaimantDetails(claimant, claimant.getClaimantType() != null);
+        }
+    }
+
+    private static void reduceClaimantDetails(ClaimantContactDetails claimant, boolean typeAnswered) {
+        if (claimant.isOrganisation()) {
             claimant.setFirstName(null);
             claimant.setLastName(null);
-        } else if (claimant.getIndividualOrOrganisation() == CitizenClaimantKind.INDIVIDUAL) {
+        } else if (typeAnswered) {
             claimant.setOrganisationName(null);
         }
         if (claimant.getContactByPhone() != VerticalYesNo.YES) {
@@ -109,7 +122,7 @@ public class CitizenPossessionClaimApplicableAnswers {
             claim.setDefendants(new ArrayList<>(claim.getDefendants().subList(0, 1)));
         }
         claim.getDefendants().forEach(item -> {
-            CitizenClaimDefendant defendant = item != null ? item.getValue() : null;
+            DefendantDetails defendant = item != null ? item.getValue() : null;
             if (defendant == null) {
                 return;
             }
@@ -118,33 +131,49 @@ public class CitizenPossessionClaimApplicableAnswers {
                 defendant.setLastName(null);
             }
             if (defendant.getAddressKnown() != VerticalYesNo.YES) {
-                defendant.setAddressSameAsProperty(null);
-                defendant.setAddress(null);
-            } else if (defendant.getAddressSameAsProperty() == VerticalYesNo.YES) {
-                defendant.setAddress(null);
+                defendant.setAddressSameAsPossession(null);
+                defendant.setCorrespondenceAddress(null);
+            } else if (defendant.getAddressSameAsPossession() == VerticalYesNo.YES) {
+                defendant.setCorrespondenceAddress(null);
             }
         });
+    }
+
+    private static void reduceTenancyLicence(CitizenPossessionClaim claim) {
+        if (claim.isWales()) {
+            claim.setTenancyLicenceDetails(null);
+            OccupationLicenceDetailsWales contract = claim.getOccupationLicenceDetailsWales();
+            if (contract == null) {
+                return;
+            }
+            if (contract.getOccupationLicenceTypeWales() != OccupationLicenceTypeWales.OTHER) {
+                contract.setOtherLicenceTypeDetails(null);
+            }
+            if (contract.getHasCopyOfLicence() == VerticalYesNo.NO) {
+                contract.setLicenceDocuments(null);
+            } else {
+                contract.setReasonsForNoLicenceDocuments(null);
+            }
+            return;
+        }
+        claim.setOccupationLicenceDetailsWales(null);
+        TenancyLicenceDetails tenancy = claim.getTenancyLicenceDetails();
+        if (tenancy == null) {
+            return;
+        }
+        if (tenancy.getPrivateLandlordTypeOfTenancyLicence() != PrivateLandlordTenancyLicenceType.OTHER) {
+            tenancy.setDetailsOfOtherTypeOfTenancyLicence(null);
+        }
+        if (tenancy.getHasCopyOfTenancyLicence() == VerticalYesNo.NO) {
+            tenancy.setTenancyLicenceDocuments(null);
+        } else {
+            tenancy.setReasonsForNoTenancyLicenceDocuments(null);
+        }
     }
 
     private static void reduceTenancy(CitizenClaimTenancy tenancy, boolean wales) {
         if (tenancy == null) {
             return;
-        }
-        if (wales) {
-            tenancy.setTenancyType(null);
-        } else {
-            tenancy.setOccupationContractType(null);
-        }
-        if (tenancy.getTenancyType() != CitizenClaimTenancyType.OTHER) {
-            tenancy.setOtherTenancyTypeDetails(null);
-        }
-        if (tenancy.getOccupationContractType() != OccupationLicenceTypeWales.OTHER) {
-            tenancy.setOtherOccupationContractDetails(null);
-        }
-        if (tenancy.getTenancyAgreementAvailable() == VerticalYesNo.NO) {
-            tenancy.setTenancyAgreementDocuments(null);
-        } else {
-            tenancy.setNoTenancyAgreementReason(null);
         }
         if (wales) {
             reduceRequiredDocuments(tenancy);

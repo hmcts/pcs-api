@@ -1,15 +1,16 @@
-package uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim;
+package uk.gov.hmcts.reform.pcs.ccd.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.apache.commons.lang3.StringUtils;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
-import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 
 /**
- * The answers a claimant gives, whether they are the citizen making the claim or one claiming alongside.
+ * The name and contact answers of a claimant who signs in to make the claim, or of one claiming alongside them.
  */
-public interface CitizenClaimantDetails {
+public interface ClaimantContactDetails {
 
-    CitizenClaimantKind getIndividualOrOrganisation();
+    @JsonIgnore
+    boolean isOrganisation();
 
     String getFirstName();
 

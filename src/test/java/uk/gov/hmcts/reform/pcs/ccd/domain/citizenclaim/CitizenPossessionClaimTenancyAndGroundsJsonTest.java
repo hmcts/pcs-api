@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
@@ -26,12 +28,12 @@ class CitizenPossessionClaimTenancyAndGroundsJsonTest {
     void shouldReadTheFrontendShapedTenancyAndGrounds() throws Exception {
         String json = """
             {"citizenPossessionClaim": {
-              "tenancy": {
-                "tenancyType": "REGULATED",
-                "otherTenancyTypeDetails": "Details",
-                "tenancyStartDate": "2023-04-01",
-                "tenancyAgreementAvailable": "NO",
-                "noTenancyAgreementReason": "Lost it"
+              "tenancyLicenceDetails": {
+                "PrivateLandlordTypeOfTenancyLicence": "REGULATED_TENANCY",
+                "DetailsOfOtherTypeOfTenancyLicence": "Details",
+                "TenancyLicenceDate": "2023-04-01",
+                "HasCopyOfTenancyLicence": "NO",
+                "ReasonsForNoTenancyLicenceDocuments": "Lost it"
               },
               "grounds": {
                 "hasRentArrearsGrounds": "YES",
@@ -52,9 +54,12 @@ class CitizenPossessionClaimTenancyAndGroundsJsonTest {
 
         CitizenPossessionClaim claim = objectMapper.readValue(json, PCSCase.class).getCitizenPossessionClaim();
 
-        assertThat(claim.getTenancy().getTenancyType()).isEqualTo(CitizenClaimTenancyType.REGULATED);
-        assertThat(claim.getTenancy().getTenancyStartDate()).isEqualTo(LocalDate.of(2023, 4, 1));
-        assertThat(claim.getTenancy().getTenancyAgreementAvailable()).isEqualTo(VerticalYesNo.NO);
+        TenancyLicenceDetails tenancy = claim.getTenancyLicenceDetails();
+        assertThat(tenancy.getPrivateLandlordTypeOfTenancyLicence())
+            .isEqualTo(PrivateLandlordTenancyLicenceType.REGULATED_TENANCY);
+        assertThat(tenancy.getTenancyLicenceDate()).isEqualTo(LocalDate.of(2023, 4, 1));
+        assertThat(tenancy.getHasCopyOfTenancyLicence()).isEqualTo(VerticalYesNo.NO);
+        assertThat(tenancy.getReasonsForNoTenancyLicenceDocuments()).isEqualTo("Lost it");
         assertThat(claim.getGrounds().getRentArrearsGrounds())
             .containsExactlyInAnyOrder(PrivateLandlordAssuredGround.GROUND_8, PrivateLandlordAssuredGround.GROUND_10);
         assertThat(claim.getGrounds().getRegulatedGrounds()).containsExactlyInAnyOrder(
@@ -70,11 +75,11 @@ class CitizenPossessionClaimTenancyAndGroundsJsonTest {
     @Test
     void shouldRoundTripTenancyAndGroundsThroughTheDraftStore() throws Exception {
         CitizenPossessionClaim claim = CitizenPossessionClaim.builder()
-            .tenancy(CitizenClaimTenancy.builder()
-                         .tenancyType(CitizenClaimTenancyType.ASSURED)
-                         .tenancyStartDate(LocalDate.of(2023, 4, 1))
-                         .tenancyAgreementAvailable(VerticalYesNo.YES)
-                         .tenancyAgreementDocuments(List.of(ListValue.<Document>builder().id("1").value(
+            .tenancyLicenceDetails(TenancyLicenceDetails.builder()
+                         .privateLandlordTypeOfTenancyLicence(PrivateLandlordTenancyLicenceType.ASSURED_TENANCY)
+                         .tenancyLicenceDate(LocalDate.of(2023, 4, 1))
+                         .hasCopyOfTenancyLicence(VerticalYesNo.YES)
+                         .tenancyLicenceDocuments(List.of(ListValue.<Document>builder().id("1").value(
                              Document.builder().url("http://dm-store/documents/a.pdf")
                                  .binaryUrl("http://dm-store/documents/a.pdf/binary")
                                  .filename("a.pdf").build()).build()))
@@ -94,8 +99,9 @@ class CitizenPossessionClaimTenancyAndGroundsJsonTest {
         String stored = objectMapper.writeValueAsString(pcsCase);
         JsonNode json = objectMapper.readTree(stored).get("citizenPossessionClaim");
 
-        assertThat(json.at("/tenancy/tenancyType").asText()).isEqualTo("ASSURED");
-        assertThat(json.at("/tenancy/tenancyStartDate").asText()).isEqualTo("2023-04-01");
+        assertThat(json.at("/tenancyLicenceDetails/PrivateLandlordTypeOfTenancyLicence").asText())
+            .isEqualTo("ASSURED_TENANCY");
+        assertThat(json.at("/tenancyLicenceDetails/TenancyLicenceDate").asText()).isEqualTo("2023-04-01");
         assertThat(json.at("/grounds/regulatedGrounds/0").asText()).isEqualTo("REGULATED_GROUND_20");
         assertThat(objectMapper.readValue(stored, PCSCase.class).getCitizenPossessionClaim()).isEqualTo(claim);
     }

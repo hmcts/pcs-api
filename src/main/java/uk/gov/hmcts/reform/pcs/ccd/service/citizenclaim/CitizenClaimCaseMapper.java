@@ -18,15 +18,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
-import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
-import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimCircumstances;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
@@ -63,7 +60,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsReasonsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
-import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PrivateLandlordDiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractMandatoryGroundsWales;
@@ -115,9 +111,10 @@ public class CitizenClaimCaseMapper {
                               .build())
             // The eligibility questions turn away a claim against trespassers
             .claimAgainstTrespassers(VerticalYesNo.NO)
-            .citizenPossessionClaim(claim);
+            .citizenPossessionClaim(claim)
+            .tenancyLicenceDetails(claim.getTenancyLicenceDetails())
+            .occupationLicenceDetailsWales(claim.getOccupationLicenceDetailsWales());
 
-        mapTenancy(builder, claim.getTenancy(), wales);
         mapRent(builder, claim.getRentArrears());
         mapRentArrears(builder, claim.getRentArrears());
         mapNotice(builder, claim.getNotice(), wales);
@@ -130,12 +127,11 @@ public class CitizenClaimCaseMapper {
         return builder.build();
     }
 
-    private static void mapDefendants(PCSCase.PCSCaseBuilder builder, List<ListValue<CitizenClaimDefendant>> items) {
+    private static void mapDefendants(PCSCase.PCSCaseBuilder builder, List<ListValue<DefendantDetails>> items) {
         List<DefendantDetails> defendants = items == null ? List.of() : items.stream()
             .filter(Objects::nonNull)
             .map(ListValue::getValue)
             .filter(Objects::nonNull)
-            .map(CitizenClaimCaseMapper::toDefendantDetails)
             .toList();
         if (defendants.isEmpty()) {
             return;
@@ -149,17 +145,6 @@ public class CitizenClaimCaseMapper {
                                           .value(details)
                                           .build())
                                       .toList());
-    }
-
-    private static DefendantDetails toDefendantDetails(CitizenClaimDefendant defendant) {
-        return DefendantDetails.builder()
-            .nameKnown(defendant.getNameKnown())
-            .firstName(defendant.getFirstName())
-            .lastName(defendant.getLastName())
-            .addressKnown(defendant.getAddressKnown())
-            .addressSameAsPossession(defendant.getAddressSameAsProperty())
-            .correspondenceAddress(defendant.getAddress())
-            .build();
     }
 
     private static void mapCircumstances(PCSCase.PCSCaseBuilder builder, CitizenClaimCircumstances circumstances) {
@@ -265,27 +250,6 @@ public class CitizenClaimCaseMapper {
                        .document(document)
                        .build())
             .build();
-    }
-
-    private static void mapTenancy(PCSCase.PCSCaseBuilder builder, CitizenClaimTenancy tenancy, boolean wales) {
-        if (wales) {
-            builder.occupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
-                .occupationLicenceTypeWales(tenancy.getOccupationContractType())
-                .otherLicenceTypeDetails(tenancy.getOtherOccupationContractDetails())
-                .licenceStartDate(tenancy.getTenancyStartDate())
-                .licenceDocuments(tenancy.getTenancyAgreementDocuments())
-                .build());
-            return;
-        }
-        builder.tenancyLicenceDetails(TenancyLicenceDetails.builder()
-            .privateLandlordTypeOfTenancyLicence(
-                PrivateLandlordTenancyLicenceType.from(tenancy.getTenancyType().getCombinedLicenceType()))
-            .detailsOfOtherTypeOfTenancyLicence(tenancy.getOtherTenancyTypeDetails())
-            .tenancyLicenceDate(tenancy.getTenancyStartDate())
-            .hasCopyOfTenancyLicence(tenancy.getTenancyAgreementAvailable())
-            .reasonsForNoTenancyLicenceDocuments(tenancy.getNoTenancyAgreementReason())
-            .tenancyLicenceDocuments(tenancy.getTenancyAgreementDocuments())
-            .build());
     }
 
     private static void mapRent(PCSCase.PCSCaseBuilder builder, CitizenClaimRentArrears rentArrears) {

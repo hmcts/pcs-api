@@ -8,6 +8,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.UploadedDocumentChecklistType;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
@@ -27,9 +28,13 @@ class CitizenPossessionClaimWalesJsonTest {
             {"citizenPossessionClaim": {
               "confirmedSections": ["wales-documents-cya"],
               "otherInformation": {"uploadedDocumentChecklist": ["ENERGY_PERFORMANCE_CERTIFICATE"]},
+              "occupationLicenceDetailsWales": {
+                "occupationLicenceTypeWales": "STANDARD_CONTRACT",
+                "licenceStartDate": "2024-03-01",
+                "hasCopyOfLicence": "NO",
+                "reasonsForNoLicenceDocuments": "Never given one"
+              },
               "tenancy": {
-                "occupationContractType": "STANDARD_CONTRACT",
-                "tenancyStartDate": "2024-03-01",
                 "writtenTermsServed": "YES",
                 "writtenTermsService": {"methods": ["EMAIL"], "emailedTo": "holder@example.com",
                   "emailedDate": "2024-03-02"},
@@ -51,7 +56,11 @@ class CitizenPossessionClaimWalesJsonTest {
         assertThat(claim.getConfirmedSections()).containsExactly(CitizenClaimSection.WALES_DOCUMENTS);
         assertThat(claim.getOtherInformation().getUploadedDocumentChecklist())
             .containsExactly(UploadedDocumentChecklistType.ENERGY_PERFORMANCE_CERTIFICATE);
-        assertThat(tenancy.getOccupationContractType()).isEqualTo(OccupationLicenceTypeWales.STANDARD_CONTRACT);
+        OccupationLicenceDetailsWales contract = claim.getOccupationLicenceDetailsWales();
+        assertThat(contract.getOccupationLicenceTypeWales()).isEqualTo(OccupationLicenceTypeWales.STANDARD_CONTRACT);
+        assertThat(contract.getLicenceStartDate()).isEqualTo(LocalDate.of(2024, 3, 1));
+        assertThat(contract.getHasCopyOfLicence()).isEqualTo(VerticalYesNo.NO);
+        assertThat(contract.getReasonsForNoLicenceDocuments()).isEqualTo("Never given one");
         assertThat(tenancy.getWrittenTermsServed()).isEqualTo(VerticalYesNo.YES);
         assertThat(tenancy.getWrittenTermsService().getMethods()).containsExactly(CitizenClaimNoticeMethod.EMAIL);
         assertThat(tenancy.getWrittenTermsService().getEmailedDate()).isEqualTo(LocalDate.of(2024, 3, 2));
@@ -86,8 +95,10 @@ class CitizenPossessionClaimWalesJsonTest {
     @Test
     void shouldWriteTheWalesAnswersBackInTheShapeTheFrontendReads() throws Exception {
         CitizenPossessionClaim claim = CitizenPossessionClaim.builder()
+            .occupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
+                .occupationLicenceTypeWales(OccupationLicenceTypeWales.SECURE_CONTRACT)
+                .build())
             .tenancy(CitizenClaimTenancy.builder()
-                .occupationContractType(OccupationLicenceTypeWales.SECURE_CONTRACT)
                 .writtenTermsService(CitizenClaimServiceDetails.builder()
                     .methods(Set.of(CitizenClaimNoticeMethod.FIRST_CLASS_POST))
                     .postedDate(LocalDate.of(2024, 1, 5))
@@ -101,7 +112,8 @@ class CitizenPossessionClaimWalesJsonTest {
         JsonNode json = objectMapper.valueToTree(PCSCase.builder().citizenPossessionClaim(claim).build())
             .get("citizenPossessionClaim");
 
-        assertThat(json.at("/tenancy/occupationContractType").asText()).isEqualTo("SECURE_CONTRACT");
+        assertThat(json.at("/occupationLicenceDetailsWales/occupationLicenceTypeWales").asText())
+            .isEqualTo("SECURE_CONTRACT");
         assertThat(json.at("/tenancy/writtenTermsService/methods/0").asText()).isEqualTo("FIRST_CLASS_POST");
         assertThat(json.at("/tenancy/writtenTermsService/postedDate").asText()).isEqualTo("2024-01-05");
         assertThat(json.at("/grounds/walesMandatoryGrounds/0").asText()).isEqualTo("LANDLORD_NOTICE_PERIODIC_S178");

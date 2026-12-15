@@ -142,12 +142,13 @@ class CitizenMakePossessionClaimTest extends BaseEventTest {
     void shouldRefuseAnIncompleteClaimAndKeepTheDraft() {
         whenCaseIsIn(LegislativeCountry.ENGLAND);
         CitizenPossessionClaim draft = savedDraft();
-        draft.setTenancy(null);
+        draft.setTenancyLicenceDetails(null);
         when(caseService.loadDraft(TEST_CASE_REFERENCE)).thenReturn(Optional.of(draft));
 
         SubmitResponse<State> response = callSubmitHandler(reviewed(DRAFT_VERSION));
 
-        assertThat(response.getErrors()).containsExactly("REQUIRED:tenancy.tenancyType");
+        assertThat(response.getErrors())
+            .containsExactly("REQUIRED:tenancyLicenceDetails.PrivateLandlordTypeOfTenancyLicence");
         verify(submitService, never()).submit(any(), any(), any());
         verify(caseService, never()).deleteDraft(anyLong());
     }

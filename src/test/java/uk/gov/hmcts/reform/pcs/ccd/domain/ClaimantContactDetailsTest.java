@@ -1,15 +1,14 @@
-package uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim;
+package uk.gov.hmcts.reform.pcs.ccd.domain;
 
 import org.junit.jupiter.api.Test;
-import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class CitizenClaimantDetailsTest {
+class ClaimantContactDetailsTest {
 
     @Test
     void shouldTextThePhoneNumberOnlyWhenTheClaimantAgreedToCalls() {
-        CitizenClaimClaimant claimant = CitizenClaimClaimant.builder()
+        ClientClaimantDetails claimant = ClientClaimantDetails.builder()
             .contactByPhone(VerticalYesNo.YES)
             .phoneNumber("07700900000")
             .contactByText(VerticalYesNo.YES)
