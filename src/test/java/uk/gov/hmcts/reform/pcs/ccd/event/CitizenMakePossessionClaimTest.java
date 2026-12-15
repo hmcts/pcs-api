@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
@@ -40,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -179,7 +181,9 @@ class CitizenMakePossessionClaimTest extends BaseEventTest {
             Map.entry("paymentRequired", "true"),
             Map.entry("serviceRequestReference", "2026-1234"),
             Map.entry("feeAmount", "40400"));
-        verify(caseService).deleteDraft(TEST_CASE_REFERENCE);
+        InOrder order = inOrder(caseService, submitService);
+        order.verify(caseService).deleteDraft(TEST_CASE_REFERENCE);
+        order.verify(submitService).submit(eq(pcsCaseEntity), eq(draft), any());
         verifyNoInteractions(claimIssuePayment);
     }
 
@@ -236,7 +240,7 @@ class CitizenMakePossessionClaimTest extends BaseEventTest {
 
         assertThat(response.getErrors()).containsExactly(PAYMENT_SERVICE_UNAVAILABLE);
         assertThat(response.getState()).isNull();
-        verify(caseService, never()).deleteDraft(anyLong());
+        verifyNoInteractions(claimIssuePayment);
     }
 
     private static CitizenPossessionClaim savedDraft() {

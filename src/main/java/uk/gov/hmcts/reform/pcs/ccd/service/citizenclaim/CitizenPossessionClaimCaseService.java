@@ -56,7 +56,6 @@ public class CitizenPossessionClaimCaseService {
         }
     }
 
-
     /**
      * Refuses an address without a postcode, then checks the postcode with
      * {@link CitizenPropertyCheckService#checkPostcode}.

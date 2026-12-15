@@ -3,9 +3,11 @@ package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.FeignException;
+import jakarta.persistence.PersistenceException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -60,6 +62,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.TenancyLicenceService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
+import uk.gov.hmcts.reform.pcs.exception.IdamException;
 import uk.gov.hmcts.reform.pcs.feesandpay.exception.FeeNotFoundException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
@@ -74,6 +77,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -230,12 +234,12 @@ public class CitizenPossessionClaimSubmitService {
     }
 
     /**
-     * As for a general application with a Help with Fees reference, no service request is made. The reference is kept
-     * in the help_with_fees table, linked from a fee payment on the claim that has no service request.
+     * No service request is made. The reference is kept in the help_with_fees table, linked from a claim fee payment
+     * that has no service request reference.
      */
     private SubmittedClaim recordHelpWithFees(ClaimEntity claimEntity, PartyEntity claimant, String hwfReference) {
         HelpWithFeesEntity helpWithFeesEntity = new HelpWithFeesEntity();
-        helpWithFeesEntity.setHwfReference(hwfReference.trim());
+        helpWithFeesEntity.setHwfReference(canonicalHwfReference(hwfReference));
         claimEntity.addFeePayment(FeePaymentEntity.builder()
                                       .party(claimant)
                                       .paymentCallbackHandlerType(CLAIM)
@@ -243,6 +247,18 @@ public class CitizenPossessionClaimSubmitService {
                                       .build());
         pcsCaseRepository.flush();
         return SubmittedClaim.withHelpWithFees();
+    }
+
+    /**
+     * The reference as HWF-XXX-XXX, uppercase, whatever spacing, case and hyphens the claimant typed. A reference
+     * not in that shape, which the validator refuses, is kept trimmed.
+     */
+    private static String canonicalHwfReference(String reference) {
+        String compact = StringUtils.remove(StringUtils.deleteWhitespace(reference), '-').toUpperCase(Locale.ROOT);
+        if (compact.length() != 9 || !compact.startsWith("HWF")) {
+            return reference.trim();
+        }
+        return "HWF-" + compact.substring(3, 6) + "-" + compact.substring(6);
     }
 
     private SubmittedClaim createClaimServiceRequest(long caseReference, PartyEntity claimant) {
@@ -260,14 +276,19 @@ public class CitizenPossessionClaimSubmitService {
             .responsiblePartyName(partyService.getPartyName(claimant))
             .paymentCallbackHandlerType(CLAIM)
             .build();
+        PaymentServiceResponse serviceRequest;
         try {
             // Payments has no lookup by case, so if the submit rolls back after this call succeeds the
             // service request it created is orphaned in Payments, and a retry raises a second one.
-            PaymentServiceResponse serviceRequest = paymentService.createServiceRequest(taskData);
-            return new SubmittedClaim(serviceRequest.getServiceRequestReference(), feeDetails);
-        } catch (FeignException e) {
+            serviceRequest = paymentService.createServiceRequest(taskData);
+        } catch (FeignException | IdamException | DataAccessException | PersistenceException e) {
             throw new CitizenClaimPaymentUnavailableException(caseReference, e);
         }
+        if (StringUtils.isBlank(serviceRequest.getServiceRequestReference())) {
+            throw new CitizenClaimPaymentUnavailableException(
+                caseReference, new IllegalStateException("Payments returned no service request reference"));
+        }
+        return new SubmittedClaim(serviceRequest.getServiceRequestReference(), feeDetails);
     }
 
     private static void applyRequiredDocuments(ClaimEntity.ClaimEntityBuilder builder, CitizenClaimTenancy tenancy) {

@@ -52,6 +52,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetail
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWalesGroundReason;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
@@ -62,6 +63,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.event.CitizenCreatePossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.ClaimantOrgNameListCreator;
@@ -128,6 +130,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     private static final String COMPLETE_CLAIM_JSON = "/citizenclaim/complete-citizen-possession-claim.json";
     private static final AddressUK PROPERTY_ADDRESS = AddressUK.builder()
         .addressLine1("1 Test Street").postTown("London").postCode("SW1A 1AA").build();
+    private static final AddressUK ENGLISH_PROPERTY = address("BD10 0JB");
 
     @Autowired
     private CitizenPossessionClaimCaseService caseService;
@@ -179,6 +182,8 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     private FeatureToggleService featureToggleService;
     @Autowired
     private CitizenMakePossessionClaim citizenMakePossessionClaim;
+    @Autowired
+    private CitizenCreatePossessionClaim citizenCreatePossessionClaim;
 
     @BeforeEach
     void setUp() {
@@ -463,6 +468,177 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
 
         assertThat(refused.getErrors()).containsExactly(CitizenMakePossessionClaim.DRAFT_CHANGED);
         assertThat(emailsTo(email)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("The claim does not start for another citizen")
+    void doesNotStartForAnotherCitizen() {
+        long caseReference = newDraftCase();
+        signInAnotherCitizen();
+
+        AboutToStartOrSubmitResponse<PCSCase, State> refused = configuredEvent().getAboutToStartCallback()
+            .handle(draftSaveDetails(caseReference, CitizenPossessionClaim.builder().build()));
+
+        assertThat(refused.getErrors()).containsExactly(CitizenMakePossessionClaim.CASE_ACCESS_DENIED);
+    }
+
+    @Test
+    @DisplayName("The claim does not start while the journey is switched off")
+    void doesNotStartWhileTheJourneyIsOff() {
+        long caseReference = newDraftCase();
+        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM);
+
+        AboutToStartOrSubmitResponse<PCSCase, State> refused = configuredEvent().getAboutToStartCallback()
+            .handle(draftSaveDetails(caseReference, CitizenPossessionClaim.builder().build()));
+
+        assertThat(refused.getErrors()).containsExactly(CitizenCreatePossessionClaim.SERVICE_NOT_AVAILABLE);
+    }
+
+    @Test
+    @DisplayName("The draft is not saved for another citizen")
+    void doesNotSaveForAnotherCitizen() {
+        long caseReference = newDraftCase();
+        Long shownVersion = startedVersion(caseReference);
+        CitizenPossessionClaim answers = completeClaimOrThrow();
+        answers.setDraftVersion(shownVersion);
+        signInAnotherCitizen();
+
+        AboutToStartOrSubmitResponse<PCSCase, State> refused = saveDraft(caseReference, answers);
+
+        assertThat(refused.getErrors()).containsExactly(CitizenMakePossessionClaim.CASE_ACCESS_DENIED);
+        signInTheClaimant();
+        assertThat(caseService.loadDraft(caseReference).orElseThrow().getDraftVersion()).isEqualTo(shownVersion);
+        assertThat(caseService.loadDraft(caseReference).orElseThrow().getClaimant()).isNull();
+    }
+
+    @Test
+    @DisplayName("A save from a page shown before another save is refused, and the answers of the first are kept")
+    void refusesASaveFromAStaleVersion() {
+        long caseReference = newDraftCase();
+        Long shownVersion = startedVersion(caseReference);
+        CitizenPossessionClaim first = completeClaimOrThrow();
+        first.setDraftVersion(shownVersion);
+        first.getClaimant().setFirstName("Billy");
+        assertThat(saveDraft(caseReference, first).getErrors()).isNullOrEmpty();
+
+        CitizenPossessionClaim stale = completeClaimOrThrow();
+        stale.setDraftVersion(shownVersion);
+        stale.getClaimant().setFirstName("Bill");
+        AboutToStartOrSubmitResponse<PCSCase, State> refused = saveDraft(caseReference, stale);
+
+        assertThat(refused.getErrors()).containsExactly(CitizenMakePossessionClaim.DRAFT_CHANGED);
+        assertThat(caseService.loadDraft(caseReference).orElseThrow().getClaimant().getFirstName())
+            .isEqualTo("Billy");
+    }
+
+    @Test
+    @DisplayName("A submit by another citizen is refused and makes no service request")
+    void refusesASubmitByAnotherCitizen() {
+        long caseReference = newDraftCase();
+        CitizenPossessionClaim answers = completeClaimOrThrow();
+        answers.setDraftVersion(startedVersion(caseReference));
+        Long savedVersion = saveDraft(caseReference, answers).getData().getCitizenPossessionClaim().getDraftVersion();
+        signInAnotherCitizen();
+
+        SubmitResponse<State> refused = configuredEvent().getSubmitHandler()
+            .submit(new EventPayload<>(caseReference, reviewed(savedVersion), null));
+
+        assertThat(refused.getErrors()).containsExactly(CitizenMakePossessionClaim.CASE_ACCESS_DENIED);
+        verify(paymentService, never()).createServiceRequest(any());
+        signInTheClaimant();
+        assertThat(caseService.loadDraft(caseReference)).isPresent();
+        assertThat(pcsCaseService.loadCase(caseReference).getClaims()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("A submit of a version other than the stored draft's is refused and makes no service request")
+    void refusesASubmitOfAStaleReviewedVersion() {
+        long caseReference = newDraftCase();
+        CitizenPossessionClaim answers = completeClaimOrThrow();
+        answers.setDraftVersion(startedVersion(caseReference));
+        Long savedVersion = saveDraft(caseReference, answers).getData().getCitizenPossessionClaim().getDraftVersion();
+
+        SubmitResponse<State> refused = configuredEvent().getSubmitHandler()
+            .submit(new EventPayload<>(caseReference, reviewed(savedVersion - 1), null));
+
+        assertThat(refused.getErrors()).containsExactly(CitizenMakePossessionClaim.DRAFT_CHANGED);
+        verify(paymentService, never()).createServiceRequest(any());
+        assertThat(caseService.loadDraft(caseReference)).isPresent();
+    }
+
+    @Test
+    @DisplayName("Creating a claim refuses answers that do not make the claimant eligible")
+    void refusesIneligibleAnswers() {
+        CitizenClaimEligibility ineligible = createEligibility(null).toBuilder()
+            .isTrespass(VerticalYesNo.YES)
+            .whoIsClaiming(CitizenClaimWhoIsClaiming.AGENT)
+            .build();
+
+        assertThat(createClaim(ENGLISH_PROPERTY, ineligible).getErrors()).containsExactly(
+            CitizenPossessionClaimValidator.CLAIM_AGAINST_TRESPASSERS_NOT_ELIGIBLE,
+            CitizenPossessionClaimValidator.WHO_IS_CLAIMING_NOT_ELIGIBLE);
+    }
+
+    @Test
+    @DisplayName("Creating a claim refuses a property whose postcode has no court")
+    void refusesAPropertyWithNoCourt() {
+        assertThat(createClaim(address("SW1A 1AA"), createEligibility(null)).getErrors())
+            .containsExactly(CitizenPropertyCheckService.POSTCODE_NOT_ASSIGNED_TO_COURT);
+    }
+
+    @Test
+    @DisplayName("Creating a claim asks for the country of a cross-border property")
+    void refusesACrossBorderPropertyWithoutACountry() {
+        assertThat(createClaim(address("SY13 2LH"), createEligibility(null)).getErrors())
+            .containsExactly(CitizenPropertyCheckService.LEGISLATIVE_COUNTRY_REQUIRED);
+    }
+
+    private void signInAnotherCitizen() {
+        String otherCitizen = UUID.randomUUID().toString();
+        doReturn(UserInfo.builder().uid(otherCitizen).roles(List.of("citizen")).build())
+            .when(securityContextService).getCurrentUserDetails();
+        doReturn(otherCitizen).when(securityContextService).getCurrentUserId();
+    }
+
+    private void signInTheClaimant() {
+        doReturn(UserInfo.builder().uid(USER_ID).roles(List.of("citizen")).build())
+            .when(securityContextService).getCurrentUserDetails();
+        doReturn(USER_ID).when(securityContextService).getCurrentUserId();
+    }
+
+    private static PCSCase reviewed(Long draftVersion) {
+        return PCSCase.builder()
+            .citizenPossessionClaim(CitizenPossessionClaim.builder().draftVersion(draftVersion).build())
+            .build();
+    }
+
+    private SubmitResponse<State> createClaim(AddressUK propertyAddress, CitizenClaimEligibility eligibility) {
+        ConfigBuilderImpl<PCSCase, State, UserRole> configBuilder = new ConfigBuilderImpl<>(
+            new ResolvedCCDConfig<>(PCSCase.class, State.class, UserRole.class, Map.of(), ImmutableSet.of()));
+        citizenCreatePossessionClaim.configureDecentralised(configBuilder);
+        Event<PCSCase, UserRole, State> event =
+            configBuilder.build().getEvents().get(EventId.citizenCreatePossessionClaim.name());
+        long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
+        PCSCase data = PCSCase.builder()
+            .citizenPossessionClaim(CitizenPossessionClaim.builder()
+                                        .propertyAddress(propertyAddress)
+                                        .eligibility(eligibility)
+                                        .build())
+            .build();
+        return event.getSubmitHandler().submit(new EventPayload<>(caseReference, data, null));
+    }
+
+    private static CitizenClaimEligibility createEligibility(LegislativeCountry chosenCountry) {
+        return CitizenClaimEligibility.builder()
+            .claimantType(ClaimantType.PRIVATE_LANDLORD)
+            .isTrespass(VerticalYesNo.NO)
+            .whoIsClaiming(CitizenClaimWhoIsClaiming.MYSELF)
+            .legislativeCountry(chosenCountry)
+            .build();
+    }
+
+    private static AddressUK address(String postcode) {
+        return AddressUK.builder().addressLine1("1 Test Street").postTown("Bradford").postCode(postcode).build();
     }
 
     private long newDraftCase() {
