@@ -12,10 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.ConfigBuilderImpl;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
@@ -88,6 +85,7 @@ import uk.gov.hmcts.reform.pcs.ccd.view.CaseListView;
 import uk.gov.hmcts.reform.pcs.ccd.view.PartiesView;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.ClaimantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
@@ -118,12 +116,12 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 
-@SpringBootTest
-@ActiveProfiles("integration")
+@PcsCcdEventTest
 @Transactional
 @DisplayName("Citizen private landlord claim: create, draft, submit")
 class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
@@ -174,15 +172,15 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     @Autowired
     private SchedulerClient schedulerClient;
 
-    @MockitoBean
+    @Autowired
     private SecurityContextService securityContextService;
-    @MockitoBean
+    @Autowired
     private FeeService feeService;
-    @MockitoBean
+    @Autowired
     private PaymentService paymentService;
-    @MockitoBean
+    @Autowired
     private LocationReferenceService locationReferenceService;
-    @MockitoBean
+    @Autowired
     private FeatureToggleService featureToggleService;
     @Autowired
     private CitizenMakePossessionClaim citizenMakePossessionClaim;
@@ -190,15 +188,15 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     @BeforeEach
     void setUp() {
         UserInfo citizen = UserInfo.builder().uid(USER_ID).roles(List.of("citizen")).build();
-        when(securityContextService.getCurrentUserDetails()).thenReturn(citizen);
-        when(securityContextService.getCurrentUserId()).thenReturn(USER_ID);
-        when(securityContextService.toUserId(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(feeService.getFee(FeeType.CASE_ISSUE_FEE))
-            .thenReturn(FeeDetails.builder().code("FEE0412").version(1).feeAmount(new BigDecimal("404.00")).build());
+        doReturn(citizen).when(securityContextService).getCurrentUserDetails();
+        doReturn(USER_ID).when(securityContextService).getCurrentUserId();
+        doAnswer(invocation -> invocation.getArgument(0)).when(securityContextService).toUserId(anyString());
+        doReturn(FeeDetails.builder().code("FEE0412").version(1).feeAmount(new BigDecimal("404.00")).build())
+            .when(feeService).getFee(FeeType.CASE_ISSUE_FEE);
         PaymentServiceResponse serviceRequest = new PaymentServiceResponse();
         serviceRequest.setServiceRequestReference("2026-1762441234567");
-        when(paymentService.createServiceRequest(any())).thenReturn(serviceRequest);
-        when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(true);
+        doReturn(serviceRequest).when(paymentService).createServiceRequest(any());
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM);
     }
 
     @Test
@@ -416,7 +414,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     @Test
     @DisplayName("Save for later schedules one email to the claimant, and the flag is neither stored nor returned")
     void shouldEmailTheClaimantOnSaveForLater() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.RELEASE_1_DOT_4);
         long caseReference = newDraftCase();
         final String email = signedInCitizenEmail(caseReference);
         CitizenPossessionClaim savedForLater = completeClaimOrThrow();
@@ -441,7 +439,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     @Test
     @DisplayName("Save and continue sends no saved for later email")
     void shouldNotEmailTheClaimantOnSaveAndContinue() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.RELEASE_1_DOT_4);
         long caseReference = newDraftCase();
         final String email = signedInCitizenEmail(caseReference);
         CitizenPossessionClaim continued = completeClaimOrThrow();
@@ -455,7 +453,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     @Test
     @DisplayName("A Save for later refused as stale sends no email")
     void shouldNotEmailTheClaimantWhenAStaleSaveForLaterIsRefused() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.RELEASE_1_DOT_4);
         long caseReference = newDraftCase();
         final String email = signedInCitizenEmail(caseReference);
         Long shownVersion = startedVersion(caseReference);
@@ -485,8 +483,9 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
 
     private String signedInCitizenEmail(long caseReference) {
         String email = "citizen-" + caseReference + "@example.com";
-        when(securityContextService.getCurrentUserDetails()).thenReturn(UserInfo.builder()
-            .uid(USER_ID).sub(email).givenName("Lee").familyName("Landlord").roles(List.of("citizen")).build());
+        doReturn(UserInfo.builder()
+            .uid(USER_ID).sub(email).givenName("Lee").familyName("Landlord").roles(List.of("citizen")).build())
+            .when(securityContextService).getCurrentUserDetails();
         return email;
     }
 
@@ -1238,8 +1237,8 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
             .isEqualTo(CitizenPropertyCheck.accepted(LegislativeCountry.ENGLAND));
         caseService.createCase(caseReference, nonPilotProperty, CitizenClaimEligibility.builder()
             .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND, null);
-        when(locationReferenceService.getCourtVenues(List.of(144641)))
-            .thenReturn(List.of(draftObjectMapper.readValue("{\"region_id\": \"4\"}", CourtVenue.class)));
+        doReturn(List.of(draftObjectMapper.readValue("{\"region_id\": \"4\"}", CourtVenue.class)))
+            .when(locationReferenceService).getCourtVenues(List.of(144641));
 
         CitizenPossessionClaim answers = completeClaim();
         submitService.submit(pcsCaseService.loadCase(caseReference), answers, applicableAnswers.of(answers));

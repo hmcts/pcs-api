@@ -8,9 +8,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.ConfigBuilderImpl;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
@@ -25,6 +22,7 @@ import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
 import uk.gov.hmcts.reform.payments.response.PaymentServiceResponse;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
@@ -53,6 +51,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppDocumentGenerator;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeService;
@@ -75,12 +74,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenCreatePossessionClaim.SERVICE_NOT_AVAILABLE;
 
-@SpringBootTest
-@ActiveProfiles("integration")
+@PcsCcdEventTest
 @Transactional
 @DisplayName("Citizen private landlord claimant: make an application and upload additional documents")
 class CitizenClaimantApplicationIT extends AbstractPostgresContainerIT {
@@ -108,30 +108,36 @@ class CitizenClaimantApplicationIT extends AbstractPostgresContainerIT {
     @Qualifier("draftCaseDataObjectMapper")
     private ObjectMapper draftObjectMapper;
 
-    @MockitoBean
+    @Autowired
     private SecurityContextService securityContextService;
-    @MockitoBean
+    @Autowired
     private FeeService feeService;
-    @MockitoBean
+    @Autowired
     private PaymentService paymentService;
-    @MockitoBean
+    @Autowired
     private LocationReferenceService locationReferenceService;
-    @MockitoBean
+    @Autowired
     private FeatureToggleService featureToggleService;
-    @MockitoBean
+    @Autowired
     private GenAppDocumentGenerator genAppDocumentGenerator;
-    @MockitoBean
+    @Autowired
     private GenAppWaTaskService genAppWaTaskService;
+    @Autowired
+    private CcdEventTestSupport<PCSCase, State> events;
 
     @BeforeEach
     void setUp() {
         UserInfo citizen = UserInfo.builder().uid(CLAIMANT_ID).roles(List.of("citizen")).build();
-        when(securityContextService.getCurrentUserDetails()).thenReturn(citizen);
-        when(securityContextService.getCurrentUserId()).thenReturn(CLAIMANT_ID);
-        when(securityContextService.toUserId(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(feeService.getFee(any()))
-            .thenReturn(FeeDetails.builder().code("FEE0001").version(1).feeAmount(new BigDecimal("100.00")).build());
-        when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(true);
+        doReturn(citizen).when(securityContextService).getCurrentUserDetails();
+        doReturn(events.registerActor("Lee", "Landlord", "citizen").authorisation())
+            .when(securityContextService).getCurrentUserAuthToken();
+        doReturn(CLAIMANT_ID).when(securityContextService).getCurrentUserId();
+        doAnswer(invocation -> invocation.getArgument(0)).when(securityContextService).toUserId(anyString());
+        doReturn(FeeDetails.builder().code("FEE0001").version(1).feeAmount(new BigDecimal("100.00")).build())
+            .when(feeService).getFee(any());
+        doNothing().when(genAppDocumentGenerator).createSubmissionDocument(anyLong(), any());
+        doNothing().when(genAppWaTaskService).createReviewGenAppTask(anyLong(), any());
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM);
     }
 
     @Test
@@ -269,7 +275,7 @@ class CitizenClaimantApplicationIT extends AbstractPostgresContainerIT {
     @DisplayName("The citizen who made the claim cannot start either event while the private landlord journey is off")
     void shouldRefuseTheClaimantWhileThePrivateLandlordJourneyIsOff() throws Exception {
         long caseReference = issuedCitizenClaim();
-        when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(false);
+        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM);
 
         Event<PCSCase, UserRole, State> application = configuredEvent(makeAnApplication, EventId.makeAnApplication);
         assertThatThrownBy(() -> application.getStartHandler().start(new EventPayload<>(
@@ -309,7 +315,7 @@ class CitizenClaimantApplicationIT extends AbstractPostgresContainerIT {
     private long claimAwaitingPayment() throws Exception {
         PaymentServiceResponse serviceRequest = new PaymentServiceResponse();
         serviceRequest.setServiceRequestReference("2026-1762441234567");
-        when(paymentService.createServiceRequest(any())).thenReturn(serviceRequest);
+        doReturn(serviceRequest).when(paymentService).createServiceRequest(any());
         return submittedCitizenClaim(CitizenClaimHelpWithFees.builder().needHwf(VerticalYesNo.NO).build(),
                                      State.PENDING_CASE_ISSUED);
     }
