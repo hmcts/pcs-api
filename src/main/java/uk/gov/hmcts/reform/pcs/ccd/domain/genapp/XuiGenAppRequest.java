@@ -78,8 +78,28 @@ public class XuiGenAppRequest implements GenAppRequest {
     )
     private String withoutNoticeReason;
 
-    @CCD(label = "How do you want to tell us why you are making this application?")
+    @CCD(label = "How would you like to explain your reasons for making this application?")
     private StatementMethod statementMethod;
+
+    @CCD(
+        label = "Explain why you are making this application",
+        hint = "You can enter up to 6800 characters",
+        typeOverride = FieldType.TextArea,
+        max = 6800
+    )
+    private String transferStatement;
+
+    @CCD(
+        label = "Detail the draft order the claimant would like the judge to consider",
+        hint = "Set out the full text of the draft order you want the judge to approve for this application. "
+            + "Use the same format as when submitting a draft word order (for example, with numbered paragraphs "
+            + "and any standard wording).",
+        typeOverride = FieldType.RichTextArea,
+        max = 30000,
+        access = {SolicitorAccess.class, DefendantSolicitorAccess.class},
+        inheritAccessFromParent = false
+    )
+    private String transferDraftOrder;
 
     @CCD(
         label = "Explain what the defendant wants the court to do, and why",

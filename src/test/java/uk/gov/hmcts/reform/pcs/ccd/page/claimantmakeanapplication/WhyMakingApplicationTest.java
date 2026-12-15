@@ -9,6 +9,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhyMakingApplication.ERROR_MESSAGE;
 
@@ -26,6 +28,14 @@ class WhyMakingApplicationTest extends BasePageTest {
     }
 
     @Test
+    void shouldExplainTheWaysToGiveTheStatementBeforeTheQuestion() {
+
+        var fieldIds = event.getFields().getFields().stream().map(field -> field.build().getId()).toList();
+
+        assertThat(fieldIds).containsSubsequence("cma-whyMakingApplication-info", "xui_genapp_StatementMethod");
+    }
+
+    @Test
     void shouldAskHowTheClaimantWantsToGiveTheirStatement() {
 
         var fields = event.getFields().getFields().stream().map(Field.FieldBuilder::build).toList();
@@ -36,6 +46,22 @@ class WhyMakingApplicationTest extends BasePageTest {
             .satisfies(field -> {
                 assertThat(field.getPage()).isEqualTo("whyMakingApplication");
                 assertThat(field.getContext()).isEqualTo(DisplayContext.Mandatory);
+            });
+    }
+
+    @Test
+    void shouldRequireTheStatementAndDraftOrderWhenTheClaimantWritesAStatement() {
+
+        var fields = event.getFields().getFields().stream().map(Field.FieldBuilder::build).toList();
+
+        assertThat(fields)
+            .filteredOn(field -> List.of("xui_genapp_TransferStatement", "xui_genapp_TransferDraftOrder")
+                .contains(field.getId()))
+            .hasSize(2)
+            .allSatisfy(field -> {
+                assertThat(field.getPage()).isEqualTo("whyMakingApplication");
+                assertThat(field.getContext()).isEqualTo(DisplayContext.Mandatory);
+                assertThat(field.getShowCondition()).isEqualTo("xui_genapp_StatementMethod=\"WRITE_STATEMENT\"");
             });
     }
 
