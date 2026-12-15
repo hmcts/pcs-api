@@ -1,0 +1,97 @@
+{
+  "priority": 10,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/hearing/[0-9]+"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "jsonBody": {
+      "requestDetails": {
+        "hearingRequestID": "{{request.pathSegments.[1]}}",
+        "status": "LISTED",
+        "timestamp": "2026-12-01T09:00:00",
+        "versionNumber": 1
+      },
+      "hearingDetails": {
+        "autolistFlag": false,
+        "hearingType": "AAA3-FPH",
+        "duration": 60,
+        "hearingPriorityType": "Standard",
+        "hearingInWelshFlag": false,
+        "hearingLocations": [
+          {
+            "locationType": "court",
+            "locationId": "231596"
+          }
+        ],
+        "privateHearingRequiredFlag": false,
+        "hearingIsLinkedFlag": false,
+        "hearingChannels": [
+          "INTER"
+        ]
+      },
+      "caseDetails": {
+        "hmctsServiceCode": "AAA3",
+        "caseRef": "1234567890123456",
+        "hmctsInternalCaseName": "Mock Claimant v Mock Defendant",
+        "publicCaseName": "Mock Claimant v Mock Defendant",
+        "caseManagementLocationCode": "231596"
+      },
+      "partyDetails": [
+        {
+          "partyID": "P1",
+          "partyType": "IND",
+          "partyRole": "CLAI",
+          "individualDetails": {
+            "firstName": "Mock",
+            "lastName": "Claimant",
+            "preferredHearingChannel": "INTER"
+          }
+        },
+        {
+          "partyID": "P2",
+          "partyType": "IND",
+          "partyRole": "DEFE",
+          "individualDetails": {
+            "firstName": "Mock",
+            "lastName": "Defendant",
+            "preferredHearingChannel": "INTER"
+          }
+        }
+      ],
+      "hearingResponse": {
+        "listAssistTransactionID": "LA-MOCK-{{request.pathSegments.[1]}}",
+        "receivedDateTime": "2026-12-01T09:15:00",
+        "laCaseStatus": "LISTED",
+        "listingStatus": "FIXED",
+        "requestVersion": 1,
+        "hearingDaySchedule": [
+          {
+            "hearingStartDateTime": "2027-01-11T10:00:00",
+            "hearingEndDateTime": "2027-01-11T11:00:00",
+            "hearingVenueId": "231596",
+            "hearingRoomId": "Courtroom 1",
+            "hearingJudgeId": "4925644",
+            "attendees": [
+              {
+                "partyID": "P1",
+                "hearingSubChannel": "INTER"
+              },
+              {
+                "partyID": "P2",
+                "hearingSubChannel": "INTER"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
