@@ -11,6 +11,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
@@ -21,6 +22,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -33,6 +36,7 @@ import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
+import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -330,4 +334,28 @@ class ClaimFormPersistenceServiceTest {
                 .amountPaid(new BigDecimal("50.00"))
                 .build()).build());
     }
+
+    @ParameterizedTest
+    @CsvSource({"WALES,true", "ENGLAND,false"})
+    void appliesTheCasesCountryBeforeReducingTheSubmittedClaim(LegislativeCountry country, boolean statement)
+        throws Exception {
+        ClaimEntity claim = citizenClaim();
+        PcsCaseEntity loaded = pcsCaseService.loadCase(CASE_REFERENCE);
+        when(loaded.getLegislativeCountry()).thenReturn(country);
+        CitizenClaimGrounds grounds = new CitizenClaimGrounds();
+        grounds.setWalesDiscretionaryGrounds(Set.of(DiscretionaryGroundWales.RENT_ARREARS_S157));
+        // the submitted eligibility says England whatever the case's country is
+        String stored = objectMapper.writeValueAsString(CitizenPossessionClaim.builder()
+            .eligibility(CitizenClaimEligibility.builder().legislativeCountry(LegislativeCountry.ENGLAND).build())
+            .tenancy(CitizenClaimTenancy.builder()
+                         .occupationContractType(OccupationLicenceTypeWales.STANDARD_CONTRACT).build())
+            .grounds(grounds)
+            .rentArrears(rentArrears(CitizenClaimRentProofType.TABLE, rows()))
+            .build());
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(
+            CitizenClaimSubmissionEntity.builder().claim(claim).submittedClaim(stored).build()));
+
+        assertThat(underTest.buildRentStatementPayload(CASE_REFERENCE).isPresent()).isEqualTo(statement);
+    }
+
 }

@@ -21,6 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimApplicableAnswers;
+import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
 import uk.gov.hmcts.reform.pcs.document.model.rentstatement.RentStatementPayload;
@@ -97,7 +98,8 @@ public class ClaimFormPersistenceService {
      */
     @Transactional(readOnly = true)
     public Optional<RentStatementPayload> buildRentStatementPayload(long caseReference, boolean forceEnglish) {
-        ClaimEntity claim = pcsCaseService.loadCase(caseReference).getClaims().getFirst();
+        PcsCaseEntity pcsCase = pcsCaseService.loadCase(caseReference);
+        ClaimEntity claim = pcsCase.getClaims().getFirst();
         if (!claim.isCitizenClaim()) {
             return Optional.empty();
         }
@@ -105,6 +107,8 @@ public class ClaimFormPersistenceService {
             .findFirst()
             .map(CitizenClaimSubmissionEntity::getSubmittedClaim)
             .map(this::readClaim)
+            // the case's country decides which answers apply, whatever the submitted eligibility says
+            .map(submitted -> CitizenPossessionClaimCaseService.withCaseCountry(submitted, pcsCase))
             // only what applied at submission: no rent arrears ground means no statement
             .map(applicableAnswers::of)
             .map(CitizenPossessionClaim::getRentArrears)
