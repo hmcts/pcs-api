@@ -32,7 +32,7 @@ import uk.gov.hmcts.reform.pcs.ccd.view.CaseLinkView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseListView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseNoteView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseTabView;
-import uk.gov.hmcts.reform.pcs.ccd.view.CitizenPossessionClaimView;
+import uk.gov.hmcts.reform.pcs.ccd.view.ClaimFeeView;
 import uk.gov.hmcts.reform.pcs.ccd.view.ClaimGroundsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.ClaimView;
 import uk.gov.hmcts.reform.pcs.ccd.view.DefendantResponseView;
@@ -114,7 +114,7 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
     private final NotificationsView notificationsView;
     private final JudicialNoteView judicialNoteView;
     private final EnforcementOrderView enforcementOrderView;
-    private final CitizenPossessionClaimView citizenPossessionClaimView;
+    private final ClaimFeeView claimFeeView;
     private final BreathingSpaceSummaryView breathingSpaceSummaryView;
 
     /**
@@ -219,7 +219,7 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
         legalRepresentativeSummaryService
             .handleLegalRepresentativeSummary(pcsCase, pcsCaseEntity, state, organisationIdForCurrentUser);
         draftResponseView.setCaseFields(pcsCase, pcsCaseEntity, state, organisationIdForCurrentUser);
-        citizenPossessionClaimView.setCaseFields(pcsCase, pcsCaseEntity);
+        claimFeeView.setCaseFields(pcsCase, pcsCaseEntity);
         return new SubmittedCase(pcsCase, pcsCaseEntity);
     }
 

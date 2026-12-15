@@ -196,7 +196,6 @@ public class CitizenPossessionClaimCaseService {
         return claim.toBuilder()
             .propertyAddress(null)
             .draftVersion(null)
-            .submission(null)
             .saveForLater(null)
             .build();
     }

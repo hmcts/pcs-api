@@ -17,7 +17,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -33,7 +32,6 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
-import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.Set;
 
@@ -248,12 +246,6 @@ class CitizenPossessionClaimCaseServiceTest {
             .propertyAddress(ADDRESS)
             .draftVersion(3L)
             .languageUsed(LanguageUsed.WELSH)
-            .submission(CitizenClaimSubmission.builder()
-                            .serviceRequestReference("forged")
-                            .feeAmount(BigDecimal.TEN)
-                            .paymentStatus("PAID")
-                            .helpWithFeesReference("HWF-FOR-GED")
-                            .build())
             .build();
         when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, citizenMakePossessionClaim))
             .thenReturn(true);
@@ -270,7 +262,6 @@ class CitizenPossessionClaimCaseServiceTest {
         assertThat(stored.getPropertyAddress()).isNull();
         assertThat(stored.getDraftVersion()).isNull();
         assertThat(stored.getLanguageUsed()).isEqualTo(LanguageUsed.WELSH);
-        assertThat(stored.getSubmission()).isNull();
         verify(draftCaseDataService, never()).patchUnsubmittedEventData(any(Long.class), any(), any());
     }
 

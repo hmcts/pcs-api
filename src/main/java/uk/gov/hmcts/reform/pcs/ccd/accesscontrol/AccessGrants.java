@@ -11,6 +11,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CIRCUIT_JUDGE;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CLAIMANT;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CLAIMANT_SOLICITOR;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CTSC_TEAM_LEADER;
+import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CREATOR;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CTSC_ADMIN;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.DEFENDANT;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.DEFENDANT_SOLICITOR;
@@ -124,6 +125,13 @@ final class AccessGrants {
 
     static SetMultimap<HasRole, Permission> caseLinkingAccess() {
         return internalReadAccess();
+    }
+
+    static SetMultimap<HasRole, Permission> claimFeeReadAccess() {
+        SetMultimap<HasRole, Permission> grants = readAccess(PARTY_VISIBLE_ROLES);
+        addReadAccess(grants, PAYMENT_HISTORY_READ_ROLES);
+        addReadAccess(grants, CREATOR);
+        return grants;
     }
 
     static SetMultimap<HasRole, Permission> paymentHistoryReadAccess() {

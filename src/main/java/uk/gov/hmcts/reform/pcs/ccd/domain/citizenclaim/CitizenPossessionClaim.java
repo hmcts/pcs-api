@@ -195,8 +195,6 @@ public class CitizenPossessionClaim implements HasDraftVersion {
 
     private StatementOfTruthDetails statementOfTruth;
 
-    private CitizenClaimSubmission submission;
-
     // Draft only: the sections whose check your answers page the claimant has continued from
     private Set<CitizenClaimSection> confirmedSections;
 

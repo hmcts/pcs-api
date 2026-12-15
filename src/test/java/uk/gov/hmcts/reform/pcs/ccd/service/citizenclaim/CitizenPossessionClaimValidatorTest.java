@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import java.time.Clock;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredRentArrearsGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundsForPossession;
@@ -37,6 +38,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -45,6 +48,8 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class CitizenPossessionClaimValidatorTest {
+
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 15);
 
     private final CitizenPossessionClaimValidator underTest = new CitizenPossessionClaimValidator();
     private final CitizenPossessionClaimApplicableAnswers applicableAnswers =
@@ -392,7 +397,7 @@ class CitizenPossessionClaimValidatorTest {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getRentDetails().setFrequency(RentPaymentFrequency.OTHER);
         claim.getRentStatement().setRentPaymentPattern(CitizenClaimRentPaymentPattern.FIXED_INTERVALS);
-        claim.getRentArrears().setProofType(RentArrearsProofType.UPLOAD_STATEMENT);
+        withUploadedStatement(claim);
 
         assertThat(validate(claim)).isEmpty();
     }
@@ -403,7 +408,7 @@ class CitizenPossessionClaimValidatorTest {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getRentDetails().setFrequency(RentPaymentFrequency.OTHER);
         claim.getRentStatement().setRentPaymentPattern(CitizenClaimRentPaymentPattern.FIXED_INTERVALS);
-        claim.getRentArrears().setProofType(RentArrearsProofType.UPLOAD_STATEMENT);
+        withUploadedStatement(claim);
         claim.getRentStatement().setRentIntervalCount(count);
         claim.getRentStatement().setRentIntervalUnit(CitizenClaimRentIntervalUnit.WEEKS);
 
@@ -447,7 +452,7 @@ class CitizenPossessionClaimValidatorTest {
     void shouldNotNeedTheRentDueWeekdayUnlessWeeklyWithACreatedStatement() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getRentDetails().setFrequency(RentPaymentFrequency.WEEKLY);
-        claim.getRentArrears().setProofType(RentArrearsProofType.UPLOAD_STATEMENT);
+        withUploadedStatement(claim);
 
         assertThat(validate(claim)).isEmpty();
 
@@ -594,6 +599,87 @@ class CitizenPossessionClaimValidatorTest {
             .build());
 
         assertThat(validate(claim)).isEmpty();
+    }
+
+    @Test
+    void shouldRefuseANoticeServiceDateThatIsNotBeforeToday() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getNoticeServedDetails().setPostedDate(TODAY);
+        claim.getNoticeServedDetails().setEmailSentDate(TODAY.plusDays(1));
+
+        assertThat(validateOn(claim))
+            .containsExactly("NOT_IN_PAST:notice_PostedDate", "NOT_IN_PAST:notice_EmailSentDate");
+    }
+
+    @Test
+    void shouldRefuseATenancyOrContractThatBeginsTodayOrLater() {
+        CitizenPossessionClaim england = CitizenPossessionClaimFixtures.completeClaim();
+        england.getTenancyLicenceDetails().setTenancyLicenceDate(TODAY);
+        CitizenPossessionClaim wales = CitizenPossessionClaimFixtures.completeWalesClaim();
+        wales.getOccupationLicenceDetailsWales().setLicenceStartDate(TODAY.plusDays(1));
+
+        assertThat(validateOn(england)).containsExactly("NOT_IN_PAST:tenancy_TenancyLicenceDate");
+        assertThat(validateOn(wales)).containsExactly("NOT_IN_PAST:occupationLicenceDetailsWales.licenceStartDate");
+    }
+
+    @Test
+    void shouldRefuseAWelshDocumentServedTodayOrLater() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
+        claim.getWelshCompliance().getWrittenTermsService().setMethods(Set.of(NoticeServiceMethod.FIRST_CLASS_POST));
+        claim.getWelshCompliance().getWrittenTermsService().setPostedDate(TODAY);
+
+        assertThat(validateOn(claim)).containsExactly("NOT_IN_PAST:welshCompliance.writtenTermsService.postedDate");
+    }
+
+    @Test
+    void shouldNeedTheTownOfEveryAddressAsTheLegalRepJourneyDoes() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getClaimant().getAddress().setPostTown(" ");
+        claim.getDefendants().getFirst().getValue().setAddressKnown(VerticalYesNo.YES);
+        claim.getDefendants().getFirst().getValue().setAddressSameAsPossession(VerticalYesNo.NO);
+        claim.getDefendants().getFirst().getValue().setCorrespondenceAddress(
+            AddressUK.builder().addressLine1("1 Other Road").postCode("LS2 2BB").build());
+
+        assertThat(validate(claim)).containsExactly(
+            "REQUIRED:claimant.address.PostTown", "REQUIRED:defendants[0].correspondenceAddress.PostTown");
+    }
+
+    @Test
+    void shouldCheckTheFormatOfAClaimantsPostcodeButNotADefendantsAsTheLegalRepJourneyDoes() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
+        claim.getClaimant().getAddress().setPostCode("12345");
+        claim.getDefendants().getFirst().getValue().setAddressKnown(VerticalYesNo.YES);
+        claim.getDefendants().getFirst().getValue().setAddressSameAsPossession(VerticalYesNo.NO);
+        claim.getDefendants().getFirst().getValue().setCorrespondenceAddress(
+            AddressUK.builder().addressLine1("1 Other Road").postTown("Leeds").postCode("12345").build());
+
+        assertThat(validate(claim)).containsExactly("INVALID_FORMAT:claimant.address.PostCode");
+    }
+
+    @Test
+    void shouldNeedEachDocumentTheClaimantSaysTheyCanUpload() {
+        CitizenPossessionClaim england = CitizenPossessionClaimFixtures.completeClaim();
+        england.getTenancyLicenceDetails().setTenancyLicenceDocuments(null);
+        england.getNoticeServedDetails().setDocuments(List.of());
+        england.getRentArrears().setProofType(RentArrearsProofType.UPLOAD_STATEMENT);
+        CitizenPossessionClaim wales = CitizenPossessionClaimFixtures.completeWalesClaim();
+        wales.getRequiredDocumentsWales().setEnergyPerformance(null);
+
+        assertThat(validate(england)).containsExactly(
+            "REQUIRED:tenancy_TenancyLicenceDocuments", "REQUIRED:notice_Documents",
+            "REQUIRED:rentArrears_StatementDocuments");
+        assertThat(validate(wales)).containsExactly("REQUIRED:walesDocs_EnergyPerformance");
+    }
+
+    private List<String> validateOn(CitizenPossessionClaim claim) {
+        return new CitizenPossessionClaimValidator(Clock.fixed(TODAY.atStartOfDay(ZoneOffset.UTC).toInstant(),
+                                                               ZoneOffset.UTC))
+            .validateForSubmit(applicableAnswers.of(claim));
+    }
+
+    private static void withUploadedStatement(CitizenPossessionClaim claim) {
+        claim.getRentArrears().setProofType(RentArrearsProofType.UPLOAD_STATEMENT);
+        claim.getRentArrears().setStatementDocuments(claim.getTenancyLicenceDetails().getTenancyLicenceDocuments());
     }
 
     private static CitizenPossessionClaim walesClaim() {

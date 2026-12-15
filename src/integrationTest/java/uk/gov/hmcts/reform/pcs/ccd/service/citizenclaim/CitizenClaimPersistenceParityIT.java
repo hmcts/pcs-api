@@ -1,5 +1,9 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType;
+import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentStatus;
+import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimFee;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGroundReasons;
@@ -390,6 +394,65 @@ class CitizenClaimPersistenceParityIT extends AbstractPostgresContainerIT {
         assertThat(pcsCaseRepository.findByCaseReference(caseReference).orElseThrow().isCitizenClaim()).isFalse();
 
         assertThat(read(caseReference)).isEqualTo(citizenRead);
+    }
+
+    @Test
+    @DisplayName("Every reader of the case sees the claim fee, whether a citizen or a legal representative made the "
+        + "claim")
+    void showsTheClaimFeeWhoeverMadeTheClaim() throws Exception {
+        long caseReference = submitClaim(LegislativeCountry.ENGLAND, completeClaim());
+        pcsCaseRepository.findByCaseReference(caseReference).orElseThrow().getClaims().getFirst()
+            .addFeePayment(FeePaymentEntity.builder()
+                               .serviceRequestReference("2026-1762441234567")
+                               .amount(new BigDecimal("404.00"))
+                               .paymentStatus(PaymentStatus.NOT_PAID)
+                               .paymentCallbackHandlerType(PaymentCallbackHandlerType.CLAIM)
+                               .build());
+        entityManager.flush();
+        entityManager.clear();
+
+        ClaimFee citizenClaimFee = viewed(caseReference).privateLandlordClaim().getClaimFee();
+        assertThat(citizenClaimFee).isEqualTo(ClaimFee.builder()
+                                                  .serviceRequestReference("2026-1762441234567")
+                                                  .feeAmount(new BigDecimal("404.00"))
+                                                  .paymentStatus("NOT_PAID")
+                                                  .build());
+
+        PcsCaseEntity pcsCase = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow();
+        pcsCase.getParties().stream().filter(party -> party.isClaimCreator()).forEach(creator -> {
+            creator.setIdamId(null);
+            creator.setOrganisationId("ORG1");
+        });
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(pcsCaseRepository.findByCaseReference(caseReference).orElseThrow().isCitizenClaim()).isFalse();
+
+        assertThat(viewed(caseReference).privateLandlordClaim().getClaimFee()).isEqualTo(citizenClaimFee);
+    }
+
+    @Test
+    @DisplayName("A claim with no claim fee payment shows no claim fee")
+    void showsNoClaimFeeWithoutAClaimFeePayment() throws Exception {
+        long caseReference = submitClaim(LegislativeCountry.ENGLAND, completeClaim());
+        pcsCaseRepository.findByCaseReference(caseReference).orElseThrow()
+            .getClaims().getFirst().getFeePayments().clear();
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(viewed(caseReference).privateLandlordClaim().getClaimFee()).isNull();
+    }
+
+    private PCSCase viewed(long caseReference) {
+        doReturn("Bearer user").when(securityContextService).getCurrentUserAuthToken();
+        doReturn("s2s").when(authTokenGenerator).generate();
+        doReturn(CaseAssignmentUserRolesResource.builder().caseAssignmentUserRoles(List.of()).build())
+            .when(caseAssignmentApi).getUserRoles(anyString(), anyString(), anyList(), anyList());
+        doReturn(UserInfo.builder().uid(CASEWORKER_ID).roles(List.of("caseworker-pcs")).build())
+            .when(securityContextService).getCurrentUserDetails();
+        doReturn(CASEWORKER_ID).when(securityContextService).getCurrentUserId();
+        PCSCase viewed = pcsCaseView.getCase(new CaseViewRequest<>(caseReference, State.PENDING_CASE_ISSUED));
+        entityManager.clear();
+        return viewed;
     }
 
     /**

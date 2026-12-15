@@ -62,7 +62,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
@@ -717,28 +716,6 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
 
     private static AddressUK address(String postcode) {
         return AddressUK.builder().addressLine1("1 Test Street").postTown("Bradford").postCode(postcode).build();
-    }
-
-    @Test
-    @DisplayName("A Help with Fees reference the client sends in the submission is not kept, and no Help with Fees is"
-        + " recorded")
-    void shouldNotKeepAClientSuppliedHelpWithFeesReferenceInTheSubmission() {
-        long caseReference = newDraftCase();
-        CitizenPossessionClaim answers = completeClaimOrThrow();
-        answers.setDraftVersion(startedVersion(caseReference));
-        answers.setSubmission(CitizenClaimSubmission.builder().helpWithFeesReference("HWF-FOR-GED").build());
-        Long savedVersion = saveDraft(caseReference, answers).getData().getCitizenPossessionClaim().getDraftVersion();
-
-        SubmitResponse<State> submitted = configuredEvent().getSubmitHandler()
-            .submit(new EventPayload<>(caseReference, reviewed(savedVersion), null));
-        entityManager.flush();
-        entityManager.clear();
-
-        assertThat(submitted.getErrors()).isNullOrEmpty();
-        assertThat(submitted.getState()).isEqualTo(State.PENDING_CASE_ISSUED);
-        ClaimEntity claim = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow().getClaims().getFirst();
-        assertThat(submissionRepository.findByClaimId(claim.getId())).hasValueSatisfying(
-            row -> assertThat(row.getSubmittedClaim()).doesNotContain("HWF-FOR-GED"));
     }
 
     private long newDraftCase() {

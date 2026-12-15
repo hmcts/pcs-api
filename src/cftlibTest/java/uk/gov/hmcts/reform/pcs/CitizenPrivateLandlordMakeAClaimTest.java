@@ -44,7 +44,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentStatement;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimFee;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
@@ -202,11 +202,10 @@ class CitizenPrivateLandlordMakeAClaimTest extends CftlibTest {
 
         assertThat(submitted.getState()).isEqualTo(State.PENDING_CASE_ISSUED.name());
 
-        CitizenClaimSubmission submission = toPcsCase(
-            ccdClient.getCaseDetails(caseReference, citizenToken).getData()).getCitizenPossessionClaim()
-            .getSubmission();
-        assertThat(submission.getServiceRequestReference()).isNotBlank();
-        assertThat(submission.getFeeAmount()).isPositive();
+        ClaimFee claimFee = toPcsCase(ccdClient.getCaseDetails(caseReference, citizenToken).getData())
+            .getPrivateLandlordClaim().getClaimFee();
+        assertThat(claimFee.getServiceRequestReference()).isNotBlank();
+        assertThat(claimFee.getFeeAmount()).isPositive();
         return startedDraft;
     }
 
