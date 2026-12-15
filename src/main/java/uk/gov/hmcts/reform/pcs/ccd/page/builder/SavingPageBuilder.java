@@ -13,13 +13,11 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.DraftProgressService;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.PageFieldIndex;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.EventPages;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskList;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListSection;
 
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 public class SavingPageBuilder extends PageBuilder {
 
@@ -29,7 +27,7 @@ public class SavingPageBuilder extends PageBuilder {
     private final TaskList<PCSCase> taskList;
     private final EventBuilder<PCSCase, UserRole, State> eventBuilder;
     private TaskListSection<PCSCase> currentSection;
-    private Map<String, Set<String>> pageKeys;
+    private EventPages eventPages;
 
     public SavingPageBuilder(DraftCaseDataService draftCaseDataService,
                              EventBuilder<PCSCase, UserRole, State> eventBuilder, EventId eventId) {
@@ -53,6 +51,9 @@ public class SavingPageBuilder extends PageBuilder {
         this.draftProgressService = draftProgressService;
         this.taskList = taskList;
         this.eventBuilder = eventBuilder;
+        if (taskList != null) {
+            taskList.setEventPages(this::eventPages);
+        }
     }
 
     @Override
@@ -78,11 +79,11 @@ public class SavingPageBuilder extends PageBuilder {
         return super.page(id, savingMidEventDecorator::handleMidEvent);
     }
 
-    private synchronized Set<String> keysOwnedBy(String pageId) {
-        if (pageKeys == null) {
-            pageKeys = PageFieldIndex.ownedByPage(eventBuilder.fields().build());
+    private synchronized EventPages eventPages() {
+        if (eventPages == null) {
+            eventPages = EventPages.from(eventBuilder.fields().build());
         }
-        return pageKeys.getOrDefault(pageId, Set.of());
+        return eventPages;
     }
 
     private void declarePage(String pageId) {
@@ -108,10 +109,9 @@ public class SavingPageBuilder extends PageBuilder {
             long caseReference = details.getId();
             PCSCase caseData = details.getData();
 
-            Set<String> pageOwnedKeys = draftProgressService != null ? keysOwnedBy(pageId) : Set.of();
             JsonNode answersBeforeCallback = null;
             if (draftProgressService != null) {
-                draftProgressService.mergeSavedAnswers(caseReference, eventId, caseData, pageOwnedKeys);
+                draftProgressService.mergeSavedAnswers(caseReference, eventId, pageId, caseData);
                 answersBeforeCallback = draftProgressService.snapshot(caseData);
             }
 
@@ -125,8 +125,7 @@ public class SavingPageBuilder extends PageBuilder {
                     || wrappedMidEventResponse.getErrors() == null
                     || wrappedMidEventResponse.getErrors().isEmpty();
                 draftProgressService.saveAnswers(
-                    caseReference, eventId, pageAccepted ? pageId : null, caseData, answersBeforeCallback,
-                    pageOwnedKeys);
+                    caseReference, eventId, pageId, pageAccepted, caseData, answersBeforeCallback);
             } else {
                 draftCaseDataService.patchUnsubmittedEventData(caseReference, caseData, eventId);
             }

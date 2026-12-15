@@ -18,7 +18,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.DefendantResponses;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
@@ -929,8 +928,8 @@ class DraftCaseDataServiceTest {
 
     @Test
     void shouldNotAskRdProfessionalForACitizen() {
-        when(securityContextService.getCurrentUserDetails()).thenReturn(
-            UserInfo.builder().uid(USER_ID).roles(List.of(UserRole.CITIZEN.getRole())).build());
+        when(securityContextService.isCitizen()).thenReturn(true);
+        when(securityContextService.getCurrentUserDetails()).thenReturn(UserInfo.builder().uid(USER_ID).build());
         when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
         when(draftCaseDataRepository.existsByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
             CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID)).thenReturn(true);

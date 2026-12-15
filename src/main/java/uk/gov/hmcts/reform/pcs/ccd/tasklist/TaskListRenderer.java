@@ -56,8 +56,9 @@ final class TaskListRenderer {
         html.append("</li>\n");
     }
 
+    // The definition store names a wizard page after its event as well as its page ID.
     private static String link(String eventId, String pageId) {
-        return "/cases/case-details/${[CASE_REFERENCE]}/trigger/" + eventId + "/" + pageId;
+        return "/cases/case-details/${[CASE_REFERENCE]}/trigger/" + eventId + "/" + eventId + pageId;
     }
 
     private static String escape(String text) {

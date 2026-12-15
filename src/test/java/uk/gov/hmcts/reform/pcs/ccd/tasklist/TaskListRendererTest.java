@@ -42,7 +42,7 @@ class TaskListRendererTest {
         // Then
         assertThat(html)
             .contains("<a class=\"govuk-link govuk-task-list__link\" "
-                          + "href=\"/cases/case-details/${[CASE_REFERENCE]}/trigger/makeClaim/aboutPage\" "
+                          + "href=\"/cases/case-details/${[CASE_REFERENCE]}/trigger/makeClaim/makeClaimaboutPage\" "
                           + "aria-describedby=\"task-list-about-status\">About you</a>")
             .contains("<div class=\"govuk-task-list__status\" id=\"task-list-about-status\">"
                           + "<strong class=\"govuk-tag govuk-tag--blue\">Available</strong></div>");

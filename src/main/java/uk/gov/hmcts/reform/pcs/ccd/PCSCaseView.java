@@ -9,7 +9,6 @@ import uk.gov.hmcts.ccd.sdk.CaseViewRequest;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
@@ -59,7 +58,6 @@ import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
 import uk.gov.hmcts.reform.pcs.ccd.view.globalsearch.CaseFieldsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.globalsearch.SearchCriteriaIndexer;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
-import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
@@ -272,7 +270,8 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
                                    State state, Optional<PCSCase> draft) {
         pcsCase.setCaseTitleMarkdown(caseTitleService.buildCaseTitle(pcsCase, caseReference));
 
-        Optional<TaskList<PCSCase>> taskList = State.AWAITING_SUBMISSION_TO_HMCTS == state && !isCitizen()
+        boolean showTaskList = State.AWAITING_SUBMISSION_TO_HMCTS == state && !securityContextService.isCitizen();
+        Optional<TaskList<PCSCase>> taskList = showTaskList
             ? taskListRegistry.find(resumePossessionClaim)
             : Optional.empty();
         if (taskList.isPresent()) {
@@ -315,13 +314,6 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
         }
     }
 
-    private boolean isCitizen() {
-        UserInfo userInfo = securityContextService.getCurrentUserDetails();
-        return userInfo != null
-            && userInfo.getRoles() != null
-            && userInfo.getRoles().contains(UserRole.CITIZEN.getRole());
-    }
-
     private String getTaskListMarkdown(TaskList<PCSCase> taskList, PCSCase pcsCase, long caseReference,
                                        boolean hasUnsubmittedCaseData, Optional<PCSCase> draft) {
         PCSCase answers = draft
@@ -331,7 +323,7 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
                 .build())
             .orElse(pcsCase);
         Set<String> savedPageIds = hasUnsubmittedCaseData
-            ? draftProgressService.savedPageIds(caseReference, resumePossessionClaim)
+            ? draftProgressService.savedVisiblePageIds(caseReference, resumePossessionClaim, answers)
             : Set.of();
 
         String heading = hasUnsubmittedCaseData ? "Resume claim" : "Provide more details about your claim";

@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -14,16 +13,18 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseJsonMerger;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftChanges;
+import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
 
@@ -33,16 +34,22 @@ class DraftProgressServiceTest {
     private static final long CASE_REFERENCE = 1234L;
 
     private final ObjectMapper objectMapper = new JacksonConfiguration().draftCaseDataObjectMapper();
+    private final TaskListRegistry taskListRegistry = new TaskListRegistry();
 
     @Mock
     private DraftCaseDataService draftCaseDataService;
+    @Mock
+    private SecurityContextService securityContextService;
+    @Mock
+    private FeatureFlagView featureFlagView;
 
     private DraftProgressService underTest;
 
     @BeforeEach
     void setUp() {
         underTest = new DraftProgressService(
-            draftCaseDataService, new DraftCaseJsonMerger(objectMapper), objectMapper);
+            draftCaseDataService, new DraftCaseJsonMerger(objectMapper), objectMapper, taskListRegistry,
+            securityContextService, featureFlagView);
     }
 
     @Test
@@ -56,8 +63,7 @@ class DraftProgressServiceTest {
                                             .claimantContactPhoneNumber("0123")
                                             .build())
             .build();
-        when(draftCaseDataService.getUnsubmittedCaseDataJson(CASE_REFERENCE, resumePossessionClaim))
-            .thenReturn(Optional.of(objectMapper.writeValueAsString(draft)));
+        givenDraft(objectMapper.writeValueAsString(draft));
 
         PCSCase payload = PCSCase.builder()
             .noticeServed(YesOrNo.NO)
@@ -80,9 +86,8 @@ class DraftProgressServiceTest {
     @Test
     void shouldKeepFieldsTheDraftDoesNotPersist() throws Exception {
         // Given
-        when(draftCaseDataService.getUnsubmittedCaseDataJson(CASE_REFERENCE, resumePossessionClaim))
-            .thenReturn(Optional.of(objectMapper.writeValueAsString(
-                PCSCase.builder().legislativeCountry(LegislativeCountry.ENGLAND).build())));
+        givenDraft(objectMapper.writeValueAsString(
+            PCSCase.builder().legislativeCountry(LegislativeCountry.ENGLAND).build()));
         PCSCase payload = PCSCase.builder().nextStepsMarkdown("derived").caseTitleMarkdown("title").build();
 
         // When
@@ -92,6 +97,21 @@ class DraftProgressServiceTest {
         assertThat(payload.getNextStepsMarkdown()).isEqualTo("derived");
         assertThat(payload.getCaseTitleMarkdown()).isEqualTo("title");
         assertThat(payload.getLegislativeCountry()).isEqualTo(LegislativeCountry.ENGLAND);
+    }
+
+    @Test
+    void shouldNeverMergeTheResumePageAnswersBack() {
+        // Given
+        givenDraft("{\"resumeClaimKeepAnswers\":\"NO\",\"hasUnsubmittedCaseData\":\"YES\",\"noticeServed\":\"YES\"}");
+        PCSCase payload = PCSCase.builder().build();
+
+        // When
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, payload);
+
+        // Then
+        assertThat(payload.getResumeClaimKeepAnswers()).isNull();
+        assertThat(payload.getHasUnsubmittedCaseData()).isNull();
+        assertThat(payload.getNoticeServed()).isEqualTo(YesOrNo.YES);
     }
 
     @Test
@@ -109,23 +129,65 @@ class DraftProgressServiceTest {
     }
 
     @Test
+    void shouldNotMergeForCitizens() {
+        // Given
+        when(securityContextService.isCitizen()).thenReturn(true);
+        PCSCase payload = PCSCase.builder().build();
+
+        // When
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, payload);
+
+        // Then
+        verify(draftCaseDataService, never()).getUnsubmittedCaseDataJson(CASE_REFERENCE, resumePossessionClaim);
+    }
+
+    @Test
+    void shouldOnlyPatchTheDraftForCitizens() {
+        // Given
+        when(securityContextService.isCitizen()).thenReturn(true);
+        PCSCase caseData = PCSCase.builder().noticeServed(YesOrNo.YES).build();
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "noticeDetails", true, caseData,
+                              underTest.snapshot(caseData));
+
+        // Then
+        verify(draftCaseDataService).patchUnsubmittedEventData(CASE_REFERENCE, caseData, resumePossessionClaim);
+    }
+
+    @Test
     void shouldSaveAnswersAndRecordPage() {
         // Given
         PCSCase caseData = PCSCase.builder().noticeServed(YesOrNo.YES).build();
         JsonNode before = underTest.snapshot(caseData);
 
         // When
-        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "noticeDetails", caseData, before, Set.of());
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "noticeDetails", true, caseData, before);
 
         // Then
         verify(draftCaseDataService).patchUnsubmittedEventData(
-            CASE_REFERENCE, caseData, resumePossessionClaim,
-            new DraftChanges(Set.of("noticeDetails"), Set.of()));
+            CASE_REFERENCE, caseData, resumePossessionClaim, new DraftChanges(Set.of("noticeDetails"), Set.of()));
     }
 
     @Test
-    void shouldRemoveAnswersACallbackCleared() {
+    void shouldSaveAnswersWithoutRecordingPageThatWasNotAccepted() {
         // Given
+        PCSCase caseData = PCSCase.builder().build();
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "noticeDetails", false, caseData,
+                              underTest.snapshot(caseData));
+
+        // Then
+        verify(draftCaseDataService).patchUnsubmittedEventData(
+            CASE_REFERENCE, caseData, resumePossessionClaim, DraftChanges.NONE);
+    }
+
+    @Test
+    void shouldRemoveAnswersACallbackClearedAndUnsaveThePagesThatOwnThem() {
+        // Given
+        givenPages(Map.of("noticeDetails", Set.of("noticeServed"), "rent", Set.of("showRentSectionPage")),
+                   Map.of());
         PCSCase caseData = PCSCase.builder()
             .noticeServed(YesOrNo.YES)
             .showRentSectionPage(YesOrNo.YES)
@@ -140,35 +202,20 @@ class DraftProgressServiceTest {
         caseData.getClaimantContactPreferences().setClaimantContactPhoneNumber(null);
 
         // When
-        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "checkingNotice", caseData, before, Set.of());
-
-        // Then
-        ArgumentCaptor<DraftChanges> changes = ArgumentCaptor.forClass(DraftChanges.class);
-        verify(draftCaseDataService).patchUnsubmittedEventData(
-            any(Long.class), any(PCSCase.class), any(), changes.capture());
-        assertThat(changes.getValue().removedPointers())
-            .containsExactlyInAnyOrder("/showRentSectionPage", "/claimantContactPhoneNumber");
-    }
-
-    @Test
-    void shouldSaveAnswersWithoutRecordingPageWhenPageIdIsNull() {
-        // Given
-        PCSCase caseData = PCSCase.builder().build();
-
-        // When
-        underTest.saveAnswers(
-            CASE_REFERENCE, resumePossessionClaim, null, caseData, underTest.snapshot(caseData), Set.of());
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "checkingNotice", true, caseData, before);
 
         // Then
         verify(draftCaseDataService).patchUnsubmittedEventData(
-            CASE_REFERENCE, caseData, resumePossessionClaim, DraftChanges.NONE);
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of("checkingNotice"),
+                             Set.of("/showRentSectionPage", "/claimantContactPhoneNumber"),
+                             Set.of("rent")));
     }
 
     @Test
     void shouldReadSavedPageIdsFromDraft() {
         // Given
-        when(draftCaseDataService.getUnsubmittedCaseDataJson(CASE_REFERENCE, resumePossessionClaim))
-            .thenReturn(Optional.of("{\"savedPageIds\":[\"a\",\"b\"],\"noticeServed\":\"Yes\"}"));
+        givenDraft("{\"savedPageIds\":[\"a\",\"b\"],\"noticeServed\":\"Yes\"}");
 
         // When
         Set<String> savedPageIds = underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim);
@@ -187,6 +234,40 @@ class DraftProgressServiceTest {
         // When / Then
         assertThat(underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim)).isEmpty();
         assertThat(underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim)).isEmpty();
-        verifyNoMoreInteractions(draftCaseDataService);
+    }
+
+    @Test
+    void shouldNotCountSavedPagesThatAreHidden() {
+        // Given
+        givenPages(Map.of(), Map.of("uploadAdditionalDocuments", "wantToUploadDocuments=\"YES\""));
+        givenDraft("{\"savedPageIds\":[\"wantToUploadDocuments\",\"uploadAdditionalDocuments\"]}");
+        PCSCase answers = PCSCase.builder().build();
+
+        // When
+        Set<String> saved = underTest.savedVisiblePageIds(CASE_REFERENCE, resumePossessionClaim, answers);
+
+        // Then
+        assertThat(saved).containsExactly("wantToUploadDocuments");
+    }
+
+    @Test
+    void shouldDiscardKeysFromTheDraftWithoutChangingOtherAnswers() {
+        // When
+        underTest.discardFromDraft(CASE_REFERENCE, resumePossessionClaim, Set.of("claimMadeFor"));
+
+        // Then
+        verify(draftCaseDataService).patchUnsubmittedEventData(
+            CASE_REFERENCE, Map.of(), resumePossessionClaim, new DraftChanges(Set.of(), Set.of("/claimMadeFor")));
+    }
+
+    private void givenDraft(String json) {
+        when(draftCaseDataService.getUnsubmittedCaseDataJson(CASE_REFERENCE, resumePossessionClaim))
+            .thenReturn(Optional.of(json));
+    }
+
+    private void givenPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions) {
+        TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+        taskList.setEventPages(() -> new EventPages(ownedKeys, showConditions));
+        taskListRegistry.register(resumePossessionClaim, taskList);
     }
 }

@@ -24,11 +24,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.DraftProgressService;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.EventPages;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskList;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListSection;
 
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -190,10 +191,10 @@ class SavingPageBuilderTest {
 
             // Then
             InOrder inOrder = Mockito.inOrder(draftProgressService, pageMidEvent);
-            inOrder.verify(draftProgressService).mergeSavedAnswers(CASE_REFERENCE, eventId, caseData, Set.of());
+            inOrder.verify(draftProgressService).mergeSavedAnswers(CASE_REFERENCE, eventId, SECTION_PAGE, caseData);
             inOrder.verify(pageMidEvent).handle(any(), any());
             inOrder.verify(draftProgressService)
-                .saveAnswers(CASE_REFERENCE, eventId, SECTION_PAGE, caseData, snapshot, Set.of());
+                .saveAnswers(CASE_REFERENCE, eventId, SECTION_PAGE, true, caseData, snapshot);
             assertThat(response).isEqualTo(pageResponse);
             verify(draftCaseDataService, never()).patchUnsubmittedEventData(anyLong(), any(), any());
         }
@@ -213,7 +214,7 @@ class SavingPageBuilderTest {
 
             // Then
             verify(draftProgressService)
-                .saveAnswers(CASE_REFERENCE, eventId, SECTION_PAGE, caseData, snapshot, Set.of());
+                .saveAnswers(CASE_REFERENCE, eventId, SECTION_PAGE, true, caseData, snapshot);
             assertThat(response.getData()).isEqualTo(caseData);
         }
 
@@ -235,36 +236,26 @@ class SavingPageBuilderTest {
                 new CaseDetails<>());
 
             // Then
-            verify(draftProgressService).saveAnswers(CASE_REFERENCE, eventId, null, caseData, snapshot, Set.of());
+            verify(draftProgressService).saveAnswers(CASE_REFERENCE, eventId, SECTION_PAGE, false, caseData, snapshot);
         }
 
         @Test
-        void shouldTreatKeysOnlyThisPageAsksForAsTheUsersAnswer() {
+        void shouldReadPageKeysAndShowConditionsFromTheEventsFieldCollection() {
             // Given
             FieldCollection fieldCollection = FieldCollection.builder()
                 .fields(List.of(
                     Field.builder().id("optionalNote").page(SECTION_PAGE),
                     Field.builder().id("shownTwice").page(SECTION_PAGE),
-                    Field.builder().id("shownTwice").page("other-page"),
-                    Field.builder().id("otherPageField").page("other-page")))
+                    Field.builder().id("shownTwice").page("other-page")))
+                .pageShowConditions(Map.of("other-page", "optionalNote=\"Yes\""))
                 .build();
             when(fieldCollectionBuilder.build()).thenReturn(fieldCollection);
-            PCSCase caseData = mock(PCSCase.class);
-            JsonNode snapshot = mock(JsonNode.class);
-            when(draftProgressService.snapshot(caseData)).thenReturn(snapshot);
-            taskListBuilder.page(SECTION_PAGE);
 
             // When
-            handler().handle(
-                CaseDetails.<PCSCase, State>builder().id(CASE_REFERENCE).data(caseData).build(),
-                new CaseDetails<>());
+            EventPages eventPages = taskList.getEventPages();
 
             // Then
-            Set<String> pageKeys = Set.of("optionalNote");
-            InOrder inOrder = Mockito.inOrder(draftProgressService);
-            inOrder.verify(draftProgressService).mergeSavedAnswers(CASE_REFERENCE, eventId, caseData, pageKeys);
-            inOrder.verify(draftProgressService)
-                .saveAnswers(CASE_REFERENCE, eventId, SECTION_PAGE, caseData, snapshot, pageKeys);
+            assertThat(eventPages.ownedKeys(SECTION_PAGE)).containsExactly("optionalNote");
         }
 
         private MidEvent<PCSCase, State> handler() {

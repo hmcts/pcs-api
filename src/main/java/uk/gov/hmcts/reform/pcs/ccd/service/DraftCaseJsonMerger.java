@@ -60,7 +60,7 @@ public class DraftCaseJsonMerger {
         }
 
         changes.removedPointers().forEach(pointer -> remove(draftObject, JsonPointer.compile(pointer)));
-        addSavedPages(draftObject, changes);
+        recordSavedPages(draftObject, changes);
 
         return objectMapper.writeValueAsString(draftObject);
     }
@@ -72,15 +72,17 @@ public class DraftCaseJsonMerger {
         }
     }
 
-    private void addSavedPages(ObjectNode draft, DraftChanges changes) {
-        if (changes.savedPageIds().isEmpty()) {
+    private void recordSavedPages(ObjectNode draft, DraftChanges changes) {
+        if (changes.savedPageIds().isEmpty() && changes.unsavedPageIds().isEmpty()) {
             return;
         }
-        Set<String> pages = new TreeSet<>(changes.savedPageIds());
+        Set<String> pages = new TreeSet<>();
         JsonNode existing = draft.get(DraftChanges.SAVED_PAGE_IDS_KEY);
         if (existing instanceof ArrayNode existingPages) {
             existingPages.forEach(page -> pages.add(page.asText()));
         }
+        pages.removeAll(changes.unsavedPageIds());
+        pages.addAll(changes.savedPageIds());
         ArrayNode merged = draft.putArray(DraftChanges.SAVED_PAGE_IDS_KEY);
         pages.forEach(merged::add);
     }

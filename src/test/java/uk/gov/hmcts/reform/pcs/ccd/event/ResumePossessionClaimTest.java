@@ -20,9 +20,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CompletionNextStep;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -53,6 +54,7 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -60,6 +62,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mock.Strictness.LENIENT;
 import static org.mockito.Mockito.atLeastOnce;
@@ -411,12 +414,67 @@ class ResumePossessionClaimTest extends BaseEventTest {
         }
 
         @Test
+        void shouldDropPrivateLandlordAnswersFromCaseDataAndDraftWhileTheJourneyIsOff() {
+            // Given
+            when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(true);
+            when(userDetails.getSub()).thenReturn("user@test.com");
+            doAnswer(invocation -> {
+                PCSCase merged = invocation.getArgument(2);
+                merged.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
+                merged.setClientClaimantDetails(ClientClaimantDetails.builder().build());
+                return null;
+            }).when(draftProgressService).mergeSavedAnswers(eq(TEST_CASE_REFERENCE), eq(resumePossessionClaim),
+                                                             any(PCSCase.class));
+            PCSCase caseData = PCSCase.builder()
+                .propertyAddress(mock(AddressUK.class))
+                .legislativeCountry(ENGLAND)
+                .featureFlags(FeatureFlags.builder().lrPrivateLandlordMakeAClaimEnabled(VerticalYesNo.NO).build())
+                .build();
+
+            // When
+            PCSCase updatedCaseData = callStartHandler(caseData);
+
+            // Then
+            assertThat(updatedCaseData.getClaimMadeFor()).isNull();
+            assertThat(updatedCaseData.getClientClaimantDetails()).isNull();
+            verify(draftProgressService).discardFromDraft(
+                TEST_CASE_REFERENCE, resumePossessionClaim, Set.of("claimMadeFor", "clientClaimantDetails"));
+        }
+
+        @Test
+        void shouldKeepPrivateLandlordAnswersWhileTheJourneyIsOn() {
+            // Given
+            when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(true);
+            when(userDetails.getSub()).thenReturn("user@test.com");
+            doAnswer(invocation -> {
+                PCSCase merged = invocation.getArgument(2);
+                merged.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
+                return null;
+            }).when(draftProgressService).mergeSavedAnswers(eq(TEST_CASE_REFERENCE), eq(resumePossessionClaim),
+                                                             any(PCSCase.class));
+            PCSCase caseData = PCSCase.builder()
+                .propertyAddress(mock(AddressUK.class))
+                .legislativeCountry(ENGLAND)
+                .featureFlags(FeatureFlags.builder().lrPrivateLandlordMakeAClaimEnabled(VerticalYesNo.YES).build())
+                .build();
+
+            // When
+            PCSCase updatedCaseData = callStartHandler(caseData);
+
+            // Then
+            assertThat(updatedCaseData.getClaimMadeFor()).isEqualTo(ClaimMadeFor.A_CLIENT);
+            verify(draftProgressService, never()).discardFromDraft(anyLong(), any(), any());
+        }
+
+        @Test
         void shouldLeaveResumePageForCitizen() {
             // Given
             when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))
                 .thenReturn(true);
             when(userDetails.getSub()).thenReturn("user@test.com");
-            when(userDetails.getRoles()).thenReturn(List.of(UserRole.CITIZEN.getRole()));
+            when(securityContextService.isCitizen()).thenReturn(true);
 
             PCSCase caseData = PCSCase.builder()
                 .propertyAddress(mock(AddressUK.class))

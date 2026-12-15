@@ -62,7 +62,6 @@ import uk.gov.hmcts.reform.pcs.ccd.view.StatementOfTruthView;
 import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
 import uk.gov.hmcts.reform.pcs.ccd.view.globalsearch.CaseFieldsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.globalsearch.SearchCriteriaIndexer;
-import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
@@ -604,8 +603,6 @@ class PCSCaseViewTest {
             taskList.addSection(section);
             section.addPage("defendantsDetails");
             lenient().when(taskListRegistry.find(resumePossessionClaim)).thenReturn(Optional.of(taskList));
-            UserInfo caseworker = userInfoWithRoles("caseworker");
-            lenient().when(securityContextService.getCurrentUserDetails()).thenReturn(caseworker);
         }
 
         @Test
@@ -616,7 +613,7 @@ class PCSCaseViewTest {
             // Then
             assertThat(pcsCase.getNextStepsMarkdown())
                 .contains("Provide more details about your claim")
-                .contains("/trigger/resumePossessionClaim/defendantsDetails")
+                .contains("/trigger/resumePossessionClaim/resumePossessionClaimdefendantsDetails")
                 .contains("govuk-tag--blue\">Available")
                 .contains("href=\"/cases\">Cancel</a>")
                 .doesNotContain("govuk-button");
@@ -630,7 +627,8 @@ class PCSCaseViewTest {
                 .thenReturn(true);
             when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
                 .thenReturn(Optional.of(PCSCase.builder().build()));
-            when(draftProgressService.savedPageIds(CASE_REFERENCE, resumePossessionClaim))
+            when(draftProgressService.savedVisiblePageIds(
+                eq(CASE_REFERENCE), eq(resumePossessionClaim), any(PCSCase.class)))
                 .thenReturn(Set.of("defendantsDetails"));
 
             // When
@@ -646,8 +644,7 @@ class PCSCaseViewTest {
         @Test
         void shouldKeepContinueButtonForCitizens() {
             // Given
-            UserInfo citizen = userInfoWithRoles("citizen");
-            when(securityContextService.getCurrentUserDetails()).thenReturn(citizen);
+            when(securityContextService.isCitizen()).thenReturn(true);
 
             // When
             PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
@@ -667,12 +664,6 @@ class PCSCaseViewTest {
             assertThat(pcsCase.getNextStepsMarkdown())
                 .contains("govuk-button")
                 .doesNotContain("govuk-task-list");
-        }
-
-        private UserInfo userInfoWithRoles(String... roles) {
-            UserInfo userInfo = mock(UserInfo.class);
-            lenient().when(userInfo.getRoles()).thenReturn(List.of(roles));
-            return userInfo;
         }
     }
 

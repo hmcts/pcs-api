@@ -5,6 +5,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.exception.SecurityContextException;
 import uk.gov.hmcts.reform.pcs.idam.IdamUserIds;
@@ -72,6 +73,16 @@ public class SecurityContextService {
      */
     public UserInfo getCurrentUserDetails() {
         return getCurrentUser().getUserDetails();
+    }
+
+    /**
+     * Whether the current user is a citizen. A user whose details or roles are not known is not.
+     */
+    public boolean isCitizen() {
+        UserInfo userInfo = getCurrentUserDetails();
+        return userInfo != null
+            && userInfo.getRoles() != null
+            && userInfo.getRoles().contains(UserRole.CITIZEN.getRole());
     }
 
     private User getCurrentUser() {

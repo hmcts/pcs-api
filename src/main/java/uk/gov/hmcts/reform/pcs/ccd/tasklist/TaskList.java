@@ -2,8 +2,10 @@ package uk.gov.hmcts.reform.pcs.ccd.tasklist;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * The ordered sections of a multi-page event, and the rules for working out what each section's status is
@@ -15,6 +17,7 @@ public class TaskList<T> {
 
     private final String eventId;
     private final List<TaskListSection<T>> sections = new ArrayList<>();
+    private Supplier<EventPages> eventPages = () -> new EventPages(Map.of(), Map.of());
 
     public TaskList(String eventId) {
         this.eventId = eventId;
@@ -22,6 +25,17 @@ public class TaskList<T> {
 
     public String getEventId() {
         return eventId;
+    }
+
+    /**
+     * Where the event's page fields and show conditions come from, once all its pages are configured.
+     */
+    public void setEventPages(Supplier<EventPages> eventPages) {
+        this.eventPages = eventPages;
+    }
+
+    public EventPages getEventPages() {
+        return eventPages.get();
     }
 
     public void addSection(TaskListSection<T> section) {

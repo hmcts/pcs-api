@@ -261,4 +261,17 @@ class DraftCaseJsonMergerTest {
         assertThat(underTest.applyChanges("{ \"a\" : 1 }", DraftChanges.NONE)).isEqualTo("{ \"a\" : 1 }");
     }
 
+    @Test
+    void shouldTakeUnsavedPagesOutOfSavedPagesBeforeRecordingNewOnes() throws JsonProcessingException {
+        // Given
+        String draft = "{\"savedPageIds\":[\"a\",\"b\",\"c\"]}";
+
+        // When
+        String result = underTest.applyChanges(draft, new DraftChanges(Set.of("d"), Set.of(), Set.of("b", "x")));
+
+        // Then
+        assertThat(objectMapper.readTree(result).get("savedPageIds")).extracting(JsonNode::asText)
+            .containsExactly("a", "c", "d");
+    }
+
 }

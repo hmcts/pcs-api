@@ -1,0 +1,118 @@
+package uk.gov.hmcts.reform.pcs.ccd.tasklist;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import uk.gov.hmcts.ccd.sdk.api.Field;
+import uk.gov.hmcts.ccd.sdk.api.FieldCollection;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * What an event's pages ask for and when they are shown, read from the SDK's field collection.
+ *
+ * <p>The field IDs there are the JSON keys of the case data: fields of {@code @JsonUnwrapped} objects appear flat
+ * with their prefix, and a complex field appears under its own name.
+ */
+public final class EventPages {
+
+    private final Map<String, Set<String>> ownedKeys;
+    private final Map<String, String> showConditions;
+    private final Set<String> keysUsedInConditions;
+
+    public EventPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions) {
+        this.ownedKeys = ownedKeys;
+        this.showConditions = showConditions;
+        this.keysUsedInConditions = keysUsedIn(showConditions);
+    }
+
+    /**
+     * A key that appears on exactly one page belongs to that page. A key shown on several pages is left out,
+     * because the answer on any one of them is not the whole story.
+     */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    public static EventPages from(FieldCollection fieldCollection) {
+        Map<String, Set<String>> pagesByKey = new HashMap<>();
+        Map<String, String> conditions = new HashMap<>();
+        if (fieldCollection != null) {
+            if (fieldCollection.getFields() != null) {
+                for (Field.FieldBuilder builder : fieldCollection.getFields()) {
+                    Field field = builder.build();
+                    if (field.getPage() != null && field.getId() != null) {
+                        pagesByKey.computeIfAbsent(field.getId(), id -> new HashSet<>()).add(field.getPage());
+                    }
+                }
+            }
+            if (fieldCollection.getPageShowConditions() != null) {
+                conditions.putAll(fieldCollection.getPageShowConditions());
+            }
+        }
+
+        Map<String, Set<String>> owned = new HashMap<>();
+        pagesByKey.forEach((key, pages) -> {
+            if (pages.size() == 1) {
+                owned.computeIfAbsent(pages.iterator().next(), page -> new HashSet<>()).add(key);
+            }
+        });
+        return new EventPages(owned, conditions);
+    }
+
+    public Set<String> ownedKeys(String pageId) {
+        return pageId == null ? Set.of() : ownedKeys.getOrDefault(pageId, Set.of());
+    }
+
+    /**
+     * Pages whose show condition is false for {@code data}. A page whose condition cannot be understood counts as
+     * shown.
+     *
+     * @param exceptPages pages never reported as hidden, such as the one the user is on
+     */
+    public Set<String> hiddenPages(JsonNode data, Set<String> exceptPages) {
+        Set<String> hidden = new TreeSet<>();
+        showConditions.forEach((pageId, condition) -> {
+            if (!exceptPages.contains(pageId) && !ShowConditionEvaluator.isVisible(condition, data)) {
+                hidden.add(pageId);
+            }
+        });
+        return hidden;
+    }
+
+    /**
+     * The keys of {@code hiddenPages} that hold answers. A key that other pages' conditions are decided by is
+     * state, such as a flag a callback works out, so it stays.
+     */
+    public Set<String> answerKeysOf(Set<String> hiddenPages) {
+        Set<String> keys = new HashSet<>();
+        hiddenPages.forEach(page -> keys.addAll(ownedKeys(page)));
+        keys.removeAll(keysUsedInConditions);
+        return keys;
+    }
+
+    /**
+     * Pages that own at least one of {@code keys}, other than {@code exceptPage}.
+     */
+    public Set<String> pagesOwning(Set<String> keys, String exceptPage) {
+        Set<String> pages = new HashSet<>();
+        ownedKeys.forEach((page, pageKeys) -> {
+            if (!page.equals(exceptPage) && pageKeys.stream().anyMatch(keys::contains)) {
+                pages.add(page);
+            }
+        });
+        return pages;
+    }
+
+    private static Set<String> keysUsedIn(Map<String, String> conditions) {
+        Set<String> keys = new HashSet<>();
+        conditions.values().forEach(condition -> {
+            try {
+                ShowConditionEvaluator.fieldReferences(condition)
+                    .forEach(reference -> keys.add(reference.split("\\.")[0]));
+            } catch (IllegalArgumentException e) {
+                // an unreadable condition is treated as always true, so it decides nothing
+            }
+        });
+        return keys;
+    }
+}

@@ -13,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DraftCaseDataRepository;
@@ -21,7 +20,6 @@ import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
 import uk.gov.hmcts.reform.pcs.exception.OrganisationDetailsException;
 import uk.gov.hmcts.reform.pcs.exception.SecurityContextException;
 import uk.gov.hmcts.reform.pcs.exception.UnsubmittedDataException;
-import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
@@ -69,7 +67,7 @@ public class DraftCaseDataService {
      * so another organisation can never read it.
      */
     private Optional<String> currentUserOrganisationId() {
-        if (currentUserIsCitizen()) {
+        if (securityContextService.isCitizen()) {
             return Optional.empty();
         }
         try {
@@ -78,14 +76,6 @@ public class DraftCaseDataService {
             throw new UnsubmittedDataException(
                 "Could not determine the organisation this draft belongs to", ex);
         }
-    }
-
-    /** Citizens are not held in rd-professional, so the lookup could only ever answer "none". */
-    private boolean currentUserIsCitizen() {
-        UserInfo userInfo = securityContextService.getCurrentUserDetails();
-        return userInfo != null
-            && userInfo.getRoles() != null
-            && userInfo.getRoles().contains(UserRole.CITIZEN.getRole());
     }
 
     private Optional<DraftCaseDataEntity> findDraft(long caseReference, EventId eventId, String userId,
