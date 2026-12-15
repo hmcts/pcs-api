@@ -38,6 +38,9 @@ export default {
   'record-warrant-return': 'recordWarrantReturn',
   'decideEnforcementacceptOrReject' : 'decideEnforcement',
   'decideEnforcement/submit/submit': 'checkYourAnswersDecideEnforcement',
-  'decideEnforcement/confirm': 'confirmEnforcementDecision'
+  'decideEnforcement/confirm': 'confirmEnforcementDecision',
+  'eviction-details': 'scheduleEviction',
+  'check-your-answers': 'checkYourAnswersScheduleEviction',
+  'confirmed': 'confirmScheduleEviction'
   
 };

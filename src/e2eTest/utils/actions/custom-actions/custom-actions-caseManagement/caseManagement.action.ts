@@ -1,4 +1,3 @@
-type BreathingSpaceDate = { day: string; month: string; year: string };
 import { CYAStore } from '@utils/validations/custom-validations/CYA/cyaPage.validation';
 
 import {
@@ -39,6 +38,9 @@ import {
   confirmHearing,
   updatePartyDetails,
   recordWarrantReturn,
+  scheduleEviction,
+  checkYourAnswersScheduleEviction,
+  confirmScheduleEviction,
   confirmCancelHearing, confirmJudicialNotes, addJudicialNotes, checkFullPartyDetails, enterBreathingSpace, enterBreathingSpacecheckYourAnswers,
   decideEnforcement,
   confirmEnforcementDecision
@@ -107,9 +109,17 @@ export class CaseManagementAction implements IAction {
       ['confirmAddJudicialNotes', () => this.confirmAddJudicialNotes(fieldName as actionRecord)],
       ['recordWarrantReturn', () => this.recordWarrantReturn(page, fieldName as actionRecord)],
       ['validateEvictionDetails', () => this.validateEvictionDetails(page, fieldName as actionRecord)],
+      ['validateScheduleEvictionOnLoad', () => this.validateScheduleEvictionOnLoad(fieldName as actionRecord)],
+      ['errorValidationScheduleEviction', () => this.errorValidationScheduleEviction()],
+      ['scheduleEviction', () => this.scheduleEviction(fieldName as actionRecord)],
+      ['validateScheduleEvictionCheckYourAnswers', () => this.validateScheduleEvictionCheckYourAnswers(fieldName as actionRecord)],
+      ['changeScheduleEviction', () => this.changeScheduleEviction(fieldName as actionRecord)],
+      ['previousScheduleEviction', () => this.previousScheduleEviction(fieldName as actionRecord)],
+      ['cancelScheduleEviction', () => this.cancelScheduleEviction()],
+      ['confirmScheduleEviction', () => this.confirmScheduleEviction(fieldName as actionRecord)],
       ['validateJudgeNotesTab',() => this.validateJudgeNotesTab(page, fieldName as actionRecord)],
       ['validateFullPartyDetails', () => this.validateFullPartyDetails(page, fieldName as actionRecord)],
-      ['confirmRemoveParty', () => this.confirmRemoveParty(page, fieldName as actionRecord)],
+      ['confirmRemoveParty', () => this.confirmRemoveParty(fieldName as actionRecord)],
       ['inputErrorValidation', () => this.inputErrorValidation(page, fieldName as actionRecord)],
       ['validateEnterBreathingSpacePage', () => this.validateEnterBreathingSpacePage()],
       ['selectBreathingSpaceType', () => this.selectBreathingSpaceType(fieldName as actionRecord)],
@@ -442,7 +452,6 @@ private async validateReferenceNumberLengthError() {
 
   private async enterApplicationDetails(appDetails: actionRecord) {
     await this.validateCaseDetails(appDetails.submitPayload);
-    let date = CaseManagementCommonUtils.getRandomDate(appDetails.dateType as string);
     await performAction('clickRadioButton', { question: appDetails.question1, option: appDetails.option1 });
     await performAction('inputDate', appDetails.label1 as string, appDetails.date);
     await performAction('clickRadioButton', { question: appDetails.question2, option: appDetails.option2 });
@@ -1042,6 +1051,95 @@ private async validateReferenceNumberLengthError() {
     }
   }
 
+  // Schedule eviction (pcs-frontend journey). An eviction is { dispenseWithService, dateTime }, where dateTime comes from
+  // CaseManagementCommonUtils.getScheduledEvictionDateTime.
+  private async validateScheduleEvictionOnLoad(onLoad: actionRecord): Promise<void> {
+    await performValidation('mainHeader', scheduleEviction.mainHeader);
+    await this.validateCaseDetails(onLoad.submitPayload);
+    await performValidation('radioButtonChecked', scheduleEviction.noRadioOption, true);
+    await performValidation('radioButtonChecked', scheduleEviction.yesRadioOption, false);
+    for (const label of this.scheduleEvictionDateTimeLabels()) {
+      await performValidation('validateLabelledFieldValue', { label }, { expected: '' });
+    }
+    await performValidation('buttonToBeDisabled', scheduleEviction.previousButton);
+  }
+
+  private async errorValidationScheduleEviction(): Promise<void> {
+    await performAction('clickButton', scheduleEviction.continueButton);
+    await performValidation('errorMessage', { header: scheduleEviction.thereIsAProblemErrorMessageHeader, message: scheduleEviction.errorMessages.dateRequired });
+    await this.enterScheduledEvictionDateTime(CaseManagementCommonUtils.getScheduledEvictionDateTime(-24 * 60));
+    await performAction('clickButton', scheduleEviction.continueButton);
+    await performValidation('errorMessage', { header: scheduleEviction.thereIsAProblemErrorMessageHeader, message: scheduleEviction.errorMessages.dateInPast });
+  }
+
+  private async scheduleEviction(eviction: actionRecord): Promise<void> {
+    await performAction('clickRadioButton', { question: scheduleEviction.dispenseWithServiceQuestion, option: eviction.dispenseWithService });
+    await this.enterScheduledEvictionDateTime(eviction.dateTime as actionRecord);
+    await performAction('reTryOnCallBackError', scheduleEviction.continueButton, checkYourAnswersScheduleEviction.mainHeader);
+  }
+
+  private async validateScheduleEvictionCheckYourAnswers(eviction: actionRecord): Promise<void> {
+    await performValidation('mainHeader', checkYourAnswersScheduleEviction.mainHeader);
+    await this.validateCaseDetails(eviction.submitPayload);
+    await performValidation('formLabelValue', checkYourAnswersScheduleEviction.dispenseWithServiceParagraph, eviction.dispenseWithService);
+    await performValidation('formLabelValue', checkYourAnswersScheduleEviction.scheduledEvictionDateParagraph, (eviction.dateTime as actionRecord).cyaDisplay);
+  }
+
+  // Change link -> the answers are kept on Schedule eviction -> amend -> Continue -> Check your answers with the new answers.
+  private async changeScheduleEviction(change: actionRecord): Promise<void> {
+    await performAction('clickLink', change.changeLink);
+    await this.validateScheduleEvictionRetained(change.retained as actionRecord);
+    await this.scheduleEviction(change.amended as actionRecord);
+    await this.validateScheduleEvictionCheckYourAnswers({ ...(change.amended as actionRecord), submitPayload: change.submitPayload });
+  }
+
+  // Previous -> the answers are kept on Schedule eviction -> amend -> Continue -> Check your answers with the new answers.
+  private async previousScheduleEviction(previous: actionRecord): Promise<void> {
+    await performAction('clickButton', checkYourAnswersScheduleEviction.previousButton);
+    await this.validateScheduleEvictionRetained(previous.retained as actionRecord);
+    await this.scheduleEviction(previous.amended as actionRecord);
+    await this.validateScheduleEvictionCheckYourAnswers({ ...(previous.amended as actionRecord), submitPayload: previous.submitPayload });
+  }
+
+  private async cancelScheduleEviction(): Promise<void> {
+    await performAction('clickLink', checkYourAnswersScheduleEviction.cancelLink);
+  }
+
+  private async confirmScheduleEviction(confirm: actionRecord): Promise<void> {
+    const dateTime = confirm.dateTime as actionRecord;
+    await performValidation('mainHeader', `${confirmScheduleEviction.evictionDateScheduledForHeaderDynamic} ${dateTime.confirmationDisplay}`);
+    await performValidation('mainHeader', confirmScheduleEviction.mainHeader);
+    await this.validateCaseDetails(confirm.submitPayload);
+    await performValidation('text', { elementType: 'listItem', text: confirmScheduleEviction.printTheNoticeOfEvictionParagraph });
+    await performAction('clickLinkAndVerifyNewTabTitle', confirmScheduleEviction.goToCaseFileViewLink, confirmScheduleEviction.caseFileViewNewTabTitle);
+    await performAction('clickButton', confirmScheduleEviction.closeAndReturnToCaseSummaryButton);
+  }
+
+  private async validateScheduleEvictionRetained(retained: actionRecord): Promise<void> {
+    await performValidation('mainHeader', scheduleEviction.mainHeader);
+    const dispenseWithService = String(retained.dispenseWithService);
+    const otherOption = dispenseWithService === scheduleEviction.yesRadioOption ? scheduleEviction.noRadioOption : scheduleEviction.yesRadioOption;
+    await performValidation('radioButtonChecked', dispenseWithService, true);
+    await performValidation('radioButtonChecked', otherOption, false);
+    const dateTime = retained.dateTime as Record<string, string>;
+    const values = [dateTime.day, dateTime.month, dateTime.year, dateTime.hour, dateTime.minute];
+    for (const [index, label] of this.scheduleEvictionDateTimeLabels().entries()) {
+      await performValidation('validateLabelledFieldValue', { label }, { expected: values[index] });
+    }
+  }
+
+  private async enterScheduledEvictionDateTime(dateTime: actionRecord): Promise<void> {
+    const values = [dateTime.day, dateTime.month, dateTime.year, dateTime.hour, dateTime.minute];
+    for (const [index, label] of this.scheduleEvictionDateTimeLabels().entries()) {
+      await performAction('inputText', label, values[index]);
+    }
+  }
+
+  private scheduleEvictionDateTimeLabels(): string[] {
+    return [scheduleEviction.dayTextLabel, scheduleEviction.monthTextLabel, scheduleEviction.yearTextLabel,
+      scheduleEviction.hourTextLabel, scheduleEviction.minuteTextLabel];
+  }
+
   private async confirmAddJudicialNotes(confirmNotes: actionRecord): Promise<void> {
     await this.validateCaseDetails(confirmNotes.submitPayload)
     await performValidation('mainHeader', confirmJudicialNotes.mainHeader);
@@ -1119,7 +1217,7 @@ private async validateReferenceNumberLengthError() {
       `✅ ${judicialNotes.table} validation passed`
     );
   }
-  private async confirmRemoveParty(page: Page, confirmAdd: actionRecord): Promise<void> {
+  private async confirmRemoveParty(confirmAdd: actionRecord): Promise<void> {
     let submitPayLoad = confirmAdd.submitPayload as Record<string, any>;
     const newUser = `${confirmAdd.userType} ${confirmAdd.name}`
     await this.confirmationPageValidation(submitPayLoad, `${newUser} removed`)

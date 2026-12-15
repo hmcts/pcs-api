@@ -1,14 +1,14 @@
-import { createCaseApiData, enforceWarrantApiData, makeAnApplicationApiData, submitCaseApiData } from '@data/api-data';
+import { createCaseApiData, enforceWarrantApiData, submitCaseApiData } from '@data/api-data';
 import { initializeExecutor, performValidation } from '@utils/controller';
 import test, { expect } from '@playwright/test';
-import { caseInfo, defendantUserDetails } from '@utils/actions/custom-actions';
+import { caseInfo } from '@utils/actions/custom-actions';
 import { PageContentValidation } from '@utils/validations/element-validations/pageContent.validation';
 import { caseSummary, user } from '@data/page-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { initializeCMExecutor, performAction } from '@utils/controller-caseManagement';
 import { recordWarrantReturn } from '@data/page-data-figma/page-data-caseManagement-figma';
 import { CaseManagementCommonUtils } from '@utils/actions/custom-actions/custom-actions-caseManagement/caseManagementUtils.action';
-import { RECORD_WARRANT_RETURN_ENABLED } from '@utils/actions/custom-actions/launchDarkly.action';
+import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 import { getCaseTypeId } from '@utils/common/caseType.utils';
 import { VERY_LONG_TIMEOUT } from 'playwright.config';
 
@@ -18,22 +18,11 @@ test.beforeEach(async ({ page, context }) => {
   await context.clearCookies();
   initializeExecutor(page);
   initializeCMExecutor(page);
-  await performAction('skipTestIfFlagOff', RECORD_WARRANT_RETURN_ENABLED)
+  await performAction('skipTestIfFlagOff', LD_FLAGS.RECORD_WARRANT_RETURN)
   await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
   await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayloadCaseFileView() });
   await performAction('getAddressInfo', { data: createCaseApiData.createCasePayload });
   await performAction('updatePaymentAPI');
-  await performAction('getCaseAPI', 'Link Solicitor');
-
-  for (const defendant of defendantUserDetails) {
-    await performAction('makeAnApplicationAPI', {
-      data: makeAnApplicationApiData.makeAnApplicationAdjournPayload(
-        defendant.id,
-        defendant.name
-      ),
-    });
-  };
-
   await performAction('enforceCaseAPI', { data: enforceWarrantApiData.enforceCasePayloadYesJourney });
   await performAction('updatePaymentAPI');
   await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);

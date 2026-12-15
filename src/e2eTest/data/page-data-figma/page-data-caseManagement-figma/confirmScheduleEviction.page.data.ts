@@ -1,0 +1,16 @@
+export const confirmScheduleEviction = {
+  mainHeader: `Schedule eviction`,
+  evictionDateScheduledForHeaderDynamic: `Eviction date scheduled for`,
+  weHaveSentAnEmailParagraph: `We've sent an email to the claimant with the eviction date.`,
+  weWillSendYouParagraph: `We will send you a new work task when they either:`,
+  confirmTheEvictionDateParagraph: `confirm the eviction date, or`,
+  declineTheEvictionDateParagraph: `decline the eviction date, if they cannot attend`,
+  whatYouNeedToDoNextHeader: `What you need to do next`,
+  youNeedToParagraph: `You need to:`,
+  goToCaseFileViewLink: `go to Case File View (same service, opens in a new tab)`,
+  printTheNoticeOfEvictionParagraph: `print the 'notice of eviction' (form N54)`,
+  deliverTheCompletedFormParagraph: `deliver the completed form to the defendants`,
+  returnToThisServiceParagraph: `return to this service and mark the 'notice of eviction' as served`,
+  closeAndReturnToCaseSummaryButton: `Close and return to case summary`,
+  caseFileViewNewTabTitle: `HMCTS Manage cases`,
+};

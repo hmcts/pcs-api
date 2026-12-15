@@ -36,5 +36,6 @@ export const caseSummary = {
   deleteDraftResponse: 'Delete draft response',
   addJudicialNote: 'Add a judicial note',
   recordWarrant: 'Record warrant return',
-  decideEnforcement: 'Decide enforcement'
+  decideEnforcement: 'Decide enforcement',
+  scheduleEviction: 'Schedule eviction'
 }
