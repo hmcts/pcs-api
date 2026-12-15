@@ -60,7 +60,7 @@ class ClaimRoutingFlagsTest {
                     .showCondition(ShowConditions.NEVER_SHOW)))
             .build();
         TaskListRegistry registry = new TaskListRegistry();
-        TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
         taskList.setEventPages(() -> EventPages.from(fieldCollection));
         registry.register(resumePossessionClaim, taskList);
 

@@ -10,6 +10,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
@@ -59,7 +60,7 @@ class ClearedAnswersFlowTest {
 
     @BeforeEach
     void setUp() {
-        TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
         taskList.setEventPages(() -> new EventPages(
             Map.of(CONTACT_PAGE, Set.of("claimantContactPhoneNumber", "overriddenClaimantContactEmail",
                                     "isCorrectClaimantContactEmail"),
@@ -299,7 +300,7 @@ class ClearedAnswersFlowTest {
     @Test
     void shouldReopenLaterSectionsButKeepTheirAnswersWhenAnEarlierAnswerChanges() {
         // Given: the user finished About you and Notice with an answer each
-        TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
         TaskListSection<PCSCase> aboutYou = TaskListSection.<PCSCase>builder("about", "About you", "G")
             .terminalPages(CONTACT_PAGE).build();
         TaskListSection<PCSCase> notice = TaskListSection.<PCSCase>builder("notice", "Notice", "G")
@@ -315,7 +316,8 @@ class ClearedAnswersFlowTest {
         taskListRegistry.register(resumePossessionClaim, taskList);
         storedDraft.set("""
             {"claimantContactPhoneNumber":"0123","wantToUploadDocuments":"YES",
-             "savedPageIds":["contactPreferences","wantToUploadDocuments","noticeLast"]}""");
+             "savedPageIds":["contactPreferences","wantToUploadDocuments","noticeLast"],
+             "everSavedPageIds":["contactPreferences","wantToUploadDocuments","noticeLast"]}""");
         PCSCase answers = PCSCase.builder().build();
         assertThat(taskList.statuses(answers, underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim), Set.of()))
             .extracting(SectionStatus::status).containsExactly(TaskStatus.DONE, TaskStatus.DONE);
@@ -327,10 +329,9 @@ class ClearedAnswersFlowTest {
         underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, CONTACT_PAGE, true, payload,
                               underTest.snapshot(payload));
 
-        // Then: Notice is In progress, not Available, because it still has its answer
-        PCSCase draftAnswers = PCSCase.builder().wantToUploadDocuments(VerticalYesNo.YES).build();
-        assertThat(taskList.statuses(draftAnswers, underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim),
-                                     underTest.sectionIdsWithAnswers(resumePossessionClaim, draftAnswers)))
+        // Then: Notice is In progress, not Available, because a page of it has been saved
+        assertThat(taskList.statuses(answers, underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim),
+                                     underTest.everSavedVisiblePageIds(CASE_REFERENCE, resumePossessionClaim, answers)))
             .extracting(SectionStatus::status).containsExactly(TaskStatus.DONE, TaskStatus.IN_PROGRESS);
     }
 
@@ -374,7 +375,7 @@ class ClearedAnswersFlowTest {
     }
 
     private void givenDefendantsTenancyAndNoticeSections() {
-        TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
         TaskListSection<PCSCase> defendants = TaskListSection.<PCSCase>builder("defendants", "Defendants", "G")
             .terminalPages("defendantsPage").build();
         TaskListSection<PCSCase> tenancy = TaskListSection.<PCSCase>builder("tenancy", "Tenancy", "G")
@@ -391,6 +392,110 @@ class ClearedAnswersFlowTest {
         taskList.setEventPages(() -> new EventPages(
             Map.of("defendantsPage", Set.of("noticeServed"), "tenancyPage", Set.of("wantToUploadDocuments")),
             Map.of()));
+        taskListRegistry.register(resumePossessionClaim, taskList);
+    }
+
+    @Test
+    void shouldKeepReadOnlyValuesInTheDraftAndNotCountThemOrTheListOptionsAsAChange() throws Exception {
+        // Given: a first legal rep's draft, and a second rep in the same organisation, whose start fills in
+        // their own email, no organisation address flag, and the list options, with the saved choice merged in
+        givenOwnedKeysThenALaterSection(Map.of(CONTACT_PAGE, Set.of("isCorrectClaimantContactEmail", "claimantType")));
+        storedDraft.set("""
+            {"orgAddressFound":"YES","claimantContactEmail":"first@example.com",
+             "isCorrectClaimantContactEmail":"YES",
+             "claimantType":{"value":{"code":"A","label":"A"},"valueCode":"A",
+                            "list_items":[{"code":"A","label":"A"}]},
+             "savedPageIds":["contactPreferences","laterLast"]}""");
+        PCSCase payload = objectMapper.readValue("""
+            {"claimantContactEmail":"second@example.com","isCorrectClaimantContactEmail":"YES",
+             "claimantType":{"value":{"code":"A","label":"A"},
+                            "listItems":[{"code":"A","label":"A"},{"code":"B","label":"B"}]}}""",
+            PCSCase.class);
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, CONTACT_PAGE, true, payload,
+                              underTest.snapshot(payload));
+
+        // Then: nothing is re-opened, and the read-only flag the payload lacks is still in the draft
+        assertThat(underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim))
+            .containsExactlyInAnyOrder(CONTACT_PAGE, "laterLast");
+        assertThat(objectMapper.readTree(storedDraft.get()).get("orgAddressFound").asText()).isEqualTo("YES");
+    }
+
+    @Test
+    void shouldReopenWhenTheChosenValueOfAListChanges() throws Exception {
+        // Given
+        givenOwnedKeysThenALaterSection(Map.of(CONTACT_PAGE, Set.of("claimantType")));
+        storedDraft.set("""
+            {"claimantType":{"value":{"code":"A","label":"A"},"listItems":[]},
+             "savedPageIds":["contactPreferences","laterLast"]}""");
+        PCSCase payload = objectMapper.readValue(
+            "{\"claimantType\":{\"value\":{\"code\":\"B\",\"label\":\"B\"},\"listItems\":[]}}", PCSCase.class);
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, CONTACT_PAGE, true, payload,
+                              underTest.snapshot(payload));
+
+        // Then
+        assertThat(underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim)).containsExactly(CONTACT_PAGE);
+    }
+
+    @Test
+    void shouldKeepTheReadOnlyMembersOfAComplexAnswerInTheDraftWhenTheUserChangesAnEditableOne() throws Exception {
+        // Given
+        givenOwnedKeysThenALaterSection(Map.of(CONTACT_PAGE, Set.of("clientClaimantDetails")),
+                                        Map.of("clientClaimantDetails", Set.of("firstName")));
+        storedDraft.set("""
+            {"clientClaimantDetails":{"firstName":"Ann","addressSectionLabel":"worked out"},
+             "savedPageIds":["contactPreferences","laterLast"]}""");
+        PCSCase payload = PCSCase.builder()
+            .clientClaimantDetails(ClientClaimantDetails.builder().firstName("Bob").build()).build();
+
+        // When
+        underTest.mergeSavedAnswers(CASE_REFERENCE, resumePossessionClaim, CONTACT_PAGE, payload);
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, CONTACT_PAGE, true, payload,
+                              underTest.snapshot(payload));
+
+        // Then
+        JsonNode details = objectMapper.readTree(storedDraft.get()).get("clientClaimantDetails");
+        assertThat(details.get("firstName").asText()).isEqualTo("Bob");
+        assertThat(details.get("addressSectionLabel").asText()).isEqualTo("worked out");
+        assertThat(underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim)).containsExactly(CONTACT_PAGE);
+    }
+
+    @Test
+    void shouldSaveTheAnswersButUnsaveThePageWhenTheCallbackRejectsIt() {
+        // Given
+        givenOwnedKeysThenALaterSection(Map.of(CONTACT_PAGE, Set.of("claimantContactPhoneNumber")));
+        storedDraft.set("{\"savedPageIds\":[\"contactPreferences\",\"laterLast\"]}");
+        PCSCase payload = PCSCase.builder().claimantContactPreferences(ClaimantContactPreferences.builder()
+            .claimantContactPhoneNumber("not a number").build()).build();
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, CONTACT_PAGE, false, payload,
+                              underTest.snapshot(payload));
+
+        // Then
+        assertThat(underTest.savedPageIds(CASE_REFERENCE, resumePossessionClaim)).containsExactly("laterLast");
+        assertThat(storedDraft.get()).contains("not a number");
+    }
+
+    private void givenOwnedKeysThenALaterSection(Map<String, Set<String>> ownedKeys) {
+        givenOwnedKeysThenALaterSection(ownedKeys, Map.of());
+    }
+
+    private void givenOwnedKeysThenALaterSection(Map<String, Set<String>> ownedKeys,
+                                                 Map<String, Set<String>> editableMembers) {
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
+        TaskListSection<PCSCase> first = TaskListSection.<PCSCase>builder("first", "First", "G")
+            .terminalPages(CONTACT_PAGE).build();
+        taskList.addSection(first);
+        first.addPage(CONTACT_PAGE);
+        TaskListSection<PCSCase> later = TaskListSection.<PCSCase>builder("later", "Later", "G")
+            .terminalPages("laterLast").build();
+        taskList.addSection(later);
+        later.addPage("laterLast");
+        taskList.setEventPages(() -> new EventPages(ownedKeys, Map.of(), editableMembers));
         taskListRegistry.register(resumePossessionClaim, taskList);
     }
 

@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.tasklist;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import uk.gov.hmcts.ccd.sdk.api.DisplayContext;
 import uk.gov.hmcts.ccd.sdk.api.Field;
 import uk.gov.hmcts.ccd.sdk.api.FieldCollection;
@@ -9,6 +10,7 @@ import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -24,11 +26,24 @@ public final class EventPages {
 
     private final Map<String, Set<String>> ownedKeys;
     private final Map<String, String> showConditions;
+    private final Map<String, Set<String>> editableMembers;
     private final Set<String> keysUsedInConditions;
 
     public EventPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions) {
+        this(ownedKeys, showConditions, Map.of());
+    }
+
+    /**
+     * The pages of an event, with the members of its complex keys that the user can answer.
+     *
+     * @param editableMembers for a complex key, the members of it the user can answer; the others are read-only or
+     *     never shown, and are worked out by the service
+     */
+    public EventPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions,
+                      Map<String, Set<String>> editableMembers) {
         this.ownedKeys = ownedKeys;
         this.showConditions = showConditions;
+        this.editableMembers = editableMembers;
         this.keysUsedInConditions = keysUsedIn(showConditions);
     }
 
@@ -64,7 +79,48 @@ public final class EventPages {
                 owned.computeIfAbsent(pages.iterator().next(), page -> new HashSet<>()).add(key);
             }
         });
-        return new EventPages(owned, conditions);
+        return new EventPages(owned, conditions, editableMembersOf(fieldCollection));
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static Map<String, Set<String>> editableMembersOf(FieldCollection fieldCollection) {
+        Map<String, Set<String>> members = new HashMap<>();
+        if (fieldCollection != null && fieldCollection.getComplexFields() != null) {
+            for (FieldCollection.FieldCollectionBuilder complex : fieldCollection.getComplexFields()) {
+                FieldCollection built = complex.build();
+                Set<String> editable = members.computeIfAbsent(built.getRootFieldname(), root -> new HashSet<>());
+                for (Field.FieldBuilder member : built.getFields()) {
+                    Field field = member.build();
+                    if (isEditable(field)) {
+                        editable.add(field.getId());
+                    }
+                }
+            }
+        }
+        return members;
+    }
+
+    /**
+     * The members of a complex key that the user can answer, or empty when nothing is known about its members, in
+     * which case the whole key is the user's.
+     */
+    public Optional<Set<String>> editableMembers(String key) {
+        return Optional.ofNullable(editableMembers.get(key));
+    }
+
+    /**
+     * Removes the answers held under {@code keys}: the whole key, except that a complex key with known members loses
+     * only the members the user can answer, so what is worked out for the others stays.
+     */
+    public void removeAnswers(ObjectNode data, Set<String> keys) {
+        for (String key : keys) {
+            Optional<Set<String>> members = editableMembers(key);
+            if (members.isPresent() && data.get(key) instanceof ObjectNode complex) {
+                complex.remove(members.get());
+            } else if (members.isEmpty()) {
+                data.remove(key);
+            }
+        }
     }
 
     @SuppressWarnings("rawtypes")

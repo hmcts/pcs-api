@@ -10,6 +10,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -175,20 +176,6 @@ class DraftProgressServiceTest {
     }
 
     @Test
-    void shouldSaveAnswersWithoutRecordingPageThatWasNotAccepted() {
-        // Given
-        PCSCase caseData = PCSCase.builder().build();
-
-        // When
-        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "noticeDetails", false, caseData,
-                              underTest.snapshot(caseData));
-
-        // Then
-        verify(draftCaseDataService).patchUnsubmittedEventData(
-            CASE_REFERENCE, caseData, resumePossessionClaim, DraftChanges.NONE);
-    }
-
-    @Test
     void shouldRemoveAnswersACallbackClearedAndUnsaveThePagesThatOwnThem() {
         // Given
         givenPages(Map.of("noticeDetails", Set.of("noticeServed"), "rent", Set.of("showRentSectionPage")),
@@ -256,7 +243,7 @@ class DraftProgressServiceTest {
     }
 
     @Test
-    void shouldChangeNothingButTheAnswersWhenThePageIsRejected() {
+    void shouldSaveTheAnswersButUnsaveThePageWhenItIsRejected() {
         // Given
         givenPages(Map.of("rent", Set.of("showRentSectionPage")), Map.of());
         PCSCase caseData = PCSCase.builder().showRentSectionPage(YesOrNo.YES).noticeServed(YesOrNo.YES).build();
@@ -269,7 +256,8 @@ class DraftProgressServiceTest {
 
         // Then
         verify(draftCaseDataService).patchUnsubmittedEventData(
-            CASE_REFERENCE, caseData, resumePossessionClaim, DraftChanges.NONE);
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of(), Set.of(), Set.of("checkingNotice"), Set.of()));
     }
 
     @Test
@@ -343,44 +331,41 @@ class DraftProgressServiceTest {
     }
 
     @Test
-    void shouldFindTheSectionsThatHaveAnAnswerOnAShownPage() {
-        // Given
-        TaskList<PCSCase> taskList = givenSectionsWithAnswerOnFirstPage();
-        taskList.setEventPages(() -> new EventPages(
-            Map.of("aboutPage", Set.of("noticeServed", "claimantType"),
-                   "tenancyPage", Set.of("claimMadeFor"),
-                   "circumstancesPage", Set.of("additionalDocuments")),
-            Map.of("circumstancesPage", "wantToUploadDocuments=\"YES\"")));
-        PCSCase answers = PCSCase.builder()
-            .claimMadeFor(ClaimMadeFor.A_CLIENT)
-            .additionalDocuments(java.util.List.of())
-            .build();
+    void shouldReadTheEverSavedPagesThatAreShown() {
+        // Given: a section's page was saved, and later unsaved, and another page is now hidden
+        givenPages(Map.of(), Map.of("hiddenPage", "wantToUploadDocuments=\"YES\""));
+        givenDraft("{\"savedPageIds\":[],\"everSavedPageIds\":[\"aboutPage\",\"hiddenPage\"]}");
 
         // When
-        Set<String> sectionIds = underTest.sectionIdsWithAnswers(resumePossessionClaim, answers);
+        Set<String> everSaved = underTest.everSavedVisiblePageIds(CASE_REFERENCE, resumePossessionClaim,
+                                                                   PCSCase.builder().build());
 
-        // Then: tenancy has an answer; about you has only the options of a list, and circumstances has none
-        assertThat(sectionIds).containsExactly("tenancy");
+        // Then
+        assertThat(everSaved).containsExactly("aboutPage");
     }
 
     @Test
-    void shouldNotCountTheOptionsOfAListAsAnAnswerButCountTheChoice() throws Exception {
-        // Given
-        TaskList<PCSCase> taskList = givenSectionsWithAnswerOnFirstPage();
-        taskList.setEventPages(() -> new EventPages(Map.of("aboutPage", Set.of("claimantType")), Map.of()));
-        PCSCase optionsOnly = objectMapper.readValue(
-            "{\"claimantType\":{\"listItems\":[{\"code\":\"A\",\"label\":\"A\"}]}}", PCSCase.class);
-        PCSCase chosen = objectMapper.readValue(
-            "{\"claimantType\":{\"value\":{\"code\":\"A\",\"label\":\"A\"},\"listItems\":[]}}",
-            PCSCase.class);
+    void shouldOnlyCompareAndClearTheMembersOfAComplexKeyTheUserCanAnswer() {
+        // Given: the draft holds a read-only member the payload does not carry
+        givenSectionsWithAnswerOnFirstPage().setEventPages(() -> new EventPages(
+            Map.of("aboutPage", Set.of("clientClaimantDetails")), Map.of(),
+            Map.of("clientClaimantDetails", Set.of("firstName", "lastName"))));
+        givenDraft("{\"clientClaimantDetails\":{\"firstName\":\"Ann\",\"addressSectionLabel\":\"kept\"}}");
+        PCSCase caseData = PCSCase.builder()
+            .clientClaimantDetails(ClientClaimantDetails.builder().firstName("Ann").build()).build();
 
-        // Then
-        assertThat(underTest.sectionIdsWithAnswers(resumePossessionClaim, optionsOnly)).isEmpty();
-        assertThat(underTest.sectionIdsWithAnswers(resumePossessionClaim, chosen)).containsExactly("about");
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "aboutPage", true, caseData,
+                              underTest.snapshot(caseData));
+
+        // Then: no change, the empty editable member is cleared, and nothing is replaced wholesale
+        verify(draftCaseDataService).patchUnsubmittedEventData(
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of("aboutPage"), Set.of("/clientClaimantDetails/lastName"), Set.of(), Set.of()));
     }
 
     private TaskList<PCSCase> givenSectionsWithAnswerOnFirstPage() {
-        TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
         TaskListSection<PCSCase> about = TaskListSection.<PCSCase>builder("about", "About", "Group").build();
         TaskListSection<PCSCase> tenancy = TaskListSection.<PCSCase>builder("tenancy", "Tenancy", "Group")
             .terminalPages("tenancyLast").build();
@@ -501,7 +486,7 @@ class DraftProgressServiceTest {
     }
 
     private void givenPages(Map<String, Set<String>> ownedKeys, Map<String, String> showConditions) {
-        TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
         taskList.setEventPages(() -> new EventPages(ownedKeys, showConditions));
         taskListRegistry.register(resumePossessionClaim, taskList);
     }
@@ -552,14 +537,15 @@ class DraftProgressServiceTest {
         PCSCase answers = PCSCase.builder().build();
 
         // When / Then
+        when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim)).thenReturn(true);
         givenDraft("{\"savedPageIds\":[\"tenancyLast\"]}");
         assertThat(underTest.isReadyToSubmit(CASE_REFERENCE, resumePossessionClaim, answers)).isFalse();
     }
 
     @Test
-    void shouldBeReadyToSubmitOnceAllSectionsButTheFinalOneAreDone() {
+    void shouldBeReadyToSubmitWithADraftWhoseSectionsAreAllDoneButTheFinalOne() {
         // Given
-        TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
         TaskListSection<PCSCase> about = TaskListSection.<PCSCase>builder("about", "About", "Group")
             .terminalPages("aboutLast").build();
         TaskListSection<PCSCase> submit = TaskListSection.<PCSCase>builder("submit", "Submit", "Group")
@@ -572,21 +558,37 @@ class DraftProgressServiceTest {
         PCSCase answers = PCSCase.builder().build();
 
         // Then
+        when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim)).thenReturn(true);
         givenDraft("{\"savedPageIds\":[\"aboutLast\"]}");
         assertThat(underTest.isReadyToSubmit(CASE_REFERENCE, resumePossessionClaim, answers)).isTrue();
     }
 
     @Test
-    void shouldNotBeReadyToSubmitWithoutADraft() {
-        // Given
-        TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+    void shouldBeReadyToSubmitWhenThereIsNoDraft() {
+        // Given: a direct API submit, as testing support and functional tests make, which no page has saved a draft for
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
         TaskListSection<PCSCase> about = TaskListSection.<PCSCase>builder("about", "About", "Group")
             .terminalPages("aboutLast").build();
         taskList.addSection(about);
         about.addPage("aboutLast");
         taskListRegistry.register(resumePossessionClaim, taskList);
-        when(draftCaseDataService.getUnsubmittedCaseDataJson(CASE_REFERENCE, resumePossessionClaim))
-            .thenReturn(Optional.empty());
+
+        // Then
+        assertThat(underTest.isReadyToSubmit(CASE_REFERENCE, resumePossessionClaim, PCSCase.builder().build()))
+            .isTrue();
+    }
+
+    @Test
+    void shouldNotBeReadyToSubmitWithADraftThatHasNoProgress() {
+        // Given: a draft saved before progress was recorded
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
+        TaskListSection<PCSCase> about = TaskListSection.<PCSCase>builder("about", "About", "Group")
+            .terminalPages("aboutLast").build();
+        taskList.addSection(about);
+        about.addPage("aboutLast");
+        taskListRegistry.register(resumePossessionClaim, taskList);
+        when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim)).thenReturn(true);
+        givenDraft("{\"noticeServed\":\"YES\"}");
 
         // Then
         assertThat(underTest.isReadyToSubmit(CASE_REFERENCE, resumePossessionClaim, PCSCase.builder().build()))

@@ -16,6 +16,8 @@ public record DraftChanges(Set<String> savedPageIds, Set<String> removedPointers
                            Set<String> replacedKeys) {
 
     public static final String SAVED_PAGE_IDS_KEY = "savedPageIds";
+    /** Pages that have ever been saved, which stay recorded when a page is unsaved. */
+    public static final String EVER_SAVED_PAGE_IDS_KEY = "everSavedPageIds";
     public static final DraftChanges NONE = new DraftChanges(Set.of(), Set.of(), Set.of(), Set.of());
 
     public DraftChanges {

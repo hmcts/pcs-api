@@ -24,9 +24,9 @@ import java.beans.PropertyDescriptor;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.IntStream;
-import java.util.stream.StreamSupport;
 
 /**
  * Keeps a task list event's draft complete as the user moves between sections, and records which pages they have
@@ -54,7 +54,7 @@ public class DraftProgressService {
     /** Answers for the private landlord journey, which the case does not use while the journey is off. */
     private static final Set<String> PRIVATE_LANDLORD_KEYS = Set.of("claimMadeFor", "clientClaimantDetails");
 
-    /** The options of a list field, which are on offer rather than chosen. */
+    /** The options of a list field, which are on offer, and the same for every user, rather than chosen. */
     private static final Set<String> LIST_OPTION_KEYS = Set.of("listItems", "list_items");
 
     private static final String FEATURE_FLAGS_KEY = "featureFlags";
@@ -106,7 +106,7 @@ public class DraftProgressService {
 
                 ObjectNode draft = (ObjectNode) objectMapper.readTree(savedJson);
                 draft.remove(TRANSIENT_KEYS);
-                draft.remove(pages.ownedKeys(currentPageId));
+                pages.removeAnswers(draft, pages.ownedKeys(currentPageId));
                 if (!privateLandlordJourneyIsOn(liveFlagValues)) {
                     draft.remove(PRIVATE_LANDLORD_KEYS);
                 }
@@ -119,7 +119,7 @@ public class DraftProgressService {
                 Set<String> hiddenKeys = pages.answerKeysOf(
                     pages.hiddenPages(withLiveFlags(merged, liveFlags), currentPageSet(currentPageId)));
                 if (!hiddenKeys.isEmpty()) {
-                    draft.remove(hiddenKeys);
+                    pages.removeAnswers(draft, hiddenKeys);
                     merged = (ObjectNode) objectMapper.readTree(draftCaseJsonMerger.mergeJson(
                         objectMapper.writeValueAsString(draft), payloadJson));
                 }
@@ -155,7 +155,9 @@ public class DraftProgressService {
             return;
         }
         if (!pageAccepted) {
-            draftCaseDataService.patchUnsubmittedEventData(caseReference, caseData, eventId, DraftChanges.NONE);
+            draftCaseDataService.patchUnsubmittedEventData(
+                caseReference, caseData, eventId,
+                new DraftChanges(Set.of(), Set.of(), pageId == null ? Set.of() : Set.of(pageId), Set.of()));
             return;
         }
 
@@ -166,25 +168,37 @@ public class DraftProgressService {
         Set<String> clearedByCallback = new HashSet<>();
         collectRemovedPointers(JsonPointer.empty(), before, after, clearedByCallback);
         Set<String> removed = new HashSet<>(clearedByCallback);
-        ownedKeys.stream()
-            .filter(key -> isEmpty(after.get(key)))
-            .forEach(key -> removed.add(JsonPointer.empty().appendProperty(key).toString()));
+        Set<String> replaced = new HashSet<>();
+        for (String key : ownedKeys) {
+            Optional<Set<String>> members = pages.editableMembers(key);
+            if (members.isPresent()) {
+                members.get().stream()
+                    .filter(member -> isEmpty(memberOf(after.get(key), member)))
+                    .forEach(member -> removed.add(
+                        JsonPointer.empty().appendProperty(key).appendProperty(member).toString()));
+            } else {
+                replaced.add(key);
+                if (isEmpty(after.get(key))) {
+                    removed.add(JsonPointer.empty().appendProperty(key).toString());
+                }
+            }
+        }
 
         Set<String> clearedKeys = new HashSet<>();
         clearedByCallback.forEach(pointer -> clearedKeys.add(JsonPointer.compile(pointer).getMatchingProperty()));
         Set<String> unsaved = pages.pagesOwning(clearedKeys, pageId);
-        if (changesAnAnswer(caseReference, eventId, ownedKeys, after)) {
+        if (changesAnAnswer(caseReference, eventId, pages, ownedKeys, after)) {
             unsaved.addAll(terminalPagesToReopen(eventId, pageId, caseData));
         }
 
         draftCaseDataService.patchUnsubmittedEventData(
             caseReference, caseData, eventId,
-            new DraftChanges(pageId == null ? Set.of() : Set.of(pageId), removed, unsaved, ownedKeys));
+            new DraftChanges(pageId == null ? Set.of() : Set.of(pageId), removed, unsaved, replaced));
     }
 
     public Set<String> savedPageIds(long caseReference, EventId eventId) {
         return draftCaseDataService.getUnsubmittedCaseDataJson(caseReference, eventId)
-            .map(this::readSavedPageIds)
+            .map(json -> readPageIds(json, DraftChanges.SAVED_PAGE_IDS_KEY))
             .orElse(Set.of());
     }
 
@@ -200,10 +214,15 @@ public class DraftProgressService {
 
     /**
      * Whether every section other than the final one, where it applies, is Done for the merged {@code answers}.
-     * Citizens are not held to the task list.
+     * Citizens are not held to the task list, and neither is a submit with no draft for this event and the current
+     * user or organisation. Every Manage Case page has a saving mid-event, so a submit made through the UI, even by
+     * a deep link to the final section, has a draft and is checked. Only direct API callers, such as testing support
+     * and functional tests, submit with none. A draft that exists but has no progress, as an older one does, is
+     * still checked.
      */
     public boolean isReadyToSubmit(long caseReference, EventId eventId, PCSCase answers) {
-        if (securityContextService.isCitizen()) {
+        if (securityContextService.isCitizen()
+            || !draftCaseDataService.hasUnsubmittedCaseData(caseReference, eventId)) {
             return true;
         }
         return taskListRegistry.find(eventId)
@@ -215,29 +234,54 @@ public class DraftProgressService {
     }
 
     /**
-     * The sections with an answer in {@code answers} on a page that is shown, whether or not a page of them has been
-     * saved. The options of a list are not answers.
+     * The pages that have ever been saved and are shown for {@code answers}: a section with one is In progress
+     * even when its terminal pages have been unsaved.
      */
-    public Set<String> sectionIdsWithAnswers(EventId eventId, PCSCase answers) {
-        EventPages pages = pagesFor(eventId);
-        JsonNode data = withLiveFlags(snapshot(answers), asJson(liveFeatureFlags()));
-        Set<String> hidden = pages.hiddenPages(data, Set.of());
-        Set<String> sectionIds = new HashSet<>();
-        taskListRegistry.find(eventId).ifPresent(taskList -> taskList.getSections().stream()
-            .filter(section -> section.getPageIds().stream()
-                .filter(page -> !hidden.contains(page))
-                .flatMap(page -> pages.ownedKeys(page).stream())
-                .anyMatch(key -> hasAnswer(data.get(key))))
-            .forEach(section -> sectionIds.add(section.getId())));
-        return sectionIds;
+    public Set<String> everSavedVisiblePageIds(long caseReference, EventId eventId, PCSCase answers) {
+        Set<String> everSaved = draftCaseDataService.getUnsubmittedCaseDataJson(caseReference, eventId)
+            .map(json -> readPageIds(json, DraftChanges.EVER_SAVED_PAGE_IDS_KEY))
+            .orElseGet(HashSet::new);
+        everSaved.removeAll(pagesFor(eventId).hiddenPages(
+            withLiveFlags(snapshot(answers), asJson(liveFeatureFlags())), Set.of()));
+        return everSaved;
     }
 
-    /** Whether the user's answer for any of the keys replaces or clears one the draft held. */
-    private boolean changesAnAnswer(long caseReference, EventId eventId, Set<String> keys, JsonNode after) {
+    /**
+     * Whether the user's answer for any of the keys replaces or clears one the draft held. Only what the user can
+     * answer counts: the members of a complex key that are read-only, and the options of a list, are filled in by
+     * the service and are the same for any user.
+     */
+    private boolean changesAnAnswer(long caseReference, EventId eventId, EventPages pages, Set<String> keys,
+                                    JsonNode after) {
         JsonNode saved = draftCaseDataService.getUnsubmittedCaseDataJson(caseReference, eventId)
             .map(this::readTree)
             .orElse(null);
-        return keys.stream().anyMatch(key -> replacesAnAnswer(saved == null ? null : saved.get(key), after.get(key)));
+        return keys.stream().anyMatch(key -> replacesAnAnswer(
+            answerOf(saved == null ? null : saved.get(key), pages.editableMembers(key)),
+            answerOf(after.get(key), pages.editableMembers(key))));
+    }
+
+    private static JsonNode answerOf(JsonNode value, Optional<Set<String>> editableMembers) {
+        if (value == null) {
+            return null;
+        }
+        JsonNode answer = value.deepCopy();
+        if (editableMembers.isPresent() && answer instanceof ObjectNode complex) {
+            complex.retain(editableMembers.get());
+        }
+        removeListOptions(answer);
+        return answer;
+    }
+
+    private static void removeListOptions(JsonNode node) {
+        if (node instanceof ObjectNode object) {
+            object.remove(LIST_OPTION_KEYS);
+        }
+        node.forEach(DraftProgressService::removeListOptions);
+    }
+
+    private static JsonNode memberOf(JsonNode complex, String member) {
+        return complex == null ? null : complex.get(member);
     }
 
     /** A change is an answer the draft held being replaced or cleared; a first answer is not one. */
@@ -301,9 +345,9 @@ public class DraftProgressService {
         return pageId == null ? Set.of() : Set.of(pageId);
     }
 
-    private Set<String> readSavedPageIds(String draftJson) {
+    private Set<String> readPageIds(String draftJson, String key) {
         Set<String> pageIds = new HashSet<>();
-        JsonNode pages = readTree(draftJson).get(DraftChanges.SAVED_PAGE_IDS_KEY);
+        JsonNode pages = readTree(draftJson).get(key);
         if (pages != null && pages.isArray()) {
             pages.forEach(page -> pageIds.add(page.asText()));
         }
@@ -338,24 +382,6 @@ public class DraftProgressService {
                 collectRemovedPointers(fieldPointer, field.getValue(), afterValue, removed);
             }
         });
-    }
-
-    private static boolean hasAnswer(JsonNode value) {
-        if (value == null || value.isNull()) {
-            return false;
-        }
-        if (value.isTextual()) {
-            return !value.asText().isEmpty();
-        }
-        if (value.isArray()) {
-            return StreamSupport.stream(value.spliterator(), false).anyMatch(DraftProgressService::hasAnswer);
-        }
-        if (value.isObject()) {
-            return value.properties().stream()
-                .filter(entry -> !LIST_OPTION_KEYS.contains(entry.getKey()))
-                .anyMatch(entry -> hasAnswer(entry.getValue()));
-        }
-        return true;
     }
 
     private static void copyNonNullProperties(Object source, Object target) {

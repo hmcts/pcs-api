@@ -88,15 +88,29 @@ public class DraftCaseJsonMerger {
         if (changes.savedPageIds().isEmpty() && changes.unsavedPageIds().isEmpty()) {
             return;
         }
-        Set<String> pages = new TreeSet<>();
-        JsonNode existing = draft.get(DraftChanges.SAVED_PAGE_IDS_KEY);
-        if (existing instanceof ArrayNode existingPages) {
-            existingPages.forEach(page -> pages.add(page.asText()));
-        }
+        Set<String> pages = pageIdsAt(draft, DraftChanges.SAVED_PAGE_IDS_KEY);
         pages.removeAll(changes.unsavedPageIds());
         pages.addAll(changes.savedPageIds());
-        ArrayNode merged = draft.putArray(DraftChanges.SAVED_PAGE_IDS_KEY);
-        pages.forEach(merged::add);
+        writePageIds(draft, DraftChanges.SAVED_PAGE_IDS_KEY, pages);
+
+        if (!changes.savedPageIds().isEmpty()) {
+            Set<String> everSaved = pageIdsAt(draft, DraftChanges.EVER_SAVED_PAGE_IDS_KEY);
+            everSaved.addAll(changes.savedPageIds());
+            writePageIds(draft, DraftChanges.EVER_SAVED_PAGE_IDS_KEY, everSaved);
+        }
+    }
+
+    private Set<String> pageIdsAt(ObjectNode draft, String key) {
+        Set<String> pages = new TreeSet<>();
+        if (draft.get(key) instanceof ArrayNode existingPages) {
+            existingPages.forEach(page -> pages.add(page.asText()));
+        }
+        return pages;
+    }
+
+    private void writePageIds(ObjectNode draft, String key, Set<String> pages) {
+        ArrayNode written = draft.putArray(key);
+        pages.forEach(written::add);
     }
 
     /**

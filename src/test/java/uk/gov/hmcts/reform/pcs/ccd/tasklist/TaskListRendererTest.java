@@ -12,7 +12,7 @@ class TaskListRendererTest {
     @Test
     void shouldRenderGroupsAsHeadingsWithTaskListItems() {
         // Given
-        TaskList<Object> taskList = new TaskList<>("makeClaim");
+        TaskList<Object> taskList = new TaskList<>("PCS", "PCS", "makeClaim");
         addSection(taskList, "about", "About you", "1. Your claim", "aboutPage");
         addSection(taskList, "defendants", "About the defendants", "1. Your claim", "defendantPage");
         addSection(taskList, "evidence", "Upload documents", "2. Provide evidence", "uploadPage");
@@ -33,7 +33,7 @@ class TaskListRendererTest {
     @Test
     void shouldLinkAvailableSectionsToTheEntryPageOfTheEvent() {
         // Given
-        TaskList<Object> taskList = new TaskList<>("makeClaim");
+        TaskList<Object> taskList = new TaskList<>("PCS", "PCS", "makeClaim");
         addSection(taskList, "about", "About you", "Group", "aboutPage");
 
         // When
@@ -42,7 +42,7 @@ class TaskListRendererTest {
         // Then
         assertThat(html)
             .contains("<a class=\"govuk-link govuk-task-list__link\" "
-                          + "href=\"/cases/case-details/${[CASE_REFERENCE]}/trigger/makeClaim/makeClaimaboutPage\" "
+                          + "href=\"/cases/case-details/PCS/PCS/${[CASE_REFERENCE]}/trigger/makeClaim/makeClaimaboutPage\" "
                           + "aria-describedby=\"task-list-about-status\">About you</a>")
             .contains("<div class=\"govuk-task-list__status\" id=\"task-list-about-status\">"
                           + "<strong class=\"govuk-tag govuk-tag--blue\">Available</strong></div>");
@@ -51,7 +51,7 @@ class TaskListRendererTest {
     @Test
     void shouldColourTagsByStatus() {
         // Given
-        TaskList<Object> taskList = new TaskList<>("makeClaim");
+        TaskList<Object> taskList = new TaskList<>("PCS", "PCS", "makeClaim");
         addSection(taskList, "available", "Available one", "Group", "p1");
         addSection(taskList, "progress", "Progress one", "Group", "p2", "p2b");
         addSection(taskList, "done", "Done one", "Group", "p3");
@@ -69,7 +69,7 @@ class TaskListRendererTest {
     @Test
     void shouldNotLinkSectionsThatAreNotAvailableYet() {
         // Given
-        TaskList<Object> taskList = new TaskList<>("makeClaim");
+        TaskList<Object> taskList = new TaskList<>("PCS", "PCS", "makeClaim");
         addSection(taskList, "about", "About you", "Group", "aboutPage");
         TaskListSection<Object> submit = TaskListSection.builder("submit", "Check and submit", "Review")
             .requiresOtherSectionsDone()
@@ -90,7 +90,7 @@ class TaskListRendererTest {
     @Test
     void shouldEscapeTitles() {
         // Given
-        TaskList<Object> taskList = new TaskList<>("makeClaim");
+        TaskList<Object> taskList = new TaskList<>("PCS", "PCS", "makeClaim");
         addSection(taskList, "about", "Rent & <arrears>", "Group", "aboutPage");
 
         // When
@@ -103,7 +103,7 @@ class TaskListRendererTest {
     @Test
     void shouldProduceNoBlankLinesOrIndentationSoMarkdownLeavesTheHtmlAlone() {
         // Given
-        TaskList<Object> taskList = new TaskList<>("makeClaim");
+        TaskList<Object> taskList = new TaskList<>("PCS", "PCS", "makeClaim");
         addSection(taskList, "about", "About you", "Group", "aboutPage");
 
         // When
@@ -131,4 +131,19 @@ class TaskListRendererTest {
     private static int countOccurrences(String text, String token) {
         return text.split(Pattern.quote(token), -1).length - 1;
     }
+
+    @Test
+    void shouldRouteLinksByTheTaskListsJurisdictionAndSuffixedCaseType() {
+        // Given
+        TaskList<Object> taskList = new TaskList<>("JURISDICTION", "CASE-TYPE-123", "makeClaim");
+        addSection(taskList, "about", "About you", "Group", "aboutPage");
+
+        // When
+        String html = taskList.render(new Object(), Set.of(), Set.of());
+
+        // Then
+        assertThat(html).contains("href=\"/cases/case-details/JURISDICTION/CASE-TYPE-123/${[CASE_REFERENCE]}"
+                                      + "/trigger/makeClaim/makeClaimaboutPage\"");
+    }
+
 }

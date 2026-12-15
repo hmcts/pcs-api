@@ -326,8 +326,8 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
             ? draftProgressService.savedVisiblePageIds(caseReference, resumePossessionClaim, answers)
             : Set.of();
 
-        Set<String> sectionIdsWithAnswers = hasUnsubmittedCaseData
-            ? draftProgressService.sectionIdsWithAnswers(resumePossessionClaim, answers)
+        Set<String> everSavedPageIds = hasUnsubmittedCaseData
+            ? draftProgressService.everSavedVisiblePageIds(caseReference, resumePossessionClaim, answers)
             : Set.of();
 
         String heading = hasUnsubmittedCaseData ? "Resume claim" : "Provide more details about your claim";
@@ -341,7 +341,7 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
             %s<p class="govuk-body govuk-!-font-size-19">
             <span><a class="govuk-link--no-visited-state" href="/cases">Cancel</a></span>
             </p>
-            """.formatted(heading, introduction, taskList.render(answers, savedPageIds, sectionIdsWithAnswers));
+            """.formatted(heading, introduction, taskList.render(answers, savedPageIds, everSavedPageIds));
     }
 
     private Optional<PartyEntity> findPartyForCurrentUser(PcsCaseEntity pcsCaseEntity) {

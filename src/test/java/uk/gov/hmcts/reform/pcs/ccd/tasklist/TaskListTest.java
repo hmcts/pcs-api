@@ -21,7 +21,7 @@ class TaskListTest {
 
     @BeforeEach
     void setUp() {
-        underTest = new TaskList<>("makeClaim");
+        underTest = new TaskList<>("PCS", "PCS", "makeClaim");
 
         about = TaskListSection.<Claim>builder("about", "About you", "1. Claim")
             .entryPage(claim -> "Wales".equals(claim.country()) ? "aboutWales" : "aboutEngland")
@@ -197,25 +197,25 @@ class TaskListTest {
     }
 
     @Test
-    void shouldBeInProgressWhenASectionHasAnswersButNoPageIsSaved() {
-        List<SectionStatus<Claim>> statuses = statusesOf(new Claim("England", true), Set.of(), Set.of("about"));
+    void shouldBeInProgressWhenAPageOfASectionWasSavedBeforeButIsNotNow() {
+        List<SectionStatus<Claim>> statuses = statusesOf(new Claim("England", true), Set.of(), Set.of("aboutEngland"));
 
         assertThat(statuses).extracting(SectionStatus::status)
             .containsExactly(TaskStatus.IN_PROGRESS, TaskStatus.AVAILABLE, TaskStatus.NOT_AVAILABLE_YET);
     }
 
     @Test
-    void shouldBeDoneWhenATerminalPageIsSavedWhateverAnswersItHas() {
+    void shouldBeDoneWhenATerminalPageIsSavedWhateverWasSavedBefore() {
         List<SectionStatus<Claim>> statuses = statusesOf(new Claim("England", true), Set.of("aboutLast"),
-                                                                 Set.of("about"));
+                                                                 Set.of("aboutEngland"));
 
         assertThat(statuses.getFirst().status()).isEqualTo(TaskStatus.DONE);
     }
 
     @Test
-    void shouldNotUnlockASectionThatNeedsOthersJustBecauseTheyHaveAnswers() {
+    void shouldNotUnlockASectionThatNeedsOthersJustBecauseTheyWereWorkedOn() {
         List<SectionStatus<Claim>> statuses = statusesOf(new Claim("England", true), Set.of(),
-                                                                 Set.of("about", "rent", "submit"));
+                                                                 Set.of("aboutEngland", "rentFirst", "sot"));
 
         assertThat(statuses.getLast().status()).isEqualTo(TaskStatus.NOT_AVAILABLE_YET);
     }

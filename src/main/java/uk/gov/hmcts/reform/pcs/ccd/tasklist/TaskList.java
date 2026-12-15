@@ -14,11 +14,19 @@ import java.util.function.Supplier;
  */
 public class TaskList<T> {
 
+    private final String jurisdictionId;
+    private final String caseTypeId;
     private final String eventId;
     private final List<TaskListSection<T>> sections = new ArrayList<>();
     private Supplier<EventPages> eventPages = () -> new EventPages(Map.of(), Map.of());
 
-    public TaskList(String eventId) {
+    /**
+     * A task list whose links open the event's pages on the case, which Manage Case routes by jurisdiction and case
+     * type.
+     */
+    public TaskList(String jurisdictionId, String caseTypeId, String eventId) {
+        this.jurisdictionId = jurisdictionId;
+        this.caseTypeId = caseTypeId;
         this.eventId = eventId;
     }
 
@@ -45,11 +53,11 @@ public class TaskList<T> {
      * Statuses of the sections that apply to the claim, in declared order. A section is Done once one of its
      * terminal pages has been saved, In progress once any of its pages has, and Available otherwise. A section
      * that requires other sections is Not available yet until each of them, where it applies, is Done. A section
-     * that has answers in the draft is In progress even before a page of it is saved.
+     * that has had a page saved is In progress even after its terminal pages are no longer saved.
      *
-     * @param sectionIdsWithAnswers IDs of sections whose pages have an answer in the draft
+     * @param everSavedPageIds pages that have ever been saved, whether or not they still are
      */
-    public List<SectionStatus<T>> statuses(T data, Set<String> savedPageIds, Set<String> sectionIdsWithAnswers) {
+    public List<SectionStatus<T>> statuses(T data, Set<String> savedPageIds, Set<String> everSavedPageIds) {
         List<TaskListSection<T>> applicable = sections.stream()
             .filter(section -> section.appliesTo(data))
             .toList();
@@ -57,24 +65,25 @@ public class TaskList<T> {
         return applicable.stream()
             .map(section -> new SectionStatus<>(
                 section,
-                statusOf(section, applicable, data, savedPageIds, sectionIdsWithAnswers),
+                statusOf(section, applicable, data, savedPageIds, everSavedPageIds),
                 section.entryPageFor(data)))
             .toList();
     }
 
-    public String render(T data, Set<String> savedPageIds, Set<String> sectionIdsWithAnswers) {
-        return TaskListRenderer.render(eventId, statuses(data, savedPageIds, sectionIdsWithAnswers));
+    public String render(T data, Set<String> savedPageIds, Set<String> everSavedPageIds) {
+        return TaskListRenderer.render(
+            jurisdictionId, caseTypeId, eventId, statuses(data, savedPageIds, everSavedPageIds));
     }
 
     private TaskStatus statusOf(TaskListSection<T> section,
                                 List<TaskListSection<T>> applicable,
                                 T data,
                                 Set<String> savedPageIds,
-                                Set<String> sectionIdsWithAnswers) {
+                                Set<String> everSavedPageIds) {
         if (!prerequisitesAreDone(section, applicable, data, savedPageIds)) {
             return TaskStatus.NOT_AVAILABLE_YET;
         }
-        return ownStatus(section, data, savedPageIds, sectionIdsWithAnswers);
+        return ownStatus(section, data, savedPageIds, everSavedPageIds);
     }
 
     private boolean prerequisitesAreDone(TaskListSection<T> section,
@@ -89,11 +98,11 @@ public class TaskList<T> {
     }
 
     private TaskStatus ownStatus(TaskListSection<T> section, T data, Set<String> savedPageIds,
-                                 Set<String> sectionIdsWithAnswers) {
+                                 Set<String> everSavedPageIds) {
         if (section.isCompleted(data, savedPageIds)) {
             return TaskStatus.DONE;
         }
-        boolean started = section.hasSavedPage(savedPageIds) || sectionIdsWithAnswers.contains(section.getId());
+        boolean started = section.hasSavedPage(savedPageIds) || section.hasSavedPage(everSavedPageIds);
         return started ? TaskStatus.IN_PROGRESS : TaskStatus.AVAILABLE;
     }
 }

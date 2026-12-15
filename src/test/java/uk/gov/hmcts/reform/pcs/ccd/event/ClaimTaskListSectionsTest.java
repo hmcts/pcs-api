@@ -26,7 +26,7 @@ class ClaimTaskListSectionsTest {
     @Test
     void shouldDeclareSectionsInTheOrderOfTheCitizenTaskListWithTheirGroups() {
         // Given
-        TaskList<PCSCase> taskList = new TaskList<>("resumePossessionClaim");
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", "resumePossessionClaim");
         List.of(ClaimTaskListSections.aboutYou(), ClaimTaskListSections.aboutTheDefendants(),
                 ClaimTaskListSections.aboutTheTenancy(), ClaimTaskListSections.aboutTheNotice(),
                 ClaimTaskListSections.proofOfRentArrears(), ClaimTaskListSections.circumstances(),
@@ -132,7 +132,7 @@ class ClaimTaskListSectionsTest {
     @Test
     void shouldHoldEverySectionExceptAboutYouUntilAboutYouIsDone() {
         // Given
-        TaskList<PCSCase> taskList = new TaskList<>("resumePossessionClaim");
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", "resumePossessionClaim");
         TaskListSection<PCSCase> aboutYou = ClaimTaskListSections.aboutYou();
         taskList.addSection(aboutYou);
         aboutYou.addPage("claimantInformation");
@@ -216,7 +216,7 @@ class ClaimTaskListSectionsTest {
     @Test
     void shouldHoldSubmitSectionUntilEveryOtherApplicableSectionIsDone() {
         // Given
-        TaskList<PCSCase> taskList = new TaskList<>("resumePossessionClaim");
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", "resumePossessionClaim");
         TaskListSection<PCSCase> defendants = ClaimTaskListSections.aboutTheDefendants();
         TaskListSection<PCSCase> submit = ClaimTaskListSections.checkYourAnswersAndSubmit();
         taskList.addSection(defendants);
@@ -237,6 +237,26 @@ class ClaimTaskListSectionsTest {
             .containsExactlyInAnyOrder("noticeDetails", "checkingNotice", "walesCheckingNotice");
         assertThat(ClaimTaskListSections.aboutTheDefendants().allTerminalPagesFor(ENGLAND))
             .containsExactly("defendantsDetails");
+    }
+
+    @Test
+    void shouldKeepCircumstancesAvailableWhenOnlyAboutYouHasBeenWorkedOn() {
+        // Given
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", "resumePossessionClaim");
+        TaskListSection<PCSCase> aboutYou = ClaimTaskListSections.aboutYou();
+        taskList.addSection(aboutYou);
+        aboutYou.addPage("contactPreferences");
+        TaskListSection<PCSCase> circumstances = ClaimTaskListSections.circumstances();
+        taskList.addSection(circumstances);
+        circumstances.addPage("claimantCircumstances");
+
+        // When: About you is done and has been saved, and nothing of Circumstances has
+        List<SectionStatus<PCSCase>> statuses = taskList.statuses(
+            ENGLAND, Set.of("contactPreferences"), Set.of("contactPreferences"));
+
+        // Then
+        assertThat(statuses).extracting(SectionStatus::status)
+            .containsExactly(TaskStatus.DONE, TaskStatus.AVAILABLE);
     }
 
 }

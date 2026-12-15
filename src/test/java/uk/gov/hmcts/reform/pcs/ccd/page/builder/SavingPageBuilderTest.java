@@ -137,7 +137,7 @@ class SavingPageBuilderTest {
 
         @BeforeEach
         void setUpTaskList() {
-            taskList = new TaskList<>(eventId.name());
+            taskList = new TaskList<>("PCS", "PCS", eventId.name());
             taskListBuilder = new SavingPageBuilder(
                 draftCaseDataService, eventBuilder, eventId, draftProgressService, taskList);
         }

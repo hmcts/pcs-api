@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.page.builder;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.Event.EventBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.CaseType;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
@@ -30,7 +31,8 @@ public class SavingPageBuilderFactory {
      */
     public SavingPageBuilder createWithTaskList(EventBuilder<PCSCase, UserRole, State> eventBuilder,
                                                 EventId eventId) {
-        TaskList<PCSCase> taskList = new TaskList<>(eventId.name());
+        TaskList<PCSCase> taskList = new TaskList<>(
+            CaseType.getJurisdictionId(), CaseType.getCaseType(), eventId.name());
         taskListRegistry.register(eventId, taskList);
         return new SavingPageBuilder(draftCaseDataService, eventBuilder, eventId, draftProgressService, taskList);
     }

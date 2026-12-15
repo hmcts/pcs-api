@@ -596,7 +596,7 @@ class PCSCaseViewTest {
 
         @BeforeEach
         void setUpTaskList() {
-            TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+            TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
             TaskListSection<PCSCase> section = TaskListSection.<PCSCase>builder("defendants", SECTION_TITLE, "Group")
                 .terminalPages("defendantsDetails")
                 .build();
@@ -613,7 +613,8 @@ class PCSCaseViewTest {
             // Then
             assertThat(pcsCase.getNextStepsMarkdown())
                 .contains("Provide more details about your claim")
-                .contains("/trigger/resumePossessionClaim/resumePossessionClaimdefendantsDetails")
+                .contains("/cases/case-details/PCS/PCS/${[CASE_REFERENCE]}/trigger/"
+                          + "resumePossessionClaim/resumePossessionClaimdefendantsDetails")
                 .contains("govuk-tag--blue\">Available")
                 .contains("href=\"/cases\">Cancel</a>")
                 .doesNotContain("govuk-button");
