@@ -9,7 +9,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.CaseBundleRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.SubmittedDraftOrderRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.order.OrderSteps;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
@@ -47,13 +49,18 @@ class OrderCaseContextTest {
     private LocationReferenceService locationReferenceService;
     @Mock
     private SubmittedDraftOrderRepository submittedDraftOrders;
+    @Mock
+    private OrderRepository orderRepository;
+    @Mock
+    private OrderSteps orderSteps;
 
     private OrderCaseContext underTest;
 
     @BeforeEach
     void setUp() {
         underTest = new OrderCaseContext(addressMapper, partyService, caseNameFormatter, orderTasks,
-                                         bundles, bundleView, locationReferenceService, submittedDraftOrders);
+                                         bundles, bundleView, locationReferenceService, submittedDraftOrders,
+                                         orderRepository, orderSteps);
     }
 
     @Test
@@ -80,10 +87,10 @@ class OrderCaseContextTest {
     }
 
     @Test
-    void shouldNameTheCourtByItsCourtNameAlone() {
+    void shouldNameTheCourtAsDocumentsGiveIt() {
         // Given
         CourtVenue venue = mock(CourtVenue.class);
-        when(venue.courtName()).thenReturn("Bradford Combined Court Centre");
+        when(venue.displayName()).thenReturn("Huddersfield County Court and Family Court");
         when(locationReferenceService.getCourtVenues(List.of(COURT))).thenReturn(List.of(venue));
 
         PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder()
@@ -96,6 +103,6 @@ class OrderCaseContextTest {
         OrderStart.CaseContext orderStartCaseContext = underTest.of(pcsCaseEntity);
 
         // Then
-        assertThat(orderStartCaseContext.court()).isEqualTo("Bradford Combined Court Centre");
+        assertThat(orderStartCaseContext.court()).isEqualTo("Huddersfield County Court and Family Court");
     }
 }

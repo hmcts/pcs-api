@@ -68,7 +68,7 @@ public class RentArrears implements CcdPageConfiguration {
                                  </ul>
                                </section>
                                """)
-                    .optional(RentArrearsSection::getStatementDocuments)
+                    .mandatory(RentArrearsSection::getStatementDocuments)
 
                     // ---------- Total arrears ----------
                     .label("rentArrears-totalArrears-separator", "---")
