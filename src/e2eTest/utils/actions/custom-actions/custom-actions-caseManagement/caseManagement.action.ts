@@ -1661,7 +1661,7 @@ private async validateReferenceNumberLengthError() {
       await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
       await performValidation('text', {
         elementType: 'paragraph',
-        text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.addressLine2}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
+        text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
       });
 
       if (featureFlag) {
