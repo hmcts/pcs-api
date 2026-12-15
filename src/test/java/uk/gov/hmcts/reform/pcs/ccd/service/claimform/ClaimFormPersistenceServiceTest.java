@@ -1,8 +1,10 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.claimform;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -18,6 +20,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEnt
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -74,8 +77,18 @@ class ClaimFormPersistenceServiceTest {
     private CitizenPossessionClaimApplicableAnswers applicableAnswers =
         new CitizenPossessionClaimApplicableAnswers(new JacksonConfiguration().draftCaseDataObjectMapper());
 
-    @InjectMocks
     private ClaimFormPersistenceService underTest;
+
+    @BeforeEach
+    void setUp() {
+        underTest = service(true);
+    }
+
+    private ClaimFormPersistenceService service(boolean welshRentStatementEnabled) {
+        return new ClaimFormPersistenceService(pcsCaseService, payloadBuilder, documentImportService,
+            claimActivityLogService, submissionRepository, rentStatementBuilder, documentRepository, objectMapper,
+            applicableAnswers, welshRentStatementEnabled);
+    }
 
     @Test
     void buildsPayloadWhenNotAttached() {
@@ -184,6 +197,26 @@ class ClaimFormPersistenceServiceTest {
         assertThat(payload).hasValueSatisfying(statement -> {
             assertThat(statement.getTotalArrears()).isEqualTo("£950.00");
             assertThat(statement.getRentStatementRows()).hasSize(1);
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "WELSH,true,true", "ENGLISH_AND_WELSH,true,true", "ENGLISH,true,false",
+        "WELSH,false,false", "ENGLISH_AND_WELSH,false,false", "ENGLISH,false,false"})
+    void writesTheRentStatementInWelshOnlyForAWelshClaimWithTheWelshTemplateOn(
+        LanguageUsed language, boolean flag, boolean welsh) throws Exception {
+        ClaimEntity claim = citizenClaim();
+        CitizenClaimSubmissionEntity stored = submission(claim, rentArrears(
+            CitizenClaimRentProofType.TABLE, rows()));
+        when(claim.getLanguageUsed()).thenReturn(language);
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(stored));
+
+        assertThat(service(flag).buildRentStatementPayload(CASE_REFERENCE)).hasValueSatisfying(statement -> {
+            assertThat(statement.isWelsh()).isEqualTo(welsh);
+            // the dates follow the same decision as the template
+            assertThat(statement.getRentStatementRows().getFirst().getDateDue())
+                .isEqualTo(welsh ? "1 Mehefin 2026" : "1 June 2026");
         });
     }
 

@@ -25,8 +25,8 @@ class RentStatementBuilderTest {
 
     @Test
     void returnsNothingWithoutRows() {
-        assertThat(underTest.build(null)).isEmpty();
-        assertThat(underTest.build(List.of())).isEmpty();
+        assertThat(underTest.build(null, false)).isEmpty();
+        assertThat(underTest.build(List.of(), false)).isEmpty();
     }
 
     @Test
@@ -43,6 +43,31 @@ class RentStatementBuilderTest {
         assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDatePaid)
             .containsExactly("5 June 2026", "15 June 2026", "N/A");
         assertThat(payload.getTotalArrears()).isEqualTo("£1,750.00");
+    }
+
+    @Test
+    void writesDatesWithWelshMonthNamesForAWelshClaim() {
+        RentStatementPayload payload = buildWelsh(
+            period("2026-01-28", "2026-01-28", "1000", "2026-02-03", "50"),
+            due("2026-03-28", "2026-03-28", "1000"));
+
+        assertThat(payload.isWelsh()).isTrue();
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDateDue)
+            .containsExactly("28 Ionawr 2026", "28 Mawrth 2026");
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDatePaid)
+            .containsExactly("3 Chwefror 2026", RentStatementBuilder.NO_PAYMENT_DATE_WELSH);
+        // money is formatted as for English
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getAmountDue)
+            .containsExactly("£1,000.00", "£1,000.00");
+    }
+
+    @Test
+    void writesDatesWithEnglishMonthNamesForAnEnglishClaim() {
+        RentStatementPayload payload = build(due("2026-01-28", "2026-01-28", "1000"));
+
+        assertThat(payload.isWelsh()).isFalse();
+        assertThat(payload.getRentStatementRows()).extracting(RentStatementRow::getDateDue)
+            .containsExactly("28 January 2026");
     }
 
     @Test
@@ -326,7 +351,11 @@ class RentStatementBuilderTest {
     }
 
     private RentStatementPayload build(CitizenClaimRentPeriodEntry... entries) {
-        return underTest.build(new ArrayList<>(List.of(entries))).orElseThrow();
+        return underTest.build(new ArrayList<>(List.of(entries)), false).orElseThrow();
+    }
+
+    private RentStatementPayload buildWelsh(CitizenClaimRentPeriodEntry... entries) {
+        return underTest.build(new ArrayList<>(List.of(entries)), true).orElseThrow();
     }
 
     private static List<String> cumulative(RentStatementPayload payload) {

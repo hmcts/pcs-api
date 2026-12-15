@@ -406,6 +406,9 @@ claim-form:
   request:
     max-retries: ${CLAIM_FORM_MAX_RETRIES:5}
     backoff-delay-seconds: ${CLAIM_FORM_BACKOFF_DELAY_SECONDS:3600s}
+  rent-statement:
+    # Off until CV-PCS-GRS-WEL-Rent-Statement.docx is deployed; Welsh claims get the English template meanwhile
+    welsh-template-enabled: ${RENT_STATEMENT_WELSH_TEMPLATE_ENABLED:false}
 
 defence-form:
   request:

@@ -13,6 +13,7 @@ import uk.gov.hmcts.reform.pcs.document.service.DocAssemblyService;
 public class RentStatementDocumentGenerator {
 
     static final String TEMPLATE_ID = "CV-PCS-GRS-ENG-Rent-Statement.docx";
+    static final String WELSH_TEMPLATE_ID = "CV-PCS-GRS-WEL-Rent-Statement.docx";
     static final String OUTPUT_FILENAME = "Rent statement";
 
     private final DocAssemblyService docAssemblyService;
@@ -22,12 +23,19 @@ public class RentStatementDocumentGenerator {
     }
 
     /**
-     * Renders the rent statement PDF via Docmosis and dg-docassembly.
+     * Renders the rent statement PDF via Docmosis and dg-docassembly. A Welsh payload gets the Welsh template. Whether
+     * a claim's statement is Welsh at all is decided in {@code ClaimFormPersistenceService}, which keeps Welsh
+     * claims on English until {@code claim-form.rent-statement.welsh-template-enabled} is on.
      *
      * @return dm-store URL of the generated PDF
      */
     public String generate(RentStatementPayload payload) {
-        return docAssemblyService.generateDocument(payload, TEMPLATE_ID, OutputType.PDF, OUTPUT_FILENAME);
+        return docAssemblyService.generateDocument(payload, templateId(payload), OutputType.PDF,
+                                                  OUTPUT_FILENAME);
+    }
+
+    private String templateId(RentStatementPayload payload) {
+        return payload.isWelsh() ? WELSH_TEMPLATE_ID : TEMPLATE_ID;
     }
 
 }
