@@ -16,10 +16,12 @@ import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
 import uk.gov.hmcts.reform.pcs.document.model.rentstatement.RentStatementPayload;
 
+import java.io.InterruptedIOException;
 import java.sql.SQLException;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 /**
  * Generates the claim form and attaches it to the claim, where it shows under "Statements of case".
@@ -127,25 +129,28 @@ public class ClaimFormService {
             return RentStatementResult.none();
         }
 
-        RuntimeException lastFailure = null;
-        for (int attempt = 1; attempt <= RENDER_ATTEMPTS; attempt++) {
-            try {
-                return RentStatementResult.rendered(rentStatementGenerator.generate(rentStatement.get()));
-            } catch (RuntimeException e) {
-                lastFailure = e;
-                if (attempt < RENDER_ATTEMPTS) {
-                    pauseBeforeRetry(attempt);
-                }
+        try {
+            return RentStatementResult.rendered(renderWithRetry(() -> rentStatementGenerator.generate(
+                rentStatement.get())));
+        } catch (RentStatementRenderFailure first) {
+            RuntimeException lastFailure = first.getCause() instanceof RuntimeException cause ? cause : first;
+            if (!rentStatement.get().isWelsh()) {
+                return RentStatementResult.failed(lastFailure);
             }
-        }
-        if (rentStatement.get().isWelsh()) {
             log.warn("Welsh rent statement template {} failed to render for case {}, trying the English template",
                      RentStatementDocumentGenerator.WELSH_TEMPLATE_ID, caseReference, lastFailure);
             try {
                 // English template, so English dates: rebuild the payload rather than reuse the Welsh one
                 RentStatementPayload english = persistenceService.buildRentStatementPayload(caseReference, true)
                     .orElseThrow(() -> new IllegalStateException("No English rent statement payload"));
-                return RentStatementResult.rendered(rentStatementGenerator.generateWithEnglishTemplate(english));
+                return RentStatementResult.rendered(renderWithRetry(
+                    () -> rentStatementGenerator.generateWithEnglishTemplate(english)));
+            } catch (RentStatementRenderFailure second) {
+                RuntimeException failure = second.getCause() instanceof RuntimeException cause ? cause : second;
+                if (failure != lastFailure) {
+                    failure.addSuppressed(lastFailure);
+                }
+                return RentStatementResult.failed(failure);
             } catch (RuntimeException e) {
                 if (isInfrastructureFailure(e)) {
                     throw e;
@@ -156,7 +161,58 @@ public class ClaimFormService {
                 return RentStatementResult.failed(e);
             }
         }
-        return RentStatementResult.failed(lastFailure);
+    }
+
+    /**
+     * Runs a render up to {@link #RENDER_ATTEMPTS} times, pausing between attempts. An interrupt, whether raised by
+     * the render itself (an {@link InterruptedException} or {@link InterruptedIOException} in the cause chain) or
+     * left set on the thread, is not retried: it is rethrown as an {@link IllegalStateException} caused by an
+     * {@link InterruptedException}, with the interrupt flag clear, as {@link #pauseBeforeRetry} does.
+     *
+     * @throws RentStatementRenderFailure when every attempt failed, caused by the last failure
+     */
+    private String renderWithRetry(Supplier<String> render) {
+        RuntimeException lastFailure = null;
+        for (int attempt = 1; attempt <= RENDER_ATTEMPTS; attempt++) {
+            try {
+                return render.get();
+            } catch (RuntimeException e) {
+                throwIfInterrupted(e);
+                lastFailure = e;
+                if (attempt < RENDER_ATTEMPTS) {
+                    pauseBeforeRetry(attempt);
+                }
+            }
+        }
+        throw new RentStatementRenderFailure(lastFailure);
+    }
+
+    private static void throwIfInterrupted(RuntimeException failure) {
+        InterruptedException interrupt = null;
+        for (Throwable t = failure; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof InterruptedException ie) {
+                interrupt = ie;
+                break;
+            }
+            if (t instanceof InterruptedIOException) {
+                interrupt = new InterruptedException(t.getMessage());
+                break;
+            }
+        }
+        if (interrupt == null && Thread.currentThread().isInterrupted()) {
+            interrupt = new InterruptedException("Interrupted while rendering the rent statement");
+        }
+        if (interrupt != null) {
+            Thread.interrupted();
+            throw new IllegalStateException("Interrupted while retrying the rent statement render", interrupt);
+        }
+    }
+
+    /** Every render attempt failed; the cause is the last failure. */
+    private static final class RentStatementRenderFailure extends RuntimeException {
+        RentStatementRenderFailure(RuntimeException cause) {
+            super(cause);
+        }
     }
 
     private static boolean isInfrastructureFailure(Throwable failure) {
