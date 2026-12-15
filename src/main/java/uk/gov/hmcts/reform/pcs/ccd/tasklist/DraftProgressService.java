@@ -139,7 +139,8 @@ public class DraftProgressService {
 
     /**
      * Saves the answers and, when {@code pageAccepted}, records {@code pageId} as saved. A page whose callback
-     * returned errors changes nothing but the answers.
+     * returned errors saves its answers but is no longer recorded as saved, nor is its section's completion, so the
+     * section is In progress and the claim cannot be submitted while the rejected answers are in the draft.
      *
      * <p>The editable keys the page owns take the payload's value wholesale, not merged into the draft's, so
      * a part of an answer that the user removed does not survive in the draft. Those that are now empty, which the
@@ -155,9 +156,12 @@ public class DraftProgressService {
             return;
         }
         if (!pageAccepted) {
+            Set<String> unsaved = new HashSet<>(terminalPagesOfOwnSection(eventId, pageId, caseData));
+            if (pageId != null) {
+                unsaved.add(pageId);
+            }
             draftCaseDataService.patchUnsubmittedEventData(
-                caseReference, caseData, eventId,
-                new DraftChanges(Set.of(), Set.of(), pageId == null ? Set.of() : Set.of(pageId), Set.of()));
+                caseReference, caseData, eventId, new DraftChanges(Set.of(), Set.of(), unsaved, Set.of()));
             return;
         }
 
@@ -287,6 +291,14 @@ public class DraftProgressService {
     /** A change is an answer the draft held being replaced or cleared; a first answer is not one. */
     private static boolean replacesAnAnswer(JsonNode saved, JsonNode now) {
         return !isEmpty(saved) && (isEmpty(now) || !saved.equals(now));
+    }
+
+    private Set<String> terminalPagesOfOwnSection(EventId eventId, String pageId, PCSCase caseData) {
+        Set<String> terminalPages = new HashSet<>();
+        taskListRegistry.find(eventId).ifPresent(taskList -> taskList.getSections().stream()
+            .filter(section -> section.containsPage(pageId))
+            .forEach(section -> terminalPages.addAll(section.allTerminalPagesFor(caseData))));
+        return terminalPages;
     }
 
     /**

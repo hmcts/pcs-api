@@ -24,7 +24,7 @@ class TaskListRendererTest {
         assertThat(html)
             .contains("<h2 class=\"govuk-heading-m\">1. Your claim</h2>")
             .contains("<h2 class=\"govuk-heading-m\">2. Provide evidence</h2>")
-            .contains("<ul class=\"govuk-task-list\">");
+            .contains("<ul class=\"govuk-task-list govuk-!-padding-left-0\">");
         assertThat(html.indexOf("1. Your claim")).isLessThan(html.indexOf("2. Provide evidence"));
         assertThat(html.indexOf("About you")).isLessThan(html.indexOf("About the defendants"));
         assertThat(countOccurrences(html, "<h2 ")).isEqualTo(2);
@@ -41,10 +41,11 @@ class TaskListRendererTest {
 
         // Then
         assertThat(html)
-            .contains("<a class=\"govuk-link govuk-task-list__link\" "
+            .contains("<a class=\"govuk-link govuk-task-list__link govuk-!-font-size-19\" "
                           + "href=\"/cases/case-details/PCS/PCS/${[CASE_REFERENCE]}/trigger/makeClaim/makeClaimaboutPage\" "
                           + "aria-describedby=\"task-list-about-status\">About you</a>")
-            .contains("<div class=\"govuk-task-list__status\" id=\"task-list-about-status\">"
+            .contains("<div class=\"govuk-task-list__status govuk-!-padding-top-2 govuk-!-padding-bottom-2\" "
+                          + "id=\"task-list-about-status\">"
                           + "<strong class=\"govuk-tag govuk-tag--blue\">Available</strong></div>");
     }
 
@@ -83,7 +84,7 @@ class TaskListRendererTest {
         // Then
         assertThat(html)
             .contains("govuk-tag--grey\">Not available yet</strong>")
-            .contains("<div>Check and submit</div>")
+            .contains("<div class=\"govuk-!-font-size-19\">Check and submit</div>")
             .doesNotContain("trigger/makeClaim/submitPage");
     }
 
@@ -146,4 +147,19 @@ class TaskListRendererTest {
                                       + "/trigger/makeClaim/makeClaimaboutPage\"");
     }
 
+    @Test
+    void shouldPadTheRowsAndSizeTheTextSoTheyLookRightInsideManageCase() {
+        // Given
+        TaskList<Object> taskList = new TaskList<>("PCS", "PCS", "makeClaim");
+        addSection(taskList, "about", "About you", "Group", "aboutPage");
+
+        // When
+        String html = taskList.render(new Object(), Set.of(), Set.of());
+
+        // Then
+        assertThat(html)
+            .contains("<div class=\"govuk-task-list__name-and-hint govuk-!-padding-top-2 govuk-!-padding-bottom-2\">")
+            .contains("govuk-task-list__status govuk-!-padding-top-2 govuk-!-padding-bottom-2")
+            .contains("govuk-task-list__link govuk-!-font-size-19");
+    }
 }

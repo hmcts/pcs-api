@@ -631,4 +631,39 @@ class DraftProgressServiceTest {
             new DraftChanges(Set.of("tenancyLast"), Set.of(), Set.of("circumstancesLast"), Set.of("noticeServed")));
     }
 
+    @Test
+    void shouldReopenTheSectionAndRefuseSubmitWhenANonTerminalPageOfADoneSectionIsRejected() {
+        // Given: Circumstances is done, then a non-terminal page of it is rejected
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
+        TaskListSection<PCSCase> circumstances = TaskListSection
+            .<PCSCase>builder("circumstances", "Circumstances", "Group").terminalPages("circumstancesLast").build();
+        taskList.addSection(circumstances);
+        circumstances.addPage("circumstancesPage");
+        circumstances.addPage("circumstancesLast");
+        TaskListSection<PCSCase> submit = TaskListSection.<PCSCase>builder("submit", "Submit", "Group")
+            .requiresOtherSectionsDone().terminalPages("sot").build();
+        taskList.addSection(submit);
+        submit.addPage("sot");
+        taskListRegistry.register(resumePossessionClaim, taskList);
+        PCSCase caseData = PCSCase.builder().build();
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "circumstancesPage", false, caseData,
+                              underTest.snapshot(caseData));
+
+        // Then: the page and the section's terminal page are unsaved, and nothing is recorded as saved
+        verify(draftCaseDataService).patchUnsubmittedEventData(
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of(), Set.of(), Set.of("circumstancesPage", "circumstancesLast"), Set.of()));
+
+        // And with those pages unsaved, Circumstances is In progress and the claim cannot be submitted
+        Set<String> saved = Set.of();
+        Set<String> everSaved = Set.of("circumstancesPage", "circumstancesLast");
+        assertThat(taskList.statuses(caseData, saved, everSaved)).extracting(SectionStatus::status)
+            .containsExactly(TaskStatus.IN_PROGRESS, TaskStatus.NOT_AVAILABLE_YET);
+        when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim)).thenReturn(true);
+        givenDraft("{\"savedPageIds\":[],\"everSavedPageIds\":[\"circumstancesPage\",\"circumstancesLast\"]}");
+        assertThat(underTest.isReadyToSubmit(CASE_REFERENCE, resumePossessionClaim, caseData)).isFalse();
+    }
+
 }

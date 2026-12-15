@@ -19,6 +19,9 @@ import java.util.Map;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 final class TaskListRenderer {
 
+    // Manage Case collapses table borders, which drops the item padding, and styles its markdown list and text.
+    private static final String ROW_PADDING = "govuk-!-padding-top-2 govuk-!-padding-bottom-2";
+
     static <T> String render(String jurisdictionId, String caseTypeId, String eventId,
                              List<SectionStatus<T>> statuses) {
         String pagePath = "/cases/case-details/" + jurisdictionId + "/" + caseTypeId
@@ -31,7 +34,7 @@ final class TaskListRenderer {
         StringBuilder html = new StringBuilder();
         byGroup.forEach((group, groupStatuses) -> {
             html.append("<h2 class=\"govuk-heading-m\">").append(escape(group)).append("</h2>\n");
-            html.append("<ul class=\"govuk-task-list\">\n");
+            html.append("<ul class=\"govuk-task-list govuk-!-padding-left-0\">\n");
             groupStatuses.forEach(status -> appendItem(html, pagePath, status));
             html.append("</ul>\n");
         });
@@ -46,18 +49,19 @@ final class TaskListRenderer {
 
         if (taskStatus.isLinked()) {
             html.append("<li class=\"govuk-task-list__item govuk-task-list__item--with-link\">\n");
-            html.append("<div class=\"govuk-task-list__name-and-hint\">\n");
-            html.append("<a class=\"govuk-link govuk-task-list__link\" href=\"")
+            html.append("<div class=\"govuk-task-list__name-and-hint " + ROW_PADDING + "\">\n");
+            html.append("<a class=\"govuk-link govuk-task-list__link govuk-!-font-size-19\" href=\"")
                 .append(pagePath).append(status.entryPage())
                 .append("\" aria-describedby=\"").append(statusElementId).append("\">")
                 .append(title).append("</a>\n");
         } else {
             html.append("<li class=\"govuk-task-list__item\">\n");
-            html.append("<div class=\"govuk-task-list__name-and-hint\">\n");
-            html.append("<div>").append(title).append("</div>\n");
+            html.append("<div class=\"govuk-task-list__name-and-hint " + ROW_PADDING + "\">\n");
+            html.append("<div class=\"govuk-!-font-size-19\">").append(title).append("</div>\n");
         }
         html.append("</div>\n");
-        html.append("<div class=\"govuk-task-list__status\" id=\"").append(statusElementId).append("\">")
+        html.append("<div class=\"govuk-task-list__status " + ROW_PADDING + "\" id=\"")
+            .append(statusElementId).append("\">")
             .append("<strong class=\"govuk-tag govuk-tag--").append(taskStatus.getTagColour()).append("\">")
             .append(taskStatus.getLabel()).append("</strong></div>\n");
         html.append("</li>\n");

@@ -95,6 +95,7 @@ export class CreateCaseAction implements IAction {
       ['submitAddressCheckYourAnswers', () => this.submitAddressCheckYourAnswers()],
       ['provideMoreDetailsOfClaim', () => this.provideMoreDetailsOfClaim(page)],
       ['openAboutYouTask', () => this.openAboutYouTask(page)],
+      ['resumeAboutYouTask', () => this.resumeAboutYouTask(page)],
       ['extractCaseIdFromAlert', () => this.extractCaseIdFromAlert(page)],
       ['selectClaimantType', () => this.selectClaimantType(fieldName)],
       ['reloginAndFindTheCase', () => this.reloginAndFindTheCase(fieldName)],
@@ -833,6 +834,16 @@ export class CreateCaseAction implements IAction {
     const headings = [provideMoreDetailsOfClaim.claimMadeForHeader, claimantInformation.mainHeader];
     const anyHeading = new RegExp(headings.map(heading => heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
     await expect(page.locator('h1').first()).toHaveText(anyHeading, { timeout: LONG_TIMEOUT });
+  }
+
+  // On resume the saved answers are pre-filled. With the private landlord journey on, the first page of About you is
+  // who the claim is for, which is passed over to reach the claimant name page the resume steps check.
+  private async resumeAboutYouTask(page: Page) {
+    await this.openAboutYouTask(page);
+    const heading = (await page.locator('h1').first().innerText()).trim();
+    if (heading.includes(provideMoreDetailsOfClaim.claimMadeForHeader)) {
+      await performAction('clickButtonAndVerifyPageNavigation', 'Continue', claimantInformation.mainHeader);
+    }
   }
 
   private async provideMoreDetailsOfClaim(page: Page) {
@@ -2070,7 +2081,7 @@ export class CreateCaseAction implements IAction {
   }
 
   private async resumePartialClaim(page: Page) {
-    await this.openAboutYouTask(page);
+    await this.resumeAboutYouTask(page);
     await performValidation('radioButtonChecked', claimantInformation.yesRadioOption, true);
     await performAction('clickButtonAndVerifyPageNavigation', claimantInformation.continueButton, claimantType.mainHeader);
     await performValidation('radioButtonChecked', claimantType.englandRegisteredProviderForSocialHousingDynamicRadioOption, true);

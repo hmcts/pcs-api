@@ -141,6 +141,7 @@ export class ActionRegistry {
     ['selectOccupationContractOrLicenceDetails', new CreateCaseWalesAction()],
     ['provideMoreDetailsOfClaim', new CreateCaseAction()],
     ['openAboutYouTask', new CreateCaseAction()],
+    ['resumeAboutYouTask', new CreateCaseAction()],
     ['clickLink', new ClickLinkAction()],
     ['clickLinkAndVerifyNewTabTitle', new ClickLinkAndVerifyNewTabTitleAction()],
     ['selectStatementOfTruth', new CreateCaseAction()],
