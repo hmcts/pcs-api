@@ -770,6 +770,59 @@ class ClaimPackSelectorTest {
     }
 
     @Test
+    @DisplayName("Gives a citizen claim with no uploads a defendant pack of the claim form and the access code")
+    void shouldPackTheClaimFormAndAccessCodeOnACitizenClaimWithNoUploads() {
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
+        PcsCaseEntity pcsCase = citizenClaimCase(List.of());
+        DocumentEntity pinA = pcsCase.getDocuments().getFirst();
+
+        assertThat(underTest.findClaimPackCandidates(pcsCase)).singleElement().satisfies(candidate -> {
+            assertThat(candidate.documents()).containsExactly(claimForm, pinA);
+            assertThat(candidate.includesHlpasLeaflet()).isTrue();
+        });
+    }
+
+    @Test
+    @DisplayName("Gives each defendant on a citizen claim their own pack with the shared upload and their own code")
+    void shouldGiveEachCitizenClaimDefendantAPackWithTheirOwnAccessCode() {
+        enableBulkPrint2();
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
+        DocumentEntity tenancyAgreement = document(DocumentType.TENANCY_AGREEMENT, null);
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
+        PcsCaseEntity pcsCase = citizenClaimCaseWithTwoDefendants(List.of(tenancyAgreement));
+        pcsCase.setLegislativeCountry(LegislativeCountry.ENGLAND);
+        DocumentEntity pinA = accessCodeOf(pcsCase, defendantA);
+        DocumentEntity pinB = accessCodeOf(pcsCase, defendantB);
+
+        List<ClaimPackCandidate> result = underTest.findClaimPackCandidates(pcsCase);
+
+        assertThat(result).extracting(ClaimPackCandidate::recipientType)
+            .containsExactly(PartyRole.DEFENDANT, PartyRole.DEFENDANT);
+        assertThat(result).extracting(ClaimPackCandidate::party).containsExactly(defendantA, defendantB);
+        assertThat(result.getFirst().documents()).containsExactly(claimForm, tenancyAgreement, pinA);
+        assertThat(result.getLast().documents()).containsExactly(claimForm, tenancyAgreement, pinB);
+        assertThat(result).allMatch(ClaimPackCandidate::includesHlpasLeaflet);
+        assertThat(result).allSatisfy(candidate -> assertThat(candidate.evidence()).isEmpty());
+    }
+
+    @Test
+    @DisplayName("Tracks sent documents per defendant on a citizen claim, re-sending only the missing access code")
+    void shouldTrackSentCitizenClaimDocumentsPerDefendant() {
+        DocumentEntity tenancyAgreement = document(DocumentType.TENANCY_AGREEMENT, null);
+        PcsCaseEntity pcsCase = citizenClaimCaseWithTwoDefendants(List.of(tenancyAgreement));
+        DocumentEntity pinA = accessCodeOf(pcsCase, defendantA);
+        DocumentEntity pinB = accessCodeOf(pcsCase, defendantB);
+        when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID))
+            .thenReturn(List.of(sent(defendantB, claimForm), sent(defendantB, tenancyAgreement)));
+
+        List<ClaimPackCandidate> result = underTest.findClaimPackCandidates(pcsCase);
+
+        assertThat(result).extracting(ClaimPackCandidate::party).containsExactly(defendantA, defendantB);
+        assertThat(result.getFirst().documents()).containsExactly(claimForm, tenancyAgreement, pinA);
+        assertThat(result.getLast().documents()).containsExactly(pinB);
+    }
+
+    @Test
     @DisplayName("Re-sends only the access code on a citizen claim when the rest already reached the defendant")
     void shouldResendOnlyTheAccessCodeOnACitizenClaim() {
         DocumentEntity tenancyAgreement = document(DocumentType.TENANCY_AGREEMENT, null);
@@ -800,16 +853,45 @@ class ClaimPackSelectorTest {
     }
 
     private PcsCaseEntity citizenClaimCase(List<DocumentEntity> uploads) {
-        claimant.setClaimCreator(true);
-        claimant.setIdamId(UUID.randomUUID().toString());
+        makeClaimantACitizen();
         PcsCaseEntity pcsCase = readyClaimCase();
         pcsCase.setParties(Set.of(claimant, defendantA));
+        addClaimUploads(pcsCase, uploads);
+        return pcsCase;
+    }
+
+    private PcsCaseEntity citizenClaimCaseWithTwoDefendants(List<DocumentEntity> uploads) {
+        makeClaimantACitizen();
+        DocumentEntity pinA = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantA);
+        DocumentEntity pinB = document(DocumentType.DEFENDANT_ACCESS_CODE, defendantB);
+        PcsCaseEntity pcsCase = caseWith(claimForm, List.of(pinA, pinB), List.of(
+            claimParty(claimant, PartyRole.CLAIMANT, 1),
+            claimParty(defendantA, PartyRole.DEFENDANT, 1),
+            claimParty(defendantB, PartyRole.DEFENDANT, 2)));
+        pcsCase.setParties(Set.of(claimant, defendantA, defendantB));
+        addClaimUploads(pcsCase, uploads);
+        return pcsCase;
+    }
+
+    private void makeClaimantACitizen() {
+        claimant.setClaimCreator(true);
+        claimant.setIdamId(UUID.randomUUID().toString());
+    }
+
+    private static DocumentEntity accessCodeOf(PcsCaseEntity pcsCase, PartyEntity party) {
+        return pcsCase.getDocuments().stream()
+            .filter(document -> document.getType() == DocumentType.DEFENDANT_ACCESS_CODE)
+            .filter(document -> document.getParty() == party)
+            .findFirst()
+            .orElseThrow();
+    }
+
+    private static void addClaimUploads(PcsCaseEntity pcsCase, List<DocumentEntity> uploads) {
         ClaimEntity claim = pcsCase.getClaims().getFirst();
         uploads.forEach(upload -> {
             upload.setDocumentId(UUID.randomUUID());
             claim.getClaimDocuments().add(ClaimDocumentEntity.builder().claim(claim).document(upload).build());
         });
-        return pcsCase;
     }
 
     private List<ILoggingEvent> captureSelectorLogs(Runnable action) {
