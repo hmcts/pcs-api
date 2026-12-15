@@ -117,12 +117,9 @@ public class CitizenPossessionClaimValidator {
             return;
         }
         validateClaimantIdentity("claimant", claimant, errors);
-        // contactByEmail YES means the account email, NO a different one given in emailAddress
-        if (claimant.getContactByEmail() != null) {
-            requireText(errors, "claimant.emailAddress", claimant.getEmailAddress(), EMAIL_MAX);
-        } else {
-            maxLength(errors, "claimant.emailAddress", claimant.getEmailAddress(), EMAIL_MAX);
-        }
+        // The claim-issued email goes to emailAddress: the account email when contactByEmail is YES, which the
+        // frontend copies in, or the one the claimant typed when it is NO
+        requireText(errors, "claimant.emailAddress", claimant.getEmailAddress(), EMAIL_MAX);
         if (claimant.getContactByPhone() == VerticalYesNo.YES) {
             requireText(errors, "claimant.phoneNumber", claimant.getPhoneNumber(), NAME_MAX);
         } else {

@@ -7,14 +7,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService;
 import uk.gov.hmcts.reform.pcs.exception.SecurityContextException;
-import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
-import java.util.Comparator;
+import java.util.Optional;
 
 /**
  * Gives the citizen who made a claim the claim fee's service request, so the pay step can be resumed, or the Help
@@ -33,15 +31,9 @@ public class CitizenPossessionClaimView {
             return;
         }
 
-        if (pcsCaseEntity.getClaims().isEmpty()) {
-            return;
-        }
-
-        ClaimEntity mainClaim = pcsCaseEntity.getClaims().getFirst();
-        mainClaim.getFeePayments().stream()
-            .filter(payment -> payment.getPaymentCallbackHandlerType() == PaymentCallbackHandlerType.CLAIM)
+        Optional.ofNullable(pcsCaseEntity.getMainClaim())
+            .flatMap(ClaimEntity::latestClaimFeePayment)
             .filter(payment -> payment.getServiceRequestReference() != null || payment.getHelpWithFees() != null)
-            .max(Comparator.comparing(FeePaymentEntity::getId))
             .filter(payment -> pcsCaseEntity.isCitizenClaim() && isCurrentUserClaimCreator(pcsCaseEntity))
             .ifPresent(payment -> pcsCase.setCitizenPossessionClaim(
                 CitizenPossessionClaim.builder()

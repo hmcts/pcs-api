@@ -567,6 +567,34 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("Creating a claim makes a new case each time, however many claims the landlord has started")
+    void createsANewCaseEachTime() {
+        long first = newCaseReference();
+        long second = newCaseReference();
+
+        assertThat(createClaim(first, ENGLISH_PROPERTY, createEligibility(null)).getErrors()).isNullOrEmpty();
+        assertThat(createClaim(second, ENGLISH_PROPERTY, createEligibility(null)).getErrors()).isNullOrEmpty();
+
+        assertThat(List.of(pcsCaseService.loadCase(first), pcsCaseService.loadCase(second)))
+            .allSatisfy(created -> assertThat(created.getParties()).singleElement()
+                .satisfies(party -> assertThat(party.getIdamId()).isEqualTo(USER_ID)))
+            .extracting(PcsCaseEntity::getId)
+            .doesNotHaveDuplicates();
+    }
+
+    @Test
+    @DisplayName("Creating a claim for a cross-border property makes its case in the country the landlord chose")
+    void createsACrossBorderCaseInTheChosenCountry() {
+        long caseReference = newCaseReference();
+
+        assertThat(createClaim(caseReference, address("SY13 2LH"), createEligibility(LegislativeCountry.WALES))
+                       .getErrors()).isNullOrEmpty();
+
+        assertThat(pcsCaseService.loadCase(caseReference).getLegislativeCountry())
+            .isEqualTo(LegislativeCountry.WALES);
+    }
+
+    @Test
     @DisplayName("Creating a claim refuses answers that do not make the claimant eligible")
     void refusesIneligibleAnswers() {
         CitizenClaimEligibility ineligible = createEligibility(null).toBuilder()
@@ -613,12 +641,16 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     private SubmitResponse<State> createClaim(AddressUK propertyAddress, CitizenClaimEligibility eligibility) {
+        return createClaim(newCaseReference(), propertyAddress, eligibility);
+    }
+
+    private SubmitResponse<State> createClaim(long caseReference, AddressUK propertyAddress,
+                                              CitizenClaimEligibility eligibility) {
         ConfigBuilderImpl<PCSCase, State, UserRole> configBuilder = new ConfigBuilderImpl<>(
             new ResolvedCCDConfig<>(PCSCase.class, State.class, UserRole.class, Map.of(), ImmutableSet.of()));
         citizenCreatePossessionClaim.configureDecentralised(configBuilder);
         Event<PCSCase, UserRole, State> event =
             configBuilder.build().getEvents().get(EventId.citizenCreatePossessionClaim.name());
-        long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
         PCSCase data = PCSCase.builder()
             .citizenPossessionClaim(CitizenPossessionClaim.builder()
                                         .propertyAddress(propertyAddress)
@@ -626,6 +658,10 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
                                         .build())
             .build();
         return event.getSubmitHandler().submit(new EventPayload<>(caseReference, data, null));
+    }
+
+    private static long newCaseReference() {
+        return 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
     }
 
     private static CitizenClaimEligibility createEligibility(LegislativeCountry chosenCountry) {

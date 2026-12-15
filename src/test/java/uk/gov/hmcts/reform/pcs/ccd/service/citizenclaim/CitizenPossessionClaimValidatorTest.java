@@ -976,7 +976,7 @@ class CitizenPossessionClaimValidatorTest {
     }
 
     @Test
-    void shouldNeedTheEmailAddressWhicheverEmailAnswerWasGiven() {
+    void shouldNeedTheEmailAddressWhateverTheEmailAnswer() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
         claim.getClaimant().setEmailAddress(null);
         assertThat(validate(claim)).containsExactly("REQUIRED:claimant.emailAddress");
@@ -985,7 +985,7 @@ class CitizenPossessionClaimValidatorTest {
         assertThat(validate(claim)).containsExactly("REQUIRED:claimant.emailAddress");
 
         claim.getClaimant().setContactByEmail(null);
-        assertThat(validate(claim)).isEmpty();
+        assertThat(validate(claim)).containsExactly("REQUIRED:claimant.emailAddress");
     }
 
     @Test

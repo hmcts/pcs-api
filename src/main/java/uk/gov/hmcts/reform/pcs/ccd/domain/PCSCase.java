@@ -745,8 +745,8 @@ public class PCSCase {
     }
 
     /**
-     * Whether this is a private landlord claim, made by a legal representative or a citizen. Defendant roles cannot
-     * read {@link #claimantTypePrivateLandlord}, so code building tabs for a submitted claim decides from the claim.
+     * Whether {@link #claimantTypePrivateLandlord} is Yes: set by the claimant type page, the citizen submit and the
+     * case view of a private landlord claim. A defendant's case data does not have it.
      */
     @JsonIgnore
     public boolean isPrivateLandlordCase() {
