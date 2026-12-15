@@ -202,6 +202,7 @@ public class CitizenPossessionClaimCaseService {
                 .serviceRequestReference(null)
                 .feeAmount(null)
                 .paymentStatus(null)
+                .helpWithFeesReference(null)
                 .build())
             .saveForLater(null)
             .build();

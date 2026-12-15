@@ -251,6 +251,7 @@ class CitizenPossessionClaimCaseServiceTest {
                             .serviceRequestReference("forged")
                             .feeAmount(BigDecimal.TEN)
                             .paymentStatus("PAID")
+                            .helpWithFeesReference("HWF-FOR-GED")
                             .build())
             .build();
         when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, citizenMakePossessionClaim))
@@ -271,6 +272,7 @@ class CitizenPossessionClaimCaseServiceTest {
         assertThat(stored.getSubmission().getServiceRequestReference()).isNull();
         assertThat(stored.getSubmission().getFeeAmount()).isNull();
         assertThat(stored.getSubmission().getPaymentStatus()).isNull();
+        assertThat(stored.getSubmission().getHelpWithFeesReference()).isNull();
         verify(draftCaseDataService, never()).patchUnsubmittedEventData(any(Long.class), any(), any());
     }
 
