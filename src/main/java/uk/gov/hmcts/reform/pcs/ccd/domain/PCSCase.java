@@ -6,6 +6,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.experimental.SuperBuilder;
 import uk.gov.hmcts.ccd.sdk.External;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
@@ -26,6 +28,7 @@ import uk.gov.hmcts.ccd.sdk.type.WaysToPay;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AcaSystemUserAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BailiffAssignmentAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BailiffAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BundleReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseLinkingAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseNoteAccess;
@@ -44,6 +47,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.GlobalSearchAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.HearingTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalCaseFlagAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalTabAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.InternalUserAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.StaffTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyVisibleTabAccess;
@@ -51,6 +55,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PaymentHistoryTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.RasValidationAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.SystemDocumentAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.WAAccess;
+import uk.gov.hmcts.reform.pcs.ccd.domain.bailiff.WarrantReturn;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.AddPartyDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.BailiffDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
@@ -124,8 +129,9 @@ import static uk.gov.hmcts.ccd.sdk.type.FieldType.Label;
 /**
  * The main domain model representing a possessions case.
  */
-@Builder(toBuilder = true)
+@SuperBuilder(toBuilder = true)
 @Data
+@NoArgsConstructor
 public class PCSCase {
 
     // Field label constants - shared between domain annotations and validation
@@ -160,7 +166,7 @@ public class PCSCase {
     @JsonUnwrapped
     private ClaimantInformation claimantInformation;
 
-    @CCD(access = {ClaimantAccess.class, DefendantAccess.class})
+    @CCD(access = {ClaimantAccess.class, DefendantAccess.class, InternalCaseFlagAccess.class, InternalUserAccess.class})
     private List<ListValue<Party>> allClaimants;
 
     @CCD(
@@ -179,7 +185,7 @@ public class PCSCase {
     private VerticalYesNo multipleRepresentedParties;
 
     @CCD(
-        access = {DefendantAccess.class}
+        access = {DefendantAccess.class, InternalUserAccess.class}
     )
     @External
     private AddressUK propertyAddress;
@@ -330,7 +336,8 @@ public class PCSCase {
     @CCD(
         label = "Who is the claimant in this case?",
         hint = "If you’re a legal representative, you should select the type of claimant you’re representing",
-        typeOverride = DynamicRadioList
+        typeOverride = DynamicRadioList,
+        access = {InternalCaseFlagAccess.class, InternalUserAccess.class}
     )
     private DynamicStringList claimantType;
 
@@ -399,7 +406,7 @@ public class PCSCase {
      * Combined list of all defendants in the case (i.e. primary defendant + additional defendants).
      */
     @CCD(access = {ClaimantAccess.class, CitizenAccess.class, InternalCaseFlagAccess.class,
-        AcaSystemUserAccess.class, DefendantReadAccess.class})
+        AcaSystemUserAccess.class, DefendantReadAccess.class, InternalUserAccess.class})
     private List<ListValue<Party>> allDefendants;
 
     /**
@@ -941,7 +948,7 @@ public class PCSCase {
 
     @CCD(
         label = "CaseNameHmctsInternal",
-        access = {GlobalSearchAccess.class, CaseLinkingAccess.class, WAAccess.class}
+        access = {GlobalSearchAccess.class, CaseLinkingAccess.class, WAAccess.class, InternalUserAccess.class}
     )
     private String caseNameHmctsInternal;
 
@@ -1329,6 +1336,18 @@ public class PCSCase {
     @CCD(label = "Are you sure you want to permanently delete this draft response? You will no longer be able "
         + "to view the details in the future.", searchable = false)
     private YesOrNo deleteDraftResponse;
+
+    @CCD(
+        access = {BailiffAccess.class},
+        searchable = false
+    )
+    private WarrantReturn warrantReturn;
+
+    @CCD(
+        searchable = false,
+        access = {InternalUserAccess.class}
+    )
+    private EnforcementEventShowConditions enfShowConditions;
 
     @CCD(searchable = false, access = {DefendantSolicitorAccess.class})
     private YesOrNo hasDraftResponse;

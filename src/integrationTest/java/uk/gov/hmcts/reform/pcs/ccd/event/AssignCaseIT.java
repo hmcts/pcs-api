@@ -24,6 +24,9 @@ import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AcceptReject;
+import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnforcementDecision;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RejectionReason;
 import uk.gov.hmcts.reform.pcs.ccd.event.caseworker.assigncase.AssignCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.BailiffDetails;
@@ -137,6 +140,33 @@ class AssignCaseIT extends AbstractPostgresContainerIT {
         actor = events.registerActor("Test", "Administrator", "caseworker-pcs", "bailiff-admin");
         staff(ALEX, "Alex", "alex.smith@example.test");
         staff(SAM, "Sam", "sam.patel@example.test");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AcceptReject.class)
+    void warrantDecisionControlsWhetherTheCaseCanBeAssigned(AcceptReject decision) {
+        cases.update(caseReference, pcsCase -> pcsCase.getEnforcementOrders().stream()
+            .filter(order -> order.getId().equals(applicationId)).findFirst().orElseThrow()
+            .setState(EnforcementState.CASE_PROGRESSION));
+        var caseworker = events.registerActor("Test", "Caseworker", "caseworker-pcs", "hearing-centre-admin");
+        events.start(caseReference, EventId.decideEnforcement.name()).as(caseworker).startExpectingSuccess()
+            .edit(data -> data.setEnforcementDecision(EnforcementDecision.builder()
+                .warrantId(warrantId).acceptReject(decision).rejectionReason(RejectionReason.OTHER)
+                .otherRejectionDetails("Test rejection").build()))
+            .submitExpectingSuccess();
+        String expectedState = decision == AcceptReject.ACCEPT ? "AWAITING_BAILIFF_ALLOCATION" : "CLOSED";
+        assertThat(jdbc.queryForObject("SELECT state FROM enf_application WHERE id = ?", String.class, applicationId))
+            .isEqualTo(expectedState);
+        if (decision == AcceptReject.ACCEPT) {
+            events.event(caseReference, assignCase.name(), input(ALEX)).as(actor).submitExpectingSuccess();
+            assertThat(savedId()).isEqualTo(ALEX);
+            assertThat(jdbc.queryForObject("SELECT state FROM enf_application WHERE id = ?",
+                String.class, applicationId)).isEqualTo("AWAITING_SCHEDULING");
+        } else {
+            assertThat(savedId()).isNull();
+            assertThat(applications.findById(applicationId).orElseThrow().getState())
+                .isEqualTo(EnforcementState.CLOSED);
+        }
     }
 
     @ParameterizedTest

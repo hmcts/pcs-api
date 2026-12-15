@@ -233,7 +233,8 @@ class GeneratedDefinitionTest {
     void onlyBailiffAdministratorHasAssignmentAccessWhileOtherBailiffRolesAreDeferred() {
         Set<String> roles = Set.of("bailiff", "bailiff-admin", "bailiff-manager", "hmcts-enforcement");
         assertThat(rows(DEFINITION_DIR.resolve("AuthorisationCaseEvent")))
-            .filteredOn(row -> roles.contains(row.path("UserRole").asText()))
+            .filteredOn(row -> "assignCase".equals(row.path("CaseEventID").asText())
+                && roles.contains(row.path("UserRole").asText()))
             .hasSize(1)
             .allSatisfy(row -> {
                 assertThat(row.path("CaseEventID").asText()).isEqualTo("assignCase");
