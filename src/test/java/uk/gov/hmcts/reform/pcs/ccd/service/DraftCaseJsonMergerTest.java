@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -201,6 +202,63 @@ class DraftCaseJsonMergerTest {
         // Then: address untouched
         assertThat(address.get("AddressLine1").asText()).isEqualTo("Line 1");
         assertThat(address.get("PostCode").asText()).isEqualTo("ABC123");
+    }
+
+    @Test
+    void shouldRecordSavedPagesAlongsideThoseAlreadySaved() throws JsonProcessingException {
+        // Given
+        String draft = "{\"noticeServed\":\"Yes\",\"savedPageIds\":[\"b\",\"a\"]}";
+
+        // When
+        String result = underTest.applyChanges(draft, new DraftChanges(Set.of("c", "a"), Set.of()));
+
+        // Then
+        JsonNode json = objectMapper.readTree(result);
+        assertThat(json.get("savedPageIds")).extracting(JsonNode::asText).containsExactly("a", "b", "c");
+        assertThat(json.get("noticeServed").asText()).isEqualTo("Yes");
+    }
+
+    @Test
+    void shouldRecordSavedPagesOnADraftWithNone() throws JsonProcessingException {
+        // When
+        String result = underTest.applyChanges("{\"noticeServed\":\"Yes\"}",
+                                               new DraftChanges(Set.of("a"), Set.of()));
+
+        // Then
+        assertThat(objectMapper.readTree(result).get("savedPageIds")).extracting(JsonNode::asText)
+            .containsExactly("a");
+    }
+
+    @Test
+    void shouldRemoveTopLevelAndNestedValues() throws JsonProcessingException {
+        // Given
+        String draft = """
+            {"showRentSectionPage":"Yes","noticeServedDetails":{"serviceMethod":"POST","notes":"keep"}}
+            """;
+
+        // When
+        String result = underTest.applyChanges(
+            draft, new DraftChanges(Set.of(), Set.of("/showRentSectionPage", "/noticeServedDetails/serviceMethod")));
+
+        // Then
+        JsonNode json = objectMapper.readTree(result);
+        assertThat(json.has("showRentSectionPage")).isFalse();
+        assertThat(json.at("/noticeServedDetails").has("serviceMethod")).isFalse();
+        assertThat(json.at("/noticeServedDetails/notes").asText()).isEqualTo("keep");
+    }
+
+    @Test
+    void shouldIgnoreRemovalOfValuesTheDraftDoesNotHave() throws JsonProcessingException {
+        // When
+        String result = underTest.applyChanges("{\"a\":1}", new DraftChanges(Set.of(), Set.of("/b", "/c/d")));
+
+        // Then
+        assertThat(objectMapper.readTree(result)).isEqualTo(objectMapper.readTree("{\"a\":1}"));
+    }
+
+    @Test
+    void shouldReturnDraftUnchangedWhenThereAreNoChanges() throws JsonProcessingException {
+        assertThat(underTest.applyChanges("{ \"a\" : 1 }", DraftChanges.NONE)).isEqualTo("{ \"a\" : 1 }");
     }
 
 }

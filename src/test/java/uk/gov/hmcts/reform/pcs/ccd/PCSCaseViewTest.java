@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -26,6 +27,10 @@ import uk.gov.hmcts.reform.pcs.ccd.service.CaseTitleService;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.CaseFileDocumentDeduplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.legalrepresentative.LegalRepresentativeSummaryService;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.DraftProgressService;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskList;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListRegistry;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListSection;
 import uk.gov.hmcts.reform.pcs.ccd.view.AlternativesToPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.AsbProhibitedConductView;
 import uk.gov.hmcts.reform.pcs.ccd.view.BreathingSpaceSummaryView;
@@ -57,6 +62,7 @@ import uk.gov.hmcts.reform.pcs.ccd.view.StatementOfTruthView;
 import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
 import uk.gov.hmcts.reform.pcs.ccd.view.globalsearch.CaseFieldsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.globalsearch.SearchCriteriaIndexer;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
@@ -74,10 +80,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mock.Strictness.LENIENT;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
 
@@ -178,6 +186,10 @@ class PCSCaseViewTest {
 
     @Mock
     private BreathingSpaceSummaryView breathingSpaceSummaryView;
+    @Mock
+    private TaskListRegistry taskListRegistry;
+    @Mock
+    private DraftProgressService draftProgressService;
 
     private PCSCaseView underTest;
 
@@ -199,7 +211,9 @@ class PCSCaseViewTest {
                                     hearingView, legalRepresentativeSummaryService, organisationService,
                                     messagesView, notificationsView, judicialNoteView, enforcementOrderView,
                                     citizenPossessionClaimView,
-                                    breathingSpaceSummaryView
+                                    breathingSpaceSummaryView,
+                                    taskListRegistry,
+                                    draftProgressService
         );
     }
 
@@ -574,6 +588,92 @@ class PCSCaseViewTest {
         verify(caseTabView).setCaseTabFields(pcsCase, pcsCaseEntity);
 
         verify(breathingSpaceSummaryView).setCaseFields(pcsCase, CASE_REFERENCE);
+    }
+
+    @Nested
+    class TaskListMarkdown {
+
+        private static final String SECTION_TITLE = "About the defendants";
+
+        @BeforeEach
+        void setUpTaskList() {
+            TaskList<PCSCase> taskList = new TaskList<>(resumePossessionClaim.name());
+            TaskListSection<PCSCase> section = TaskListSection.<PCSCase>builder("defendants", SECTION_TITLE, "Group")
+                .terminalPages("defendantsDetails")
+                .build();
+            taskList.addSection(section);
+            section.addPage("defendantsDetails");
+            lenient().when(taskListRegistry.find(resumePossessionClaim)).thenReturn(Optional.of(taskList));
+            UserInfo caseworker = userInfoWithRoles("caseworker");
+            lenient().when(securityContextService.getCurrentUserDetails()).thenReturn(caseworker);
+        }
+
+        @Test
+        void shouldReplaceContinueButtonWithTaskListWhenThereIsNoDraft() {
+            // When
+            PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
+
+            // Then
+            assertThat(pcsCase.getNextStepsMarkdown())
+                .contains("Provide more details about your claim")
+                .contains("/trigger/resumePossessionClaim/defendantsDetails")
+                .contains("govuk-tag--blue\">Available")
+                .contains("href=\"/cases\">Cancel</a>")
+                .doesNotContain("govuk-button");
+            verifyNoInteractions(draftProgressService);
+        }
+
+        @Test
+        void shouldShowSectionStatusFromSavedPagesWhenDraftExists() {
+            // Given
+            when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(true);
+            when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(Optional.of(PCSCase.builder().build()));
+            when(draftProgressService.savedPageIds(CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(Set.of("defendantsDetails"));
+
+            // When
+            PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
+
+            // Then
+            assertThat(pcsCase.getNextStepsMarkdown())
+                .contains("Resume claim")
+                .contains("govuk-tag--green\">Done")
+                .doesNotContain("govuk-button");
+        }
+
+        @Test
+        void shouldKeepContinueButtonForCitizens() {
+            // Given
+            UserInfo citizen = userInfoWithRoles("citizen");
+            when(securityContextService.getCurrentUserDetails()).thenReturn(citizen);
+
+            // When
+            PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
+
+            // Then
+            assertThat(pcsCase.getNextStepsMarkdown())
+                .contains("govuk-button")
+                .doesNotContain("govuk-task-list");
+        }
+
+        @Test
+        void shouldKeepContinueButtonInOtherStates() {
+            // When
+            PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.CASE_ISSUED));
+
+            // Then
+            assertThat(pcsCase.getNextStepsMarkdown())
+                .contains("govuk-button")
+                .doesNotContain("govuk-task-list");
+        }
+
+        private UserInfo userInfoWithRoles(String... roles) {
+            UserInfo userInfo = mock(UserInfo.class);
+            lenient().when(userInfo.getRoles()).thenReturn(List.of(roles));
+            return userInfo;
+        }
     }
 
 

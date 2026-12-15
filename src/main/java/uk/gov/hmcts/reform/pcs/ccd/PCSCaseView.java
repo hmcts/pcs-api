@@ -9,6 +9,7 @@ import uk.gov.hmcts.ccd.sdk.CaseViewRequest;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
@@ -23,6 +24,9 @@ import uk.gov.hmcts.reform.pcs.ccd.service.CaseTitleService;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.CaseFileDocumentDeduplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.legalrepresentative.LegalRepresentativeSummaryService;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.DraftProgressService;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskList;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListRegistry;
 import uk.gov.hmcts.reform.pcs.ccd.view.AlternativesToPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.AsbProhibitedConductView;
 import uk.gov.hmcts.reform.pcs.ccd.view.BreathingSpaceSummaryView;
@@ -55,6 +59,7 @@ import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
 import uk.gov.hmcts.reform.pcs.ccd.view.globalsearch.CaseFieldsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.globalsearch.SearchCriteriaIndexer;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
@@ -116,6 +121,8 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
     private final EnforcementOrderView enforcementOrderView;
     private final CitizenPossessionClaimView citizenPossessionClaimView;
     private final BreathingSpaceSummaryView breathingSpaceSummaryView;
+    private final TaskListRegistry taskListRegistry;
+    private final DraftProgressService draftProgressService;
 
     /**
      * Invoked by CCD to load PCS cases by reference.
@@ -131,23 +138,18 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
         boolean hasUnsubmittedCaseData = caseHasUnsubmittedData(caseReference, state);
         PcsCaseEntity pcsCaseEntity = submittedCase.pcsCaseEntity();
 
-        if (hasUnsubmittedCaseData) {
-            draftCaseDataService
-                .getUnsubmittedCaseData(caseReference, resumePossessionClaim)
-                .ifPresentOrElse(
-                    draft -> {
-                        caseTabView.setDraftCaseTabFields(pcsCase, draft, pcsCaseEntity);
-                        },
-                    () -> caseTabView.setCaseTabFields(pcsCase, pcsCaseEntity)
-                );
-        } else {
-            caseTabView.setCaseTabFields(pcsCase, pcsCaseEntity);
-        }
+        Optional<PCSCase> draft = hasUnsubmittedCaseData
+            ? draftCaseDataService.getUnsubmittedCaseData(caseReference, resumePossessionClaim)
+            : Optional.empty();
+        draft.ifPresentOrElse(
+            draftAnswers -> caseTabView.setDraftCaseTabFields(pcsCase, draftAnswers, pcsCaseEntity),
+            () -> caseTabView.setCaseTabFields(pcsCase, pcsCaseEntity)
+        );
         breathingSpaceSummaryView.setCaseFields(pcsCase, caseReference);
 
         caseFileDocumentDeduplicationService.removeDocumentsAlreadyPresentInOtherCaseFields(pcsCase);
 
-        setMarkdownFields(pcsCase, caseReference, hasUnsubmittedCaseData);
+        setMarkdownFields(pcsCase, caseReference, hasUnsubmittedCaseData, state, draft);
         enforcementOrderMediator.handleEnforcementRequirements(submittedCase.pcsCaseEntity(), pcsCase);
 
         enforcementOrderView.setCaseFields(pcsCase, caseReference, state);
@@ -266,8 +268,18 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
         pcsCase.setParties(mapAndWrapParties(pcsCaseEntity.getParties()));
     }
 
-    private void setMarkdownFields(PCSCase pcsCase, long caseReference, boolean hasUnsubmittedCaseData) {
+    private void setMarkdownFields(PCSCase pcsCase, long caseReference, boolean hasUnsubmittedCaseData,
+                                   State state, Optional<PCSCase> draft) {
         pcsCase.setCaseTitleMarkdown(caseTitleService.buildCaseTitle(pcsCase, caseReference));
+
+        Optional<TaskList<PCSCase>> taskList = State.AWAITING_SUBMISSION_TO_HMCTS == state && !isCitizen()
+            ? taskListRegistry.find(resumePossessionClaim)
+            : Optional.empty();
+        if (taskList.isPresent()) {
+            pcsCase.setNextStepsMarkdown(
+                getTaskListMarkdown(taskList.get(), pcsCase, caseReference, hasUnsubmittedCaseData, draft));
+            return;
+        }
 
         if (hasUnsubmittedCaseData) {
             pcsCase.setNextStepsMarkdown("""
@@ -301,6 +313,39 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
                                              </p>
                                              """.formatted(resumePossessionClaim));
         }
+    }
+
+    private boolean isCitizen() {
+        UserInfo userInfo = securityContextService.getCurrentUserDetails();
+        return userInfo != null
+            && userInfo.getRoles() != null
+            && userInfo.getRoles().contains(UserRole.CITIZEN.getRole());
+    }
+
+    private String getTaskListMarkdown(TaskList<PCSCase> taskList, PCSCase pcsCase, long caseReference,
+                                       boolean hasUnsubmittedCaseData, Optional<PCSCase> draft) {
+        PCSCase answers = draft
+            .map(draftAnswers -> draftAnswers.toBuilder()
+                .legislativeCountry(pcsCase.getLegislativeCountry())
+                .featureFlags(pcsCase.getFeatureFlags())
+                .build())
+            .orElse(pcsCase);
+        Set<String> savedPageIds = hasUnsubmittedCaseData
+            ? draftProgressService.savedPageIds(caseReference, resumePossessionClaim)
+            : Set.of();
+
+        String heading = hasUnsubmittedCaseData ? "Resume claim" : "Provide more details about your claim";
+        String introduction = hasUnsubmittedCaseData
+            ? "You've already answered some questions about this claim."
+            : "Your answers will be saved from this point so you can return to your draft later.";
+
+        return """
+            <h2 class="govuk-heading-m">%s</h2>
+            <p class="govuk-body">%s</p>
+            %s<p class="govuk-body govuk-!-font-size-19">
+            <span><a class="govuk-link--no-visited-state" href="/cases">Cancel</a></span>
+            </p>
+            """.formatted(heading, introduction, taskList.render(answers, savedPageIds));
     }
 
     private Optional<PartyEntity> findPartyForCurrentUser(PcsCaseEntity pcsCaseEntity) {

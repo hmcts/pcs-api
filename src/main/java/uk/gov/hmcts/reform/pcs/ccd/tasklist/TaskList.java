@@ -1,0 +1,88 @@
+package uk.gov.hmcts.reform.pcs.ccd.tasklist;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * The ordered sections of a multi-page event, and the rules for working out what each section's status is
+ * from the pages the user has saved.
+ *
+ * @param <T> the case data the sections' rules are evaluated against
+ */
+public class TaskList<T> {
+
+    private final String eventId;
+    private final List<TaskListSection<T>> sections = new ArrayList<>();
+
+    public TaskList(String eventId) {
+        this.eventId = eventId;
+    }
+
+    public String getEventId() {
+        return eventId;
+    }
+
+    public void addSection(TaskListSection<T> section) {
+        sections.add(section);
+    }
+
+    public List<TaskListSection<T>> getSections() {
+        return List.copyOf(sections);
+    }
+
+    public Optional<TaskListSection<T>> findSection(String sectionId) {
+        return sections.stream().filter(section -> section.getId().equals(sectionId)).findFirst();
+    }
+
+    /**
+     * Statuses of the sections that apply to the claim, in declared order. A section is Done once one of its
+     * terminal pages has been saved, In progress once any of its pages has, and Available otherwise. A section
+     * that requires other sections is Not available yet until each of them, where it applies, is Done.
+     */
+    public List<SectionStatus<T>> statuses(T data, Set<String> savedPageIds) {
+        List<TaskListSection<T>> applicable = sections.stream()
+            .filter(section -> section.appliesTo(data))
+            .toList();
+
+        return applicable.stream()
+            .map(section -> new SectionStatus<>(
+                section,
+                statusOf(section, applicable, data, savedPageIds),
+                section.entryPageFor(data)))
+            .toList();
+    }
+
+    public String render(T data, Set<String> savedPageIds) {
+        return TaskListRenderer.render(eventId, statuses(data, savedPageIds));
+    }
+
+    private TaskStatus statusOf(TaskListSection<T> section,
+                                List<TaskListSection<T>> applicable,
+                                T data,
+                                Set<String> savedPageIds) {
+        if (!prerequisitesAreDone(section, applicable, data, savedPageIds)) {
+            return TaskStatus.NOT_AVAILABLE_YET;
+        }
+        return ownStatus(section, data, savedPageIds);
+    }
+
+    private boolean prerequisitesAreDone(TaskListSection<T> section,
+                                  List<TaskListSection<T>> applicable,
+                                  T data,
+                                  Set<String> savedPageIds) {
+        return applicable.stream()
+            .filter(other -> other != section)
+            .filter(other -> section.requiresOtherSectionsDone()
+                || section.getRequiredSectionIds().contains(other.getId()))
+            .allMatch(other -> other.isCompleted(data, savedPageIds));
+    }
+
+    private TaskStatus ownStatus(TaskListSection<T> section, T data, Set<String> savedPageIds) {
+        if (section.isCompleted(data, savedPageIds)) {
+            return TaskStatus.DONE;
+        }
+        return section.hasSavedPage(savedPageIds) ? TaskStatus.IN_PROGRESS : TaskStatus.AVAILABLE;
+    }
+}

@@ -33,12 +33,14 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -1183,4 +1185,75 @@ class DraftCaseDataServiceTest {
             .isInstanceOf(ObjectOptimisticLockingFailureException.class);
         verify(draftCaseDataRepository, times(3)).saveAndFlush(any(DraftCaseDataEntity.class));
     }
+
+    @Test
+    void shouldApplyChangesToMergedJsonWhenPatchingExistingDraft() throws JsonProcessingException {
+        // Given
+        PCSCase newCaseData = mock(PCSCase.class);
+        when(objectMapper.writeValueAsString(newCaseData)).thenReturn("new json");
+        DraftChanges changes = new DraftChanges(Set.of("pageA"), Set.of("/cleared"));
+
+        DraftCaseDataEntity draftCaseDataEntity = mock(DraftCaseDataEntity.class);
+        when(draftCaseDataEntity.getCaseData()).thenReturn("existing json");
+        when(draftCaseJsonMerger.mergeJson("existing json", "new json")).thenReturn("merged json");
+        when(draftCaseJsonMerger.applyChanges("merged json", changes)).thenReturn("merged json with changes");
+        stubUserDraft(Optional.of(draftCaseDataEntity));
+
+        // When
+        underTest.patchUnsubmittedEventData(CASE_REFERENCE, newCaseData, eventId, changes);
+
+        // Then
+        verify(draftCaseDataEntity).setCaseData("merged json with changes");
+    }
+
+    @Test
+    void shouldRecordChangesOnNewDraft() throws JsonProcessingException {
+        // Given
+        PCSCase newCaseData = mock(PCSCase.class);
+        when(objectMapper.writeValueAsString(newCaseData)).thenReturn("new json");
+        DraftChanges changes = new DraftChanges(Set.of("pageA"), Set.of());
+        when(draftCaseJsonMerger.applyChanges("new json", changes)).thenReturn("new json with pages");
+        stubUserDraft(Optional.empty());
+
+        // When
+        underTest.patchUnsubmittedEventData(CASE_REFERENCE, newCaseData, eventId, changes);
+
+        // Then
+        verify(draftCaseDataRepository).save(unsubmittedCaseDataEntityCaptor.capture());
+        assertThat(unsubmittedCaseDataEntityCaptor.getValue().getCaseData()).isEqualTo("new json with pages");
+    }
+
+    @Test
+    void shouldReturnSavedDraftJson() {
+        // Given
+        DraftCaseDataEntity draftCaseDataEntity = mock(DraftCaseDataEntity.class);
+        when(draftCaseDataEntity.getCaseData()).thenReturn("draft json");
+        stubUserDraft(Optional.of(draftCaseDataEntity));
+
+        // When
+        Optional<String> json = underTest.getUnsubmittedCaseDataJson(CASE_REFERENCE, eventId);
+
+        // Then
+        assertThat(json).contains("draft json");
+    }
+
+    @Test
+    void shouldReturnNoJsonWhenThereIsNoDraft() {
+        // Given
+        stubUserDraft(Optional.empty());
+
+        // When / Then
+        assertThat(underTest.getUnsubmittedCaseDataJson(CASE_REFERENCE, eventId)).isEmpty();
+    }
+
+    private void stubUserDraft(Optional<DraftCaseDataEntity> draft) {
+        when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
+            CASE_REFERENCE, eventId, USER_ID))
+            .thenReturn(draft);
+        lenient().when(draftCaseDataRepository.save(any(DraftCaseDataEntity.class)))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+        when(securityContextService.getCurrentUserDetails()).thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+    }
+
 }

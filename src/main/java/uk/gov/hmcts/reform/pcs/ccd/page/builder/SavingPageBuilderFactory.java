@@ -8,15 +8,31 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.DraftProgressService;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskList;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListRegistry;
 
 @Component
 @AllArgsConstructor
 public class SavingPageBuilderFactory {
 
     private final DraftCaseDataService draftCaseDataService;
+    private final DraftProgressService draftProgressService;
+    private final TaskListRegistry taskListRegistry;
 
     public SavingPageBuilder create(EventBuilder<PCSCase, UserRole, State> eventBuilder, EventId eventId) {
         return new SavingPageBuilder(draftCaseDataService, eventBuilder, eventId);
+    }
+
+    /**
+     * Creates a builder whose sections form a task list for the event, available from the
+     * {@link TaskListRegistry} once the pages have been configured.
+     */
+    public SavingPageBuilder createWithTaskList(EventBuilder<PCSCase, UserRole, State> eventBuilder,
+                                                EventId eventId) {
+        TaskList<PCSCase> taskList = new TaskList<>(eventId.name());
+        taskListRegistry.register(eventId, taskList);
+        return new SavingPageBuilder(draftCaseDataService, eventBuilder, eventId, draftProgressService, taskList);
     }
 
 }

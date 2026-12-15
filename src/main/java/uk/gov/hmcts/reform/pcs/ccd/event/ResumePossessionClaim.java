@@ -27,6 +27,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.builder.SavingPageBuilderFactory;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.DraftProgressService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
@@ -36,6 +37,7 @@ import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeType;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeesAndPayTaskData;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeService;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.reference.dto.OrganisationDetailsResponse;
@@ -74,6 +76,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
     private final ResumePossessionClaimConfigurer resumePossessionClaimConfigurer;
     private final NotificationService notificationService;
     private final FeatureFlagView featureFlagView;
+    private final DraftProgressService draftProgressService;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -90,7 +93,8 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
                 .showSummary()
                 .endButtonLabel("${endButtonLabel}");
 
-        SavingPageBuilder savingPageBuilder = savingPageBuilderFactory.create(eventBuilder, resumePossessionClaim);
+        SavingPageBuilder savingPageBuilder =
+            savingPageBuilderFactory.createWithTaskList(eventBuilder, resumePossessionClaim);
         resumePossessionClaimConfigurer.configurePages(savingPageBuilder);
 
     }
@@ -157,7 +161,28 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
 
         pcsCaseService.allocateRegionId(caseData);
 
+        loadSavedAnswersForLegalRepresentative(caseReference, caseData);
+
         return caseData;
+    }
+
+    /**
+     * A legal representative enters the event at a task list section rather than at the resume page, so the saved
+     * answers are loaded here. The resume page is then hidden, and its answer cleared so a saved 'start again'
+     * cannot discard the draft.
+     */
+    private void loadSavedAnswersForLegalRepresentative(long caseReference, PCSCase caseData) {
+        if (caseData.getHasUnsubmittedCaseData() != YesOrNo.YES || isCitizen()) {
+            return;
+        }
+        draftProgressService.mergeSavedAnswers(caseReference, resumePossessionClaim, caseData);
+        caseData.setHasUnsubmittedCaseData(YesOrNo.NO);
+        caseData.setResumeClaimKeepAnswers(null);
+    }
+
+    private boolean isCitizen() {
+        UserInfo userInfo = securityContextService.getCurrentUserDetails();
+        return userInfo.getRoles() != null && userInfo.getRoles().contains(UserRole.CITIZEN.getRole());
     }
 
     private void setUnsubmittedCaseDataFlag(long caseReference, PCSCase caseData) {
@@ -174,6 +199,8 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
     public SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
         long caseReference = eventPayload.caseReference();
         PCSCase pcsCase = eventPayload.caseData();
+
+        draftProgressService.mergeSavedAnswers(caseReference, resumePossessionClaim, pcsCase);
 
         if (pcsCase.getCompletionNextStep() == SUBMIT_AND_PAY_NOW) {
             return submitClaim(caseReference, pcsCase);

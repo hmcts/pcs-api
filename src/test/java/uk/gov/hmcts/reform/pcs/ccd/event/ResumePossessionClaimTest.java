@@ -14,11 +14,13 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CompletionNextStep;
@@ -33,6 +35,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.builder.SavingPageBuilderFactory;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.DraftProgressService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
@@ -61,6 +64,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mock.Strictness.LENIENT;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -108,11 +112,13 @@ class ResumePossessionClaimTest extends BaseEventTest {
     private NotificationService notificationService;
     @Mock
     private FeatureFlagView featureFlagView;
+    @Mock
+    private DraftProgressService draftProgressService;
 
     @BeforeEach
     void setUp() {
         SavingPageBuilder savingPageBuilder = mock(SavingPageBuilder.class);
-        when(savingPageBuilderFactory.create(any(), any(EventId.class))).thenReturn(savingPageBuilder);
+        when(savingPageBuilderFactory.createWithTaskList(any(), any(EventId.class))).thenReturn(savingPageBuilder);
 
         when(securityContextService.getCurrentUserDetails()).thenReturn(userDetails);
         when(userDetails.getUid()).thenReturn(USER_ID);
@@ -121,7 +127,8 @@ class ResumePossessionClaimTest extends BaseEventTest {
             pcsCaseService, partyService, securityContextService,
             savingPageBuilderFactory,
             organisationService, schedulerClient, draftCaseDataService, addressFormatter, feeService,
-            moneyFormatter, resumePossessionClaimConfigurer, notificationService, featureFlagView
+            moneyFormatter, resumePossessionClaimConfigurer, notificationService, featureFlagView,
+            draftProgressService
         );
 
         setEventUnderTest(underTest);
@@ -361,7 +368,7 @@ class ResumePossessionClaimTest extends BaseEventTest {
 
         @ParameterizedTest
         @MethodSource("unsubmittedDataFlagScenarios")
-        void shouldSetFlagForUnsubmittedData(boolean hasUnsubmittedData, YesOrNo expectedCaseDataFlag) {
+        void shouldHideResumePageOnceSavedAnswersAreLoaded(boolean hasUnsubmittedData, YesOrNo expectedCaseDataFlag) {
             // Given
             when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))
                 .thenReturn(hasUnsubmittedData);
@@ -380,6 +387,48 @@ class ResumePossessionClaimTest extends BaseEventTest {
             // Then
             assertThat(updatedCaseData.getHasUnsubmittedCaseData()).isEqualTo(expectedCaseDataFlag);
             verify(draftCaseDataService).hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim);
+        }
+
+        @Test
+        void shouldLoadSavedAnswersUnderStartDataForLegalRepresentative() {
+            // Given
+            when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(true);
+            when(userDetails.getSub()).thenReturn("user@test.com");
+
+            PCSCase caseData = PCSCase.builder()
+                .propertyAddress(mock(AddressUK.class))
+                .legislativeCountry(ENGLAND)
+                .resumeClaimKeepAnswers(YesOrNo.NO)
+                .build();
+
+            // When
+            PCSCase updatedCaseData = callStartHandler(caseData);
+
+            // Then
+            verify(draftProgressService).mergeSavedAnswers(TEST_CASE_REFERENCE, resumePossessionClaim, caseData);
+            assertThat(updatedCaseData.getResumeClaimKeepAnswers()).isNull();
+        }
+
+        @Test
+        void shouldLeaveResumePageForCitizen() {
+            // Given
+            when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))
+                .thenReturn(true);
+            when(userDetails.getSub()).thenReturn("user@test.com");
+            when(userDetails.getRoles()).thenReturn(List.of(UserRole.CITIZEN.getRole()));
+
+            PCSCase caseData = PCSCase.builder()
+                .propertyAddress(mock(AddressUK.class))
+                .legislativeCountry(ENGLAND)
+                .build();
+
+            // When
+            PCSCase updatedCaseData = callStartHandler(caseData);
+
+            // Then
+            verify(draftProgressService, never()).mergeSavedAnswers(anyLong(), any(), any());
+            assertThat(updatedCaseData.getHasUnsubmittedCaseData()).isEqualTo(YesOrNo.YES);
         }
 
         @Test
@@ -407,7 +456,7 @@ class ResumePossessionClaimTest extends BaseEventTest {
         private static Stream<Arguments> unsubmittedDataFlagScenarios() {
             return Stream.of(
                 arguments(false, YesOrNo.NO),
-                arguments(true, YesOrNo.YES)
+                arguments(true, YesOrNo.NO)
             );
         }
     }
@@ -542,6 +591,26 @@ class ResumePossessionClaimTest extends BaseEventTest {
                 .anyMatch(task -> task.getTaskInstance().getTaskName()
                     .equals(ACCESS_CODE_TASK_DESCRIPTOR.getTaskName()));
             assertThat(accessCodeScheduled).isFalse();
+        }
+
+        @Test
+        void shouldMergeSavedAnswersUnderPayloadBeforeSubmittingClaim() {
+            // Given
+            stubFeeService();
+
+            PCSCase caseData = PCSCase.builder()
+                .completionNextStep(SUBMIT_AND_PAY_NOW)
+                .claimantInformation(ClaimantInformation.builder().claimantName("test").build())
+                .build();
+
+            // When
+            callSubmitHandler(caseData);
+
+            // Then
+            InOrder inOrder = inOrder(draftProgressService, pcsCaseService);
+            inOrder.verify(draftProgressService)
+                .mergeSavedAnswers(TEST_CASE_REFERENCE, resumePossessionClaim, caseData);
+            inOrder.verify(pcsCaseService).createMainClaimOnCase(TEST_CASE_REFERENCE, caseData);
         }
 
         @Test

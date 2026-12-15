@@ -38,7 +38,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.WALES;
 public class OccupationLicenceDetailsWalesPage implements CcdPageConfiguration {
 
     private static final String SHOW_OTHER_DETAILS_CONDITION = "occupationLicenceTypeWales=\"OTHER\"";
-    private static final String OCCUPATION_CONTRACT_DETAILS = "OccupationLicenceDetailsWales";
+    public static final String OCCUPATION_CONTRACT_DETAILS = "OccupationLicenceDetailsWales";
     private static final String OCCUPATION_CONTRACT_DETAILS_LABEL = "Occupation contract or licence details";
     private static final String DATE_NOT_TODAY_ERROR_MESSAGE =
         "Occupation contract or licence start date cannot be today";

@@ -6,6 +6,7 @@ import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListSection;
 
 public class PageBuilder {
 
@@ -22,6 +23,14 @@ public class PageBuilder {
     public FieldCollectionBuilder<PCSCase, State, EventBuilder<PCSCase, UserRole, State>> page(
         String id, MidEvent<PCSCase, State> midEventCallback) {
         return eventBuilder.fields().page(id, midEventCallback);
+    }
+
+    /**
+     * Starts a task list section: the pages added next belong to it. Builders that do not track a task list
+     * ignore the call.
+     */
+    public PageBuilder section(TaskListSection<PCSCase> section) {
+        return this;
     }
 
     public PageBuilder add(CcdPageConfiguration pageConfiguration) {

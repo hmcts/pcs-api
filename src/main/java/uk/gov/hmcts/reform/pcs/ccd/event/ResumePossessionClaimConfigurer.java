@@ -75,6 +75,15 @@ import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.ReasonsForPo
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.SecureContractGroundsForPossessionWalesPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.UploadRequiredDocumentsWales;
 
+import static uk.gov.hmcts.reform.pcs.ccd.event.ClaimTaskListSections.aboutTheDefendants;
+import static uk.gov.hmcts.reform.pcs.ccd.event.ClaimTaskListSections.aboutTheNotice;
+import static uk.gov.hmcts.reform.pcs.ccd.event.ClaimTaskListSections.aboutTheTenancy;
+import static uk.gov.hmcts.reform.pcs.ccd.event.ClaimTaskListSections.aboutYou;
+import static uk.gov.hmcts.reform.pcs.ccd.event.ClaimTaskListSections.checkYourAnswersAndSubmit;
+import static uk.gov.hmcts.reform.pcs.ccd.event.ClaimTaskListSections.circumstances;
+import static uk.gov.hmcts.reform.pcs.ccd.event.ClaimTaskListSections.proofOfRentArrears;
+import static uk.gov.hmcts.reform.pcs.ccd.event.ClaimTaskListSections.uploadDocuments;
+
 @Component
 @AllArgsConstructor
 public class ResumePossessionClaimConfigurer implements PageConfigurer {
@@ -136,6 +145,7 @@ public class ResumePossessionClaimConfigurer implements PageConfigurer {
     public void configurePages(PageBuilder pageBuilder) {
         pageBuilder
             .add(resumeClaim)
+            .section(aboutYou())
             .add(claimMadeForPage)
             .add(new LitigationFriendNotEligible())
             .add(claimantInformationPage)
@@ -149,7 +159,9 @@ public class ResumePossessionClaimConfigurer implements PageConfigurer {
             .add(additionalClaimantsPage)
             .add(exemptLandlord)
             .add(contactPreferences)
+            .section(aboutTheDefendants())
             .add(defendantsDetails)
+            .section(aboutTheTenancy())
             .add(tenancyLicenceDetails)
             .add(occupationLicenceDetailsWalesPage)
             .add(groundsForPossessionWales)
@@ -177,12 +189,15 @@ public class ResumePossessionClaimConfigurer implements PageConfigurer {
             .add(privateLandlordRegulatedGroundsReasonsPage)
             .add(preActionProtocol)
             .add(mediationAndSettlement)
+            .section(aboutTheNotice())
             .add(checkingNotice)
             .add(walesCheckingNotice)
             .add(noticeDetails)
+            .section(proofOfRentArrears())
             .add(rentDetailsPage)
             .add(rentArrears)
             .add(new MoneyJudgment())
+            .section(circumstances())
             .add(claimantCircumstancesPage)
             .add(defendantCircumstancesPage)
             .add(prohibitedConductWalesPage)
@@ -197,11 +212,13 @@ public class ResumePossessionClaimConfigurer implements PageConfigurer {
             .add(additionalReasonsForPossession)
             .add(new UnderlesseeOrMortgageeEntitledToClaimRelief())
             .add(underlesseeOrMortgageeDetailsPage)
+            .section(uploadDocuments())
             .add(uploadRequiredDocumentsWales)
             //TO DO will be routed later on correctly using tech debt ticket
             .add(wantToUploadDocuments)
             .add(uploadAdditionalDocumentsDetails)
             .add(documentsYouveUploadedChecklistPage)
+            .section(checkYourAnswersAndSubmit())
             .add(new GeneralApplication())
             .add(new LanguageUsed())
             .add(new CompletingYourClaim())

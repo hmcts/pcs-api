@@ -1,8 +1,10 @@
 package uk.gov.hmcts.reform.pcs.ccd.service;
 
+import com.fasterxml.jackson.core.JsonPointer;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
@@ -10,6 +12,7 @@ import org.springframework.stereotype.Component;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 @Component
 public class DraftCaseJsonMerger {
@@ -41,6 +44,45 @@ public class DraftCaseJsonMerger {
             .readValue(patchJson);
 
         return objectMapper.writeValueAsString(merged);
+    }
+
+    /**
+     * Applies {@code changes} to a draft's JSON: deletes the removed values and adds the saved pages to the
+     * pages already recorded.
+     */
+    public String applyChanges(String draftJson, DraftChanges changes) throws JsonProcessingException {
+        if (changes.isEmpty()) {
+            return draftJson;
+        }
+        JsonNode draft = objectMapper.readTree(draftJson);
+        if (!(draft instanceof ObjectNode draftObject)) {
+            return draftJson;
+        }
+
+        changes.removedPointers().forEach(pointer -> remove(draftObject, JsonPointer.compile(pointer)));
+        addSavedPages(draftObject, changes);
+
+        return objectMapper.writeValueAsString(draftObject);
+    }
+
+    private void remove(ObjectNode draft, JsonPointer pointer) {
+        JsonNode parent = draft.at(pointer.head());
+        if (parent instanceof ObjectNode parentObject) {
+            parentObject.remove(pointer.last().getMatchingProperty());
+        }
+    }
+
+    private void addSavedPages(ObjectNode draft, DraftChanges changes) {
+        if (changes.savedPageIds().isEmpty()) {
+            return;
+        }
+        Set<String> pages = new TreeSet<>(changes.savedPageIds());
+        JsonNode existing = draft.get(DraftChanges.SAVED_PAGE_IDS_KEY);
+        if (existing instanceof ArrayNode existingPages) {
+            existingPages.forEach(page -> pages.add(page.asText()));
+        }
+        ArrayNode merged = draft.putArray(DraftChanges.SAVED_PAGE_IDS_KEY);
+        pages.forEach(merged::add);
     }
 
     /**

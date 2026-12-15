@@ -1,0 +1,180 @@
+package uk.gov.hmcts.reform.pcs.ccd.event;
+
+import org.junit.jupiter.api.Test;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskList;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListSection;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskStatus;
+import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+
+import java.util.List;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+class ClaimTaskListSectionsTest {
+
+    private static final PCSCase ENGLAND = PCSCase.builder().legislativeCountry(LegislativeCountry.ENGLAND).build();
+    private static final PCSCase WALES = PCSCase.builder().legislativeCountry(LegislativeCountry.WALES).build();
+
+    @Test
+    void shouldDeclareSectionsInTheOrderOfTheCitizenTaskListWithTheirGroups() {
+        // Given
+        TaskList<PCSCase> taskList = new TaskList<>("resumePossessionClaim");
+        List.of(ClaimTaskListSections.aboutYou(), ClaimTaskListSections.aboutTheDefendants(),
+                ClaimTaskListSections.aboutTheTenancy(), ClaimTaskListSections.aboutTheNotice(),
+                ClaimTaskListSections.proofOfRentArrears(), ClaimTaskListSections.circumstances(),
+                ClaimTaskListSections.uploadDocuments(), ClaimTaskListSections.checkYourAnswersAndSubmit())
+            .forEach(taskList::addSection);
+
+        // Then
+        assertThat(taskList.getSections())
+            .extracting(TaskListSection::getGroup, TaskListSection::getTitle)
+            .containsExactly(
+                tuple("1. Your claim", "About you and your contact preferences"),
+                tuple("1. Your claim", "About the defendants"),
+                tuple("1. Your claim",
+                                                    "About the tenancy and your grounds for possession"),
+                tuple("1. Your claim", "About the notice you served"),
+                tuple("1. Your claim", "Proof of rent arrears"),
+                tuple("1. Your claim", "Circumstances"),
+                tuple("2. Provide evidence", "Upload documents"),
+                tuple("3. Review and submit", "Check your answers and submit"));
+    }
+
+    @Test
+    void shouldEnterAboutYouAtClaimMadeForOnlyWhenPrivateLandlordFlagIsOn() {
+        PCSCase flagOn = ENGLAND.toBuilder()
+            .featureFlags(FeatureFlags.builder().lrPrivateLandlordMakeAClaimEnabled(VerticalYesNo.YES).build())
+            .build();
+
+        assertThat(ClaimTaskListSections.aboutYou().entryPageFor(flagOn)).isEqualTo("claimMadeForPage");
+        assertThat(ClaimTaskListSections.aboutYou().entryPageFor(ENGLAND)).isEqualTo("claimantInformation");
+    }
+
+    @Test
+    void shouldEnterTenancySectionByCountry() {
+        assertThat(ClaimTaskListSections.aboutTheTenancy().entryPageFor(ENGLAND)).isEqualTo("tenancyLicenceDetails");
+        assertThat(ClaimTaskListSections.aboutTheTenancy().entryPageFor(WALES))
+            .isEqualTo("OccupationLicenceDetailsWales");
+    }
+
+    @Test
+    void shouldEnterNoticeSectionByCountry() {
+        assertThat(ClaimTaskListSections.aboutTheNotice().entryPageFor(ENGLAND)).isEqualTo("checkingNotice");
+        assertThat(ClaimTaskListSections.aboutTheNotice().entryPageFor(WALES)).isEqualTo("walesCheckingNotice");
+    }
+
+    @Test
+    void shouldCompleteNoticeSectionAtNoticeDetailsOnlyWhenNoticeWasServed() {
+        TaskListSection<PCSCase> notice = ClaimTaskListSections.aboutTheNotice();
+
+        PCSCase served = ENGLAND.toBuilder().noticeServed(YesOrNo.YES).build();
+        PCSCase notServed = ENGLAND.toBuilder().noticeServed(YesOrNo.NO).build();
+        PCSCase walesServed = WALES.toBuilder()
+            .walesNoticeDetails(WalesNoticeDetails.builder().noticeServed(YesOrNo.YES).build())
+            .build();
+
+        assertThat(notice.terminalPagesFor(served)).containsExactly("noticeDetails");
+        assertThat(notice.terminalPagesFor(walesServed)).containsExactly("noticeDetails");
+        assertThat(notice.terminalPagesFor(notServed)).containsExactlyInAnyOrder("checkingNotice",
+                                                                                 "walesCheckingNotice");
+    }
+
+    @Test
+    void shouldShowProofOfRentArrearsOnlyWhenTheRentSectionApplies() {
+        TaskListSection<PCSCase> rent = ClaimTaskListSections.proofOfRentArrears();
+
+        assertThat(rent.appliesTo(ENGLAND.toBuilder().showRentSectionPage(YesOrNo.YES).build())).isTrue();
+        assertThat(rent.appliesTo(ENGLAND.toBuilder().showRentSectionPage(YesOrNo.NO).build())).isFalse();
+        assertThat(rent.appliesTo(ENGLAND)).isFalse();
+        assertThat(rent.entryPageFor(ENGLAND)).isEqualTo("rentDetails");
+    }
+
+    @Test
+    void shouldCompleteCircumstancesAtTheLastPageThatAppliesToTheClaimantType() {
+        TaskListSection<PCSCase> circumstances = ClaimTaskListSections.circumstances();
+
+        PCSCase privateLandlord = ENGLAND.toBuilder().claimantTypePrivateLandlord(YesOrNo.YES).build();
+        PCSCase withUnderlessee = ENGLAND.toBuilder().hasUnderlesseeOrMortgagee(VerticalYesNo.YES).build();
+
+        assertThat(circumstances.terminalPagesFor(privateLandlord)).containsExactly("additionalReasonsForPossession");
+        assertThat(circumstances.terminalPagesFor(withUnderlessee)).containsExactly("underlesseeMortgageeDetails");
+        assertThat(circumstances.terminalPagesFor(ENGLAND))
+            .containsExactly("underlesseeMortgageeEntitledToClaimRelief");
+    }
+
+    @Test
+    void shouldCompleteUploadDocumentsAtTheLastPageThatAppliesToTheClaim() {
+        TaskListSection<PCSCase> uploads = ClaimTaskListSections.uploadDocuments();
+        FeatureFlags walesChecklistFlags = FeatureFlags.builder()
+            .release1dot2Enabled(VerticalYesNo.YES)
+            .walesMakeAClaimEnabled(VerticalYesNo.YES)
+            .build();
+
+        PCSCase englandUploading = ENGLAND.toBuilder().wantToUploadDocuments(VerticalYesNo.YES).build();
+        PCSCase englandNotUploading = ENGLAND.toBuilder().wantToUploadDocuments(VerticalYesNo.NO).build();
+        PCSCase walesWithChecklist = WALES.toBuilder().featureFlags(walesChecklistFlags).build();
+
+        assertThat(uploads.terminalPagesFor(englandUploading)).containsExactly("uploadAdditionalDocuments");
+        assertThat(uploads.terminalPagesFor(englandNotUploading)).containsExactly("wantToUploadDocuments");
+        assertThat(uploads.terminalPagesFor(walesWithChecklist)).containsExactly("documentsYouveUploadedChecklist");
+        assertThat(uploads.entryPageFor(WALES)).isEqualTo("uploadRequiredDocumentsWales");
+        assertThat(uploads.entryPageFor(ENGLAND)).isEqualTo("wantToUploadDocuments");
+    }
+
+    @Test
+    void shouldHoldEverySectionExceptAboutYouUntilAboutYouIsDone() {
+        // Given
+        TaskList<PCSCase> taskList = new TaskList<>("resumePossessionClaim");
+        TaskListSection<PCSCase> aboutYou = ClaimTaskListSections.aboutYou();
+        taskList.addSection(aboutYou);
+        aboutYou.addPage("claimantInformation");
+        aboutYou.addPage("contactPreferences");
+        List.of(ClaimTaskListSections.aboutTheDefendants(), ClaimTaskListSections.aboutTheTenancy(),
+                ClaimTaskListSections.aboutTheNotice(), ClaimTaskListSections.proofOfRentArrears(),
+                ClaimTaskListSections.circumstances(), ClaimTaskListSections.uploadDocuments())
+            .forEach(section -> {
+                taskList.addSection(section);
+                section.addPage(section.getId() + "-page");
+            });
+        PCSCase rentApplies = ENGLAND.toBuilder().showRentSectionPage(YesOrNo.YES).build();
+
+        // When
+        List<TaskStatus> beforeAboutYou = taskList.statuses(rentApplies, Set.of("claimantInformation")).stream()
+            .map(status -> status.status()).toList();
+        List<TaskStatus> afterAboutYou = taskList.statuses(rentApplies, Set.of("contactPreferences")).stream()
+            .map(status -> status.status()).toList();
+
+        // Then
+        assertThat(beforeAboutYou).containsExactly(
+            TaskStatus.IN_PROGRESS, TaskStatus.NOT_AVAILABLE_YET, TaskStatus.NOT_AVAILABLE_YET,
+            TaskStatus.NOT_AVAILABLE_YET, TaskStatus.NOT_AVAILABLE_YET, TaskStatus.NOT_AVAILABLE_YET,
+            TaskStatus.NOT_AVAILABLE_YET);
+        assertThat(afterAboutYou).containsExactly(
+            TaskStatus.DONE, TaskStatus.AVAILABLE, TaskStatus.AVAILABLE, TaskStatus.AVAILABLE,
+            TaskStatus.AVAILABLE, TaskStatus.AVAILABLE, TaskStatus.AVAILABLE);
+    }
+
+    @Test
+    void shouldHoldSubmitSectionUntilEveryOtherApplicableSectionIsDone() {
+        // Given
+        TaskList<PCSCase> taskList = new TaskList<>("resumePossessionClaim");
+        TaskListSection<PCSCase> defendants = ClaimTaskListSections.aboutTheDefendants();
+        TaskListSection<PCSCase> submit = ClaimTaskListSections.checkYourAnswersAndSubmit();
+        taskList.addSection(defendants);
+        defendants.addPage("defendantsDetails");
+        taskList.addSection(submit);
+        submit.addPage("generalApplication");
+
+        // Then
+        assertThat(taskList.statuses(ENGLAND, Set.of()).getLast().status()).isEqualTo(TaskStatus.NOT_AVAILABLE_YET);
+        assertThat(taskList.statuses(ENGLAND, Set.of("defendantsDetails")).getLast().status())
+            .isEqualTo(TaskStatus.AVAILABLE);
+    }
+}
