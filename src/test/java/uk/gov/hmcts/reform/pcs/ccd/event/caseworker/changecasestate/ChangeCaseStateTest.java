@@ -91,9 +91,9 @@ class ChangeCaseStateTest extends BaseEventTest {
         }
 
         if (targetState == State.CASE_PROGRESSION) {
-            verify(enforcementOrderService).requestDraftDeletion(1234L);
+            verify(enforcementOrderService).requestDeletionOfUnissuedApplications(1234L);
         } else {
-            verify(enforcementOrderService, never()).requestDraftDeletion(1234L);
+            verify(enforcementOrderService, never()).requestDeletionOfUnissuedApplications(1234L);
         }
     }
 

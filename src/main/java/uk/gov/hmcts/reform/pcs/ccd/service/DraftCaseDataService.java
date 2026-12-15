@@ -791,7 +791,11 @@ public class DraftCaseDataService {
                 enforcementOrderRepository.findFirstByPcsCaseCaseReferenceAndState(draftCaseData.getCaseReference(),
                 AWAITING_SUBMISSION_TO_HMCTS);
         if (enforcementOrderEntity.isEmpty()) {
-            return draftCaseDataRepository.save(createDraft.get());
+            // The application is created once the first page is valid; until then there is nothing to save
+            // against, and a draft saved now would be left unlinked and never read.
+            log.debug("No enforcement application awaiting submission on case {}, draft not saved",
+                      draftCaseData.getCaseReference());
+            return null;
         }
 
         EnforcementOrderEntity order = enforcementOrderEntity.get();

@@ -69,7 +69,7 @@ public class ChangeCaseState implements CCDConfig<PCSCase, State, UserRole> {
 
         if (targetState == State.CASE_PROGRESSION) {
             long caseReference = eventPayload.caseReference();
-            enforcementOrderService.requestDraftDeletion(caseReference);
+            enforcementOrderService.requestDeletionOfUnissuedApplications(caseReference);
         }
 
         return SubmitResponse.<State>builder()

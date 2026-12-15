@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementT
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.Comparator;
 import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS;
@@ -103,6 +104,9 @@ public class EnforcementOrderService {
         }
 
         for (EnforcementOrderEntity application : applications) {
+            // The drafts were deleted above in SQL. An application already loaded in this transaction still
+            // holds its old link, which would be written back on save and break the foreign key.
+            application.setDraftCaseData(null);
             EnforcementState currentState = application.getState();
 
             if (currentState == EnforcementState.CASE_PROGRESSION) {
@@ -118,22 +122,32 @@ public class EnforcementOrderService {
         }
     }
 
+    /**
+     * The claimant deleted their draft. Only an application awaiting submission has a draft, so a submitted
+     * application on the same case is left alone. The newest is taken should there ever be more than one.
+     */
     @Transactional
     public void requestDraftDeletion(long caseReference) {
-        PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        if (pcsCaseEntity.getEnforcementOrders().stream().anyMatch(order ->
-                order.getState() == AWAITING_SUBMISSION_TO_HMCTS || order.getState() == PENDING_CASE_ISSUED)) {
-            EnforcementOrderEntity enfEntity = pcsCaseEntity.getEnforcementOrders().stream()
-                    .filter(order -> order.getState() == AWAITING_SUBMISSION_TO_HMCTS
-                            || order.getState() == PENDING_CASE_ISSUED)
-                    .findFirst()
-                    .orElseThrow(() -> new EnforcementApplicationNotFoundException(
-                            "No enforcement order found for case reference " + pcsCaseEntity.getCaseReference()
-                                    + " with state " + AWAITING_SUBMISSION_TO_HMCTS
-                                    + " or " + PENDING_CASE_ISSUED));
-            enfEntity.setState(REQUESTED_FOR_DELETION);
-            enforcementOrderRepository.save(enfEntity);
-        }
+        pcsCaseService.loadCase(caseReference).getEnforcementOrders().stream()
+                .filter(order -> order.getState() == AWAITING_SUBMISSION_TO_HMCTS)
+                .max(Comparator.comparing(EnforcementOrderEntity::getCreatedAt,
+                                          Comparator.nullsFirst(Comparator.naturalOrder())))
+                .ifPresent(order -> {
+                    order.setState(REQUESTED_FOR_DELETION);
+                    enforcementOrderRepository.save(order);
+                });
+    }
+
+    /** The case moved on before enforcement was issued: every unissued application on it is to be deleted. */
+    @Transactional
+    public void requestDeletionOfUnissuedApplications(long caseReference) {
+        pcsCaseService.loadCase(caseReference).getEnforcementOrders().stream()
+                .filter(order -> order.getState() == AWAITING_SUBMISSION_TO_HMCTS
+                        || order.getState() == PENDING_CASE_ISSUED)
+                .forEach(order -> {
+                    order.setState(REQUESTED_FOR_DELETION);
+                    enforcementOrderRepository.save(order);
+                });
     }
 
     @Transactional

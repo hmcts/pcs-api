@@ -307,6 +307,22 @@ class DraftCaseDataServiceTest {
     }
 
     @Test
+    void shouldNotSaveEnforcementDraftWhenNoApplicationIsAwaitingSubmission() {
+        when(securityContextService.getCurrentUserDetails())
+            .thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+        when(enforcementOrderRepository.findFirstByPcsCaseCaseReferenceAndState(
+            CASE_REFERENCE,
+            uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS
+        )).thenReturn(Optional.empty());
+
+        underTest.patchUnsubmittedCaseData(CASE_REFERENCE, EventId.enforceTheOrder, "case data json");
+
+        verify(draftCaseDataRepository, never()).save(any(DraftCaseDataEntity.class));
+        verify(enforcementOrderRepository, never()).saveAndFlush(any(EnforcementOrderEntity.class));
+    }
+
+    @Test
     void shouldUpdateExistingUnsubmittedCaseData() throws JsonProcessingException {
         // Given
         String existingCaseDataJson = "existing case data json";
