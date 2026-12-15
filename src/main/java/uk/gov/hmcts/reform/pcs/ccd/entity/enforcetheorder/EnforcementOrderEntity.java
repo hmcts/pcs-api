@@ -110,6 +110,9 @@ public class EnforcementOrderEntity {
     public void addDocuments(List<DocumentEntity> documents) {
         for (DocumentEntity document : documents) {
             document.setEnfApplication(this);
+            if (document.getPcsCase() == null) {
+                document.setPcsCase(pcsCase);
+            }
             this.documents.add(document);
         }
     }
