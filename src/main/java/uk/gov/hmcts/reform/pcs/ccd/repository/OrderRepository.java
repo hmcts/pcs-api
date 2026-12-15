@@ -26,6 +26,9 @@ public interface OrderRepository extends JpaRepository<OrderEntity, UUID> {
 
     Optional<OrderEntity> findByDocument_Id(UUID documentId);
 
+    /** The case's orders in any of the states. */
+    List<OrderEntity> findByPcsCaseIdAndStateIn(UUID caseId, Collection<OrderState> states);
+
     boolean existsByIdAndDocumentIsNotNull(UUID id);
 
     /** The case's orders in the state whose document is on the case and not waiting for a translation. */

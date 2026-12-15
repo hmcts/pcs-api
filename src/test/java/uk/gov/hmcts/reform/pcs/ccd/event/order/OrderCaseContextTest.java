@@ -9,7 +9,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.CaseBundleRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.SubmittedDraftOrderRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.order.OrderSteps;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PackSkipRules;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
@@ -49,6 +51,10 @@ class OrderCaseContextTest {
     @Mock
     private SubmittedDraftOrderRepository submittedDraftOrders;
     @Mock
+    private OrderRepository orderRepository;
+    @Mock
+    private OrderSteps orderSteps;
+    @Mock
     private PackSkipRules packSkipRules;
 
     private OrderCaseContext underTest;
@@ -57,7 +63,7 @@ class OrderCaseContextTest {
     void setUp() {
         underTest = new OrderCaseContext(addressMapper, partyService, caseNameFormatter, orderTasks,
                                          bundles, bundleView, locationReferenceService, submittedDraftOrders,
-                                         packSkipRules);
+                                         orderRepository, orderSteps, packSkipRules);
     }
 
     @Test
