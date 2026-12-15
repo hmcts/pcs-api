@@ -1,7 +1,3 @@
-/**
- * HDPI-6345: Lift breathing space page (event liftBreathingSpace, page liftBreathingSpaceApplication).
- * Keys with "Hidden" are never shown on the page.
- */
 export const liftBreathingSpace = {
   mainHeader: 'Lift breathing space',
   liftPageUrlHidden: /\/trigger\/liftBreathingSpace\/liftBreathingSpaceliftBreathingSpaceApplication/,
