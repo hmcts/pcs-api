@@ -7,10 +7,9 @@ import java.util.regex.Pattern;
 public class EmailMarkDownEscapingStrategy implements EscapingStrategy {
 
     /**
-     * Escape the input string for Markdown characters where the
-     * escaping is supported in Gov Notify. Currently escaping
-     * the following characters is not supported and results in the
-     * escape character appearing in the email content: `^` `-`
+     * Escape the input string for the Markdown characters `[`, `(`, `#` and `*`
+     * in Gov Notify. Currently escaping the `^` and `-` characters is not supported
+     * and results in the escape character appearing in the email content.
      * @param input The input string, can be null
      * @return The escaped content, or null if the input was null.
      */

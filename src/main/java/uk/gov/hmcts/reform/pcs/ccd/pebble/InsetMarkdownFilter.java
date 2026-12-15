@@ -8,6 +8,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Transforms a string template value by prefixing each line with `^ `
+ * which will result it the text being rendered with the inset text style
+ * from the GOV.UK design system
+ */
 public class InsetMarkdownFilter implements Filter {
 
     @Override
