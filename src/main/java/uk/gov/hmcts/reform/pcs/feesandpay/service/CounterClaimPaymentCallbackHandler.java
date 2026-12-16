@@ -79,6 +79,17 @@ public class CounterClaimPaymentCallbackHandler implements PaymentCallbackStrate
             .orElseThrow(() -> new IllegalArgumentException("Counterclaim not found: " + counterClaimId));
 
         if (PaymentStatus.PAID == feePaymentEntity.getPaymentStatus()) {
+            if (counterClaimEntity.getStatus() == CounterClaimState.DRAFT_DISCARDED) {
+                // The service request stays open after a discard, so a late payment can still arrive
+                log.error(
+                    "Payment {} received for discarded counterclaim {} (service request {}); it needs refunding",
+                    paymentStatusCallback.getPaymentReference(),
+                    counterClaimId,
+                    feePaymentEntity.getServiceRequestReference()
+                );
+                return SystemEventResult.withoutStateTransition("counterClaimFeePaid", "Counterclaim fee paid",
+                                                                "Counterclaim " + counterClaimId);
+            }
             if (counterClaimEntity.getStatus() != CounterClaimState.PENDING_COUNTER_CLAIM_ISSUED) {
                 log.warn(
                     "Ignoring paid counterclaim payment callback for counterClaimId {} in status {}",
