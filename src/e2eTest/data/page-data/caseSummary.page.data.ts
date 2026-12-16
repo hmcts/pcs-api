@@ -31,11 +31,12 @@ export const caseSummary = {
   enterAGenApp: 'Enter a general application',
   manageParties: 'Manage parties',
   manageHearing: 'Manage hearing',
-  addJudicialNote: 'Add a judicial note',
   deleteDraftApplicationEvent: 'Delete draft application',
   resumeDraftApplicationEvent: 'Resume draft application',
   deleteDraftResponse: 'Delete draft response',
   makeAnOrder: 'Make an order',
+  addJudicialNote: 'Add a judicial note',
+  sendAndReplyMessage: 'Send and reply to messages',
   recordWarrant: 'Record warrant return',
   decideEnforcement: 'Decide enforcement'
 }
