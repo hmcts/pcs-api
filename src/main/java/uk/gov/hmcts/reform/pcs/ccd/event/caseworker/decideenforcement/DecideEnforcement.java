@@ -30,6 +30,7 @@ import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.WarrantNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.WritNotFoundException;
+import uk.gov.hmcts.reform.pcs.notify.service.EnforcementDecisionNotificationService;
 
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
@@ -47,6 +48,7 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
     private final WarrantRepository warrantRepository;
     private final WritRepository writRepository;
     private final AcceptOrRejectPage acceptOrRejectPage;
+    private final EnforcementDecisionNotificationService enforcementDecisionNotificationService;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -101,6 +103,9 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
                 .orElseThrow(() -> new WarrantNotFoundException("Unable to find warrant " + warrantId));
 
             warrantEntity.setEnforcementApplicationDecision(decisionEntity);
+
+            PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(eventPayload.caseReference());
+            enforcementDecisionNotificationService.sendWarrantDecisionEmail(pcsCaseEntity, decisionEntity);
         } else if (enforcementDecision.getWritId() != null) {
             Integer writId = enforcementDecision.getWritId();
             WritEntity writEntity = writRepository.findById(writId)
