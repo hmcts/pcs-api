@@ -38,6 +38,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORK
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.manageHearing;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.HEARING_NOTICES;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MANAGE_HEARING_R2;
 
 @Component
@@ -157,7 +158,8 @@ public class ManageHearing implements CCDConfig<PCSCase, State, UserRole> {
 
         // Hearing change notices follow the flag as the server has it, not as the case data last reported it.
         boolean changeNoticesEnabled = featureToggleService.isEnabled(MANAGE_HEARING_R2)
-            || featureToggleService.isEnabled(CASE_MANAGEMENT_R2);
+            || featureToggleService.isEnabled(CASE_MANAGEMENT_R2)
+            || featureToggleService.isEnabled(HEARING_NOTICES);
         String confirmationBody = "";
         EventMetadata amendment = null;
         State nextState = null;
