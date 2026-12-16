@@ -37,6 +37,7 @@ import uk.gov.hmcts.reform.pcs.ccd.view.CaseNoteView;
 import uk.gov.hmcts.reform.pcs.ccd.view.EnforcementEventShowConditionsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.OrdersView;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseTabView;
+import uk.gov.hmcts.reform.pcs.ccd.view.ClaimFeeView;
 import uk.gov.hmcts.reform.pcs.ccd.view.ClaimGroundsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.ClaimView;
 import uk.gov.hmcts.reform.pcs.ccd.view.DefendantResponseView;
@@ -158,6 +159,8 @@ class PCSCaseViewTest {
     private HearingView hearingView;
     @Mock
     private EnforcementOrderView enforcementOrderView;
+    @Mock
+    private ClaimFeeView claimFeeView;
 
     @Mock
     private LegalRepresentativeSummaryService legalRepresentativeSummaryService;
@@ -199,7 +202,7 @@ class PCSCaseViewTest {
                                     caseFileDocumentDeduplicationService,
                                     hearingView, legalRepresentativeSummaryService, organisationService,
                                     messagesView, notificationsView, judicialNoteView, enforcementOrderView,
-                                    breathingSpaceSummaryView, enforcementEventShowConditionsView
+                                    claimFeeView, breathingSpaceSummaryView, enforcementEventShowConditionsView
         );
     }
 
