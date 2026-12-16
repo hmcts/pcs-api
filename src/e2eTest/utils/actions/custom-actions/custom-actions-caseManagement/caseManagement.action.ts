@@ -38,6 +38,7 @@ import {
   addHearing,
   confirmHearing,
   updatePartyDetails,
+  recordWarrantReturn,
   confirmCancelHearing, confirmJudicialNotes, addJudicialNotes, checkFullPartyDetails, enterBreathingSpace, enterBreathingSpacecheckYourAnswers,
   decideEnforcement,
   confirmEnforcementDecision
@@ -104,7 +105,9 @@ export class CaseManagementAction implements IAction {
       ['validateCaseNotesDetails', () => this.validateCaseNotesDetails(page, fieldName as actionRecord)],
       ['addJudicialNotes', () => this.addJudicialNotes(fieldName as actionRecord)],
       ['confirmAddJudicialNotes', () => this.confirmAddJudicialNotes(fieldName as actionRecord)],
-      ['validateJudgeNotesTab', () => this.validateJudgeNotesTab(page, fieldName as actionRecord)],
+      ['recordWarrantReturn', () => this.recordWarrantReturn(page, fieldName as actionRecord)],
+      ['validateEvictionDetails', () => this.validateEvictionDetails(page, fieldName as actionRecord)],
+      ['validateJudgeNotesTab',() => this.validateJudgeNotesTab(page, fieldName as actionRecord)],
       ['validateFullPartyDetails', () => this.validateFullPartyDetails(page, fieldName as actionRecord)],
       ['confirmRemoveParty', () => this.confirmRemoveParty(page, fieldName as actionRecord)],
       ['inputErrorValidation', () => this.inputErrorValidation(page, fieldName as actionRecord)],
@@ -970,6 +973,73 @@ private async validateReferenceNumberLengthError() {
     await this.validateCaseDetails(judicialNotes.submitPayload);
     await performAction('inputText', judicialNotes.label, judicialNotes.noteTextInput);
     await performAction('reTryOnCallBackError', addJudicialNotes.continueButton, judicialNotes.nextPage as string);
+  }
+
+  private async recordWarrantReturn(page: Page, warrantReturn: actionRecord): Promise<void> {
+    //await this.validateCaseDetails(warrantReturn.submitPayload);
+    await performAction('select', warrantReturn.question, warrantReturn.option);
+    // Outcome, Return name and Eviction date and time only render for some returns (e.g. Final).
+    if (warrantReturn.outcome) {
+      await performAction('select', recordWarrantReturn.outcomeSelectLabel, warrantReturn.outcome);
+    }
+    if (warrantReturn.outcome === recordWarrantReturn.outcomeEvictionUnsuccessfulOption) {
+      // Eviction unsuccessful: pick a reason from Return name; there is no Eviction date and time.
+      const returnName = (warrantReturn.returnName as string) ?? recordWarrantReturn.returnNameEvictionUnsuccessfulOption;
+      await performAction('select', recordWarrantReturn.returnNameSelectLabel, returnName);
+    } else {
+      if (warrantReturn.returnName) {
+        await performAction('select', recordWarrantReturn.returnNameSelectLabel, warrantReturn.returnName);
+      }
+      if (warrantReturn.evictionDateTime) {
+        await this.enterEvictionDateTime(page, warrantReturn.evictionDateTime as string);
+      }
+    }
+    if (warrantReturn.additionalDetails) {
+      await performAction('inputText', warrantReturn.label, warrantReturn.additionalDetails);
+    }
+    await performAction('clickButton', recordWarrantReturn.continueButton);
+  }
+
+  // dateTime is DD/MM/YYYY/HH/mm, the same order as the Day, Month, Year, Hour and Minute inputs.
+  private async enterEvictionDateTime(page: Page, dateTime: string): Promise<void> {
+    const [day, month, year, hour, minute] = dateTime.split('/');
+    const group = page.getByRole('group', { name: recordWarrantReturn.evictionDateTimeQuestion });
+    const fields: [string, string][] = [
+      [recordWarrantReturn.dayTextLabel, day],
+      [recordWarrantReturn.monthTextLabel, month],
+      [recordWarrantReturn.yearTextLabel, year],
+      [recordWarrantReturn.hourTextLabel, hour],
+      [recordWarrantReturn.minuteTextLabel, minute],
+    ];
+    for (const [label, value] of fields) {
+      await group.getByLabel(label, { exact: true }).fill(value);
+    }
+  }
+
+  private async validateEvictionDetails(page: Page, evictionDetails: actionRecord): Promise<void> {
+    const payLoad = evictionDetails.submitPayload as Record<string, any>;
+    const summaryValue = (key: string) =>
+      page.locator('.govuk-summary-list__row')
+        .filter({ has: page.locator('.govuk-summary-list__key', { hasText: key }) })
+        .locator('.govuk-summary-list__value');
+
+    await expect(summaryValue(recordWarrantReturn.claimantTypeTableHeader)).toHaveText(payLoad.claimantType.value.label);
+    await expect(summaryValue(recordWarrantReturn.claimantNameTableHeader)).toHaveText(payLoad.claimantName);
+
+    const defendantNames: string[] = [];
+    if (payLoad.defendant1.nameKnown === 'YES') {
+      defendantNames.push(`${payLoad.defendant1.firstName} ${payLoad.defendant1.lastName}`);
+    }
+    if (payLoad.addAnotherDefendant === 'YES') {
+      for (const defendant of payLoad.additionalDefendants) {
+        if (defendant.value.nameKnown === 'YES') {
+          defendantNames.push(`${defendant.value.firstName} ${defendant.value.lastName}`);
+        }
+      }
+    }
+    for (const name of defendantNames) {
+      await expect(summaryValue(recordWarrantReturn.defendantsNamesTableHeader)).toContainText(name);
+    }
   }
 
   private async confirmAddJudicialNotes(confirmNotes: actionRecord): Promise<void> {
