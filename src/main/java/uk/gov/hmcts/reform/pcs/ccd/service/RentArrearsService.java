@@ -14,6 +14,9 @@ public class RentArrearsService {
     public RentArrearsEntity createRentArrearsEntity(PCSCase pcsCase) {
 
         RentArrearsSection rentArrears = pcsCase.getRentArrears();
+        if (rentArrears == null) {
+            return null;
+        }
         BigDecimal rentArrearsTotal = rentArrears.getTotal();
 
         if (rentArrearsTotal == null) {
@@ -23,6 +26,9 @@ public class RentArrearsService {
         RentArrearsEntity rentArrearsEntity = new RentArrearsEntity();
         VerticalYesNo recoveryAttempted = rentArrears.getRecoveryAttempted();
         rentArrearsEntity.setTotalRentArrears(rentArrearsTotal);
+        rentArrearsEntity.setTotalRentArrearsDate(rentArrears.getTotalDate());
+        rentArrearsEntity.setArrearsAtNoticeDate(rentArrears.getArrearsAtNoticeDate());
+        rentArrearsEntity.setProofType(rentArrears.getProofType());
         rentArrearsEntity.setRecoveryAttempted(recoveryAttempted);
         rentArrearsEntity.setArrearsJudgmentWanted(pcsCase.getArrearsJudgmentWanted());
 
