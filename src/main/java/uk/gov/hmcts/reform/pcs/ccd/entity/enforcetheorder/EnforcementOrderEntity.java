@@ -84,6 +84,8 @@ public class EnforcementOrderEntity {
     @Column(name = "last_modified_at", nullable = false)
     private Instant lastModifiedAt;
 
+    private Integer rank;
+
     @OneToOne(mappedBy = "enfApplication", cascade = ALL)
     private WarrantOfRestitutionEntity warrantOfRestitutionDetails;
 
@@ -108,6 +110,9 @@ public class EnforcementOrderEntity {
     public void addDocuments(List<DocumentEntity> documents) {
         for (DocumentEntity document : documents) {
             document.setEnfApplication(this);
+            if (document.getPcsCase() == null) {
+                document.setPcsCase(pcsCase);
+            }
             this.documents.add(document);
         }
     }

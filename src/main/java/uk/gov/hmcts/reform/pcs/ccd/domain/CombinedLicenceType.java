@@ -27,6 +27,9 @@ public enum CombinedLicenceType {
     INTRODUCTORY_TENANCY("AAA3-ITY"),
     FLEXIBLE_TENANCY("AAA3-FTY"),
     DEMOTED_TENANCY("AAA3-DTY"),
+    // No AAA3 tenancyType key exists for these yet, so no key is saved (tenancy_type_key is a foreign key).
+    REGULATED_TENANCY(null),
+    EXCLUDED_TENANCY(null),
 
     // Wales
     SECURE_CONTRACT("AAA3-SEC"),
@@ -46,7 +49,7 @@ public enum CombinedLicenceType {
             return Optional.empty();
         }
         return Arrays.stream(values())
-            .filter(value -> value.mrdKey.equals(mrdKey))
+            .filter(value -> mrdKey.equals(value.mrdKey))
             .findFirst();
     }
 

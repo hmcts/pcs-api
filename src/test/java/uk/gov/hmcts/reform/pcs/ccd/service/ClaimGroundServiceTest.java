@@ -40,6 +40,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.ground.PrivateLandlordClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesSecureClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesStandardClaimGroundService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
@@ -72,7 +73,8 @@ class ClaimGroundServiceTest {
 
     @BeforeEach
     void setUp() {
-        underTest = new ClaimGroundService(walesSecureClaimGroundService, walesStandardClaimGroundService);
+        underTest = new ClaimGroundService(walesSecureClaimGroundService, walesStandardClaimGroundService,
+                                           new PrivateLandlordClaimGroundService());
     }
 
     @ParameterizedTest
@@ -121,7 +123,7 @@ class ClaimGroundServiceTest {
 
         // Then
         assertThat(entities)
-            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("groundsTypeKey", "groundsSubtypeKeys")
+            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("groundsTypeKey")
             .containsExactlyInAnyOrder(
                 ClaimGroundEntity.builder()
                     .category(ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER)
@@ -190,7 +192,7 @@ class ClaimGroundServiceTest {
 
         // Then
         assertThat(entities)
-            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("groundsTypeKey", "groundsSubtypeKeys")
+            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("groundsTypeKey")
             .containsExactlyInAnyOrder(
                 ClaimGroundEntity.builder()
                     .category(ClaimGroundCategory.INTRODUCTORY_DEMOTED_OTHER_NO_GROUNDS)
@@ -233,7 +235,7 @@ class ClaimGroundServiceTest {
         );
 
         assertThat(entities)
-            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("groundsTypeKey", "groundsSubtypeKeys")
+            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("groundsTypeKey")
             .containsExactlyInAnyOrder(
                 ClaimGroundEntity.builder()
                     .category(ClaimGroundCategory.ASSURED_MANDATORY)
@@ -476,7 +478,7 @@ class ClaimGroundServiceTest {
 
         // Then
         assertThat(result)
-            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("groundsTypeKey", "groundsSubtypeKeys")
+            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("groundsTypeKey")
             .containsExactlyInAnyOrder(
                 ClaimGroundEntity.builder()
                     .category(ClaimGroundCategory.ASSURED_DISCRETIONARY)
@@ -594,7 +596,7 @@ class ClaimGroundServiceTest {
 
         // Then
         assertThat(result)
-            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("groundsTypeKey", "groundsSubtypeKeys")
+            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("groundsTypeKey")
             .containsExactlyInAnyOrder(
                 ClaimGroundEntity.builder()
                     .category(ClaimGroundCategory.SECURE_OR_FLEXIBLE_DISCRETIONARY)
@@ -770,7 +772,7 @@ class ClaimGroundServiceTest {
 
         // Then
         assertThat(result)
-            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("groundsTypeKey", "groundsSubtypeKeys")
+            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("groundsTypeKey")
             .containsExactlyInAnyOrder(
                 ClaimGroundEntity.builder()
                     .category(ClaimGroundCategory.SECURE_OR_FLEXIBLE_DISCRETIONARY)
@@ -809,7 +811,7 @@ class ClaimGroundServiceTest {
 
         // Then
         assertThat(result)
-            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("groundsTypeKey", "groundsSubtypeKeys")
+            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("groundsTypeKey")
             .containsExactly(
                 ClaimGroundEntity.builder()
                     .category(ClaimGroundCategory.SECURE_OR_FLEXIBLE_DISCRETIONARY)
@@ -900,7 +902,7 @@ class ClaimGroundServiceTest {
 
         // Then
         assertThat(result)
-            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("groundsTypeKey", "groundsSubtypeKeys")
+            .usingRecursiveFieldByFieldElementComparatorIgnoringFields("groundsTypeKey")
             .containsExactlyInAnyOrder(
                 ClaimGroundEntity.builder()
                     .category(ClaimGroundCategory.SECURE_OR_FLEXIBLE_DISCRETIONARY)

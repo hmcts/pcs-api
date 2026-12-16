@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
@@ -47,6 +48,7 @@ public class ClaimView {
 
     private void mapBasicClaimFields(PCSCase pcsCase, ClaimEntity claim) {
         pcsCase.setClaimAgainstTrespassers(claim.getAgainstTrespassers());
+        pcsCase.setClaimMadeFor(claim.getClaimMadeFor());
         pcsCase.setClaimDueToRentArrears(claim.getDueToRentArrears());
         pcsCase.setPreActionProtocolCompleted(claim.getPreActionProtocolFollowed());
         pcsCase.setPreActionProtocolIncompleteExplanation(claim.getPreActionProtocolIncompleteExplanation());
@@ -117,6 +119,9 @@ public class ClaimView {
                                                    .label(claimantType.getLabel())
                                                    .build())
                                         .build());
+        }
+        if (claim.isPrivateLandlordClaim()) {
+            pcsCase.setClaimantTypePrivateLandlord(YesOrNo.YES);
         }
 
     }

@@ -22,13 +22,14 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsOrBreachOfTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleGroundsReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexiblePossessionGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.NoRentArrearsGroundsReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.ground.PrivateLandlordClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesSecureClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.ground.WalesStandardClaimGroundService;
 import uk.gov.hmcts.reform.pcs.ccd.service.refdata.GroundsKeyMapper;
@@ -55,6 +56,7 @@ public class ClaimGroundService {
 
     private final WalesSecureClaimGroundService walesSecureClaimGroundService;
     private final WalesStandardClaimGroundService walesStandardClaimGroundService;
+    private final PrivateLandlordClaimGroundService privateLandlordClaimGroundService;
 
     public List<ClaimGroundEntity> createClaimGroundEntities(PCSCase pcsCase) {
 
@@ -72,15 +74,19 @@ public class ClaimGroundService {
             };
         } else {
             TenancyLicenceDetails tenancyDetails = pcsCase.getTenancyLicenceDetails();
-            TenancyLicenceType tenancyLicenceType = tenancyDetails.getTypeOfTenancyLicence();
-            tenancyType = tenancyLicenceType.getCombinedLicenceType();
+            tenancyType = tenancyDetails.combinedLicenceType();
 
-            grounds = switch (tenancyLicenceType) {
-                case ASSURED_TENANCY -> getAssuredTenancyGroundsWithReason(pcsCase);
-                case INTRODUCTORY_TENANCY, DEMOTED_TENANCY, OTHER ->
+            grounds = switch (tenancyType) {
+                case ASSURED_TENANCY -> pcsCase.isPrivateLandlordCase()
+                    ? privateLandlordClaimGroundService.assuredGrounds(pcsCase)
+                    : getAssuredTenancyGroundsWithReason(pcsCase);
+                case REGULATED_TENANCY -> privateLandlordClaimGroundService.regulatedGrounds(pcsCase);
+                case INTRODUCTORY_TENANCY, DEMOTED_TENANCY, EXCLUDED_TENANCY, OTHER ->
                     getIntroductoryDemotedOtherTenancyGroundsWithReason(pcsCase);
                 case SECURE_TENANCY, FLEXIBLE_TENANCY ->
                     getSecureFlexibleTenancyGroundsWithReason(pcsCase);
+                case SECURE_CONTRACT, STANDARD_CONTRACT -> throw new IllegalStateException(
+                    "Tenancy type " + tenancyType + " is for a property in Wales");
             };
         }
 
@@ -90,17 +96,12 @@ public class ClaimGroundService {
 
     /**
      * Dual-writes the MRD grounds keys alongside the legacy code/category: the specific ground maps to a
-     * grounds type key, and secure/flexible ground 1 also records its sub-grounds. Unmapped grounds keep a
-     * null type key until the full DA crosswalk lands.
+     * grounds type key. Unmapped grounds keep a null
+     * type key until the full DA crosswalk lands.
      */
     private void setGroundsKeys(ClaimGroundEntity ground, CombinedLicenceType tenancyType) {
         GroundsKeyMapper.groundsTypeKey(ground.getCategory(), ground.getCode(), tenancyType)
             .ifPresent(ground::setGroundsTypeKey);
-
-        boolean hasReason = ground.getReason() != null && !ground.getReason().isBlank();
-        boolean isRentArrears = Boolean.TRUE.equals(ground.getIsRentArrears());
-        ground.getGroundsSubtypeKeys().addAll(
-            GroundsKeyMapper.subGroundKeys(ground.getCategory(), ground.getCode(), isRentArrears, hasReason));
     }
 
     private List<ClaimGroundEntity> getAssuredTenancyGroundsWithReason(PCSCase pcsCase) {

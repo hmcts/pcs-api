@@ -1,6 +1,6 @@
 export const updatePartyDetails = {
   mainHeader: `Update party's details`,
-  dateOfBirthHiddenLabel: `Date of birth`,
+  dateOfBirthHiddenLabel: `Date of birth (Optional)`,
   forExampleHiddenHintText: `For example, 16 4 2021`,
   DayHiddenTextLabel: `Day`,
   monthHiddenTextLabel: `Month`,

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
@@ -14,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -97,6 +99,23 @@ class TenancyLicenceServiceTest {
         assertThat(tenancyLicenceEntity.getStartDate()).isEqualTo(tenancyLicenceDate);
         assertThat(tenancyLicenceEntity.getHasCopyOfTenancyLicence()).isEqualTo(VerticalYesNo.YES);
         assertThat(tenancyLicenceEntity.getReasonsForNoTenancyLicence()).isNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ASSURED_TENANCY, ASSURED_TENANCY,", "REGULATED_TENANCY, REGULATED_TENANCY,",
+        "EXCLUDED_TENANCY, EXCLUDED_TENANCY,", "OTHER, OTHER, Company let"})
+    void shouldStoreAPrivateLandlordsTenancyType(PrivateLandlordTenancyLicenceType tenancyType,
+                                                CombinedLicenceType expectedType, String expectedDetails) {
+        when(pcsCase.getTenancyLicenceDetails()).thenReturn(TenancyLicenceDetails.builder()
+            .privateLandlordTypeOfTenancyLicence(tenancyType)
+            .detailsOfOtherTypeOfTenancyLicence("Company let")
+            .hasCopyOfTenancyLicence(VerticalYesNo.YES)
+            .build());
+
+        TenancyLicenceEntity tenancyLicenceEntity = underTest.createTenancyLicenceEntity(pcsCase);
+
+        assertThat(tenancyLicenceEntity.getType()).isEqualTo(expectedType);
+        assertThat(tenancyLicenceEntity.getOtherTypeDetails()).isEqualTo(expectedDetails);
     }
 
     @Test
@@ -194,6 +213,24 @@ class TenancyLicenceServiceTest {
         assertThat(tenancyLicenceEntity.getType()).isEqualTo(CombinedLicenceType.OTHER);
         assertThat(tenancyLicenceEntity.getOtherTypeDetails()).isEqualTo(otherTenancyType);
         assertThat(tenancyLicenceEntity.getStartDate()).isEqualTo(licenceStartDate);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"YES, ", "NO, Never given one"})
+    void shouldStoreWhetherThereIsACopyOfTheOccupationContractAndWhyNot(VerticalYesNo hasCopy,
+                                                                       String expectedReason) {
+        OccupationLicenceDetailsWales occupationLicenceDetails = OccupationLicenceDetailsWales.builder()
+            .occupationLicenceTypeWales(OccupationLicenceTypeWales.STANDARD_CONTRACT)
+            .hasCopyOfLicence(hasCopy)
+            .reasonsForNoLicenceDocuments("Never given one")
+            .build();
+        when(pcsCase.getLegislativeCountry()).thenReturn(LegislativeCountry.WALES);
+        when(pcsCase.getOccupationLicenceDetailsWales()).thenReturn(occupationLicenceDetails);
+
+        TenancyLicenceEntity tenancyLicenceEntity = underTest.createTenancyLicenceEntity(pcsCase);
+
+        assertThat(tenancyLicenceEntity.getHasCopyOfTenancyLicence()).isEqualTo(hasCopy);
+        assertThat(tenancyLicenceEntity.getReasonsForNoTenancyLicence()).isEqualTo(expectedReason);
     }
 
     @ParameterizedTest

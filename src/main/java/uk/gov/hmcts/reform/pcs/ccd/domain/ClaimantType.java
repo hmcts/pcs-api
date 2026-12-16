@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.domain;
 
 import lombok.Getter;
 import uk.gov.hmcts.ccd.sdk.api.HasLabel;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.util.Arrays;
@@ -66,6 +67,14 @@ public enum ClaimantType implements HasLabel {
         return Arrays.stream(values())
             .filter(type -> type.mrdKey.equals(mrdKey))
             .findFirst();
+    }
+
+    public static boolean isPrivateLandlord(ClaimantType claimantType) {
+        return claimantType == PRIVATE_LANDLORD;
+    }
+
+    public static ClaimantType fromSelection(DynamicStringList selection) {
+        return selection != null ? fromName(selection.getValueCode()) : null;
     }
 
 }
