@@ -13,7 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatLongDate;
-import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.joinName;
+import static uk.gov.hmcts.reform.pcs.ccd.util.PersonNames.joinName;
 
 @Service
 public class CoveringLetterPayloadBuilder {
@@ -23,28 +23,37 @@ public class CoveringLetterPayloadBuilder {
 
     public CoveringLetterPayload build(PartyEntity recipient, String recipientName, AddressUK address,
                                        String caseReference, String caseName, CourtVenue court,
-                                       LocalDate letterDate) {
+                                       LocalDate letterDate, boolean clientClaimant, String firmName) {
         List<String> courtLines = courtAddressLines(court.courtAddress());
         String courtAddressLine1 = courtLines.isEmpty() ? null : courtLines.getFirst();
         String courtAddressLine2 = courtLines.size() < 2
             ? null
             : String.join(", ", courtLines.subList(1, courtLines.size()));
         String recipientAddressLine2 = secondAddressLine(address);
-        boolean isOrganisation = StringUtils.isNotBlank(recipient.getOrgName());
+        // A client claimant's letters go to the firm's service address, so they are addressed to the firm when its
+        // name is stored, otherwise to the claimant's display name in the organisation layout.
+        boolean isOrganisation = StringUtils.isNotBlank(recipient.getOrgName()) || clientClaimant;
+        String organisationName = clientClaimant && StringUtils.isNotBlank(firmName)
+            ? firmName.trim()
+            : StringUtils.isNotBlank(recipient.getOrgName())
+                ? recipient.getOrgName().trim()
+                : StringUtils.firstNonBlank(
+                    StringUtils.trimToNull(recipientName),
+                    StringUtils.trimToNull(joinName(recipient.getFirstName(), recipient.getLastName())));
         String personalName = isOrganisation ? null : StringUtils.trimToNull(recipientName);
 
         return CoveringLetterPayload.builder()
             .caseReference(caseReference)
             .caseName(caseName)
             .letterDate(formatLongDate(letterDate))
-            .signOff(namedPerson(recipient) ? YOURS_SINCERELY : YOURS_FAITHFULLY)
+            .signOff(namedPerson(recipient, clientClaimant) ? YOURS_SINCERELY : YOURS_FAITHFULLY)
             .courtName(court.courtName())
             .courtAddressLine1(courtAddressLine1)
             .courtAddressLine2(courtAddressLine2)
             .courtPostcode(StringUtils.trimToNull(court.postcode()))
             .recipientName(recipientName)
             .recipientPersonalName(personalName)
-            .recipientOrganisationName(isOrganisation ? recipient.getOrgName().trim() : null)
+            .recipientOrganisationName(isOrganisation ? organisationName : null)
             .recipientAddressLine1(address.getAddressLine1())
             .recipientAddressLine2(recipientAddressLine2)
             .recipientPostTown(StringUtils.trimToNull(address.getPostTown()))
@@ -53,8 +62,9 @@ public class CoveringLetterPayloadBuilder {
             .build();
     }
 
-    private boolean namedPerson(PartyEntity recipient) {
+    private boolean namedPerson(PartyEntity recipient, boolean clientClaimant) {
         return StringUtils.isBlank(recipient.getOrgName())
+            && !clientClaimant
             && recipient.getNameKnown() != VerticalYesNo.NO
             && StringUtils.isNotBlank(joinName(recipient.getFirstName(), recipient.getLastName()));
     }
