@@ -5,8 +5,11 @@ import org.springframework.data.jpa.repository.Query;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface HearingRepository extends JpaRepository<HearingEntity, Integer> {
+
+    Optional<HearingEntity> findByHmcHearingId(String hmcHearingId);
 
     @Query(value = """
         SELECT key AS code, value_en AS label
