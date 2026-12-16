@@ -10,7 +10,6 @@ import java.util.Optional;
 public enum FeatureFlag {
 
     CASE_BUNDLE_VIEW("case-bundle-view-enabled", false),
-    BULK_PRINT("bulk-print-enabled", false),
     BULK_PRINT_2("bulk-print-2-enabled", false), // Gates bulk print v2 work. See HDPI-10018 Jira ticket for details.
     // Claimant's evidence in defendant claim packs only (HDPI-9548), without the rest of bulk print v2.
     CLAIM_PACK_EVIDENCE("claim-pack-evidence-enabled", false),
