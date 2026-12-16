@@ -111,10 +111,8 @@ public class ClaimService {
         ClaimantCircumstances claimantCircumstances = pcsCase.getClaimantCircumstances();
         DefendantCircumstances defendantCircumstances = pcsCase.getDefendantCircumstances();
 
-        ClaimantType claimantType = ClaimantType.fromSelection(pcsCase.getClaimantType());
-
         return ClaimEntity.builder()
-            .claimantType(claimantType)
+            .claimantType(ClaimantType.fromSelection(pcsCase.getClaimantType()))
             .claimMadeFor(pcsCase.getClaimMadeFor())
             .againstTrespassers(pcsCase.getClaimAgainstTrespassers())
             .dueToRentArrears(pcsCase.getClaimDueToRentArrears())

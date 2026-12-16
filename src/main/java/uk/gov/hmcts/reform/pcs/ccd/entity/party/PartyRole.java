@@ -7,7 +7,7 @@ import java.util.Optional;
  * A party's role on a claim.
  *
  * <p>This enum is the single, central mapping between the legacy stored {@code claim_party.role} value
- * and its Master Reference Data (MRD) key written to {@code claim_party.entity_role_code_key} (the
+ * and its Master Reference Data (MRD) key written to {@code party.entity_role_code_key} (the
  * {@code entity_role_code} reference-data cache table, category {@code EntityRoleCode}).
  *
  * <p>The {@code mrdKey} values are the real MRD keys for service AAA3 (category {@code EntityRoleCode}),

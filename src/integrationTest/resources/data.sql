@@ -53,14 +53,6 @@ INSERT INTO tenancy_type (key, value_en, value_cy, lov_order, active) VALUES
     ('AAA3-OTH', 'Other', 'Arall', 8, 'Y')
 ON CONFLICT (key) DO NOTHING;
 
--- HDPI-8826 test scaffolding: seed entity_role_code (real AAA3 keys, CRD category EntityRoleCode) for
--- claim_party.entity_role_code_key.
-INSERT INTO entity_role_code (key, value_en, value_cy, active) VALUES
-    ('CLAI', 'Claimant', 'Hawlydd', 'Y'),
-    ('DEFE', 'Defendant', 'Diffynnydd', 'Y'),
-    ('LIFR', 'Litigation Friend', 'Cyfaill cyfreitha', 'Y')
-ON CONFLICT (key) DO NOTHING;
-
 -- HDPI-8826 test scaffolding: seed claimant_type (real AAA3 keys, CRD category claimantType) for
 -- claim_party.claimant_type_key.
 INSERT INTO claimant_type (key, value_en, value_cy, active) VALUES
