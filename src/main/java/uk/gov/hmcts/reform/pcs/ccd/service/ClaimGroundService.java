@@ -5,7 +5,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalDiscretionaryGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalMandatoryGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
@@ -59,45 +58,51 @@ public class ClaimGroundService {
     private final PrivateLandlordClaimGroundService privateLandlordClaimGroundService;
 
     public List<ClaimGroundEntity> createClaimGroundEntities(PCSCase pcsCase) {
-
-        List<ClaimGroundEntity> grounds;
-        CombinedLicenceType tenancyType;
-
-        if (LegislativeCountry.WALES.equals(pcsCase.getLegislativeCountry())) {
-            OccupationLicenceDetailsWales licenceDetails = pcsCase.getOccupationLicenceDetailsWales();
-            OccupationLicenceTypeWales licenceType = licenceDetails.getOccupationLicenceTypeWales();
-            tenancyType = licenceType.getCombinedLicenceType();
-
-            grounds = switch (licenceType) {
-                case SECURE_CONTRACT -> walesSecureClaimGroundService.createClaimGroundEntities(pcsCase);
-                case STANDARD_CONTRACT, OTHER -> walesStandardClaimGroundService.createClaimGroundEntities(pcsCase);
-            };
-        } else {
-            TenancyLicenceDetails tenancyDetails = pcsCase.getTenancyLicenceDetails();
-            tenancyType = tenancyDetails.combinedLicenceType();
-
-            grounds = switch (tenancyType) {
-                case ASSURED_TENANCY -> pcsCase.isPrivateLandlordCase()
-                    ? privateLandlordClaimGroundService.assuredGrounds(pcsCase)
-                    : getAssuredTenancyGroundsWithReason(pcsCase);
-                case REGULATED_TENANCY -> privateLandlordClaimGroundService.regulatedGrounds(pcsCase);
-                case INTRODUCTORY_TENANCY, DEMOTED_TENANCY, EXCLUDED_TENANCY, OTHER ->
-                    getIntroductoryDemotedOtherTenancyGroundsWithReason(pcsCase);
-                case SECURE_TENANCY, FLEXIBLE_TENANCY ->
-                    getSecureFlexibleTenancyGroundsWithReason(pcsCase);
-                case SECURE_CONTRACT, STANDARD_CONTRACT -> throw new IllegalStateException(
-                    "Tenancy type " + tenancyType + " is for a property in Wales");
-            };
-        }
-
+        List<ClaimGroundEntity> grounds = buildGrounds(pcsCase);
+        CombinedLicenceType tenancyType = tenancyType(pcsCase);
         grounds.forEach(ground -> setGroundsKeys(ground, tenancyType));
         return grounds;
     }
 
+    private List<ClaimGroundEntity> buildGrounds(PCSCase pcsCase) {
+
+        if (LegislativeCountry.WALES.equals(pcsCase.getLegislativeCountry())) {
+            OccupationLicenceDetailsWales licenceDetails = pcsCase.getOccupationLicenceDetailsWales();
+            OccupationLicenceTypeWales licenceType = licenceDetails.getOccupationLicenceTypeWales();
+
+            return switch (licenceType) {
+                case SECURE_CONTRACT -> walesSecureClaimGroundService.createClaimGroundEntities(pcsCase);
+                case STANDARD_CONTRACT, OTHER -> walesStandardClaimGroundService.createClaimGroundEntities(pcsCase);
+            };
+        }
+
+        TenancyLicenceDetails tenancyDetails = pcsCase.getTenancyLicenceDetails();
+        CombinedLicenceType tenancyLicenceType = tenancyDetails.combinedLicenceType();
+
+        return switch (tenancyLicenceType) {
+            case ASSURED_TENANCY -> pcsCase.isPrivateLandlordCase()
+                ? privateLandlordClaimGroundService.assuredGrounds(pcsCase)
+                : getAssuredTenancyGroundsWithReason(pcsCase);
+            case REGULATED_TENANCY -> privateLandlordClaimGroundService.regulatedGrounds(pcsCase);
+            case INTRODUCTORY_TENANCY, DEMOTED_TENANCY, EXCLUDED_TENANCY, OTHER ->
+                getIntroductoryDemotedOtherTenancyGroundsWithReason(pcsCase);
+            case SECURE_TENANCY, FLEXIBLE_TENANCY ->
+                getSecureFlexibleTenancyGroundsWithReason(pcsCase);
+            case SECURE_CONTRACT, STANDARD_CONTRACT -> throw new IllegalStateException(
+                "Tenancy type " + tenancyLicenceType + " is for a property in Wales");
+        };
+    }
+
+    private CombinedLicenceType tenancyType(PCSCase pcsCase) {
+        if (LegislativeCountry.WALES.equals(pcsCase.getLegislativeCountry())) {
+            return pcsCase.getOccupationLicenceDetailsWales().getOccupationLicenceTypeWales().getCombinedLicenceType();
+        }
+        return pcsCase.getTenancyLicenceDetails().combinedLicenceType();
+    }
+
     /**
-     * Dual-writes the MRD grounds keys alongside the legacy code/category: the specific ground maps to a
-     * grounds type key. Unmapped grounds keep a null
-     * type key until the full DA crosswalk lands.
+     * Saves the MRD grounds type key alongside the legacy code and category. Grounds with no mapping get no key
+     * until the full DA mapping is available.
      */
     private void setGroundsKeys(ClaimGroundEntity ground, CombinedLicenceType tenancyType) {
         GroundsKeyMapper.groundsTypeKey(ground.getCategory(), ground.getCode(), tenancyType)
