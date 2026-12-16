@@ -2,7 +2,6 @@ package uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.modelmapper.ModelMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -31,8 +30,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDat
 @ExtendWith(MockitoExtension.class)
 class RiskDetailsMapperTest {
 
-    private final RiskDetailsMapper mapper =
-            new RiskDetailsMapper(new ModelMapper());
+    private final RiskDetailsMapper mapper = new RiskDetailsMapper();
 
     @Nested
     @DisplayName("warrant")
@@ -144,6 +142,60 @@ class RiskDetailsMapperTest {
             assertThat(result.getViolentDetails()).isNull();
             assertThat(result.getFirearmsDetails()).isNull();
         }
+
+        @Test
+        @DisplayName("only persists details for risk categories that are still selected")
+        void onlyPersistsDetailsForSelectedCategories() {
+            EnforcementOrder order = EnforcementOrder.builder()
+                    .chooseEnforcementType(buildEnforcementTypes(SelectEnforcementType.WARRANT))
+                    .warrantDetails(WarrantDetails.builder()
+                            .anyRiskToBailiff(YesNoNotSure.YES)
+                            .riskCategories(Set.of(RiskCategory.VIOLENT_OR_AGGRESSIVE))
+                            .riskDetails(RiskDetails.builder()
+                                    .violentDetails("Violent")
+                                    .firearmsDetails("Firearms")
+                                    .build())
+                            .build())
+                    .build();
+
+            RiskProfileEntity result = mapper.toEntity(new EnforcementOrderEntity(), order);
+
+            assertThat(result.getRiskCategories()).containsExactly(RiskCategory.VIOLENT_OR_AGGRESSIVE);
+            assertThat(result.getViolentDetails()).isEqualTo("Violent");
+            assertThat(result.getFirearmsDetails()).isNull();
+        }
+
+        @Test
+        @DisplayName("maps details for every risk category when all are selected")
+        void mapsDetailsForEveryRiskCategory() {
+            EnforcementOrder order = EnforcementOrder.builder()
+                    .chooseEnforcementType(buildEnforcementTypes(SelectEnforcementType.WARRANT))
+                    .warrantDetails(WarrantDetails.builder()
+                            .anyRiskToBailiff(YesNoNotSure.YES)
+                            .riskCategories(Set.of(RiskCategory.values()))
+                            .riskDetails(RiskDetails.builder()
+                                    .violentDetails("Violent")
+                                    .firearmsDetails("Firearms")
+                                    .criminalDetails("Criminal")
+                                    .verbalThreatsDetails("Verbal")
+                                    .protestGroupDetails("Protest")
+                                    .policeSocialServicesDetails("Police")
+                                    .animalsDetails("Animals")
+                                    .build())
+                            .build())
+                    .build();
+
+            RiskProfileEntity result = mapper.toEntity(new EnforcementOrderEntity(), order);
+
+            assertThat(result.getRiskCategories()).containsExactlyInAnyOrder(RiskCategory.values());
+            assertThat(result.getViolentDetails()).isEqualTo("Violent");
+            assertThat(result.getFirearmsDetails()).isEqualTo("Firearms");
+            assertThat(result.getCriminalDetails()).isEqualTo("Criminal");
+            assertThat(result.getVerbalThreatsDetails()).isEqualTo("Verbal");
+            assertThat(result.getProtestGroupDetails()).isEqualTo("Protest");
+            assertThat(result.getPoliceSocialServicesDetails()).isEqualTo("Police");
+            assertThat(result.getAnimalsDetails()).isEqualTo("Animals");
+        }
     }
 
     @Nested
@@ -254,6 +306,60 @@ class RiskDetailsMapperTest {
             assertThat(result.getRiskCategories()).isEmpty();
             assertThat(result.getViolentDetails()).isNull();
             assertThat(result.getFirearmsDetails()).isNull();
+        }
+
+        @Test
+        @DisplayName("only persists details for risk categories that are still selected")
+        void onlyPersistsDetailsForSelectedCategories() {
+            EnforcementOrder order = EnforcementOrder.builder()
+                    .chooseEnforcementType(buildEnforcementTypes(SelectEnforcementType.WARRANT_OF_RESTITUTION))
+                    .warrantOfRestitutionDetails(WarrantOfRestitutionDetails.builder()
+                            .anyRiskToBailiff(YesNoNotSure.YES)
+                            .riskCategories(Set.of(RiskCategory.VIOLENT_OR_AGGRESSIVE))
+                            .riskDetails(RiskDetails.builder()
+                                    .violentDetails("Violent")
+                                    .firearmsDetails("Firearms")
+                                    .build())
+                            .build())
+                    .build();
+
+            RiskProfileEntity result = mapper.toEntity(new EnforcementOrderEntity(), order);
+
+            assertThat(result.getRiskCategories()).containsExactly(RiskCategory.VIOLENT_OR_AGGRESSIVE);
+            assertThat(result.getViolentDetails()).isEqualTo("Violent");
+            assertThat(result.getFirearmsDetails()).isNull();
+        }
+
+        @Test
+        @DisplayName("maps details for every risk category when all are selected")
+        void mapsDetailsForEveryRiskCategory() {
+            EnforcementOrder order = EnforcementOrder.builder()
+                    .chooseEnforcementType(buildEnforcementTypes(SelectEnforcementType.WARRANT_OF_RESTITUTION))
+                    .warrantOfRestitutionDetails(WarrantOfRestitutionDetails.builder()
+                            .anyRiskToBailiff(YesNoNotSure.YES)
+                            .riskCategories(Set.of(RiskCategory.values()))
+                            .riskDetails(RiskDetails.builder()
+                                    .violentDetails("Violent")
+                                    .firearmsDetails("Firearms")
+                                    .criminalDetails("Criminal")
+                                    .verbalThreatsDetails("Verbal")
+                                    .protestGroupDetails("Protest")
+                                    .policeSocialServicesDetails("Police")
+                                    .animalsDetails("Animals")
+                                    .build())
+                            .build())
+                    .build();
+
+            RiskProfileEntity result = mapper.toEntity(new EnforcementOrderEntity(), order);
+
+            assertThat(result.getRiskCategories()).containsExactlyInAnyOrder(RiskCategory.values());
+            assertThat(result.getViolentDetails()).isEqualTo("Violent");
+            assertThat(result.getFirearmsDetails()).isEqualTo("Firearms");
+            assertThat(result.getCriminalDetails()).isEqualTo("Criminal");
+            assertThat(result.getVerbalThreatsDetails()).isEqualTo("Verbal");
+            assertThat(result.getProtestGroupDetails()).isEqualTo("Protest");
+            assertThat(result.getPoliceSocialServicesDetails()).isEqualTo("Police");
+            assertThat(result.getAnimalsDetails()).isEqualTo("Animals");
         }
     }
 }
