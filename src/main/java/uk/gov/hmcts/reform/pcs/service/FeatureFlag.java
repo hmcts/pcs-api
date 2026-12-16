@@ -36,6 +36,9 @@ public enum FeatureFlag {
     // Gives chosen users the updated Manage hearing before case management release 2, which gives it to all court
     // staff.
     MANAGE_HEARING_R2("manage-hearing-r-2-enabled", false, true),
+    // Sends notices of hearing for hearings chosen staff add or change in Manage hearing, before release 1B sends
+    // them for all court staff.
+    HEARING_NOTICES("hearing-notices-enabled", false, true),
     // Shows chosen users each posted letter's evidence as it was printed, in case file view's Correspondence folder.
     POSTED_EVIDENCE_CASE_FILE_VIEW("posted-evidence-case-file-view-enabled", false, true),
     PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false),
