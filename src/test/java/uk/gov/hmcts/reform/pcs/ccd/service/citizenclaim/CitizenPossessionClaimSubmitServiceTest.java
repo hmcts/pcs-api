@@ -723,6 +723,15 @@ class CitizenPossessionClaimSubmitServiceTest {
     }
 
     @Test
+    void shouldReportAFeeWithNoAmountAsPaymentUnavailableWithoutCallingPayments() {
+        when(feeService.getFee(FeeType.CASE_ISSUE_FEE)).thenReturn(FeeDetails.builder().code("FEE0412").build());
+
+        assertThatThrownBy(() -> submit(CitizenPossessionClaimFixtures.completeClaim()))
+            .isInstanceOf(CitizenClaimPaymentUnavailableException.class);
+        verifyNoInteractions(paymentService);
+    }
+
+    @Test
     void shouldReportPaymentsApiFailuresAsPaymentUnavailable() {
         FeignException paymentsDown = mock(FeignException.class);
         when(paymentService.createServiceRequest(any())).thenThrow(paymentsDown);
@@ -1199,7 +1208,7 @@ class CitizenPossessionClaimSubmitServiceTest {
         assertThat(task.getPaymentCallbackHandlerType()).isEqualTo(PaymentCallbackHandlerType.CLAIM);
 
         assertThat(submitted.serviceRequestReference()).isEqualTo("2026-1762441234567");
-        assertThat(submitted.feeDetails()).isSameAs(caseIssueFee);
+        assertThat(submitted.feeAmountInPence()).isEqualTo("40400");
     }
 
     @Test

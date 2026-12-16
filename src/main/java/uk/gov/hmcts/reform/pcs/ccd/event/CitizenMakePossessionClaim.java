@@ -153,7 +153,7 @@ public class CitizenMakePossessionClaim implements CCDConfig<PCSCase, State, Use
             ? CitizenPossessionClaimSubmitResponse.builder()
                 .paymentRequired(true)
                 .serviceRequestReference(submitted.serviceRequestReference())
-                .feeAmount(submitted.feeDetails().getFeeAmount().movePointRight(2).toBigInteger().toString())
+                .feeAmount(submitted.feeAmountInPence())
                 .build()
             : CitizenPossessionClaimSubmitResponse.builder().paymentRequired(false).build();
         try {

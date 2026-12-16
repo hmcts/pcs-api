@@ -15,10 +15,8 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
-import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
@@ -113,25 +111,22 @@ public class NoticeOfPossessionView {
         }
         Set<NoticeServiceMethod> methods = EnumSet.noneOf(NoticeServiceMethod.class);
         serviceMethods.stream()
-            .map(NoticeServiceMethodEntity::getMethod)
-            .filter(Objects::nonNull)
-            .forEach(methods::add);
+            .filter(serviceMethod -> serviceMethod.getMethod() != null)
+            .forEach(serviceMethod -> {
+                methods.add(serviceMethod.getMethod());
+                // Each way the notice was served keeps its own date and details
+                PrivateLandlordNoticeMethods.setFor(noticeServedDetails, serviceMethod.getMethod(),
+                                                    serviceMethod.getServedDate(), serviceMethod.getDetails());
+            });
         noticeServedDetails.setServiceMethods(methods);
     }
 
     private static void setPrimaryMethodFields(NoticeServedDetails noticeServedDetails,
                                                NoticeOfPossessionEntity noticeOfPossessionEntity,
                                                NoticeServiceMethod servingMethod) {
-        LocalDate date = noticeOfPossessionEntity.getServedDate();
-        String details = noticeOfPossessionEntity.getNoticeDetails();
-        PrivateLandlordNoticeMethods.setDetailsFor(noticeServedDetails, servingMethod, details);
-        // pcs-frontend's notice date reads PostedDate then DeliveredDate first and does not read the date-only
-        // per-method fields, so the primary's date goes in one of those whatever the method.
-        if (servingMethod == NoticeServiceMethod.DELIVERED_PERMITTED_PLACE) {
-            noticeServedDetails.setDeliveredDate(date);
-        } else {
-            noticeServedDetails.setPostedDate(date);
-        }
+        PrivateLandlordNoticeMethods.setFor(noticeServedDetails, servingMethod,
+                                            noticeOfPossessionEntity.getServedDate(),
+                                            noticeOfPossessionEntity.getNoticeDetails());
     }
 
     private static void setAbletoUploadDocument(NoticeServedDetails noticeServedDetails,

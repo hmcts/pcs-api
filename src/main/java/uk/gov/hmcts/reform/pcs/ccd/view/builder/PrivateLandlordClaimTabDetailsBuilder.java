@@ -11,13 +11,11 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.SummaryTab;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 
-import java.util.List;
 import java.util.stream.Collectors;
 
 import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
@@ -55,7 +53,7 @@ public class PrivateLandlordClaimTabDetailsBuilder {
             caseDetailsTab.getClaimantInformation().setOtherClaimantNames(otherClaimantNames(claim));
         }
         if (caseDetailsTab.getClaimantContactDetails() != null) {
-            claimants(claim).stream().findFirst()
+            PartyDisplayMapper.partiesByRole(claim, PartyRole.CLAIMANT).stream().findFirst()
                 .ifPresent(claimant -> addContactPreferences(caseDetailsTab.getClaimantContactDetails(), claimant));
         }
         StatementOfTruthEntity statementOfTruth = claim.getStatementOfTruth();
@@ -75,19 +73,8 @@ public class PrivateLandlordClaimTabDetailsBuilder {
             .orElse(false);
     }
 
-    private static List<PartyEntity> claimants(ClaimEntity claim) {
-        if (claim.getClaimParties() == null) {
-            return List.of();
-        }
-        return claim.getClaimParties().stream()
-            .filter(claimParty -> claimParty.getRole() == PartyRole.CLAIMANT)
-            .map(ClaimPartyEntity::getParty)
-            .filter(party -> !party.isRemoved())
-            .toList();
-    }
-
     private static String otherClaimantNames(ClaimEntity claim) {
-        String names = claimants(claim).stream().skip(1)
+        String names = PartyDisplayMapper.partiesByRole(claim, PartyRole.CLAIMANT).stream().skip(1)
             .map(party -> PartyDisplayMapper.displayName(party.getOrgName(), party.getFirstName(),
                                                          party.getLastName()))
             .filter(StringUtils::isNotBlank)

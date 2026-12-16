@@ -28,7 +28,7 @@ class NoticeOfPossessionViewPrivateLandlordTest {
     private final NoticeOfPossessionView underTest = new NoticeOfPossessionView();
 
     @Test
-    void shouldReadBackEveryMethodAndThePrimaryMethodsDateAndDetails() {
+    void shouldReadBackEveryMethodWithItsOwnDateAndDetails() {
         NoticeOfPossessionEntity notice = NoticeOfPossessionEntity.builder()
             .noticeServed(YesOrNo.YES)
             .servingMethod(NoticeServiceMethod.FIRST_CLASS_POST)
@@ -52,8 +52,8 @@ class NoticeOfPossessionViewPrivateLandlordTest {
             .containsExactlyInAnyOrder(NoticeServiceMethod.FIRST_CLASS_POST, NoticeServiceMethod.PERSONALLY_HANDED);
         assertThat(details.getServiceMethod()).isEqualTo(NoticeServiceMethod.FIRST_CLASS_POST);
         assertThat(details.getPostedDate()).isEqualTo(FIRST_MARCH);
-        assertThat(details.getHandedOverDate()).isNull();
-        assertThat(details.getPersonName()).isNull();
+        assertThat(details.getHandedOverDate()).isEqualTo(THIRD_MARCH);
+        assertThat(details.getPersonName()).isEqualTo("J Smith");
         assertThat(details.getPrivateLandlordAbleToUploadDocument()).isEqualTo(VerticalYesNo.NO);
         assertThat(details.getUnableToUploadReason()).isEqualTo("Lost it");
         assertThat(details.getAbleToUploadDocument()).isNull();

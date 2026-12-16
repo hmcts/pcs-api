@@ -1,7 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service;
 
-import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.FieldChecks;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.FieldProblem;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.ServiceMethodRules;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -20,7 +21,6 @@ import java.util.Set;
 
 @Slf4j
 @Service
-@AllArgsConstructor
 public class NoticeDetailsService {
 
     private static final String FUTURE_DATETIME_ERROR = "The date and time cannot be today or in the future";
@@ -78,6 +78,13 @@ public class NoticeDetailsService {
     );
 
     private final TextAreaValidationService textAreaValidationService;
+    private final Clock ukClock;
+
+    public NoticeDetailsService(TextAreaValidationService textAreaValidationService,
+                                @Qualifier("ukClock") Clock ukClock) {
+        this.textAreaValidationService = textAreaValidationService;
+        this.ukClock = ukClock;
+    }
 
     public List<String> validateNoticeDetails(PCSCase caseData) {
         List<String> errors = new ArrayList<>();
@@ -148,7 +155,7 @@ public class NoticeDetailsService {
             return errors;
         }
 
-        for (FieldProblem problem : ServiceMethodRules.check(noticeServedDetails, LocalDate.now())) {
+        for (FieldProblem problem : ServiceMethodRules.check(noticeServedDetails, LocalDate.now(ukClock))) {
             if (problem.field().equals(SERVICE_METHODS_FIELD)) {
                 errors.add(SELECT_SERVICE_METHOD_ERROR);
                 continue;
@@ -215,11 +222,11 @@ public class NoticeDetailsService {
     }
 
     private boolean isTodayOrFutureDate(LocalDate date) {
-        return FieldChecks.isTodayOrLater(date, LocalDate.now());
+        return FieldChecks.isTodayOrLater(date, LocalDate.now(ukClock));
     }
 
     private boolean isTodayOrFutureDateTime(LocalDateTime dateTime) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ukClock);
         return dateTime.toLocalDate().isEqual(now.toLocalDate()) || dateTime.isAfter(now);
     }
 }

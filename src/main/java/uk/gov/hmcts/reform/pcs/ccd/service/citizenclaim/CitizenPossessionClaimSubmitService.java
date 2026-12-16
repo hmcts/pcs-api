@@ -81,9 +81,10 @@ public class CitizenPossessionClaimSubmitService {
     }
 
     /**
-     * The outcome of a submit: the fee's service request, or none when Help with Fees covers the claim fee.
+     * The outcome of a submit: the fee's service request and the fee in pence, or neither when Help with Fees covers
+     * the claim fee.
      */
-    public record SubmittedClaim(String serviceRequestReference, FeeDetails feeDetails) {
+    public record SubmittedClaim(String serviceRequestReference, String feeAmountInPence) {
 
         public static SubmittedClaim withHelpWithFees() {
             return new SubmittedClaim(null, null);
@@ -189,6 +190,12 @@ public class CitizenPossessionClaimSubmitService {
         } catch (FeeNotFoundException e) {
             throw new CitizenClaimPaymentUnavailableException(caseReference, e);
         }
+        // Worked out before Payments is called, so nothing that can fail follows the service request
+        if (feeDetails == null || feeDetails.getFeeAmount() == null) {
+            throw new CitizenClaimPaymentUnavailableException(
+                caseReference, new IllegalStateException("The Fees Register returned no case issue fee amount"));
+        }
+        String feeAmountInPence = feeDetails.getFeeAmount().movePointRight(2).toBigInteger().toString();
         FeesAndPayTaskData taskData = FeesAndPayTaskData.builder()
             .feeDetails(feeDetails)
             .ccdCaseNumber(String.valueOf(caseReference))
@@ -209,7 +216,7 @@ public class CitizenPossessionClaimSubmitService {
             throw new CitizenClaimPaymentUnavailableException(
                 caseReference, new IllegalStateException("Payments returned no service request reference"));
         }
-        return new SubmittedClaim(serviceRequest.getServiceRequestReference(), feeDetails);
+        return new SubmittedClaim(serviceRequest.getServiceRequestReference(), feeAmountInPence);
     }
 
     private String writeSubmittedAnswers(CitizenPossessionClaim claim) {
