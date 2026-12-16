@@ -159,6 +159,27 @@ class ClaimIssuePaymentTest extends BaseEventTest {
     }
 
     @Test
+    void shouldIssueAClaimWithoutAPaymentConfirmation() {
+        paymentEvent.issueClaim(TEST_CASE_REFERENCE);
+
+        verify(pcsCaseService).setCaseIssuedDate(TEST_CASE_REFERENCE);
+        verify(claimFormScheduler).scheduleClaimFormGeneration(TEST_CASE_REFERENCE);
+        verify(claimWaTaskService).createTasksForIssuedClaim(TEST_CASE_REFERENCE);
+    }
+
+    @Test
+    void shouldNotIssueAClaimIssuedAlready() {
+        ClaimEntity claim = new ClaimEntity();
+        claim.setClaimIssuedDate(LocalDateTime.of(2026, 1, 1, 9, 0));
+        when(pcsCaseService.retrieveClaimEntity(TEST_CASE_REFERENCE)).thenReturn(claim);
+
+        paymentEvent.issueClaim(TEST_CASE_REFERENCE);
+
+        verify(pcsCaseService, never()).setCaseIssuedDate(TEST_CASE_REFERENCE);
+        verify(claimWaTaskService, never()).createTasksForIssuedClaim(TEST_CASE_REFERENCE);
+    }
+
+    @Test
     void shouldCreateWaTasks() {
         paymentEvent.issue(TEST_CASE_REFERENCE, State.PENDING_CASE_ISSUED.name());
 
