@@ -30,11 +30,15 @@ public class HmcHearingRetrievalHandler implements HmcHearingNotificationHandler
      * Gets the hearing from HMC and saves it. The idempotency key comes from the Service Bus message ID, so a
      * redelivered message has the same key and is not saved twice.
      *
-     * <p>A message with no ID gets a random key. The save still skips a request version or listing it already
-     * holds, so a repeated message adds nothing.
+     * <p>A message with no ID is logged and ignored, as it may be corrupted.
      */
     @Override
     public void handle(String messageId, HmcHearingResponse notification) {
+        if (StringUtils.isBlank(messageId)) {
+            log.error("Ignoring HMC message with no message ID for hearing {} and case {}", notification.getHearingID(),
+                      notification.getCaseRef());
+            return;
+        }
         GetHearingResponse hearing = hmcHearingService.getHearing(notification.getCaseRef(),
                                                                   notification.getHearingID());
         log.info("Retrieved hearing {} for case {} from HMC", notification.getHearingID(),
@@ -43,10 +47,6 @@ public class HmcHearingRetrievalHandler implements HmcHearingNotificationHandler
     }
 
     static UUID idempotencyKey(String messageId) {
-        if (StringUtils.isBlank(messageId)) {
-            log.warn("HMC message has no message ID, so it is saved without the redelivery check");
-            return UUID.randomUUID();
-        }
         return UUID.nameUUIDFromBytes(("hmc-hearing-message:" + messageId).getBytes(StandardCharsets.UTF_8));
     }
 }

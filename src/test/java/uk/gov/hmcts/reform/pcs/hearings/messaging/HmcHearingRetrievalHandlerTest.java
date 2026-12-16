@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -91,15 +92,15 @@ class HmcHearingRetrievalHandlerTest {
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = " ")
-    void shouldGiveEachMessageWithNoIdItsOwnKey(String missingId) {
+    void shouldLogAndIgnoreAMessageWithNoId(String missingId) {
         // when
-        UUID first = HmcHearingRetrievalHandler.idempotencyKey(missingId);
-        UUID second = HmcHearingRetrievalHandler.idempotencyKey(missingId);
+        handler.handle(missingId, notification());
 
         // then
-        assertThat(second).isNotEqualTo(first);
-        assertThat(logAppender.list).hasSize(2)
-            .allSatisfy(event -> assertThat(event.getFormattedMessage()).contains("no message ID"));
+        verifyNoInteractions(hmcHearingService, hmcHearingPersistenceService);
+        assertThat(logAppender.list).singleElement()
+            .satisfies(event -> assertThat(event.getFormattedMessage())
+                .contains("no message ID", HEARING_ID, CASE_REF));
     }
 
     @Test
