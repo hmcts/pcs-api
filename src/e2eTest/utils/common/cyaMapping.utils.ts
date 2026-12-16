@@ -23,6 +23,10 @@ export const skipNormalization = new Set([
   'Do you need to reply?',
   'Discretionary grounds',
   'Mandatory grounds',
+  'Do you know the underlessee or mortgagee’s name?',
+  'Is there any other information you want to provide about your reasons for possession?',
+  'Do you know the defendant’s name?',
+  'Do you know the defendant’s address for service?'
   ]);
 
 export const ignoreAnswerInQuestions = [
@@ -32,5 +36,7 @@ export const ignoreAnswerInQuestions = [
   'defendant’s last name',
   'do you know the defendant’s name? ',
   'mandatory grounds (optional)',
-  'discretionary grounds (optional)'
+  'discretionary grounds (optional)',
+  'do you know the defendant’s name?',
+  'Is the defendant’s address for service the same as the address of the property you’re claiming possession of?'
 ];
