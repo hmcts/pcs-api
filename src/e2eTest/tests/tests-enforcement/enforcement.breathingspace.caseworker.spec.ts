@@ -25,6 +25,7 @@ test.beforeEach(async ({ page }) => {
     payLoad: submitCaseApiData.submitCasePayload(),
   });
   await performAction('updatePaymentAPI');
+  // Login and cookie consent are handled globally via storageState in global-setup.config.ts
   await performAction('navigateToUrl', caseSummaryUrl());
   await performValidation('mainHeader', caseSummary.mainHeader);
 });
@@ -61,6 +62,7 @@ test.describe('[Enforcement - Breathing Space Caseworker] HDPI-6354 @nightly', a
       });
 
       await test.step('AC04: Enforce the order is not available to the claimant after breathing space', async () => {
+        // Load the case list first so the case page is fetched again, not just re-shown from the same document.
         await performAction('navigateToUrl', process.env.MANAGE_CASE_BASE_URL);
         await performAction('navigateToUrl', caseSummaryUrl());
         await performValidation('mainHeader', caseSummary.mainHeader);
@@ -77,6 +79,9 @@ test.describe('[Enforcement - Breathing Space Caseworker] HDPI-6354 @nightly', a
   );
 });
 
+/*
+ * HDPI-6345: continues the HDPI-6354 journey - the caseworker enters breathing space, then lifts it.
+ */
 test.describe('[Enforcement - Lift Breathing Space Caseworker] @nightly', async () => {
   test('Caseworker lifts breathing space after entering it',
     {

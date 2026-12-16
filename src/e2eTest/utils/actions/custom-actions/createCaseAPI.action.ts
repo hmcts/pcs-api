@@ -20,7 +20,9 @@ import {
   submitPossessionClaimResponseApiDataForLR,
   respondPossessionClaimCitizenApiData,
   updateCaseStateApiData,
-  updateCaseStateEventTokenApiData
+  updateCaseStateEventTokenApiData,
+  enterBreathingSpaceApiData,
+  enterBreathingSpaceEventTokenApiData
 } from '@data/api-data';
 import { user } from '@data/user-data';
 import { caseNumber } from './createCase.action';
@@ -66,6 +68,7 @@ export class CreateCaseAPIAction implements IAction {
       ['midEventRespondPossessionClaimCitizenAPI', () => this.midEventRespondPossessionClaimCitizenAPI(fieldName as actionRecord)],
       ['submitPossessionClaimResponseCitizenAPI', () => this.submitPossessionClaimResponseCitizenAPI()],
       ['updateCaseStateAPI', () => this.updateCaseStateAPI(fieldName as actionRecord)],
+      ['enterBreathingSpaceAPI', () => this.enterBreathingSpaceAPI(fieldName as actionRecord)],
     ]);
     const actionToPerform = actionsMap.get(action);
     if (!actionToPerform) throw new Error(`No action found for '${action}'`);
@@ -1036,6 +1039,36 @@ export class CreateCaseAPIAction implements IAction {
       throw new Error(`Case State Change failed with status ${status}.Response received is ${responseBody?.message}}`);
     }
   }
+  private async enterBreathingSpaceAPI(caseData: actionRecord): Promise<void> {
+    await this.getAccessToken(caseData.email as string, caseData.password as string);
+    const enterBreathingSpaceApi = Axios.create(enterBreathingSpaceEventTokenApiData.enterBreathingSpaceEventTokenApiInstance());
+    const enterBreathingSpacePayloadData = caseData.data;
+    try {
+      const eventToken = (await this.apiRetry(() =>
+        enterBreathingSpaceApi.get(enterBreathingSpaceEventTokenApiData.enterBreathingSpaceEventTokenApiEndPoint())
+      )).data.token;
+      const enterBreathingSpaceResponse = await this.apiRetry(() =>
+        enterBreathingSpaceApi.post(enterBreathingSpaceApiData.enterBreathingSpaceApiEndPoint(), {
+          data: enterBreathingSpacePayloadData,
+          event: { id: enterBreathingSpaceApiData.enterBreathingSpaceEventName },
+          event_token: eventToken,
+        })
+      );
+      console.log(`\n✅ ENTER BREATHING SPACE SUCCESSFUL : STATUS ${enterBreathingSpaceResponse.status}`);
+    } catch (error: any) {
+      const status = error?.response?.status;
+      const responseBody = error?.response?.data;
+      console.error("=== ERROR RESPONSE ===");
+      console.error("HTTP Status:", status);
+      console.error("Message:", responseBody?.message);
+      console.error("Full response body:", JSON.stringify(responseBody, null, 2));
+      if (!status) {
+        throw new Error('Enter breathing space: no response from server.');
+      }
+      throw new Error(`Enter breathing space failed with status ${status}. Response received is ${responseBody?.message}`);
+    }
+  }
+
   private async sleep(ms: number): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, ms));
   }
