@@ -60,6 +60,7 @@ public class TenancyLicenceEntity {
 
     private String otherRentFrequency;
 
+
     private BigDecimal rentPerDay;
 
     @Enumerated(EnumType.STRING)

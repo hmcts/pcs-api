@@ -11,16 +11,19 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.page.builder.SavingPageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.page.makeaclaim.StatementOfTruth;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AdditionalClaimantsPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AdditionalReasonsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AlternativesToPossessionOptions;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.AssuredNoArrearsGroundsForPossessionPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.CheckingNotice;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimMadeForPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimTypeNotEligibleEngland;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimTypeNotEligibleWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimantCircumstancesPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimantInformationPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimantTypeNotEligibleEngland;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimantTypeNotEligibleWales;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClientClaimantDetailsPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.CompletingYourClaim;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.DefendantCircumstancesPage;
@@ -33,6 +36,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.GroundsForPossessi
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.IntroductoryDemotedOrOtherGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.IntroductoryDemotedOtherGroundsReasons;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.LanguageUsed;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.LitigationFriendNotEligible;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.MediationAndSettlement;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.MoneyJudgment;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.NoRentArrearsGroundsForPossessionReason;
@@ -60,10 +64,18 @@ import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.UnderlesseeOrMortg
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.UploadAdditionalDocumentsDetails;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.WalesCheckingNotice;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.WantToUploadDocuments;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.privatelandlord.PrivateLandlordAssuredAdditionalGroundsPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.privatelandlord.PrivateLandlordAssuredGroundsReasonsPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.privatelandlord.PrivateLandlordAssuredNoArrearsGroundsPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.privatelandlord.PrivateLandlordRegulatedGroundsPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.privatelandlord.PrivateLandlordRegulatedGroundsReasonsPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.privatelandlord.PrivateLandlordRegulatedOwedRentPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.ASBQuestionsWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.DocumentsYouveUploadedChecklistPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.GroundsForPossessionWalesPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.OccupationLicenceDetailsWalesPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.PrivateLandlordOtherContractGroundsWalesPage;
+import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.PrivateLandlordOtherContractReasonsWalesPage;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.ProhibitedConductWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.ReasonsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.SecureContractGroundsForPossessionWalesPage;
@@ -87,6 +99,10 @@ class ResumePossessionClaimConfigurerTest {
 
     @Mock
     private ResumeClaim resumeClaim;
+    @Mock
+    private ClaimMadeForPage claimMadeForPage;
+    @Mock
+    private ClientClaimantDetailsPage clientClaimantDetailsPage;
     @Mock
     private SelectClaimantType selectClaimantType;
     @Mock
@@ -165,6 +181,26 @@ class ResumePossessionClaimConfigurerTest {
     private UploadRequiredDocumentsWales uploadRequiredDocumentsWales;
     @Mock
     private DocumentsYouveUploadedChecklistPage documentsYouveUploadedChecklistPage;
+    @Mock
+    private AdditionalClaimantsPage additionalClaimantsPage;
+    @Mock
+    private GroundsForPossession groundsForPossession;
+    @Mock
+    private PrivateLandlordAssuredAdditionalGroundsPage privateLandlordAssuredAdditionalGroundsPage;
+    @Mock
+    private PrivateLandlordAssuredNoArrearsGroundsPage privateLandlordAssuredNoArrearsGroundsPage;
+    @Mock
+    private PrivateLandlordAssuredGroundsReasonsPage privateLandlordAssuredGroundsReasonsPage;
+    @Mock
+    private PrivateLandlordRegulatedGroundsPage privateLandlordRegulatedGroundsPage;
+    @Mock
+    private PrivateLandlordRegulatedOwedRentPage privateLandlordRegulatedOwedRentPage;
+    @Mock
+    private PrivateLandlordRegulatedGroundsReasonsPage privateLandlordRegulatedGroundsReasonsPage;
+    @Mock
+    private PrivateLandlordOtherContractGroundsWalesPage privateLandlordOtherContractGroundsWalesPage;
+    @Mock
+    private PrivateLandlordOtherContractReasonsWalesPage privateLandlordOtherContractReasonsWalesPage;
 
     @Test
     @SuppressWarnings("squid:S5961")
@@ -183,6 +219,8 @@ class ResumePossessionClaimConfigurerTest {
         AtomicInteger verificationCount = new AtomicInteger(0);
 
         verifyAndCount(inOrder, pageBuilder, resumeClaim, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, claimMadeForPage, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, LitigationFriendNotEligible.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, claimantInformationPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, selectClaimantType, verificationCount);
         verifyAndCount(inOrder, pageBuilder, ClaimantTypeNotEligibleEngland.class, verificationCount);
@@ -190,6 +228,8 @@ class ResumePossessionClaimConfigurerTest {
         verifyAndCount(inOrder, pageBuilder, SelectClaimType.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, ClaimTypeNotEligibleEngland.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, ClaimTypeNotEligibleWales.class, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, clientClaimantDetailsPage, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, additionalClaimantsPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, exemptLandlord, verificationCount);
         verifyAndCount(inOrder, pageBuilder, contactPreferences, verificationCount);
         verifyAndCount(inOrder, pageBuilder, defendantsDetails, verificationCount);
@@ -197,6 +237,8 @@ class ResumePossessionClaimConfigurerTest {
         verifyAndCount(inOrder, pageBuilder, occupationLicenceDetailsWalesPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, groundsForPossessionWales, verificationCount);
         verifyAndCount(inOrder, pageBuilder, secureContractGroundsForPossessionWales, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, privateLandlordOtherContractGroundsWalesPage, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, privateLandlordOtherContractReasonsWalesPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, reasonsForPossessionWales, verificationCount);
         verifyAndCount(inOrder, pageBuilder, asbQuestionsWales, verificationCount);
         verifyAndCount(inOrder, pageBuilder, SecureOrFlexibleGroundsForPossession.class, verificationCount);
@@ -204,12 +246,18 @@ class ResumePossessionClaimConfigurerTest {
         verifyAndCount(inOrder, pageBuilder, secureOrFlexibleGroundsForPossessionReasons, verificationCount);
         verifyAndCount(inOrder, pageBuilder, introductoryDemotedOrOtherGroundsForPossession, verificationCount);
         verifyAndCount(inOrder, pageBuilder, introductoryDemotedOtherGroundsReasons, verificationCount);
-        verifyAndCount(inOrder, pageBuilder, GroundsForPossession.class, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, groundsForPossession, verificationCount);
         verifyAndCount(inOrder, pageBuilder, rentArrearsGroundsForPossessionPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, rentArrearsGroundForPossessionAdditionalGrounds, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, privateLandlordAssuredAdditionalGroundsPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, rentArrearsGroundsForPossessionReasons, verificationCount);
         verifyAndCount(inOrder, pageBuilder, noRentArrearsGroundsForPossessionOptions, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, privateLandlordAssuredNoArrearsGroundsPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, noRentArrearsGroundsForPossessionReason, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, privateLandlordAssuredGroundsReasonsPage, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, privateLandlordRegulatedGroundsPage, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, privateLandlordRegulatedOwedRentPage, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, privateLandlordRegulatedGroundsReasonsPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, preActionProtocol, verificationCount);
         verifyAndCount(inOrder, pageBuilder, mediationAndSettlement, verificationCount);
         verifyAndCount(inOrder, pageBuilder, checkingNotice, verificationCount);
