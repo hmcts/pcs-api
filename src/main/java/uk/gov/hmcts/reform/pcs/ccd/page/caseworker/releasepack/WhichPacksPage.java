@@ -14,12 +14,18 @@ import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.releasepack.ReleasePackSlotFields.MAX_PACKS;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.releasepack.ReleasePackSlotFields.PACK_CODES;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.releasepack.ReleasePackSlotFields.PACK_NAMES;
 
 /**
  * Lists the packs bulk print is holding back, for court staff to choose which to release.
  */
 @AllArgsConstructor
 public class WhichPacksPage implements CcdPageConfiguration {
+
+    static final String TOO_MANY_PACKS = "You can only release the first " + MAX_PACKS
+        + " packs in the list. Release the others once these have been sent.";
 
     static final String INTRO_MARKDOWN = """
         <p class="govuk-body">
@@ -41,23 +47,39 @@ public class WhichPacksPage implements CcdPageConfiguration {
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
-        pageBuilder.page("releasePackWhichPacks", this::midEvent)
+        var page = pageBuilder.page("releasePackWhichPacks", this::midEvent)
             .pageLabel("Manually notify packs")
             .label("releasePackWhichPacks-lineSeparator", "---")
             .label("releasePackWhichPacks-intro", INTRO_MARKDOWN)
             .mandatory(PCSCase::getReleasePackSelection, null, null,
                        "Which packs do you want to release?", "Select all that apply")
             .readonly(PCSCase::getHasHeldPacks, NEVER_SHOW, true);
-    }
 
+        // The packs in each recipient slot sit on this page, so the mid-event can tell which slots already hold their
+        // pack and leave the recipients ticked there as they are.
+        var slots = page.complex(PCSCase::getReleasePackSlots);
+        for (int slot = 0; slot < MAX_PACKS; slot++) {
+            slots
+                .readonly(PACK_CODES.get(slot), NEVER_SHOW, true)
+                .readonly(PACK_NAMES.get(slot), NEVER_SHOW, true);
+        }
+        slots.done();
+    }
 
     private AboutToStartOrSubmitResponse<PCSCase, State> midEvent(CaseDetails<PCSCase, State> details,
                                                                   CaseDetails<PCSCase, State> detailsBefore) {
         PCSCase pcsCase = details.getData();
+        List<DynamicStringListElement> heldPacks = pcsCase.getReleasePackSelection().getListItems();
+        List<DynamicStringListElement> selectedPacks = pcsCase.getReleasePackSelection().getValue();
+        if (!recipientService.fitsInSlots(heldPacks, selectedPacks)) {
+            return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
+                .errors(List.of(TOO_MANY_PACKS))
+                .build();
+        }
         List<DynamicStringListElement> recipients =
             recipientService.recipients(pcsCaseService.loadCase(details.getId()).getMainClaim());
-        pcsCase.setReleasePackRecipients(recipientService.sections(
-            pcsCase.getReleasePackSelection().getValue(), pcsCase.getReleasePackRecipients(), recipients));
+        pcsCase.setReleasePackSlots(
+            recipientService.slots(heldPacks, selectedPacks, pcsCase.getReleasePackSlots(), recipients));
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder().data(pcsCase).build();
     }
 }

@@ -97,7 +97,8 @@ class DraftCaseJsonMergerTest {
                             "caseDetailsTab",
                             "summaryTab",
                             "caseBundles",
-                            "defendantPaperResponse")
+                            "defendantPaperResponse",
+                            "releasePackSlots")
             .isEqualTo(existingCaseData);
 
         assertThat(mergedCaseData.getIntroductoryDemotedOrOtherGroundsForPossession()

@@ -82,9 +82,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.RentArrearsGroundsReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleGroundsReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexiblePossessionGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing;
-import uk.gov.hmcts.reform.pcs.ccd.domain.releasepack.ReleasePackRecipients;
+import uk.gov.hmcts.reform.pcs.ccd.domain.releasepack.ReleasePackSlots;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ReleasePackAccess;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ReleasePackRecipientsAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.ManageHearingOption;
 import uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.LegalRepDocumentUploadDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.maintenance.ReindexCasesDetails;
@@ -1389,8 +1388,9 @@ public class PCSCase {
     )
     private DynamicMultiSelectStringList releasePackSelection;
 
-    @CCD(searchable = false, access = {ReleasePackRecipientsAccess.class})
-    private List<ListValue<ReleasePackRecipients>> releasePackRecipients;
+    @CCD(searchable = false)
+    @JsonUnwrapped(prefix = "releasePack_")
+    private ReleasePackSlots releasePackSlots;
 
     @JsonProperty("TTL")
     @CCD(

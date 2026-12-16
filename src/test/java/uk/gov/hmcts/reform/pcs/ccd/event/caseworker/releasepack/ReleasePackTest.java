@@ -42,6 +42,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.releasepack.ReleasePackSlotFields.MAX_PACKS;
 
 @ExtendWith(MockitoExtension.class)
 class ReleasePackTest extends BaseEventTest {
@@ -118,6 +119,21 @@ class ReleasePackTest extends BaseEventTest {
 
         assertThat(selection.getPage()).isEqualTo("releasePackWhichPacks");
         assertThat(selection.getContext()).isEqualTo(DisplayContext.Mandatory);
+    }
+
+    @Test
+    void shouldAskForRecipientsOfEachChosenPackSeparately() {
+        List<Field<?, ?, ?, ?>> recipients = eventFields()
+            .filter(field -> field.getId().matches("releasePack_Pack\\d+Recipients"))
+            .toList();
+
+        assertThat(recipients).hasSize(MAX_PACKS);
+        assertThat(recipients).allSatisfy(field -> {
+            assertThat(field.getPage()).isEqualTo("releasePackRecipients");
+            assertThat(field.getContext()).isEqualTo(DisplayContext.Mandatory);
+            String slot = field.getId().replaceAll("\\D", "");
+            assertThat(field.getShowCondition()).isEqualTo("releasePack_Pack" + slot + "Name=\"*\"");
+        });
     }
 
     @Test
