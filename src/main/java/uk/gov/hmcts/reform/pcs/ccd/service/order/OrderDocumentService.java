@@ -87,7 +87,8 @@ public class OrderDocumentService {
         if (orderRepository.existsByIdAndDocumentIsNotNull(orderId)) {
             return;
         }
-        OrderDocumentPayload payload = withCourt(generation.getPayload(), generation.getCaseReference());
+        OrderDocumentPayload payload = withJudge(
+            withCourt(generation.getPayload(), generation.getCaseReference()), orderId);
         String dmStoreUrl = docAssemblyService.generateDocument(
             payload, TEMPLATE_ID, OutputType.PDF, payload.getOrderTitle());
         systemEventExecutor.execute(generation.getCaseReference(), caseworker(generation), orderId,
@@ -114,6 +115,20 @@ public class OrderDocumentService {
             .filter(part -> part != null && !part.isBlank())
             .collect(Collectors.joining(", ")));
         payload.setSealName(payload.isHighCourtSeal() ? HIGH_COURT : court.displayName());
+        return payload;
+    }
+
+    /**
+     * The judge who made the order, named with their judicial title as Judicial Reference Data has them, looked up as
+     * the document is made. A judge it cannot name fails the job, which is retried: an order is never sealed without
+     * its judge's name and title.
+     */
+    private OrderDocumentPayload withJudge(OrderDocumentPayload payload, UUID orderId) {
+        String judge = orderRepository.findById(orderId)
+            .map(OrderEntity::getAuthorIdamUserId)
+            .orElseThrow(() -> new IllegalStateException("No order " + orderId));
+        payload.setJudgeName(judicialProfiles.orderJudgeName(judge).orElseThrow(() -> new IllegalStateException(
+            "No judicial title and name in Judicial Reference Data for the judge who made order " + orderId)));
         return payload;
     }
 
@@ -159,8 +174,7 @@ public class OrderDocumentService {
 
     /**
      * What the document of an order being issued says, from the case as it stands; it does not change after. The
-     * court is added as the document is made. The judge is named with their judicial title from reference data where
-     * it has one, as the order's wording names them.
+     * court and the judge are added as the document is made.
      */
     public OrderDocumentPayload payload(OrderEntity order, OrderStepEntity issued) {
         PcsCaseEntity pcsCase = order.getPcsCase();
@@ -174,9 +188,6 @@ public class OrderDocumentService {
                 .orElse(List.of()))
             .propertyAddress(addressFormatter.formatFullAddressWithoutCountry(
                 addressMapper.toAddressUK(pcsCase.getPropertyAddress()), AddressFormatter.COMMA_DELIMITER))
-            .judgeName(judicialProfiles.orderJudgeName(order.getAuthorIdamUserId())
-                .or(() -> Optional.ofNullable(order.getAuthorName()))
-                .orElse("the Judge"))
             .orderDate(ORDER_DATE.format(order.getMadeOn()))
             .orderHtml(issued.getOrderHtml())
             .countyCourtSeal(order.getSeal() == OrderSeal.COUNTY_COURT)

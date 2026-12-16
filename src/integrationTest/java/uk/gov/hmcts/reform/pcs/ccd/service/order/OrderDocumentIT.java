@@ -63,10 +63,7 @@ import java.util.UUID;
 import java.util.Map;
 import javax.sql.DataSource;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
-import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
-import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.serviceUnavailable;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -74,6 +71,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
@@ -112,6 +110,7 @@ class OrderDocumentIT extends OrderEventIT {
     void rendersAndAttachesTheIssuedOrder() {
         long caseReference = cases.issue();
         Actor judge = events.registerActor("Sarah", "Hughes", "caseworker-pcs", "judiciary");
+        districtJudge(judge, "Sarah", "Hughes");
         Actor caseworker = events.registerActor("Tom", "Baker", "caseworker-pcs");
         ExternalEvent<OrderStart, MakeOrderRequest> asJudge = events.external(caseReference, MAKE_ORDER).as(judge);
         asJudge.submitExpectingSuccess(new MakeOrderRequest(SAVE_DRAFT,
@@ -140,7 +139,6 @@ class OrderDocumentIT extends OrderEventIT {
                 OrderDocumentTaskData::getCaseworkerLastName)
             .containsExactly(submitted.id(), caseReference, caseworker.uid(), "Tom", "Baker");
         OrderDocumentPayload issued = job.getPayload();
-        assertThat(issued.getJudgeName()).isEqualTo("Sarah Hughes");
         // It bears the day it was made, not the day it was issued (CPR 40.2).
         assertThat(issued.getOrderDate()).isEqualTo("1 October 2026");
         assertThat(jdbcTemplate.queryForObject("SELECT made_on::text FROM orders WHERE id = ?", String.class,
@@ -158,6 +156,8 @@ class OrderDocumentIT extends OrderEventIT {
 
         verify(docAssemblyService).generateDocument(
             issued, "CV-PCS-GOR-ENG-Order.docx", OutputType.PDF, "Order for possession");
+        // It names the judge by their judicial title and name, as Judicial Reference Data has them when it is made.
+        assertThat(issued.getJudgeName()).isEqualTo("District Judge Sarah Hughes");
         // It names the court managing the case, as location reference data has it when the document is made.
         assertThat(issued.getCourtName()).isEqualTo(COURT_NAME);
         assertThat(issued.getCourtAddress()).isEqualTo(COURT_ADDRESS + ", " + COURT_POSTCODE);
@@ -181,6 +181,7 @@ class OrderDocumentIT extends OrderEventIT {
         long caseReference = cases.issue();
         int hearingId = cases.hearing(caseReference, LocalDateTime.of(2026, 9, 1, 10, 0), false);
         Actor judge = events.registerActor("Sarah", "Hughes", "caseworker-pcs", "judiciary");
+        districtJudge(judge, "Sarah", "Hughes");
         ExternalEvent<OrderStart, MakeOrderRequest> asJudge = events.external(caseReference, MAKE_ORDER).as(judge);
         asJudge.submitExpectingSuccess(new MakeOrderRequest(SUBMIT_FOR_REVIEW,
             new OrderChange(null, 0, OrderType.OUTRIGHT_POSSESSION, Map.of(), WORDING), null,
@@ -294,18 +295,34 @@ class OrderDocumentIT extends OrderEventIT {
     }
 
     @Test
-    @DisplayName("names the judge by their judicial title and ends a suspended order with its own guidance notes")
-    void namesTheJudgeByTitleOnASuspendedOrder() {
+    @DisplayName("makes no document while Judicial Reference Data cannot name the order's judge, so the job is retried")
+    void waitsForTheJudgesNameBeforeMakingTheDocument() {
+        long caseReference = cases.issue();
+        Actor judge = events.registerActor("Unlisted", "Judge", "caseworker-pcs", "judiciary");
+        Actor caseworker = events.registerActor("Tom", "Baker", "caseworker-pcs");
+        events.external(caseReference, MAKE_ORDER).as(judge).submitExpectingSuccess(new MakeOrderRequest(
+            SUBMIT_FOR_REVIEW, new OrderChange(null, 0, OrderType.FREE_FORM, Map.of(), WORDING), null));
+        UUID orderId = jdbcTemplate.queryForObject("SELECT o.id FROM orders o JOIN pcs_case c ON c.id = o.case_id "
+            + "WHERE c.case_reference = ?", UUID.class, caseReference);
+        var asCaseworker = events.external(caseReference, CONFIRM_ORDER_REVIEW).as(caseworker)
+            .withClientContext(Map.of("orderId", orderId.toString()));
+        asCaseworker.submitExpectingSuccess(issue(asCaseworker.start().order(), true, List.of()));
+        OrderDocumentTaskData job = scheduledGeneration();
+
+        assertThatThrownBy(() -> orderDocumentService.generateAndAttach(job))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("Judicial Reference Data");
+        verify(docAssemblyService, never()).generateDocument(any(), anyString(), any(), anyString());
+        assertThat(documents(caseReference, caseworker)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("ends a suspended order with its own guidance notes")
+    void endsASuspendedOrderWithItsOwnGuidanceNotes() {
         long caseReference = cases.issue();
         Actor judge = events.registerActor("Sarah", "Hughes", "caseworker-pcs", "judiciary");
         Actor caseworker = events.registerActor("Tom", "Baker", "caseworker-pcs");
-        JUDICIAL_REFERENCE_DATA.stubFor(post("/refdata/judicial/users")
-            .withRequestBody(equalToJson("{\"sidam_ids\":[\"%s\"]}".formatted(judge.uid())))
-            .willReturn(okJson("""
-                [{"sidam_id": "%s", "title": "District Judge", "known_as": "Sarah", "surname": "Hughes",
-                  "active_flag": "true", "appointments": []}]
-                """.formatted(judge.uid()))
-                .withHeader("Content-Type", "application/vnd.jrd.api+json;Version=2.0")));
+        districtJudge(judge, "Sarah", "Hughes");
         events.external(caseReference, MAKE_ORDER).as(judge).submitExpectingSuccess(new MakeOrderRequest(
             SUBMIT_FOR_REVIEW, new OrderChange(null, 0, OrderType.SUSPENDED_POSSESSION, Map.of(), WORDING), null));
         UUID orderId = jdbcTemplate.queryForObject("SELECT o.id FROM orders o JOIN pcs_case c ON c.id = o.case_id "
@@ -315,8 +332,13 @@ class OrderDocumentIT extends OrderEventIT {
         Order order = asCaseworker.start().order();
 
         asCaseworker.submitExpectingSuccess(issue(order, true, List.of()));
+        when(docAssemblyService.generateDocument(any(), anyString(), any(), anyString()))
+            .thenReturn(events.documents().store("Order.pdf").getUrl());
+        OrderDocumentTaskData job = scheduledGeneration();
 
-        OrderDocumentPayload issued = scheduledGeneration().getPayload();
+        orderDocumentService.generateAndAttach(job);
+
+        OrderDocumentPayload issued = job.getPayload();
         assertThat(issued.getJudgeName()).isEqualTo("District Judge Sarah Hughes");
         assertThat(issued).extracting(OrderDocumentPayload::isOutrightPossessionNotes,
                 OrderDocumentPayload::isSuspendedPossessionNotes, OrderDocumentPayload::isGeneralNotes)
@@ -471,6 +493,7 @@ class OrderDocumentIT extends OrderEventIT {
     /** A judge's order sent for review, as the caseworker reviewing it has it. */
     private Review submittedForReview(long caseReference) {
         Actor judge = events.registerActor("Sarah", "Hughes", "caseworker-pcs", "judiciary");
+        districtJudge(judge, "Sarah", "Hughes");
         Actor caseworker = events.registerActor("Tom", "Baker", "caseworker-pcs");
         var asJudge = events.external(caseReference, MAKE_ORDER).as(judge);
         asJudge.submitExpectingSuccess(new MakeOrderRequest(SUBMIT_FOR_REVIEW,
