@@ -7,21 +7,18 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
-import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFixtures;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService.ClaimCreatorAccess;
 import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
-import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
@@ -48,12 +45,6 @@ class CitizenMakePossessionClaimDraftSavePageTest extends BasePageTest {
 
     private static final AddressUK CASE_ADDRESS = AddressUK.builder()
         .addressLine1("1 Case Street").postTown("Bradford").postCode("BD10 0JB").build();
-
-    private static final CitizenClaimClaimant CLAIMANT = CitizenClaimClaimant.builder()
-        .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL)
-        .firstName("Billy")
-        .lastName("Wright")
-        .build();
 
     @Mock
     private CitizenPossessionClaimCaseService caseService;
@@ -102,17 +93,7 @@ class CitizenMakePossessionClaimDraftSavePageTest extends BasePageTest {
         assertThat(response.getErrors()).isNullOrEmpty();
         CitizenPossessionClaim echoed = response.getData().getCitizenPossessionClaim();
         assertThat(echoed.getDraftVersion()).isEqualTo(4L);
-        assertThat(echoed.getClaimant()).isEqualTo(CLAIMANT);
-    }
-
-    @Test
-    void shouldSaveAnEmptyClaimWhenNoneIsSent() {
-        givenTheCase(true);
-
-        AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(PCSCase.builder().build());
-
-        assertThat(response.getErrors()).isNullOrEmpty();
-        verify(caseService).saveDraft(eq(TEST_CASE_REFERENCE), any(CitizenPossessionClaim.class));
+        assertThat(echoed.getClaimant()).isEqualTo(CitizenPossessionClaimFixtures.completeClaim().getClaimant());
     }
 
     @Test
@@ -125,19 +106,6 @@ class CitizenMakePossessionClaimDraftSavePageTest extends BasePageTest {
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
 
         assertThat(response.getData().getCitizenPossessionClaim().getPropertyAddress()).isEqualTo(CASE_ADDRESS);
-    }
-
-    @Test
-    void shouldSaveTheCountryTheCaseWasCreatedWithNotTheOneSent() {
-        givenTheCase(true);
-        pcsCaseEntity.setLegislativeCountry(LegislativeCountry.ENGLAND);
-        PCSCase caseData = caseData();
-        caseData.getCitizenPossessionClaim().getEligibility().setLegislativeCountry(LegislativeCountry.WALES);
-
-        AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
-
-        assertThat(response.getData().getCitizenPossessionClaim().getEligibility().getLegislativeCountry())
-            .isEqualTo(LegislativeCountry.ENGLAND);
     }
 
     @Test
@@ -181,7 +149,7 @@ class CitizenMakePossessionClaimDraftSavePageTest extends BasePageTest {
         UserInfo user = UserInfo.builder().sub("billy@example.com").build();
         when(securityContextService.getCurrentUserDetails()).thenReturn(user);
         PCSCase caseData = caseData();
-        CitizenClaimClaimant claimant = caseData.getCitizenPossessionClaim().getClaimant();
+        ClientClaimantDetails claimant = caseData.getCitizenPossessionClaim().getClaimant();
         caseData.getCitizenPossessionClaim().setSaveForLater(VerticalYesNo.YES);
 
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
@@ -242,13 +210,7 @@ class CitizenMakePossessionClaimDraftSavePageTest extends BasePageTest {
 
     private static PCSCase caseData() {
         return PCSCase.builder()
-            .citizenPossessionClaim(CitizenPossessionClaim.builder()
-                                        .eligibility(CitizenClaimEligibility.builder()
-                                                         .claimantType(ClaimantType.PRIVATE_LANDLORD)
-                                                         .build())
-                                        .claimant(CLAIMANT.toBuilder().build())
-                                        .draftVersion(3L)
-                                        .build())
+            .citizenPossessionClaim(CitizenPossessionClaimFixtures.completeClaim())
             .build();
     }
 

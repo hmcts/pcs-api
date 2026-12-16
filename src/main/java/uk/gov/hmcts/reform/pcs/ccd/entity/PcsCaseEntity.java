@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,9 +18,11 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.apache.commons.lang3.StringUtils;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.entity.breathingspace.BreathingSpaceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -121,6 +124,12 @@ public class PcsCaseEntity {
     @JsonManagedReference
     private List<DefendantResponseEntity> defendantResponses = new ArrayList<>();
 
+    @OneToMany(mappedBy = "pcsCase", fetch = LAZY, cascade = ALL)
+    @Builder.Default
+    @JsonManagedReference
+    private Set<BreathingSpaceEntity> breathingSpaces = new HashSet<>();
+
+
     @OneToMany(mappedBy = "pcsCase", fetch = LAZY, cascade = ALL, orphanRemoval = true)
     @Builder.Default
     @JsonManagedReference
@@ -195,6 +204,18 @@ public class PcsCaseEntity {
         genApp.setRank(rank);
         genApps.add(genApp);
         genApp.setPcsCase(this);
+    }
+
+    /**
+     * Whether the claimant made the claim themselves: its creator signed in with their own IDAM account and has
+     * no organisation. A legal representative's claim is created for their organisation.
+     */
+    @JsonIgnore
+    public boolean isCitizenClaim() {
+        return parties != null && parties.stream()
+            .filter(PartyEntity::isClaimCreator)
+            .anyMatch(creator -> StringUtils.isNotBlank(creator.getIdamId())
+                && StringUtils.isBlank(creator.getOrganisationId()));
     }
 
     public void addParty(PartyEntity party) {

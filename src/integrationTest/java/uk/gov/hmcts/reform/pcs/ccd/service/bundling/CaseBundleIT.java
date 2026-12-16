@@ -248,6 +248,25 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    void includesAnIssuedCounterclaimsUploadSavedWithOnlyItsUrl() throws Exception {
+        long reference = issued();
+        event(reference, pcsCase -> {
+            var counterclaim = CounterClaimEntity.builder().party(pcsCase.getParties().iterator().next())
+                .status(CounterClaimState.COUNTER_CLAIM_ISSUED).build();
+            pcsCase.addCounterClaim(counterclaim);
+            // As a defendant's counterclaim attachments are saved: the DM Store URL, no document id.
+            var upload = document("Legal aid certificate CC1.pdf", CaseFileCategory.STATEMENTS_OF_CASE,
+                                  LocalDate.of(2026, 1, 1));
+            upload.setDocumentId(null);
+            upload.setCounterClaim(counterclaim);
+            pcsCase.addDocuments(List.of(upload));
+        });
+        render(reference);
+
+        assertThat(text(latest(reference))).contains("Legal aid certificate CC1.pdf");
+    }
+
+    @Test
     void rendersInBackgroundButOnlyTargetedBundleReadersReceiveBundleFields() throws Exception {
         long reference = issued();
         event(reference, pcsCase -> pcsCase.addDocuments(List.of(
@@ -298,6 +317,19 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    void redoingTheBundlesQueuesBehindCaseEventsUntilTheCaseHasAnEvent() {
+        long reference = issued();
+        jdbc.update("delete from bundling.doc_job where case_reference = ?", reference);
+
+        assertThat(redo(reference)).isEqualTo(CaseJobOutcome.applied());
+        assertThat(priority(reference)).isEqualTo(1);
+
+        // An event that leaves the bundle as it is still moves the case's pending rebuild forward.
+        event(reference, pcsCase -> { });
+        assertThat(priority(reference)).isEqualTo(0);
+    }
+
+    @Test
     void redoingABundleAtTheSameRevisionReplacesIt() throws Exception {
         long reference = issued();
         render(reference);
@@ -325,6 +357,11 @@ class CaseBundleIT extends AbstractPostgresContainerIT {
         assertThat(ids(reference)).containsExactly(second.getId());
         assertThat(isStored(first)).isFalse();
         assertThat(isStored(second)).isTrue();
+    }
+
+    private int priority(long reference) {
+        return jdbc.queryForObject("select priority from bundling.doc_job where case_reference = ?", Integer.class,
+                                   reference);
     }
 
     private CaseJobOutcome redo(long reference) {

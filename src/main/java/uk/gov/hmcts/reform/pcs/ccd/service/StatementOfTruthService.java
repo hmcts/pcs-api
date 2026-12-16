@@ -14,12 +14,16 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity
 import uk.gov.hmcts.reform.pcs.ccd.repository.StatementOfTruthRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.StatementOfTruthMapper;
 
+import java.time.Clock;
+import java.time.LocalDateTime;
+
 @Service
 @RequiredArgsConstructor
 public class StatementOfTruthService {
 
     private final StatementOfTruthMapper statementOfTruthMapper;
     private final StatementOfTruthRepository statementOfTruthRepository;
+    private final Clock utcClock;
 
     @Transactional
     public void processStatementOfTruth(StatementOfTruthDetails statementOfTruthDetails,
@@ -39,6 +43,7 @@ public class StatementOfTruthService {
         StatementOfTruthCompletedBy completedBy = statementOfTruth.getCompletedBy();
         StatementOfTruthEntity.StatementOfTruthEntityBuilder sotBuilder = StatementOfTruthEntity.builder();
         sotBuilder.completedBy(completedBy);
+        sotBuilder.completedDate(LocalDateTime.now(utcClock));
 
         if (completedBy == StatementOfTruthCompletedBy.CLAIMANT) {
             if (claimantAgreed(statementOfTruth)) {
