@@ -150,7 +150,6 @@ public class PcsNoticeOfChangeTest {
     @Test
     void validate_WithRelease1_2DEnabledAndRespondToClaimLrDisabled_ReturnErrorAnswerResponse() {
         // given
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         // when
         NocAnswersResponse actual = pcsNoticeOfChange.validate(null, null);
@@ -164,7 +163,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithRelease1_2Disabled_ReturnErrorAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         // when
         NocAnswersResponse actual = pcsNoticeOfChange.validate(null, null);
@@ -177,7 +175,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithNullAnswerRequest_ReturnErrorAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         // when
         NocAnswersResponse actual = pcsNoticeOfChange.validate(null, null);
@@ -190,7 +187,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithNullAnswers_ReturnErrorAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         // given
         NocAnswersRequest nocAnswersRequest = new NocAnswersRequest(TEST_CASE_REFERENCE, null);
@@ -206,7 +202,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithEmptyAnswers_ReturnErrorAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         NocAnswersRequest nocAnswersRequest = new NocAnswersRequest(TEST_CASE_REFERENCE, Collections.emptyList());
 
@@ -222,7 +217,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithAnswersExceedingLimit_ReturnErrorAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         NocAnswer answer = new NocAnswer("", "");
         NocAnswer answer2 = new NocAnswer("", "");
@@ -243,7 +237,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithNoAnswersForFirstQuestion_ReturnErrorAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         NocAnswer answer = new NocAnswer("", "");
         NocAnswer answer2 = new NocAnswer("", "");
@@ -262,7 +255,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithNoAnswersForSecondQuestion_ReturnErrorAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         NocAnswer answer = new NocAnswer("pcs-defendant-first-name", "");
         NocAnswer answer2 = new NocAnswer("", "");
@@ -281,7 +273,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithCaseNotFound_ReturnException() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         NocAnswer answer = new NocAnswer("pcs-defendant-first-name", "");
         NocAnswer answer2 = new NocAnswer("pcs-defendant-last-name", "");
@@ -297,7 +288,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithNoPartiesOnCase_ReturnErrorAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         NocAnswer answer = new NocAnswer("pcs-defendant-first-name", "");
         NocAnswer answer2 = new NocAnswer("pcs-defendant-last-name", "");
@@ -317,7 +307,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithNoDefendantsOnCase_ReturnErrorAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         NocAnswer answer = new NocAnswer("pcs-defendant-first-name", "");
         NocAnswer answer2 = new NocAnswer("pcs-defendant-last-name", "");
@@ -344,7 +333,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithNameNotFoundForDefendantsOnCase_ReturnErrorAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         String firstName = "Dan";
         String lastName = "Tester";
@@ -375,7 +363,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithNameNotProvidedForDefendantsOnCase_ReturnErrorAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         String firstName = "Dan";
         String lastName = "Tester";
@@ -406,7 +393,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithMultipleSameNameDefendantsOnCase_ReturnErrorAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         String firstName = "Dan";
         String lastName = "Tester";
@@ -446,7 +432,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithNullOrganisationDetails_ReturnErrorAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         String firstName = "Dan";
         String lastName = "Tester";
@@ -483,7 +468,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithDefendantAlreadyRepresented_ReturnErrorAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         String firstName = "Dan";
         String lastName = "Tester";
@@ -524,7 +508,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithDefendantNotAlreadyRepresented_ReturnVerifiedAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         String firstName = "Dan";
         String lastName = "Tester";
@@ -572,7 +555,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithDefendantNotAlreadyRepresentedNormalisesName_ReturnVerifiedAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         String firstName = " DaN ";
         String lastName = " TeStEr ";
@@ -620,7 +602,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithInvalidOrganisationType_ReturnErrorAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         String firstName = "Dan";
         String lastName = "Tester";
@@ -660,7 +641,6 @@ public class PcsNoticeOfChangeTest {
     void validate_WithOrgAlreadyRepresentingClaimant_ReturnErrorAnswerResponse() {
         // given
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
 
         String firstName = "Dan";
         String lastName = "Tester";
