@@ -64,6 +64,8 @@ public class EnforcementOrderEntity {
     @Column(name = "enforcement_order")
     private EnforcementOrder enforcementOrder;
 
+    private String enforcementTypeKey;
+
     @OneToOne(mappedBy = "enfApplication", cascade = ALL)
     private RiskProfileEntity riskProfileDetails;
 
