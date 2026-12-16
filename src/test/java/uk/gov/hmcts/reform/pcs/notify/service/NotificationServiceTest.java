@@ -740,6 +740,29 @@ class NotificationServiceTest {
             verify(notificationPersonalisationFactory, never()).forCitizenClaimant(any());
         }
 
+        @Test
+        @DisplayName("Should send a legal rep claimant the usual claim issued email when the citizen template is set")
+        void shouldSendLegalRepClaimantTheUsualClaimIssuedEmailWhenCitizenTemplateConfigured() {
+            lenient().when(templateConfiguration.isConfigured(EmailTemplate.CITIZEN_CLAIM_ISSUED)).thenReturn(true);
+            PartyEntity claimantParty = new PartyEntity();
+            claimantParty.setEmailAddress(TEST_EMAIL);
+            when(partyService.getPrimaryClaimantPartyEntity(any())).thenReturn(claimantParty);
+            when(partyService.canSendEmailNotification(any(), any())).thenReturn(true);
+            when(templateConfiguration.getTemplateId(EmailTemplate.MAKE_A_CLAIM_CLAIM_ISSUED)).thenReturn(TEMPLATE_ID);
+            when(notificationRepository.save(any())).thenReturn(createCaseNotification());
+            when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
+
+            ClaimEntity claim = defendantResponse.getClaim();
+            assertThat(claim.getPcsCase() == null || !claim.getPcsCase().isCitizenClaim()).isTrue();
+            EmailNotificationResponse response = notificationService.sendClaimantClaimIssuedEmailNotification(claim);
+
+            assertThat(response).isNotNull();
+            verify(templateConfiguration).getTemplateId(EmailTemplate.MAKE_A_CLAIM_CLAIM_ISSUED);
+            verify(templateConfiguration, never()).getTemplateId(EmailTemplate.CITIZEN_CLAIM_ISSUED);
+            verify(notificationPersonalisationFactory).forClaimant(claim);
+            verify(notificationPersonalisationFactory, never()).forCitizenClaimant(any());
+        }
+
         private ClaimEntity citizenClaim() {
             PartyEntity creator = new PartyEntity();
             creator.setClaimCreator(true);
