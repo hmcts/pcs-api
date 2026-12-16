@@ -26,10 +26,13 @@ import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.decideenforcement.AcceptOrRej
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.WarrantNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.WritNotFoundException;
+
+import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
@@ -43,6 +46,7 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
 
     private final AddressFormatter addressFormatter;
     private final PcsCaseService pcsCaseService;
+    private final EnforcementApplicationService enforcementApplicationService;
     private final EnforcementOrderMediator enforcementOrderMediator;
     private final WarrantRepository warrantRepository;
     private final WritRepository writRepository;
@@ -78,6 +82,8 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
                     "No enforcement application found for case " + caseReference)
             );
 
+        enforcementDecision.setEnforcementApplicationId(enforcementApplicationEntity.getId().toString());
+
         if (enforcementApplicationEntity.getWarrantDetails() != null) {
             enforcementDecision.setWarrantId(enforcementApplicationEntity.getWarrantDetails().getId());
         } else if (enforcementApplicationEntity.getWritDetails() != null) {
@@ -95,6 +101,11 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
         EnforcementDecision enforcementDecision = caseData.getEnforcementDecision();
 
         EnforcementApplicationDecisionEntity decisionEntity = createEnforcementDecisionEntity(enforcementDecision);
+
+        if (enforcementDecision.getAcceptReject() == AcceptReject.ACCEPT) {
+            UUID enforcementApplicationId = UUID.fromString(enforcementDecision.getEnforcementApplicationId());
+            enforcementApplicationService.assignEnforcementOrderNumber(enforcementApplicationId);
+        }
 
         if (enforcementDecision.getWarrantId() != null) {
             Integer warrantId = enforcementDecision.getWarrantId();

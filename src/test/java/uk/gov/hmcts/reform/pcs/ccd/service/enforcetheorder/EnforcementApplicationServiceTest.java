@@ -1,5 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder;
 
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -15,22 +17,32 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategy;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategyFactory;
+import uk.gov.hmcts.reform.pcs.config.EnforcementOrderNumberingConfiguration;
+import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -55,8 +67,15 @@ class EnforcementApplicationServiceTest {
     private PcsCaseService pcsCaseService;
     @Mock
     private EnforcementTypeStrategyFactory strategyFactory;
+    @Mock
+    private EnforcementOrderNumberingConfiguration enforcementOrderNumberingConfiguration;
+    @Mock
+    private WarrantRepository warrantRepository;
+    @Mock
+    private WritRepository writRepository;
+
     @InjectMocks
-    private EnforcementApplicationService enforcementApplicationService;
+    private EnforcementApplicationService underTest;
 
     private final UUID claimId = UUID.fromString("a1b2c3d4-e5f6-7890-1234-567890abcdef");
     private final UUID pcsCaseId = UUID.fromString("7b9e0f1a-2b3c-4d5e-6f7a-8b9c0d1e2f3a");
@@ -67,13 +86,13 @@ class EnforcementApplicationServiceTest {
     void shouldReturnEnforcementOrderIfFoundInDatabase() {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
-        EnforcementApplicationEntity enforcementOrderEntity = new EnforcementApplicationEntity();
+        EnforcementApplicationEntity enforcementApplicationEntity = new EnforcementApplicationEntity();
         EnforcementOrder enforcementOrder = EnforcementDataUtil.buildEnforcementOrder();
-        enforcementOrderEntity.setEnforcementOrder(enforcementOrder);
-        pcsCaseEntity.setEnforcementApplications(Set.of(enforcementOrderEntity));
+        enforcementApplicationEntity.setEnforcementOrder(enforcementOrder);
+        pcsCaseEntity.setEnforcementApplications(Set.of(enforcementApplicationEntity));
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
         // When
-        EnforcementOrder retOrder = enforcementApplicationService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
+        EnforcementOrder retOrder = underTest.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
 
         // Then
         assertThat(retOrder).isNotNull();
@@ -88,7 +107,7 @@ class EnforcementApplicationServiceTest {
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         // When
-        EnforcementOrder retOrder = enforcementApplicationService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
+        EnforcementOrder retOrder = underTest.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
 
         // Then
         assertThat(retOrder).isNull();
@@ -106,7 +125,7 @@ class EnforcementApplicationServiceTest {
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         // When
-        EnforcementOrder retOrder = enforcementApplicationService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
+        EnforcementOrder retOrder = underTest.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
 
         // Then
         assertThat(retOrder).isNull();
@@ -124,7 +143,7 @@ class EnforcementApplicationServiceTest {
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         // When
-        EnforcementOrder retOrder = enforcementApplicationService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
+        EnforcementOrder retOrder = underTest.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
 
         // Then
         assertThat(retOrder).isNull();
@@ -143,7 +162,7 @@ class EnforcementApplicationServiceTest {
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         // When
-        enforcementApplicationService.createEnforcementApplication(CASE_REFERENCE);
+        underTest.createEnforcementApplication(CASE_REFERENCE);
 
         // Then
         assertThat(requestedForDeletion.getState()).isEqualTo(REQUESTED_FOR_DELETION);
@@ -168,7 +187,7 @@ class EnforcementApplicationServiceTest {
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         // When
-        enforcementApplicationService.markEnforcementApplicationAsDraftDiscarded(CASE_REFERENCE);
+        underTest.markEnforcementApplicationAsDraftDiscarded(CASE_REFERENCE);
 
         // Then
         assertThat(enforcementOrderEntity.getState()).isEqualTo(DRAFT_DISCARDED);
@@ -188,7 +207,7 @@ class EnforcementApplicationServiceTest {
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         // When
-        enforcementApplicationService.createEnforcementApplication(CASE_REFERENCE);
+        underTest.createEnforcementApplication(CASE_REFERENCE);
 
         // Then
         assertThat(pcsCaseEntity.getEnforcementApplications()).containsExactly(enforcementOrderEntity);
@@ -208,7 +227,7 @@ class EnforcementApplicationServiceTest {
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         // When
-        enforcementApplicationService.createEnforcementApplication(CASE_REFERENCE);
+        underTest.createEnforcementApplication(CASE_REFERENCE);
 
         // Then
         assertThat(pcsCaseEntity.getEnforcementApplications()).containsExactly(enforcementOrderEntity);
@@ -243,7 +262,7 @@ class EnforcementApplicationServiceTest {
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCase);
 
         // When
-        enforcementApplicationService.updateStatesForBreathingSpace(CASE_REFERENCE);
+        underTest.updateStatesForBreathingSpace(CASE_REFERENCE);
 
         // Then
         assertThat(liveApplication.getState()).isEqualTo(EnforcementState.BREATHING_SPACE);
@@ -262,7 +281,7 @@ class EnforcementApplicationServiceTest {
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCase);
 
         // When
-        enforcementApplicationService.updateStatesForBreathingSpace(CASE_REFERENCE);
+        underTest.updateStatesForBreathingSpace(CASE_REFERENCE);
 
         // Then
         assertThat(pcsCase.getEnforcementApplications()).isEmpty();
@@ -282,7 +301,7 @@ class EnforcementApplicationServiceTest {
             .thenReturn(pcsCase);
 
         // When
-        enforcementApplicationService.updateStatesForBreathingSpace(CASE_REFERENCE);
+        underTest.updateStatesForBreathingSpace(CASE_REFERENCE);
 
         // Then
         verify(pcsCaseService).loadCase(CASE_REFERENCE);
@@ -303,7 +322,7 @@ class EnforcementApplicationServiceTest {
         )).thenReturn(2);
 
         // When
-        enforcementApplicationService.updateStatesForBreathingSpace(CASE_REFERENCE);
+        underTest.updateStatesForBreathingSpace(CASE_REFERENCE);
 
         // Then
         verify(draftCaseDataService).discardAllUnsubmittedEventData(
@@ -324,14 +343,14 @@ class EnforcementApplicationServiceTest {
         when(strategyFactory.getStrategy(enforcementType)).thenReturn(strategy);
         when(enforcementOrderRepository.save(any(EnforcementApplicationEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        enforcementApplicationService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
-        enforcementApplicationService.createEnforcementApplication(CASE_REFERENCE);
+        underTest.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
+        underTest.createEnforcementApplication(CASE_REFERENCE);
         EnforcementApplicationEntity enforcementOrderEntity
             = pcsCaseEntity.getEnforcementApplications().iterator().next();
 
         // When
         EnforcementApplicationEntity result =
-                enforcementApplicationService.submitEnforcementApplication(CASE_REFERENCE, enforcementOrder);
+                underTest.submitEnforcementApplication(CASE_REFERENCE, enforcementOrder);
 
         // Then
         ArgumentCaptor<EnforcementApplicationEntity> processedEntityCaptor =
@@ -370,7 +389,7 @@ class EnforcementApplicationServiceTest {
             .thenReturn(pcsCase);
 
         // When
-        enforcementApplicationService.updateStatesForBreathingSpace(CASE_REFERENCE);
+        underTest.updateStatesForBreathingSpace(CASE_REFERENCE);
 
         // Then
         assertThat(enforcementState.getState()).isEqualTo(expectedState);
@@ -431,6 +450,166 @@ class EnforcementApplicationServiceTest {
         assertThat(saved.getRank()).isEqualTo(1);
     }
 
+    @Nested
+    @DisplayName("assignEnforcementOrderNumber tests")
+    class AssignEnforcementOrderNumberTests {
+
+        @Test
+        void shouldThrowExceptionIfEnforcementApplicationNotFound() {
+            // Given
+            UUID enforcementApplicationId = UUID.randomUUID();
+
+            when(enforcementOrderRepository.findById(enforcementApplicationId))
+                .thenReturn(Optional.empty());
+
+            // When
+            Throwable throwable = catchThrowable(
+                () -> underTest.assignEnforcementOrderNumber(enforcementApplicationId)
+            );
+
+            // Then
+            assertThat(throwable)
+                .isInstanceOf(EnforcementApplicationNotFoundException.class)
+                .hasMessage("No enforcement application found with ID %s", enforcementApplicationId);
+        }
+
+        @Test
+        void shouldThrowExceptionIfNoWarrantOrWritOnEnforcementApplication() {
+            // Given
+            UUID enforcementApplicationId = UUID.randomUUID();
+
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
+                .build();
+
+            when(enforcementOrderRepository.findById(enforcementApplicationId))
+                .thenReturn(Optional.of(enforcementApplicationEntity));
+
+            // When
+            Throwable throwable = catchThrowable(
+                () -> underTest.assignEnforcementOrderNumber(enforcementApplicationId)
+            );
+
+            // Then
+            assertThat(throwable)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("No warrant or writ found for enforcement application %s", enforcementApplicationId);
+        }
+
+        @Test
+        void shouldAssignWarrantNumber() {
+            // Given
+            UUID enforcementApplicationId = UUID.randomUUID();
+            int warrantId = 1001;
+
+            WarrantEntity warrantEntity = WarrantEntity.builder().id(warrantId).build();
+
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
+                .warrantDetails(warrantEntity)
+                .build();
+
+            when(enforcementOrderRepository.findById(enforcementApplicationId))
+                .thenReturn(Optional.of(enforcementApplicationEntity));
+
+            String initialDigit = "3";
+            String typeLetter = "T";
+            when(enforcementOrderNumberingConfiguration.getInitialDigit()).thenReturn(initialDigit);
+            when(enforcementOrderNumberingConfiguration.getWarrantTypeLetter()).thenReturn(typeLetter);
+
+            when(warrantRepository.assignWarrantNumber(anyInt(), anyString(), anyString())).thenReturn(1);
+
+            // When
+            underTest.assignEnforcementOrderNumber(enforcementApplicationId);
+
+            // Then
+            verify(warrantRepository).assignWarrantNumber(warrantId, initialDigit, typeLetter);
+        }
+
+        @Test
+        void shouldThrowExceptionIfNoRowsUpdatedWhenAssigningWarrantNumber() {
+            // Given
+            UUID enforcementApplicationId = UUID.randomUUID();
+            int warrantId = 1001;
+
+            WarrantEntity warrantEntity = WarrantEntity.builder().id(warrantId).build();
+
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
+                .warrantDetails(warrantEntity)
+                .build();
+
+            when(enforcementOrderRepository.findById(enforcementApplicationId))
+                .thenReturn(Optional.of(enforcementApplicationEntity));
+
+            when(warrantRepository.assignWarrantNumber(eq(warrantId), any(), any())).thenReturn(0);
+
+            // When
+            Throwable throwable = catchThrowable(
+                () -> underTest.assignEnforcementOrderNumber(enforcementApplicationId)
+            );
+
+            // Then
+            assertThat(throwable)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Failed to assign warrant number. Perhaps one is already assigned?");
+        }
+
+        @Test
+        void shouldAssignWritNumber() {
+            // Given
+            UUID enforcementApplicationId = UUID.randomUUID();
+            int writId = 1002;
+
+            WritEntity writEntity = WritEntity.builder().id(writId).build();
+
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
+                .writDetails(writEntity)
+                .build();
+
+            when(enforcementOrderRepository.findById(enforcementApplicationId))
+                .thenReturn(Optional.of(enforcementApplicationEntity));
+
+            String initialDigit = "4";
+            String typeLetter = "Q";
+            when(enforcementOrderNumberingConfiguration.getInitialDigit()).thenReturn(initialDigit);
+            when(enforcementOrderNumberingConfiguration.getWritTypeLetter()).thenReturn(typeLetter);
+
+            when(writRepository.assignWritNumber(anyInt(), anyString(), anyString())).thenReturn(1);
+
+            // When
+            underTest.assignEnforcementOrderNumber(enforcementApplicationId);
+
+            // Then
+            verify(writRepository).assignWritNumber(writId, initialDigit, typeLetter);
+        }
+
+        @Test
+        void shouldThrowExceptionIfNoRowsUpdatedWhenAssigningWritNumber() {
+            // Given
+            UUID enforcementApplicationId = UUID.randomUUID();
+            int writId = 1002;
+
+            WritEntity writEntity = WritEntity.builder().id(writId).build();
+
+            EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
+                .writDetails(writEntity)
+                .build();
+
+            when(enforcementOrderRepository.findById(enforcementApplicationId))
+                .thenReturn(Optional.of(enforcementApplicationEntity));
+
+            when(writRepository.assignWritNumber(eq(writId), any(), any())).thenReturn(0);
+
+            // When
+            Throwable throwable = catchThrowable(
+                () -> underTest.assignEnforcementOrderNumber(enforcementApplicationId)
+            );
+
+            // Then
+            assertThat(throwable)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Failed to assign writ number. Perhaps one is already assigned?");
+        }
+    }
+
     private EnforcementApplicationEntity saveWarrantOnCaseWith(
         List<EnforcementApplicationEntity> existingApplications
     ) {
@@ -448,7 +627,7 @@ class EnforcementApplicationServiceTest {
         when(enforcementOrderRepository.save(any(EnforcementApplicationEntity.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
 
-        return enforcementApplicationService.submitEnforcementApplication(CASE_REFERENCE, enforcementOrder);
+        return underTest.submitEnforcementApplication(CASE_REFERENCE, enforcementOrder);
     }
 
     private static Stream<Arguments> enforcementOrderTypes() {

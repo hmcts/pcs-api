@@ -27,6 +27,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.decideenforcement.AcceptOrRej
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
@@ -40,6 +41,10 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.ThrowableAssert.catchThrowable;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -51,6 +56,8 @@ class DecideEnforcementTest extends BaseEventTest {
     private AddressFormatter addressFormatter;
     @Mock
     private PcsCaseService pcsCaseService;
+    @Mock
+    private EnforcementApplicationService enforcementApplicationService;
     @Mock
     private EnforcementOrderMediator enforcementOrderMediator;
     @Mock
@@ -67,6 +74,7 @@ class DecideEnforcementTest extends BaseEventTest {
         DecideEnforcement underTest = new DecideEnforcement(
             addressFormatter,
             pcsCaseService,
+            enforcementApplicationService,
             enforcementOrderMediator,
             warrantRepository,
             writRepository,
@@ -135,6 +143,30 @@ class DecideEnforcementTest extends BaseEventTest {
             assertThat(throwable)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("No warrant or writ found for enforcement order %s", enforcementOrderId);
+        }
+
+        @Test
+        void shouldSetApplicationIdOnDecision() {
+            // Given
+            UUID enforcementApplicationId = UUID.randomUUID();
+
+            EnforcementApplicationEntity enforcementOrder = EnforcementApplicationEntity.builder()
+                .id(enforcementApplicationId)
+                .warrantDetails(WarrantEntity.builder().build())
+                .build();
+
+            when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)).thenReturn(Optional.of(enforcementOrder));
+
+            PCSCase caseData = PCSCase.builder()
+                .enforcementDecision(EnforcementDecision.builder().build())
+                .build();
+
+            // When
+            callStartHandler(caseData);
+
+            // Then
+            assertThat(caseData.getEnforcementDecision().getEnforcementApplicationId())
+                .isEqualTo(enforcementApplicationId.toString());
         }
 
         @Test
@@ -253,6 +285,32 @@ class DecideEnforcementTest extends BaseEventTest {
         }
 
         @Test
+        void shouldAssignNumberToEnforcementOrder() {
+            // Given
+            UUID enforcementApplicationId = UUID.randomUUID();
+            int warrantId = 2001;
+
+            EnforcementDecision enforcementDecision = EnforcementDecision.builder()
+                .enforcementApplicationId(enforcementApplicationId.toString())
+                .warrantId(warrantId)
+                .acceptReject(AcceptReject.ACCEPT)
+                .build();
+
+            PCSCase caseData = PCSCase.builder()
+                .enforcementDecision(enforcementDecision)
+                .build();
+
+            WarrantEntity warrantEntity = WarrantEntity.builder().build();
+            when(warrantRepository.findById(warrantId)).thenReturn(Optional.of(warrantEntity));
+
+            // When
+            callSubmitHandler(caseData);
+
+            // Then
+            verify(enforcementApplicationService).assignEnforcementOrderNumber(eq(enforcementApplicationId));
+        }
+
+        @Test
         void shouldAttachAcceptEnforcementDecisionToWarrantEntity() {
             // Given
             int warrantId = 2001;
@@ -361,6 +419,8 @@ class DecideEnforcementTest extends BaseEventTest {
             assertThat(submitResponse.getConfirmationBody())
                 .contains("Warrant or writ rejected")
                 .contains("A notification will be sent to the applicant.");
+
+            verify(enforcementApplicationService, never()).assignEnforcementOrderNumber(any());
         }
 
         @ParameterizedTest
@@ -394,6 +454,8 @@ class DecideEnforcementTest extends BaseEventTest {
             assertThat(submitResponse.getConfirmationBody())
                 .contains("Warrant or writ rejected")
                 .contains("A notification will be sent to the applicant.");
+
+            verify(enforcementApplicationService, never()).assignEnforcementOrderNumber(any());
         }
 
         private static Stream<Arguments> rejectionScenarios() {

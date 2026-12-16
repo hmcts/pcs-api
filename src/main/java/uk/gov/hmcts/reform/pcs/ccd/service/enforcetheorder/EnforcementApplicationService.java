@@ -12,12 +12,16 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategyFactory;
+import uk.gov.hmcts.reform.pcs.config.EnforcementOrderNumberingConfiguration;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
 
 import java.util.Set;
+import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.AWAITING_SUBMISSION_TO_HMCTS;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState.DRAFT_DISCARDED;
@@ -33,6 +37,9 @@ public class EnforcementApplicationService {
     private final PcsCaseService pcsCaseService;
     private final DraftCaseDataService draftCaseDataService;
     private final EnforcementTypeStrategyFactory strategyFactory;
+    private final EnforcementOrderNumberingConfiguration enforcementOrderNumberingConfiguration;
+    private final WarrantRepository warrantRepository;
+    private final WritRepository writRepository;
 
     @Transactional
     public void createEnforcementApplication(long caseReference) {
@@ -100,7 +107,6 @@ public class EnforcementApplicationService {
             caseReference
         );
 
-        // Preserve AC02
         PcsCaseEntity pcsCase = pcsCaseService.loadCase(caseReference);
 
         Set<EnforcementApplicationEntity> applications =
@@ -154,6 +160,41 @@ public class EnforcementApplicationService {
         enforcementOrderRepository.save(enfEntity);
     }
 
+    public void assignEnforcementOrderNumber(UUID enforcementApplicationId) {
+        EnforcementApplicationEntity enforcementApplication = loadEnforcementApplication(enforcementApplicationId);
+
+        if (enforcementApplication.getWarrantDetails() != null) {
+            assignWarrantNumber(enforcementApplication);
+        } else if (enforcementApplication.getWritDetails() != null) {
+            assignWritNumber(enforcementApplication);
+        } else {
+            throw new IllegalStateException("No warrant or writ found for enforcement application "
+                                                + enforcementApplicationId);
+        }
+    }
+
+    private void assignWarrantNumber(EnforcementApplicationEntity enforcementApplication) {
+        int rowsChanged = warrantRepository.assignWarrantNumber(
+            enforcementApplication.getWarrantDetails().getId(),
+            enforcementOrderNumberingConfiguration.getInitialDigit(),
+            enforcementOrderNumberingConfiguration.getWarrantTypeLetter()
+        );
+        if (rowsChanged == 0) {
+            throw new IllegalStateException("Failed to assign warrant number. Perhaps one is already assigned?");
+        }
+    }
+
+    private void assignWritNumber(EnforcementApplicationEntity enforcementApplication) {
+        int rowsChanged = writRepository.assignWritNumber(
+            enforcementApplication.getWritDetails().getId(),
+            enforcementOrderNumberingConfiguration.getInitialDigit(),
+            enforcementOrderNumberingConfiguration.getWritTypeLetter()
+        );
+        if (rowsChanged == 0) {
+            throw new IllegalStateException("Failed to assign writ number. Perhaps one is already assigned?");
+        }
+    }
+
     private EnforcementApplicationEntity findDraftEnforcementApplicationEntity(PcsCaseEntity pcsCaseEntity) {
         return pcsCaseEntity.getEnforcementApplications().stream()
                 .filter(order -> order.getState() == AWAITING_SUBMISSION_TO_HMCTS)
@@ -161,6 +202,11 @@ public class EnforcementApplicationService {
                 .orElseThrow(() -> new EnforcementApplicationNotFoundException(
                         "No enforcement order found for case reference " + pcsCaseEntity.getCaseReference()
                                 + " with state " + AWAITING_SUBMISSION_TO_HMCTS));
+    }
+
+    private EnforcementApplicationEntity loadEnforcementApplication(UUID enforcementApplicationId) {
+        return enforcementOrderRepository.findById(enforcementApplicationId)
+            .orElseThrow(() -> new EnforcementApplicationNotFoundException(enforcementApplicationId));
     }
 
     /**

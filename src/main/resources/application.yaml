@@ -397,6 +397,11 @@ enforcement-draft-deletion:
     max-retries: ${ENFORCEMENT_DRAFT_DELETION_REQUEST_MAX_RETRIES:3}
     backoff-delay-seconds: ${ENFORCEMENT_DRAFT_DELETION_REQUEST_BACKOFF_DELAY_SECONDS:10s}
 
+enforcement-order-numbering:
+  initial-digit: ${ENFORCEMENT_ORDER_NUMBERING_INITIAL_DIGIT:9}
+  warrant-type-letter: ${ENFORCEMENT_ORDER_WARRANT_TYPE_LETTER:A}
+  writ-type-letter: ${ENFORCEMENT_ORDER_WRIT_TYPE_LETTER:B}
+
 send-letter:
   # Default to localhost so a higher environment fails loudly if SEND_LETTER_URL is not set, rather than
   # silently posting to AAT.
