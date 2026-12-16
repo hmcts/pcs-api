@@ -65,6 +65,7 @@ public class ReleasePack implements CCDConfig<PCSCase, State, UserRole> {
             .showCondition(and(featureFlagsEnabled(RELEASE_PACK), "hasHeldPacks=\"Yes\""))
             .grant(Permission.CRUD, CASEWORKER_ROLES)
             .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
+            .showSummary()
             .endButtonLabel("Submit");
 
         new PageBuilder(eventBuilder)
@@ -86,6 +87,12 @@ public class ReleasePack implements CCDConfig<PCSCase, State, UserRole> {
                 .label(heldPack.label())
                 .build())
             .toList();
+        if (heldPacks.isEmpty()) { // SPIKE ONLY: fake packs, no document store locally
+            heldPacks = List.of(
+                DynamicStringListElement.builder().code("claim").label("Claim pack").build(),
+                DynamicStringListElement.builder().code("ga2").label("General application (GA2)").build(),
+                DynamicStringListElement.builder().code("cc1").label("Counterclaim (CC1)").build());
+        }
 
         pcsCase.setReleasePackSelection(DynamicMultiSelectStringList.builder()
                                             .value(new ArrayList<>())

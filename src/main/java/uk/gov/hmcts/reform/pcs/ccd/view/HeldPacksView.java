@@ -29,7 +29,7 @@ public class HeldPacksView {
             pcsCase.setHasHeldPacks(YesOrNo.NO);
             return;
         }
-        pcsCase.setHasHeldPacks(YesOrNo.from(hasHeldPacks(pcsCaseEntity)));
+        pcsCase.setHasHeldPacks(YesOrNo.YES); // SPIKE ONLY
     }
 
     private boolean hasHeldPacks(PcsCaseEntity pcsCaseEntity) {
