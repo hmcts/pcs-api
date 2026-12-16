@@ -8,6 +8,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagNotEnabled;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagsEnabled;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM;
 
 public class ClaimantTypeNotEligibleWales implements CcdPageConfiguration {
 
@@ -18,10 +21,19 @@ public class ClaimantTypeNotEligibleWales implements CcdPageConfiguration {
             .pageLabel("You cannot use this online service")
             .showCondition("showClaimantTypeNotEligibleWales=\"Yes\"")
             .readonly(PCSCase::getShowClaimantTypeNotEligibleWales, NEVER_SHOW)
-            .label("claimantTypeNotEligibleWales-info", """
+            .label("claimantTypeNotEligibleWales-info",
+                   content("This service is currently only available for community landlords."),
+                   featureFlagNotEnabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM))
+            .label("claimantTypeNotEligibleWales-infoPrivateLandlord",
+                   content("This service is currently only available for community landlords and private landlords."),
+                   featureFlagsEnabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM));
+    }
+
+    private static String content(String whoCanUseTheService) {
+        return """
                 ---
                 <p class="govuk-body">
-                This service is currently only available for community landlords.
+                %s
 
                 <h3 class="govuk-heading-s govuk-!-font-size-19">What to do next</h3>
 
@@ -41,7 +53,7 @@ public class ClaimantTypeNotEligibleWales implements CcdPageConfiguration {
                     </span>
                   </strong>
                 </div>
-                """);
+                """.formatted(whoCanUseTheService);
     }
 
     private AboutToStartOrSubmitResponse<PCSCase, State> midEvent(CaseDetails<PCSCase, State> details,

@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.entity;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -24,6 +25,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -32,14 +34,17 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.claim.PossessionAlternativesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
+import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -68,6 +73,11 @@ public class ClaimEntity {
 
     @Enumerated(EnumType.STRING)
     private ClaimantType claimantType;
+
+    @Enumerated(EnumType.STRING)
+    private ClaimMadeFor claimMadeFor;
+
+    private String legalRepOrganisationName;
 
     private String claimTypeKey;
 
@@ -212,6 +222,29 @@ public class ClaimEntity {
     @OneToMany(mappedBy = "claim", cascade = ALL, orphanRemoval = true)
     @JsonManagedReference
     private List<FeePaymentEntity> feePayments = new ArrayList<>();
+
+    @JsonIgnore
+    public boolean isCitizenClaim() {
+        return pcsCase != null && pcsCase.isCitizenClaim();
+    }
+
+    @JsonIgnore
+    public boolean isPrivateLandlordClaim() {
+        return ClaimantType.isPrivateLandlord(claimantType);
+    }
+
+    /**
+     * The claim fee payment made last, if there is one.
+     */
+    @JsonIgnore
+    public Optional<FeePaymentEntity> latestClaimFeePayment() {
+        if (feePayments == null) {
+            return Optional.empty();
+        }
+        return feePayments.stream()
+            .filter(feePayment -> feePayment.getPaymentCallbackHandlerType() == PaymentCallbackHandlerType.CLAIM)
+            .max(Comparator.comparing(FeePaymentEntity::getId, Comparator.nullsLast(Integer::compareTo)));
+    }
 
     public void addFeePayment(FeePaymentEntity feePayment) {
         feePayments.add(feePayment);
@@ -486,5 +519,13 @@ public class ClaimEntity {
 
     public void setClaimFormDocument(DocumentEntity claimFormDocument) {
         this.claimFormDocument = claimFormDocument;
+    }
+
+    public void setClaimMadeFor(ClaimMadeFor claimMadeFor) {
+        this.claimMadeFor = claimMadeFor;
+    }
+
+    public void setLegalRepOrganisationName(String legalRepOrganisationName) {
+        this.legalRepOrganisationName = legalRepOrganisationName;
     }
 }

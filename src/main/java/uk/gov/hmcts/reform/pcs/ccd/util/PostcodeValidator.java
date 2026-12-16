@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.util;
 
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.AddressRules;
 
 /**
  * Utility class for validating postcodes.
@@ -14,23 +15,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class PostcodeValidator {
 
-    // 5-7 characters total, first must be letter, rest alphanumeric
-    private static final String POSTCODE_PATTERN = "^[A-Za-z][A-Za-z0-9]{4,6}$";
-
     /**
      * Validates a postcode string.
      * @param postcode the postcode to validate
      * @return true if valid, false otherwise
      */
     public boolean isValidPostcode(String postcode) {
-        if (postcode == null || postcode.trim().isEmpty()) {
-            return false;
-        }
-
-        // Remove spaces
-        String postcodeWithoutSpaces = postcode.replaceAll("\\s", "");
-
-        return postcodeWithoutSpaces.matches(POSTCODE_PATTERN);
+        return AddressRules.isValidPostcode(postcode);
     }
 
 }
