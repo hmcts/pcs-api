@@ -31,6 +31,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseNoteAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseRoleID;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenClaimantAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenRoleAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ClaimantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantReadAccess;
@@ -586,7 +587,7 @@ public class PCSCase {
     private WalesDocuments requiredDocumentsWales;
 
     @CCD(
-        access = DefendantAccess.class,
+        access = {DefendantAccess.class, CitizenRoleAccess.class},
         searchable = false
     )
     private List<ListValue<UploadedDocument>> uploadedAdditionalDocuments;
@@ -834,7 +835,7 @@ public class PCSCase {
     private XuiGenAppRequest xuiGenAppRequest;
 
     @CCD(
-        access = DefendantAccess.class,
+        access = {DefendantAccess.class, CitizenRoleAccess.class},
         searchable = false
     )
     private CitizenGenAppRequest citizenGenAppRequest;
