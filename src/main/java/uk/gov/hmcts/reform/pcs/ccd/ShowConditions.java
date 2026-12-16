@@ -81,6 +81,7 @@ public class ShowConditions {
             case DELETE_UNISSUED_CLAIM -> "deleteUnissuedClaimEnabled";
             case CASE_MANAGEMENT_R2 -> "caseManagementR2Enabled";
             case LR_PRIVATE_LANDLORD_MAKE_A_CLAIM -> "lrPrivateLandlordMakeAClaimEnabled";
+            case UPLOAD_TRANSLATED_DOCUMENT -> "uploadTranslatedDocumentEnabled";
             case BAILIFF_MANAGEMENT -> "bailiffManagementEnabled";
             case HEARING_AND_NOTIFICATION_TABS -> "hearingAndNotificationTabsEnabled";
             case MANAGE_HEARING_R2 -> "manageHearingR2Enabled";

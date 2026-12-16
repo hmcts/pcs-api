@@ -19,6 +19,7 @@ public class FeatureFlags {
     private VerticalYesNo deleteUnissuedClaimEnabled;
     private VerticalYesNo caseManagementR2Enabled;
     private VerticalYesNo lrPrivateLandlordMakeAClaimEnabled;
+    private VerticalYesNo uploadTranslatedDocumentEnabled;
     private VerticalYesNo bailiffManagementEnabled;
     private VerticalYesNo hearingAndNotificationTabsEnabled;
     private VerticalYesNo manageHearingR2Enabled;

@@ -50,5 +50,6 @@ public enum EventId {
     enforcementPayment,
     MarkForDisposal,
     ConfirmDisposal,
+    uploadTranslatedDocument,
     deleteThisCase
 }
