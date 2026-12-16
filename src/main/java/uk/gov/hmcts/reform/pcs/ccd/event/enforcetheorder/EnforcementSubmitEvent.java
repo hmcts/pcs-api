@@ -35,7 +35,7 @@ import static uk.gov.hmcts.reform.pcs.feesandpay.task.FeesAndPayTaskComponent.FE
 @RequiredArgsConstructor
 public class EnforcementSubmitEvent implements Submit<PCSCase, State> {
 
-    private final EnforcementApplicationService enforcementOrderService;
+    private final EnforcementApplicationService enforcementApplicationService;
     private final SchedulerClient schedulerClient;
     private final PcsCaseService pcsCaseService;
     private final PartyService partyService;
@@ -48,10 +48,11 @@ public class EnforcementSubmitEvent implements Submit<PCSCase, State> {
         EnforcementOrder enforcementOrder = pcsCase.getEnforcementOrder();
         EnforcementFee enforcementFee = getEnforcementFee(enforcementOrder);
         FeeDetails feeDetails = feeService.getFee(enforcementFee.feeType());
-        EnforcementApplicationEntity enforcementOrderEntity =
-                enforcementOrderService.submitEnforcementOrder(caseReference, enforcementOrder);
-        scheduleFeePayment(caseReference, getClaimantParty(caseReference), feeDetails, enforcementOrderEntity.getId());
-        log.debug("Saved submitted enforcement order data and deleted draft data for case reference {}", caseReference);
+        EnforcementApplicationEntity enforcementApplication =
+                enforcementApplicationService.submitEnforcementApplication(caseReference, enforcementOrder);
+        scheduleFeePayment(caseReference, getClaimantParty(caseReference), feeDetails, enforcementApplication.getId());
+        log.debug("Saved submitted enforcement application data and deleted draft data for case reference {}",
+                  caseReference);
         return SubmitResponse.<State>builder()
             .confirmationBody(getPaymentConfirmationMarkdown(enforcementFee.amount(), caseReference))
             .build();

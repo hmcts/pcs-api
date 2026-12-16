@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder;
 
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -15,7 +16,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategyFactory;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
-import lombok.extern.slf4j.Slf4j;
 
 import java.util.Set;
 
@@ -128,10 +128,12 @@ public class EnforcementApplicationService {
     }
 
     @Transactional
-    public EnforcementApplicationEntity submitEnforcementOrder(long caseReference, EnforcementOrder enforcementOrder) {
+    public EnforcementApplicationEntity submitEnforcementApplication(long caseReference,
+                                                                     EnforcementOrder enforcementOrder) {
+
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
 
-        EnforcementApplicationEntity enfEntity = findDraftEnforcementOrderEntity(pcsCaseEntity);
+        EnforcementApplicationEntity enfEntity = findDraftEnforcementApplicationEntity(pcsCaseEntity);
         enfEntity.setEnforcementOrder(enforcementOrder);
         enfEntity.setState(PENDING_CASE_ISSUED);
         strategyFactory.getStrategy(SelectEnforcementType.valueOf(
@@ -147,12 +149,12 @@ public class EnforcementApplicationService {
     @Transactional
     public void markEnforcementApplicationAsDraftDiscarded(long caseReference) {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        EnforcementApplicationEntity enfEntity = findDraftEnforcementOrderEntity(pcsCaseEntity);
+        EnforcementApplicationEntity enfEntity = findDraftEnforcementApplicationEntity(pcsCaseEntity);
         enfEntity.setState(DRAFT_DISCARDED);
         enforcementOrderRepository.save(enfEntity);
     }
 
-    private EnforcementApplicationEntity findDraftEnforcementOrderEntity(PcsCaseEntity pcsCaseEntity) {
+    private EnforcementApplicationEntity findDraftEnforcementApplicationEntity(PcsCaseEntity pcsCaseEntity) {
         return pcsCaseEntity.getEnforcementApplications().stream()
                 .filter(order -> order.getState() == AWAITING_SUBMISSION_TO_HMCTS)
                 .findFirst()

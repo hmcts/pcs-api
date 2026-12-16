@@ -331,7 +331,7 @@ class EnforcementApplicationServiceTest {
 
         // When
         EnforcementApplicationEntity result =
-                enforcementApplicationService.submitEnforcementOrder(CASE_REFERENCE, enforcementOrder);
+                enforcementApplicationService.submitEnforcementApplication(CASE_REFERENCE, enforcementOrder);
 
         // Then
         ArgumentCaptor<EnforcementApplicationEntity> processedEntityCaptor =
@@ -448,7 +448,7 @@ class EnforcementApplicationServiceTest {
         when(enforcementOrderRepository.save(any(EnforcementApplicationEntity.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
 
-        return enforcementApplicationService.submitEnforcementOrder(CASE_REFERENCE, enforcementOrder);
+        return enforcementApplicationService.submitEnforcementApplication(CASE_REFERENCE, enforcementOrder);
     }
 
     private static Stream<Arguments> enforcementOrderTypes() {
