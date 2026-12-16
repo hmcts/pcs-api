@@ -124,7 +124,7 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
     @Override
     @Transactional(readOnly = true)
     public PCSCase getCase(CaseViewRequest<State> request, PCSCase blobCase) {
-        return getCase(request);
+        return loadCase(request);
     }
 
     /**
@@ -134,6 +134,10 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
     @Override
     @Transactional(readOnly = true)
     public PCSCase getCase(CaseViewRequest<State> request) {
+        return loadCase(request);
+    }
+
+    private PCSCase loadCase(CaseViewRequest<State> request) {
         long caseReference = request.caseRef();
         State state = request.state();
         SubmittedCase submittedCase = getSubmittedCase(caseReference, state);
