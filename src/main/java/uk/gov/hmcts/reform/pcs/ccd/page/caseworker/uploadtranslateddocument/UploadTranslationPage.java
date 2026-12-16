@@ -44,12 +44,20 @@ public class UploadTranslationPage implements CcdPageConfiguration, CcdPage {
     // ExUI reloads the page for a link inside an event, so this starts the event again at page 1.
     static final String NOTICE = """
         <div class="govuk-inset-text">
-          <p class="govuk-body">You are uploading a translation for:
+          <p class="govuk-body govuk-!-font-size-19">You are uploading a translation for:
             <strong>${translatedDoc_RelatesToSummary}</strong></p>
-          <p class="govuk-body"><a class="govuk-link"
+          <p class="govuk-body govuk-!-font-size-19"><a class="govuk-link"
             href="/cases/case-details/${[CASE_REFERENCE]}/trigger/%s">Change what the translation relates to</a></p>
         </div>
         """.formatted(uploadTranslatedDocument.name());
+
+    static final String BEFORE_YOU_UPLOAD = """
+        <h3 class="govuk-heading-m govuk-!-font-size-19">Before you upload the document</h3>
+        <p class="govuk-body govuk-!-font-size-19">
+        You must rename the file on your computer before uploading it here if it contains profanity, or there are
+        other exceptional circumstances for why it should be renamed.
+        </p>
+        """;
 
     static final String ADDITIONAL_HEADING = "## Additional translated documents";
 
@@ -67,6 +75,7 @@ public class UploadTranslationPage implements CcdPageConfiguration, CcdPage {
             .pageLabel(PAGE_LABEL)
             .label(pageKey + "-lineSeparator", "---")
             .label(pageKey + "-notice", NOTICE)
+            .label(pageKey + "-beforeYouUpload", BEFORE_YOU_UPLOAD)
             .complex(PCSCase::getTranslatedDocumentDetails)
                 .readonly(TranslatedDocumentDetails::getRelatesToKind, NEVER_SHOW, true)
                 .readonly(TranslatedDocumentDetails::getRelatesToSummary, NEVER_SHOW, true)
