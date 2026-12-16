@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder;
 
+import com.fasterxml.jackson.annotation.JsonManagedReference;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -11,6 +12,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
@@ -24,9 +26,15 @@ import org.hibernate.type.SqlTypes;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.YesNoNotSure;
+import uk.gov.hmcts.reform.pcs.ccd.entity.WarrantReturnEntity;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+import static jakarta.persistence.CascadeType.ALL;
+import static jakarta.persistence.FetchType.LAZY;
 
 @Entity
 @Builder
@@ -148,8 +156,17 @@ public class WarrantEntity {
     @Enumerated(EnumType.STRING)
     private LanguageUsed languageUsed;
 
+    @OneToMany(mappedBy = "warrantEntity", fetch = LAZY, cascade = ALL)
+    @Builder.Default
+    @JsonManagedReference
+    private List<WarrantReturnEntity> warrantReturns = new ArrayList<>();
+
     @CreationTimestamp
     @Column(updatable = false, nullable = false)
     private Instant created;
 
+    public void addWarrantReturn(WarrantReturnEntity warrantReturn) {
+        warrantReturns.add(warrantReturn);
+        warrantReturn.setWarrantEntity(this);
+    }
 }
