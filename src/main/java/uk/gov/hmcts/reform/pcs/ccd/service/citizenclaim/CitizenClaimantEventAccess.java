@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
@@ -9,12 +10,12 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
-import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -70,16 +71,32 @@ public class CitizenClaimantEventAccess {
 
     private boolean isOnClaimantSide(PcsCaseEntity pcsCaseEntity) {
         String currentUserId = securityContextService.getCurrentUserId();
-        if (claimantParties(pcsCaseEntity).anyMatch(party -> currentUserId != null
-                                                             && currentUserId.equals(party.getIdamId()))) {
+        if (currentUserId == null || isDefendant(pcsCaseEntity, currentUserId)) {
+            return false;
+        }
+        if (claimantParties(pcsCaseEntity).anyMatch(party -> currentUserId.equals(party.getIdamId()))) {
             return true;
         }
-        if (claimantParties(pcsCaseEntity).map(PartyEntity::getOrganisationId).noneMatch(Objects::nonNull)) {
+        if (isCitizen() || claimantParties(pcsCaseEntity).noneMatch(party -> party.getOrganisationId() != null)) {
             return false;
         }
         String organisationId = organisationService.getOrganisationIdForCurrentUser();
         return organisationId != null
             && claimantParties(pcsCaseEntity).anyMatch(party -> organisationId.equals(party.getOrganisationId()));
+    }
+
+    private boolean isCitizen() {
+        UserInfo userInfo = securityContextService.getCurrentUserDetails();
+        return userInfo != null && userInfo.getRoles() != null
+            && userInfo.getRoles().contains(UserRole.CITIZEN.getRole());
+    }
+
+    private static boolean isDefendant(PcsCaseEntity pcsCaseEntity, String currentUserId) {
+        ClaimEntity mainClaim = pcsCaseEntity.getMainClaim();
+        return mainClaim != null && mainClaim.getClaimParties().stream()
+            .filter(claimParty -> claimParty.getRole() == PartyRole.DEFENDANT)
+            .map(ClaimPartyEntity::getParty)
+            .anyMatch(party -> !party.isRemoved() && currentUserId.equals(party.getIdamId()));
     }
 
     private static Stream<PartyEntity> claimantParties(PcsCaseEntity pcsCaseEntity) {

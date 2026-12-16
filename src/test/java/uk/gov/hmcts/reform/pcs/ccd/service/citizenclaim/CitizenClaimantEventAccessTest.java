@@ -11,10 +11,13 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
+import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
@@ -122,6 +125,46 @@ class CitizenClaimantEventAccessTest {
     }
 
     @Test
+    void shouldLeaveACitizenDefendantOnALegalRepresentativeClaimToTheEventGrants() {
+        PcsCaseEntity legalRepClaim = legalRepClaimWithDefendant("citizen-defendant");
+        when(securityContextService.getCurrentUserId()).thenReturn("citizen-defendant");
+
+        assertThat(underTest.refusal(legalRepClaim)).isEmpty();
+        verifyNoInteractions(featureToggleService, organisationService);
+    }
+
+    @Test
+    void shouldNotMatchTheClaimantOrganisationForACitizenWhoseOrganisationLooksUpAsTheClaimants() {
+        PcsCaseEntity legalRepClaim = legalRepClaimWithDefendant("someone-else");
+        when(securityContextService.getCurrentUserId()).thenReturn("citizen-user");
+        when(securityContextService.getCurrentUserDetails())
+            .thenReturn(UserInfo.builder().uid("citizen-user").roles(List.of("citizen")).build());
+
+        assertThat(underTest.refusal(legalRepClaim)).isEmpty();
+        verifyNoInteractions(organisationService);
+    }
+
+    @Test
+    void shouldTreatAMissingOrganisationAsNoMatch() {
+        PcsCaseEntity legalRepClaim = legalRepClaim();
+        when(securityContextService.getCurrentUserId()).thenReturn("someone");
+        when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(null);
+
+        assertThat(underTest.refusal(legalRepClaim)).isEmpty();
+    }
+
+    @Test
+    void shouldTreatAPartyWithNoOrganisationAsNoMatch() {
+        PcsCaseEntity citizenClaimWithNoOrganisation = citizenClaim();
+        when(securityContextService.getCurrentUserId()).thenReturn("someone");
+        when(citizenPossessionClaimCaseService.isCurrentUserClaimCreator(citizenClaimWithNoOrganisation))
+            .thenReturn(false);
+
+        assertThat(underTest.refusal(citizenClaimWithNoOrganisation)).isEmpty();
+        verifyNoInteractions(organisationService);
+    }
+
+    @Test
     void shouldThrowWhenRequiringAccessThatIsRefused() {
         PcsCaseEntity citizenClaim = citizenClaim();
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(citizenClaim);
@@ -157,6 +200,16 @@ class CitizenClaimantEventAccessTest {
         PcsCaseEntity pcsCaseEntity = new PcsCaseEntity();
         pcsCaseEntity.setCaseReference(CASE_REFERENCE);
         pcsCaseEntity.addParty(creator);
+        return pcsCaseEntity;
+    }
+
+    private static PcsCaseEntity legalRepClaimWithDefendant(String defendantIdamId) {
+        PcsCaseEntity pcsCaseEntity = legalRepClaim();
+        PartyEntity defendant = new PartyEntity();
+        defendant.setIdamId(defendantIdamId);
+        ClaimEntity mainClaim = ClaimEntity.builder().build();
+        mainClaim.addParty(defendant, PartyRole.DEFENDANT);
+        pcsCaseEntity.addClaim(mainClaim);
         return pcsCaseEntity;
     }
 }
