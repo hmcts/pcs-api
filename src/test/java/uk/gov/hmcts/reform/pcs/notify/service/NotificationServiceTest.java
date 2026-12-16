@@ -20,9 +20,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
@@ -1687,7 +1686,7 @@ class NotificationServiceTest {
 
         private CitizenPossessionClaim claimWithEmail(VerticalYesNo contactByEmail, String emailAddress) {
             return CitizenPossessionClaim.builder()
-                .claimant(CitizenClaimClaimant.builder()
+                .claimant(ClientClaimantDetails.builder()
                               .contactByEmail(contactByEmail)
                               .emailAddress(emailAddress)
                               .build())
@@ -1715,8 +1714,8 @@ class NotificationServiceTest {
         @DisplayName("Should address an individual claimant by name, with the hyphenated case number")
         void shouldAddressAnIndividualClaimantByName() {
             CitizenPossessionClaim claim = CitizenPossessionClaim.builder()
-                .claimant(CitizenClaimClaimant.builder()
-                              .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL)
+                .claimant(ClientClaimantDetails.builder()
+                              .clientClaimantType(ClientClaimantType.INDIVIDUAL)
                               .firstName("Billy").lastName("Wright").build())
                 .build();
 
@@ -1733,8 +1732,8 @@ class NotificationServiceTest {
         @DisplayName("Should address a company claimant by its name and name the case after its defendants")
         void shouldAddressACompanyClaimantAndNameTheDefendants() {
             CitizenPossessionClaim claim = CitizenPossessionClaim.builder()
-                .claimant(CitizenClaimClaimant.builder()
-                              .individualOrOrganisation(CitizenClaimantKind.ORGANISATION)
+                .claimant(ClientClaimantDetails.builder()
+                              .clientClaimantType(ClientClaimantType.ORGANISATION)
                               .organisationName("Landlord Lettings Ltd").build())
                 .defendants(List.of(
                     defendant(VerticalYesNo.YES, "John", "Smith"),
@@ -1753,8 +1752,8 @@ class NotificationServiceTest {
         @DisplayName("Should address the claimant by their account's name until they give one")
         void shouldUseTheAccountNameUntilTheClaimantGivesOne() {
             CitizenPossessionClaim claim = CitizenPossessionClaim.builder()
-                .claimant(CitizenClaimClaimant.builder()
-                              .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL).build())
+                .claimant(ClientClaimantDetails.builder()
+                              .clientClaimantType(ClientClaimantType.INDIVIDUAL).build())
                 .build();
 
             Map<String, Object> result =
@@ -1775,10 +1774,10 @@ class NotificationServiceTest {
             assertThat(result).containsEntry("toLineClaimantName", "Lee L");
         }
 
-        private ListValue<CitizenClaimDefendant> defendant(VerticalYesNo nameKnown, String firstName,
+        private ListValue<DefendantDetails> defendant(VerticalYesNo nameKnown, String firstName,
                                                            String lastName) {
-            return ListValue.<CitizenClaimDefendant>builder().value(
-                CitizenClaimDefendant.builder()
+            return ListValue.<DefendantDetails>builder().value(
+                DefendantDetails.builder()
                     .nameKnown(nameKnown).firstName(firstName).lastName(lastName).build()).build();
         }
     }
