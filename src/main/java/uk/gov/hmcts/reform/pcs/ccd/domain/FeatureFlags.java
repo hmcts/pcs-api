@@ -21,5 +21,6 @@ public class FeatureFlags {
     private VerticalYesNo bailiffManagementEnabled;
     private VerticalYesNo hearingAndNotificationTabsEnabled;
     private VerticalYesNo manageHearingR2Enabled;
+    private VerticalYesNo defendantGeneralApplicationsR2Enabled;
 
 }

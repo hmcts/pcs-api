@@ -31,6 +31,8 @@ public class FeatureFlagView {
                                     .hearingAndNotificationTabsEnabled(
                                         chosenUsersOrRelease2(FeatureFlag.HEARING_AND_NOTIFICATION_TABS))
                                     .manageHearingR2Enabled(chosenUsersOrRelease2(FeatureFlag.MANAGE_HEARING_R2))
+                                    .defendantGeneralApplicationsR2Enabled(getFlag(
+                                        FeatureFlag.DEFENDANT_GENERAL_APPLICATIONS_R_2))
                                     .build());
     }
 
