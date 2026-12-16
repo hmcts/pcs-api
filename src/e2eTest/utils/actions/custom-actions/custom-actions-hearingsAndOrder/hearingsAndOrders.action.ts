@@ -61,7 +61,7 @@ export class HearingsAndOrdersAction implements IAction {
       ['assignTaskToMe', () => this.assignTaskToMe(page, fieldName as string)],
       ['reviewOrderAndValidate', () => this.reviewOrderAndValidate(page, fieldName as actionRecord)],
       ['recordAndIssueOrder', () => this.recordAndIssueOrder(page, (fieldName ?? {}) as actionRecord)],
-      ['checkYourAnswersAndIssueOrder', () => this.checkYourAnswersAndIssueOrder(page)],
+      ['checkYourAnswersAndIssueOrder', () => this.checkYourAnswersAndIssueOrder(page, fieldName as actionRecord)],
       ['confirmOrderIssued', () => this.confirmOrderIssued(page, fieldName as actionRecord)],
     ]);
 
@@ -1765,7 +1765,8 @@ export class HearingsAndOrdersAction implements IAction {
       await row.locator('#review-date-1-date-year').fill(String(d.getFullYear()));
       await row.getByLabel(confirmOrderReview.reviewDateReasonLabel, { exact: true }).selectOption({ label: reviewDate.reason });
       await row.getByLabel(confirmOrderReview.reviewDateDescriptionLabel, { exact: true }).fill(reviewDate.description);
-    } else {
+    } else if (!(await p.locator('#review-date-1').isVisible())) {
+      // Some orders (e.g. Dismiss) pre-fill a review date from the judge's order; keep it and don't tick "no review dates"
       await p.getByRole('checkbox', { name: confirmOrderReview.noReviewDatesCheckbox, exact: true }).check();
     }
 
@@ -1800,7 +1801,7 @@ export class HearingsAndOrdersAction implements IAction {
    * is the one the judge sent, checks "About this order" against the judge's selections and the answers given on
    * Record and issue, then clicks "Issue order". Run recordAndIssueOrder first.
    */
-  private async checkYourAnswersAndIssueOrder(page: Page): Promise<void> {
+  private async checkYourAnswersAndIssueOrder(page: Page, payload: actionRecord): Promise<void> {
     if (!sentOrder || !sentSelections || !issueAnswers) {
       throw new Error('Nothing to check – run validateOrderPreview, reviewOrderAndValidate and recordAndIssueOrder before checkYourAnswersAndIssueOrder');
     }
@@ -1809,7 +1810,7 @@ export class HearingsAndOrdersAction implements IAction {
 
     await expect(p.getByRole('heading', { level: 1, name: confirmOrderReview.checkYourAnswersHeader, exact: true })).toBeVisible({ timeout: LONG_TIMEOUT });
     await expect(p.getByText(confirmOrderReview.confirmOrderReviewCaption, { exact: true })).toBeVisible();
-    await expect(p.getByText(`Case reference: ${caseInfo.fid}`)).toBeVisible();
+    await this.validateCaseDetails(payload.submitPayload)
     await expect(p.getByRole('heading', { name: makeAnOrder.orderToIssueHeader, exact: true })).toBeVisible();
     await this.validateIssuingOrder(p.locator('#issuing-order'), confirmOrderReview.checkYourAnswersHeader);
 

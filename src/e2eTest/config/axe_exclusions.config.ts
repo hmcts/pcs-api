@@ -27,6 +27,7 @@ export const axe_Exclusions = [
   'button[data-editor-command="numbered"]',
   '#nameConfirmation-2',
   '#serve-all-parties-2', // aria-allowed-attr: GOV.UK conditional radio carries aria-expanded (Record and issue order page)
+  '#final-order', // aria-allowed-attr: GOV.UK conditional radio carries aria-expanded (Review order page)
   '.action-cell > .govuk-link', // temporary exclusion for color-contrast issue in Fee & Pay Service Request Review
   '#mat-tab-group-0-label-0', // temporary exclusion for label-content-name-mismatch on Case tabs (XUI aria-label vs visible text)
 ];

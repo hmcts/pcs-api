@@ -359,7 +359,7 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
 
         await test.step(`And the user records and issues the order`, async () => {
           await performAction('recordAndIssueOrder', { submitPayload: submitPayload });
-          await performAction('checkYourAnswersAndIssueOrder');
+          await performAction('checkYourAnswersAndIssueOrder',{ submitPayload: submitPayload });
         });
 
         await test.step(`Then the user sees the order issued confirmation and returns to the case summary`, async () => {
@@ -470,7 +470,7 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
 
         await test.step(`And the user records and issues the order`, async () => {
           await performAction('recordAndIssueOrder', { submitPayload: submitPayload });
-          await performAction('checkYourAnswersAndIssueOrder');
+          await performAction('checkYourAnswersAndIssueOrder',{ submitPayload: submitPayload });
         });
 
         await test.step(`Then the user sees the order issued confirmation and returns to the case summary`, async () => {
