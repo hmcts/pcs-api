@@ -67,6 +67,14 @@ public class TenancyLicenceService {
             tenancyLicenceEntity.setOtherTypeDetails(occupationLicenceDetails.getOtherLicenceTypeDetails());
         }
 
+        VerticalYesNo hasCopyOfLicence = occupationLicenceDetails.getHasCopyOfLicence();
+        tenancyLicenceEntity.setHasCopyOfTenancyLicence(hasCopyOfLicence);
+        if (hasCopyOfLicence == VerticalYesNo.NO) {
+            tenancyLicenceEntity.setReasonsForNoTenancyLicence(
+                occupationLicenceDetails.getReasonsForNoLicenceDocuments()
+            );
+        }
+
         tenancyLicenceEntity.setStartDate(occupationLicenceDetails.getLicenceStartDate());
     }
 

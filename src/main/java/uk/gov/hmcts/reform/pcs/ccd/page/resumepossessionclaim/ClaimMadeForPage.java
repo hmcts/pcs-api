@@ -34,7 +34,7 @@ public class ClaimMadeForPage implements CcdPageConfiguration {
         PCSCase caseData = details.getData();
 
         if (!ClaimMadeFor.isForClient(caseData.getClaimMadeFor())) {
-            caseData.setClientClaimantDetails(null);
+            caseData.privateLandlordClaim().setClientClaimantDetails(null);
         }
 
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()

@@ -53,7 +53,7 @@ import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.AdditionalDefendantInformationTabDetailsBuilder;
-import uk.gov.hmcts.reform.pcs.ccd.view.builder.CitizenClaimTabDetailsBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.view.builder.PrivateLandlordClaimTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.ClaimantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.DefendantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.GroundsBuilder;
@@ -113,7 +113,7 @@ class CaseDetailsTabViewTest {
     private UploadedDocumentsChecklistTabDetailsBuilder uploadedDocumentsChecklistTabDetailsBuilder;
 
     @Mock
-    private CitizenClaimTabDetailsBuilder citizenClaimTabDetailsBuilder;
+    private PrivateLandlordClaimTabDetailsBuilder privateLandlordClaimTabDetailsBuilder;
 
     @InjectMocks
     private CaseDetailsTabView caseDetailsTabView;

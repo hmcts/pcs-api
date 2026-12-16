@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -91,13 +92,13 @@ class CheckingNoticeTest extends BasePageTest {
         PCSCase caseData = PCSCase.builder()
             .claimantTypePrivateLandlord(YesOrNo.YES)
             .noticeServed(YesOrNo.YES)
-            .noticeNotServedReason("Lost it")
+            .privateLandlordClaim(PrivateLandlordClaim.builder().noticeNotServedReason("Lost it").build())
             .build();
 
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
 
         assertThat(errors(response)).isEmpty();
-        assertThat(response.getData().getNoticeNotServedReason()).isNull();
+        assertThat(response.getData().privateLandlordClaim().getNoticeNotServedReason()).isNull();
     }
 
     @Test
@@ -105,7 +106,7 @@ class CheckingNoticeTest extends BasePageTest {
         PCSCase caseData = PCSCase.builder()
             .claimantTypePrivateLandlord(YesOrNo.YES)
             .noticeServed(YesOrNo.NO)
-            .noticeNotServedReason("The tenant left")
+            .privateLandlordClaim(PrivateLandlordClaim.builder().noticeNotServedReason("The tenant left").build())
             .noticeServedDetails(NoticeServedDetails.builder()
                                      .serviceMethods(Set.of(NoticeServiceMethod.EMAIL))
                                      .emailAddress("tenant@example.com")
@@ -117,7 +118,7 @@ class CheckingNoticeTest extends BasePageTest {
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
 
         assertThat(errors(response)).isEmpty();
-        assertThat(response.getData().getNoticeNotServedReason()).isEqualTo("The tenant left");
+        assertThat(response.getData().privateLandlordClaim().getNoticeNotServedReason()).isEqualTo("The tenant left");
         assertThat(response.getData().getNoticeServedDetails()).isEqualTo(new NoticeServedDetails());
     }
 
@@ -126,7 +127,7 @@ class CheckingNoticeTest extends BasePageTest {
         PCSCase caseData = PCSCase.builder()
             .claimantTypePrivateLandlord(YesOrNo.YES)
             .noticeServed(YesOrNo.NO)
-            .noticeNotServedReason("a".repeat(501))
+            .privateLandlordClaim(PrivateLandlordClaim.builder().noticeNotServedReason("a".repeat(501)).build())
             .build();
 
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);

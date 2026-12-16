@@ -1,9 +1,12 @@
 package uk.gov.hmcts.reform.pcs.ccd.service;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
@@ -75,6 +78,22 @@ class NoticeOfPossessionServicePrivateLandlordTest {
         assertThat(entity.getUnableToUploadReason()).isEqualTo("Lost it");
     }
 
+    @ParameterizedTest
+    @CsvSource({"NOTICE_TO_QUIT, , Notice to quit", "OTHER, Section 8 notice (old form), Section 8 notice (old form)",
+        "OTHER, , Other"})
+    void shouldStoreTheTypeOfNoticeServedInEngland(NoticeType noticeType, String otherDetails, String expected) {
+        NoticeServedDetails details = NoticeServedDetails.builder()
+            .noticeType(noticeType)
+            .otherNoticeTypeDetails(otherDetails)
+            .serviceMethods(EnumSet.of(NoticeServiceMethod.FIRST_CLASS_POST))
+            .postedDate(FIRST_MARCH)
+            .build();
+
+        NoticeOfPossessionEntity entity = underTest.createNoticeOfPossessionEntity(england(details));
+
+        assertThat(entity.getNoticeType()).isEqualTo(expected);
+    }
+
     @Test
     void shouldNotStoreTheDetailsOfUntickedMethods() {
         NoticeServedDetails details = NoticeServedDetails.builder()
@@ -100,7 +119,7 @@ class NoticeOfPossessionServicePrivateLandlordTest {
                                       .postedDate(FIRST_MARCH)
                                       .build());
         pcsCase.setNoticeServed(YesOrNo.NO);
-        pcsCase.setNoticeNotServedReason("The tenant left");
+        pcsCase.privateLandlordClaim().setNoticeNotServedReason("The tenant left");
 
         NoticeOfPossessionEntity entity = underTest.createNoticeOfPossessionEntity(pcsCase);
 

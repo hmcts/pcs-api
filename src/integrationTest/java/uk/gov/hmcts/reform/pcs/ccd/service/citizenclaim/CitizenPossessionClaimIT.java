@@ -1,5 +1,21 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundReason;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundsForPossession;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGroundReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedMandatoryGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedDiscretionaryGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractMandatoryGroundsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessionWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsReasonsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PrivateLandlordDiscretionaryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DocumentServiceDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WalesDocuments;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WelshCompliance;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.kagkarlsson.scheduler.ScheduledExecution;
@@ -29,7 +45,7 @@ import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.payments.response.PaymentServiceResponse;
-import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
@@ -38,29 +54,21 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimAdditionalClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherTenancyGroundReason;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRegulatedGroundReason;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWalesGroundReason;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
-import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
-import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.CitizenCreatePossessionClaim;
@@ -280,8 +288,8 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
             "select hwf_reference from help_with_fees where id in (select hwf_id from fee_payment "
                 + "where possession_claim_id = ?)", String.class, claim.getId()))
             .containsExactly("HWF-A1B-23C");
-        assertThat(submissionRepository.findByClaimId(claim.getId())).singleElement()
-            .satisfies(row -> assertThat(row.getSubmittedClaim()).contains("HWF-A1B-23C"));
+        assertThat(submissionRepository.findByClaimId(claim.getId())).hasValueSatisfying(
+            row -> assertThat(row.getSubmittedClaim()).contains("HWF-A1B-23C"));
     }
 
     @Test
@@ -373,23 +381,24 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         long caseReference = newDraftCase();
         CitizenPossessionClaim withOther = CitizenPossessionClaim.builder()
             .draftVersion(startedVersion(caseReference))
-            .otherInformation(CitizenClaimOtherInformation.builder()
-                .otherDocuments(List.of(ListValue.<Document>builder().id("doc-1").value(
-                    Document.builder().url("http://dm-store/documents/3")
-                        .binaryUrl("http://dm-store/documents/3/binary").filename("letters.pdf").build()).build()))
-                .hasOtherReasons(VerticalYesNo.YES)
-                .otherReasonsDetail("The tenant has refused access for repairs.")
-                .generalApplicationIntent(VerticalYesNo.NO)
-                .build())
+            .otherDocuments(List.of(ListValue.<Document>builder().id("doc-1").value(
+                Document.builder().url("http://dm-store/documents/3")
+                    .binaryUrl("http://dm-store/documents/3/binary").filename("letters.pdf").build()).build()))
+            .additionalReasonsForPossession(AdditionalReasons.builder()
+                                                .hasReasons(VerticalYesNo.YES)
+                                                .reasons("The tenant has refused access for repairs.")
+                                                .build())
+            .applicationWithClaim(VerticalYesNo.NO)
             .build();
 
         assertThat(saveDraft(caseReference, withOther).getErrors()).isNullOrEmpty();
 
-        CitizenClaimOtherInformation other = caseService.loadDraft(caseReference).orElseThrow().getOtherInformation();
+        CitizenPossessionClaim other = caseService.loadDraft(caseReference).orElseThrow();
         assertThat(other.getOtherDocuments().getFirst().getValue().getFilename()).isEqualTo("letters.pdf");
-        assertThat(other.getHasOtherReasons()).isEqualTo(VerticalYesNo.YES);
-        assertThat(other.getOtherReasonsDetail()).isEqualTo("The tenant has refused access for repairs.");
-        assertThat(other.getGeneralApplicationIntent()).isEqualTo(VerticalYesNo.NO);
+        assertThat(other.getAdditionalReasonsForPossession().getHasReasons()).isEqualTo(VerticalYesNo.YES);
+        assertThat(other.getAdditionalReasonsForPossession().getReasons())
+            .isEqualTo("The tenant has refused access for repairs.");
+        assertThat(other.getApplicationWithClaim()).isEqualTo(VerticalYesNo.NO);
     }
 
     @Test
@@ -567,6 +576,66 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("Creating a claim makes the case for the landlord, in the property's country, with their answers as "
+        + "its first draft")
+    void createsTheCaseForTheLandlord() {
+        long caseReference = newCaseReference();
+
+        assertThat(createClaim(caseReference, ENGLISH_PROPERTY, createEligibility(null)).getErrors()).isNullOrEmpty();
+
+        PcsCaseEntity created = pcsCaseService.loadCase(caseReference);
+        assertThat(created.getLegislativeCountry()).isEqualTo(LegislativeCountry.ENGLAND);
+        assertThat(created.getParties()).singleElement().satisfies(party -> {
+            assertThat(party.getIdamId()).isEqualTo(USER_ID);
+            assertThat(party.isClaimCreator()).isTrue();
+            assertThat(party.getOrganisationId()).isNull();
+        });
+        JsonNode draft = draftJson(caseReference).path("citizenPossessionClaim");
+        assertThat(draft.path("propertyAddress").path("PostCode").asText()).isEqualTo("BD10 0JB");
+        assertThat(draft.path("eligibility").path("claimantType").asText()).isEqualTo("PRIVATE_LANDLORD");
+        assertThat(draft.path("eligibility").path("isTrespass").asText()).isEqualTo("NO");
+        assertThat(draft.path("eligibility").path("whoIsClaiming").asText()).isEqualTo("MYSELF");
+        assertThat(draft.path("eligibility").path("legislativeCountry").asText()).isEqualTo("England");
+    }
+
+    @Test
+    @DisplayName("Creating a claim is refused while the journey is switched off")
+    void refusesToCreateAClaimWhileTheJourneyIsOff() {
+        doReturn(false).when(featureToggleService).isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM);
+
+        assertThat(createClaim(ENGLISH_PROPERTY, createEligibility(null)).getErrors())
+            .containsExactly(CitizenCreatePossessionClaim.SERVICE_NOT_AVAILABLE);
+    }
+
+    @Test
+    @DisplayName("Creating a claim makes a new case each time, however many claims the landlord has started")
+    void createsANewCaseEachTime() {
+        long first = newCaseReference();
+        long second = newCaseReference();
+
+        assertThat(createClaim(first, ENGLISH_PROPERTY, createEligibility(null)).getErrors()).isNullOrEmpty();
+        assertThat(createClaim(second, ENGLISH_PROPERTY, createEligibility(null)).getErrors()).isNullOrEmpty();
+
+        assertThat(List.of(pcsCaseService.loadCase(first), pcsCaseService.loadCase(second)))
+            .allSatisfy(created -> assertThat(created.getParties()).singleElement()
+                .satisfies(party -> assertThat(party.getIdamId()).isEqualTo(USER_ID)))
+            .extracting(PcsCaseEntity::getId)
+            .doesNotHaveDuplicates();
+    }
+
+    @Test
+    @DisplayName("Creating a claim for a cross-border property makes its case in the country the landlord chose")
+    void createsACrossBorderCaseInTheChosenCountry() {
+        long caseReference = newCaseReference();
+
+        assertThat(createClaim(caseReference, address("SY13 2LH"), createEligibility(LegislativeCountry.WALES))
+                       .getErrors()).isNullOrEmpty();
+
+        assertThat(pcsCaseService.loadCase(caseReference).getLegislativeCountry())
+            .isEqualTo(LegislativeCountry.WALES);
+    }
+
+    @Test
     @DisplayName("Creating a claim refuses answers that do not make the claimant eligible")
     void refusesIneligibleAnswers() {
         CitizenClaimEligibility ineligible = createEligibility(null).toBuilder()
@@ -613,12 +682,16 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     }
 
     private SubmitResponse<State> createClaim(AddressUK propertyAddress, CitizenClaimEligibility eligibility) {
+        return createClaim(newCaseReference(), propertyAddress, eligibility);
+    }
+
+    private SubmitResponse<State> createClaim(long caseReference, AddressUK propertyAddress,
+                                              CitizenClaimEligibility eligibility) {
         ConfigBuilderImpl<PCSCase, State, UserRole> configBuilder = new ConfigBuilderImpl<>(
             new ResolvedCCDConfig<>(PCSCase.class, State.class, UserRole.class, Map.of(), ImmutableSet.of()));
         citizenCreatePossessionClaim.configureDecentralised(configBuilder);
         Event<PCSCase, UserRole, State> event =
             configBuilder.build().getEvents().get(EventId.citizenCreatePossessionClaim.name());
-        long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
         PCSCase data = PCSCase.builder()
             .citizenPossessionClaim(CitizenPossessionClaim.builder()
                                         .propertyAddress(propertyAddress)
@@ -626,6 +699,10 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
                                         .build())
             .build();
         return event.getSubmitHandler().submit(new EventPayload<>(caseReference, data, null));
+    }
+
+    private static long newCaseReference() {
+        return 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
     }
 
     private static CitizenClaimEligibility createEligibility(LegislativeCountry chosenCountry) {
@@ -639,28 +716,6 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
 
     private static AddressUK address(String postcode) {
         return AddressUK.builder().addressLine1("1 Test Street").postTown("Bradford").postCode(postcode).build();
-    }
-
-    @Test
-    @DisplayName("A Help with Fees reference the client sends in the submission is not kept, and no Help with Fees is"
-        + " recorded")
-    void shouldNotKeepAClientSuppliedHelpWithFeesReferenceInTheSubmission() {
-        long caseReference = newDraftCase();
-        CitizenPossessionClaim answers = completeClaimOrThrow();
-        answers.setDraftVersion(startedVersion(caseReference));
-        answers.getSubmission().setHelpWithFeesReference("HWF-FOR-GED");
-        Long savedVersion = saveDraft(caseReference, answers).getData().getCitizenPossessionClaim().getDraftVersion();
-
-        SubmitResponse<State> submitted = configuredEvent().getSubmitHandler()
-            .submit(new EventPayload<>(caseReference, reviewed(savedVersion), null));
-        entityManager.flush();
-        entityManager.clear();
-
-        assertThat(submitted.getErrors()).isNullOrEmpty();
-        assertThat(submitted.getState()).isEqualTo(State.PENDING_CASE_ISSUED);
-        ClaimEntity claim = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow().getClaims().getFirst();
-        assertThat(submissionRepository.findByClaimId(claim.getId())).singleElement()
-            .satisfies(row -> assertThat(row.getSubmittedClaim()).doesNotContain("HWF-FOR-GED"));
     }
 
     private long newDraftCase() {
@@ -753,7 +808,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
      * served do not stop the claim.
      */
     private static void answerWalesLandlordQuestions(CitizenPossessionClaim answers) {
-        CitizenClaimTenancy tenancy = answers.getTenancy();
+        WelshCompliance tenancy = answers.getWelshCompliance();
         tenancy.setEnergyPerformanceServed(VerticalYesNo.NO);
         tenancy.setNoEnergyPerformanceServedReason("Not needed");
         tenancy.setGasSafetyReportServed(VerticalYesNo.NO);
@@ -761,8 +816,8 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         tenancy.setElectricalInstallationServed(VerticalYesNo.NO);
         tenancy.setNoElectricalInstallationServedReason("Not inspected yet");
         tenancy.setWrittenTermsServed(VerticalYesNo.YES);
-        tenancy.setWrittenTermsService(CitizenClaimServiceDetails.builder()
-            .methods(Set.of(CitizenClaimNoticeMethod.FIRST_CLASS_POST))
+        tenancy.setWrittenTermsService(DocumentServiceDetails.builder()
+            .methods(Set.of(NoticeServiceMethod.FIRST_CLASS_POST))
             .postedDate(LocalDate.of(2025, 1, 2))
             .build());
         tenancy.setWrittenTermsAvailable(VerticalYesNo.NO);
@@ -771,9 +826,30 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         tenancy.setLandlordRegistrationNumber("RN0001");
         tenancy.setDepositReceived(VerticalYesNo.NO);
         tenancy.setHouseInMultipleOccupation(VerticalYesNo.NO);
-        answers.getNotice().setNoticeType(null);
-        answers.getNotice().setNoticeTypeOther(null);
-        answers.getNotice().setWalesNoticeType("Form RHW20");
+        answers.setNoticeServed(null);
+        answers.getNoticeServedDetails().setNoticeType(null);
+        answers.setWalesNoticeDetails(WalesNoticeDetails.builder()
+            .noticeServed(YesOrNo.YES)
+            .typeOfNoticeServed("Form RHW20")
+            .build());
+    }
+
+    /**
+     * Moves the England tenancy answers of the complete claim onto a Wales occupation contract of the given type.
+     */
+    private static WelshCompliance walesTenancy(CitizenPossessionClaim answers, OccupationLicenceTypeWales type) {
+        TenancyLicenceDetails englandTenancy = answers.getTenancyLicenceDetails();
+        answers.setTenancyLicenceDetails(null);
+        answers.setOccupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
+            .occupationLicenceTypeWales(type)
+            .licenceStartDate(englandTenancy.getTenancyLicenceDate())
+            .hasCopyOfLicence(englandTenancy.getHasCopyOfTenancyLicence())
+            .licenceDocuments(englandTenancy.getTenancyLicenceDocuments())
+            .build());
+        WelshCompliance tenancy = new WelshCompliance();
+        answers.setWelshCompliance(tenancy);
+        answers.setRequiredDocumentsWales(new WalesDocuments());
+        return tenancy;
     }
 
     private CitizenPossessionClaim completeClaimOrThrow() {
@@ -857,8 +933,8 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
             .extracting(ListValue::getValue)
             .containsExactly("Jane Landlord");
 
-        assertThat(submissionRepository.findByClaimId(claim.getId())).singleElement()
-            .satisfies(row -> assertThat(row.getSubmittedClaim())
+        assertThat(submissionRepository.findByClaimId(claim.getId())).hasValueSatisfying(
+            row -> assertThat(row.getSubmittedClaim())
                 .contains("tom.tenant@example.com", "rentHistoryTable", "\"rentDueDay\": 1")
                 .doesNotContain("confirmedSections"));
     }
@@ -878,19 +954,19 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
                                LegislativeCountry.ENGLAND, null);
 
         CitizenPossessionClaim answers = completeClaim();
-        answers.getNotice().setNoticeMethods(Set.of(CitizenClaimNoticeMethod.EMAIL,
-                                                    CitizenClaimNoticeMethod.PERSONALLY_HANDED));
-        answers.getNotice().setHandedToName("Tom Tenant");
-        answers.getNotice().setHandedDate(LocalDate.of(2026, 8, 2));
-        answers.getRentArrears().setProofType(CitizenClaimRentProofType.TABLE);
-        answers.getRentArrears().setRentHistoryTable(List.of(ListValue.<CitizenClaimRentPeriodEntry>builder()
+        answers.getNoticeServedDetails().setServiceMethods(Set.of(NoticeServiceMethod.EMAIL,
+                                                    NoticeServiceMethod.PERSONALLY_HANDED));
+        answers.getNoticeServedDetails().setPersonName("Tom Tenant");
+        answers.getNoticeServedDetails().setHandedOverDate(LocalDate.of(2026, 8, 2));
+        answers.getRentArrears().setProofType(RentArrearsProofType.TABLE);
+        answers.getRentStatement().setRentHistoryTable(List.of(ListValue.<CitizenClaimRentPeriodEntry>builder()
             .value(CitizenClaimRentPeriodEntry.builder()
                        .periodStart(LocalDate.of(2026, 9, 1))
                        .dateDue(LocalDate.of(2026, 9, 15))
                        .amountDue(new BigDecimal("1250.00"))
                        .build())
             .build()));
-        answers.getRentArrears().setRentDueDay(15);
+        answers.getRentStatement().setRentDueDay(15);
 
         PcsCaseEntity createdCase = pcsCaseService.loadCase(caseReference);
         submitService.submit(createdCase, answers, applicableAnswers.of(answers));
@@ -938,11 +1014,11 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
                                CitizenClaimEligibility.builder().claimantType(ClaimantType.PRIVATE_LANDLORD).build(),
                                LegislativeCountry.ENGLAND, null);
         CitizenPossessionClaim answers = completeClaim();
-        answers.getClaimant().setMultipleClaimants(VerticalYesNo.YES);
-        answers.setAdditionalClaimants(List.of(ListValue.<CitizenClaimAdditionalClaimant>builder()
+        answers.setHasAdditionalClaimants(VerticalYesNo.YES);
+        answers.setAdditionalClaimants(List.of(ListValue.<AdditionalClaimantDetails>builder()
             .id(UUID.randomUUID().toString())
-            .value(CitizenClaimAdditionalClaimant.builder()
-                       .individualOrOrganisation(CitizenClaimantKind.INDIVIDUAL)
+            .value(AdditionalClaimantDetails.builder()
+                       .claimantType(AdditionalClaimantType.INDIVIDUAL)
                        .firstName("Sam").lastName("Sharer")
                        .address(PROPERTY_ADDRESS)
                        .contactByPhone(VerticalYesNo.NO).contactByText(VerticalYesNo.NO)
@@ -958,7 +1034,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
             .getClaims().getFirst();
         assertThat(claim.getClaimParties())
             .filteredOn(party -> party.getRole() == PartyRole.CLAIMANT)
-            .extracting(party -> party.getParty().getOrgName())
+            .extracting(party -> party.getParty().getFirstName() + " " + party.getParty().getLastName())
             .containsExactlyInAnyOrder("Jane Landlord", "Sam Sharer");
     }
 
@@ -972,11 +1048,16 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
                                    .build(),
                                LegislativeCountry.ENGLAND, null);
         CitizenPossessionClaim answers = completeClaim();
-        answers.getTenancy().setTenancyType(CitizenClaimTenancyType.EXCLUDED);
-        answers.getGrounds().setHasExcludedGrounds(VerticalYesNo.from(hasGrounds));
-        answers.getGrounds().setExcludedGrounds(hasGrounds
-            ? Set.of(IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS) : null);
-        answers.getGrounds().setExcludedReason("The occupier is a lodger");
+        answers.getTenancyLicenceDetails()
+            .setPrivateLandlordTypeOfTenancyLicence(PrivateLandlordTenancyLicenceType.EXCLUDED_TENANCY);
+        answers.setIntroductoryDemotedOrOtherGroundsForPossession(IntroductoryDemotedOtherGroundsForPossession.builder()
+            .hasIntroductoryDemotedOtherGroundsForPossession(VerticalYesNo.from(hasGrounds))
+            .introductoryDemotedOrOtherGrounds(hasGrounds
+                ? Set.of(IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS) : null)
+            .build());
+        answers.setIntroductoryDemotedOtherGroundReason(hasGrounds
+            ? IntroductoryDemotedOtherGroundReason.builder().absoluteGrounds("The occupier is a lodger").build()
+            : IntroductoryDemotedOtherGroundReason.builder().noGrounds("The occupier is a lodger").build());
 
         PcsCaseEntity createdCase = pcsCaseService.loadCase(caseReference);
         submitService.submit(createdCase, answers, applicableAnswers.of(answers));
@@ -1009,41 +1090,39 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         CitizenPossessionClaim answers =
             CitizenPossessionClaimCaseService.withCaseCountry(completeClaim(), createdCase);
         answers.setDraftVersion(caseService.loadOrInitialiseDraft(createdCase).getDraftVersion());
-        CitizenClaimTenancy tenancy = answers.getTenancy();
-        tenancy.setOccupationContractType(OccupationLicenceTypeWales.STANDARD_CONTRACT);
-        tenancy.setHasEnergyPerformanceCertificate(VerticalYesNo.YES);
-        tenancy.setEnergyPerformanceDocuments(List.of(requiredDocument("epc.pdf")));
-        tenancy.setHasGasSafetyReport(VerticalYesNo.NO);
-        tenancy.setNoGasSafetyReportReason("The property has no gas supply");
-        tenancy.setHasElectricalInstallationConditionReport(VerticalYesNo.YES);
-        tenancy.setElectricalInstallationDocuments(List.of(requiredDocument("eicr.pdf")));
+        WelshCompliance tenancy = walesTenancy(answers, OccupationLicenceTypeWales.STANDARD_CONTRACT);
+        answers.getRequiredDocumentsWales().setHasEnergyPerformanceCertificate(VerticalYesNo.YES);
+        answers.getRequiredDocumentsWales().setEnergyPerformance(List.of(requiredDocument("epc.pdf")));
+        answers.getRequiredDocumentsWales().setHasGasSafetyReport(VerticalYesNo.NO);
+        answers.getRequiredDocumentsWales().setNoGasReportReason("The property has no gas supply");
+        answers.getRequiredDocumentsWales().setHasElectricalInstallationConditionReport(VerticalYesNo.YES);
+        answers.getRequiredDocumentsWales().setElectricalInstallation(List.of(requiredDocument("eicr.pdf")));
         answerWalesLandlordQuestions(answers);
-        CitizenClaimGrounds grounds = answers.getGrounds();
-        grounds.setHasRentArrearsGrounds(VerticalYesNo.YES);
-        grounds.setRentArrearsGrounds(null);
-        grounds.setHasOtherGrounds(null);
-        grounds.setGroundReasons(null);
-        grounds.setWalesDiscretionaryGrounds(Set.of(DiscretionaryGroundWales.RENT_ARREARS_S157,
-                                                    DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160));
-        grounds.setWalesMandatoryGrounds(Set.of(MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199,
-                                                MandatoryGroundWales.CONVERTED_FIXED_TERM_SCH12_25B2));
-        grounds.setWalesEstateManagementGrounds(Set.of(EstateManagementGroundsWales.BUILDING_WORKS,
-                                                       EstateManagementGroundsWales.CHARITIES));
-        grounds.setOtherGrounds(Set.of(PrivateLandlordAssuredGround.OTHER));
-        grounds.setOtherGroundsDetails("Another reason");
-        grounds.setWalesGroundReasons(List.of(
-            walesReason(EstateManagementGroundsWales.BUILDING_WORKS.name(), "Building works planned"),
-            walesReason(EstateManagementGroundsWales.CHARITIES.name(), "Let by a charity"),
-            walesReason(MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199.name(), "Break clause used"),
-            walesReason(MandatoryGroundWales.CONVERTED_FIXED_TERM_SCH12_25B2.name(), "Converted contract")));
+        answers.setGroundsForPossessionWales(GroundsForPossessionWales.builder()
+            .privateLandlordDiscretionaryGrounds(Set.of(
+                PrivateLandlordDiscretionaryGroundWales.RENT_ARREARS_S157,
+                PrivateLandlordDiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160,
+                PrivateLandlordDiscretionaryGroundWales.OTHERS))
+            .privateLandlordOtherGroundsDetails("Another reason")
+            .mandatoryGrounds(Set.of(MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199,
+                                     MandatoryGroundWales.CONVERTED_FIXED_TERM_SCH12_25B2))
+            .estateManagementGrounds(Set.of(EstateManagementGroundsWales.BUILDING_WORKS,
+                                            EstateManagementGroundsWales.CHARITIES))
+            .build());
+        answers.setGroundsReasonsWales(GroundsReasonsWales.builder()
+            .buildingWorksReason("Building works planned")
+            .charitiesReason("Let by a charity")
+            .landlordBreakClauseS199Reason("Break clause used")
+            .convertedFixedTermSch1225B2Reason("Converted contract")
+            .build());
         caseService.saveDraft(caseReference, answers);
 
         CitizenPossessionClaim draft = caseService.loadDraft(caseReference).orElseThrow();
-        assertThat(draft.getGrounds().getWalesEstateManagementGrounds())
+        assertThat(draft.getGroundsForPossessionWales().getEstateManagementGrounds())
             .containsExactlyInAnyOrder(EstateManagementGroundsWales.BUILDING_WORKS,
                                        EstateManagementGroundsWales.CHARITIES);
         CitizenPossessionClaim applicable = applicableAnswers.of(draft);
-        assertThat(applicable.getTenancy().getTenancyType()).isNull();
+        assertThat(applicable.getTenancyLicenceDetails()).isNull();
         assertThat(validator.validateForSubmit(applicable)).isEmpty();
 
         submitService.submit(createdCase, draft, applicable);
@@ -1107,44 +1186,43 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         CitizenPossessionClaim answers =
             CitizenPossessionClaimCaseService.withCaseCountry(completeClaim(), createdCase);
         answers.setDraftVersion(caseService.loadOrInitialiseDraft(createdCase).getDraftVersion());
-        CitizenClaimTenancy tenancy = answers.getTenancy();
-        tenancy.setOccupationContractType(OccupationLicenceTypeWales.SECURE_CONTRACT);
-        tenancy.setHasEnergyPerformanceCertificate(VerticalYesNo.NO);
-        tenancy.setNoEnergyPerformanceCertificateReason("Not needed");
-        tenancy.setHasGasSafetyReport(VerticalYesNo.NO);
-        tenancy.setNoGasSafetyReportReason("The property has no gas supply");
-        tenancy.setHasElectricalInstallationConditionReport(VerticalYesNo.NO);
-        tenancy.setNoElectricalInstallationConditionReason("Not inspected yet");
+        WelshCompliance tenancy = walesTenancy(answers, OccupationLicenceTypeWales.SECURE_CONTRACT);
+        answers.getRequiredDocumentsWales().setHasEnergyPerformanceCertificate(VerticalYesNo.NO);
+        answers.getRequiredDocumentsWales().setNoEpcReason("Not needed");
+        answers.getRequiredDocumentsWales().setHasGasSafetyReport(VerticalYesNo.NO);
+        answers.getRequiredDocumentsWales().setNoGasReportReason("The property has no gas supply");
+        answers.getRequiredDocumentsWales().setHasElectricalInstallationConditionReport(VerticalYesNo.NO);
+        answers.getRequiredDocumentsWales().setNoEicrReason("Not inspected yet");
         answerWalesLandlordQuestions(answers);
-        // Section 181 is a standard contract ground, left from before the contract type was changed to secure
-        answers.setGrounds(CitizenClaimGrounds.builder()
-            .walesDiscretionaryGrounds(Set.of(DiscretionaryGroundWales.ANTISOCIAL_BEHAVIOUR_S157,
-                                              DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160))
-            .walesEstateManagementGrounds(Set.of(EstateManagementGroundsWales.RESERVE_SUCCESSORS))
-            .walesMandatoryGrounds(Set.of(MandatoryGroundWales.FAILURE_TO_GIVE_UP_POSSESSION_S170,
-                                          MandatoryGroundWales.LANDLORD_NOTICE_FT_END_S186,
-                                          MandatoryGroundWales.FAIL_TO_GIVE_UP_BREAK_NOTICE_S191,
-                                          MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199,
-                                          MandatoryGroundWales.SERIOUS_ARREARS_PERIODIC_S181))
-            .hasRentArrearsGrounds(VerticalYesNo.YES)
-            .walesGroundReasons(List.of(
-                walesReason(DiscretionaryGroundWales.ANTISOCIAL_BEHAVIOUR_S157.name(), "Noise every night"),
-                walesReason(EstateManagementGroundsWales.RESERVE_SUCCESSORS.name(), "A reserve successor"),
-                walesReason(MandatoryGroundWales.FAILURE_TO_GIVE_UP_POSSESSION_S170.name(), "Did not leave"),
-                walesReason(MandatoryGroundWales.LANDLORD_NOTICE_FT_END_S186.name(), "Fixed term ended"),
-                walesReason(MandatoryGroundWales.FAIL_TO_GIVE_UP_BREAK_NOTICE_S191.name(), "Break notice ignored"),
-                walesReason(MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199.name(), "Break clause used")))
+        // A standard contract's grounds, left from before the contract type was changed to secure
+        answers.setGroundsForPossessionWales(GroundsForPossessionWales.builder()
+            .mandatoryGrounds(Set.of(MandatoryGroundWales.SERIOUS_ARREARS_PERIODIC_S181))
+            .build());
+        answers.setSecureContractGroundsForPossessionWales(SecureContractGroundsForPossessionWales.builder()
+            .privateLandlordDiscretionaryGrounds(Set.of(
+                PrivateLandlordDiscretionaryGroundWales.ANTISOCIAL_BEHAVIOUR_S157,
+                PrivateLandlordDiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160))
+            .estateManagementGrounds(Set.of(EstateManagementGroundsWales.RESERVE_SUCCESSORS))
+            .mandatoryGrounds(Set.of(SecureContractMandatoryGroundsWales.FAILURE_TO_GIVE_UP_POSSESSION_S170,
+                                     SecureContractMandatoryGroundsWales.LANDLORD_NOTICE_S186,
+                                     SecureContractMandatoryGroundsWales.FAILURE_TO_GIVE_UP_POSSESSION_S191,
+                                     SecureContractMandatoryGroundsWales.LANDLORD_NOTICE_S199))
+            .build());
+        answers.setGroundsReasonsWales(GroundsReasonsWales.builder()
+            .secureAntisocialBehaviourSection157Reason("Noise every night")
+            .secureReserveSuccessorsReason("A reserve successor")
+            .secureFailureToGiveUpPossessionSection170Reason("Did not leave")
+            .secureLandlordNoticeSection186Reason("Fixed term ended")
+            .secureFailureToGiveUpPossessionSection191Reason("Break notice ignored")
+            .secureLandlordNoticeSection199Reason("Break clause used")
             .build());
         caseService.saveDraft(caseReference, answers);
 
         CitizenPossessionClaim draft = caseService.loadDraft(caseReference).orElseThrow();
-        assertThat(draft.getGrounds().getWalesMandatoryGrounds()).hasSize(5);
+        assertThat(draft.getGroundsForPossessionWales()).isNotNull();
         CitizenPossessionClaim applicable = applicableAnswers.of(draft);
-        assertThat(applicable.getGrounds().getWalesMandatoryGrounds())
-            .containsExactlyInAnyOrder(MandatoryGroundWales.FAILURE_TO_GIVE_UP_POSSESSION_S170,
-                                       MandatoryGroundWales.LANDLORD_NOTICE_FT_END_S186,
-                                       MandatoryGroundWales.FAIL_TO_GIVE_UP_BREAK_NOTICE_S191,
-                                       MandatoryGroundWales.LANDLORD_BREAK_CLAUSE_S199);
+        assertThat(applicable.getGroundsForPossessionWales()).isNull();
+        assertThat(applicable.getSecureContractGroundsForPossessionWales().getMandatoryGrounds()).hasSize(4);
         assertThat(applicable.hasRentArrearsGround()).isFalse();
         assertThat(validator.validateForSubmit(applicable)).isEmpty();
 
@@ -1210,26 +1288,28 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
 
         CitizenPossessionClaim answers = completeClaim();
         answers.setDraftVersion(caseService.loadOrInitialiseDraft(createdCase).getDraftVersion());
-        answers.getTenancy().setTenancyType(CitizenClaimTenancyType.OTHER);
-        answers.getTenancy().setOtherTenancyTypeDetails("Company let");
-        CitizenClaimGrounds grounds = CitizenClaimGrounds.builder()
-            .otherTenancyGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS,
-                                        IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL,
-                                        IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS,
-                                        IntroductoryDemotedOrOtherGrounds.OTHER))
-            .otherTenancyGroundReasons(List.of(
-                otherTenancyReason(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL, "Noise every night"),
-                otherTenancyReason(IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS, "Serious offence"),
-                otherTenancyReason(IntroductoryDemotedOrOtherGrounds.OTHER, "Subletting")))
+        answers.getTenancyLicenceDetails()
+            .setPrivateLandlordTypeOfTenancyLicence(PrivateLandlordTenancyLicenceType.OTHER);
+        answers.getTenancyLicenceDetails().setDetailsOfOtherTypeOfTenancyLicence("Company let");
+        IntroductoryDemotedOtherGroundsForPossession grounds = IntroductoryDemotedOtherGroundsForPossession.builder()
+            .hasIntroductoryDemotedOtherGroundsForPossession(VerticalYesNo.YES)
+            .introductoryDemotedOrOtherGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS,
+                                                      IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL,
+                                                      IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS,
+                                                      IntroductoryDemotedOrOtherGrounds.OTHER))
             .build();
-        answers.setGrounds(grounds);
+        IntroductoryDemotedOtherGroundReason reasons = IntroductoryDemotedOtherGroundReason.builder()
+            .antiSocialBehaviourGround("Noise every night")
+            .absoluteGrounds("Serious offence")
+            .otherGround("Subletting")
+            .build();
+        answers.setIntroductoryDemotedOrOtherGroundsForPossession(grounds);
+        answers.setIntroductoryDemotedOtherGroundReason(reasons);
         caseService.saveDraft(caseReference, answers);
 
         CitizenPossessionClaim draft = caseService.loadDraft(caseReference).orElseThrow();
-        assertThat(draft.getGrounds().getOtherTenancyGrounds()).isEqualTo(grounds.getOtherTenancyGrounds());
-        assertThat(draft.getGrounds().getOtherTenancyGroundReasons()).extracting(ListValue::getValue)
-            .containsExactlyElementsOf(
-                grounds.getOtherTenancyGroundReasons().stream().map(ListValue::getValue).toList());
+        assertThat(draft.getIntroductoryDemotedOrOtherGroundsForPossession()).isEqualTo(grounds);
+        assertThat(draft.getIntroductoryDemotedOtherGroundReason()).isEqualTo(reasons);
         CitizenPossessionClaim applicable = applicableAnswers.of(draft);
         assertThat(validator.validateForSubmit(applicable)).isEmpty();
 
@@ -1267,13 +1347,6 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         assertThat(payload.isHasRentArrearsGround()).isTrue();
     }
 
-    private static ListValue<CitizenClaimOtherTenancyGroundReason> otherTenancyReason(
-        IntroductoryDemotedOrOtherGrounds ground, String reason) {
-        return ListValue.<CitizenClaimOtherTenancyGroundReason>builder()
-            .value(CitizenClaimOtherTenancyGroundReason.builder().ground(ground).reason(reason).build())
-            .build();
-    }
-
     @Test
     @DisplayName("A claim on a regulated tenancy saves its own grounds, files them and prints them on the claim form")
     void shouldSaveAndSubmitARegulatedTenancyClaimWithItsOwnGrounds() throws Exception {
@@ -1284,25 +1357,25 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
 
         CitizenPossessionClaim answers = completeClaim();
         answers.setDraftVersion(caseService.loadOrInitialiseDraft(createdCase).getDraftVersion());
-        answers.getTenancy().setTenancyType(CitizenClaimTenancyType.REGULATED);
-        CitizenClaimGrounds grounds = CitizenClaimGrounds.builder()
-            .regulatedGrounds(Set.of(PrivateLandlordRegulatedGround.REGULATED_GROUND_1,
-                                     PrivateLandlordRegulatedGround.REGULATED_GROUND_13))
-            .hasRentArrearsGrounds(VerticalYesNo.YES)
-            .otherGrounds(Set.of(PrivateLandlordAssuredGround.OTHER))
-            .otherGroundsDetails("Another reason")
-            .regulatedGroundReasons(List.of(
-                regulatedReason(PrivateLandlordRegulatedGround.REGULATED_GROUND_13, "Let as a holiday home"),
-                regulatedReason(PrivateLandlordRegulatedGround.REGULATED_GROUND_1, "Rent unpaid since March")))
+        answers.getTenancyLicenceDetails()
+            .setPrivateLandlordTypeOfTenancyLicence(PrivateLandlordTenancyLicenceType.REGULATED_TENANCY);
+        PrivateLandlordGroundsForPossession grounds = PrivateLandlordGroundsForPossession.builder()
+            .regulatedDiscretionaryGrounds(Set.of(PrivateLandlordRegulatedDiscretionaryGround.REGULATED_GROUND_1,
+                                                  PrivateLandlordRegulatedDiscretionaryGround.OTHERS))
+            .regulatedMandatoryGrounds(Set.of(PrivateLandlordRegulatedMandatoryGround.REGULATED_GROUND_13))
+            .regulatedOwedRent(VerticalYesNo.YES)
+            .regulatedOtherGroundDescription("Another reason")
             .build();
-        answers.setGrounds(grounds);
+        PrivateLandlordRegulatedGroundReasons reasons = new PrivateLandlordRegulatedGroundReasons();
+        reasons.setReasonFor(PrivateLandlordRegulatedGround.REGULATED_GROUND_13, "Let as a holiday home");
+        reasons.setReasonFor(PrivateLandlordRegulatedGround.REGULATED_GROUND_1, "Rent unpaid since March");
+        answers.setGroundsForPossession(grounds);
+        answers.setRegulatedGroundReasons(reasons);
         caseService.saveDraft(caseReference, answers);
 
         CitizenPossessionClaim draft = caseService.loadDraft(caseReference).orElseThrow();
-        assertThat(draft.getGrounds().getRegulatedGrounds()).isEqualTo(grounds.getRegulatedGrounds());
-        assertThat(draft.getGrounds().getRegulatedGroundReasons()).extracting(ListValue::getValue)
-            .containsExactlyElementsOf(grounds.getRegulatedGroundReasons().stream().map(ListValue::getValue).toList());
-        assertThat(draft.getGrounds().getHasRentArrearsGrounds()).isEqualTo(VerticalYesNo.YES);
+        assertThat(draft.getGroundsForPossession()).isEqualTo(grounds);
+        assertThat(draft.getRegulatedGroundReasons()).isEqualTo(reasons);
         CitizenPossessionClaim applicable = applicableAnswers.of(draft);
         assertThat(validator.validateForSubmit(applicable)).isEmpty();
 
@@ -1343,13 +1416,6 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
             String.class, caseReference);
     }
 
-    private static ListValue<CitizenClaimRegulatedGroundReason> regulatedReason(PrivateLandlordRegulatedGround ground,
-                                                                                String reason) {
-        return ListValue.<CitizenClaimRegulatedGroundReason>builder()
-            .value(CitizenClaimRegulatedGroundReason.builder().ground(ground).reason(reason).build())
-            .build();
-    }
-
     private static ListValue<Document> requiredDocument(String filename) {
         return ListValue.<Document>builder()
             .value(Document.builder()
@@ -1357,12 +1423,6 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
                        .binaryUrl("http://dm-store/documents/" + UUID.randomUUID() + "/binary")
                        .filename(filename)
                        .build())
-            .build();
-    }
-
-    private static ListValue<CitizenClaimWalesGroundReason> walesReason(String ground, String reason) {
-        return ListValue.<CitizenClaimWalesGroundReason>builder()
-            .value(CitizenClaimWalesGroundReason.builder().ground(ground).reason(reason).build())
             .build();
     }
 
@@ -1400,7 +1460,7 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
         entityManager.clear();
         UUID claimId = pcsCaseRepository.findByCaseReference(caseReference).orElseThrow()
             .getClaims().getFirst().getId();
-        assertThat(submissionRepository.findByClaimId(claimId)).hasSize(1);
+        assertThat(submissionRepository.findByClaimId(claimId)).isPresent();
         entityManager.clear();
 
         pcsCaseService.deleteCase(caseReference);

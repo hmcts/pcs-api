@@ -1,22 +1,26 @@
 package uk.gov.hmcts.reform.pcs.ccd.service;
 
-import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.ClaimFieldLimits;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.FieldChecks;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.FieldProblem;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.ServiceMethodRules;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Slf4j
 @Service
-@AllArgsConstructor
 public class NoticeDetailsService {
 
     private static final String FUTURE_DATETIME_ERROR = "The date and time cannot be today or in the future";
@@ -57,7 +61,30 @@ public class NoticeDetailsService {
             NoticeServiceMethod.OTHER, "The date the notice was served cannot be today or in the future"
     );
 
+    private static final String SERVICE_METHODS_FIELD = "serviceMethods";
+    private static final Set<String> DATE_FIELDS = Set.of("postedDate", "deliveredDate", "handedOverDate",
+                                                          "emailSentDate", "otherElectronicDate", "otherDate");
+    private static final Map<String, NoticeServiceMethod> METHOD_OF_FIELD = Map.ofEntries(
+            Map.entry("postedDate", NoticeServiceMethod.FIRST_CLASS_POST),
+            Map.entry("deliveredDate", NoticeServiceMethod.DELIVERED_PERMITTED_PLACE),
+            Map.entry("handedOverDate", NoticeServiceMethod.PERSONALLY_HANDED),
+            Map.entry("personName", NoticeServiceMethod.PERSONALLY_HANDED),
+            Map.entry("emailSentDate", NoticeServiceMethod.EMAIL),
+            Map.entry("emailAddress", NoticeServiceMethod.EMAIL),
+            Map.entry("otherElectronicDate", NoticeServiceMethod.OTHER_ELECTRONIC),
+            Map.entry("otherElectronicExplanation", NoticeServiceMethod.OTHER_ELECTRONIC),
+            Map.entry("otherDate", NoticeServiceMethod.OTHER),
+            Map.entry("otherExplanation", NoticeServiceMethod.OTHER)
+    );
+
     private final TextAreaValidationService textAreaValidationService;
+    private final Clock ukClock;
+
+    public NoticeDetailsService(TextAreaValidationService textAreaValidationService,
+                                @Qualifier("ukClock") Clock ukClock) {
+        this.textAreaValidationService = textAreaValidationService;
+        this.ukClock = ukClock;
+    }
 
     public List<String> validateNoticeDetails(PCSCase caseData) {
         List<String> errors = new ArrayList<>();
@@ -128,23 +155,18 @@ public class NoticeDetailsService {
             return errors;
         }
 
-        List<NoticeServiceMethod> methods = PrivateLandlordNoticeMethods.tickedMethods(noticeServedDetails);
-        if (methods.isEmpty()) {
-            errors.add(SELECT_SERVICE_METHOD_ERROR);
-        }
-
-        for (NoticeServiceMethod method : methods) {
-            String details = PrivateLandlordNoticeMethods.detailsFor(noticeServedDetails, method);
-            String detailsRequiredError = PRIVATE_LANDLORD_DETAILS_REQUIRED_ERRORS.get(method);
-            if (detailsRequiredError != null && StringUtils.isBlank(details)) {
-                errors.add(detailsRequiredError);
+        for (FieldProblem problem : ServiceMethodRules.check(noticeServedDetails, LocalDate.now(ukClock))) {
+            if (problem.field().equals(SERVICE_METHODS_FIELD)) {
+                errors.add(SELECT_SERVICE_METHOD_ERROR);
+                continue;
             }
-
-            LocalDate date = PrivateLandlordNoticeMethods.dateFor(noticeServedDetails, method);
-            if (date == null) {
-                errors.add(PRIVATE_LANDLORD_DATE_REQUIRED_ERRORS.get(method));
-            } else if (isTodayOrFutureDate(date)) {
-                errors.add(PRIVATE_LANDLORD_DATE_FUTURE_ERRORS.get(method));
+            NoticeServiceMethod method = METHOD_OF_FIELD.get(problem.field());
+            if (DATE_FIELDS.contains(problem.field())) {
+                errors.add(problem.kind() == FieldProblem.Kind.NOT_IN_PAST
+                               ? PRIVATE_LANDLORD_DATE_FUTURE_ERRORS.get(method)
+                               : PRIVATE_LANDLORD_DATE_REQUIRED_ERRORS.get(method));
+            } else {
+                errors.add(PRIVATE_LANDLORD_DETAILS_REQUIRED_ERRORS.get(method));
             }
         }
 
@@ -157,7 +179,7 @@ public class NoticeDetailsService {
                 TextAreaValidationService.FieldValidation.of(
                         noticeServedDetails.getEmailAddress(),
                         EMAIL_ADDRESS_LABEL,
-                        TextAreaValidationService.SHORT_TEXT_LIMIT
+                        ClaimFieldLimits.LEGAL_REP_NOTICE_EMAIL
                 ),
                 TextAreaValidationService.FieldValidation.of(
                         noticeServedDetails.getOtherElectronicExplanation(),
@@ -200,12 +222,11 @@ public class NoticeDetailsService {
     }
 
     private boolean isTodayOrFutureDate(LocalDate date) {
-        LocalDate today = LocalDate.now();
-        return date.isEqual(today) || date.isAfter(today);
+        return FieldChecks.isTodayOrLater(date, LocalDate.now(ukClock));
     }
 
     private boolean isTodayOrFutureDateTime(LocalDateTime dateTime) {
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ukClock);
         return dateTime.toLocalDate().isEqual(now.toLocalDate()) || dateTime.isAfter(now);
     }
 }

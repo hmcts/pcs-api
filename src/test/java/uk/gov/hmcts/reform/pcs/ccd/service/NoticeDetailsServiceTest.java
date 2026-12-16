@@ -1,11 +1,13 @@
 package uk.gov.hmcts.reform.pcs.ccd.service;
 
+import java.time.ZoneId;
+import java.time.Clock;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -29,8 +31,13 @@ class NoticeDetailsServiceTest {
     @Mock
     private TextAreaValidationService textAreaValidationService;
 
-    @InjectMocks
     private NoticeDetailsService noticeDetailsService;
+
+    @BeforeEach
+    void setUp() {
+        noticeDetailsService = new NoticeDetailsService(textAreaValidationService,
+                                                        Clock.system(ZoneId.of("Europe/London")));
+    }
 
     @ParameterizedTest(name = "[{index}] {0} with date={1} => expectNoErrors={2}")
     @MethodSource("dateBasedProvider")

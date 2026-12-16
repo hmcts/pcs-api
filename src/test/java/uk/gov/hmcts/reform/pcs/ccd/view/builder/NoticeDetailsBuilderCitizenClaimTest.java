@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.view.builder;
 
+import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -89,20 +90,11 @@ class NoticeDetailsBuilderCitizenClaimTest {
     }
 
     /**
-     * The date pcs-frontend resolves: the first populated of these fields, in this order.
+     * The date the notice was served: the date of the primary method, held in that method's own field.
      */
-    private static LocalDate frontendDate(NoticeServedDetails details) {
-        if (details.getPostedDate() != null) {
-            return details.getPostedDate();
-        }
-        if (details.getDeliveredDate() != null) {
-            return details.getDeliveredDate();
-        }
-        return java.util.stream.Stream.of(details.getHandedOverDateTime(), details.getEmailSentDateTime(),
-                                          details.getOtherElectronicDateTime(), details.getOtherDateTime())
-            .filter(java.util.Objects::nonNull)
-            .map(java.time.LocalDateTime::toLocalDate)
-            .findFirst().orElse(null);
+    private static LocalDate servedDate(NoticeServedDetails details) {
+        return details.getServiceMethod() == null
+            ? null : PrivateLandlordNoticeMethods.dateFor(details, details.getServiceMethod());
     }
 
     private static Stream<Arguments> creatorsCountriesAndPrimaryMethods() {
@@ -137,10 +129,11 @@ class NoticeDetailsBuilderCitizenClaimTest {
         NoticeServedDetails details = pcsCase.getNoticeServedDetails();
 
         assertThat(details.getServiceMethod()).isEqualTo(primary);
-        assertThat(frontendDate(details)).isEqualTo(FIRST_AUGUST);
+        assertThat(servedDate(details)).isEqualTo(FIRST_AUGUST);
         assertThat(details.getServiceMethods()).containsExactlyInAnyOrder(primary, other);
         assertThat(detailFor(details, primary)).isEqualTo(detailsOf(primary));
-        assertThat(detailFor(details, other)).isNull();
+        assertThat(detailFor(details, other)).isEqualTo(detailsOf(other));
+        assertThat(PrivateLandlordNoticeMethods.dateFor(details, other)).isEqualTo(THIRD_AUGUST);
 
         NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
 
@@ -169,7 +162,7 @@ class NoticeDetailsBuilderCitizenClaimTest {
         NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
 
         assertThat(pcsCase.getNoticeServedDetails().getServiceMethod()).isEqualTo(method);
-        assertThat(frontendDate(pcsCase.getNoticeServedDetails())).isEqualTo(THIRD_AUGUST);
+        assertThat(servedDate(pcsCase.getNoticeServedDetails())).isEqualTo(THIRD_AUGUST);
         assertThat(tab.getNoticeMethod()).isNull();
         assertThat(tab.getNoticeDate()).isEqualTo("3 August 2026");
         assertThat(tab.getNoticeServiceMethods()).singleElement()
@@ -215,7 +208,8 @@ class NoticeDetailsBuilderCitizenClaimTest {
         NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
 
         assertThat(pcsCase.getNoticeServedDetails().getServiceMethod()).isEqualTo(NoticeServiceMethod.EMAIL);
-        assertThat(pcsCase.getNoticeServedDetails().getPostedDate()).isEqualTo(THIRD_AUGUST);
+        assertThat(pcsCase.getNoticeServedDetails().getEmailSentDate()).isEqualTo(THIRD_AUGUST);
+        assertThat(pcsCase.getNoticeServedDetails().getPostedDate()).isNull();
         assertThat(pcsCase.getNoticeServedDetails().getEmailAddress()).isEqualTo("tom@example.com");
         assertThat(tab.getNoticeMethod()).isNull();
         assertThat(tab.getNoticeDate()).isEqualTo("3 August 2026");
@@ -273,7 +267,7 @@ class NoticeDetailsBuilderCitizenClaimTest {
         PCSCase pcsCase = loaded(LegislativeCountry.ENGLAND);
         NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
 
-        assertThat(frontendDate(pcsCase.getNoticeServedDetails())).isEqualTo(THIRD_AUGUST);
+        assertThat(servedDate(pcsCase.getNoticeServedDetails())).isEqualTo(THIRD_AUGUST);
         assertThat(tab.getNoticeDate()).isEqualTo("3 August 2026");
         assertThat(tab.getNoticeServiceMethods()).singleElement()
             .extracting(ListValue::getValue)
@@ -365,7 +359,7 @@ class NoticeDetailsBuilderCitizenClaimTest {
         NoticeTabDetails walesTab = underTest.buildNoticeTabDetails(loaded(LegislativeCountry.WALES), pcsCaseEntity);
 
         assertThat(england.getNoticeServedDetails().getServiceMethod()).isNull();
-        assertThat(frontendDate(england.getNoticeServedDetails())).isNull();
+        assertThat(servedDate(england.getNoticeServedDetails())).isNull();
         assertThat(englandTab.getNoticeServiceMethods()).isNull();
         assertThat(englandTab.getNoticeMethod()).isNull();
         assertThat(englandTab.getNoticeDate()).isEqualTo(NO_ANSWER);
@@ -381,7 +375,7 @@ class NoticeDetailsBuilderCitizenClaimTest {
         PCSCase pcsCase = loaded(LegislativeCountry.ENGLAND);
         NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, pcsCaseEntity);
 
-        assertThat(frontendDate(pcsCase.getNoticeServedDetails())).isNull();
+        assertThat(servedDate(pcsCase.getNoticeServedDetails())).isNull();
         assertThat(tab.getNoticeMethod()).isNull();
         assertThat(tab.getNoticeDate()).isEqualTo(NO_ANSWER);
     }

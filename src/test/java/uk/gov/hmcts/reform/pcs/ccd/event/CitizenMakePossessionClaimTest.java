@@ -30,10 +30,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimSu
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimSubmitService.SubmittedClaim;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimValidator;
 import uk.gov.hmcts.reform.pcs.feesandpay.event.ClaimIssuePayment;
-import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
-import java.math.BigDecimal;
 import java.util.Map;
 import java.util.Optional;
 
@@ -142,12 +140,13 @@ class CitizenMakePossessionClaimTest extends BaseEventTest {
     void shouldRefuseAnIncompleteClaimAndKeepTheDraft() {
         whenCaseIsIn(LegislativeCountry.ENGLAND);
         CitizenPossessionClaim draft = savedDraft();
-        draft.setTenancy(null);
+        draft.setTenancyLicenceDetails(null);
         when(caseService.loadDraft(TEST_CASE_REFERENCE)).thenReturn(Optional.of(draft));
 
         SubmitResponse<State> response = callSubmitHandler(reviewed(DRAFT_VERSION));
 
-        assertThat(response.getErrors()).containsExactly("REQUIRED:tenancy.tenancyType");
+        assertThat(response.getErrors())
+            .containsExactly("REQUIRED:tenancy_PrivateLandlordTypeOfTenancyLicence");
         verify(submitService, never()).submit(any(), any(), any());
         verify(caseService, never()).deleteDraft(anyLong());
     }
@@ -167,9 +166,8 @@ class CitizenMakePossessionClaimTest extends BaseEventTest {
         whenCaseIsIn(LegislativeCountry.ENGLAND);
         CitizenPossessionClaim draft = savedDraft();
         when(caseService.loadDraft(TEST_CASE_REFERENCE)).thenReturn(Optional.of(draft));
-        FeeDetails fee = FeeDetails.builder().feeAmount(new BigDecimal("404.00")).build();
         when(submitService.submit(eq(pcsCaseEntity), eq(draft), any()))
-            .thenReturn(new SubmittedClaim("2026-1234", fee));
+            .thenReturn(new SubmittedClaim("2026-1234", "40400"));
 
         SubmitResponse<State> response = callSubmitHandler(reviewed(DRAFT_VERSION));
 
