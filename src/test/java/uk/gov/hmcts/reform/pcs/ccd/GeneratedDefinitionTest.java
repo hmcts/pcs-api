@@ -48,7 +48,9 @@ class GeneratedDefinitionTest {
     private static final Set<String> DOCUMENT_PROFILES = union(PARTY_VISIBLE_PROFILES, Set.of(
         "[CLAIMANTSOLICITOR]", "[DEFENDANTSOLICITOR]",
         // HDPI-9526: team leaders move documents between Case File View folders
-        "ctsc-team-leader", "hearing-centre-team-leader", "wlu-team-leader"
+        "ctsc-team-leader", "hearing-centre-team-leader", "wlu-team-leader",
+        // HDPI-7344: bailiff admins read the Case File View for the N54
+        "bailiff-admin"
     ));
 
     /** field id -> profiles with R. */
