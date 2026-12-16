@@ -7,9 +7,9 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
@@ -248,7 +248,7 @@ public class NotificationService {
         }
     }
 
-    private static String citizenClaimantEmail(CitizenClaimClaimant claimant, UserInfo user) {
+    private static String citizenClaimantEmail(ClientClaimantDetails claimant, UserInfo user) {
         if (claimant != null && claimant.getContactByEmail() == VerticalYesNo.NO
             && !isBlank(claimant.getEmailAddress())) {
             return claimant.getEmailAddress();
@@ -274,7 +274,22 @@ public class NotificationService {
         );
     }
 
+    /**
+     * Emails the claimant that their claim is issued. A claimant who made the claim in the citizen service gets the
+     * citizen template, which links to their claim's dashboard there, because they can't open Manage Case. While
+     * that template has no id for the current release (it has none before release 1.4), they get the same email as
+     * any other claimant.
+     */
     public EmailNotificationResponse sendClaimantClaimIssuedEmailNotification(ClaimEntity claim) {
+        if (claim.isCitizenClaim() && templateConfiguration.isConfigured(EmailTemplate.CITIZEN_CLAIM_ISSUED)) {
+            return sendEmail(
+                claimantRecipient(claim),
+                EmailTemplate.CITIZEN_CLAIM_ISSUED,
+                NotificationClaimType.POSSESSION_CLAIM,
+                notificationPersonalisationFactory.forCitizenClaimant(claim)
+            );
+        }
+
         return sendEmail(
             claimantRecipient(claim),
             EmailTemplate.MAKE_A_CLAIM_CLAIM_ISSUED,

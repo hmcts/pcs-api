@@ -53,7 +53,7 @@ class DocumentEntityTest {
     void shouldTakeDocumentIdFromUrlWhenMissingBeforePersist() {
         UUID documentId = UUID.fromString("16b2bed8-2c9a-4b4f-b3f6-c45ec6f85ff2");
         DocumentEntity entity = DocumentEntity.builder()
-            .url("http://dm-store-aat.service.core-compute-aat.internal/documents/" + documentId)
+            .url("http://dm-store/documents/" + documentId)
             .build();
 
         entity.prePersist();
