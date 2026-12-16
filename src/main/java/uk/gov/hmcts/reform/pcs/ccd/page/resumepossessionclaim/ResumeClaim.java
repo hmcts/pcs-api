@@ -17,6 +17,8 @@ import uk.gov.hmcts.reform.pcs.exception.UnsubmittedDataException;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.util.Optional;
+
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
 
@@ -80,7 +82,8 @@ public class ResumeClaim implements CcdPageConfiguration {
             caseData.setFeatureFlags(currentFeatureFlags);
             if (!featureToggleService.isEnabled(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM)) {
                 caseData.setClaimMadeFor(null);
-                caseData.setClientClaimantDetails(null);
+                Optional.ofNullable(caseData.getPrivateLandlordClaim())
+                    .ifPresent(claim -> claim.setClientClaimantDetails(null));
             }
         }
 

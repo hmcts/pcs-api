@@ -212,6 +212,24 @@ class TenancyLicenceServiceTest {
     }
 
     @ParameterizedTest
+    @CsvSource({"YES, ", "NO, Never given one"})
+    void shouldStoreWhetherThereIsACopyOfTheOccupationContractAndWhyNot(VerticalYesNo hasCopy,
+                                                                       String expectedReason) {
+        OccupationLicenceDetailsWales occupationLicenceDetails = OccupationLicenceDetailsWales.builder()
+            .occupationLicenceTypeWales(OccupationLicenceTypeWales.STANDARD_CONTRACT)
+            .hasCopyOfLicence(hasCopy)
+            .reasonsForNoLicenceDocuments("Never given one")
+            .build();
+        when(pcsCase.getLegislativeCountry()).thenReturn(LegislativeCountry.WALES);
+        when(pcsCase.getOccupationLicenceDetailsWales()).thenReturn(occupationLicenceDetails);
+
+        TenancyLicenceEntity tenancyLicenceEntity = underTest.createTenancyLicenceEntity(pcsCase);
+
+        assertThat(tenancyLicenceEntity.getHasCopyOfTenancyLicence()).isEqualTo(hasCopy);
+        assertThat(tenancyLicenceEntity.getReasonsForNoTenancyLicence()).isEqualTo(expectedReason);
+    }
+
+    @ParameterizedTest
     @EnumSource(value = RentPaymentFrequency.class, names = {"WEEKLY", "FORTNIGHTLY", "MONTHLY"})
     void shouldSetRentDetailsForNonOtherFrequency(RentPaymentFrequency rentFrequency) {
         // Given

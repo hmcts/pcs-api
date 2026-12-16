@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
@@ -58,7 +59,10 @@ public class CheckingNotice implements CcdPageConfiguration {
                         </section>
                         """)
                 .mandatory(PCSCase::getNoticeServed)
-                .mandatory(PCSCase::getNoticeNotServedReason, and("noticeServed=\"No\"", PRIVATE_LANDLORD))
+                .complex(PCSCase::getPrivateLandlordClaim)
+                    .mandatory(PrivateLandlordClaim::getNoticeNotServedReason,
+                               and("noticeServed=\"No\"", PRIVATE_LANDLORD))
+                .done()
                 .label("checkingNotice-saveAndReturn", CommonPageContent.SAVE_AND_RETURN);
     }
 
@@ -69,11 +73,11 @@ public class CheckingNotice implements CcdPageConfiguration {
 
         if (caseData.isPrivateLandlordCase()) {
             if (caseData.getNoticeServed() == YesOrNo.YES) {
-                caseData.setNoticeNotServedReason(null);
+                caseData.privateLandlordClaim().setNoticeNotServedReason(null);
             } else if (caseData.getNoticeServed() == YesOrNo.NO) {
                 caseData.setNoticeServedDetails(new NoticeServedDetails());
                 List<String> errors = textAreaValidationService.validateSingleTextArea(
-                    caseData.getNoticeNotServedReason(),
+                    caseData.privateLandlordClaim().getNoticeNotServedReason(),
                     PCSCase.NOTICE_NOT_SERVED_REASON_LABEL,
                     TextAreaValidationService.MEDIUM_TEXT_LIMIT
                 );

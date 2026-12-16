@@ -193,6 +193,25 @@ class NotificationPersonalisationFactoryTest {
     }
 
     @Nested
+    @DisplayName("forCitizenClaimant (ClaimEntity)")
+    class ForCitizenClaimantTests {
+        @Test
+        @DisplayName("Should link a citizen claimant to their claim's dashboard in the citizen service")
+        void shouldLinkToClaimantDashboard() {
+            ClaimEntity claim = createClaim(stubClaimantParty());
+
+            Map<String, Object> map = factory.forCitizenClaimant(claim).toMap();
+
+            assertThat(map)
+                .containsEntry("firstName", "Jane")
+                .containsEntry("lastName", "Smith")
+                .containsEntry("caseNumber", "1234-5678-90")
+                .containsEntry("caseName", "Jane Smith vs John Doe")
+                .containsEntry("nextStepUrl", "frontEndUrl/case/1234567890/claimant-dashboard");
+        }
+    }
+
+    @Nested
     @DisplayName("forClaimant (ClaimEntity)")
     class ForClaimantEntityTests {
         @Test
@@ -256,25 +275,6 @@ class NotificationPersonalisationFactoryTest {
     }
 
     @Nested
-    @DisplayName("forCitizenClaimant (ClaimEntity)")
-    class ForCitizenClaimantTests {
-        @Test
-        @DisplayName("Should link a citizen claimant to their claim's dashboard in the citizen service")
-        void shouldLinkToClaimantDashboard() {
-            ClaimEntity claim = createClaim(stubClaimantParty());
-
-            Map<String, Object> map = factory.forCitizenClaimant(claim).toMap();
-
-            assertThat(map)
-                .containsEntry("firstName", "Jane")
-                .containsEntry("lastName", "Smith")
-                .containsEntry("caseNumber", "1234-5678-90")
-                .containsEntry("caseName", "Jane Smith vs John Doe")
-                .containsEntry("nextStepUrl", "frontEndUrl/case/1234567890/claimant-dashboard");
-        }
-    }
-
-    @Nested
     @DisplayName("forClaimant (caseReference, PCSCase)")
     class ForClaimantPcsCaseTests {
         @Test
@@ -299,7 +299,7 @@ class NotificationPersonalisationFactoryTest {
         void shouldAddressTheFirmAndNameTheClientWhenTheClaimIsForAClient() {
             PCSCase pcsCase = createPcsCase(VerticalYesNo.YES, "Firm name", null);
             pcsCase.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
-            pcsCase.setClientClaimantDetails(ClientClaimantDetails.builder()
+            pcsCase.privateLandlordClaim().setClientClaimantDetails(ClientClaimantDetails.builder()
                                                  .clientClaimantType(ClientClaimantType.ORGANISATION)
                                                  .organisationName("Acme Lettings Ltd")
                                                  .build());
@@ -319,7 +319,7 @@ class NotificationPersonalisationFactoryTest {
             pcsCase.getClaimantInformation().setOrgNameFound(YesOrNo.NO);
             pcsCase.getClaimantInformation().setFallbackClaimantName("Typed Firm");
             pcsCase.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
-            pcsCase.setClientClaimantDetails(ClientClaimantDetails.builder()
+            pcsCase.privateLandlordClaim().setClientClaimantDetails(ClientClaimantDetails.builder()
                                                  .clientClaimantType(ClientClaimantType.ORGANISATION)
                                                  .organisationName("Acme Lettings Ltd")
                                                  .build());
@@ -335,7 +335,7 @@ class NotificationPersonalisationFactoryTest {
             PCSCase pcsCase = createPcsCase(VerticalYesNo.YES, "Firm name", null);
             pcsCase.setClaimantInformation(null);
             pcsCase.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
-            pcsCase.setClientClaimantDetails(ClientClaimantDetails.builder()
+            pcsCase.privateLandlordClaim().setClientClaimantDetails(ClientClaimantDetails.builder()
                                                  .clientClaimantType(ClientClaimantType.ORGANISATION)
                                                  .organisationName("Acme Lettings Ltd")
                                                  .build());

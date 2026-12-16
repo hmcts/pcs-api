@@ -1,5 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -68,6 +70,9 @@ public class PrivateLandlordTenancyAnswersCleaner {
         if (type == CombinedLicenceType.REGULATED_TENANCY && !grounds(caseData).hasRegulatedGround1()) {
             grounds(caseData).setRegulatedOwedRent(null);
         }
+        if (type != CombinedLicenceType.ASSURED_TENANCY) {
+            caseData.setClaimDueToRentArrears(YesOrNo.from(claimsRentArrears(caseData, type)));
+        }
 
         if (rentSectionRoutingService.shouldShowRentSection(caseData) != YesOrNo.YES) {
             caseData.setRentDetails(new RentDetails());
@@ -97,6 +102,21 @@ public class PrivateLandlordTenancyAnswersCleaner {
         }
     }
 
+
+    /**
+     * Whether a claim on a tenancy other than an assured one is for rent arrears: on a regulated tenancy, rent owed
+     * with Ground 1; on an excluded or other tenancy, the rent arrears ground. An assured tenancy asks it directly.
+     */
+    private static boolean claimsRentArrears(PCSCase caseData, CombinedLicenceType type) {
+        if (type == CombinedLicenceType.REGULATED_TENANCY) {
+            return grounds(caseData).hasRegulatedGround1()
+                && grounds(caseData).getRegulatedOwedRent() == VerticalYesNo.YES;
+        }
+        IntroductoryDemotedOtherGroundsForPossession grounds =
+            caseData.getIntroductoryDemotedOrOtherGroundsForPossession();
+        return grounds != null && grounds.getIntroductoryDemotedOrOtherGrounds() != null
+            && grounds.getIntroductoryDemotedOrOtherGrounds().contains(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS);
+    }
 
     private static boolean hasAssuredAnswers(PCSCase caseData) {
         PrivateLandlordGroundsForPossession grounds = grounds(caseData);

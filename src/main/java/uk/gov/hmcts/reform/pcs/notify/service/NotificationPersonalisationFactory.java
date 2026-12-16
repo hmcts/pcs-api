@@ -8,11 +8,9 @@ import org.apache.commons.lang3.StringUtils;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -167,11 +165,11 @@ public class NotificationPersonalisationFactory {
             .build();
     }
 
-    private static String citizenClaimantName(CitizenClaimantDetails claimant) {
+    private static String citizenClaimantName(ClaimantContactDetails claimant) {
         if (claimant == null) {
             return null;
         }
-        String name = claimant.getIndividualOrOrganisation() == CitizenClaimantKind.ORGANISATION
+        String name = claimant.isOrganisation()
             ? StringUtils.trimToEmpty(claimant.getOrganisationName())
             : PersonNames.joinName(claimant.getFirstName(), claimant.getLastName());
         return name.isEmpty() ? null : name;
@@ -185,7 +183,7 @@ public class NotificationPersonalisationFactory {
         return name.isEmpty() ? StringUtils.trimToEmpty(user.getName()) : name;
     }
 
-    private static Party toCitizenDraftParty(CitizenClaimDefendant defendant) {
+    private static Party toCitizenDraftParty(DefendantDetails defendant) {
         boolean named = defendant.getNameKnown() == VerticalYesNo.YES
             && StringUtils.isNotBlank(defendant.getFirstName())
             && StringUtils.isNotBlank(defendant.getLastName());

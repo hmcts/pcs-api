@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim;
 
 import lombok.AllArgsConstructor;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
@@ -18,6 +17,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.AddressValidator;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.ClaimantNameRules;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.FieldProblem;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -116,21 +117,26 @@ public class AdditionalClaimantsPage implements CcdPageConfiguration {
         AdditionalClaimantType type = claimant == null ? null : claimant.getClaimantType();
         if (type == null) {
             errors.add(TYPE_REQUIRED.formatted(number));
-        } else if (type == AdditionalClaimantType.INDIVIDUAL) {
-            if (StringUtils.isBlank(claimant.getFirstName())) {
-                errors.add(FIRST_NAME_REQUIRED.formatted(number));
-            }
-            if (StringUtils.isBlank(claimant.getLastName())) {
-                errors.add(LAST_NAME_REQUIRED.formatted(number));
-            }
-        } else if (StringUtils.isBlank(claimant.getOrganisationName())) {
-            errors.add(ORGANISATION_NAME_REQUIRED.formatted(number));
+        } else {
+            // Names longer than their column are refused by the definition's field limits
+            ClaimantNameRules.check(claimant).stream()
+                .filter(problem -> problem.kind() == FieldProblem.Kind.REQUIRED)
+                .map(problem -> nameRequiredMessage(problem).formatted(number))
+                .forEach(errors::add);
         }
 
         AddressUK address = claimant == null || claimant.getAddress() == null
             ? AddressUK.builder().build() : claimant.getAddress();
         errors.addAll(addressValidator.validateAddressFields(address, ADDRESS_SECTION_HINT.formatted(number)));
         return errors;
+    }
+
+    private static String nameRequiredMessage(FieldProblem problem) {
+        return switch (problem.field()) {
+            case ClaimantNameRules.FIRST_NAME -> FIRST_NAME_REQUIRED;
+            case ClaimantNameRules.LAST_NAME -> LAST_NAME_REQUIRED;
+            default -> ORGANISATION_NAME_REQUIRED;
+        };
     }
 
     private static void dropTheOtherKindOfName(AdditionalClaimantDetails claimant) {

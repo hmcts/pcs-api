@@ -1,14 +1,14 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DocumentServiceDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WalesDocuments;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WelshCompliance;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFixtures;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
@@ -46,7 +46,7 @@ class CitizenPossessionClaimWalesLandlordTest {
     @Test
     void shouldBlockAClaimWhoseWrittenTermsWereNotServed() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        claim.getTenancy().setWrittenTermsServed(VerticalYesNo.NO);
+        claim.getWelshCompliance().setWrittenTermsServed(VerticalYesNo.NO);
 
         assertThat(claim.walesBlocks()).containsExactly(BLOCK_WRITTEN_TERMS_NOT_SERVED);
         assertThat(validate(claim)).containsExactly("BLOCKED:" + BLOCK_WRITTEN_TERMS_NOT_SERVED);
@@ -55,7 +55,7 @@ class CitizenPossessionClaimWalesLandlordTest {
     @Test
     void shouldBlockOnlyWhenNeitherLicensedNorUsingALicensedAgent() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        CitizenClaimTenancy tenancy = claim.getTenancy();
+        WelshCompliance tenancy = claim.getWelshCompliance();
         tenancy.setRentSmartWalesLicensed(VerticalYesNo.NO);
         tenancy.setLicensedAgentAppointed(VerticalYesNo.YES);
         tenancy.setLicensedAgentName("Agent Ltd");
@@ -70,36 +70,36 @@ class CitizenPossessionClaimWalesLandlordTest {
     @Test
     void shouldNeedTheRegistrationNumberOrTheAgentsDetails() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        claim.getTenancy().setLandlordRegistrationNumber(null);
-        assertThat(validate(claim)).containsExactly("REQUIRED:tenancy.landlordRegistrationNumber");
+        claim.getWelshCompliance().setLandlordRegistrationNumber(null);
+        assertThat(validate(claim)).containsExactly("REQUIRED:welshCompliance.landlordRegistrationNumber");
 
-        claim.getTenancy().setRentSmartWalesLicensed(VerticalYesNo.NO);
-        claim.getTenancy().setLicensedAgentAppointed(VerticalYesNo.YES);
-        assertThat(validate(claim)).containsExactly("REQUIRED:tenancy.licensedAgentName",
-                                                    "REQUIRED:tenancy.licensedAgentRegistrationNumber");
+        claim.getWelshCompliance().setRentSmartWalesLicensed(VerticalYesNo.NO);
+        claim.getWelshCompliance().setLicensedAgentAppointed(VerticalYesNo.YES);
+        assertThat(validate(claim)).containsExactly("REQUIRED:welshCompliance.licensedAgentName",
+                                                    "REQUIRED:welshCompliance.licensedAgentRegistrationNumber");
     }
 
     @Test
     void shouldLimitTheRentSmartWalesNumbersToFortyCharacters() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        claim.getTenancy().setLandlordRegistrationNumber("RN" + "R".repeat(38));
+        claim.getWelshCompliance().setLandlordRegistrationNumber("RN" + "R".repeat(38));
         assertThat(validate(claim)).isEmpty();
 
-        claim.getTenancy().setLandlordRegistrationNumber("RN" + "R".repeat(39));
-        assertThat(validate(claim)).containsExactly("TOO_LONG:tenancy.landlordRegistrationNumber");
+        claim.getWelshCompliance().setLandlordRegistrationNumber("RN" + "R".repeat(39));
+        assertThat(validate(claim)).containsExactly("TOO_LONG:welshCompliance.landlordRegistrationNumber");
 
-        claim.getTenancy().setRentSmartWalesLicensed(VerticalYesNo.NO);
-        claim.getTenancy().setLicensedAgentAppointed(VerticalYesNo.YES);
-        claim.getTenancy().setLicensedAgentName("Agent Ltd");
-        claim.getTenancy().setLicensedAgentRegistrationNumber("LR" + "L".repeat(39));
-        assertThat(validate(claim)).containsExactly("TOO_LONG:tenancy.licensedAgentRegistrationNumber");
+        claim.getWelshCompliance().setRentSmartWalesLicensed(VerticalYesNo.NO);
+        claim.getWelshCompliance().setLicensedAgentAppointed(VerticalYesNo.YES);
+        claim.getWelshCompliance().setLicensedAgentName("Agent Ltd");
+        claim.getWelshCompliance().setLicensedAgentRegistrationNumber("LR" + "L".repeat(39));
+        assertThat(validate(claim)).containsExactly("TOO_LONG:welshCompliance.licensedAgentRegistrationNumber");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"RN1", "rn1", "  Rn1  "})
     void shouldAcceptALandlordRegistrationNumberStartingWithRnInAnyCase(String number) {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        claim.getTenancy().setLandlordRegistrationNumber(number);
+        claim.getWelshCompliance().setLandlordRegistrationNumber(number);
 
         assertThat(validate(claim)).isEmpty();
     }
@@ -108,9 +108,9 @@ class CitizenPossessionClaimWalesLandlordTest {
     @ValueSource(strings = {"LR1", "RSW-1", "1RN", "R N1"})
     void shouldRefuseALandlordRegistrationNumberNotStartingWithRn(String number) {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        claim.getTenancy().setLandlordRegistrationNumber(number);
+        claim.getWelshCompliance().setLandlordRegistrationNumber(number);
 
-        assertThat(validate(claim)).containsExactly("INVALID_FORMAT:tenancy.landlordRegistrationNumber");
+        assertThat(validate(claim)).containsExactly("INVALID_FORMAT:welshCompliance.landlordRegistrationNumber");
     }
 
     @ParameterizedTest
@@ -126,20 +126,20 @@ class CitizenPossessionClaimWalesLandlordTest {
     void shouldRefuseAnAgentLicenceNumberNotStartingWithLr(String number) {
         CitizenPossessionClaim claim = licensedAgentClaim(number);
 
-        assertThat(validate(claim)).containsExactly("INVALID_FORMAT:tenancy.licensedAgentRegistrationNumber");
+        assertThat(validate(claim)).containsExactly("INVALID_FORMAT:welshCompliance.licensedAgentRegistrationNumber");
     }
 
     @Test
     void shouldNotCheckThePrefixOfALandlordRegistrationNumberWhenTheAgentIsUsed() {
         CitizenPossessionClaim claim = licensedAgentClaim("LR1");
-        claim.getTenancy().setLandlordRegistrationNumber("AG-1");
+        claim.getWelshCompliance().setLandlordRegistrationNumber("AG-1");
 
         assertThat(validate(claim)).isEmpty();
     }
 
     private static CitizenPossessionClaim licensedAgentClaim(String agentNumber) {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        CitizenClaimTenancy tenancy = claim.getTenancy();
+        WelshCompliance tenancy = claim.getWelshCompliance();
         tenancy.setRentSmartWalesLicensed(VerticalYesNo.NO);
         tenancy.setLicensedAgentAppointed(VerticalYesNo.YES);
         tenancy.setLicensedAgentName("Agent Ltd");
@@ -151,22 +151,25 @@ class CitizenPossessionClaimWalesLandlordTest {
     @ValueSource(strings = {"epcUpload", "epcServed", "gasUpload", "gasServed", "eicrUpload", "eicrServed"})
     void shouldBlockAMissingMandatoryDocumentOnlyWithTheSection178Ground(String answer) {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        claim.getTenancy().setHasGasSafetyReport(VerticalYesNo.YES);
-        claim.getTenancy().setGasSafetyReportServed(VerticalYesNo.YES);
-        claim.getTenancy().setGasSafetyReportService(
+        claim.getRequiredDocumentsWales().setHasGasSafetyReport(VerticalYesNo.YES);
+        claim.getWelshCompliance().setGasSafetyReportServed(VerticalYesNo.YES);
+        claim.getWelshCompliance().setGasSafetyReportService(
             CitizenPossessionClaimFixtures.postedOn(LocalDate.of(2025, 1, 10)));
-        answerNo(claim.getTenancy(), answer);
+        answerNo(claim, answer);
 
         assertThat(claim.walesBlocks()).isEmpty();
 
-        claim.getGrounds().setWalesMandatoryGrounds(Set.of(MandatoryGroundWales.LANDLORD_NOTICE_PERIODIC_S178));
+        claim.getGroundsForPossessionWales()
+            .setMandatoryGrounds(Set.of(MandatoryGroundWales.LANDLORD_NOTICE_PERIODIC_S178));
         assertThat(claim.walesBlocks()).containsExactly(BLOCK_MANDATORY_DOCUMENT_MISSING);
     }
 
     @Test
     void shouldNotBlockAnEnglandClaim() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeClaim();
-        claim.getTenancy().setWrittenTermsServed(VerticalYesNo.NO);
+        claim.setWelshCompliance(new WelshCompliance());
+        claim.setRequiredDocumentsWales(new WalesDocuments());
+        claim.getWelshCompliance().setWrittenTermsServed(VerticalYesNo.NO);
 
         assertThat(claim.walesBlocks()).isEmpty();
     }
@@ -174,45 +177,55 @@ class CitizenPossessionClaimWalesLandlordTest {
     @Test
     void shouldNeedHowEachDocumentWasServedOrWhyNot() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        claim.getTenancy().setEnergyPerformanceService(CitizenClaimServiceDetails.builder()
-                                                           .methods(Set.of(CitizenClaimNoticeMethod.EMAIL))
+        claim.getWelshCompliance().setEnergyPerformanceService(DocumentServiceDetails.builder()
+                                                           .methods(Set.of(NoticeServiceMethod.EMAIL))
                                                            .build());
-        claim.getTenancy().setNoGasSafetyReportServedReason(null);
-        claim.getTenancy().setElectricalInstallationServed(null);
+        claim.getWelshCompliance().setNoGasSafetyReportServedReason(null);
+        claim.getWelshCompliance().setElectricalInstallationServed(null);
 
         assertThat(validate(claim)).containsExactly(
-            "REQUIRED:tenancy.energyPerformanceService.emailedTo",
-            "REQUIRED:tenancy.energyPerformanceService.emailedDate",
-            "REQUIRED:tenancy.gasSafetyReportNotServedReason",
-            "REQUIRED:tenancy.electricalInstallationServed"
+            "REQUIRED:welshCompliance.energyPerformanceService.emailedTo",
+            "REQUIRED:welshCompliance.energyPerformanceService.emailedDate",
+            "REQUIRED:welshCompliance.noGasSafetyReportServedReason",
+            "REQUIRED:welshCompliance.electricalInstallationServed"
         );
     }
 
     @Test
     void shouldNeedTheDepositAndHmoAnswers() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        claim.getTenancy().setDepositProtected(VerticalYesNo.NO);
-        claim.getTenancy().setHouseInMultipleOccupation(VerticalYesNo.YES);
-        claim.getTenancy().setHmoLicenceAvailable(VerticalYesNo.NO);
+        claim.getWelshCompliance().setDepositProtected(VerticalYesNo.NO);
+        claim.getWelshCompliance().setHouseInMultipleOccupation(VerticalYesNo.YES);
+        claim.getWelshCompliance().setHmoLicenceAvailable(VerticalYesNo.NO);
 
-        assertThat(validate(claim)).containsExactly("REQUIRED:tenancy.depositNotProtectedReason",
-                                                    "REQUIRED:tenancy.noHmoLicenceReason");
+        assertThat(validate(claim)).containsExactly("REQUIRED:welshCompliance.depositNotProtectedReason",
+                                                    "REQUIRED:welshCompliance.noHmoLicenceReason");
     }
 
     @Test
     void shouldNeedTheTypedNoticeTypeInWalesInsteadOfTheChoice() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        claim.getNotice().setWalesNoticeType(" ");
-        claim.getNotice().setNoticeType(CitizenClaimNoticeType.NOTICE_TO_QUIT);
+        claim.getWalesNoticeDetails().setTypeOfNoticeServed(" ");
+        claim.getNoticeServedDetails().setNoticeType(NoticeType.NOTICE_TO_QUIT);
 
-        assertThat(validate(claim)).containsExactly("REQUIRED:notice.walesNoticeType");
-        assertThat(applicableAnswers.of(claim).getNotice().getNoticeType()).isNull();
+        assertThat(validate(claim)).containsExactly("REQUIRED:walesTypeOfNoticeServed");
+        assertThat(applicableAnswers.of(claim).getNoticeServedDetails().getNoticeType()).isNull();
+    }
+
+    @Test
+    void shouldLimitTheTypedWalesNoticeTypeToTheLengthTheCaseFieldAllows() {
+        CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
+        claim.getWalesNoticeDetails().setTypeOfNoticeServed("x".repeat(10));
+        assertThat(validate(claim)).isEmpty();
+
+        claim.getWalesNoticeDetails().setTypeOfNoticeServed("x".repeat(11));
+        assertThat(validate(claim)).containsExactly("TOO_LONG:walesTypeOfNoticeServed");
     }
 
     @Test
     void shouldKeepOnlyTheAnswersDownTheBranchesTaken() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        CitizenClaimTenancy tenancy = claim.getTenancy();
+        WelshCompliance tenancy = claim.getWelshCompliance();
         tenancy.setNoEnergyPerformanceServedReason("Left from No");
         tenancy.getEnergyPerformanceService().setHandedToName("Left from handed");
         tenancy.setGasSafetyReportService(CitizenPossessionClaimFixtures.postedOn(LocalDate.of(2025, 1, 1)));
@@ -221,7 +234,7 @@ class CitizenPossessionClaimWalesLandlordTest {
         tenancy.setDepositNotProtectedReason("Left from No");
         tenancy.setHmoLicenceAvailable(VerticalYesNo.YES);
 
-        CitizenClaimTenancy applicable = applicableAnswers.of(claim).getTenancy();
+        WelshCompliance applicable = applicableAnswers.of(claim).getWelshCompliance();
 
         assertThat(applicable.getNoEnergyPerformanceServedReason()).isNull();
         assertThat(applicable.getEnergyPerformanceService().getHandedToName()).isNull();
@@ -236,9 +249,9 @@ class CitizenPossessionClaimWalesLandlordTest {
     @Test
     void shouldAskNothingAfterUnservedWrittenTerms() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
-        claim.getTenancy().setWrittenTermsServed(VerticalYesNo.NO);
+        claim.getWelshCompliance().setWrittenTermsServed(VerticalYesNo.NO);
 
-        CitizenClaimTenancy applicable = applicableAnswers.of(claim).getTenancy();
+        WelshCompliance applicable = applicableAnswers.of(claim).getWelshCompliance();
 
         assertThat(applicable.getWrittenTermsService()).isNull();
         assertThat(applicable.getWrittenTermsAvailable()).isNull();
@@ -249,41 +262,38 @@ class CitizenPossessionClaimWalesLandlordTest {
     void shouldClearTheWalesAnswersAndChecklistForAPropertyInEngland() {
         CitizenPossessionClaim claim = CitizenPossessionClaimFixtures.completeWalesClaim();
         claim.getEligibility().setLegislativeCountry(LegislativeCountry.ENGLAND);
-        claim.setOtherInformation(CitizenClaimOtherInformation.builder()
-                                      .uploadedDocumentChecklist(Set.of(UploadedDocumentChecklistType.DEPOSIT_SCHEME))
-                                      .build());
+        claim.setDocumentsYouveUploaded(Set.of(UploadedDocumentChecklistType.DEPOSIT_SCHEME));
 
         CitizenPossessionClaim applicable = applicableAnswers.of(claim);
 
-        assertThat(applicable.getTenancy().getWrittenTermsServed()).isNull();
-        assertThat(applicable.getTenancy().getRentSmartWalesLicensed()).isNull();
-        assertThat(applicable.getTenancy().getDepositReceived()).isNull();
-        assertThat(applicable.getTenancy().getEnergyPerformanceServed()).isNull();
-        assertThat(applicable.getNotice().getWalesNoticeType()).isNull();
-        assertThat(applicable.getOtherInformation().getUploadedDocumentChecklist()).isNull();
+        assertThat(applicable.getWelshCompliance()).isNull();
+        assertThat(applicable.getRequiredDocumentsWales()).isNull();
+        assertThat(applicable.getWalesNoticeDetails()).isNull();
+        assertThat(applicable.getDocumentsYouveUploaded()).isNull();
     }
 
-    private static void answerNo(CitizenClaimTenancy tenancy, String answer) {
+    private static void answerNo(CitizenPossessionClaim claim, String answer) {
+        WelshCompliance tenancy = claim.getWelshCompliance();
         switch (answer) {
             case "epcUpload" -> {
-                tenancy.setHasEnergyPerformanceCertificate(VerticalYesNo.NO);
-                tenancy.setNoEnergyPerformanceCertificateReason("Lost");
+                claim.getRequiredDocumentsWales().setHasEnergyPerformanceCertificate(VerticalYesNo.NO);
+                claim.getRequiredDocumentsWales().setNoEpcReason("Lost");
             }
             case "epcServed" -> {
                 tenancy.setEnergyPerformanceServed(VerticalYesNo.NO);
                 tenancy.setNoEnergyPerformanceServedReason("Not given");
             }
             case "gasUpload" -> {
-                tenancy.setHasGasSafetyReport(VerticalYesNo.NO);
-                tenancy.setNoGasSafetyReportReason("Lost");
+                claim.getRequiredDocumentsWales().setHasGasSafetyReport(VerticalYesNo.NO);
+                claim.getRequiredDocumentsWales().setNoGasReportReason("Lost");
             }
             case "gasServed" -> {
                 tenancy.setGasSafetyReportServed(VerticalYesNo.NO);
                 tenancy.setNoGasSafetyReportServedReason("Not given");
             }
             case "eicrUpload" -> {
-                tenancy.setHasElectricalInstallationConditionReport(VerticalYesNo.NO);
-                tenancy.setNoElectricalInstallationConditionReason("Lost");
+                claim.getRequiredDocumentsWales().setHasElectricalInstallationConditionReport(VerticalYesNo.NO);
+                claim.getRequiredDocumentsWales().setNoEicrReason("Lost");
             }
             default -> {
                 tenancy.setElectricalInstallationServed(VerticalYesNo.NO);

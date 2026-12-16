@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,7 +17,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -32,7 +32,6 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
-import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.Set;
 
@@ -246,13 +245,7 @@ class CitizenPossessionClaimCaseServiceTest {
         CitizenPossessionClaim claim = CitizenPossessionClaim.builder()
             .propertyAddress(ADDRESS)
             .draftVersion(3L)
-            .submission(CitizenClaimSubmission.builder()
-                            .statementOfTruthAgreed(VerticalYesNo.YES)
-                            .serviceRequestReference("forged")
-                            .feeAmount(BigDecimal.TEN)
-                            .paymentStatus("PAID")
-                            .helpWithFeesReference("HWF-FOR-GED")
-                            .build())
+            .languageUsed(LanguageUsed.WELSH)
             .build();
         when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, citizenMakePossessionClaim))
             .thenReturn(true);
@@ -268,11 +261,7 @@ class CitizenPossessionClaimCaseServiceTest {
         CitizenPossessionClaim stored = draftCaptor.getValue().getCitizenPossessionClaim();
         assertThat(stored.getPropertyAddress()).isNull();
         assertThat(stored.getDraftVersion()).isNull();
-        assertThat(stored.getSubmission().getStatementOfTruthAgreed()).isEqualTo(VerticalYesNo.YES);
-        assertThat(stored.getSubmission().getServiceRequestReference()).isNull();
-        assertThat(stored.getSubmission().getFeeAmount()).isNull();
-        assertThat(stored.getSubmission().getPaymentStatus()).isNull();
-        assertThat(stored.getSubmission().getHelpWithFeesReference()).isNull();
+        assertThat(stored.getLanguageUsed()).isEqualTo(LanguageUsed.WELSH);
         verify(draftCaseDataService, never()).patchUnsubmittedEventData(any(Long.class), any(), any());
     }
 

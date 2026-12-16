@@ -23,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.UnderlesseeMortgageeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
@@ -637,7 +638,7 @@ class PartyServiceTest {
         @Test
         void shouldRejectAClientClaimWithoutClientClaimantDetails() {
             when(pcsCase.getClaimMadeFor()).thenReturn(ClaimMadeFor.A_CLIENT);
-            when(pcsCase.getClientClaimantDetails()).thenReturn(null);
+            when(pcsCase.getPrivateLandlordClaim()).thenReturn(null);
 
             Throwable throwable = catchThrowable(() -> underTest
                 .createAllParties(pcsCase, pcsCaseEntity, claimEntity));
@@ -811,7 +812,8 @@ class PartyServiceTest {
                 .thenReturn(mappedRegisteredAddress);
 
             when(pcsCase.getClaimMadeFor()).thenReturn(claimMadeFor);
-            when(pcsCase.getClientClaimantDetails()).thenReturn(client);
+            when(pcsCase.getPrivateLandlordClaim())
+                .thenReturn(PrivateLandlordClaim.builder().clientClaimantDetails(client).build());
             when(pcsCase.getClaimantContactPreferences()).thenReturn(ClaimantContactPreferences.builder()
                                                                          .organisationAddress(serviceAddress)
                                                                          .claimantContactEmail("firm@test.com")

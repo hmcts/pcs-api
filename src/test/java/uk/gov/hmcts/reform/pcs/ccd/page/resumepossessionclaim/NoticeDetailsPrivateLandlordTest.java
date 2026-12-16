@@ -1,5 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim;
 
+import java.time.ZoneId;
+import java.time.Clock;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -44,7 +46,8 @@ class NoticeDetailsPrivateLandlordTest extends BasePageTest {
     void setUp() {
         TextAreaValidationService textAreaValidationService = new TextAreaValidationService();
         setPageUnderTest(new NoticeDetails(
-            new NoticeDetailsService(textAreaValidationService), textAreaValidationService,
+            new NoticeDetailsService(textAreaValidationService, Clock.system(ZoneId.of("Europe/London"))),
+                    textAreaValidationService,
             DocumentTestData.restrictionEnabledFileUploadValidationService()));
     }
 

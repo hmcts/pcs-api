@@ -25,6 +25,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.TenancyRules;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.WALES;
@@ -163,16 +164,10 @@ public class OccupationLicenceDetailsWalesPage implements CcdPageConfiguration {
 
         // Date field validation
         LocalDate contractStartDate = details.getLicenceStartDate();
-        if (contractStartDate != null) {
-            LocalDate currentDate = LocalDate.now(ukClock);
-
-            // Date cannot be current date
-            if (contractStartDate.isEqual(currentDate)) {
-                errors.add(DATE_NOT_TODAY_ERROR_MESSAGE);
-            } else if (contractStartDate.isAfter(currentDate)) {
-                // Date cannot be in the future
-                errors.add(DATE_NOT_FUTURE_ERROR_MESSAGE);
-            }
+        LocalDate currentDate = LocalDate.now(ukClock);
+        if (!TenancyRules.startDate("licenceStartDate", contractStartDate, currentDate).isEmpty()) {
+            errors.add(contractStartDate.isEqual(currentDate)
+                           ? DATE_NOT_TODAY_ERROR_MESSAGE : DATE_NOT_FUTURE_ERROR_MESSAGE);
         }
 
         return errors;

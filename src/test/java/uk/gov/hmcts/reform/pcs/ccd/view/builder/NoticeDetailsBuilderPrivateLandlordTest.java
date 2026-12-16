@@ -64,7 +64,7 @@ class NoticeDetailsBuilderPrivateLandlordTest {
     void shouldShowTheReasonWhenNoticeWasNotServed() {
         PCSCase pcsCase = privateLandlordCase(LegislativeCountry.ENGLAND);
         pcsCase.setNoticeServed(YesOrNo.NO);
-        pcsCase.setNoticeNotServedReason("The tenant left");
+        pcsCase.privateLandlordClaim().setNoticeNotServedReason("The tenant left");
 
         NoticeTabDetails tab = underTest.buildNoticeTabDetails(pcsCase, new PcsCaseEntity());
 

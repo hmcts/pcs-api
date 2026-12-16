@@ -6,8 +6,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServiceMethod;
@@ -1833,6 +1834,8 @@ class ClaimFormPayloadBuilderTest {
                 .code("ANTISOCIAL_BEHAVIOUR_S157")
                 .claim(claim)
                 .build());
+            claim.setAsbProhibitedConductEntity(
+                AsbProhibitedConductEntity.builder().antisocialBehaviour(VerticalYesNo.YES).build());
 
             ClaimFormPayload payload = builder.build(pcsCase);
 
@@ -1850,6 +1853,8 @@ class ClaimFormPayloadBuilderTest {
                 .code("ANTISOCIAL_BEHAVIOUR_S157")
                 .claim(claim)
                 .build());
+            claim.setAsbProhibitedConductEntity(
+                AsbProhibitedConductEntity.builder().antisocialBehaviour(VerticalYesNo.YES).build());
 
             ClaimFormPayload payload = builder.build(pcsCase);
 
@@ -2393,7 +2398,7 @@ class ClaimFormPayloadBuilderTest {
                 .totalRentArrears(new BigDecimal("5000.00"))
                 .totalRentArrearsDate(LocalDate.of(2026, 11, 1))
                 .arrearsAtNoticeDate(new BigDecimal("3750.00"))
-                .proofType(CitizenClaimRentProofType.TABLE)
+                .proofType(RentArrearsProofType.TABLE)
                 .build());
 
             ClaimFormPayload payload = builder.build(pcsCase);
@@ -2418,7 +2423,7 @@ class ClaimFormPayloadBuilderTest {
             assertThat(payload.isShowCurrentArrearsDate()).isTrue();
             assertThat(payload.getCurrentArrearsDate()).isEqualTo("1 November 2026");
             assertThat(payload.isShowRentProofType()).isTrue();
-            assertThat(payload.getRentProofTypeLabel()).isEqualTo(CitizenClaimRentProofType.TABLE.getLabel());
+            assertThat(payload.getRentProofTypeLabel()).isEqualTo(RentArrearsProofType.TABLE.getLabel());
             assertThat(payload.isShowPreActionProtocolFollowed()).isFalse();
         }
 
@@ -2529,7 +2534,7 @@ class ClaimFormPayloadBuilderTest {
         }
 
         @Test
-        void legalRepPrivateLandlordClaimPrintsEveryNoticeMethodButNotTheUploadAnswer() {
+        void legalRepPrivateLandlordClaimPrintsEveryNoticeMethodAndTheUploadAnswer() {
             PcsCaseEntity pcsCase = minimalCase(LegislativeCountry.ENGLAND);
             ClaimEntity claim = pcsCase.getClaims().getFirst();
             claim.setClaimantType(ClaimantType.PRIVATE_LANDLORD);
@@ -2557,14 +2562,69 @@ class ClaimFormPayloadBuilderTest {
                 .containsExactly(
                     tuple(NoticeServiceMethod.FIRST_CLASS_POST.getLabel(), "1 August 2026"),
                     tuple(NoticeServiceMethod.EMAIL.getLabel(), "2 August 2026"));
-            assertThat(payload.isShowNoticeUploadQuestion()).isFalse();
-            assertThat(payload.getNoticeUploadedYesNo()).isNull();
-            assertThat(payload.isNoticeUploadedNo()).isFalse();
-            assertThat(payload.getNoticeNotUploadedReason()).isNull();
+            assertThat(payload.isShowNoticeUploadQuestion()).isTrue();
+            assertThat(payload.getNoticeUploadedYesNo()).isEqualTo(VerticalYesNo.NO);
+            assertThat(payload.isNoticeUploadedNo()).isTrue();
+            assertThat(payload.getNoticeNotUploadedReason()).isEqualTo("The tenant kept the only copy");
         }
 
         @Test
-        void legalRepWalesPrivateLandlordClaimOnTheAntisocialGroundShowsTheAsbSection() {
+        void socialLandlordClaimDoesNotPrintTheUploadAnswer() {
+            PcsCaseEntity pcsCase = minimalCase(LegislativeCountry.ENGLAND);
+            ClaimEntity claim = pcsCase.getClaims().getFirst();
+            claim.setClaimantType(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING);
+            claim.setNoticeOfPossession(NoticeOfPossessionEntity.builder()
+                .noticeServed(YesOrNo.YES)
+                .servingMethod(NoticeServiceMethod.FIRST_CLASS_POST)
+                .noticeDate(LocalDate.of(2026, 8, 1))
+                .isAbleToUploadDocument(YesOrNo.NO)
+                .unableToUploadReason("The tenant kept the only copy")
+                .build());
+
+            ClaimFormPayload payload = builder.build(pcsCase);
+
+            assertThat(payload.isShowNoticeUploadQuestion()).isFalse();
+            assertThat(payload.getNoticeNotUploadedReason()).isNull();
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"ENGLAND", "WALES"})
+        void citizenAndLegalRepPrivateLandlordClaimsWithTheSameAnswersPrintTheSameClaimForm(String country) {
+            assertThat(privateLandlordClaimForm(LegislativeCountry.valueOf(country), "citizen-idam-id", null))
+                .isEqualTo(privateLandlordClaimForm(LegislativeCountry.valueOf(country), null, "ORG1"));
+        }
+
+        private ClaimFormPayload privateLandlordClaimForm(LegislativeCountry country, String idamId,
+                                                          String organisationId) {
+            PcsCaseEntity pcsCase = minimalCase(country);
+            ClaimEntity claim = pcsCase.getClaims().getFirst();
+            claim.setClaimantType(ClaimantType.PRIVATE_LANDLORD);
+            addClaimCreator(pcsCase, idamId, organisationId);
+            claim.getClaimGrounds().add(ClaimGroundEntity.builder()
+                .category(country == LegislativeCountry.WALES
+                              ? ClaimGroundCategory.WALES_STANDARD_OTHER_DISCRETIONARY
+                              : ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_DISCRETIONARY)
+                .code(country == LegislativeCountry.WALES ? "ANTISOCIAL_BEHAVIOUR_S157" : "GROUND_14")
+                .reason("Noise every night")
+                .claim(claim)
+                .build());
+            NoticeOfPossessionEntity notice = NoticeOfPossessionEntity.builder()
+                .noticeServed(YesOrNo.YES)
+                .servingMethod(NoticeServiceMethod.FIRST_CLASS_POST)
+                .noticeDate(LocalDate.of(2026, 8, 1))
+                .isAbleToUploadDocument(YesOrNo.NO)
+                .unableToUploadReason("The tenant kept the only copy")
+                .claim(claim)
+                .build();
+            notice.addServiceMethod(NoticeServiceMethodEntity.builder()
+                .method(NoticeServiceMethod.FIRST_CLASS_POST).servedDate(LocalDate.of(2026, 8, 1))
+                .displayOrder(1).build());
+            claim.setNoticeOfPossession(notice);
+            return builder.build(pcsCase);
+        }
+
+        @Test
+        void legalRepWalesPrivateLandlordClaimOnTheAntisocialGroundHidesTheEmptyAsbSection() {
             PcsCaseEntity pcsCase = minimalCase(LegislativeCountry.WALES);
             ClaimEntity claim = pcsCase.getClaims().getFirst();
             claim.setClaimantType(ClaimantType.PRIVATE_LANDLORD);
@@ -2575,7 +2635,7 @@ class ClaimFormPayloadBuilderTest {
                 .claim(claim)
                 .build());
 
-            assertThat(builder.build(pcsCase).isShowAsbSection()).isTrue();
+            assertThat(builder.build(pcsCase).isShowAsbSection()).isFalse();
         }
 
         private ClaimGroundEntity excludedGround(String code, String reason, ClaimEntity claim) {

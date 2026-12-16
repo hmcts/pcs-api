@@ -131,7 +131,7 @@ public class NoticeDetailsBuilder {
 
         if (noticeServed == YesOrNo.NO) {
             noticeTabDetails.setStatement(wales ? walesNoticeDetails.getNoticeStatement()
-                                              : pcsCase.getNoticeNotServedReason());
+                                              : pcsCase.privateLandlordClaim().getNoticeNotServedReason());
             return noticeTabDetails;
         }
         if (noticeServed != YesOrNo.YES) {

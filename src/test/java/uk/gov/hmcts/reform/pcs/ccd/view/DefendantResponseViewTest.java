@@ -133,11 +133,10 @@ class DefendantResponseViewTest {
     }
 
     @Test
-    void shouldNameAnIndividualClientClaimantOfALegalRepClaim() {
+    void shouldNameAnIndividualClaimantByTheirNamesWhoeverMadeTheClaim() {
         stubCitizenUser(UUID.randomUUID().toString());
         PcsCaseEntity caseEntity = buildCaseEntityWithClaimantIndividual();
         when(caseEntity.getCaseReference()).thenReturn(CASE_REFERENCE);
-        when(caseEntity.isCitizenClaim()).thenReturn(false);
         when(defendantResponseService.hasSubmittedResponse(CASE_REFERENCE)).thenReturn(true);
         when(defendantResponseService.getSubmittedResponse(CASE_REFERENCE))
             .thenReturn(PossessionClaimResponse.builder().build());
@@ -150,22 +149,6 @@ class DefendantResponseViewTest {
 
         assertThat(pcsCase.getPossessionClaimResponse().getClaimantOrganisations())
             .extracting(ListValue::getValue).containsExactly("Jo Smith");
-    }
-
-    @Test
-    void shouldLeaveAnIndividualCitizenClaimantOutOfTheOrganisations() {
-        stubCitizenUser(UUID.randomUUID().toString());
-        PcsCaseEntity caseEntity = buildCaseEntityWithClaimantIndividual();
-        when(caseEntity.getCaseReference()).thenReturn(CASE_REFERENCE);
-        when(caseEntity.isCitizenClaim()).thenReturn(true);
-        when(defendantResponseService.hasSubmittedResponse(CASE_REFERENCE)).thenReturn(true);
-        when(defendantResponseService.getSubmittedResponse(CASE_REFERENCE))
-            .thenReturn(PossessionClaimResponse.builder().build());
-
-        PCSCase pcsCase = PCSCase.builder().build();
-        underTest.setCaseFields(pcsCase, caseEntity);
-
-        assertThat(pcsCase.getPossessionClaimResponse().getClaimantOrganisations()).isNull();
     }
 
     private void stubCitizenUser(String userId) {

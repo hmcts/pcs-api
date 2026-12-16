@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
@@ -39,14 +40,14 @@ class ClaimMadeForPageTest extends BasePageTest {
         // Given
         PCSCase caseData = PCSCase.builder()
             .claimMadeFor(ClaimMadeFor.MY_ORGANISATION)
-            .clientClaimantDetails(client())
+            .privateLandlordClaim(PrivateLandlordClaim.builder().clientClaimantDetails(client()).build())
             .build();
 
         // When
         PCSCase result = callMidEventHandler(caseData).getData();
 
         // Then
-        assertThat(result.getClientClaimantDetails()).isNull();
+        assertThat(result.privateLandlordClaim().getClientClaimantDetails()).isNull();
     }
 
     @Test
@@ -55,14 +56,14 @@ class ClaimMadeForPageTest extends BasePageTest {
         ClientClaimantDetails client = client();
         PCSCase caseData = PCSCase.builder()
             .claimMadeFor(ClaimMadeFor.A_CLIENT)
-            .clientClaimantDetails(client)
+            .privateLandlordClaim(PrivateLandlordClaim.builder().clientClaimantDetails(client).build())
             .build();
 
         // When
         PCSCase result = callMidEventHandler(caseData).getData();
 
         // Then
-        assertThat(result.getClientClaimantDetails()).isSameAs(client);
+        assertThat(result.privateLandlordClaim().getClientClaimantDetails()).isSameAs(client);
         assertThat(ClaimMadeFor.A_CLIENT.isForClient()).isTrue();
     }
 
