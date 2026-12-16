@@ -101,12 +101,9 @@ public class BulkPrintScheduledTask {
         if (featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)) {
             sendPhase(caseId, "gen app pack", () -> genAppPackSender.sendGenAppPacks(caseId));
         }
-        if (featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)) {
-            sendPhase(caseId, "hearing notice pack",
-                () -> hearingNoticePackSender.sendHearingNoticePacks(caseId));
-        }
-        // Issued orders are posted whatever the make order flag says: only users it is on for can issue one, and the
-        // sweep has no user, so the flag would be checked for pcs-api, not for them.
+        // Hearing notices and issued orders are posted whatever their flags say: only staff the flags are on for can
+        // create them, and the sweep has no user, so a flag would be checked for pcs-api, not for them.
+        sendPhase(caseId, "hearing notice pack", () -> hearingNoticePackSender.sendHearingNoticePacks(caseId));
         sendPhase(caseId, "order pack", () -> orderPackSender.sendOrderPacks(caseId));
     }
 

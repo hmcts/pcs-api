@@ -190,18 +190,15 @@ class BulkPrintScheduledTaskTest {
     }
 
     @Test
-    void shouldPostHearingNoticesOnlyWhenTheHearingsAndOrdersReleaseIsEnabled() {
+    void shouldPostHearingNoticesWhateverTheCaseManagementFlagSaysForTheService() {
         UUID caseId = UUID.randomUUID();
         when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseId));
-
         when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(false);
-        runSweep(null);
-        verify(hearingNoticePackSender, never()).sendHearingNoticePacks(any());
 
-        when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(true);
         runSweep(null);
+
         verify(hearingNoticePackSender).sendHearingNoticePacks(caseId);
     }
 
@@ -223,7 +220,6 @@ class BulkPrintScheduledTaskTest {
         UUID failingCase = UUID.randomUUID();
         UUID healthyCase = UUID.randomUUID();
         when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS))
             .thenReturn(List.of(failingCase, healthyCase));
