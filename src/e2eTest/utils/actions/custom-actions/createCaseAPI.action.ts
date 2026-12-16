@@ -31,6 +31,7 @@ import { resolveLdFlagged } from './launchDarkly.action';
 import { IdamUtils } from '@hmcts/playwright-common';
 import { actionRetries, LONG_TIMEOUT, SHORT_TIMEOUT, VERY_LONG_TIMEOUT, VERY_SHORT_TIMEOUT } from 'playwright.config';
 import { midEventLRRespondPossessionClaimApiData } from '@data/api-data/respondPossessionClaimMidEventLR.api.data';
+import { FeePaymentInfo } from '@utils/common/feePayment.utils';
 import { withUploadedTestDocuments } from '@utils/common/uploadDocument.utils';
 
 // Submit runs slow callbacks; with a 60s timeout, 5 attempts would block for ~6 minutes before failing.
@@ -39,12 +40,6 @@ const SUBMIT_RETRIES = 2;
 export let caseInfo: { id: string; fid: string; state: string } = { id: '', fid: '', state: '' };
 
 export let defendantUserDetails: { id: string; name: string }[] = [];
-
-type FeePaymentInfo = {
-  serviceRequestReference?: string;
-  amount?: number;
-  paymentStatus?: string;
-};
 
 export class CreateCaseAPIAction implements IAction {
   private feePaymentReferencesByCase = new Map<string, Set<string>>();

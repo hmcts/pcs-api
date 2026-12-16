@@ -32,6 +32,10 @@ public class OrderDocumentPayload implements FormPayload {
     // The seal the template shows; Docmosis can't negate a condition, so each has its own.
     private boolean countyCourtSeal;
     private boolean highCourtSeal;
+    // The guidance notes after the order: one set for outright possession, one for suspended, one for any other order.
+    private boolean outrightPossessionNotes;
+    private boolean suspendedPossessionNotes;
+    private boolean generalNotes;
 
     /** A party named on the order, with their role, such as "Claimant" or "Defendant 2". */
     public record OrderParty(String name, String role) {

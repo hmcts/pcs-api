@@ -134,7 +134,8 @@ public enum TaskType {
         "ReviewOrderQuery",
         "Review order query",
         """
-            Court staff returned your order with a query. Change the order and submit it for review again.
+            Court staff returned your order with a query. Review the order, change it if you need to, then submit it
+            for review again.
             The task will close when you submit it.
             """
     ),

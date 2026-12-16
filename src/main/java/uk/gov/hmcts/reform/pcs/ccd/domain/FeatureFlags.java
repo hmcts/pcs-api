@@ -21,6 +21,7 @@ public class FeatureFlags {
     private VerticalYesNo lrPrivateLandlordMakeAClaimEnabled;
     private VerticalYesNo bailiffManagementEnabled;
     private VerticalYesNo hearingAndNotificationTabsEnabled;
+    private VerticalYesNo recordWarrantReturnEnabled;
     private VerticalYesNo manageHearingR2Enabled;
 
     public static boolean isLrPrivateLandlordMakeAClaimEnabled(PCSCase caseData) {

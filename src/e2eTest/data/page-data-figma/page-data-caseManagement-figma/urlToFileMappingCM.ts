@@ -35,6 +35,7 @@ export default {
   'addJudicialNote/submit': 'checkYourAnswersJudicialNotes',
   'addJudicialNote/confirm': 'confirmJudicialNotes',
   'enterBreathingSpacebreathingSpaceApplication': 'enterBreathingSpace',
+  'record-warrant-return': 'recordWarrantReturn',
   'decideEnforcementacceptOrReject' : 'decideEnforcement',
   'decideEnforcement/submit/submit': 'checkYourAnswersDecideEnforcement',
   'decideEnforcement/confirm': 'confirmEnforcementDecision'

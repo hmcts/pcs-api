@@ -425,7 +425,7 @@ ext {
   testcontainersVersion = "2.0.5"
   springFrameworkBootVersion = "4.1.2"
   kotlinVersion = "2.4.21"
-  springCloudVersion = "2025.1.4"
+  springCloudVersion = "2025.1.5"
   lombokVersion = "1.18.48"
   pactVersion = "4.7.7"
   tomcatEmbedVersion = "11.0.27"
@@ -462,6 +462,10 @@ ext['json-path.version'] = '3.0.0'
 
 dependencies {
   constraints {
+    implementation("tools.jackson:jackson-bom:$jackson3Version")
+    implementation("tools.jackson.core:jackson-databind:$jackson3Version")
+    implementation("tools.jackson.core:jackson-core:$jackson3Version")
+    implementation("org.apache.qpid:proton-j:0.35.0")
     implementation("io.cucumber:cucumber-core:$cucumberVersion")
     implementation("io.cucumber:cucumber-java:$cucumberVersion")
     implementation("io.cucumber:cucumber-junit:$cucumberVersion")
@@ -560,6 +564,9 @@ dependencies {
     exclude group: 'com.azure', module: 'azure-core-http-netty'
   }
   implementation('com.azure:azure-identity') {
+    exclude group: 'com.azure', module: 'azure-core-http-netty'
+  }
+  implementation('com.azure:azure-messaging-servicebus') {
     exclude group: 'com.azure', module: 'azure-core-http-netty'
   }
   implementation 'com.azure:azure-core-http-jdk-httpclient'
@@ -716,7 +723,7 @@ tasks.withType(CftlibExec).configureEach {
 
   // ExUI config overrides
   environment 'XUI_JURISDICTIONS', 'PCS'
-  environment 'XUI_DOCUMENTS_API_V2', 'http://ccd-case-document-am-api-aat.service.core-compute-aat.internal'
+  environment 'XUI_DOCUMENTS_API_V2', System.getenv('XUI_DOCUMENTS_API_V2') ?: 'http://host.docker.internal:4455'
   // Point XUI's common data (case-linking reason codes) at the local wiremock stub
   environment 'SERVICES_PRD_COMMONDATA_API', 'http://host.docker.internal:8083'
   environment 'STAFF_SUPPORTED_JURISDICTIONS', 'PCS'

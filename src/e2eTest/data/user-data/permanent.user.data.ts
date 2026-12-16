@@ -101,4 +101,8 @@ export const user = {
     court: 'Central London County Court',
     location: 'Central London'
   },
+  bailiffAdmin: {
+    email: 'pcs-bailif-admin-test@hmcts.net',
+    password: process.env.IDAM_PCS_USER_PASSWORD
+  },
 };
