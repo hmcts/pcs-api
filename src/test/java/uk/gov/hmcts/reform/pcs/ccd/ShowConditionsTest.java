@@ -22,6 +22,7 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.DELETE_UNISSUED_CLAIM;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.EVICTION_SCHEDULING;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.HEARING_AND_NOTIFICATION_TABS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
@@ -51,7 +52,8 @@ class ShowConditionsTest {
         Map.entry(CASE_MANAGEMENT_R2, "featureFlags.caseManagementR2Enabled"),
         Map.entry(HEARING_AND_NOTIFICATION_TABS, "featureFlags.hearingAndNotificationTabsEnabled"),
         Map.entry(BAILIFF_MANAGEMENT, "featureFlags.bailiffManagementEnabled"),
-        Map.entry(MANAGE_HEARING_R2, "featureFlags.manageHearingR2Enabled")
+        Map.entry(MANAGE_HEARING_R2, "featureFlags.manageHearingR2Enabled"),
+        Map.entry(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM, "featureFlags.lrPrivateLandlordMakeAClaimEnabled")
     );
 
     @Test
@@ -115,9 +117,8 @@ class ShowConditionsTest {
 
     @Test
     void shouldCreateShowConditionForDisabledFeatureFlag() {
-        String actualShowCondition = ShowConditions.featureFlagsDisabled(RELEASE_1_DOT_4);
-
-        assertThat(actualShowCondition).isEqualTo("featureFlags.release1dot4Enabled=\"NO\"");
+        assertThat(ShowConditions.featureFlagsDisabled(RELEASE_1_DOT_4))
+            .isEqualTo("featureFlags.release1dot4Enabled=\"NO\"");
     }
 
     @ParameterizedTest

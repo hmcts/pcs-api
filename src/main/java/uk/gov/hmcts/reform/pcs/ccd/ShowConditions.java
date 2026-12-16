@@ -14,6 +14,8 @@ public class ShowConditions {
     public static final String NEVER_SHOW = "[STATE]=\"NEVER_SHOW\"";
     public static final String ENGLAND = "legislativeCountry=\"England\"";
     public static final String WALES = "legislativeCountry=\"Wales\"";
+    public static final String PRIVATE_LANDLORD = "claimantTypePrivateLandlord=\"Yes\"";
+    public static final String NOT_PRIVATE_LANDLORD = "claimantTypePrivateLandlord!=\"Yes\"";
 
     public static String stateEquals(State state) {
         return "[STATE]=\"%s\"".formatted(state.name());
@@ -44,19 +46,23 @@ public class ShowConditions {
     }
 
     public static String featureFlagsEnabled(FeatureFlag... featureFlags) {
-        return Arrays.stream(featureFlags)
-            .map(featureFlag -> {
-                String name = getCcdFieldName(featureFlag);
-                return "featureFlags.%s=\"YES\"".formatted(name);
-            })
-            .collect(Collectors.joining(" AND "));
+        return featureFlagConditions("YES", featureFlags);
+    }
+
+    // True when the flag is off or not set, so the flag-off journey still shows if the flags are missing.
+    public static String featureFlagNotEnabled(FeatureFlag featureFlag) {
+        return "featureFlags.%s!=\"YES\"".formatted(getCcdFieldName(featureFlag));
     }
 
     public static String featureFlagsDisabled(FeatureFlag... featureFlags) {
+        return featureFlagConditions("NO", featureFlags);
+    }
+
+    private static String featureFlagConditions(String value, FeatureFlag... featureFlags) {
         return Arrays.stream(featureFlags)
             .map(featureFlag -> {
                 String name = getCcdFieldName(featureFlag);
-                return "featureFlags.%s=\"NO\"".formatted(name);
+                return "featureFlags.%s=\"%s\"".formatted(name, value);
             })
             .collect(Collectors.joining(" AND "));
     }
@@ -74,6 +80,7 @@ public class ShowConditions {
             case ENFORCEMENT -> "enforcementEnabled";
             case DELETE_UNISSUED_CLAIM -> "deleteUnissuedClaimEnabled";
             case CASE_MANAGEMENT_R2 -> "caseManagementR2Enabled";
+            case LR_PRIVATE_LANDLORD_MAKE_A_CLAIM -> "lrPrivateLandlordMakeAClaimEnabled";
             case BAILIFF_MANAGEMENT -> "bailiffManagementEnabled";
             case HEARING_AND_NOTIFICATION_TABS -> "hearingAndNotificationTabsEnabled";
             case RECORD_WARRANT_RETURN -> "recordWarrantReturnEnabled";
