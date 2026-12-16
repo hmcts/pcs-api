@@ -23,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.OrderChange;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderLink;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.QueryAnswer;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseMessageEntryEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventStates;
@@ -84,6 +85,8 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
     /** The states that leave an order its author's to change. */
     private static final Set<OrderState> CHANGEABLE = Set.of(DRAFT, RETURNED_TO_JUDGE);
     private static final String NO_LONGER_CHANGEABLE = "The order is no longer waiting for you to change it";
+    static final String NO_QUERY_ANSWER =
+        "Say how you have dealt with court staff's query and answer it before sending the order for review";
     static final String NO_WORDING = "The order's wording did not load. Reload the page and send the order again";
     static final String ALREADY_DRAFTING = "You already have a draft order on this case, saved since this page was "
         + "opened. Nothing on this page was saved. Copy anything you want to keep, then reload the page to open "
@@ -220,6 +223,10 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
             hearingRecords.record(order.getPcsCase(), order.getHearing(), request.hearing());
         }
         final boolean resubmitted = order.getState() == RETURNED_TO_JUDGE;
+        // Sent back after a query, the order goes with the judge's answer to it, which court staff review it by.
+        if (resubmitted && request.action() == SUBMIT_FOR_REVIEW && QueryAnswer.from(change.formData()).isEmpty()) {
+            throw ExternalRejection.because(NO_QUERY_ANSWER);
+        }
         OrderState to = request.action() == SUBMIT_FOR_REVIEW ? SUBMITTED_FOR_REVIEW : order.getState();
         // Two pages saving the judge's first draft at the same moment both pass the check above; the one draft index
         // refuses the second, which fails as any other database error does.
@@ -227,7 +234,7 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
             .orderType(change.orderType())
             .formData(change.formData())
             .docweaveSnapshot(change.docweaveSnapshot())
-            .messageEntry(staffMessageEntry(order, judge, request)));
+            .messageEntry(staffMessageEntry(order, judge, request, resubmitted)));
         if (request.action() != SUBMIT_FOR_REVIEW) {
             return ExternalSubmitResponse.accepted("Order draft saved", "Saved an order as a draft");
         }
@@ -240,11 +247,17 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
     }
 
     /**
-     * The judge's message for court staff, if they send one with the order for review, kept on the Messages tab.
+     * The judge's message for court staff, if they send one with the order for review, kept on the Messages tab: for an
+     * order returned with a query, their answer to it.
      */
-    private CaseMessageEntryEntity staffMessageEntry(OrderEntity order, String judge, MakeOrderRequest request) {
+    private CaseMessageEntryEntity staffMessageEntry(OrderEntity order, String judge, MakeOrderRequest request,
+                                                     boolean resubmitted) {
         if (request.action() != SUBMIT_FOR_REVIEW) {
             return null;
+        }
+        if (resubmitted) {
+            return messageService.recordQueryAnswer(order, judge, orderTasks.currentUserName("Judge"),
+                QueryAnswer.from(request.order().formData()).orElseThrow());
         }
         return staffMessage(request.order().formData())
             .map(message -> messageService.recordOrderMessage(order, judge, orderTasks.currentUserName("Judge"),

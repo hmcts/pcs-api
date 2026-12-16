@@ -1,5 +1,5 @@
 ### Review order query
 
-{{caseworkerName}} has returned your {{orderType}} order with a query, which you can read on the order and on the Messages tab.
+{{caseworkerName}} has returned your {{orderType}} order with a query.
 
-<a href="{{changeUrl}}">Change the order</a> and submit it for review again. The task will close when you submit it.
+<a href="{{changeUrl}}">Review the order</a> to read the query, answer it and send the order back for review. You only need to change the order if the query needs it. The task will close when you send it.

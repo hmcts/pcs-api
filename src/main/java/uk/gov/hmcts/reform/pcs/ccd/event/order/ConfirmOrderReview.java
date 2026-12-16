@@ -27,6 +27,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.Review
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MoneyJudgment;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderLink;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.QueryAnswer;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.MoneyJudgmentEntity;
@@ -46,7 +47,9 @@ import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -122,7 +125,7 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
             .orElseThrow(() -> ExternalRejection.because("Open the order to review from its task"));
         OrderEntity order = orderAwaitingReview(orderId, start.caseReference());
         return ExternalStartResponse.started(new OrderStart(
-            OrderStart.Order.submitted(order, orderSteps.latest(order)),
+            OrderStart.Order.submitted(order, orderSteps.latest(order), messageService.lastQuery(order).orElse(null)),
             orderCaseContext.of(order.getPcsCase()), OrderStart.Hearing.ofOrder(order), List.of(), null,
             OrderStart.judge(order.getAuthorName()),
             OrderStart.bankHolidays(bankHolidays)));
@@ -140,19 +143,31 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
             : issue(order, submitted, request.issue(), caseworker);
     }
 
-    /** The order goes back as the judge submitted it, with the query the judge will read, kept on the Messages tab. */
+    /**
+     * The order goes back as the judge submitted it, with the query the judge will read, kept on the Messages tab. The
+     * judge's answer to any earlier query stays on that tab, so the judge answers this one afresh.
+     */
     private ExternalSubmitResponse<State> returnToJudge(OrderEntity order, OrderStepEntity submitted, String query,
                                                         UserInfo caseworker) {
         OrderStepEntity returned = orderSteps.append(
             order, RETURNED_TO_JUDGE, IdamUserIds.normalise(caseworker.getUid()),
             OrderStepEntity.builder()
                 .orderType(submitted.getOrderType())
-                .formData(submitted.getFormData())
+                .formData(withoutQueryAnswer(submitted.getFormData()))
                 .docweaveSnapshot(submitted.getDocweaveSnapshot())
                 .messageEntry(messageService.recordOrderQuery(order, submitted.getCreatedAt(),
                     IdamUserIds.normalise(caseworker.getUid()), orderTasks.currentUserName("Court staff"), query)));
         orderTasks.askJudgeToChange(order.getPcsCase().getCaseReference(), returned);
         return ExternalSubmitResponse.accepted("Order returned to judge", "Returned an order to the judge");
+    }
+
+    static Map<String, Object> withoutQueryAnswer(Map<String, Object> formData) {
+        if (formData == null) {
+            return null;
+        }
+        Map<String, Object> kept = new LinkedHashMap<>(formData);
+        kept.keySet().removeAll(QueryAnswer.FIELDS);
+        return kept;
     }
 
     private ExternalSubmitResponse<State> issue(OrderEntity order, OrderStepEntity submitted, Issue issue,
