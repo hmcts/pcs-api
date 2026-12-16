@@ -155,6 +155,16 @@ location-reference:
   api-url: ${LOCATION_REF_URL:http://localhost:8083}
   court-county-type-id: ${COURT_COUNTY_TYPE_ID:10}
 
+rd-common-data:
+  api-url: ${RD_COMMON_DATA_API_URL:http://localhost:8083}
+  service-id: ${RD_COMMON_DATA_SERVICE_ID:AAA3}
+  sync:
+    enabled: ${RD_COMMON_DATA_SYNC_ENABLED:false}
+    schedule: ${RD_COMMON_DATA_SYNC_SCHEDULE:DAILY|03:30}
+    request:
+      max-retries: ${RD_COMMON_DATA_SYNC_MAX_RETRIES:3}
+      backoff-delay-seconds: ${RD_COMMON_DATA_SYNC_BACKOFF_DELAY_SECONDS:60s}
+
 notify:
   api-url: ${NOTIFY_URL:http://localhost:8083}
   api-key: ${PCS_NOTIFY_API_KEY:AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA}

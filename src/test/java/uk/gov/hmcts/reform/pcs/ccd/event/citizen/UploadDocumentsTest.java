@@ -102,10 +102,11 @@ class UploadDocumentsTest extends BaseEventTest {
     }
 
     @Test
-    void shouldBeAvailableOnceTheClaimIsSubmittedIncludingWhileItAwaitsPayment() {
+    void shouldNotBeAvailableWhileTheClaimAwaitsItsFee() {
         assertThat(EventStates.uploadDocuments())
             .doesNotContain(State.AWAITING_SUBMISSION_TO_HMCTS)
-            .contains(State.PENDING_CASE_ISSUED, State.CASE_ISSUED);
+            .doesNotContain(State.PENDING_CASE_ISSUED)
+            .contains(State.CASE_ISSUED);
     }
 
     @Test
