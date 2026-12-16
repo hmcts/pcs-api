@@ -11,7 +11,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDetails;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.SelectedDefendantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PartyRepository;
@@ -48,7 +48,7 @@ class SelectedDefendantsMapperTest {
             .lastName("May")
             .build();
 
-        EnforcementOrderEntity enforcementOrderEntity = new EnforcementOrderEntity();
+        EnforcementApplicationEntity enforcementOrderEntity = new EnforcementApplicationEntity();
         List<DynamicStringListElement> selected = List.of(
                 new DynamicStringListElement(jessMayID.toString(), "Jess May"),
                 new DynamicStringListElement(jamesMayID.toString(), "James May")
@@ -86,7 +86,7 @@ class SelectedDefendantsMapperTest {
     @Test
     void shouldReturnEmptyListWhenNoSelectedDefendants() {
         // Given
-        EnforcementOrderEntity enforcementOrderEntity = new EnforcementOrderEntity();
+        EnforcementApplicationEntity enforcementOrderEntity = new EnforcementApplicationEntity();
         EnforcementOrder enforcementOrder = EnforcementOrder.builder()
             .rawWarrantDetails(RawWarrantDetails.builder()
                                    .selectedDefendants(null)

@@ -13,7 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.breathingspace.BreathingSpaceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.breathingspace.BreathingSpaceRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
-import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -44,7 +44,7 @@ class BreathingSpaceServiceTest {
     @Mock
     private BreathingSpaceRepository breathingSpaceRepository;
     @Mock
-    private EnforcementOrderService enforcementOrderService;
+    private EnforcementApplicationService enforcementOrderService;
 
     @Captor
     private ArgumentCaptor<BreathingSpaceEntity> breathingSpaceEntityCaptor;
