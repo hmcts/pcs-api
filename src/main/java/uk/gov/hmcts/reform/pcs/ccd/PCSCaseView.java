@@ -119,10 +119,11 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
 
     /**
      * Data-store loads cases through this overload. Overriding it keeps the read in one transaction, which the
-     * interface default calling {@link #getCase(CaseViewRequest)} on itself would bypass.
+     * interface default calling {@link #getCase(CaseViewRequest)} on itself would bypass. Not read-only, as loading an
+     * unsubmitted case can save the draft it adopts.
      */
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public PCSCase getCase(CaseViewRequest<State> request, PCSCase blobCase) {
         return loadCase(request);
     }
