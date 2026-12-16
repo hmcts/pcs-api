@@ -548,7 +548,7 @@ class ConfirmOrderReviewIT extends OrderEventIT {
             .extracting(row -> row.get("subject"), row -> row.get("body"))
             .containsExactly(tuple("Query on the order written 1 Mar 2026", query));
         verify(camundaService).createTask(eq(caseReference), eq(TaskType.REVIEW_ORDER_QUERY),
-            argThat(description -> description.contains("Change the order")
+            argThat(description -> description.contains(">Review the order</a>")
                 && description.contains("ext:makeOrder?expected_sub=${[EXPECTED_SUB]}&amp;orderId=" + order.id())
                 && !description.contains("Which defendant")),
             eq(judge.uid()));
