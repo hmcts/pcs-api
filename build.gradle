@@ -425,7 +425,7 @@ ext {
   testcontainersVersion = "2.0.5"
   springFrameworkBootVersion = "4.1.2"
   kotlinVersion = "2.4.21"
-  springCloudVersion = "2025.1.4"
+  springCloudVersion = "2025.1.5"
   lombokVersion = "1.18.48"
   pactVersion = "4.7.7"
   tomcatEmbedVersion = "11.0.27"
