@@ -19,6 +19,8 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.OptionalLong;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -317,6 +319,113 @@ class FileUploadValidationServiceTest {
 
             assertThat(conditionalErrors).containsExactly("missing epc");
             assertThat(additionalErrors).containsExactly("missing document");
+        }
+    }
+
+    @Nested
+    @DisplayName("Size limits on uploads posted to defendants")
+    class SizeLimitTests {
+
+        private static final long MB = 1024 * 1024;
+
+        // Sizes by file name, as CDAM would report them; a name not listed has no size.
+        private FileUploadValidationService serviceWithLimits(boolean limitsFlag, Map<String, Long> sizes) {
+            FeatureToggleService toggleService = mock(FeatureToggleService.class);
+            when(toggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
+            when(toggleService.isEnabled(FeatureFlag.EVIDENCE_UPLOAD_LIMITS)).thenReturn(limitsFlag);
+            return new FileUploadValidationService(toggleService, document -> sizes.containsKey(document.getFilename())
+                ? OptionalLong.of(sizes.get(document.getFilename())) : OptionalLong.empty());
+        }
+
+        @Test
+        @DisplayName("Should accept any size when the limits flag is off")
+        void shouldAcceptAnySizeWhenFlagOff() {
+            FileUploadValidationService service = serviceWithLimits(false, Map.of("scan.pdf", 200 * MB));
+
+            assertThat(service.validateDocuments(documentsWithFilenames("scan.pdf"))).isEmpty();
+        }
+
+        @Test
+        @DisplayName("Should accept a file at the single-file limit")
+        void shouldAcceptFileAtLimit() {
+            FileUploadValidationService service = serviceWithLimits(true, Map.of("notice.pdf", 10 * MB));
+
+            assertThat(service.validateDocuments(documentsWithFilenames("notice.pdf"))).isEmpty();
+        }
+
+        @Test
+        @DisplayName("Should reject a file over the single-file limit")
+        void shouldRejectFileOverLimit() {
+            FileUploadValidationService service = serviceWithLimits(true, Map.of("scan.pdf", 10 * MB + 1));
+
+            assertThat(service.validateDocuments(documentsWithFilenames("scan.pdf")))
+                .containsExactly(service.fileTooLargeError());
+            assertThat(service.fileTooLargeError()).contains("10MB");
+        }
+
+        @Test
+        @DisplayName("Should reject files that are each within the limit but over the total together")
+        void shouldRejectFilesOverTotal() {
+            Map<String, Long> sizes = Map.of("a.pdf", 9 * MB, "b.pdf", 9 * MB, "c.pdf", 9 * MB,
+                "d.pdf", 9 * MB, "e.pdf", 9 * MB, "f.pdf", 9 * MB);
+            FileUploadValidationService service = serviceWithLimits(true, sizes);
+
+            assertThat(service.validateDocuments(documentsWithFilenames("a.pdf", "b.pdf", "c.pdf", "d.pdf", "e.pdf",
+                "f.pdf"))).containsExactly(service.filesTooLargeError());
+            assertThat(service.filesTooLargeError()).contains("50MB");
+        }
+
+        @Test
+        @DisplayName("Should accept a file whose size cannot be read")
+        void shouldAcceptUnknownSize() {
+            FileUploadValidationService service = serviceWithLimits(true, Map.of());
+
+            assertThat(service.validateDocuments(documentsWithFilenames("scan.pdf"))).isEmpty();
+        }
+
+        @Test
+        @DisplayName("Should apply the total across all uploads on one page")
+        void shouldApplyTotalAcrossConditionalUploads() {
+            FileUploadValidationService service = serviceWithLimits(true, Map.of(
+                "epc.pdf", 9 * MB, "gas.pdf", 9 * MB, "notice.pdf", 9 * MB, "photos.pdf", 9 * MB, "tenancy.pdf",
+                9 * MB, "deposit.pdf", 9 * MB));
+
+            List<String> errors = service.validateConditionalDocuments(List.of(
+                new ConditionalDocumentUpload(true, documentsWithFilenames("epc.pdf", "gas.pdf", "notice.pdf"), "x"),
+                new ConditionalDocumentUpload(true, documentsWithFilenames("photos.pdf", "tenancy.pdf", "deposit.pdf"),
+                    "y")));
+
+            assertThat(errors).containsExactly(service.filesTooLargeError());
+        }
+
+        @Test
+        @DisplayName("Should report both a wrong type and a size over the limit")
+        void shouldReportTypeAndSize() {
+            FileUploadValidationService service = serviceWithLimits(true, Map.of("scan.pdf", 11 * MB));
+
+            assertThat(service.validateDocuments(documentsWithFilenames("scan.pdf", "clip.mp4")))
+                .containsExactly(DISALLOWED_FILE_TYPE_ERROR, ALLOWED_FILE_TYPE_GUIDANCE, service.fileTooLargeError());
+        }
+
+        @Test
+        @DisplayName("Should limit the size of additional documents")
+        void shouldLimitAdditionalDocuments() {
+            FileUploadValidationService service = serviceWithLimits(true, Map.of("statement.pdf", 11 * MB));
+
+            assertThat(service.validateRequiredAdditionalDocuments(
+                additionalDocumentsWithFilenames("statement.pdf"), "required"))
+                .containsExactly(service.fileTooLargeError());
+        }
+
+        @Test
+        @DisplayName("Should use configured limits")
+        void shouldUseConfiguredLimits() {
+            FileUploadValidationService service = serviceWithLimits(true, Map.of("notice.pdf", 3 * MB));
+            service.setMaxFileBytes(2 * MB);
+
+            assertThat(service.validateDocuments(documentsWithFilenames("notice.pdf")))
+                .containsExactly(service.fileTooLargeError());
+            assertThat(service.fileTooLargeError()).contains("2MB");
         }
     }
 }
