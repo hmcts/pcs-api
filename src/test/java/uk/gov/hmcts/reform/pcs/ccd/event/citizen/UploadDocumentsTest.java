@@ -114,10 +114,11 @@ class UploadDocumentsTest extends BaseEventTest {
     }
 
     @Test
-    void shouldGrantDefendantsAndTheClaimCreator() {
+    void shouldGrantDefendantsAndTheCitizenClaimant() {
         assertGrants(UserRole.DEFENDANT, Permission.CRU);
         assertGrants(UserRole.GA_DEFENDANT_SOLICITOR, Permission.CRU);
-        assertGrants(UserRole.CREATOR, Permission.CRU);
+        assertGrants(UserRole.CITIZEN, Permission.CRU);
+        assertThat(configuredEvent.getGrants().asMap()).doesNotContainKey(UserRole.CREATOR);
     }
 
     @Nested

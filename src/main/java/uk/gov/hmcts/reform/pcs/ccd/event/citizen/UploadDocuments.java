@@ -64,8 +64,7 @@ public class UploadDocuments implements CCDConfig<PCSCase, State, UserRole> {
             .showCondition(ShowConditions.NEVER_SHOW)
             .grant(Permission.CRU, UserRole.DEFENDANT)
             .grant(Permission.CRU, UserRole.GA_DEFENDANT_SOLICITOR)
-            // For the citizen claimant: see CitizenClaimantEventAccess for who else holds [CREATOR]
-            .grant(Permission.CRU, UserRole.CREATOR);
+            .grant(Permission.CRU, UserRole.CITIZEN);
     }
 
     private PCSCase start(EventPayload<PCSCase, State> eventPayload) {

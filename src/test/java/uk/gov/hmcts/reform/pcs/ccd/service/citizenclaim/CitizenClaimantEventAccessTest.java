@@ -5,10 +5,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
+import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
+import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -18,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenCreatePossessionClaim.SERVICE_NOT_AVAILABLE;
+import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim.CASE_ACCESS_DENIED;
 
 @ExtendWith(MockitoExtension.class)
 class CitizenClaimantEventAccessTest {
@@ -30,13 +35,18 @@ class CitizenClaimantEventAccessTest {
     private PcsCaseService pcsCaseService;
     @Mock
     private FeatureToggleService featureToggleService;
+    @Mock
+    private SecurityContextService securityContextService;
+    @Mock
+    private OrganisationService organisationService;
 
     private CitizenClaimantEventAccess underTest;
 
     @BeforeEach
     void setUp() {
         underTest = new CitizenClaimantEventAccess(citizenPossessionClaimCaseService, pcsCaseService,
-                                                   featureToggleService);
+                                                   featureToggleService, securityContextService,
+                                                   organisationService);
     }
 
     @Test
@@ -58,11 +68,56 @@ class CitizenClaimantEventAccessTest {
     }
 
     @Test
-    void shouldLeaveAnyoneElseToTheEventGrants() {
+    void shouldLeaveADefendantToTheEventGrants() {
         PcsCaseEntity citizenClaim = citizenClaim();
+        when(securityContextService.getCurrentUserId()).thenReturn("a-defendant");
         when(citizenPossessionClaimCaseService.isCurrentUserClaimCreator(citizenClaim)).thenReturn(false);
 
         assertThat(underTest.refusal(citizenClaim)).isEmpty();
+        verifyNoInteractions(featureToggleService);
+    }
+
+
+    @Test
+    void shouldRefuseTheLegalRepresentativeWhoMadeTheirClientsClaim() {
+        PcsCaseEntity legalRepClaim = legalRepClaim();
+        when(securityContextService.getCurrentUserId()).thenReturn("solicitor");
+        when(organisationService.getOrganisationIdForCurrentUser()).thenReturn("CLAIMANT_FIRM");
+
+        assertThat(underTest.refusal(legalRepClaim)).contains(CASE_ACCESS_DENIED);
+        verifyNoInteractions(featureToggleService);
+    }
+
+    @Test
+    void shouldRefuseAClaimantSolicitorOnTheMainClaim() {
+        PcsCaseEntity legalRepClaim = legalRepClaim();
+        PartyEntity claimant = new PartyEntity();
+        claimant.setOrganisationId("NEW_FIRM");
+        ClaimEntity mainClaim = ClaimEntity.builder().build();
+        mainClaim.addParty(claimant, PartyRole.CLAIMANT);
+        legalRepClaim.addClaim(mainClaim);
+        when(securityContextService.getCurrentUserId()).thenReturn("new-solicitor");
+        when(organisationService.getOrganisationIdForCurrentUser()).thenReturn("NEW_FIRM");
+
+        assertThat(underTest.refusal(legalRepClaim)).contains(CASE_ACCESS_DENIED);
+    }
+
+    @Test
+    void shouldLeaveADefendantSolicitorOnALegalRepresentativeClaimToTheEventGrants() {
+        PcsCaseEntity legalRepClaim = legalRepClaim();
+        when(securityContextService.getCurrentUserId()).thenReturn("defendant-solicitor");
+        when(organisationService.getOrganisationIdForCurrentUser()).thenReturn("DEFENDANT_FIRM");
+
+        assertThat(underTest.refusal(legalRepClaim)).isEmpty();
+    }
+
+    @Test
+    void shouldRefuseAUserWhoseIdamIdIsOnTheClaimantPartyOfAClaimWithAnOrganisation() {
+        PcsCaseEntity legalRepClaim = legalRepClaim();
+        legalRepClaim.getParties().iterator().next().setIdamId("solicitor");
+        when(securityContextService.getCurrentUserId()).thenReturn("solicitor");
+
+        assertThat(underTest.refusal(legalRepClaim)).contains(CASE_ACCESS_DENIED);
         verifyNoInteractions(featureToggleService);
     }
 
@@ -89,6 +144,16 @@ class CitizenClaimantEventAccessTest {
         PartyEntity creator = new PartyEntity();
         creator.setClaimCreator(true);
         creator.setIdamId("citizen-claimant");
+        PcsCaseEntity pcsCaseEntity = new PcsCaseEntity();
+        pcsCaseEntity.setCaseReference(CASE_REFERENCE);
+        pcsCaseEntity.addParty(creator);
+        return pcsCaseEntity;
+    }
+
+    private static PcsCaseEntity legalRepClaim() {
+        PartyEntity creator = new PartyEntity();
+        creator.setClaimCreator(true);
+        creator.setOrganisationId("CLAIMANT_FIRM");
         PcsCaseEntity pcsCaseEntity = new PcsCaseEntity();
         pcsCaseEntity.setCaseReference(CASE_REFERENCE);
         pcsCaseEntity.addParty(creator);

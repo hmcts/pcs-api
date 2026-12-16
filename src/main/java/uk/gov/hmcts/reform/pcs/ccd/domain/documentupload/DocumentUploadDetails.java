@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenClaimantAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenRoleAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantAccess;
 
 import java.util.List;
@@ -22,19 +22,19 @@ import java.util.List;
 public class DocumentUploadDetails {
 
     @CCD(
-        access = {DefendantAccess.class, CitizenClaimantAccess.class},
+        access = {DefendantAccess.class, CitizenRoleAccess.class},
         searchable = false
     )
     private YesOrNo showRelatedApplicationsPage;
 
     @CCD(
-        access = {DefendantAccess.class, CitizenClaimantAccess.class},
+        access = {DefendantAccess.class, CitizenRoleAccess.class},
         searchable = false
     )
     private List<ListValue<RelatedApplicationOption>> relatedApplicationOptions;
 
     @CCD(
-        access = {DefendantAccess.class, CitizenClaimantAccess.class},
+        access = {DefendantAccess.class, CitizenRoleAccess.class},
         searchable = false
     )
     private String selectedRelatedApplicationId;

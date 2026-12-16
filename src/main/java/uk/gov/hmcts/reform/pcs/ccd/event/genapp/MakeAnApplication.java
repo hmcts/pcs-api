@@ -63,8 +63,7 @@ public class MakeAnApplication implements CCDConfig<PCSCase, State, UserRole> {
             .grant(Permission.CRUD, UserRole.DEFENDANT)
             .grant(Permission.CRUD, UserRole.DEFENDANT_SOLICITOR)
             .grant(Permission.CRUD, UserRole.GA_DEFENDANT_SOLICITOR)
-            // For the citizen claimant: see CitizenClaimantEventAccess for who else holds [CREATOR]
-            .grant(Permission.CRUD, UserRole.CREATOR)
+            .grant(Permission.CRUD, UserRole.CITIZEN)
             .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
             .endButtonLabel("Submit")
             .showSummary();

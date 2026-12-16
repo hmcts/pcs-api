@@ -289,6 +289,18 @@ class CitizenClaimantApplicationIT extends AbstractPostgresContainerIT {
             .hasMessage(SERVICE_NOT_AVAILABLE);
     }
 
+    @Test
+    @DisplayName("Both events are granted to the citizen role and not to the case creator a legal representative holds")
+    void shouldGrantTheEventsToTheCitizenRoleOnly() {
+        for (Event<PCSCase, UserRole, State> event : List.of(
+            configuredEvent(makeAnApplication, EventId.makeAnApplication),
+            configuredEvent(uploadDocuments, EventId.uploadDocuments))) {
+            assertThat(event.getGrants().asMap()).containsKey(UserRole.CITIZEN)
+                .doesNotContainKeys(UserRole.CREATOR, UserRole.CLAIMANT_SOLICITOR, UserRole.GA_CLAIMANT_SOLICITOR,
+                                    UserRole.PCS_SOLICITOR);
+        }
+    }
+
     private static CitizenGenAppRequest adjournRequest() {
         return CitizenGenAppRequest.builder()
             .applicationType(GenAppType.ADJOURN)
