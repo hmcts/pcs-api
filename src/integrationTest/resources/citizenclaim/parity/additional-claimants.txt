@@ -60,6 +60,7 @@ pcsCase:
           isRentArrears: true
       claimParties:
         -
+          claimantTypeKey: AAA3-PLD
           party:
             address:
               addressLine1: 1 Test Street
@@ -75,6 +76,7 @@ pcsCase:
               contactByPhone: NO
               contactByPost: YES
               contactByText: NO
+            entityRoleCodeKey: CLAI
             nameKnown: YES
             nameOverridden: NO
             orgName: Sharer Lettings Ltd
@@ -83,6 +85,7 @@ pcsCase:
           rank: 3
           role: CLAIMANT
         -
+          claimantTypeKey: AAA3-PLD
           party:
             address:
               addressLine1: 1 Test Street
@@ -99,6 +102,7 @@ pcsCase:
               contactByPost: YES
               contactByText: NO
             emailAddress: sam@example.com
+            entityRoleCodeKey: CLAI
             firstName: Sam
             lastName: Sharer
             nameKnown: YES
@@ -109,6 +113,7 @@ pcsCase:
           rank: 2
           role: CLAIMANT
         -
+          claimantTypeKey: AAA3-PLD
           party:
             address:
               addressLine1: 2 Owner Road
@@ -125,6 +130,7 @@ pcsCase:
               contactByPost: YES
               contactByText: NO
             emailAddress: jane.landlord@example.com
+            entityRoleCodeKey: CLAI
             firstName: Jane
             idamId: 8d2b3c0e-5f3a-4d43-9a3e-6a1a1d3b9c11
             lastName: Landlord
@@ -147,6 +153,7 @@ pcsCase:
             claimParties:
               -
                 <cycle>
+            entityRoleCodeKey: DEFE
             nameKnown: NO
             removed: false
           rank: 2
@@ -159,6 +166,7 @@ pcsCase:
             claimParties:
               -
                 <cycle>
+            entityRoleCodeKey: DEFE
             firstName: Tom
             lastName: Tenant
             nameKnown: YES
@@ -250,6 +258,7 @@ pcsCase:
       claimCreator: false
       claimParties:
         -
+          claimantTypeKey: AAA3-PLD
           party:
             <cycle>
           rank: 2
@@ -260,6 +269,7 @@ pcsCase:
         contactByPost: YES
         contactByText: NO
       emailAddress: sam@example.com
+      entityRoleCodeKey: CLAI
       firstName: Sam
       lastName: Sharer
       nameKnown: YES
@@ -276,6 +286,7 @@ pcsCase:
       claimCreator: false
       claimParties:
         -
+          claimantTypeKey: AAA3-PLD
           party:
             <cycle>
           rank: 3
@@ -285,6 +296,7 @@ pcsCase:
         contactByPhone: NO
         contactByPost: YES
         contactByText: NO
+      entityRoleCodeKey: CLAI
       nameKnown: YES
       nameOverridden: NO
       orgName: Sharer Lettings Ltd
@@ -299,6 +311,7 @@ pcsCase:
       claimCreator: true
       claimParties:
         -
+          claimantTypeKey: AAA3-PLD
           party:
             <cycle>
           rank: 1
@@ -309,6 +322,7 @@ pcsCase:
         contactByPost: YES
         contactByText: NO
       emailAddress: jane.landlord@example.com
+      entityRoleCodeKey: CLAI
       firstName: Jane
       idamId: 8d2b3c0e-5f3a-4d43-9a3e-6a1a1d3b9c11
       lastName: Landlord
@@ -331,6 +345,7 @@ pcsCase:
             <cycle>
           rank: 2
           role: DEFENDANT
+      entityRoleCodeKey: DEFE
       nameKnown: NO
       removed: false
     -
@@ -343,6 +358,7 @@ pcsCase:
             <cycle>
           rank: 1
           role: DEFENDANT
+      entityRoleCodeKey: DEFE
       firstName: Tom
       lastName: Tenant
       nameKnown: YES
@@ -358,5 +374,6 @@ pcsCase:
     rentFrequency: MONTHLY
     rentPerDay: 41.06
     startDate: 2023-04-01
+    tenancyTypeKey: AAA3-ATY
     type: ASSURED_TENANCY
 citizenClaimSubmission: 1 row
