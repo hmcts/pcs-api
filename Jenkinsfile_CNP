@@ -134,6 +134,9 @@ withPipeline(type, product, component) {
   }
 
   onMaster() {
+    // Run the unit tests, static checks and image build even when this commit already has an image
+    // in ACR; otherwise re-running a master build skips them.
+    env.NO_SKIP_IMG_BUILD = 'true'
     enablePactAs([
       AppPipelineDsl.PactRoles.CONSUMER,
       AppPipelineDsl.PactRoles.CONSUMER_DEPLOY_CHECK
