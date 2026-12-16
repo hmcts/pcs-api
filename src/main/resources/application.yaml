@@ -144,7 +144,7 @@ azure:
 
 hmc:
   deployment-id: ${HMC_DEPLOYMENT_ID:}
-  api-url: ${HMC_API_URL:http://localhost:8084}
+  api-url: ${HMC_API_URL:http://localhost:8083}
   serviceId: ${HMC_SERVICE_ID:AAA3}
 
 rd-judicial:
@@ -154,6 +154,16 @@ rd-judicial:
 location-reference:
   api-url: ${LOCATION_REF_URL:http://localhost:8083}
   court-county-type-id: ${COURT_COUNTY_TYPE_ID:10}
+
+rd-common-data:
+  api-url: ${RD_COMMON_DATA_API_URL:http://localhost:8083}
+  service-id: ${RD_COMMON_DATA_SERVICE_ID:AAA3}
+  sync:
+    enabled: ${RD_COMMON_DATA_SYNC_ENABLED:false}
+    schedule: ${RD_COMMON_DATA_SYNC_SCHEDULE:DAILY|03:30}
+    request:
+      max-retries: ${RD_COMMON_DATA_SYNC_MAX_RETRIES:3}
+      backoff-delay-seconds: ${RD_COMMON_DATA_SYNC_BACKOFF_DELAY_SECONDS:60s}
 
 notify:
   api-url: ${NOTIFY_URL:http://localhost:8083}
@@ -169,6 +179,7 @@ notify:
     task-delay-seconds: ${NOTIFY_CHECK_STATUS_DELAY_SECONDS:60s}
     backoff-delay-seconds: ${NOTIFY_CHECK_STATUS_BACKOFF_DELAY_SECONDS:3600s}
   templates:
+    generic-pre-rendered-content: e27d1d5d-0e5c-4db3-934f-220789d1c309
     response-no-counterclaim: ${NOTIFY_TEMPLATE_RESPONSE_NO_COUNTERCLAIM:5abcd184-3409-41de-b13c-83b5f1e2469d}
     response-no-counterclaim-legal-rep: ${NOTIFY_TEMPLATE_RESPONSE_NO_COUNTERCLAIM_LEGAL_REP:ae3cb187-5862-4c07-a7c4-589bc3aab2d9}
     counterclaim-payment-required: ${NOTIFY_TEMPLATE_COUNTERCLAIM_PAYMENT_REQUIRED:b7c7e5b1-cd73-49cd-9c71-eb4fe16b0ddf}
@@ -181,6 +192,7 @@ notify:
     make-a-claim-defendant-response-received: ${NOTIFY_TEMPLATE_MAKE_A_CLAIM_DEFENDANT_RESPONSE_RECEIVED:33696528-2c19-462b-b879-b7546184953e}
     make-a-claim-claim-issued: ${NOTIFY_TEMPLATE_MAKE_A_CLAIM_ISSUED:18835d17-afbe-409d-8f03-e89dfd51c7f9}
     citizen-claim-saved-for-later: ${NOTIFY_TEMPLATE_CITIZEN_CLAIM_SAVED_FOR_LATER:477919e2-30c3-41fb-9b05-e6f11a43e407}
+    citizen-claim-issued: ${NOTIFY_TEMPLATE_CITIZEN_CLAIM_ISSUED:c0c7f778-e9ed-485e-b00c-575ea3481d21}
     general-application-received: ${NOTIFY_TEMPLATE_GENERAL_APPLICATION_RECEIVED:fa721ba0-18ab-4018-a2fa-e55056f2c847}
     counterclaim-not-submitted-yet: ${NOTIFY_TEMPLATE_COUNTERCLAIM_NOT_SUBMITTED_YET:6cef5d05-3ae3-4487-8eec-75029bc4bfe2}
     notice-of-change-completed: ${NOTIFY_TEMPLATE_NOTICE_OF_CHANGE_COMPLETED:fc9416ba-9b8e-43ce-ab11-9e9a07946e61}
@@ -193,6 +205,7 @@ notify:
     hearing-change-notice: ${NOTIFY_TEMPLATE_HEARING_CHANGE_NOTICE:f6d18c5a-4a6c-4ecf-aef7-3a298773db0c}
     order-issued: ${NOTIFY_TEMPLATE_ORDER_ISSUED:3b781b38-23ad-44b9-9c24-d865ac199fa2}
   legacy-templates:
+    generic-pre-rendered-content: e27d1d5d-0e5c-4db3-934f-220789d1c309
     response-no-counterclaim: 8ecf44d2-860f-44e3-a891-c82745f79645
     response-no-counterclaim-legal-rep: 0abc7358-20a7-4d96-b0ab-95c2e40879de
     counterclaim-payment-required: 258081b1-786d-4c20-9793-b45c0a1b029b
@@ -402,6 +415,9 @@ claim-form:
   request:
     max-retries: ${CLAIM_FORM_MAX_RETRIES:5}
     backoff-delay-seconds: ${CLAIM_FORM_BACKOFF_DELAY_SECONDS:3600s}
+  rent-statement:
+    # Off until CV-PCS-GRS-WEL-Rent-Statement.docx is deployed; Welsh claims get the English template meanwhile
+    welsh-template-enabled: ${RENT_STATEMENT_WELSH_TEMPLATE_ENABLED:false}
 
 defence-form:
   request:
