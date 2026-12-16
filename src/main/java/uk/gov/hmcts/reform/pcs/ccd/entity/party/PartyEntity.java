@@ -105,6 +105,13 @@ public class PartyEntity {
     @OneToOne(cascade = ALL, orphanRemoval = true)
     private AddressEntity address;
 
+    /**
+     * A client claimant's registered address, kept apart from {@link #address}, which stays the address for service.
+     */
+    @OneToOne(cascade = ALL, orphanRemoval = true)
+    @JoinColumn(name = "registered_address_id")
+    private AddressEntity registeredAddress;
+
     @OneToOne(cascade = ALL)
     private ContactPreferencesEntity contactPreferences;
 

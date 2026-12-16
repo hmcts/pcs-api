@@ -27,6 +27,8 @@ public class FeatureFlagView {
                                     .enforcementEnabled(getFlag(FeatureFlag.ENFORCEMENT))
                                     .deleteUnissuedClaimEnabled(getFlag(FeatureFlag.DELETE_UNISSUED_CLAIM))
                                     .caseManagementR2Enabled(getFlag(FeatureFlag.CASE_MANAGEMENT_R2))
+                                    .lrPrivateLandlordMakeAClaimEnabled(
+                                        getFlag(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM))
                                     .uploadTranslatedDocumentEnabled(getFlag(FeatureFlag.UPLOAD_TRANSLATED_DOCUMENT))
                                     .bailiffManagementEnabled(getFlag(FeatureFlag.BAILIFF_MANAGEMENT))
                                     .hearingAndNotificationTabsEnabled(

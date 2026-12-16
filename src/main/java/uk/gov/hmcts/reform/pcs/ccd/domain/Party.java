@@ -40,6 +40,8 @@ public class Party {
 
     private AddressUK address;
 
+    private AddressUK registeredAddress;
+
     private VerticalYesNo addressKnown;
 
     private VerticalYesNo addressSameAsProperty;
