@@ -199,10 +199,7 @@ class HearingRecords {
         if (notice == null) {
             return null;
         }
-        if (notice.getNoticeDate() != null) {
-            return notice.getNoticeDate();
-        }
-        return notice.getNoticeDateTime() == null ? null : notice.getNoticeDateTime().toLocalDate();
+        return notice.getServedDate();
     }
 
     private static String groundsPleaded(ClaimEntity claim) {

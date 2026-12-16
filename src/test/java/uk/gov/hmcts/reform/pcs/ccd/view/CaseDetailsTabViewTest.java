@@ -26,6 +26,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.SuspensionOfRightToBuyHousingAct;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -33,6 +34,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.ClaimGroundSummary;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.CaseDetailsTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.NoticeTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.AdditionalDefendantInformationTabDetails;
@@ -47,7 +50,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PeriodicContractTermsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WalesDocuments;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.AdditionalDefendantInformationTabDetailsBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.view.builder.PrivateLandlordClaimTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.ClaimantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.DefendantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.GroundsBuilder;
@@ -61,6 +67,7 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.TimeZone;
@@ -70,6 +77,7 @@ import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.AlternativesToPossession.DEMOTION_OF_TENANCY;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.AlternativesToPossession.SUSPENSION_OF_RIGHT_TO_BUY;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.COMMUNITY_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PRIVATE_LANDLORD;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PROVIDER_OF_SOCIAL_HOUSING;
 
 @ExtendWith(MockitoExtension.class)
@@ -103,6 +111,9 @@ class CaseDetailsTabViewTest {
 
     @Spy
     private UploadedDocumentsChecklistTabDetailsBuilder uploadedDocumentsChecklistTabDetailsBuilder;
+
+    @Mock
+    private PrivateLandlordClaimTabDetailsBuilder privateLandlordClaimTabDetailsBuilder;
 
     @InjectMocks
     private CaseDetailsTabView caseDetailsTabView;
@@ -246,7 +257,7 @@ class CaseDetailsTabViewTest {
                 + "Antisocial behaviour: Condition 1 of Section 84A of the Housing Act 1985"
         );
 
-        when(rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, false)).thenReturn(
+        when(rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, null, false)).thenReturn(
             RentArrearsTabDetails.builder()
                 .rentAmount("£100")
                 .calculationFrequency("Every 4 weeks")
@@ -403,6 +414,54 @@ class CaseDetailsTabViewTest {
     }
 
     @Test
+    void shouldHidePreActionProtocolRowForAPrivateLandlordClaimWhenThePayloadHasNoClaimantType() {
+        PcsCaseEntity entity = PcsCaseEntity.builder().build();
+        entity.setClaims(new ArrayList<>(List.of(
+            ClaimEntity.builder().claimantType(PRIVATE_LANDLORD).build())));
+        PCSCase pcsCase = PCSCase.builder()
+            .legislativeCountry(LegislativeCountry.ENGLAND)
+            .preActionProtocolCompleted(VerticalYesNo.YES)
+            .build();
+
+        CaseDetailsTab caseDetailsTab = caseDetailsTabView.buildCaseDetailsTab(pcsCase, entity, false);
+
+        assertThat(caseDetailsTab.getActionsTakenDetails().getPreactionProtocolFollowed()).isNull();
+    }
+
+    @Test
+    void shouldShowPreActionProtocolRowForASocialLandlordClaimWhateverThePayloadSays() {
+        PcsCaseEntity entity = PcsCaseEntity.builder().build();
+        entity.setClaims(new ArrayList<>(List.of(
+            ClaimEntity.builder().claimantType(PROVIDER_OF_SOCIAL_HOUSING).build())));
+        PCSCase pcsCase = PCSCase.builder()
+            .legislativeCountry(LegislativeCountry.ENGLAND)
+            .claimantType(DynamicStringList.builder().value(
+                DynamicStringListElement.builder().code(PRIVATE_LANDLORD.name()).build()).build())
+            .preActionProtocolCompleted(VerticalYesNo.YES)
+            .build();
+
+        CaseDetailsTab caseDetailsTab = caseDetailsTabView.buildCaseDetailsTab(pcsCase, entity, false);
+
+        assertThat(caseDetailsTab.getActionsTakenDetails().getPreactionProtocolFollowed()).isEqualTo("Yes");
+    }
+
+    @Test
+    void shouldHidePreActionProtocolRowForAPrivateLandlord() {
+        PCSCase pcsCase = PCSCase.builder()
+            .legislativeCountry(LegislativeCountry.ENGLAND)
+            .claimantType(DynamicStringList.builder().value(
+                DynamicStringListElement.builder().code(PRIVATE_LANDLORD.name()).build()).build())
+            .mediationAttempted(VerticalYesNo.YES)
+            .build();
+
+        CaseDetailsTab caseDetailsTab = caseDetailsTabView.buildCaseDetailsTab(pcsCase, null, false);
+
+        assertThat(caseDetailsTab.getActionsTakenDetails().getPreactionProtocolFollowed()).isNull();
+        assertThat(caseDetailsTab.getActionsTakenDetails().getPreActionProtocolIncompleteExplanation()).isNull();
+        assertThat(caseDetailsTab.getActionsTakenDetails().getMediationAttempted()).isEqualTo("Yes");
+    }
+
+    @Test
     void shouldSetCaseDetailsTabFieldsWithNoData() {
         // Given
         PCSCase pcsCase = PCSCase.builder()
@@ -552,6 +611,42 @@ class CaseDetailsTabViewTest {
 
         assertThat(caseDetailsTab.getGroundsForPossessionDetails().getOtherGroundsDescription())
             .isEqualTo("description");
+    }
+
+    @Test
+    void shouldSetOtherGroundsDescriptionForAPrivateLandlordClaimInWales() {
+        PCSCase pcsCase = PCSCase.builder()
+            .legislativeCountry(LegislativeCountry.WALES)
+            .claimGroundSummaries(List.of(
+                listValue(ClaimGroundSummary.builder()
+                              .category(ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_OTHER)
+                              .label("Other grounds")
+                              .description("The tenant sublet")
+                              .code(PrivateLandlordAssuredGround.OTHER.name())
+                              .build())))
+            .build();
+
+        CaseDetailsTab caseDetailsTab = caseDetailsTabView.buildCaseDetailsTab(pcsCase, null, false);
+
+        assertThat(caseDetailsTab.getGroundsForPossessionDetails().getOtherGroundsDescription())
+            .isEqualTo("The tenant sublet");
+    }
+
+    @Test
+    void shouldLeaveTheOtherGroundsDescriptionEmptyInWalesWithoutAPrivateLandlordOtherGround() {
+        PCSCase pcsCase = PCSCase.builder()
+            .legislativeCountry(LegislativeCountry.WALES)
+            .claimGroundSummaries(List.of(
+                listValue(ClaimGroundSummary.builder()
+                              .category(ClaimGroundCategory.WALES_STANDARD_OTHER_MANDATORY)
+                              .label("Rent arrears (serious) (section 181)")
+                              .code("SERIOUS_RENT_ARREARS_S181")
+                              .build())))
+            .build();
+
+        CaseDetailsTab caseDetailsTab = caseDetailsTabView.buildCaseDetailsTab(pcsCase, null, false);
+
+        assertThat(caseDetailsTab.getGroundsForPossessionDetails().getOtherGroundsDescription()).isEmpty();
     }
 
     @Test
@@ -711,6 +806,32 @@ class CaseDetailsTabViewTest {
         } finally {
             TimeZone.setDefault(originalTimeZone);
         }
+    }
+
+    @Test
+    void shouldShowAPrivateLandlordsRegulatedTenancyAndItsOthersDescription() {
+        PCSCase pcsCase = PCSCase.builder()
+            .legislativeCountry(LegislativeCountry.ENGLAND)
+            .tenancyLicenceDetails(TenancyLicenceDetails.builder()
+                                       .privateLandlordTypeOfTenancyLicence(
+                                           PrivateLandlordTenancyLicenceType.REGULATED_TENANCY)
+                                       .hasCopyOfTenancyLicence(VerticalYesNo.NO)
+                                       .build())
+            .claimGroundSummaries(List.of(
+                listValue(ClaimGroundSummary.builder()
+                              .category(ClaimGroundCategory.PRIVATE_LANDLORD_ASSURED_OTHER)
+                              .code(PrivateLandlordAssuredGround.OTHER.name())
+                              .label("Other grounds")
+                              .description("Another reason")
+                              .build())))
+            .build();
+
+        CaseDetailsTab caseDetailsTab = caseDetailsTabView.buildCaseDetailsTab(pcsCase, null, false);
+
+        assertThat(caseDetailsTab.getTenancyLicenceDetails().getTypeOfTenancyLicence()).isEqualTo("Regulated tenancy");
+        assertThat(caseDetailsTab.getTenancyLicenceDetails().getTenancyLicenceDescription()).isNull();
+        assertThat(caseDetailsTab.getGroundsForPossessionDetails().getOtherGroundsDescription())
+            .isEqualTo("Another reason");
     }
 
     @Test
@@ -1303,7 +1424,7 @@ class CaseDetailsTabViewTest {
                 + "Antisocial behaviour: Condition 1 of Section 84A of the Housing Act 1985"
         );
 
-        when(rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, false)).thenReturn(
+        when(rentArrearsTabDetailsBuilder.buildDetailedRentArrearsTabDetails(pcsCase, null, false)).thenReturn(
             RentArrearsTabDetails.builder()
                 .rentAmount("£100")
                 .calculationFrequency("Every 4 weeks")

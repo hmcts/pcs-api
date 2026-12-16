@@ -18,6 +18,8 @@ import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
 
 @AllArgsConstructor
 @Component
@@ -28,7 +30,7 @@ public class AlternativesToPossessionOptions implements CcdPageConfiguration {
         pageBuilder
             .page("alternativesToPossession", this::midEvent)
             .pageLabel("Alternatives to possession")
-            .showCondition("legislativeCountry!=\"Wales\"")
+            .showCondition(and("legislativeCountry!=\"Wales\"", NOT_PRIVATE_LANDLORD))
             .complex(PCSCase::getSuspensionOfRightToBuy)
             .readonlyNoSummary(SuspensionOfRightToBuy::getShowHousingActsPage, NEVER_SHOW)
             .done()
