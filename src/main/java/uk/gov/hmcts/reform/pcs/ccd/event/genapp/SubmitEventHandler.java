@@ -19,7 +19,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
-import uk.gov.hmcts.reform.pcs.ccd.repository.CcdCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.GenAppRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.OrganisationRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
@@ -66,7 +65,6 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
     private final GenAppWaTaskService genAppWaTaskService;
     private final ObjectMapper objectMapper;
     private final OrganisationService organisationService;
-    private final CcdCaseRepository ccdCaseRepository;
 
     @Override
     public SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
@@ -128,10 +126,8 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
         if (!paymentRequired) {
             genAppDocumentGenerator.createSubmissionDocument(caseReference, genAppEntity);
             notificationService.sendGenAppReceivedEmail(genAppEntity);
-            if (!isClaimAwaitingIssue(caseReference)) {
-                genAppWaTaskService.createReviewGenAppTask(caseReference, genAppEntity);
-                genAppWaTaskService.createTranslationTaskForGenApp(genAppEntity);
-            }
+            genAppWaTaskService.createReviewGenAppTask(caseReference, genAppEntity);
+            genAppWaTaskService.createTranslationTaskForGenApp(genAppEntity);
 
             MakeAnApplicationResponse response = MakeAnApplicationResponse.builder()
                 .state(initialState)
@@ -155,10 +151,6 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
                 .confirmationBody(toJson(response))
                 .build();
         }
-    }
-
-    private boolean isClaimAwaitingIssue(long caseReference) {
-        return ccdCaseRepository.findState(caseReference).filter(State.PENDING_CASE_ISSUED::equals).isPresent();
     }
 
     private void schedulePaymentServiceRequest(GenAppEntity genAppEntity, long caseReference, FeeDetails feeDetails) {

@@ -31,7 +31,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
-import uk.gov.hmcts.reform.pcs.ccd.repository.CcdCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.GenAppRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.OrganisationRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
@@ -108,8 +107,6 @@ class SubmitEventHandlerTest {
     private ObjectMapper objectMapper;
     @Mock
     private OrganisationService organisationService;
-    @Mock
-    private CcdCaseRepository ccdCaseRepository;
     @Captor
     private ArgumentCaptor<SchedulableInstance<FeesAndPayTaskData>> schedulableInstanceCaptor;
 
@@ -123,7 +120,7 @@ class SubmitEventHandlerTest {
                                            genAppRepository, genAppDocumentGenerator, genAppFeeCalculator,
                                            organisationRepository, confirmationScreenFactory,
                                            paymentService, schedulerClient, notificationService,
-                                           genAppWaTaskService, objectMapper, organisationService, ccdCaseRepository
+                                           genAppWaTaskService, objectMapper, organisationService
         );
     }
 
@@ -458,27 +455,6 @@ class SubmitEventHandlerTest {
                 .applicationType(GenAppType.ADJOURN)
                 .applicantPartyId(applicant.getId().toString())
                 .build();
-        }
-
-        @Test
-        void shouldHoldBackTheTasksButSendTheEmailWhileTheClaimAwaitsIssue() {
-            // Given
-            CitizenGenAppRequest genAppRequest = CitizenGenAppRequest.builder()
-                .applicationType(GenAppType.ADJOURN)
-                .build();
-            PartyEntity applicantParty = stubCurrentUserParty();
-            stubNoApplicationFee(genAppRequest);
-            GenAppEntity genAppEntity = stubCreateGenAppEntity(genAppRequest, pcsCaseEntity, applicantParty);
-            when(ccdCaseRepository.findState(TEST_CASE_REFERENCE)).thenReturn(Optional.of(State.PENDING_CASE_ISSUED));
-
-            // When
-            underTest.submit(eventPayload(PCSCase.builder().citizenGenAppRequest(genAppRequest).build()));
-
-            // Then
-            verify(genAppDocumentGenerator).createSubmissionDocument(TEST_CASE_REFERENCE, genAppEntity);
-            verify(notificationService).sendGenAppReceivedEmail(genAppEntity);
-            verify(genAppWaTaskService, never()).createReviewGenAppTask(any(Long.class), any());
-            verify(genAppWaTaskService, never()).createTranslationTaskForGenApp(any());
         }
 
         @Test

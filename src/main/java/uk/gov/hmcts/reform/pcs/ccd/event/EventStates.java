@@ -64,24 +64,8 @@ public class EventStates {
         };
     }
 
-    /**
-     * Includes PENDING_CASE_ISSUED so that a citizen claimant can apply while their claim awaits its fee.
-     * Defendants are not linked to the case until it is issued.
-     */
     public static State[] makeAnApplication() {
-        return new State[] {
-            State.PENDING_CASE_ISSUED,
-            State.CASE_ISSUED,
-            State.CASE_PROGRESSION,
-            State.CASE_STAYED,
-            State.BREATHING_SPACE,
-            State.JUDICIAL_REFERRAL,
-            State.HEARING_READINESS,
-            State.PREPARE_FOR_HEARING_CONDUCT_HEARING,
-            State.DECISION_OUTCOME,
-            State.ALL_FINAL_ORDERS_ISSUED,
-            State.CLOSED
-        };
+        return createFlags();
     }
 
     public static State[] legalRepUploadDocuments() {
@@ -139,7 +123,6 @@ public class EventStates {
     public static State[] uploadDocuments() {
         return new State[] {
             State.AWAITING_RESUBMISSION_TO_HMCTS,
-            State.PENDING_CASE_ISSUED,
             State.CASE_ISSUED,
             State.CASE_PROGRESSION,
             State.CASE_STAYED,

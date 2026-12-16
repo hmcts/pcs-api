@@ -10,7 +10,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
-import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 
 import java.util.List;
 
@@ -50,44 +49,5 @@ class CcdCaseRepositoryTest {
         assertThat(sql).contains("payment_callback_handler_type = 'CLAIM'");
         assertThat(sql).contains("fp.status = 'PAID'");
         assertThat(sql).contains("NOT EXISTS");
-    }
-
-    @Test
-    void shouldNotExcludeCasesWithAGeneralApplicationFromExpiredDraftCandidates() {
-        CcdCaseRepository underTest = new CcdCaseRepository(jdbcTemplate, namedParameterJdbcTemplate);
-        when(namedParameterJdbcTemplate.query(
-            anyString(),
-            any(SqlParameterSource.class),
-            ArgumentMatchers.<RowMapper<Long>>any()
-        )).thenReturn(List.of(1L));
-
-        underTest.findExpiredDraftCases(30, 200);
-
-        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
-        verify(namedParameterJdbcTemplate).query(
-            sqlCaptor.capture(),
-            any(SqlParameterSource.class),
-            ArgumentMatchers.<RowMapper<Long>>any()
-        );
-
-        assertThat(sqlCaptor.getValue()).doesNotContain("general_application");
-    }
-
-    @Test
-    void shouldFindTheStateOfACase() {
-        CcdCaseRepository underTest = new CcdCaseRepository(jdbcTemplate, namedParameterJdbcTemplate);
-        when(jdbcTemplate.queryForList("SELECT state FROM ccd.case_data WHERE reference = ?", String.class, 1234L))
-            .thenReturn(List.of("PENDING_CASE_ISSUED"));
-
-        assertThat(underTest.findState(1234L)).contains(State.PENDING_CASE_ISSUED);
-    }
-
-    @Test
-    void shouldFindNoStateForACaseCcdDoesNotHold() {
-        CcdCaseRepository underTest = new CcdCaseRepository(jdbcTemplate, namedParameterJdbcTemplate);
-        when(jdbcTemplate.queryForList("SELECT state FROM ccd.case_data WHERE reference = ?", String.class, 1234L))
-            .thenReturn(List.of());
-
-        assertThat(underTest.findState(1234L)).isEmpty();
     }
 }

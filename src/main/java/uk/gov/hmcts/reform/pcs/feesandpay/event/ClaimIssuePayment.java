@@ -15,7 +15,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.claim.ClaimWaTaskService;
-import uk.gov.hmcts.reform.pcs.ccd.event.genapp.GenAppWaTaskService;
 import uk.gov.hmcts.reform.pcs.ccd.model.AccessCodeTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.model.FeePaymentStatusChangeTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.service.DefendantAccessCodeService;
@@ -41,7 +40,6 @@ public class ClaimIssuePayment implements CCDConfig<PCSCase, State, UserRole> {
     private final DefendantAccessCodeService defendantAccessCodeService;
     private final ClaimFormScheduler claimFormScheduler;
     private final ClaimWaTaskService claimWaTaskService;
-    private final GenAppWaTaskService genAppWaTaskService;
 
     @Override
     public void configure(ConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -82,8 +80,8 @@ public class ClaimIssuePayment implements CCDConfig<PCSCase, State, UserRole> {
 
     /**
      * Issues the claim unless it was issued already: records the issued date and schedules the claim form, the
-     * defendants' access-code letters, the claim-issued notification and the WA tasks, including those held back for
-     * applications made before issue. Called when the claim fee is paid, or at submit when Help with Fees covers it.
+     * defendants' access-code letters, the claim-issued notification and the WA tasks. Called when the claim fee is
+     * paid, or at submit when Help with Fees covers it.
      */
     public void issueClaim(long caseReference) {
         if (pcsCaseService.retrieveClaimEntity(caseReference).getClaimIssuedDate() != null) {
@@ -97,7 +95,6 @@ public class ClaimIssuePayment implements CCDConfig<PCSCase, State, UserRole> {
         scheduleAccessCodeFormGeneration(caseReference);
         scheduleClaimIssuedNotification(caseReference);
         claimWaTaskService.createTasksForIssuedClaim(caseReference);
-        genAppWaTaskService.createTasksHeldBackUntilClaimIssued(pcsCaseService.loadCase(caseReference));
     }
 
     private void scheduleClaimIssuedNotification(long caseReference) {

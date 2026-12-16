@@ -6,10 +6,8 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.stereotype.Repository;
-import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 @AllArgsConstructor
@@ -43,14 +41,6 @@ public class CcdCaseRepository {
             namedParameters,
             (rs, rowNum) -> rs.getLong("reference")
         );
-    }
-
-    public Optional<State> findState(long caseReference) {
-        return jdbcTemplate.queryForList(
-                "SELECT state FROM ccd.case_data WHERE reference = ?", String.class, caseReference)
-            .stream()
-            .findFirst()
-            .map(State::valueOf);
     }
 
     public void deleteCcdCaseData(long caseReference) {

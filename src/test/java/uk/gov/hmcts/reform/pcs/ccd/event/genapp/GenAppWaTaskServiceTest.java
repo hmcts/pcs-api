@@ -13,7 +13,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.camunda.CamundaService;
 import uk.gov.hmcts.reform.pcs.camunda.TaskType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
-import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -28,7 +27,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.workallocation.TranslationWAService;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -37,7 +35,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -207,39 +204,6 @@ class GenAppWaTaskServiceTest {
         assertThat(documentsCaptor.getValue())
             .extracting(DocumentEntity::getFileName)
             .containsExactly("General Application GA1 - Claimant 1.pdf", "evidence.pdf");
-    }
-
-    @Test
-    void shouldCreateTheHeldBackTasksForIssuedApplicationsWithTheirFormOnly() {
-        // Given
-        GenAppEntity issuedWithForm = genApp(GenAppState.GEN_APP_ISSUED, DocumentEntity.builder().build());
-        GenAppEntity issuedFormPending = genApp(GenAppState.GEN_APP_ISSUED, null);
-        GenAppEntity feeUnpaid = genApp(GenAppState.PENDING_GEN_APP_ISSUED, null);
-        PcsCaseEntity pcsCase = PcsCaseEntity.builder()
-            .caseReference(CASE_REFERENCE)
-            .genApps(Set.of(issuedWithForm, issuedFormPending, feeUnpaid))
-            .build();
-        when(taskDescriptionService.createReviewGenAppDescription(CASE_REFERENCE, issuedWithForm))
-            .thenReturn("description");
-
-        // When
-        underTest.createTasksHeldBackUntilClaimIssued(pcsCase);
-
-        // Then
-        verify(camundaService).createTask(CASE_REFERENCE, TaskType.REVIEW_ADJOURN_GEN_APP, "description",
-                                          Map.of("genAppId", issuedWithForm.getId()));
-        verify(translationWAService).isTranslationRequired(LanguageUsed.ENGLISH);
-        verifyNoMoreInteractions(camundaService, translationWAService);
-    }
-
-    private static GenAppEntity genApp(GenAppState state, DocumentEntity submissionDocument) {
-        return GenAppEntity.builder()
-            .id(UUID.randomUUID())
-            .type(GenAppType.ADJOURN)
-            .state(state)
-            .languageUsed(LanguageUsed.ENGLISH)
-            .submissionDocument(submissionDocument)
-            .build();
     }
 
 }

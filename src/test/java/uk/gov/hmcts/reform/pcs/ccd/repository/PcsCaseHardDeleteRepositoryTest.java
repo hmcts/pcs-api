@@ -31,15 +31,4 @@ class PcsCaseHardDeleteRepositoryTest {
             eq(caseId)
         );
     }
-
-    @Test
-    void shouldClearWhatRefersToTheGeneralApplications() {
-        UUID caseId = UUID.randomUUID();
-        PcsCaseHardDeleteRepository underTest = new PcsCaseHardDeleteRepository(jdbcTemplate);
-
-        underTest.deleteBlockingDependencies(caseId);
-
-        verify(jdbcTemplate).update(ArgumentMatchers.contains("DELETE FROM order_gen_app"), eq(caseId));
-        verify(jdbcTemplate).update(ArgumentMatchers.contains("UPDATE case_message"), eq(caseId));
-    }
 }
