@@ -21,7 +21,7 @@ import org.hibernate.type.SqlTypes;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.DefendantResponseEntity;
 
 import java.time.LocalDateTime;
@@ -51,7 +51,7 @@ public class StatementOfTruthEntity {
 
     @OneToOne(mappedBy = "statementOfTruth", cascade = ALL)
     @JsonManagedReference
-    private EnforcementOrderEntity enforcementOrder;
+    private EnforcementApplicationEntity enforcementApplication;
 
     @Enumerated(EnumType.STRING)
     private StatementOfTruthCompletedBy completedBy;
