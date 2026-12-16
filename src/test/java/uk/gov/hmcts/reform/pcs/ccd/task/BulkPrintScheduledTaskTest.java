@@ -206,18 +206,15 @@ class BulkPrintScheduledTaskTest {
     }
 
     @Test
-    void shouldPostIssuedOrdersOnlyWhenMakingOrdersIsEnabled() {
+    void shouldPostIssuedOrdersWhateverTheMakeOrderFlagSaysForTheService() {
         UUID caseId = UUID.randomUUID();
         when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseId));
-
         when(featureToggleService.isEnabled(FeatureFlag.MAKE_ORDER)).thenReturn(false);
-        runSweep(null);
-        verify(orderPackSender, never()).sendOrderPacks(any());
 
-        when(featureToggleService.isEnabled(FeatureFlag.MAKE_ORDER)).thenReturn(true);
         runSweep(null);
+
         verify(orderPackSender).sendOrderPacks(caseId);
     }
 
