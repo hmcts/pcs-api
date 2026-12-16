@@ -27,7 +27,7 @@ import java.util.UUID;
 
 /**
  * Recurring db-scheduler task that posts ready claim packs. Reads {@code claim_activity_log} for cases with
- * generated documents and sends any pack not yet sent. Gated by the {@code BULK_PRINT} feature flag; cadence is
+ * generated documents and sends any pack not yet sent. Cadence is
  * environment-configurable via {@code BULK_PRINT_SCHEDULE} (daily at 15:00 UK time by default, faster on PR/AAT).
  *
  * <p>Building packs fetches and converts every document in them, so the sweep runs only on instances with
@@ -80,9 +80,6 @@ public class BulkPrintScheduledTask {
     }
 
     private void runSweep() {
-        if (!featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)) {
-            return;
-        }
         MDC.put(MDC_TASK_NAME, BULK_PRINT_TASK_NAME);
         try {
             List<UUID> caseIds = discoverCandidateCases();
@@ -98,9 +95,7 @@ public class BulkPrintScheduledTask {
     private void sendPacksForCase(UUID caseId) {
         sendPhase(caseId, "claim pack", () -> claimPackSender.sendClaimPacks(caseId));
         sendPhase(caseId, "defence pack", () -> defencePackSender.sendDefencePacks(caseId));
-        if (featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)) {
-            sendPhase(caseId, "gen app pack", () -> genAppPackSender.sendGenAppPacks(caseId));
-        }
+        sendPhase(caseId, "gen app pack", () -> genAppPackSender.sendGenAppPacks(caseId));
         if (featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)) {
             sendPhase(caseId, "hearing notice pack",
                 () -> hearingNoticePackSender.sendHearingNoticePacks(caseId));

@@ -33,7 +33,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -83,23 +82,10 @@ class BulkPrintScheduledTaskTest {
     }
 
     @Test
-    @DisplayName("Does nothing when the flag is off")
-    void shouldDoNothingWhenFlagOff() {
-        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(false);
-
-        runSweep(null);
-
-        verifyNoInteractions(claimActivityLogRepository, claimPackSender, defencePackSender, genAppPackSender,
-            hearingNoticePackSender, orderPackSender);
-    }
-
-    @Test
     @DisplayName("Dispatches both senders per case from the full backlog when no lookback")
     void shouldDispatchBothSendersPerCaseWhenNoLookback() {
         UUID caseA = UUID.randomUUID();
         UUID caseB = UUID.randomUUID();
-        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseA, caseB));
 
@@ -119,8 +105,6 @@ class BulkPrintScheduledTaskTest {
     @DisplayName("Applies the lookback cutoff when configured")
     void shouldApplyLookbackCutoffWhenConfigured() {
         UUID caseId = UUID.randomUUID();
-        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatusCreatedAfter(
             eq(ClaimActivityType.DOCUMENTS_CREATED), eq(ClaimActivityStatus.SUCCESS), any(LocalDateTime.class)))
             .thenReturn(List.of(caseId));
@@ -140,8 +124,6 @@ class BulkPrintScheduledTaskTest {
     void shouldIsolateFailingPhaseAndContinue() {
         UUID failingCase = UUID.randomUUID();
         UUID healthyCase = UUID.randomUUID();
-        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS))
             .thenReturn(List.of(failingCase, healthyCase));
@@ -157,27 +139,9 @@ class BulkPrintScheduledTaskTest {
     }
 
     @Test
-    @DisplayName("Skips the gen-app phase when Release 1.3 is off")
-    void shouldSkipGenAppPhaseWhenRelease13Off() {
-        UUID caseId = UUID.randomUUID();
-        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(false);
-        when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
-            ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseId));
-
-        runSweep(null);
-
-        verify(claimPackSender).sendClaimPacks(caseId);
-        verify(defencePackSender).sendDefencePacks(caseId);
-        verify(genAppPackSender, never()).sendGenAppPacks(any());
-    }
-
-    @Test
     @DisplayName("A gen-app pack failure isolates to that phase; claim and defence still run")
     void shouldIsolateFailingGenAppPhaseAndContinue() {
         UUID failingCase = UUID.randomUUID();
-        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(failingCase));
         doThrow(new RuntimeException("boom")).when(genAppPackSender).sendGenAppPacks(failingCase);
@@ -192,7 +156,6 @@ class BulkPrintScheduledTaskTest {
     @Test
     void shouldPostHearingNoticesOnlyWhenTheHearingsAndOrdersReleaseIsEnabled() {
         UUID caseId = UUID.randomUUID();
-        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseId));
 
@@ -208,7 +171,6 @@ class BulkPrintScheduledTaskTest {
     @Test
     void shouldPostIssuedOrdersWhateverTheMakeOrderFlagSaysForTheService() {
         UUID caseId = UUID.randomUUID();
-        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseId));
         when(featureToggleService.isEnabled(FeatureFlag.MAKE_ORDER)).thenReturn(false);
@@ -222,7 +184,6 @@ class BulkPrintScheduledTaskTest {
     void shouldIsolateFailingHearingNoticePhaseAndContinue() {
         UUID failingCase = UUID.randomUUID();
         UUID healthyCase = UUID.randomUUID();
-        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
         when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS))

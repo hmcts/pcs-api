@@ -809,7 +809,6 @@ cftlibTest {
   systemProperty 'feature.case-bundle-view-enabled', 'true'
 
   // Override feature flags for tests
-  systemProperty 'feature.bulk-print-enabled', 'true'
   systemProperty 'feature.private-landlord-make-a-claim-enabled', 'true'
   // ...and on the print-ready letter, which bulk print 2 switches on
   systemProperty 'feature.bulk-print-2-enabled', 'true'
