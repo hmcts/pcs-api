@@ -20,9 +20,6 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
-import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -50,7 +47,7 @@ public class HeldPackFinder {
 
     private static final Comparator<HeldPack> CASE_FILE_VIEW_ORDER = Comparator
         .comparingInt(HeldPackFinder::categoryOrder)
-        .thenComparing(HeldPackFinder::submittedDate, Comparator.nullsLast(Comparator.naturalOrder()))
+        .thenComparing(HeldPack::submittedDate, Comparator.nullsLast(Comparator.naturalOrder()))
         .thenComparing(HeldPack::label, Comparator.nullsLast(Comparator.naturalOrder()));
 
     private final ClaimActivityLogRepository claimActivityLogRepository;
@@ -60,6 +57,7 @@ public class HeldPackFinder {
     private final FeatureToggleService featureToggleService;
 
     public List<HeldPack> findHeldPacks(PcsCaseEntity pcsCase) {
+        // Expected to trigger: HeldPacksView asks on every case load, including drafts and unissued claims.
         if (pcsCase.getClaims().isEmpty()) {
             return List.of();
         }
@@ -79,7 +77,8 @@ public class HeldPackFinder {
 
         Set<UUID> sentDocumentIds = sentDocumentIds(pcsCase);
         return candidates.stream()
-            .filter(heldPack -> heldPack.document() == null || !sentDocumentIds.contains(heldPack.document().getId()))
+            .filter(heldPack -> !(heldPack instanceof HeldDocument held
+                && sentDocumentIds.contains(held.document().getId())))
             .sorted(CASE_FILE_VIEW_ORDER)
             .toList();
     }
@@ -87,7 +86,7 @@ public class HeldPackFinder {
     private void addClaimPack(List<HeldPack> candidates, PcsCaseEntity pcsCase, ClaimEntity claim) {
         DocumentEntity claimForm = claim.getClaimFormDocument();
         if (claimForm != null && packSkipRules.shouldSkipClaimPack(pcsCase, claim)) {
-            candidates.add(new HeldPack(HeldPackType.CLAIM, claimForm));
+            candidates.add(new HeldDocument(HeldPackType.CLAIM, claimForm));
         }
     }
 
@@ -97,9 +96,9 @@ public class HeldPackFinder {
         }
         for (DocumentEntity document : streamOf(pcsCase.getDocuments()).toList()) {
             if (isSubmittedDefenceForm(document)) {
-                candidates.add(new HeldPack(HeldPackType.RESPONSE, document));
+                candidates.add(new HeldDocument(HeldPackType.RESPONSE, document));
             } else if (isIssuedCounterClaimForm(document)) {
-                candidates.add(new HeldPack(HeldPackType.COUNTERCLAIM, document));
+                candidates.add(new HeldDocument(HeldPackType.COUNTERCLAIM, document));
             }
         }
     }
@@ -109,7 +108,7 @@ public class HeldPackFinder {
         streamOf(pcsCase.getCounterClaims())
             .filter(HeldPackFinder::isPendingWithHelpWithFees)
             .forEach(counterClaim -> candidates.add(
-                HeldPack.pendingCounterClaim(counterClaim, expectedFormFileName(counterClaim))));
+                new HeldCounterClaim(counterClaim, expectedFormFileName(counterClaim))));
     }
 
     // Named as the generator will name the form, so the option matches the document it becomes.
@@ -127,7 +126,7 @@ public class HeldPackFinder {
             .collect(Collectors.toSet());
         for (GenAppEntity genApp : streamOf(pcsCase.getGenApps()).toList()) {
             if (isIssuedWithoutNotice(genApp) || isHeldForTranslation(pcsCase, genApp, defendantIds)) {
-                candidates.add(new HeldPack(HeldPackType.GEN_APP, genApp.getSubmissionDocument()));
+                candidates.add(new HeldDocument(HeldPackType.GEN_APP, genApp.getSubmissionDocument()));
             }
         }
     }
@@ -167,24 +166,12 @@ public class HeldPackFinder {
             .collect(Collectors.toSet());
     }
 
-    // A counterclaim form is filed under statements of case, so a pending counterclaim sorts with them.
     private static int categoryOrder(HeldPack heldPack) {
-        String categoryId = heldPack.document() == null
-            ? CaseFileCategory.STATEMENTS_OF_CASE.getId()
-            : heldPack.document().getCategoryId();
         return Arrays.stream(CaseFileCategory.values())
-            .filter(category -> category.getId().equals(categoryId))
+            .filter(category -> category.getId().equals(heldPack.categoryId()))
             .mapToInt(CaseFileCategory::getDisplayOrder)
             .findFirst()
             .orElse(Integer.MAX_VALUE);
-    }
-
-    private static Instant submittedDate(HeldPack heldPack) {
-        if (heldPack.document() != null) {
-            return heldPack.document().getSubmittedDate();
-        }
-        LocalDateTime submitted = heldPack.pendingCounterClaim().getClaimSubmittedDate();
-        return submitted == null ? null : submitted.toInstant(ZoneOffset.UTC);
     }
 
     private static <T> Stream<T> streamOf(Collection<T> values) {

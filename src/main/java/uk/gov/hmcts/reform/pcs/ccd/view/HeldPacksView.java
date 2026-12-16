@@ -41,7 +41,7 @@ public class HeldPacksView {
         try {
             return !heldPackFinder.findHeldPacks(pcsCaseEntity).isEmpty();
         } catch (RuntimeException e) {
-            log.warn("Could not work out the held packs for case {}, so Release Pack is hidden",
+            log.warn("Could not work out the held packs for case {}, so treating it as having none",
                      pcsCaseEntity.getId(), e);
             return false;
         }

@@ -18,9 +18,15 @@ public class FeatureFlags {
     private VerticalYesNo enforcementEnabled;
     private VerticalYesNo deleteUnissuedClaimEnabled;
     private VerticalYesNo caseManagementR2Enabled;
+    private VerticalYesNo lrPrivateLandlordMakeAClaimEnabled;
     private VerticalYesNo bailiffManagementEnabled;
     private VerticalYesNo hearingAndNotificationTabsEnabled;
     private VerticalYesNo manageHearingR2Enabled;
     private VerticalYesNo releasePackEnabled;
+
+    public static boolean isLrPrivateLandlordMakeAClaimEnabled(PCSCase caseData) {
+        FeatureFlags featureFlags = caseData.getFeatureFlags();
+        return featureFlags != null && featureFlags.getLrPrivateLandlordMakeAClaimEnabled() == VerticalYesNo.YES;
+    }
 
 }

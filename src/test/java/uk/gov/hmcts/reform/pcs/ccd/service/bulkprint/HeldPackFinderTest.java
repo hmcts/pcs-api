@@ -114,7 +114,7 @@ class HeldPackFinderTest {
 
         List<HeldPack> heldPacks = underTest.findHeldPacks(caseWith(claim(LanguageUsed.WELSH, claimForm)));
 
-        assertThat(heldPacks).containsExactly(new HeldPack(HeldPackType.CLAIM, claimForm));
+        assertThat(heldPacks).containsExactly(new HeldDocument(HeldPackType.CLAIM, claimForm));
     }
 
     @Test
@@ -125,7 +125,7 @@ class HeldPackFinderTest {
         claim.setGenAppExpected(VerticalYesNo.YES);
 
         assertThat(underTest.findHeldPacks(caseWith(claim)))
-            .containsExactly(new HeldPack(HeldPackType.CLAIM, claimForm));
+            .containsExactly(new HeldDocument(HeldPackType.CLAIM, claimForm));
     }
 
     @Test
@@ -176,8 +176,8 @@ class HeldPackFinderTest {
         pcsCase.setDocuments(List.of(defenceForm, issuedCounterClaimForm, pendingCounterClaimForm));
 
         assertThat(underTest.findHeldPacks(pcsCase)).containsExactly(
-            new HeldPack(HeldPackType.RESPONSE, defenceForm),
-            new HeldPack(HeldPackType.COUNTERCLAIM, issuedCounterClaimForm));
+            new HeldDocument(HeldPackType.RESPONSE, defenceForm),
+            new HeldDocument(HeldPackType.COUNTERCLAIM, issuedCounterClaimForm));
     }
 
     @Test
@@ -203,7 +203,8 @@ class HeldPackFinderTest {
 
         PcsCaseEntity pcsCase = caseWith(claim(LanguageUsed.ENGLISH, claimForm()), genApp);
 
-        assertThat(underTest.findHeldPacks(pcsCase)).containsExactly(new HeldPack(HeldPackType.GEN_APP, genAppForm));
+        assertThat(underTest.findHeldPacks(pcsCase))
+            .containsExactly(new HeldDocument(HeldPackType.GEN_APP, genAppForm));
     }
 
     @Test
@@ -216,7 +217,7 @@ class HeldPackFinderTest {
 
         PcsCaseEntity pcsCase = caseWith(claim(LanguageUsed.ENGLISH, claimForm()), welshGenApp, englishGenApp);
 
-        assertThat(underTest.findHeldPacks(pcsCase)).containsExactly(new HeldPack(HeldPackType.GEN_APP, welshForm));
+        assertThat(underTest.findHeldPacks(pcsCase)).containsExactly(new HeldDocument(HeldPackType.GEN_APP, welshForm));
     }
 
     @Test
@@ -237,7 +238,7 @@ class HeldPackFinderTest {
         pcsCase.setCounterClaims(List.of(counterClaim));
 
         assertThat(underTest.findHeldPacks(pcsCase)).containsExactly(
-            HeldPack.pendingCounterClaim(counterClaim, "Counterclaim - Defendant 1.pdf"));
+            new HeldCounterClaim(counterClaim, "Counterclaim - Defendant 1.pdf"));
     }
 
     @Test
@@ -289,9 +290,9 @@ class HeldPackFinderTest {
         pcsCase.setCounterClaims(List.of(counterClaim));
 
         assertThat(underTest.findHeldPacks(pcsCase)).containsExactly(
-            new HeldPack(HeldPackType.CLAIM, claimForm),
-            HeldPack.pendingCounterClaim(counterClaim, "Counterclaim - Defendant 1.pdf"),
-            new HeldPack(HeldPackType.GEN_APP, genAppForm));
+            new HeldDocument(HeldPackType.CLAIM, claimForm),
+            new HeldCounterClaim(counterClaim, "Counterclaim - Defendant 1.pdf"),
+            new HeldDocument(HeldPackType.GEN_APP, genAppForm));
     }
 
     @Test
@@ -306,8 +307,10 @@ class HeldPackFinderTest {
 
         PcsCaseEntity pcsCase = caseWith(claim(LanguageUsed.WELSH, claimForm), laterGenApp, earlierGenApp);
 
-        assertThat(underTest.findHeldPacks(pcsCase)).extracting(HeldPack::document)
-            .containsExactly(claimForm, earlierGenAppForm, laterGenAppForm);
+        assertThat(underTest.findHeldPacks(pcsCase)).containsExactly(
+            new HeldDocument(HeldPackType.CLAIM, claimForm),
+            new HeldDocument(HeldPackType.GEN_APP, earlierGenAppForm),
+            new HeldDocument(HeldPackType.GEN_APP, laterGenAppForm));
     }
 
     private PcsCaseEntity caseWith(ClaimEntity claim, GenAppEntity... genApps) {

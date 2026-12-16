@@ -19,7 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
-import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldPack;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldDocument;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldPackFinder;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldPackType;
 import uk.gov.hmcts.reform.pcs.ccd.service.releasepack.ReleasePackRecipientService;
@@ -139,8 +139,8 @@ class ReleasePackTest extends BaseEventTest {
         DocumentEntity genAppForm = document("General application.pdf");
         when(pcsCaseService.loadCase(TEST_CASE_REFERENCE)).thenReturn(pcsCaseEntity);
         when(heldPackFinder.findHeldPacks(pcsCaseEntity)).thenReturn(List.of(
-            new HeldPack(HeldPackType.CLAIM, claimForm),
-            new HeldPack(HeldPackType.GEN_APP, genAppForm)));
+            new HeldDocument(HeldPackType.CLAIM, claimForm),
+            new HeldDocument(HeldPackType.GEN_APP, genAppForm)));
 
         // When
         PCSCase result = callStartHandler(PCSCase.builder().build());

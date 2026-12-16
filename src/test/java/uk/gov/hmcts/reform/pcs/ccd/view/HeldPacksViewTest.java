@@ -9,7 +9,7 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldPack;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldDocument;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldPackFinder;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldPackType;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
@@ -46,7 +46,7 @@ class HeldPacksViewTest {
         PCSCase pcsCase = PCSCase.builder().build();
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_PACK)).thenReturn(true);
         when(heldPackFinder.findHeldPacks(pcsCaseEntity))
-            .thenReturn(List.of(new HeldPack(HeldPackType.CLAIM, DocumentEntity.builder().build())));
+            .thenReturn(List.of(new HeldDocument(HeldPackType.CLAIM, DocumentEntity.builder().build())));
 
         // When
         underTest.setCaseFields(pcsCase, pcsCaseEntity);
