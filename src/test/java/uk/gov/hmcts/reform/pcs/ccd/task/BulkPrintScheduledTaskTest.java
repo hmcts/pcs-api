@@ -99,7 +99,6 @@ class BulkPrintScheduledTaskTest {
         UUID caseA = UUID.randomUUID();
         UUID caseB = UUID.randomUUID();
         when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseA, caseB));
 
@@ -120,7 +119,6 @@ class BulkPrintScheduledTaskTest {
     void shouldApplyLookbackCutoffWhenConfigured() {
         UUID caseId = UUID.randomUUID();
         when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatusCreatedAfter(
             eq(ClaimActivityType.DOCUMENTS_CREATED), eq(ClaimActivityStatus.SUCCESS), any(LocalDateTime.class)))
             .thenReturn(List.of(caseId));
@@ -141,7 +139,6 @@ class BulkPrintScheduledTaskTest {
         UUID failingCase = UUID.randomUUID();
         UUID healthyCase = UUID.randomUUID();
         when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS))
             .thenReturn(List.of(failingCase, healthyCase));
@@ -157,27 +154,10 @@ class BulkPrintScheduledTaskTest {
     }
 
     @Test
-    @DisplayName("Skips the gen-app phase when Release 1.3 is off")
-    void shouldSkipGenAppPhaseWhenRelease13Off() {
-        UUID caseId = UUID.randomUUID();
-        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(false);
-        when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
-            ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseId));
-
-        runSweep(null);
-
-        verify(claimPackSender).sendClaimPacks(caseId);
-        verify(defencePackSender).sendDefencePacks(caseId);
-        verify(genAppPackSender, never()).sendGenAppPacks(any());
-    }
-
-    @Test
     @DisplayName("A gen-app pack failure isolates to that phase; claim and defence still run")
     void shouldIsolateFailingGenAppPhaseAndContinue() {
         UUID failingCase = UUID.randomUUID();
         when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT)).thenReturn(true);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
             ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(failingCase));
         doThrow(new RuntimeException("boom")).when(genAppPackSender).sendGenAppPacks(failingCase);

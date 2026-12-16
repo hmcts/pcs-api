@@ -27,7 +27,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.BAILIFF_MANAGEMENT;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.DELETE_UNISSUED_CLAIM;
@@ -37,22 +36,15 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.HEARING_AND_NOTIFICATI
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MANAGE_HEARING_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RECORD_WARRANT_RETURN;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_4;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1B;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.WALES_MAKE_A_CLAIM;
 
 @ExtendWith(MockitoExtension.class)
 class FeatureFlagViewTest {
 
     private static final Map<FeatureFlag, Function<FeatureFlags, VerticalYesNo>> FLAG_GETTERS = Map.ofEntries(
-        Map.entry(CASEWORKER_EVENTS, FeatureFlags::getCaseWorkerEventsEnabled),
-        Map.entry(RELEASE_1_DOT_2, FeatureFlags::getRelease1dot2Enabled),
-        Map.entry(RELEASE_1_DOT_3, FeatureFlags::getRelease1dot3Enabled),
         Map.entry(RELEASE_1B, FeatureFlags::getRelease1bEnabled),
         Map.entry(RELEASE_1_DOT_4, FeatureFlags::getRelease1dot4Enabled),
-        Map.entry(WALES_MAKE_A_CLAIM, FeatureFlags::getWalesMakeAClaimEnabled),
         Map.entry(CUI_RESPOND_TO_CLAIM_LR, FeatureFlags::getCuiRespondToClaimLrEnabled),
         Map.entry(MAKE_ORDER, FeatureFlags::getMakeOrderEnabled),
         Map.entry(ENFORCEMENT, FeatureFlags::getEnforcementEnabled),
@@ -129,12 +121,8 @@ class FeatureFlagViewTest {
 
     private static Map<FeatureFlag, Function<FeatureFlags, VerticalYesNo>> createFlagGetterMap() {
         Map<FeatureFlag, Function<FeatureFlags, VerticalYesNo>> getterMap = new HashMap<>();
-        getterMap.put(CASEWORKER_EVENTS, FeatureFlags::getCaseWorkerEventsEnabled);
-        getterMap.put(RELEASE_1_DOT_2, FeatureFlags::getRelease1dot2Enabled);
-        getterMap.put(RELEASE_1_DOT_3, FeatureFlags::getRelease1dot3Enabled);
         getterMap.put(RELEASE_1B, FeatureFlags::getRelease1bEnabled);
         getterMap.put(RELEASE_1_DOT_4, FeatureFlags::getRelease1dot4Enabled);
-        getterMap.put(WALES_MAKE_A_CLAIM, FeatureFlags::getWalesMakeAClaimEnabled);
         getterMap.put(CUI_RESPOND_TO_CLAIM_LR, FeatureFlags::getCuiRespondToClaimLrEnabled);
         getterMap.put(MAKE_ORDER, FeatureFlags::getMakeOrderEnabled);
         getterMap.put(ENFORCEMENT, FeatureFlags::getEnforcementEnabled);
