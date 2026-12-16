@@ -82,7 +82,7 @@ class EnforcementOrderViewTest {
         verify(draftCaseDataService, never()).hasUnsubmittedCaseData(CASE_REFERENCE, enforceTheOrder);
         verify(suspendedOrderService, never()).isSuspendedOrder(any());
         assertThat(pcsCase.getEnforcementOrder()).isNull();
-        assertThat(pcsCase.getEnforcementIsSuspendedOrder()).isNull();
+        assertThat(pcsCase.getEnforcementOrder()).isNull();
     }
 
     @Test
@@ -95,7 +95,7 @@ class EnforcementOrderViewTest {
         underTest.setCaseFields(pcsCase, CASE_REFERENCE, CASE_ID, State.CASE_ISSUED);
 
         // Then
-        assertThat(pcsCase.getEnforcementIsSuspendedOrder()).isEqualTo(YesOrNo.YES);
+        assertThat(pcsCase.getEnforcementOrder().getEnforcementIsSuspendedOrder()).isEqualTo(YesOrNo.YES);
     }
 
     @Test
@@ -108,7 +108,7 @@ class EnforcementOrderViewTest {
         underTest.setCaseFields(pcsCase, CASE_REFERENCE, CASE_ID, State.CASE_ISSUED);
 
         // Then
-        assertThat(pcsCase.getEnforcementIsSuspendedOrder()).isEqualTo(YesOrNo.NO);
+        assertThat(pcsCase.getEnforcementOrder().getEnforcementIsSuspendedOrder()).isEqualTo(YesOrNo.NO);
     }
 
     @Test
@@ -116,8 +116,7 @@ class EnforcementOrderViewTest {
         // Given a draft saved before the case's suspended order was issued
         when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, enforceTheOrder)).thenReturn(true);
         PCSCase draft = PCSCase.builder()
-            .enforcementOrder(EnforcementOrder.builder().build())
-            .enforcementIsSuspendedOrder(YesOrNo.NO)
+            .enforcementOrder(EnforcementOrder.builder().enforcementIsSuspendedOrder(YesOrNo.NO).build())
             .build();
         when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, enforceTheOrder))
             .thenReturn(Optional.of(draft));
@@ -129,7 +128,7 @@ class EnforcementOrderViewTest {
 
         // Then
         assertThat(pcsCase.getEnforcementOrder()).isSameAs(draft.getEnforcementOrder());
-        assertThat(pcsCase.getEnforcementIsSuspendedOrder()).isEqualTo(YesOrNo.YES);
+        assertThat(pcsCase.getEnforcementOrder().getEnforcementIsSuspendedOrder()).isEqualTo(YesOrNo.YES);
     }
 
     private static Stream<Arguments> enforcementDraftScenarios() {

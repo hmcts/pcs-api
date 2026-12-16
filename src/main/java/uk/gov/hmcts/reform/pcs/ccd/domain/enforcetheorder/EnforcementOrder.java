@@ -94,6 +94,10 @@ public class EnforcementOrder {
 
     private String warrantOfRestitutionInfoText;
 
+    /** Whether the case's most recently issued order is a suspended possession order, for enforcement's pages. */
+    @CCD(searchable = false)
+    private YesOrNo enforcementIsSuspendedOrder;
+
     @CCD(label = "Are you sure you want to permanently delete this draft application? "
             + "You will no longer be able to view the details in the future.")
     private YesOrNo deleteDraftApplication;
