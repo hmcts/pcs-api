@@ -33,7 +33,6 @@ public class ClaimPackSender {
         packSendRecorder.sendAndRecord(resolved.pcsCase(), resolved.recipient(), resolved.letterType(),
             resolved.documents(),
             () -> bulkPrintService.sendPack(resolved.pcsCase(), resolved.recipient(), resolved.letterType(),
-                resolved.recipientName(), resolved.address(), resolved.documents(), resolved.evidence(),
-                resolved.includesHlpasLeaflet()));
+                resolved.recipientName(), resolved.address(), resolved.documents(), resolved.evidence()));
     }
 }

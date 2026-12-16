@@ -112,7 +112,7 @@ public class PackRecipientResolver {
         return new ResolvedRecipient(pcsCase, recipient, letterType, candidate.documents(),
             displayName(pcsCase, recipient),
             postalAddress(recipient, role, pcsCase.getPropertyAddress()),
-            candidate.evidence(), candidate.includesHlpasLeaflet());
+            candidate.evidence());
     }
 
     private ResolvedRecipient resolveDefenceRecipient(PcsCaseEntity pcsCase, DefencePackCandidate candidate) {

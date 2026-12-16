@@ -972,7 +972,6 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
 
         assertThat(recipients).hasSize(defendants.size()).allSatisfy(recipient -> {
             assertThat(recipient.letterType()).isEqualTo(LetterType.DEFENDANT_CLAIM_PACK);
-            assertThat(recipient.includesHlpasLeaflet()).isTrue();
             assertThat(recipient.documents()).extracting(DocumentEntity::getType).containsExactly(
                 DocumentType.CLAIM, DocumentType.TENANCY_AGREEMENT, DocumentType.POSSESSION_NOTICE,
                 DocumentType.OTHER, DocumentType.DEFENDANT_ACCESS_CODE);

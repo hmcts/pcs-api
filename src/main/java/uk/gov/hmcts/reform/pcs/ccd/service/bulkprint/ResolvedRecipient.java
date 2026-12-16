@@ -17,11 +17,10 @@ public record ResolvedRecipient(PcsCaseEntity pcsCase,
                                 List<DocumentEntity> documents,
                                 String recipientName,
                                 AddressUK address,
-                                List<DocumentEntity> evidence,
-                                boolean includesHlpasLeaflet) {
+                                List<DocumentEntity> evidence) {
 
     public ResolvedRecipient(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
                              List<DocumentEntity> documents, String recipientName, AddressUK address) {
-        this(pcsCase, recipient, letterType, documents, recipientName, address, List.of(), false);
+        this(pcsCase, recipient, letterType, documents, recipientName, address, List.of());
     }
 }

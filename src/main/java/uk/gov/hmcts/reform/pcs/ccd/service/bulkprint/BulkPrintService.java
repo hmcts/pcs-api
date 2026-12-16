@@ -47,7 +47,6 @@ public class BulkPrintService {
     private static final String BLANK_RESPONSE_FORM_WELSH_NAME = "ONC-002RW-defence-form-welsh.pdf";
     private static final String BLANK_COUNTERCLAIM_FORM_NAME = "ONC-003-counterclaim.pdf";
     private static final String BLANK_COUNTERCLAIM_FORM_WELSH_NAME = "ONC-003-counterclaim-welsh.pdf";
-    private static final String HLPAS_LEAFLET_NAME = "hlpas-legal-advice-leaflet.pdf";
 
     private final CoversheetProvider coversheetProvider;
     private final CoveringLetterProvider coveringLetterProvider;
@@ -59,7 +58,6 @@ public class BulkPrintService {
     private final CaseReferenceFormatter caseReferenceFormatter;
     private final FeatureToggleService featureToggleService;
     private final BlankClaimPackFormsProvider blankClaimPackFormsProvider;
-    private final HlpasLeafletProvider hlpasLeafletProvider;
     private final PostedEvidenceStore postedEvidenceStore;
 
     // Xerox posts at most this many pages in one envelope; a claim pack with more goes without its evidence.
@@ -76,7 +74,6 @@ public class BulkPrintService {
                             CaseReferenceFormatter caseReferenceFormatter,
                             FeatureToggleService featureToggleService,
                             BlankClaimPackFormsProvider blankClaimPackFormsProvider,
-                            HlpasLeafletProvider hlpasLeafletProvider,
                             PostedEvidenceStore postedEvidenceStore) {
         this.coversheetProvider = coversheetProvider;
         this.coveringLetterProvider = coveringLetterProvider;
@@ -88,24 +85,22 @@ public class BulkPrintService {
         this.caseReferenceFormatter = caseReferenceFormatter;
         this.featureToggleService = featureToggleService;
         this.blankClaimPackFormsProvider = blankClaimPackFormsProvider;
-        this.hlpasLeafletProvider = hlpasLeafletProvider;
         this.postedEvidenceStore = postedEvidenceStore;
     }
 
     public SentLetter sendPack(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
                          String recipientName, AddressUK address, List<DocumentEntity> documents) {
-        return sendPack(pcsCase, recipient, letterType, recipientName, address, documents, List.of(), false);
+        return sendPack(pcsCase, recipient, letterType, recipientName, address, documents, List.of());
     }
 
     /**
      * Sends the pack. Evidence, a subset of {@code documents}, goes in a print-ready letter only while the letter
      * stays within {@link #claimPackMaxPages} pages and every piece of evidence can be printed; otherwise the pack
      * goes without it, as it did before evidence was posted, and the returned letter says what was left out.
-     * The HLPAS legal advice leaflet, when asked for, is added to every version of the letter.
      */
     public SentLetter sendPack(PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType,
                                String recipientName, AddressUK address, List<DocumentEntity> documents,
-                               List<DocumentEntity> evidence, boolean includeHlpasLeaflet) {
+                               List<DocumentEntity> evidence) {
         requirePostalAddress(address, recipient);
         String caseReference = caseReferenceFormatter.formatCaseReferenceWithDashes(pcsCase.getCaseReference());
         final byte[] coversheet = coversheetProvider.render(recipientName, address, caseReference);
@@ -116,7 +111,7 @@ public class BulkPrintService {
                 try {
                     BulkPrintLetterAssembler.AssembledLetter letter = printReadyLetter(title, coversheet,
                         letterDocuments(pcsCase, recipient, letterType, recipientName, address, caseReference,
-                            documents, evidence, includeHlpasLeaflet));
+                            documents, evidence));
                     if (letter.pageCount() <= claimPackMaxPages) {
                         return post(pcsCase, letterType, caseReference, recipientName, address, letter,
                             List.of());
@@ -134,11 +129,11 @@ public class BulkPrintService {
             List<DocumentEntity> withoutEvidence = documents.stream().filter(d -> !evidence.contains(d)).toList();
             BulkPrintLetterAssembler.AssembledLetter letter = printReadyLetter(title, coversheet,
                 letterDocuments(pcsCase, recipient, letterType, recipientName, address, caseReference,
-                    withoutEvidence, List.of(), includeHlpasLeaflet));
+                    withoutEvidence, List.of()));
             return post(pcsCase, letterType, caseReference, recipientName, address, letter, evidence);
         }
         LetterDocuments letterDocuments = letterDocuments(pcsCase, recipient, letterType, recipientName, address,
-            caseReference, documents, evidence, includeHlpasLeaflet);
+            caseReference, documents, evidence);
         BulkPrintLetterAssembler.AssembledLetter letter = printReady(letterType)
             ? printReadyLetter(title, coversheet, letterDocuments)
             : new BulkPrintLetterAssembler.AssembledLetter(mergeAsUploaded(coversheet, letterDocuments.all()), 0);
@@ -163,8 +158,7 @@ public class BulkPrintService {
      */
     private LetterDocuments letterDocuments(
         PcsCaseEntity pcsCase, PartyEntity recipient, LetterType letterType, String recipientName,
-        AddressUK address, String caseReference, List<DocumentEntity> documents, List<DocumentEntity> evidence,
-        boolean includeHlpasLeaflet) {
+        AddressUK address, String caseReference, List<DocumentEntity> documents, List<DocumentEntity> evidence) {
         List<BulkPrintLetterAssembler.LetterDocument> before = new ArrayList<>();
         List<BulkPrintLetterAssembler.LetterDocument> kept = new ArrayList<>();
         List<BulkPrintLetterAssembler.LetterDocument> after = new ArrayList<>();
@@ -184,9 +178,6 @@ public class BulkPrintService {
                 letterDocumentFetcher.fetchBytes(document.getDocumentId())));
         }
         addBlankForms(after, letterType);
-        if (includeHlpasLeaflet) {
-            addHlpasLeaflet(after, caseReference);
-        }
         return new LetterDocuments(before, kept, after);
     }
 
@@ -259,7 +250,7 @@ public class BulkPrintService {
         return pdfMerger.merge(pdfs);
     }
 
-    // Blank forms follow every document and precede only the HLPAS leaflet; each Welsh form follows its English one.
+    // Blank forms follow every document; each Welsh form follows its English one.
     private void addBlankForms(List<BulkPrintLetterAssembler.LetterDocument> letterDocuments,
                                LetterType letterType) {
         if (letterType == LetterType.DEFENDANT_CLAIM_PACK) {
@@ -277,14 +268,6 @@ public class BulkPrintService {
             addBlankForm(letterDocuments, BLANK_COUNTERCLAIM_FORM_WELSH_NAME,
                 blankClaimPackFormsProvider.getBlankCounterclaimFormWelsh());
         }
-    }
-
-    private void addHlpasLeaflet(List<BulkPrintLetterAssembler.LetterDocument> letterDocuments,
-                                 String caseReference) {
-        hlpasLeafletProvider.getLeaflet().ifPresentOrElse(
-            leaflet -> addBlankForm(letterDocuments, HLPAS_LEAFLET_NAME, leaflet),
-            () -> log.warn("Claim pack for case {} posted without the HLPAS legal advice leaflet: none configured",
-                caseReference));
     }
 
     private void addBlankForm(List<BulkPrintLetterAssembler.LetterDocument> letterDocuments,
