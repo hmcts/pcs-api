@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.SuspendedOrderService;
 
@@ -45,6 +46,10 @@ public class EnforcementOrderView {
      * Worked out each time the case is read, so a draft resumed after a later order is issued follows that order.
      */
     private void setIsSuspendedOrder(UUID caseId, PCSCase pcsCase) {
-        pcsCase.setEnforcementIsSuspendedOrder(YesOrNo.from(suspendedOrderService.isSuspendedOrder(caseId)));
+        if (pcsCase.getEnforcementOrder() == null) {
+            pcsCase.setEnforcementOrder(new EnforcementOrder());
+        }
+        pcsCase.getEnforcementOrder()
+            .setEnforcementIsSuspendedOrder(YesOrNo.from(suspendedOrderService.isSuspendedOrder(caseId)));
     }
 }
