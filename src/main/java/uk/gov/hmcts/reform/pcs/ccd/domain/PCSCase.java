@@ -6,6 +6,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.experimental.SuperBuilder;
 import uk.gov.hmcts.ccd.sdk.External;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
@@ -25,6 +27,7 @@ import uk.gov.hmcts.ccd.sdk.type.TTL;
 import uk.gov.hmcts.ccd.sdk.type.WaysToPay;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AcaSystemUserAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BailiffAssignmentAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BailiffAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BundleReadAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseLinkingAccess;
@@ -54,6 +57,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.SystemDocumentAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.WAAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.bailiff.WarrantReturn;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.AddPartyDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.BailiffDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.DefendantPaperResponseRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnforcementDecision;
@@ -111,6 +115,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 import static uk.gov.hmcts.ccd.sdk.type.FieldType.Collection;
@@ -124,8 +129,9 @@ import static uk.gov.hmcts.ccd.sdk.type.FieldType.Label;
 /**
  * The main domain model representing a possessions case.
  */
-@Builder(toBuilder = true)
+@SuperBuilder(toBuilder = true)
 @Data
+@NoArgsConstructor
 public class PCSCase {
 
     // Field label constants - shared between domain annotations and validation
@@ -660,6 +666,18 @@ public class PCSCase {
 
     @JsonUnwrapped
     private EnforcementOrder enforcementOrder;
+
+    @External
+    @CCD(label = "Bailiff details", searchable = false, access = {BailiffAssignmentAccess.class})
+    private BailiffDetails bailiffDetails;
+
+    @External
+    @CCD(searchable = false, access = {BailiffAssignmentAccess.class})
+    private UUID bailiffAssignmentApplicationId;
+
+    @External
+    @CCD(searchable = false, access = {BailiffAssignmentAccess.class})
+    private YesOrNo bailiffAssignmentAvailable;
 
     @JsonUnwrapped(prefix = "enfDecision_")
     @CCD(searchable = false)

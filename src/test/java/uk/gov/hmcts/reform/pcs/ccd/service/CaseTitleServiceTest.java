@@ -3,6 +3,8 @@ package uk.gov.hmcts.reform.pcs.ccd.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
@@ -39,10 +41,11 @@ class CaseTitleServiceTest {
                                          new DocumentIdExtractor());
     }
 
-    @Test
-    void shouldGenerateCaseTitleWithCaseNameForInternalUsers() {
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"JUDGE", "BAILIFF_ADMIN"})
+    void shouldGenerateCaseTitleWithCaseNameForInternalUsers(UserRole role) {
         // Given
-        stubUserRole(UserRole.JUDGE);
+        stubUserRole(role);
         stubFeatureFlag(FeatureFlag.BAILIFF_MANAGEMENT, true);
 
         // When
@@ -80,6 +83,22 @@ class CaseTitleServiceTest {
                   Property address: null
               </p>""";
         assertThat(actualCaseTitle).isEqualTo(expectedCaseTitle);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = UserRole.class, names = {"BAILIFF_ADMIN", "HEARING_CENTRE_ADMIN", "HEARING_CENTRE_TEAM_LEADER"})
+    void allocationFlagShowsTheRequiredInternalHeaderWithoutTheBailiffManagementFlag(UserRole role) {
+        stubUserRole(role);
+        stubFeatureFlag(FeatureFlag.BAILIFF_MANAGEMENT, false);
+        stubFeatureFlag(FeatureFlag.ALLOCATE_ENFORCEMENT_CASE, true);
+        assertThat(underTest.buildCaseTitle(pcsCase, CASE_REFERENCE))
+            .contains("Case number:", "Property address:", "${caseNameHmctsInternal}");
+    }
+
+    @Test
+    void allocationFlagDoesNotChangeTheHeaderForExternalUsers() {
+        stubUserRole(UserRole.CLAIMANT);
+        assertThat(underTest.buildCaseTitle(pcsCase, CASE_REFERENCE)).doesNotContain("caseNameHmctsInternal");
     }
 
     @Test

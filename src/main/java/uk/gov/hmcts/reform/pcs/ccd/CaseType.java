@@ -142,6 +142,7 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field(PCSCase::getDashboardData)
             .field(PCSCase::getCaseNameHmctsInternal)
             .field(PCSCase::getFeatureFlags)
+            .field(PCSCase::getBailiffAssignmentAvailable)
             .field(PCSCase::getFormattedDefendantNames)
             .field(PCSCase::getFormattedPropertyAddress);
 

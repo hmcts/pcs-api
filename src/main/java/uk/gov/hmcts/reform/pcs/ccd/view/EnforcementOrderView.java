@@ -5,7 +5,12 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.BailiffAssignmentPolicy;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
+
 import java.util.Optional;
 
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.enforceTheOrder;
@@ -15,9 +20,21 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.enforceTheOrder;
 public class EnforcementOrderView {
 
     private final DraftCaseDataService draftCaseDataService;
+    private final FeatureToggleService featureToggleService;
 
     public void setCaseFields(PCSCase pcsCase, long caseReference, State state) {
         setHasEnforcementDraftData(caseReference, state, pcsCase);
+    }
+
+    public void setBailiffAssignmentFields(PCSCase pcsCase, PcsCaseEntity entity) {
+        if (!featureToggleService.isEnabled(FeatureFlag.ALLOCATE_ENFORCEMENT_CASE)) {
+            pcsCase.setBailiffAssignmentAvailable(YesOrNo.NO);
+            pcsCase.setBailiffDetails(null);
+            pcsCase.setBailiffAssignmentApplicationId(null);
+            return;
+        }
+        pcsCase.setBailiffAssignmentAvailable(
+            BailiffAssignmentPolicy.eligibleApplications(entity).size() == 1 ? YesOrNo.YES : YesOrNo.NO);
     }
 
     private void setHasEnforcementDraftData(long caseReference, State state, PCSCase pcsCase) {

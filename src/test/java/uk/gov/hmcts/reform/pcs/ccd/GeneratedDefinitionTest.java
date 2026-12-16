@@ -76,6 +76,44 @@ class GeneratedDefinitionTest {
     }
 
     @Test
+    void assignmentScreensAreBehindTheAllocationFlag() {
+        assertThat(rows(DEFINITION_DIR.resolve("CaseEvent/assignCase.json")))
+            .singleElement().satisfies(row -> {
+                assertThat(row.path("EventEnablingCondition").asText()).isEqualTo(
+                    "featureFlags.allocateEnforcementCaseEnabled=\"YES\" AND bailiffAssignmentAvailable=\"Yes\"");
+                assertThat(row.path("ShowSummary").asText()).isEqualTo("Y");
+            });
+        assertThat(rows(DEFINITION_DIR.resolve("ComplexTypes/FeatureFlags.json")))
+            .filteredOn(row -> "allocateEnforcementCaseEnabled".equals(row.path("ListElementCode").asText()))
+            .hasSize(1);
+    }
+
+    @Test
+    void assignmentUsesAnEditableGroupWithStaffSelectionAndReadOnlyTextEmail() {
+        assertThat(rows(DEFINITION_DIR.resolve("CaseEventToFields/assignCase.json")))
+            .filteredOn(row -> "bailiffDetails".equals(row.path("CaseFieldID").asText()))
+            .singleElement().satisfies(row -> {
+                assertThat(row.path("DisplayContext").asText()).isEqualTo("COMPLEX");
+                assertThat(row.path("ShowSummaryChangeOption").asText()).isEqualTo("Y");
+            });
+        assertThat(rows(DEFINITION_DIR.resolve("ComplexTypes/BailiffDetails.json")))
+            .filteredOn(row -> "name".equals(row.path("ListElementCode").asText()))
+            .singleElement().satisfies(row -> {
+                assertThat(row.path("FieldType").asText()).isEqualTo("StaffUser");
+                assertThat(row.path("DisplayContextParameter").asText()).isEqualTo("#ARGUMENT(CATEGORY-ADMIN)");
+            });
+        assertThat(rows(DEFINITION_DIR.resolve("ComplexTypes/BailiffDetails.json")))
+            .filteredOn(row -> "email".equals(row.path("ListElementCode").asText()))
+            .singleElement().satisfies(row -> assertThat(row.path("FieldType").asText()).isEqualTo("Text"));
+        assertThat(rows(DEFINITION_DIR.resolve("CaseEventToComplexTypes/assignCase/bailiffDetails.json")))
+            .filteredOn(row -> "email".equals(row.path("ListElementCode").asText()))
+            .singleElement().satisfies(row -> assertThat(row.path("DisplayContext").asText()).isEqualTo("READONLY"));
+        assertThat(readers.get("bailiffDetails")).contains("bailiff-admin",
+            "hearing-centre-admin", "hearing-centre-team-leader")
+            .doesNotContain("citizen", "claimant", "claimant-solicitor", "defendant-solicitor");
+    }
+
+    @Test
     void everyTabExceptSupportIsWrittenOnceWithNoRole() {
         Map<String, List<String>> roleByTab = new TreeMap<>();
         tabs.forEach((tabId, tabRows) -> roleByTab.put(tabId, tabRows.stream()
@@ -185,6 +223,20 @@ class GeneratedDefinitionTest {
                 .contains("featureFlags.hearingAndNotificationTabsEnabled=\"YES\""));
         assertThat(readers.get("hearingListMarkdownLabel")).containsExactlyInAnyOrderElementsOf(staffProfiles);
         assertThat(readers.get("hearingListMarkdown")).containsExactlyInAnyOrderElementsOf(staffProfiles);
+    }
+
+    @Test
+    void onlyBailiffAdministratorHasAssignmentAccessWhileOtherBailiffRolesAreDeferred() {
+        Set<String> roles = Set.of("bailiff", "bailiff-admin", "bailiff-manager", "hmcts-enforcement");
+        assertThat(rows(DEFINITION_DIR.resolve("AuthorisationCaseEvent")))
+            .filteredOn(row -> "assignCase".equals(row.path("CaseEventID").asText())
+                && roles.contains(row.path("UserRole").asText()))
+            .hasSize(1)
+            .allSatisfy(row -> {
+                assertThat(row.path("CaseEventID").asText()).isEqualTo("assignCase");
+                assertThat(row.path("CRUD").asText()).isEqualTo("CRU");
+                assertThat(row.path("UserRole").asText()).isEqualTo("bailiff-admin");
+            });
     }
 
     @Test

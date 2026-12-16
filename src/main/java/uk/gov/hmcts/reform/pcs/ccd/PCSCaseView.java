@@ -151,6 +151,7 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
         enforcementOrderMediator.handleEnforcementRequirements(submittedCase.pcsCaseEntity(), pcsCase);
 
         enforcementOrderView.setCaseFields(pcsCase, caseReference, state);
+        enforcementOrderView.setBailiffAssignmentFields(pcsCase, pcsCaseEntity);
         enforcementEventShowConditionsView.setCaseFields(pcsCaseEntity, pcsCase);
         setDraftUploads(pcsCase, caseReference);
 

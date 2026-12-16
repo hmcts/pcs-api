@@ -223,7 +223,7 @@ class SubmitDraftOrderIT extends AbstractPostgresContainerIT {
     }
 
     private CcdEventTestSupport<PCSCase, State>.EventSubmission submit(String wording, UUID chosenParty) {
-        PCSCase.PCSCaseBuilder data = PCSCase.builder().proposedOrderWording(wording);
+        var data = PCSCase.builder().proposedOrderWording(wording);
         if (chosenParty != null) {
             data.representedPartyNames(DynamicList.builder()
                 .value(DynamicListElement.builder().code(chosenParty).build())

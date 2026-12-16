@@ -74,6 +74,7 @@ public class ShowConditions {
             case DELETE_UNISSUED_CLAIM -> "deleteUnissuedClaimEnabled";
             case CASE_MANAGEMENT_R2 -> "caseManagementR2Enabled";
             case BAILIFF_MANAGEMENT -> "bailiffManagementEnabled";
+            case ALLOCATE_ENFORCEMENT_CASE -> "allocateEnforcementCaseEnabled";
             case HEARING_AND_NOTIFICATION_TABS -> "hearingAndNotificationTabsEnabled";
             case RECORD_WARRANT_RETURN -> "recordWarrantReturnEnabled";
             case MANAGE_HEARING_R2 -> "manageHearingR2Enabled";
