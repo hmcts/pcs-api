@@ -55,4 +55,14 @@ public class ClaimPartyEntity {
     @UpdateTimestamp
     private LocalDateTime lastModified;
 
+    /**
+     * The party's role on this claim, read from the party's MRD entity role code key
+     * ({@code party.entity_role_code_key}). Falls back to the legacy {@code claim_party.role} column when there is
+     * no key: older cases not yet backfilled, and roles that have no MRD key (underlessee or mortgagee).
+     */
+    public PartyRole getRole() {
+        String entityRoleCodeKey = party != null ? party.getEntityRoleCodeKey() : null;
+        return PartyRole.fromMrdKey(entityRoleCodeKey).orElse(role);
+    }
+
 }

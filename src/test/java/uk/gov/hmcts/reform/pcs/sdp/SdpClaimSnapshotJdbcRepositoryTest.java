@@ -88,10 +88,25 @@ class SdpClaimSnapshotJdbcRepositoryTest {
         when(resultSet.getObject("claim_id", UUID.class)).thenReturn(CLAIM_ID);
         when(resultSet.getObject("party_id", UUID.class)).thenReturn(PARTY_ID);
         when(resultSet.getString("role")).thenReturn("DEFENDANT");
+        when(resultSet.getString("entity_role_code_key")).thenReturn(null);
         when(resultSet.getBoolean("represented")).thenReturn(true);
 
         assertThat(repository.findPartiesByClaimId(List.of(CLAIM_ID))).containsExactly(
             new SdpClaimSnapshotParty(CLAIM_ID, PARTY_ID, "DEFENDANT", true)
+        );
+    }
+
+    @Test
+    void shouldMapPartyRoleFromTheEntityRoleCodeKey() throws Exception {
+        stubQuery();
+        when(resultSet.getObject("claim_id", UUID.class)).thenReturn(CLAIM_ID);
+        when(resultSet.getObject("party_id", UUID.class)).thenReturn(PARTY_ID);
+        when(resultSet.getString("entity_role_code_key")).thenReturn("CLAI");
+        when(resultSet.getString("role")).thenReturn("DEFENDANT");
+        when(resultSet.getBoolean("represented")).thenReturn(false);
+
+        assertThat(repository.findPartiesByClaimId(List.of(CLAIM_ID))).containsExactly(
+            new SdpClaimSnapshotParty(CLAIM_ID, PARTY_ID, "CLAIMANT", false)
         );
     }
 
