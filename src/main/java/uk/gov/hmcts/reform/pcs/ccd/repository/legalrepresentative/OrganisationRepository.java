@@ -1,11 +1,13 @@
 package uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.OrganisationEntity;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -54,5 +56,18 @@ public interface OrganisationRepository extends JpaRepository<OrganisationEntity
     Optional<OrganisationEntity> findByOrganisationId(
         @Param("organisationId") String organisationId);
 
-
+    /**
+     * Creates the organisation unless it exists. Concurrent callers wait for each other rather than each
+     * inserting a row, so follow this with {@link #findByOrganisationId}.
+     */
+    @Modifying
+    @Query(value = """
+        INSERT INTO organisation (organisation_id, organisation_name, organisation_profile_id, created_date)
+        VALUES (:organisationId, :organisationName, :organisationProfileId, :createdDate)
+        ON CONFLICT (organisation_id) DO NOTHING
+        """, nativeQuery = true)
+    void insertIfAbsent(@Param("organisationId") String organisationId,
+                        @Param("organisationName") String organisationName,
+                        @Param("organisationProfileId") String organisationProfileId,
+                        @Param("createdDate") LocalDateTime createdDate);
 }
