@@ -5,12 +5,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantCircumstances;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
@@ -244,6 +246,19 @@ class ClaimServiceTest {
 
         // Then
         assertThat(createdClaimEntity.getClaimantType()).isEqualTo(claimantType);
+    }
+
+    @ParameterizedTest
+    @EnumSource(ClaimMadeFor.class)
+    void shouldCreateMainClaim_WithWhoTheClaimIsFor(ClaimMadeFor claimMadeFor) {
+        // Given
+        when(pcsCase.getClaimMadeFor()).thenReturn(claimMadeFor);
+
+        // When
+        ClaimEntity createdClaimEntity = claimService.createMainClaimEntity(pcsCase);
+
+        // Then
+        assertThat(createdClaimEntity.getClaimMadeFor()).isEqualTo(claimMadeFor);
     }
 
     @Test
