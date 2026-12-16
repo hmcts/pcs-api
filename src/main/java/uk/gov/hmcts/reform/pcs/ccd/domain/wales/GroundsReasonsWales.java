@@ -91,6 +91,13 @@ public class GroundsReasonsWales {
     )
     private String otherBreachSection157Reason;
 
+    @CCD(
+        label = "Give details about your reasons for claiming possession (Antisocial behaviour (section 157))",
+        hint = REASON_FOR_POSSESSION_HINT_TEXT,
+        typeOverride = TextArea
+    )
+    private String antisocialBehaviourSection157Reason;
+
     // ---------- Standard/Other Contract -  Estate Management grounds ----------
     @CCD(
         label = "Give details about your reasons for claiming possession (Building works (ground A))",
@@ -199,6 +206,13 @@ public class GroundsReasonsWales {
         typeOverride = TextArea
     )
     private String secureOtherBreachOfContractReason;
+
+    @CCD(
+        label = "Give details about your reasons for claiming possession (Antisocial behaviour (section 157))",
+        hint = REASON_FOR_POSSESSION_HINT_TEXT,
+        typeOverride = TextArea
+    )
+    private String secureAntisocialBehaviourSection157Reason;
 
     // ---------- Secure Contract - Estate Management grounds ----------
     @CCD(
