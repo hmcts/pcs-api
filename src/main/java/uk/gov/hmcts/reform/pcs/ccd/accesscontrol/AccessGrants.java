@@ -42,8 +42,7 @@ final class AccessGrants {
         LEADERSHIP_JUDGE,
         HEARING_CENTRE_ADMIN,
         CTSC_ADMIN,
-        WLU_ADMIN,
-        BAILIFF_ADMIN
+        WLU_ADMIN
     };
 
     static final UserRole[] JUDICIAL_READ_ROLES = {
