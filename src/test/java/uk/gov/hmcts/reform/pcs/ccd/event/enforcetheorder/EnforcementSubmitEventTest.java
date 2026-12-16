@@ -85,14 +85,14 @@ class EnforcementSubmitEventTest {
         UUID enforcementApplicationId = UUID.randomUUID();
         EnforcementApplicationEntity enforcementOrderEntity = new EnforcementApplicationEntity();
         enforcementOrderEntity.setId(enforcementApplicationId);
-        when(enforcementOrderService.submitEnforcementOrder(caseReference, enforcementOrder))
+        when(enforcementOrderService.submitEnforcementApplication(caseReference, enforcementOrder))
             .thenReturn(enforcementOrderEntity);
 
         // When
         SubmitResponse<State> response = event.submit(payload);
 
         // Then
-        verify(enforcementOrderService).submitEnforcementOrder(caseReference, enforcementOrder);
+        verify(enforcementOrderService).submitEnforcementApplication(caseReference, enforcementOrder);
         assertThat(response).isNotNull();
         verify(feeService).getFee(any());
         verify(pcsCaseService).loadCase(anyLong());

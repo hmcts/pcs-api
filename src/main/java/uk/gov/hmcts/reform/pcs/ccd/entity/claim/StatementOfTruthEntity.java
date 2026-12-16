@@ -51,7 +51,7 @@ public class StatementOfTruthEntity {
 
     @OneToOne(mappedBy = "statementOfTruth", cascade = ALL)
     @JsonManagedReference
-    private EnforcementApplicationEntity enforcementOrder;
+    private EnforcementApplicationEntity enforcementApplication;
 
     @Enumerated(EnumType.STRING)
     private StatementOfTruthCompletedBy completedBy;

@@ -8,30 +8,30 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class EnforcementOrderEntityTest {
+class EnforcementApplicationEntityTest {
 
     @Test
     void addedDocumentsBelongToTheEnforcementsCase() {
         PcsCaseEntity pcsCase = new PcsCaseEntity();
-        EnforcementApplicationEntity enforcementOrder = new EnforcementApplicationEntity();
-        enforcementOrder.setPcsCase(pcsCase);
+        EnforcementApplicationEntity enforcementApplication = new EnforcementApplicationEntity();
+        enforcementApplication.setPcsCase(pcsCase);
         DocumentEntity document = new DocumentEntity();
 
-        enforcementOrder.addDocuments(List.of(document));
+        enforcementApplication.addDocuments(List.of(document));
 
-        assertThat(document.getEnfApplication()).isSameAs(enforcementOrder);
+        assertThat(document.getEnfApplication()).isSameAs(enforcementApplication);
         assertThat(document.getPcsCase()).isSameAs(pcsCase);
-        assertThat(enforcementOrder.getDocuments()).containsExactly(document);
+        assertThat(enforcementApplication.getDocuments()).containsExactly(document);
     }
 
     @Test
     void keepsADocumentsCaseWhenAlreadySet() {
         PcsCaseEntity documentCase = new PcsCaseEntity();
-        EnforcementApplicationEntity enforcementOrder = new EnforcementApplicationEntity();
-        enforcementOrder.setPcsCase(new PcsCaseEntity());
+        EnforcementApplicationEntity enforcementApplication = new EnforcementApplicationEntity();
+        enforcementApplication.setPcsCase(new PcsCaseEntity());
         DocumentEntity document = DocumentEntity.builder().pcsCase(documentCase).build();
 
-        enforcementOrder.addDocuments(List.of(document));
+        enforcementApplication.addDocuments(List.of(document));
 
         assertThat(document.getPcsCase()).isSameAs(documentCase);
     }
