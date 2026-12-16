@@ -46,6 +46,7 @@ class HmcHearingServiceTest {
     private static final String AUTH_HEADER = "Bearer token";
     private static final String SERVICE_AUTH_HEADER = "ServiceAuthToken";
     private static final String DEPLOYMENT_ID = null;
+    private static final String DATA_STORE_URL = null;
     private static final String HEARING_ID = "123";
     private static final String CASE_REFERENCE = "1234567890123456";
 
@@ -73,13 +74,13 @@ class HmcHearingServiceTest {
         HearingRequest request = new HearingRequest();
         HearingResponse response = new HearingResponse();
 
-        when(hmcHearingApi.createHearing(AUTH_HEADER,
-                                         SERVICE_AUTH_HEADER, DEPLOYMENT_ID, request)).thenReturn(response);
+        when(hmcHearingApi.createHearing(AUTH_HEADER, SERVICE_AUTH_HEADER,
+            DEPLOYMENT_ID, DATA_STORE_URL, request)).thenReturn(response);
 
         HearingResponse result = hmcHearingService.createHearing(request);
 
         assertThat(result).isNotNull().isEqualTo(response);
-        verify(hmcHearingApi).createHearing(AUTH_HEADER, SERVICE_AUTH_HEADER, DEPLOYMENT_ID, request);
+        verify(hmcHearingApi).createHearing(AUTH_HEADER, SERVICE_AUTH_HEADER, DEPLOYMENT_ID, DATA_STORE_URL, request);
     }
 
     @Test
@@ -88,12 +89,13 @@ class HmcHearingServiceTest {
         HearingResponse response = new HearingResponse();
 
         when(hmcHearingApi.updateHearing(AUTH_HEADER,
-            SERVICE_AUTH_HEADER, DEPLOYMENT_ID, HEARING_ID, request)).thenReturn(response);
+            SERVICE_AUTH_HEADER, DEPLOYMENT_ID, DATA_STORE_URL, HEARING_ID, request)).thenReturn(response);
 
         HearingResponse result = hmcHearingService.updateHearing(HEARING_ID, request);
 
         assertThat(result).isNotNull().isEqualTo(response);
-        verify(hmcHearingApi).updateHearing(AUTH_HEADER, SERVICE_AUTH_HEADER, DEPLOYMENT_ID, HEARING_ID, request);
+        verify(hmcHearingApi).updateHearing(AUTH_HEADER, SERVICE_AUTH_HEADER,
+            DEPLOYMENT_ID, DATA_STORE_URL, HEARING_ID, request);
     }
 
     @Test
@@ -102,8 +104,8 @@ class HmcHearingServiceTest {
         HearingResponse response = new HearingResponse();
 
         // Ensure that the API method is mocked correctly
-        when(hmcHearingApi.deleteHearing(AUTH_HEADER,
-                                         SERVICE_AUTH_HEADER, DEPLOYMENT_ID, HEARING_ID, request)).thenReturn(response);
+        when(hmcHearingApi.deleteHearing(AUTH_HEADER, SERVICE_AUTH_HEADER,
+            DEPLOYMENT_ID, DATA_STORE_URL, HEARING_ID, request)).thenReturn(response);
 
         // Call the service method that triggers the API method
         HearingResponse result = hmcHearingService.deleteHearing(HEARING_ID, request);
@@ -116,23 +118,45 @@ class HmcHearingServiceTest {
         assertThat(result).isNotNull().isEqualTo(response);
 
         // Verify that the deleteHearing method was called once with the correct arguments
-        verify(hmcHearingApi).deleteHearing(AUTH_HEADER, SERVICE_AUTH_HEADER, DEPLOYMENT_ID, HEARING_ID, request);
+        verify(hmcHearingApi).deleteHearing(AUTH_HEADER, SERVICE_AUTH_HEADER,
+            DEPLOYMENT_ID, DATA_STORE_URL, HEARING_ID, request);
     }
 
     @Test
     void shouldGetHearingAndLogTheCall() {
         GetHearingResponse response = new GetHearingResponse();
 
-        when(hmcHearingApi.getHearing(AUTH_HEADER,
-                                      SERVICE_AUTH_HEADER, DEPLOYMENT_ID, HEARING_ID, null)).thenReturn(response);
+        when(hmcHearingApi.getHearing(AUTH_HEADER, SERVICE_AUTH_HEADER,
+            DEPLOYMENT_ID, DATA_STORE_URL, HEARING_ID, null)).thenReturn(response);
 
         GetHearingResponse result = hmcHearingService.getHearing(CASE_REFERENCE, HEARING_ID);
 
         assertThat(result).isNotNull().isEqualTo(response);
-        verify(hmcHearingApi).getHearing(AUTH_HEADER, SERVICE_AUTH_HEADER, DEPLOYMENT_ID, HEARING_ID, null);
+        verify(hmcHearingApi).getHearing(AUTH_HEADER, SERVICE_AUTH_HEADER,
+            DEPLOYMENT_ID, DATA_STORE_URL, HEARING_ID, null);
         assertThat(logAppender.list)
             .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
             .containsExactly(tuple(Level.INFO, "HMC GET hearing: case 1234567890123456, hearing 123, status 200"));
+    }
+
+    @Test
+    void shouldSendTheConfiguredDataStoreUrlToHmc() {
+        String previewDataStore = "https://ccd-data-store-api-pcs-api-pr-1.preview.platform.hmcts.net";
+        hmcHearingService.setDataStoreUrl(previewDataStore);
+
+        hmcHearingService.getHearing(CASE_REFERENCE, HEARING_ID);
+
+        verify(hmcHearingApi).getHearing(AUTH_HEADER, SERVICE_AUTH_HEADER, DEPLOYMENT_ID, previewDataStore,
+                                         HEARING_ID, null);
+    }
+
+    @Test
+    void shouldOmitTheDataStoreUrlWhenItIsBlank() {
+        hmcHearingService.setDataStoreUrl("  ");
+
+        hmcHearingService.getHearing(CASE_REFERENCE, HEARING_ID);
+
+        verify(hmcHearingApi).getHearing(AUTH_HEADER, SERVICE_AUTH_HEADER, DEPLOYMENT_ID, null, HEARING_ID, null);
     }
 
     @Test
@@ -143,8 +167,9 @@ class HmcHearingServiceTest {
             null,
             null
         );
-        when(hmcHearingApi.getHearing(AUTH_HEADER,
-                                      SERVICE_AUTH_HEADER, DEPLOYMENT_ID, HEARING_ID, null)).thenThrow(notFound);
+        when(hmcHearingApi.getHearing(AUTH_HEADER, SERVICE_AUTH_HEADER, DEPLOYMENT_ID, DATA_STORE_URL,
+                                      HEARING_ID, null))
+            .thenThrow(notFound);
 
         assertThatThrownBy(() -> hmcHearingService.getHearing(CASE_REFERENCE, HEARING_ID)).isSameAs(notFound);
         assertThat(logAppender.list)
