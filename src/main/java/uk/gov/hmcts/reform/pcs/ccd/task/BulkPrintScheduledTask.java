@@ -105,9 +105,9 @@ public class BulkPrintScheduledTask {
             sendPhase(caseId, "hearing notice pack",
                 () -> hearingNoticePackSender.sendHearingNoticePacks(caseId));
         }
-        if (featureToggleService.isEnabled(FeatureFlag.MAKE_ORDER)) {
-            sendPhase(caseId, "order pack", () -> orderPackSender.sendOrderPacks(caseId));
-        }
+        // Issued orders are posted whatever the make order flag says: only users it is on for can issue one, and the
+        // sweep has no user, so the flag would be checked for pcs-api, not for them.
+        sendPhase(caseId, "order pack", () -> orderPackSender.sendOrderPacks(caseId));
     }
 
     private void sendPhase(UUID caseId, String phase, PackSendPhase send) {

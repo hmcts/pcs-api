@@ -6,12 +6,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -22,8 +25,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.CaseDetailsTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.NoticeTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.TenancyLicenceTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.RentArrearsTabDetails;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.ClaimantProvidedCaseFieldsHydrator;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.DefendantOnlyDraftBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.PossessionClaimDraftBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.PossessionClaimMerger;
@@ -33,12 +38,15 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.DefendantAccessValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.PossessionClaimResponseMapper;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabView;
+import uk.gov.hmcts.reform.pcs.ccd.view.NoticeOfPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.RentArrearsView;
+import uk.gov.hmcts.reform.pcs.ccd.view.RentDetailsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
 import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
 import uk.gov.hmcts.reform.pcs.exception.DraftNotFoundException;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -48,6 +56,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -82,6 +91,11 @@ class CitizenStartEventStrategyTest {
     @Mock
     private TenancyLicenceView tenancyLicenceView;
     @Mock
+    private NoticeOfPossessionView noticeOfPossessionView;
+    @Mock
+    private RentDetailsView rentDetailsView;
+
+    @Mock
     private RentArrearsView rentArrearsView;
 
     private CitizenStartEventStrategy underTest;
@@ -99,8 +113,8 @@ class CitizenStartEventStrategyTest {
             defendantOnlyDraftBuilder,
             defendantResponseRepository,
             caseDetailsTabView,
-            tenancyLicenceView,
-            rentArrearsView
+            new ClaimantProvidedCaseFieldsHydrator(
+            tenancyLicenceView, noticeOfPossessionView, rentDetailsView, rentArrearsView)
         );
 
         lenient().when(caseDetailsTabView.buildCaseDetailsTab(any(PCSCase.class), any(PcsCaseEntity.class), 
@@ -560,6 +574,46 @@ class CitizenStartEventStrategyTest {
         verify(possessionClaimDraftBuilder, never()).buildCaseWithDraft(eq(caseData),
                                                                         any(PossessionClaimResponse.class));
         verify(possessionClaimMerger, never()).mergeLatestCaseData(any(), any(), any());
+    }
+
+    @Test
+    void shouldMarkTheResponseCaseAsPrivateLandlordFromTheClaimBeforeBuildingTheTabs() {
+        assertThat(caseBuiltForTabs(ClaimantType.PRIVATE_LANDLORD).isPrivateLandlordCase()).isTrue();
+    }
+
+    @Test
+    void shouldLoadTheClaimantsAnswersFromTheClaimBeforeBuildingTheTabs() {
+        PCSCase built = caseBuiltForTabs(ClaimantType.PRIVATE_LANDLORD);
+
+        InOrder inOrder = inOrder(noticeOfPossessionView, tenancyLicenceView, rentArrearsView, caseDetailsTabView);
+        inOrder.verify(tenancyLicenceView).setCaseFields(eq(built), any(PcsCaseEntity.class));
+        inOrder.verify(noticeOfPossessionView).setCaseFields(eq(built), any(PcsCaseEntity.class));
+        inOrder.verify(rentArrearsView).setCaseFields(eq(built), any(PcsCaseEntity.class));
+        inOrder.verify(caseDetailsTabView).buildCaseDetailsTab(eq(built), any(PcsCaseEntity.class), eq(false));
+    }
+
+    @Test
+    void shouldNotMarkTheResponseCaseAsPrivateLandlordForASocialLandlordClaim() {
+        assertThat(caseBuiltForTabs(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING).isPrivateLandlordCase()).isFalse();
+    }
+
+    private PCSCase caseBuiltForTabs(ClaimantType claimantType) {
+        String defendantUserId = UUID.randomUUID().toString();
+        PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().build();
+        pcsCaseEntity.setClaims(new ArrayList<>(List.of(ClaimEntity.builder().claimantType(claimantType).build())));
+
+        when(securityContextService.getCurrentUserId()).thenReturn(defendantUserId);
+        when(defendantResponseRepository.existsByClaimPcsCaseCaseReferenceAndPartyIdamId(
+            CASE_REFERENCE, defendantUserId)).thenReturn(true);
+        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+        when(accessValidator.validateAndGetDefendant(pcsCaseEntity, defendantUserId))
+            .thenReturn(PartyEntity.builder().idamId(defendantUserId).build());
+
+        underTest.loadDraft(CASE_REFERENCE, PCSCase.builder().build());
+
+        ArgumentCaptor<PCSCase> built = ArgumentCaptor.forClass(PCSCase.class);
+        verify(caseDetailsTabView).buildCaseDetailsTab(built.capture(), eq(pcsCaseEntity), eq(false));
+        return built.getValue();
     }
 
     @Test

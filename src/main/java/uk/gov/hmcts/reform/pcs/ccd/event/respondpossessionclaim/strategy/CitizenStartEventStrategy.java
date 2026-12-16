@@ -12,6 +12,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaim
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.CaseDetailsTab;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.ClaimantProvidedCaseFieldsHydrator;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.DefendantOnlyDraftBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.PossessionClaimDraftBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.PossessionClaimMerger;
@@ -21,8 +22,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.DefendantAccessValidator;
 import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.PossessionClaimResponseMapper;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabView;
-import uk.gov.hmcts.reform.pcs.ccd.view.RentArrearsView;
-import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
 import uk.gov.hmcts.reform.pcs.exception.DraftNotFoundException;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
@@ -45,8 +44,7 @@ public class CitizenStartEventStrategy implements RespondPossessionClaimStartEve
     private final DefendantOnlyDraftBuilder defendantOnlyDraftBuilder;
     private final DefendantResponseRepository defendantResponseRepository;
     private final CaseDetailsTabView caseDetailsTabView;
-    private final TenancyLicenceView tenancyLicenceView;
-    private final RentArrearsView rentArrearsView;
+    private final ClaimantProvidedCaseFieldsHydrator claimantProvidedCaseFieldsHydrator;
 
     @Override
     public boolean supports(List<String> roles) {
@@ -120,8 +118,7 @@ public class CitizenStartEventStrategy implements RespondPossessionClaimStartEve
     }
 
     private PCSCase loadCaseDetailsTab(PcsCaseEntity caseEntity, PCSCase pcsCase) {
-        tenancyLicenceView.setCaseFields(pcsCase, caseEntity);
-        rentArrearsView.setCaseFields(pcsCase, caseEntity);
+        claimantProvidedCaseFieldsHydrator.hydrate(pcsCase, caseEntity);
 
         var existingCaseDetailsTab = pcsCase.getCaseDetailsTab();
         var builtCaseDetailsTab = caseDetailsTabView.buildCaseDetailsTab(pcsCase, caseEntity, 

@@ -1,0 +1,17 @@
+{
+  "priority": 5,
+  "request": {
+    "method": "POST",
+    "urlPath": "/payment-web/card-payment"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "bodyFileName": "payment-web/technical-problems.tmpl.html",
+    "transformers": [
+      "response-template"
+    ]
+  }
+}

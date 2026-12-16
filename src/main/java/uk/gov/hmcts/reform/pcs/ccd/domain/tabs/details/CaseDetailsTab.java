@@ -120,4 +120,7 @@ public class CaseDetailsTab {
 
     @CCD(label = "Documents you've uploaded")
     private UploadedDocumentsChecklistTabDetails uploadedDocumentsChecklistDetails;
+
+    @CCD(label = "Statement of truth")
+    private StatementOfTruthTabDetails statementOfTruthDetails;
 }
