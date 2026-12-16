@@ -56,6 +56,20 @@ class HeldPacksViewTest {
     }
 
     @Test
+    void shouldGiveTheCaseAnEmptyRecipientsListSoTickingRecipientsIsAnUpdate() {
+        // Given
+        PCSCase pcsCase = PCSCase.builder().build();
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_PACK)).thenReturn(true);
+        when(heldPackFinder.findHeldPacks(pcsCaseEntity)).thenReturn(List.of());
+
+        // When
+        underTest.setCaseFields(pcsCase, pcsCaseEntity);
+
+        // Then
+        assertThat(pcsCase.getReleasePackRecipients()).isEmpty();
+    }
+
+    @Test
     void shouldClearHasHeldPacksWhenNothingIsHeld() {
         // Given
         PCSCase pcsCase = PCSCase.builder().build();

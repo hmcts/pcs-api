@@ -10,6 +10,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldPackFinder;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.util.ArrayList;
+
 /**
  * Sets whether bulk print is holding back any pack on the case, which shows the Release Pack event.
  * Only looked up while the event's flag is on, so other case loads do no extra work.
@@ -29,6 +31,9 @@ public class HeldPacksView {
             pcsCase.setHasHeldPacks(YesOrNo.NO);
             return;
         }
+        // Court staff may update the recipients but not create them, which keeps Add new and Remove off the
+        // Release Pack event. CCD counts a field missing from the case as created, so the case always carries it.
+        pcsCase.setReleasePackRecipients(new ArrayList<>());
         pcsCase.setHasHeldPacks(YesOrNo.from(hasHeldPacks(pcsCaseEntity)));
     }
 

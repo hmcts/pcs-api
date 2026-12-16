@@ -67,6 +67,9 @@ public class ReleasePack implements CCDConfig<PCSCase, State, UserRole> {
             .showCondition(and(featureFlagsEnabled(RELEASE_PACK), "hasHeldPacks=\"Yes\""))
             .grant(Permission.CRUD, CASEWORKER_ROLES)
             .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
+            // Field permissions come from the fields' access classes, so recipients can be ticked but pack
+            // sections cannot be added or removed.
+            .explicitGrants()
             .showSummary()
             .endButtonLabel("Submit");
 
