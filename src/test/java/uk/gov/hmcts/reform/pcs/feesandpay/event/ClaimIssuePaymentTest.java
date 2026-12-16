@@ -19,6 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
 import uk.gov.hmcts.reform.pcs.ccd.event.claim.ClaimWaTaskService;
+import uk.gov.hmcts.reform.pcs.ccd.event.genapp.GenAppWaTaskService;
 import uk.gov.hmcts.reform.pcs.ccd.model.AccessCodeTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.model.FeePaymentStatusChangeTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.service.DefendantAccessCodeService;
@@ -66,6 +67,8 @@ class ClaimIssuePaymentTest extends BaseEventTest {
     private DefendantAccessCodeService defendantAccessCodeService;
     @Mock
     private ClaimWaTaskService claimWaTaskService;
+    @Mock
+    private GenAppWaTaskService genAppWaTaskService;
 
     @Captor
     private ArgumentCaptor<SchedulableInstance<?>> schedulableInstanceCaptor;
@@ -168,6 +171,16 @@ class ClaimIssuePaymentTest extends BaseEventTest {
     }
 
     @Test
+    void shouldCreateTheTasksHeldBackForApplicationsMadeBeforeIssue() {
+        PcsCaseEntity pcsCase = pcsCaseWithClaimFeePayment();
+        when(pcsCaseService.loadCase(TEST_CASE_REFERENCE)).thenReturn(pcsCase);
+
+        paymentEvent.issueClaim(TEST_CASE_REFERENCE);
+
+        verify(genAppWaTaskService).createTasksHeldBackUntilClaimIssued(pcsCase);
+    }
+
+    @Test
     void shouldNotIssueAClaimIssuedAlready() {
         ClaimEntity claim = new ClaimEntity();
         claim.setClaimIssuedDate(LocalDateTime.of(2026, 1, 1, 9, 0));
@@ -177,6 +190,7 @@ class ClaimIssuePaymentTest extends BaseEventTest {
 
         verify(pcsCaseService, never()).setCaseIssuedDate(TEST_CASE_REFERENCE);
         verify(claimWaTaskService, never()).createTasksForIssuedClaim(TEST_CASE_REFERENCE);
+        verify(genAppWaTaskService, never()).createTasksHeldBackUntilClaimIssued(any());
     }
 
     @Test

@@ -12,6 +12,7 @@ import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.UploadedDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnterGenAppRequest;
@@ -239,7 +240,7 @@ public class GenAppService {
         }
         try {
             systemEventExecutor.execute(caseReference, UUID.randomUUID(), context -> {
-                attachSubmissionDocument(genAppId, documentUrl);
+                attachSubmissionDocument(genAppId, documentUrl, context.currentState());
                 return SystemEventResult.withoutStateTransition("genAppDocumentGenerated",
                     "Application form generated");
             });
@@ -260,7 +261,7 @@ public class GenAppService {
             genAppEntity.getPcsCase().getCaseReference(), genAppEntity, genAppEntity.getParty());
     }
 
-    private void attachSubmissionDocument(UUID genAppId, String documentUrl) {
+    private void attachSubmissionDocument(UUID genAppId, String documentUrl, String caseState) {
         GenAppEntity genAppEntity = loadGenApp(genAppId);
 
         if (genAppEntity.getSubmissionDocument() != null) {
@@ -270,8 +271,10 @@ public class GenAppService {
         long caseReference = genAppEntity.getPcsCase().getCaseReference();
         genAppDocumentGenerator.attachSubmissionDocument(caseReference, genAppEntity, documentUrl);
         notificationService.sendGenAppReceivedEmail(genAppEntity);
-        genAppWaTaskService.createReviewGenAppTask(caseReference, genAppEntity);
-        genAppWaTaskService.createTranslationTaskForGenApp(genAppEntity);
+        if (!State.PENDING_CASE_ISSUED.name().equals(caseState)) {
+            genAppWaTaskService.createReviewGenAppTask(caseReference, genAppEntity);
+            genAppWaTaskService.createTranslationTaskForGenApp(genAppEntity);
+        }
     }
 
     private void deleteOrphanedDocument(UUID genAppId, String documentUrl) {

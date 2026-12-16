@@ -8,6 +8,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.ConfigBuilderImpl;
 import uk.gov.hmcts.ccd.sdk.ResolvedCCDConfig;
@@ -25,7 +26,9 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
 import uk.gov.hmcts.reform.payments.response.PaymentServiceResponse;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
@@ -47,17 +50,22 @@ import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.event.citizen.UploadDocuments;
 import uk.gov.hmcts.reform.pcs.ccd.event.genapp.GenAppWaTaskService;
 import uk.gov.hmcts.reform.pcs.ccd.event.genapp.MakeAnApplication;
+import uk.gov.hmcts.reform.pcs.ccd.repository.CcdCaseRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
+import uk.gov.hmcts.reform.pcs.ccd.retention.PcsRetainAndDisposePolicy;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppDocumentGenerator;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
+import uk.gov.hmcts.reform.pcs.feesandpay.event.ClaimIssuePayment;
 import uk.gov.hmcts.reform.pcs.feesandpay.model.FeeDetails;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.FeeService;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
+import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
@@ -74,9 +82,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenCreatePossessionClaim.SERVICE_NOT_AVAILABLE;
 
@@ -124,6 +136,18 @@ class CitizenClaimantApplicationIT extends AbstractPostgresContainerIT {
     private GenAppWaTaskService genAppWaTaskService;
     @Autowired
     private CcdEventTestSupport<PCSCase, State> events;
+    @Autowired
+    private NotificationService notificationService;
+    @Autowired
+    private ClaimIssuePayment claimIssuePayment;
+    @Autowired
+    private CcdCaseRepository ccdCaseRepository;
+    @Autowired
+    private PcsRetainAndDisposePolicy retainAndDisposePolicy;
+    @Autowired
+    private DocumentRepository documentRepository;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
     void setUp() {
@@ -299,6 +323,97 @@ class CitizenClaimantApplicationIT extends AbstractPostgresContainerIT {
                 .doesNotContainKeys(UserRole.CREATOR, UserRole.CLAIMANT_SOLICITOR, UserRole.GA_CLAIMANT_SOLICITOR,
                                     UserRole.PCS_SOLICITOR);
         }
+    }
+
+    @Test
+    @DisplayName("An application made while the claim awaits its fee gets its caseworker tasks once it is issued")
+    void shouldHoldBackTheApplicationTasksUntilTheClaimIsIssued() throws Exception {
+        long caseReference = claimAwaitingPayment();
+        events.seedCase(State.PENDING_CASE_ISSUED, PCSCase.builder().build()).reference(caseReference).insert();
+        attachSubmissionDocumentWhenGenerated();
+
+        SubmitResponse<State> submitted = configuredEvent(makeAnApplication, EventId.makeAnApplication)
+            .getSubmitHandler().submit(new EventPayload<>(
+                caseReference, PCSCase.builder().citizenGenAppRequest(adjournRequest()).build(), null));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(submitted.getErrors()).isNullOrEmpty();
+        GenAppEntity genApp = loadCase(caseReference).getGenApps().stream().findFirst().orElseThrow();
+        assertThat(genApp.getSubmissionDocument()).isNotNull();
+        verify(notificationService).sendGenAppReceivedEmail(any());
+        verify(genAppWaTaskService, never()).createReviewGenAppTask(anyLong(), any());
+        verify(genAppWaTaskService, never()).createTranslationTaskForGenApp(any());
+
+        claimIssuePayment.issueClaim(caseReference);
+        entityManager.flush();
+        entityManager.clear();
+        claimIssuePayment.issueClaim(caseReference);
+        entityManager.flush();
+        entityManager.clear();
+
+        verify(genAppWaTaskService, times(1)).createReviewGenAppTask(
+            eq(caseReference), argThat(application -> application.getId().equals(genApp.getId())));
+        verify(genAppWaTaskService, times(1)).createTranslationTaskForGenApp(
+            argThat(application -> application.getId().equals(genApp.getId())));
+    }
+
+    @Test
+    @DisplayName("An expired unissued claim with an application, its document and its fee payment is discarded whole")
+    void shouldDiscardAnExpiredUnissuedClaimWithAnApplication() throws Exception {
+        long caseReference = claimAwaitingPayment();
+        events.seedCase(State.PENDING_CASE_ISSUED, PCSCase.builder().build()).reference(caseReference).insert();
+        attachSubmissionDocumentWhenGenerated();
+        configuredEvent(makeAnApplication, EventId.makeAnApplication).getSubmitHandler().submit(new EventPayload<>(
+            caseReference, PCSCase.builder().citizenGenAppRequest(adjournRequest()).build(), null));
+        entityManager.flush();
+        entityManager.clear();
+        PcsCaseEntity pcsCase = loadCase(caseReference);
+        final UUID caseId = pcsCase.getId();
+        GenAppEntity genApp = pcsCase.getGenApps().stream().findFirst().orElseThrow();
+        UUID genAppId = genApp.getId();
+        final Integer sotId = jdbcTemplate.queryForObject(
+            "SELECT sot_id FROM general_application WHERE id = ?", Integer.class, genAppId);
+        jdbcTemplate.update("""
+            INSERT INTO fee_payment (party_id, request_date, payment_callback_handler_type, status,
+                                     possession_claim_id, related_entity_id)
+            VALUES (?, now(), 'GEN_APP_ISSUE', 'PAID', ?, ?)
+            """, genApp.getParty().getId(), pcsCase.getClaims().getFirst().getId(), genAppId);
+        jdbcTemplate.update("UPDATE ccd.case_data SET last_state_modified_date = now() - interval '40 days' "
+                                + "WHERE reference = ?", caseReference);
+        entityManager.clear();
+
+        assertThat(ccdCaseRepository.findExpiredDraftCases(30, 1000)).contains(caseReference);
+        retainAndDisposePolicy.dispose(caseReference);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(pcsCaseRepository.findByCaseReference(caseReference)).isEmpty();
+        assertThat(count("SELECT count(*) FROM general_application WHERE case_id = ?", caseId)).isZero();
+        assertThat(count("SELECT count(*) FROM document WHERE case_id = ? OR general_application_id = ?",
+                         caseId, genAppId)).isZero();
+        assertThat(count("SELECT count(*) FROM fee_payment WHERE related_entity_id = ?", genAppId)).isZero();
+        assertThat(count("SELECT count(*) FROM statement_of_truth WHERE id = ?", sotId)).isZero();
+    }
+
+    private void attachSubmissionDocumentWhenGenerated() {
+        doAnswer(invocation -> {
+            GenAppEntity genApp = invocation.getArgument(1);
+            DocumentEntity submissionDocument = documentRepository.save(DocumentEntity.builder()
+                .pcsCase(genApp.getPcsCase())
+                .generalApplication(genApp)
+                .url("http://dm-store/documents/" + UUID.randomUUID())
+                .fileName("General Application.pdf")
+                .categoryId(CaseFileCategory.APPLICATIONS.getId())
+                .type(DocumentType.GENERAL_APPLICATION)
+                .build());
+            genApp.setSubmissionDocument(submissionDocument);
+            return null;
+        }).when(genAppDocumentGenerator).createSubmissionDocument(anyLong(), any());
+    }
+
+    private int count(String sql, Object... args) {
+        return jdbcTemplate.queryForObject(sql, Integer.class, args);
     }
 
     private static CitizenGenAppRequest adjournRequest() {

@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.camunda.CamundaService;
 import uk.gov.hmcts.reform.pcs.camunda.TaskType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
@@ -43,6 +44,21 @@ public class GenAppWaTaskService {
 
         Map<String, Object> taskDetails = Map.of("genAppId", genAppEntity.getId());
         camundaService.createTask(caseReference, taskType, description, taskDetails);
+    }
+
+    /**
+     * Creates the review and translation tasks held back for the applications made while the claim awaited issue:
+     * those issued, and whose application form has been generated. One whose fee is unpaid, or whose form is still
+     * being generated, gets its tasks when that happens.
+     */
+    public void createTasksHeldBackUntilClaimIssued(PcsCaseEntity pcsCaseEntity) {
+        pcsCaseEntity.getGenApps().stream()
+            .filter(genApp -> genApp.getState() == GenAppState.GEN_APP_ISSUED)
+            .filter(genApp -> genApp.getSubmissionDocument() != null)
+            .forEach(genApp -> {
+                createReviewGenAppTask(pcsCaseEntity.getCaseReference(), genApp);
+                createTranslationTaskForGenApp(genApp);
+            });
     }
 
     public void createTranslationTaskForGenApp(GenAppEntity genAppEntity) {

@@ -11,9 +11,20 @@ import java.util.UUID;
 /** Runs each system event's action straight away, for unit tests of the work done inside the event. */
 public class ImmediateSystemEventExecutor implements SystemEventExecutor {
 
+    private final String currentState;
+
+    public ImmediateSystemEventExecutor() {
+        this("CASE_ISSUED");
+    }
+
+    /** Runs each action as if the case were in this state. */
+    public ImmediateSystemEventExecutor(String currentState) {
+        this.currentState = currentState;
+    }
+
     @Override
     public SystemEventExecutionResult execute(long caseReference, UUID idempotencyKey, SystemEventAction action) {
-        action.execute(new SystemEventExecutionContext(caseReference, idempotencyKey, "PCS", "CASE_ISSUED"));
+        action.execute(new SystemEventExecutionContext(caseReference, idempotencyKey, "PCS", currentState));
         return new SystemEventExecutionResult(1L, SystemEventExecutionResult.Outcome.EXECUTED);
     }
 

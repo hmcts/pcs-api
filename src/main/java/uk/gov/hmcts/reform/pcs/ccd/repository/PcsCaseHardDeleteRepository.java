@@ -12,6 +12,10 @@ import java.util.UUID;
  * <p>{@link uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity} uses Hibernate {@code @SoftDelete},
  * so JPA cascade REMOVE only soft-deletes documents and leaves {@code party_id} / {@code case_id}
  * foreign keys in place. Native delete is required to remove those rows before the case is deleted.
+ *
+ * <p>JPA cascade deletes the case's general applications with the case, together with their statements of truth,
+ * Help with Fees records and, through the claim, fee payments. The rows that refer to an application and that JPA
+ * does not delete first are cleared here: its documents, the order decisions about it and the links from messages.
  */
 @Repository
 @AllArgsConstructor
@@ -46,5 +50,22 @@ public class PcsCaseHardDeleteRepository {
             """, caseId);
         // Native delete bypasses @SoftDelete so party/case FKs are actually removed.
         jdbcTemplate.update("DELETE FROM document WHERE case_id = ?", caseId);
+        clearGeneralApplicationReferences(caseId);
+    }
+
+    private void clearGeneralApplicationReferences(UUID caseId) {
+        jdbcTemplate.update("""
+            DELETE FROM document
+            WHERE general_application_id IN (SELECT id FROM general_application WHERE case_id = ?)
+            """, caseId);
+        jdbcTemplate.update("""
+            DELETE FROM order_gen_app
+            WHERE gen_app_id IN (SELECT id FROM general_application WHERE case_id = ?)
+            """, caseId);
+        jdbcTemplate.update("""
+            UPDATE case_message
+            SET gen_app_id = NULL
+            WHERE gen_app_id IN (SELECT id FROM general_application WHERE case_id = ?)
+            """, caseId);
     }
 }

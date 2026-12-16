@@ -1253,6 +1253,33 @@ class GenAppServiceTest {
         }
 
         @Test
+        void shouldHoldBackTheTasksButSendTheEmailWhileTheClaimAwaitsIssue() {
+            // Given
+            final GenAppService pendingCaseService = new GenAppService(
+                genAppRepository, documentNameService, documentTypeMapper, documentRepository,
+                claimActivityLogService, documentIdExtractor, genAppDocumentGenerator, notificationService,
+                genAppWaTaskService, new ImmediateSystemEventExecutor("PENDING_CASE_ISSUED"), NO_TRANSACTION,
+                documentImportService, utcClock);
+            UUID genAppId = UUID.randomUUID();
+            GenAppEntity genAppEntity = mock(GenAppEntity.class);
+            when(genAppEntity.getSubmissionDocument()).thenReturn(null);
+            when(genAppEntity.getPcsCase()).thenReturn(pcsCaseEntity);
+            when(pcsCaseEntity.getCaseReference()).thenReturn(CASE_REFERENCE);
+            when(genAppRepository.findCaseReferenceById(genAppId)).thenReturn(CASE_REFERENCE);
+            when(genAppRepository.findById(genAppId)).thenReturn(Optional.of(genAppEntity));
+            when(genAppDocumentGenerator.renderSubmissionDocument(eq(CASE_REFERENCE), eq(genAppEntity), any()))
+                .thenReturn(DOCUMENT_URL);
+
+            // When
+            pendingCaseService.generateSubmissionDocument(genAppId);
+
+            // Then
+            verify(genAppDocumentGenerator).attachSubmissionDocument(CASE_REFERENCE, genAppEntity, DOCUMENT_URL);
+            verify(notificationService).sendGenAppReceivedEmail(genAppEntity);
+            verifyNoInteractions(genAppWaTaskService);
+        }
+
+        @Test
         void shouldCreateWorkAllocationTaskOnlyAfterDocumentGenerated() {
             // Given
             UUID genAppId = UUID.randomUUID();
