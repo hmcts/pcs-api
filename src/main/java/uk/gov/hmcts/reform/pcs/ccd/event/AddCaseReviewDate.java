@@ -8,7 +8,6 @@ import uk.gov.hmcts.ccd.sdk.api.Event;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
-import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -21,8 +20,6 @@ import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORK
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ReviewDateStates.REVIEW_DATE_STATES;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.addCaseReviewDate;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
 
 @Component
 @AllArgsConstructor
@@ -42,7 +39,6 @@ public class AddCaseReviewDate implements CCDConfig<PCSCase, State, UserRole> {
                 .grant(Permission.CRUD, CASEWORKER_ROLES)
                 .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
                 .showSummary()
-                .showCondition(ShowConditions.featureFlagsEnabled(CASEWORKER_EVENTS, RELEASE_1_DOT_2))
                 .endButtonLabel("Submit");
         addCaseReviewDateConfigurer.configurePages(new PageBuilder(eventBuilder));
     }
