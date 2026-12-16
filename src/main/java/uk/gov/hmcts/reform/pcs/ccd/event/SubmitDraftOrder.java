@@ -36,7 +36,7 @@ import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.fieldEquals;
-import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
+import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyEventHistoryRoles.PARTY_EVENT_HISTORY_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.submitDraftOrder;
 
 /**
@@ -80,7 +80,7 @@ public class SubmitDraftOrder implements CCDConfig<PCSCase, State, UserRole> {
                 UserRole.GA_CLAIMANT_SOLICITOR,
                 UserRole.DEFENDANT_SOLICITOR,
                 UserRole.GA_DEFENDANT_SOLICITOR)
-            .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
+            .grantHistoryOnly(PARTY_EVENT_HISTORY_ROLES)
             .showSummary()
             .endButtonLabel("Submit");
 

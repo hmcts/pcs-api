@@ -25,7 +25,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.UploadSupporti
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhatOrderWanted;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhichLanguage;
 
-import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
+import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyEventHistoryRoles.PARTY_EVENT_HISTORY_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.claimantMakeAnApplication;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventStates.claimantMakeAnApplication;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
@@ -56,7 +56,7 @@ public class ClaimantMakeAnApplication implements CCDConfig<PCSCase, State, User
             .grant(Permission.CRUD, UserRole.CLAIMANT_SOLICITOR)
             .grant(Permission.CRUD, UserRole.GA_CLAIMANT_SOLICITOR)
             .grant(Permission.CRUD, UserRole.CLAIMANT)
-            .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
+            .grantHistoryOnly(PARTY_EVENT_HISTORY_ROLES)
             .endButtonLabel("Submit")
             .showSummary();
 

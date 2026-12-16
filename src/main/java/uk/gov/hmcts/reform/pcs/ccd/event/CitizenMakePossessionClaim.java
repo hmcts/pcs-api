@@ -24,7 +24,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCa
 
 import java.util.List;
 
-import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
+import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.PartyEventHistoryRoles.PARTY_EVENT_HISTORY_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenCreatePossessionClaim.SERVICE_NOT_AVAILABLE;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.citizenMakePossessionClaim;
 
@@ -53,7 +53,7 @@ public class CitizenMakePossessionClaim implements CCDConfig<PCSCase, State, Use
             .showCondition(ShowConditions.NEVER_SHOW)
             .aboutToStartCallback(this::aboutToStart)
             .grant(Permission.CRU, UserRole.CREATOR)
-            .grantHistoryOnly(JUDICIAL_HISTORY_ROLES);
+            .grantHistoryOnly(PARTY_EVENT_HISTORY_ROLES);
 
         new PageBuilder(eventBuilder)
             .add(draftSavePage);
