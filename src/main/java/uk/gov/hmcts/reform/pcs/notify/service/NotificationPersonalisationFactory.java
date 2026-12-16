@@ -78,6 +78,17 @@ public class NotificationPersonalisationFactory {
             .build();
     }
 
+    /**
+     * A claimant who made their claim in the citizen service can't open Manage Case, so their email links to the
+     * claim's dashboard in the citizen service.
+     */
+    public ClaimBasePersonalisation forCitizenClaimant(ClaimEntity claim) {
+        return ClaimBasePersonalisation.builder()
+            .base(claimantBase(claim))
+            .nextStepUrl(claimantDashboardUrl(claim.getPcsCase().getCaseReference()))
+            .build();
+    }
+
     public ClaimBasePersonalisation forClaimant(ClaimEntity claim) {
         String nextStepUrl = manageCaseTabUrl(claim.getPcsCase().getCaseReference().toString(), "Case%20Parties");
 
@@ -489,6 +500,10 @@ public class NotificationPersonalisationFactory {
                 claimant)
             : buildPersonalisation(recipientFirstName(claimant), Objects.toString(claimant.getLastName(), ""),
                                    claim.getPcsCase(), claimant);
+    }
+
+    private String claimantDashboardUrl(Long caseReference) {
+        return String.format("%s/case/%d/claimant-dashboard", frontendUrl, caseReference);
     }
 
     private boolean release14Enabled() {
