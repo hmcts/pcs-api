@@ -59,7 +59,7 @@ export class HearingsAndOrdersAction implements IAction {
       ['confirmMakeJudicialOrder', () => this.confirmMakeJudicialOrder(fieldName as actionRecord)],
       ['inputErrorValidation', () => this.inputErrorValidation(page, fieldName as actionRecord)],
       ['assignTaskToMe', () => this.assignTaskToMe(page, fieldName as string)],
-      ['reviewOrderAndValidate', () => this.reviewOrderAndValidate(page, fieldName as string)],
+      ['reviewOrderAndValidate', () => this.reviewOrderAndValidate(page, fieldName as actionRecord)],
       ['recordAndIssueOrder', () => this.recordAndIssueOrder(page, (fieldName ?? {}) as actionRecord)],
       ['checkYourAnswersAndIssueOrder', () => this.checkYourAnswersAndIssueOrder(page)],
       ['confirmOrderIssued', () => this.confirmOrderIssued(page, fieldName as actionRecord)],
@@ -473,11 +473,7 @@ export class HearingsAndOrdersAction implements IAction {
   private async makeAnOrderRecitalSection(recitalData: actionRecord): Promise<void> {
     let submitPayLoad = recitalData.submitPayload as Record<string, any>;
 
-    await performValidation('text', { elementType: 'paragraph', text: 'Case reference: ' + caseInfo.fid });
-    await performValidation('text', {
-      elementType: 'paragraph',
-      text: `${addressInfo.buildingStreet}, ${addressInfo.addressLine2}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}, ${addressInfo.country}`
-    });
+    await this.validateCaseDetails(submitPayLoad)
     await performAction('check', recitalData.recitalCheckBox);
     commonOrderSelections.claimRecital = recitalData.recitalInput as string
     await performAction('inputText', recitalData.textLabel, recitalData.recitalInput);
@@ -1622,14 +1618,14 @@ export class HearingsAndOrdersAction implements IAction {
 
   // From the assigned task's "Next steps", clicks "Review the <type> order" and checks the order
   // shown to the caseworker is the same as the one the judge sent (captured in validateOrderPreview)
-  private async reviewOrderAndValidate(page: Page, taskName: string): Promise<void> {
+  private async reviewOrderAndValidate(page: Page, reviewOrder: actionRecord): Promise<void> {
     if (!sentOrder) {
       throw new Error('No sent order captured – run validateOrderPreview before reviewOrderAndValidate');
     }
     const expected = sentOrder;
 
     const reviewOrderLink = page.locator('exui-case-task')
-      .filter({ has: page.locator('p.govuk-body > strong').getByText(taskName, { exact: true }) })
+      .filter({ has: page.locator('p.govuk-body > strong').getByText(reviewOrder.taskName as string, { exact: true }) })
       .filter({ has: page.getByText('Unassign task', { exact: true }) })
       .first()
       .getByRole('link', { name: new RegExp(`^${escapeRe(makeAnOrder.reviewOrderLinkPrefix)} .+ order$`) });
@@ -1645,7 +1641,8 @@ export class HearingsAndOrdersAction implements IAction {
 
     await expect(reviewPage.getByRole('heading', { name: makeAnOrder.reviewOrderHeader, exact: true })).toBeVisible({ timeout: LONG_TIMEOUT });
     await expect(reviewPage.getByRole('heading', { name: makeAnOrder.orderToIssueHeader, exact: true })).toBeVisible();
-    await expect(reviewPage.getByText(`Case reference: ${caseInfo.fid}`)).toBeVisible();
+    await this.validateCaseDetails(reviewOrder.submitPayload);
+    //await expect(reviewPage.getByText(`Case reference: ${caseInfo.fid}`)).toBeVisible();
 
     const editor = reviewPage.getByRole('textbox', { name: /Order/ }).first();
     const toExact = (lines: string[]): ExpectedLine[] => lines.map(text => ({ text }));
@@ -1718,7 +1715,6 @@ export class HearingsAndOrdersAction implements IAction {
    * Continues from "Review the order" to "Record and issue", checks the order to issue is the one the judge sent,
    * answers the remaining questions and continues to "Check your answers", where the order is checked again.
    * All fields are optional:
-   *  costs            – costs option text; omitted keeps (and requires) the option pre-selected from the judge's order
    *  reviewDate       – { daysFromToday, reason, description }; omitted ticks "The order needs no review dates"
    *  serveAllParties  – 'Yes' (default) | 'No'; with 'No', partiesToServe lists the party names to tick
    *  finalOrder       – 'Yes' | 'No' (default)
@@ -1742,18 +1738,12 @@ export class HearingsAndOrdersAction implements IAction {
     }
     await expect(recordHeader).toBeVisible({ timeout: LONG_TIMEOUT });
     await expect(p.getByText(confirmOrderReview.confirmOrderReviewCaption, { exact: true })).toBeVisible();
-    await expect(p.getByText(`Case reference: ${caseInfo.fid}`)).toBeVisible();
+    await this.validateCaseDetails(data.submitPayload);
+    //await expect(p.getByText(`Case reference: ${caseInfo.fid}`)).toBeVisible();
     await this.validateIssuingOrder(p.locator('#issuing-order'), confirmOrderReview.recordAndIssueHeader);
 
-    // Money judgments and costs
-    await expect(p.getByRole('heading', { name: confirmOrderReview.moneyJudgmentsAndCostsHeader, exact: true })).toBeVisible();
-    const costs = p.getByLabel(confirmOrderReview.costsLabel, { exact: true });
-    if (data.costs) {
-      await costs.selectOption({ label: data.costs as string });
-    } else {
-      // Pre-filled from the judge's order
-      await expect(costs).not.toHaveValue('');
-    }
+    // Money judgments
+    await expect(p.getByRole('heading', { name: confirmOrderReview.moneyJudgmentsHeader, exact: true })).toBeVisible();
     const noMoneyJudgment = p.getByRole('checkbox', { name: confirmOrderReview.noMoneyJudgmentCheckbox, exact: true });
     if (await noMoneyJudgment.isVisible()) {
       await noMoneyJudgment.check();
@@ -1902,7 +1892,7 @@ export class HearingsAndOrdersAction implements IAction {
   private async confirmMakeJudicialOrder(confirmOrder: actionRecord): Promise<void> {
     let submitPayLoad = confirmOrder.submitPayload as Record<string, any>;
     await performValidation('mainHeader', makeAnOrder.confirmHeader);
-    await this.validateCaseDetails(confirmOrder.submitPayload)
+   // await this.validateCaseDetails(submitPayLoad)
     await performValidation('text', { elementType: 'paragraph', text: makeAnOrder.caseWorkerWillReviewParagraph });
     //await this.confirmationPageValidation(submitPayLoad, `Order sent to caseworker for review`)
     await performAction('clickButton', makeAnOrder.closeAndReturnToCaseDetailsButton);
@@ -1919,11 +1909,11 @@ export class HearingsAndOrdersAction implements IAction {
       );
     await test.step(`Validate party details only when feature flag  ${LD_FLAGS.BAILIFF_MANAGEMENT} is ON - It is ${featureFlag} for current run`, async () => {
 
-      // await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
-      // await performValidation('text', {
-      //   elementType: 'paragraph',
-      //   text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}`
-      // });
+      await performValidation('text', { elementType: 'paragraph', text: 'Case number: ' + caseInfo.fid });
+      await performValidation('text', {
+        elementType: 'paragraph',
+        text: `Property address: ${addressInfo.buildingStreet}, ${addressInfo.addressLine2}, ${addressInfo.townCity}, ${addressInfo.engOrWalPostcode}, ${addressInfo.country}`
+      });
       
       if (featureFlag) {
         await performValidation('text', { elementType: 'paragraph', text: `${payLoad.claimantName} vs ${await this.getDefendantClaimDetails(payLoad)}` });

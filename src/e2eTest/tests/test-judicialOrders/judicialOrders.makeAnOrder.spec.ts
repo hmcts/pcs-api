@@ -328,7 +328,7 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
       await test.step(`And the user confirms and makes the judicial order`, async () => {
         await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
       });
-      if (makeAnOrder.runE2E === 'YES') {
+      if ((process.env.ENVIRONMENT || '').toLowerCase() !== 'preview') {
         await test.step(`Given the hearing centre admin logs in to the Manage Cases application`, async () => {
           await clearBrowserSession(page, context);
           await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
@@ -351,11 +351,14 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
         });
 
         await test.step(`Then the user reviews the order and validates the details`, async () => {
-          await performAction('reviewOrderAndValidate', 'Confirm order review');
+          await performAction('reviewOrderAndValidate', {
+            taskName: 'Confirm order review',
+            submitPayload: submitPayload
+          });
         });
 
         await test.step(`And the user records and issues the order`, async () => {
-          await performAction('recordAndIssueOrder', {});
+          await performAction('recordAndIssueOrder', { submitPayload: submitPayload });
           await performAction('checkYourAnswersAndIssueOrder');
         });
 
@@ -459,11 +462,14 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
         });
 
         await test.step(`Then the user reviews the order and validates the details`, async () => {
-          await performAction('reviewOrderAndValidate', 'Confirm order review');
+          await performAction('reviewOrderAndValidate', {
+            taskName: 'Confirm order review',
+            submitPayload: submitPayload
+          });
         });
 
         await test.step(`And the user records and issues the order`, async () => {
-          await performAction('recordAndIssueOrder', {});
+          await performAction('recordAndIssueOrder', { submitPayload: submitPayload });
           await performAction('checkYourAnswersAndIssueOrder');
         });
 
@@ -739,7 +745,10 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
         });
 
         await test.step(`Then the user reviews the suspended possession order the judge sent`, async () => {
-          await performAction('reviewOrderAndValidate', 'Confirm order review');
+          await performAction('reviewOrderAndValidate', {
+            taskName: 'Confirm order review',
+            submitPayload: submitPayload
+          });
         });
       }
     });
@@ -983,7 +992,10 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
         });
 
         await test.step(`Then the user reviews the outright possession order the judge sent`, async () => {
-          await performAction('reviewOrderAndValidate', 'Confirm order review');
+          await performAction('reviewOrderAndValidate', {
+            taskName: 'Confirm order review',
+            submitPayload: submitPayload
+          });
         });
       }
     });
@@ -1230,7 +1242,10 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
         });
 
         await test.step(`Then the user reviews the strike out/dismiss order the judge sent`, async () => {
-          await performAction('reviewOrderAndValidate', 'Confirm order review');
+          await performAction('reviewOrderAndValidate', {
+            taskName: 'Confirm order review',
+            submitPayload: submitPayload
+          });
         });
       }
     });
