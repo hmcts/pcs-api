@@ -1,4 +1,4 @@
-# pcs-api - TEST DO NOT MERGE
+# pcs-api
 
 ## Building and deploying the application
 
