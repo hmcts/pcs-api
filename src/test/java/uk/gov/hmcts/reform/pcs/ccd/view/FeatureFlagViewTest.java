@@ -63,7 +63,7 @@ class FeatureFlagViewTest {
         Map.entry(HEARING_AND_NOTIFICATION_TABS, FeatureFlags::getHearingAndNotificationTabsEnabled),
         Map.entry(BAILIFF_MANAGEMENT, FeatureFlags::getBailiffManagementEnabled),
         Map.entry(MANAGE_HEARING_R2, FeatureFlags::getManageHearingR2Enabled),
-        Map.entry(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM, FeatureFlags::getLrPrivateLandlordMakeAClaimEnabled)
+        Map.entry(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM, FeatureFlags::getLrPrivateLandlordMakeAClaimEnabled),
         Map.entry(EVICTION_SCHEDULING, FeatureFlags::getEvictionSchedulingEnabled)
     );
 
