@@ -17,9 +17,8 @@ public enum PartyRole {
 
     CLAIMANT("CLAI"),
     DEFENDANT("DEFE"),
-    // TODO(HDPI-8826): no "underlessee or mortgagee" role exists in the AAA3 EntityRoleCode catalogue
-    // — placeholder kept until DA confirms which key to use.
-    UNDERLESSEE_OR_MORTGAGEE("TODO-entityRoleCode-UNDERLESSEE_OR_MORTGAGEE"),
+    // No AAA3 EntityRoleCode key exists for this role yet, so no key is saved (entity_role_code_key is a foreign key).
+    UNDERLESSEE_OR_MORTGAGEE(null),
     LITIGATION_FRIEND("LIFR");
 
     private final String mrdKey;
@@ -41,7 +40,7 @@ public enum PartyRole {
             return Optional.empty();
         }
         return Arrays.stream(values())
-            .filter(value -> value.mrdKey.equals(mrdKey))
+            .filter(value -> mrdKey.equals(value.mrdKey))
             .findFirst();
     }
 

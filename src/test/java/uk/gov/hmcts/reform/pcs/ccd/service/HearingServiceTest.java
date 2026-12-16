@@ -144,7 +144,7 @@ public class HearingServiceTest {
         assertThat(hearingEntity.getIssueNotice()).isEqualTo(VerticalYesNo.YES);
         assertThat(hearingEntity.getIsWithoutNotice()).isEqualTo(VerticalYesNo.YES);
         assertThat(hearingEntity.getAdditionalInformation()).isEqualTo("additional information");
-        assertThat(hearingEntity.getHearingTypeKey()).isEqualTo(HearingType.OTHER.getMrdKey());
+        assertThat(hearingEntity.getHearingTypeKey()).isNull();
         assertThat(hearingEntity.getHearingNoticeParties()).hasSize(1);
         assertThat(hearingEntity.getHearingNoticeParties().getFirst().getParty()).isEqualTo(partyEntity);
         assertThat(hearingEntity.getNoticeNumber()).isEqualTo(1);

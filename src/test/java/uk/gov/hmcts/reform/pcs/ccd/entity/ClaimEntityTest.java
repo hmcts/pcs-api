@@ -142,6 +142,18 @@ class ClaimEntityTest {
     }
 
     @Test
+    void shouldWriteNoEntityRoleCodeKeyForAnUnderlesseeOrMortgagee() {
+        // Given
+        PartyEntity underlessee = mock(PartyEntity.class);
+
+        // When
+        underTest.addParty(underlessee, PartyRole.UNDERLESSEE_OR_MORTGAGEE);
+
+        // Then: MRD has no key for this role, and entity_role_code_key only accepts keys in entity_role_code
+        verify(underlessee).setEntityRoleCodeKey(null);
+    }
+
+    @Test
     void shouldWriteClaimantTypeKeyOnClaimantPartyOnly() {
         // Given
         underTest.setClaimantType(ClaimantType.PRIVATE_LANDLORD);

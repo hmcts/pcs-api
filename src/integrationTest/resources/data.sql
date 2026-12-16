@@ -54,12 +54,11 @@ INSERT INTO tenancy_type (key, value_en, value_cy, lov_order, active) VALUES
 ON CONFLICT (key) DO NOTHING;
 
 -- HDPI-8826 test scaffolding: seed entity_role_code (real AAA3 keys, CRD category EntityRoleCode) for
--- claim_party.entity_role_code_key. UNDERLESSEE_OR_MORTGAGEE has no AAA3 catalogue key yet (placeholder).
+-- claim_party.entity_role_code_key.
 INSERT INTO entity_role_code (key, value_en, value_cy, active) VALUES
     ('CLAI', 'Claimant', 'Hawlydd', 'YES'),
     ('DEFE', 'Defendant', 'Diffynnydd', 'YES'),
-    ('LIFR', 'Litigation Friend', 'Cyfaill cyfreitha', 'YES'),
-    ('TODO-entityRoleCode-UNDERLESSEE_OR_MORTGAGEE', 'Underlessee or mortgagee', 'Is-lesddeiliad neu forgeisai', 'YES')
+    ('LIFR', 'Litigation Friend', 'Cyfaill cyfreitha', 'YES')
 ON CONFLICT (key) DO NOTHING;
 
 -- HDPI-8826 test scaffolding: seed claimant_type (real AAA3 keys, CRD category claimantType) for
@@ -70,12 +69,6 @@ INSERT INTO claimant_type (key, value_en, value_cy, active) VALUES
     ('AAA3-RCL', 'Registered Community Landlord', 'Landlord Cymunedol Cofrestredig', 'YES'),
     ('AAA3-MPL', 'Mortgage Lender', 'Benthyciwr Morgeisi', 'YES'),
     ('AAA3-OTH', 'Other', 'Arall', 'YES')
-ON CONFLICT (key) DO NOTHING;
-
--- HDPI-8826 test scaffolding: the real AAA3 hearing_type rows (AAA3-FPH/APP/AFP) already exist from V038.
--- HearingType.OTHER has no AAA3 catalogue key yet, so seed just that placeholder for the FK.
-INSERT INTO hearing_type (key, value_en, value_cy, lov_order, active) VALUES
-    ('TODO-hearingType-OTHER', 'Other', 'Arall', 99, 'YES')
 ON CONFLICT (key) DO NOTHING;
 
 -- HDPI-8826 test scaffolding: seed claim_type (real AAA3 keys, CRD category claimType) for claim.claim_type_key.

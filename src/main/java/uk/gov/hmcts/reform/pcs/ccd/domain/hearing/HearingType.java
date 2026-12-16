@@ -24,9 +24,8 @@ public enum HearingType implements HasLabel {
     POSSESSION("Possession first hearing", "AAA3-FPH"),
     APPLICATION("Application hearing", "AAA3-APP"),
     ADJOURNED("Adjourned first hearing", "AAA3-AFP"),
-    // TODO(HDPI-8826): no "Other" hearing type exists in the AAA3 HearingType catalogue
-    // — placeholder kept until DA confirms which key to use.
-    OTHER("Other", "TODO-hearingType-OTHER");
+    // No AAA3 HearingType key exists for "Other" yet, so no key is saved (hearing_type_key is a foreign key).
+    OTHER("Other", null);
 
     private final String label;
     private final String mrdKey;
@@ -40,7 +39,7 @@ public enum HearingType implements HasLabel {
             return Optional.empty();
         }
         return Arrays.stream(values())
-            .filter(value -> value.mrdKey.equals(mrdKey))
+            .filter(value -> mrdKey.equals(value.mrdKey))
             .findFirst();
     }
 }
