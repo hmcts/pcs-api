@@ -4,7 +4,7 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 
 import java.util.EnumMap;
 import java.util.List;
@@ -18,7 +18,7 @@ import java.util.Map;
 @Service
 public class RentSectionRoutingService {
 
-    private final Map<TenancyLicenceType, RentSectionRoutingPolicy> policyMap;
+    private final Map<CombinedLicenceType, RentSectionRoutingPolicy> policyMap;
 
     public RentSectionRoutingService(List<RentSectionRoutingPolicy> policies) {
         this.policyMap = buildPolicyMap(policies);
@@ -34,13 +34,13 @@ public class RentSectionRoutingService {
     public YesOrNo shouldShowRentSection(PCSCase caseData) {
         TenancyLicenceDetails tenancyDetails =
             caseData.getTenancyLicenceDetails();
-        TenancyLicenceType tenancyType = tenancyDetails != null
-            ? tenancyDetails.getTypeOfTenancyLicence() : null;
+        CombinedLicenceType tenancyType = tenancyDetails != null
+            ? tenancyDetails.combinedLicenceType() : null;
         RentSectionRoutingPolicy policy = getPolicyOrThrow(tenancyType);
         return policy.shouldShowRentSection(caseData);
     }
 
-    private RentSectionRoutingPolicy getPolicyOrThrow(TenancyLicenceType tenancyType) {
+    private RentSectionRoutingPolicy getPolicyOrThrow(CombinedLicenceType tenancyType) {
         RentSectionRoutingPolicy policy = policyMap.get(tenancyType);
         if (policy == null) {
             throw new IllegalStateException(
@@ -50,12 +50,12 @@ public class RentSectionRoutingService {
         return policy;
     }
 
-    private Map<TenancyLicenceType, RentSectionRoutingPolicy> buildPolicyMap(
+    private Map<CombinedLicenceType, RentSectionRoutingPolicy> buildPolicyMap(
         List<RentSectionRoutingPolicy> policies) {
-        Map<TenancyLicenceType, RentSectionRoutingPolicy> map =
-            new EnumMap<>(TenancyLicenceType.class);
+        Map<CombinedLicenceType, RentSectionRoutingPolicy> map =
+            new EnumMap<>(CombinedLicenceType.class);
 
-        for (TenancyLicenceType tenancyType : TenancyLicenceType.values()) {
+        for (CombinedLicenceType tenancyType : CombinedLicenceType.values()) {
             for (RentSectionRoutingPolicy policy : policies) {
                 if (policy.supports(tenancyType)) {
                     RentSectionRoutingPolicy existing = map.putIfAbsent(tenancyType, policy);
