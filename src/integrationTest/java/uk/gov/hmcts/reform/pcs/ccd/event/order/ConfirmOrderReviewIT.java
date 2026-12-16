@@ -382,28 +382,29 @@ class ConfirmOrderReviewIT extends OrderEventIT {
     }
 
     @Test
-    @DisplayName("moves the case to all final orders when the order ends the claim")
-    void movesTheCaseToAllFinalOrdersWhenTheOrderEndsTheClaim() {
+    @DisplayName("moves the case to all final orders when court staff say the order finally resolves the claim")
+    void movesTheCaseToAllFinalOrdersWhenTheOrderResolvesTheClaim() {
         Order order = judgeSubmitsOrder("the judge's order");
 
-        asCaseworker.submitExpectingSuccess(issuingWith(order, ClaimOutcome.of(ClaimOutcome.Kind.STRUCK_OUT)));
+        asCaseworker.submitExpectingSuccess(issuingWith(order, true));
 
         assertThat(caseState()).isEqualTo(State.ALL_FINAL_ORDERS_ISSUED.name());
     }
 
     @Test
-    @DisplayName("leaves the case where it is when the order does not end the claim")
-    void leavesTheCaseWhenTheOrderDoesNotEndTheClaim() {
+    @DisplayName("leaves the case where it is when court staff do not say the order finally resolves the claim, "
+        + "whatever it decides")
+    void leavesTheCaseWhenTheOrderDoesNotResolveTheClaim() {
         String before = caseState();
         Order order = judgeSubmitsOrder("the judge's order");
 
-        asCaseworker.submitExpectingSuccess(issuingWith(order, ClaimOutcome.of(ClaimOutcome.Kind.ADJOURNED_GENERALLY)));
+        asCaseworker.submitExpectingSuccess(issuingWith(order, false));
 
         assertThat(caseState()).isEqualTo(before);
     }
 
     @Test
-    @DisplayName("leaves the case where it is when an order ends the claim but a counterclaim is still open")
+    @DisplayName("leaves the case where it is when an order resolves the claim but a counterclaim is still open")
     void leavesTheCaseWhileACounterclaimIsOpen() {
         String before = caseState();
         jdbcTemplate.update("INSERT INTO counter_claim (id, case_id, party_id, status, rank) "
@@ -411,15 +412,17 @@ class ConfirmOrderReviewIT extends OrderEventIT {
             + "JOIN party p ON p.case_id = pc.id WHERE pc.case_reference = ? LIMIT 1", caseReference);
         Order order = judgeSubmitsOrder("the judge's order");
 
-        asCaseworker.submitExpectingSuccess(issuingWith(order, ClaimOutcome.of(ClaimOutcome.Kind.DISMISSED)));
+        asCaseworker.submitExpectingSuccess(issuingWith(order, true));
 
         assertThat(caseState()).isEqualTo(before);
     }
 
-    private static ConfirmOrderReviewRequest issuingWith(Order order, ClaimOutcome claimOutcome) {
+    /** Issues an order that strikes out the claim, which court staff say finally resolves it or not. */
+    private static ConfirmOrderReviewRequest issuingWith(Order order, boolean resolvesClaim) {
         return new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), "staff-review", null,
             new Issue(new IssuedOrder(OrderType.FREE_FORM, Map.of(), WORDING, "the judge's wording"), List.of(),
-                HIGH_COURT, true, List.of(), true, claimOutcome));
+                HIGH_COURT, true, List.of(), true, ClaimOutcome.of(ClaimOutcome.Kind.STRUCK_OUT), List.of(), false,
+                false, resolvesClaim));
     }
 
     private String caseState() {
