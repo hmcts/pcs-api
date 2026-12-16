@@ -81,8 +81,6 @@ class PostedEvidenceTest {
     @Mock
     private BlankClaimPackFormsProvider blankClaimPackFormsProvider;
     @Mock
-    private HlpasLeafletProvider hlpasLeafletProvider;
-    @Mock
     private PostedEvidenceStore postedEvidenceStore;
 
     private BulkPrintService underTest;
@@ -101,7 +99,7 @@ class PostedEvidenceTest {
         underTest = new BulkPrintService(coversheetProvider, coveringLetterProvider, letterDocumentFetcher,
             new BulkPrintLetterAssembler(DocToolkit.builder().tempDirectory(tempDir).build()), new PdfMerger(),
             sendLetterApi, authTokenGenerator, caseReferenceFormatter, featureToggleService,
-            blankClaimPackFormsProvider, hlpasLeafletProvider, postedEvidenceStore);
+            blankClaimPackFormsProvider, postedEvidenceStore);
         lenient().when(featureToggleService.isEnabled(any())).thenReturn(false);
         lenient().when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
         lenient().when(authTokenGenerator.generate()).thenReturn("s2s");
@@ -197,7 +195,7 @@ class PostedEvidenceTest {
     @DisplayName("Keeps nothing when the pack carries no evidence")
     void shouldKeepNothingWithoutEvidence() {
         SentLetter sent = underTest.sendPack(pcsCase, defendant, LetterType.DEFENDANT_CLAIM_PACK, "Jane Doe",
-            address, List.of(accessCode, claimForm), List.of(), false);
+            address, List.of(accessCode, claimForm), List.of());
 
         assertThat(sent.postedEvidence()).isNull();
         verify(postedEvidenceStore, never()).store(any(), any());
@@ -206,7 +204,7 @@ class PostedEvidenceTest {
     private SentLetter send() {
         return underTest.sendPack(pcsCase, defendant, LetterType.DEFENDANT_CLAIM_PACK, "Jane Doe", address,
             List.of(accessCode, claimForm, rentStatement, tenancyAgreement),
-            List.of(rentStatement, tenancyAgreement), false);
+            List.of(rentStatement, tenancyAgreement));
     }
 
     private byte[] posted() {

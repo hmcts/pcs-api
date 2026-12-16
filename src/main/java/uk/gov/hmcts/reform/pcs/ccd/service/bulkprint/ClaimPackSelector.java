@@ -30,7 +30,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partie
  * claimant is never posted a claim pack; they follow the claim on their dashboard.
  * Defendants also get their own access code once it exists (on a Wales case, both the English and the Welsh
  * letter). On a citizen claim the defendant's pack leads with the claim form, then the documents the claimant
- * uploaded with the claim, then the access-code letter, and is posted with the HLPAS legal advice leaflet.
+ * uploaded with the claim, then the access-code letter.
  * Those uploads are always posted, never left out; only the claimant evidence of other claims may be dropped.
  * Only documents not covered by a {@code PACK_SENT}
  * success row are included, so a failed access-code letter self-heals without re-sending the claim form.
@@ -164,7 +164,7 @@ public class ClaimPackSelector {
                 pcsCase.getCaseReference(), defendant.getId()));
         }
         return new ClaimPackCandidate(PartyRole.DEFENDANT, defendant, unsent, welshAccessCode != null,
-            evidence, pack.citizenClaim());
+            evidence);
     }
 
     // The claim's own documents are those submitted with it; documents uploaded after issue are case-level.

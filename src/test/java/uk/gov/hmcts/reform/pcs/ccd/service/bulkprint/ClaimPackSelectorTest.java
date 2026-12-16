@@ -737,7 +737,6 @@ class ClaimPackSelectorTest {
             assertThat(candidate.party()).isEqualTo(defendantA);
             assertThat(candidate.documents())
                 .containsExactly(claimForm, tenancyAgreement, notice, rentStatement, other, pinA);
-            assertThat(candidate.includesHlpasLeaflet()).isTrue();
         });
     }
 
@@ -778,7 +777,6 @@ class ClaimPackSelectorTest {
 
         assertThat(underTest.findClaimPackCandidates(pcsCase)).singleElement().satisfies(candidate -> {
             assertThat(candidate.documents()).containsExactly(claimForm, pinA);
-            assertThat(candidate.includesHlpasLeaflet()).isTrue();
         });
     }
 
@@ -801,7 +799,6 @@ class ClaimPackSelectorTest {
         assertThat(result).extracting(ClaimPackCandidate::party).containsExactly(defendantA, defendantB);
         assertThat(result.getFirst().documents()).containsExactly(claimForm, tenancyAgreement, pinA);
         assertThat(result.getLast().documents()).containsExactly(claimForm, tenancyAgreement, pinB);
-        assertThat(result).allMatch(ClaimPackCandidate::includesHlpasLeaflet);
         assertThat(result).allSatisfy(candidate -> assertThat(candidate.evidence()).isEmpty());
     }
 
@@ -836,7 +833,7 @@ class ClaimPackSelectorTest {
     }
 
     @Test
-    @DisplayName("Keeps a legal-rep claim's pack to the access code and claim form, with no uploads or leaflet")
+    @DisplayName("Keeps a legal-rep claim's pack to the access code and claim form, with no uploads")
     void shouldKeepTheLegalRepClaimPackUnchanged() {
         DocumentEntity tenancyAgreement = document(DocumentType.TENANCY_AGREEMENT, null);
         when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
@@ -849,7 +846,6 @@ class ClaimPackSelectorTest {
 
         assertThat(result).extracting(ClaimPackCandidate::party).containsExactly(claimant, defendantA);
         assertThat(result.getLast().documents()).containsExactly(pinA, claimForm);
-        assertThat(result).noneMatch(ClaimPackCandidate::includesHlpasLeaflet);
     }
 
     private PcsCaseEntity citizenClaimCase(List<DocumentEntity> uploads) {
