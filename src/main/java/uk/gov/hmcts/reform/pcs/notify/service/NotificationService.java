@@ -7,9 +7,9 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
@@ -248,7 +248,7 @@ public class NotificationService {
         }
     }
 
-    private static String citizenClaimantEmail(CitizenClaimClaimant claimant, UserInfo user) {
+    private static String citizenClaimantEmail(ClientClaimantDetails claimant, UserInfo user) {
         if (claimant != null && claimant.getContactByEmail() == VerticalYesNo.NO
             && !isBlank(claimant.getEmailAddress())) {
             return claimant.getEmailAddress();

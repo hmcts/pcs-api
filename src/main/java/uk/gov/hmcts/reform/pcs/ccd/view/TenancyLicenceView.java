@@ -8,10 +8,12 @@ import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CombinedLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
@@ -19,6 +21,8 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import static uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabUtil.mainClaim;
 
 @Component
 @RequiredArgsConstructor
@@ -43,9 +47,15 @@ public class TenancyLicenceView {
     private void setTenancyLicenceFields(PCSCase pcsCase, TenancyLicenceEntity tenancyLicence,
                                          PcsCaseEntity pcsCaseEntity) {
         List<ListValue<Document>> documents = getTenancyLicenceDocument(pcsCaseEntity);
+        boolean privateLandlord = mainClaim(pcsCaseEntity)
+            .map(ClaimEntity::isPrivateLandlordClaim)
+            .orElse(false);
         CombinedLicenceType combinedLicenceType = tenancyLicence.getType();
         TenancyLicenceDetails tenancyLicenceDetails = TenancyLicenceDetails.builder()
-            .typeOfTenancyLicence(TenancyLicenceType.from(combinedLicenceType))
+            .typeOfTenancyLicence(englandTenancyType(combinedLicenceType))
+            .privateLandlordTypeOfTenancyLicence(privateLandlord
+                ? PrivateLandlordTenancyLicenceType.from(combinedLicenceType)
+                : privateLandlordOnlyTenancyType(combinedLicenceType))
             .tenancyLicenceDate(tenancyLicence.getStartDate())
             .detailsOfOtherTypeOfTenancyLicence(tenancyLicence.getOtherTypeDetails())
             .hasCopyOfTenancyLicence(tenancyLicence.getHasCopyOfTenancyLicence())
@@ -54,6 +64,22 @@ public class TenancyLicenceView {
             .build();
 
         pcsCase.setTenancyLicenceDetails(tenancyLicenceDetails);
+    }
+
+    // Regulated and excluded tenancies exist only on the private landlord type question; the rest are on both.
+    private static TenancyLicenceType englandTenancyType(CombinedLicenceType combinedLicenceType) {
+        return isPrivateLandlordOnly(combinedLicenceType) ? null : TenancyLicenceType.from(combinedLicenceType);
+    }
+
+    private static PrivateLandlordTenancyLicenceType privateLandlordOnlyTenancyType(
+        CombinedLicenceType combinedLicenceType) {
+        return isPrivateLandlordOnly(combinedLicenceType)
+            ? PrivateLandlordTenancyLicenceType.from(combinedLicenceType) : null;
+    }
+
+    private static boolean isPrivateLandlordOnly(CombinedLicenceType combinedLicenceType) {
+        return combinedLicenceType == CombinedLicenceType.REGULATED_TENANCY
+            || combinedLicenceType == CombinedLicenceType.EXCLUDED_TENANCY;
     }
 
     private void setOccupationLicenceFields(PCSCase pcsCase, TenancyLicenceEntity tenancyLicence,

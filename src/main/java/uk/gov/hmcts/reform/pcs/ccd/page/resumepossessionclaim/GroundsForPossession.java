@@ -11,19 +11,19 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
+import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordTenancyAnswersCleaner;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.ENGLAND;
 
 import java.util.Set;
 
 
-/**
- * Full implementation will be done in another ticket - responses not captured at the moment.
- */
 @AllArgsConstructor
 @Component
 @Slf4j
 public class GroundsForPossession implements CcdPageConfiguration {
+
+    private final PrivateLandlordTenancyAnswersCleaner privateLandlordTenancyAnswersCleaner;
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -34,7 +34,10 @@ public class GroundsForPossession implements CcdPageConfiguration {
                     + "AND tenancy_TypeOfTenancyLicence!=\"FLEXIBLE_TENANCY\" "
                     + "AND tenancy_TypeOfTenancyLicence!=\"INTRODUCTORY_TENANCY\" "
                     + "AND tenancy_TypeOfTenancyLicence!=\"DEMOTED_TENANCY\" "
-                    + "AND tenancy_TypeOfTenancyLicence!=\"OTHER\""
+                    + "AND tenancy_TypeOfTenancyLicence!=\"OTHER\" "
+                    + "AND tenancy_PrivateLandlordTypeOfTenancyLicence!=\"REGULATED_TENANCY\" "
+                    + "AND tenancy_PrivateLandlordTypeOfTenancyLicence!=\"EXCLUDED_TENANCY\" "
+                    + "AND tenancy_PrivateLandlordTypeOfTenancyLicence!=\"OTHER\""
                     + " AND " + ENGLAND)
             .label("groundsForPossession-lineSeparator", "---")
             .mandatory(PCSCase::getClaimDueToRentArrears)
@@ -46,7 +49,9 @@ public class GroundsForPossession implements CcdPageConfiguration {
         PCSCase caseData = details.getData();
 
         //resetting options
-        if (caseData.getClaimDueToRentArrears() == YesOrNo.YES) {
+        if (caseData.isPrivateLandlordCase()) {
+            privateLandlordTenancyAnswersCleaner.clearAssuredRouteNotTaken(caseData);
+        } else if (caseData.getClaimDueToRentArrears() == YesOrNo.YES) {
             caseData.getNoRentArrearsGroundsOptions().setMandatoryGrounds(Set.of());
             caseData.getNoRentArrearsGroundsOptions().setDiscretionaryGrounds(Set.of());
         }
