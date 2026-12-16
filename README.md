@@ -374,6 +374,18 @@ ordering guarantee, `values.ccd-am.preview.template.yaml` could merge before
 AAT defaults. Making `values.ccd-am.preview.template.yaml` fully self-contained (its own copy of the
 CCD stack, not a diff against it) avoids the issue.
 
+## Database migrations
+
+Flyway migrations live in `src/main/resources/db/migration`. `V001`–`V082` are numbered in sequence;
+every new migration is versioned with the current UTC time, for example
+`V20261216143000__add_widget_table.sql` (`date -u +%Y%m%d%H%M%S`). Out-of-order migrations are
+enabled, so a migration from a branch that merges after one with a later timestamp is still applied.
+
+Because migrations can run in a different order in each environment, a migration must not depend
+on another migration that has not yet merged to master. Never rename or edit a migration once it is
+on master. This applies only to the application's migrations: the CCD SDK runs its own migrations
+with their own Flyway configuration.
+
 ## Feature flags
 
 We use [LaunchDarkly](https://launchdarkly.com) for feature flags, so behaviour can be turned on or

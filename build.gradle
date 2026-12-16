@@ -644,6 +644,7 @@ flyway {
   password = System.getenv('FLYWAY_PASSWORD')
   baselineOnMigrate = true
   baselineVersion = '000'
+  outOfOrder = true
 }
 
 tasks.register('migratePostgresDatabase', FlywayMigrateTask) {
