@@ -12,8 +12,6 @@ import uk.gov.hmcts.reform.pcs.ccd.task.AttachDocumentTaskComponent;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Attaches each document PCS keeps to its case in CDAM. CDAM only serves a document that is on no case until its TTL
@@ -24,9 +22,6 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class DocumentEntityListener {
 
-    private static final Pattern DOCUMENT_ID = Pattern.compile(
-        "/documents/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})");
-
     private final SchedulerClient schedulerClient;
 
     @PostPersist
@@ -36,7 +31,7 @@ public class DocumentEntityListener {
             return;
         }
 
-        Optional<UUID> documentId = dmStoreDocumentId(entity);
+        Optional<UUID> documentId = DocumentEntity.dmStoreDocumentId(entity.getUrl());
         if (documentId.isEmpty()) {
             log.warn("Not attaching document {} to its case, as its URL has no DM Store document id", entity.getId());
             return;
@@ -51,10 +46,5 @@ public class DocumentEntityListener {
                           .build())
                 .scheduledTo(Instant.now())
         );
-    }
-
-    private static Optional<UUID> dmStoreDocumentId(DocumentEntity entity) {
-        Matcher matcher = DOCUMENT_ID.matcher(String.valueOf(entity.getUrl()));
-        return matcher.find() ? Optional.of(UUID.fromString(matcher.group(1))) : Optional.empty();
     }
 }
