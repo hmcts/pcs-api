@@ -164,12 +164,23 @@ class ConfirmOrderReviewIT extends OrderEventIT {
         assertThat(saved.formData()).containsEntry("notes", "half way");
         assertThat(saved.queryFromCaseworker()).isEqualTo(QUERY);
 
+        // Sent back, the order answers the query: amended or left as it is, with any reply.
+        assertThat(asAuthor.submitExpectingRejection(change(SUBMIT_FOR_REVIEW, saved, "the defendant named",
+            "judge-query")).errors())
+            .containsExactly("Select whether you've amended the order or no change is needed");
         OrderRow resubmitted = asAuthor
-            .submitExpectingSuccess(change(SUBMIT_FOR_REVIEW, saved, "the defendant named", "judge-query"))
+            .submitExpectingSuccess(answering(saved, "the defendant named", "amended", "  Named the defendant.\n",
+                "judge-query"))
             .changed("orders", OrderRow.class);
         assertThat(resubmitted.id()).isEqualTo(order.id());
         assertThat(resubmitted.state()).isEqualTo(SUBMITTED_FOR_REVIEW);
-        assertThat(asCaseworker.start().order().formData()).containsEntry("notes", "the defendant named");
+        Order toReview = asCaseworker.start().order();
+        assertThat(toReview.formData()).containsEntry("notes", "the defendant named");
+        // Court staff read the judge's answer beside their query, as the Messages tab keeps it.
+        assertThat(toReview.queryFromCaseworker()).isEqualTo(QUERY);
+        assertThat(closedMessages()).extracting(row -> row.get("sender_side"), row -> row.get("body"))
+            .containsExactly(tuple("COURT_STAFF", QUERY),
+                tuple("JUDGE", "Answer to your query: I've amended the order.\n\nNamed the defendant."));
         assertThat(asAuthor.startExpectingRejection())
             .containsExactly("The order is no longer waiting for you to change it");
         verify(taskManagementApi).completeTask(any(), any(), eq("judge-query"), any());
@@ -429,7 +440,8 @@ class ConfirmOrderReviewIT extends OrderEventIT {
             .containsExactly("DRAFT", "RETURNED_TO_JUDGE");
 
         // Sent again, it leaves the draft the judge's draft.
-        assertThat(asAuthor.submitExpectingSuccess(change(SUBMIT_FOR_REVIEW, asAuthor.start().order(), "answered"))
+        assertThat(asAuthor.submitExpectingSuccess(answering(asAuthor.start().order(), "answered", "no-change", null,
+            null))
             .changed("orders", OrderRow.class)).extracting(OrderRow::id, OrderRow::state)
             .containsExactly(order.id(), SUBMITTED_FOR_REVIEW);
         Order draft = asJudge.start().order();
@@ -443,7 +455,7 @@ class ConfirmOrderReviewIT extends OrderEventIT {
         Order staleCopy = judgeSubmitsOrder("the judge's order");
         asCaseworker.submitExpectingSuccess(returnToJudge(staleCopy));
         var asAuthor = asJudge.withClientContext(Map.of("orderId", staleCopy.id().toString()));
-        asAuthor.submitExpectingSuccess(change(SUBMIT_FOR_REVIEW, asAuthor.start().order(), "changed"));
+        asAuthor.submitExpectingSuccess(answering(asAuthor.start().order(), "changed", "amended", null, null));
 
         assertThat(asCaseworker.submitExpectingRejection(returnToJudge(staleCopy)).errors())
             .containsExactly("The order has been updated by another user. Reload it and try again");
@@ -469,19 +481,22 @@ class ConfirmOrderReviewIT extends OrderEventIT {
         var asAuthor = asJudge.withClientContext(Map.of("orderId", order.id().toString()));
         Order returned = asAuthor.start().order();
         assertThat(returned.formData()).containsEntry("staff-message-text", "  Serve this by post.\n");
-        asAuthor.submitExpectingSuccess(withStaffMessage(returned, "Paragraph 2 means the first defendant."));
+        asAuthor.submitExpectingSuccess(answering(returned, "the judge's order", "no-change",
+            "Paragraph 2 means the first defendant.", null));
         Order resubmitted = asCaseworker.start().order();
         asCaseworker.submitExpectingSuccess(new ConfirmOrderReviewRequest(RETURN_TO_JUDGE, resubmitted.id(),
             resubmitted.version(), null, "Which defendant?", null));
 
-        // The judge's own message is not a query they are asked to answer.
-        assertThat(asAuthor.start().order().queryFromCaseworker()).isEqualTo("Which defendant?");
+        // The judge's own message is not a query they are asked to answer, and they answer the new query afresh.
+        Order returnedAgain = asAuthor.start().order();
+        assertThat(returnedAgain.queryFromCaseworker()).isEqualTo("Which defendant?");
+        assertThat(returnedAgain.formData()).doesNotContainKeys("query-answer", "query-reply");
         assertThat(closedMessages())
             .extracting(row -> row.get("sender_side"), row -> row.get("body"), row -> row.get("closure_note"))
             .containsExactly(
                 tuple("JUDGE", "Serve this by post.", "Sent with the order, which went to court staff to review"),
                 tuple("COURT_STAFF", QUERY, "Sent with the order, which went back to its judge"),
-                tuple("JUDGE", "Paragraph 2 means the first defendant.",
+                tuple("JUDGE", "Answer to your query: no change needed.\n\nParagraph 2 means the first defendant.",
                     "Sent with the order, which went to court staff to review"),
                 tuple("COURT_STAFF", "Which defendant?", "Sent with the order, which went back to its judge"));
         assertThat(events.view(caseReference, caseworker).getMessagesMarkdown())
@@ -507,13 +522,15 @@ class ConfirmOrderReviewIT extends OrderEventIT {
         choose(draft.id());
         asCaseworker.submitExpectingSuccess(returnToJudge(asCaseworker.start().order()));
         var asAuthor = asJudge.withClientContext(Map.of("orderId", draft.id().toString()));
-        asAuthor.submitExpectingSuccess(withStaffMessage(asAuthor.start().order(), "Serve this by post."));
+        asAuthor.submitExpectingSuccess(answering(asAuthor.start().order(), "the judge's order", "no-change",
+            "Serve this by post.", null));
         asCaseworker.submitExpectingSuccess(returnToJudge(asCaseworker.start().order()));
 
-        asAuthor.submitExpectingSuccess(withStaffMessage(asAuthor.start().order(), "Serve this by post."));
+        asAuthor.submitExpectingSuccess(answering(asAuthor.start().order(), "the judge's order", "no-change",
+            "Serve this by post.", null));
 
         assertThat(closedMessages()).extracting(row -> row.get("body"))
-            .containsExactly(QUERY, "Serve this by post.", QUERY);
+            .containsExactly(QUERY, "Answer to your query: no change needed.\n\nServe this by post.", QUERY);
         assertThat(jdbcTemplate.queryForList("SELECT DISTINCT message_entry_id FROM order_steps "
             + "WHERE order_id = ? AND state = 'SUBMITTED_FOR_REVIEW' AND message_entry_id IS NOT NULL",
             draft.id())).hasSize(1);

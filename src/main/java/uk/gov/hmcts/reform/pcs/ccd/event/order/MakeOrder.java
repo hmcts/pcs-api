@@ -42,8 +42,10 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -84,6 +86,11 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
     /** The states that leave an order its author's to change. */
     private static final Set<OrderState> CHANGEABLE = Set.of(DRAFT, RETURNED_TO_JUDGE);
     private static final String NO_LONGER_CHANGEABLE = "The order is no longer waiting for you to change it";
+    static final String NO_QUERY_ANSWER =
+        "Select whether you've amended the order or no change is needed";
+    /** The page's fields for the judge's answer to a returned order's query, which pcs-frontend names the same. */
+    static final String QUERY_ANSWER = "query-answer";
+    static final String QUERY_REPLY = "query-reply";
     static final String NO_WORDING = "The order's wording did not load. Reload the page and send the order again";
     static final String ALREADY_DRAFTING = "You already have a draft order on this case, saved since this page was "
         + "opened. Nothing on this page was saved. Copy anything you want to keep, then reload the page to open "
@@ -220,6 +227,9 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
             hearingRecords.record(order.getPcsCase(), order.getHearing(), request.hearing());
         }
         final boolean resubmitted = order.getState() == RETURNED_TO_JUDGE;
+        if (resubmitted && request.action() == SUBMIT_FOR_REVIEW && queryAnswer(change.formData()).isEmpty()) {
+            throw ExternalRejection.because(NO_QUERY_ANSWER);
+        }
         OrderState to = request.action() == SUBMIT_FOR_REVIEW ? SUBMITTED_FOR_REVIEW : order.getState();
         // Two pages saving the judge's first draft at the same moment both pass the check above; the one draft index
         // refuses the second, which fails as any other database error does.
@@ -227,7 +237,7 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
             .orderType(change.orderType())
             .formData(change.formData())
             .docweaveSnapshot(change.docweaveSnapshot())
-            .messageEntry(staffMessageEntry(order, judge, request)));
+            .messageEntry(staffMessageEntry(order, judge, request, resubmitted)));
         if (request.action() != SUBMIT_FOR_REVIEW) {
             return ExternalSubmitResponse.accepted("Order draft saved", "Saved an order as a draft");
         }
@@ -242,20 +252,29 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
     /**
      * The judge's message for court staff, if they send one with the order for review, kept on the Messages tab.
      */
-    private CaseMessageEntryEntity staffMessageEntry(OrderEntity order, String judge, MakeOrderRequest request) {
+    private CaseMessageEntryEntity staffMessageEntry(OrderEntity order, String judge, MakeOrderRequest request,
+                                                     boolean answeringQuery) {
         if (request.action() != SUBMIT_FOR_REVIEW) {
             return null;
         }
-        return staffMessage(request.order().formData())
+        return staffMessage(request.order().formData(), answeringQuery)
             .map(message -> messageService.recordOrderMessage(order, judge, orderTasks.currentUserName("Judge"),
                 message))
             .orElse(null);
     }
 
-    /** The judge's message for court staff, as the page holds it: ticked, with something written. */
-    static Optional<String> staffMessage(Map<String, Object> formData) {
+    /**
+     * The judge's message for court staff, as the page holds it: for a returned order, their answer to its query and
+     * any reply; otherwise a staff message ticked, with something written.
+     */
+    static Optional<String> staffMessage(Map<String, Object> formData, boolean answeringQuery) {
         if (formData == null) {
             return Optional.empty();
+        }
+        Optional<QueryAnswer> answer = answeringQuery ? queryAnswer(formData) : Optional.empty();
+        if (answer.isPresent()) {
+            String reply = formData.get(QUERY_REPLY) instanceof String written ? written.strip() : "";
+            return Optional.of(reply.isEmpty() ? answer.get().forStaff : answer.get().forStaff + "\n\n" + reply);
         }
         Object ticked = formData.get("staff-message");
         if (!(ticked instanceof Collection<?> values ? values.contains("yes") : "yes".equals(ticked))) {
@@ -264,6 +283,38 @@ public class MakeOrder implements CCDConfig<PCSCase, State, UserRole> {
         Object text = formData.get("staff-message-text");
         String message = text instanceof String written ? written.strip() : "";
         return message.isEmpty() ? Optional.empty() : Optional.of(message);
+    }
+
+    /** How the judge answered the query their returned order came back with, as the page holds it. */
+    static Optional<QueryAnswer> queryAnswer(Map<String, Object> formData) {
+        Object posted = formData == null ? null : formData.get(QUERY_ANSWER);
+        Object value = posted instanceof Collection<?> values && !values.isEmpty() ? values.iterator().next() : posted;
+        return Arrays.stream(QueryAnswer.values()).filter(answer -> answer.value.equals(value)).findFirst();
+    }
+
+    /** The form's answers without the judge's answer to a query, which each return of the order asks for again. */
+    static Map<String, Object> withoutQueryAnswer(Map<String, Object> formData) {
+        if (formData == null || !formData.containsKey(QUERY_ANSWER) && !formData.containsKey(QUERY_REPLY)) {
+            return formData;
+        }
+        Map<String, Object> kept = new LinkedHashMap<>(formData);
+        kept.remove(QUERY_ANSWER);
+        kept.remove(QUERY_REPLY);
+        return kept;
+    }
+
+    /** The judge's answers to a caseworker's query, with how court staff read them; the page offers the same. */
+    enum QueryAnswer {
+        AMENDED("amended", "Answer to your query: I've amended the order."),
+        NO_CHANGE("no-change", "Answer to your query: no change needed.");
+
+        private final String value;
+        private final String forStaff;
+
+        QueryAnswer(String value, String forStaff) {
+            this.value = value;
+            this.forStaff = forStaff;
+        }
     }
 
     /** Refuses the order events while making orders is off, as their show condition only hides them in XUI. */

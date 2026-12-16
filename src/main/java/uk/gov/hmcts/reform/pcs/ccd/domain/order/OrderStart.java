@@ -68,10 +68,13 @@ public record OrderStart(Order order, CaseContext caseContext, Hearing hearing, 
                 latest.getFormData(), latest.getDocweaveSnapshot(), queryFromCaseworker, null);
         }
 
-        /** An order sent for review as its judge sent it, which is made on the day it names. */
-        public static Order submitted(OrderEntity order, OrderStepEntity submitted) {
+        /**
+         * An order sent for review as its judge sent it, which is made on the day it names, with the query court staff
+         * last returned it with, if they did, which the judge's message answers.
+         */
+        public static Order submitted(OrderEntity order, OrderStepEntity submitted, String lastQuery) {
             return new Order(order.getId(), submitted.getId(), order.getState(), submitted.getOrderType(),
-                submitted.getFormData(), submitted.getDocweaveSnapshot(), null, madeOn(order, submitted));
+                submitted.getFormData(), submitted.getDocweaveSnapshot(), lastQuery, madeOn(order, submitted));
         }
 
         /** Made at its hearing, or else when its judge sent it for review, however long court staff take to issue. */
