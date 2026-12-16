@@ -2,10 +2,15 @@ package uk.gov.hmcts.reform.pcs.ccd.view.builder;
 
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.shared.ClaimantInformationTabDetails;
+import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
+
+import java.util.Optional;
 
 import static uk.gov.hmcts.ccd.sdk.type.YesOrNo.NO;
 
@@ -24,8 +29,14 @@ public class ClaimantInformationTabDetailsBuilder {
     }
 
     private String getSummaryClaimantName(PCSCase pcsCase) {
+        Optional<String> clientName = ClientClaimantDetails.forClient(pcsCase).map(ClientClaimantDetails::displayName);
+        if (clientName.isPresent()) {
+            return clientName.get();
+        }
+
         ClaimantInformation claimantInformation = pcsCase.getClaimantInformation();
-        if (claimantInformation != null) {
+        boolean forClient = ClaimMadeFor.isForClient(pcsCase.getClaimMadeFor());
+        if (claimantInformation != null && !forClient) {
             if (claimantInformation.getOrgNameFound() == NO) {
                 return claimantInformation.getFallbackClaimantName();
             }
@@ -43,6 +54,6 @@ public class ClaimantInformationTabDetailsBuilder {
             return null;
         }
 
-        return pcsCase.getAllClaimants().getFirst().getValue().getOrgName();
+        return PartyDisplayMapper.displayName(pcsCase.getAllClaimants().getFirst().getValue());
     }
 }
