@@ -861,6 +861,7 @@ export class EnforcementAction implements IAction{
   }
 
   private async verifyEventStartIsRefused(data: actionRecord, page: Page): Promise<void> {
+    // Direct Playwright: a refused start returns a 502 with no on-screen message, and no shared action checks a network response.
     const eventTriggerResponse = page.waitForResponse(
       response => response.url().includes(`/event-triggers/${data.eventId}`),
       { timeout: LONG_TIMEOUT }
