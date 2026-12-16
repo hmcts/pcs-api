@@ -48,6 +48,12 @@ public interface LetterRepository extends JpaRepository<LetterEntity, UUID> {
                         @Param("recipientName") String recipientName,
                         @Param("recipientAddress") String[] recipientAddress);
 
+    /** Links a letter to the document keeping its evidence as posted. */
+    @Modifying
+    @Query(nativeQuery = true, value = "INSERT INTO letter_posted_evidence (letter_id, document_id) "
+        + "VALUES (:letterId, :documentId)")
+    void keepPostedEvidence(@Param("letterId") UUID letterId, @Param("documentId") UUID documentId);
+
     List<LetterEntity> findAllByClaimActivity_PcsCase_Id(UUID caseId);
 
     @Query("select letter.claimActivity.pcsCase.caseReference from LetterEntity letter "
