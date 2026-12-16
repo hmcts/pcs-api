@@ -66,8 +66,7 @@ public class CaseTitleService {
             </p>
             <p class="govuk-!-font-size-24 govuk-!-margin-bottom-0">
                 ${caseNameHmctsInternal}
-            </p>%s""".formatted(addressFormatter.formatShortAddress(pcsCase.getPropertyAddress(), COMMA_DELIMITER),
-                                  caseBundleLink(pcsCase));
+            </p>%s""".formatted(formatPropertyAddress(pcsCase), caseBundleLink(pcsCase));
     }
 
     private String buildDefaultCaseTitle(PCSCase pcsCase) {
@@ -78,8 +77,15 @@ public class CaseTitleService {
             </p>
             <p class="govuk-!-font-size-24 govuk-!-margin-bottom-0">
                 Property address: %s
-            </p>%s""".formatted(addressFormatter.formatShortAddress(pcsCase.getPropertyAddress(), COMMA_DELIMITER),
-                                caseBundleLink(pcsCase));
+            </p>%s""".formatted(formatPropertyAddress(pcsCase), caseBundleLink(pcsCase));
+    }
+
+    /**
+     * Every address line is shown, because postcode lookups can often put the street in line 2 or 3
+     * Country is left out, as the property is always in England or Wales
+     */
+    private String formatPropertyAddress(PCSCase pcsCase) {
+        return addressFormatter.formatFullAddressWithoutCountry(pcsCase.getPropertyAddress(), COMMA_DELIMITER);
     }
 
     private boolean isCurrentUserInternal(long caseReference) {
