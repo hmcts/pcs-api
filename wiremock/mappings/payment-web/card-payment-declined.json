@@ -1,0 +1,22 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "urlPath": "/payment-web/card-payment",
+    "formParameters": {
+      "cardNo": {
+        "matches": "^(4000000000000002|4000000000000069|4000000000000127)$"
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "text/html; charset=utf-8"
+    },
+    "bodyFileName": "payment-web/declined.tmpl.html",
+    "transformers": [
+      "response-template"
+    ]
+  }
+}

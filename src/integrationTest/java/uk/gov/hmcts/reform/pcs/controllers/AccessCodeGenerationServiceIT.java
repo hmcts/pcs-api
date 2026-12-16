@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.controllers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.stubbing.Answer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import uk.gov.hmcts.ccd.sdk.testing.CcdEventTestSupport;
@@ -30,6 +31,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static uk.gov.hmcts.reform.pcs.ccd.service.accesscode.AccessCodeLetterLanguage.ENGLISH;
@@ -39,8 +41,6 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.accesscode.AccessCodeLetterLan
 @DisplayName("Access code generation - transaction isolation")
 class AccessCodeGenerationServiceIT extends AbstractPostgresContainerIT {
 
-    private static final String ENGLISH_URL = "http://dm-store/documents/22222222-2222-2222-2222-222222222222";
-    private static final String WELSH_URL = "http://dm-store/documents/33333333-3333-3333-3333-333333333333";
 
     @Autowired
     private AccessCodeGenerationService accessCodeGenerationService;
@@ -74,7 +74,7 @@ class AccessCodeGenerationServiceIT extends AbstractPostgresContainerIT {
 
         doThrow(new RuntimeException("docmosis down")).when(accessCodeFormDocumentGenerator).generate(any(), any(),
             argThat(party -> party != null && failingDefendantId.equals(party.getId())), anyString(), any(), any());
-        doReturn("http://dm-store/documents/11111111-1111-1111-1111-111111111111")
+        doAnswer(newDocumentUrl())
             .when(accessCodeFormDocumentGenerator).generate(any(), any(),
                 argThat(party -> party != null && succeedingDefendantId.equals(party.getId())), anyString(), any(),
                 any());
@@ -99,7 +99,7 @@ class AccessCodeGenerationServiceIT extends AbstractPostgresContainerIT {
         final UUID firstDefendantId = defendants.get(0).getId();
         final UUID secondDefendantId = defendants.get(1).getId();
 
-        doReturn("http://dm-store/documents/11111111-1111-1111-1111-111111111111")
+        doAnswer(newDocumentUrl())
             .when(accessCodeFormDocumentGenerator).generate(any(), any(), any(), anyString(), any(), any());
 
         accessCodeGenerationService.createAccessCodesForParties("1781000000000002", true);
@@ -122,13 +122,13 @@ class AccessCodeGenerationServiceIT extends AbstractPostgresContainerIT {
         final UUID d1 = defendants.get(0).getId();
         final UUID d2 = defendants.get(1).getId();
 
-        doReturn(ENGLISH_URL).when(accessCodeFormDocumentGenerator)
+        doAnswer(newDocumentUrl()).when(accessCodeFormDocumentGenerator)
             .generate(any(), any(), any(), anyString(), eq(ENGLISH), any());
-        doThrow(new DocAssemblyException("Document generation failed")).doReturn(WELSH_URL)
+        doThrow(new DocAssemblyException("Document generation failed")).doAnswer(newDocumentUrl())
             .when(accessCodeFormDocumentGenerator)
             .generate(any(), any(), argThat(party -> party != null && d1.equals(party.getId())), anyString(),
                       eq(WELSH), any());
-        doReturn(WELSH_URL).when(accessCodeFormDocumentGenerator)
+        doAnswer(newDocumentUrl()).when(accessCodeFormDocumentGenerator)
             .generate(any(), any(), argThat(party -> party != null && d2.equals(party.getId())), anyString(),
                       eq(WELSH), any());
 
@@ -147,6 +147,11 @@ class AccessCodeGenerationServiceIT extends AbstractPostgresContainerIT {
         assertThat(partyIdsWithCode(caseEntity)).containsExactlyInAnyOrder(d1, d2);
         assertThat(letterLanguages(d1)).containsExactlyInAnyOrder("ENGLISH", "WELSH");
         assertThat(letterLanguages(d2)).hasSize(2);
+    }
+
+    // Each render is a new DM Store file, and pcs-api records each file once.
+    private static Answer<String> newDocumentUrl() {
+        return invocation -> "http://dm-store/documents/" + UUID.randomUUID();
     }
 
     private void seedCcdCase(long reference) {

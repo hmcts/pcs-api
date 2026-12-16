@@ -13,7 +13,6 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.claim.ClaimWaTaskService;
 import uk.gov.hmcts.reform.pcs.ccd.model.AccessCodeTaskData;
@@ -22,10 +21,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.DefendantAccessCodeService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimFormScheduler;
 import uk.gov.hmcts.reform.pcs.ccd.task.FeePaymentPaidNotificationTaskComponent;
-import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType;
 
 import java.time.Instant;
-import java.util.Comparator;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -76,15 +73,21 @@ public class ClaimIssuePayment implements CCDConfig<PCSCase, State, UserRole> {
             throw new IllegalStateException("Cannot confirm claim issue payment for case " + caseReference
                                             + " in state " + currentState);
         }
-        if (pcsCaseService.retrieveClaimEntity(caseReference).getClaimIssuedDate() == null) {
-            issueClaim(caseReference);
-        }
+        issueClaim(caseReference);
         return SystemEventResult.withStateTransition(claimIssuePayment.name(), "Payment Confirmation",
                                                      State.CASE_ISSUED);
     }
 
-    private void issueClaim(long caseReference) {
-        log.info("Payment confirmed for case {} - issuing case and scheduling claim-form, "
+    /**
+     * Issues the claim unless it was issued already: records the issued date and schedules the claim form, the
+     * defendants' access-code letters, the claim-issued notification and the WA tasks. Called when the claim fee is
+     * paid, or at submit when Help with Fees covers it.
+     */
+    public void issueClaim(long caseReference) {
+        if (pcsCaseService.retrieveClaimEntity(caseReference).getClaimIssuedDate() != null) {
+            return;
+        }
+        log.info("Issuing case {} - scheduling claim-form, "
                  + "access-code letter generation, claim-issued notification and WA tasks", caseReference);
         pcsCaseService.setCaseIssuedDate(caseReference);
         claimFormScheduler.scheduleClaimFormGeneration(caseReference);
@@ -122,19 +125,8 @@ public class ClaimIssuePayment implements CCDConfig<PCSCase, State, UserRole> {
     }
 
     private Optional<Integer> findClaimIssueFeePaymentId(long caseReference) {
-        PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        if (pcsCaseEntity.getClaims() == null || pcsCaseEntity.getClaims().isEmpty()) {
-            return Optional.empty();
-        }
-
-        ClaimEntity claimEntity = pcsCaseEntity.getClaims().getFirst();
-        if (claimEntity.getFeePayments() == null || claimEntity.getFeePayments().isEmpty()) {
-            return Optional.empty();
-        }
-
-        return claimEntity.getFeePayments().stream()
-            .filter(feePayment -> feePayment.getPaymentCallbackHandlerType() == PaymentCallbackHandlerType.CLAIM)
-            .max(Comparator.comparing(FeePaymentEntity::getId, Comparator.nullsLast(Integer::compareTo)))
+        return Optional.ofNullable(pcsCaseService.loadCase(caseReference).getMainClaim())
+            .flatMap(ClaimEntity::latestClaimFeePayment)
             .map(FeePaymentEntity::getId);
     }
 

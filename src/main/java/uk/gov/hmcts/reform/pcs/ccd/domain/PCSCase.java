@@ -4,8 +4,9 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
-import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.experimental.SuperBuilder;
 import uk.gov.hmcts.ccd.sdk.External;
 import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
@@ -31,6 +32,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseNoteAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseRoleID;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenClaimantAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CitizenRoleAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.ClaimantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantAccess;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.DefendantReadAccess;
@@ -104,7 +106,6 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -121,12 +122,14 @@ import static uk.gov.hmcts.ccd.sdk.type.FieldType.Label;
 /**
  * The main domain model representing a possessions case.
  */
-@Builder(toBuilder = true)
+@SuperBuilder(toBuilder = true)
+@NoArgsConstructor
 @Data
 public class PCSCase {
 
     // Field label constants - shared between domain annotations and validation
     public static final String NOTICE_EMAIL_EXPLANATION_LABEL = "Explain how it was served by email";
+    public static final String NOTICE_NOT_SERVED_REASON_LABEL = "Why haven’t you served notice?";
     public static final String NOTICE_OTHER_EXPLANATION_LABEL = "Explain what the other means were";
     public static final String OTHER_GROUND_DESCRIPTION_LABEL = "Enter your grounds for possession";
     public static final String PRE_ACTION_PROTOCOL_INCOMPLETE_EXPLANATION_LABEL =
@@ -156,6 +159,14 @@ public class PCSCase {
 
     @JsonUnwrapped
     private ClaimantInformation claimantInformation;
+
+    @CCD(
+        label = "Select who you’re making this claim for",
+        typeOverride = FieldType.FixedRadioList,
+        typeParameterOverride = "ClaimMadeFor",
+        searchable = false
+    )
+    private ClaimMadeFor claimMadeFor;
 
     @CCD(access = {ClaimantAccess.class, DefendantAccess.class})
     private List<ListValue<Party>> allClaimants;
@@ -210,8 +221,7 @@ public class PCSCase {
         label = "Linked cases",
         typeParameterOverride = "CaseLink")
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
-    @Builder.Default
-    private List<ListValue<CaseLink>> caseLinks = new ArrayList<>();
+    private List<ListValue<CaseLink>> caseLinks;
 
     @CCD(
         access = {CaseLinkingAccess.class},
@@ -336,6 +346,12 @@ public class PCSCase {
 
     @CCD(searchable = false)
     private YesOrNo showClaimantTypeNotEligibleWales;
+
+    /**
+     * Set from the claimant type so that page show conditions can hide the social and community landlord pages.
+     */
+    @CCD(searchable = false)
+    private YesOrNo claimantTypePrivateLandlord;
 
     @CCD(
         label = "Is your claim a trespass claim?"
@@ -500,6 +516,9 @@ public class PCSCase {
     @JsonUnwrapped(prefix = "assuredNoArrearsReasons_")
     private NoRentArrearsGroundsReasons noRentArrearsGroundsReasons;
 
+    @JsonUnwrapped
+    private PrivateLandlordClaim privateLandlordClaim;
+
     private YesOrNo showRentSectionPage;
 
     @CCD(searchable = false)
@@ -568,7 +587,7 @@ public class PCSCase {
     private WalesDocuments requiredDocumentsWales;
 
     @CCD(
-        access = DefendantAccess.class,
+        access = {DefendantAccess.class, CitizenRoleAccess.class},
         searchable = false
     )
     private List<ListValue<UploadedDocument>> uploadedAdditionalDocuments;
@@ -731,6 +750,37 @@ public class PCSCase {
         return Stream.of(possessionClaimResponse, citizenPossessionClaim).filter(Objects::nonNull);
     }
 
+    /**
+     * Whether {@link #claimantTypePrivateLandlord} is Yes: set by the claimant type page, the citizen submit and the
+     * case view of a private landlord claim. A defendant's case data does not have it.
+     */
+    @JsonIgnore
+    public boolean isPrivateLandlordCase() {
+        return claimantTypePrivateLandlord == YesOrNo.YES;
+    }
+
+    /**
+     * Whether notice was served, from the answer for the case's country.
+     */
+    @JsonIgnore
+    public YesOrNo noticeServedForCountry() {
+        if (legislativeCountry == LegislativeCountry.WALES) {
+            return walesNoticeDetails != null ? walesNoticeDetails.getNoticeServed() : null;
+        }
+        return noticeServed;
+    }
+
+    /**
+     * The private landlord answers, created when the case has none yet.
+     */
+    @JsonIgnore
+    public PrivateLandlordClaim privateLandlordClaim() {
+        if (privateLandlordClaim == null) {
+            privateLandlordClaim = new PrivateLandlordClaim();
+        }
+        return privateLandlordClaim;
+    }
+
     @JsonUnwrapped
     private DefendantPaperResponseRequest defendantPaperResponse;
 
@@ -785,7 +835,7 @@ public class PCSCase {
     private XuiGenAppRequest xuiGenAppRequest;
 
     @CCD(
-        access = DefendantAccess.class,
+        access = {DefendantAccess.class, CitizenRoleAccess.class},
         searchable = false
     )
     private CitizenGenAppRequest citizenGenAppRequest;

@@ -15,11 +15,11 @@ public class SecureWalesRentSectionRoutingPolicy implements WalesRentSectionRout
 
     @Override
     public YesOrNo shouldShowRentSection(PCSCase caseData) {
-        Set<SecureContractDiscretionaryGroundsWales> discretionary =
-            caseData.getSecureContractGroundsForPossessionWales().getDiscretionaryGrounds();
-        if (discretionary == null) {
+        if (caseData.getSecureContractGroundsForPossessionWales() == null) {
             return YesOrNo.NO;
         }
+        Set<SecureContractDiscretionaryGroundsWales> discretionary =
+            caseData.getSecureContractGroundsForPossessionWales().chosenDiscretionaryGrounds();
         return YesOrNo.from(discretionary.contains(RENT_ARREARS_S157));
     }
 
