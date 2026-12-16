@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.notify.service;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +16,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.config.NotificationTemplateConfiguration;
 import uk.gov.hmcts.reform.pcs.exception.PartyNotFoundException;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.notify.model.NotificationClaimType;
@@ -49,12 +51,21 @@ class PrivateLandlordClaimEmailServiceTest {
     private NotificationPersonalisationFactory notificationPersonalisationFactory;
     @Mock
     private PartyService partyService;
+    @Mock
+    private NotificationService notificationService;
+    @Mock
+    private NotificationTemplateConfiguration templateConfiguration;
 
     @InjectMocks
     private PrivateLandlordClaimEmailService underTest;
 
     private final ArgumentCaptor<NotificationRecipient> recipient =
         ArgumentCaptor.forClass(NotificationRecipient.class);
+
+    @BeforeEach
+    void release14IsOn() {
+        lenient().when(templateConfiguration.isRelease14Enabled()).thenReturn(true);
+    }
 
     private static PcsCaseEntity pcsCase() {
         return PcsCaseEntity.builder().caseReference(CASE_REFERENCE).build();
@@ -145,6 +156,18 @@ class PrivateLandlordClaimEmailServiceTest {
                 .doesNotThrowAnyException();
         }
 
+        @Test
+        void sendsTheOldNotifyEmailUntilRelease14IsOn() {
+            when(templateConfiguration.isRelease14Enabled()).thenReturn(false);
+            PcsCaseEntity pcsCase = pcsCase();
+            CitizenPossessionClaim claim = CitizenPossessionClaim.builder().build();
+
+            underTest.sendClaimSavedForLater(pcsCase, claim, ACCOUNT);
+
+            verify(notificationService).sendCitizenClaimSavedForLaterEmailNotification(pcsCase, claim, ACCOUNT);
+            verifyNoInteractions(emailService);
+        }
+
         private CitizenPossessionClaim claimWithEmail(VerticalYesNo contactByEmail, String emailAddress) {
             return CitizenPossessionClaim.builder()
                 .claimant(ClientClaimantDetails.builder()
@@ -181,6 +204,17 @@ class PrivateLandlordClaimEmailServiceTest {
             assertThat(recipient.getValue().email()).isEqualTo("claimant@example.com");
             assertThat(recipient.getValue().party()).isEqualTo(claimant);
             assertThat(recipient.getValue().claim()).isEqualTo(claim);
+        }
+
+        @Test
+        void sendsTheOldNotifyEmailUntilRelease14IsOn() {
+            when(templateConfiguration.isRelease14Enabled()).thenReturn(false);
+            ClaimEntity claim = ClaimEntity.builder().pcsCase(pcsCase()).build();
+
+            underTest.sendClaimIssued(claim);
+
+            verify(notificationService).sendClaimantClaimIssuedEmailNotification(claim);
+            verifyNoInteractions(emailService, partyService);
         }
 
         @Test

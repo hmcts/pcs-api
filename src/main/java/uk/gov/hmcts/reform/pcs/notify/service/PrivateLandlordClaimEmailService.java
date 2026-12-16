@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.notify.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.reform.pcs.config.NotificationTemplateConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
@@ -23,7 +24,9 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 /**
  * The emails a private landlord gets while making a claim in the citizen service. They are rendered here from Pebble
  * templates and sent through Notify's generic template, so their wording lives in this repo, not in Notify. They are
- * in English only until the Welsh templates are written.
+ * in English only until the Welsh templates are written. Until release 1.4 is on, both go the way they did before,
+ * through {@link NotificationService}'s own templates, since the claimant dashboard they link to and the case name
+ * they show are release 1.4.
  */
 @Slf4j
 @Service
@@ -31,6 +34,8 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 public class PrivateLandlordClaimEmailService {
 
     private final EmailService emailService;
+    private final NotificationService notificationService;
+    private final NotificationTemplateConfiguration templateConfiguration;
     private final NotificationPersonalisationFactory notificationPersonalisationFactory;
     private final PartyService partyService;
 
@@ -41,6 +46,10 @@ public class PrivateLandlordClaimEmailService {
      * @param user the signed-in citizen
      */
     public void sendClaimSavedForLater(PcsCaseEntity pcsCase, CitizenPossessionClaim claim, UserInfo user) {
+        if (!templateConfiguration.isRelease14Enabled()) {
+            notificationService.sendCitizenClaimSavedForLaterEmailNotification(pcsCase, claim, user);
+            return;
+        }
         long caseReference = pcsCase.getCaseReference();
         try {
             String email = citizenClaimantEmail(claim.getClaimant(), user);
@@ -63,6 +72,10 @@ public class PrivateLandlordClaimEmailService {
 
     /** Tells a citizen claimant their claim is issued, with a link to its dashboard in the citizen service. */
     public void sendClaimIssued(ClaimEntity claim) {
+        if (!templateConfiguration.isRelease14Enabled()) {
+            notificationService.sendClaimantClaimIssuedEmailNotification(claim);
+            return;
+        }
         PartyEntity claimant = partyService.getPrimaryClaimantPartyEntity(claim.getPcsCase());
         if (claimant == null) {
             throw new PartyNotFoundException("No claimant party found for claim: " + claim.getId());
