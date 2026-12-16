@@ -124,6 +124,16 @@ class GeneratedDefinitionTest {
     }
 
     @Test
+    void onlyTheClaimantSideAndPaymentStaffCanReadTheClaimFee() {
+        assertThat(readers.get("claimFee")).containsExactlyInAnyOrder(
+            "[CREATOR]", "claimant", "[CLAIMANTSOLICITOR]", "claimant-solicitor",
+            "judge", "fee-paid-judge", "circuit-judge", "leadership-judge",
+            "hearing-centre-team-leader", "hearing-centre-admin", "ctsc-team-leader", "ctsc",
+            "wlu-team-leader", "wlu-admin");
+        assertThat(readers.get("claimFee")).doesNotContainAnyElementsOf(union(DEFENDANT_PROFILES, Set.of("citizen")));
+    }
+
+    @Test
     void historyStaysInternal() {
         assertThat(readers.get("caseHistory")).containsExactlyInAnyOrderElementsOf(INTERNAL_PROFILES);
     }
@@ -199,7 +209,8 @@ class GeneratedDefinitionTest {
         Map<String, String> showConditionByUpload = Map.of(
             "tenancy_TenancyLicenceDocuments", "tenancy_HasCopyOfTenancyLicence=\"YES\"",
             "rentArrears_StatementDocuments", "",
-            "notice_Documents", "notice_AbleToUploadDocument=\"Yes\"",
+            "notice_Documents",
+            "notice_AbleToUploadDocument=\"Yes\" OR notice_PrivateLandlordAbleToUploadDocument=\"YES\"",
             "walesDocs_EnergyPerformance", "walesDocs_HasEnergyPerformanceCertificate=\"YES\"",
             "walesDocs_GasSafetyReport", "walesDocs_HasGasSafetyReport=\"YES\"",
             "walesDocs_ElectricalInstallation", "walesDocs_HasElectricalInstallationConditionReport=\"YES\""

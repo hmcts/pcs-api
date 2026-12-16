@@ -12,6 +12,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CIRCUIT_JUDGE;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CLAIMANT;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CLAIMANT_SOLICITOR;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CTSC_TEAM_LEADER;
+import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CREATOR;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CTSC_ADMIN;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.DEFENDANT;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.DEFENDANT_SOLICITOR;
@@ -85,6 +86,15 @@ final class AccessGrants {
         WLU_ADMIN
     };
 
+    // The claimant side only: the claim's creator (the citizen claimant or the legal representative who made it)
+    // and the claimant and claimant solicitor case roles
+    static final UserRole[] CLAIM_FEE_CLAIMANT_ROLES = {
+        CREATOR,
+        CLAIMANT,
+        CLAIMANT_SOLICITOR,
+        GA_CLAIMANT_SOLICITOR
+    };
+
     private AccessGrants() {
     }
 
@@ -131,6 +141,12 @@ final class AccessGrants {
 
     static SetMultimap<HasRole, Permission> caseLinkingAccess() {
         return internalReadAccess();
+    }
+
+    static SetMultimap<HasRole, Permission> claimFeeReadAccess() {
+        SetMultimap<HasRole, Permission> grants = readAccess(CLAIM_FEE_CLAIMANT_ROLES);
+        addReadAccess(grants, PAYMENT_HISTORY_READ_ROLES);
+        return grants;
     }
 
     static SetMultimap<HasRole, Permission> paymentHistoryReadAccess() {
