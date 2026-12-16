@@ -5,7 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.SystemEventResult;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.riskassessment.RiskAssessmentScheduler;
@@ -38,7 +38,7 @@ public class EnforcementPaymentCallbackHandler implements PaymentCallbackStrateg
         log.info("Handling callback for enforcement app payment for enf Application ID {}", enfApplicationId);
 
         if (feePaymentEntity.getPaymentStatus() == PAID) {
-            EnforcementOrderEntity enforcementOrderEntity = findEnfApplicationEntity(enfApplicationId);
+            EnforcementApplicationEntity enforcementOrderEntity = findEnfApplicationEntity(enfApplicationId);
             EnforcementState enforcementState = enforcementOrderEntity.getState();
             if (enforcementState == PENDING_CASE_ISSUED) {
                 enforcementOrderEntity.setState(CASE_PROGRESSION);
@@ -57,7 +57,7 @@ public class EnforcementPaymentCallbackHandler implements PaymentCallbackStrateg
         return SystemEventResult.withoutStateTransition("ENFORCEMENT_PAYMENT_CONFIRMED", "Payment Confirmation");
     }
 
-    private void scheduleEnforcementDocuments(EnforcementOrderEntity enforcementOrderEntity) {
+    private void scheduleEnforcementDocuments(EnforcementApplicationEntity enforcementOrderEntity) {
         if (enforcementOrderEntity.getWritDetails() != null) {
             writOfPossessionScheduler.scheduleWritOfPossessionGeneration(
                 enforcementOrderEntity.getPcsCase().getCaseReference(), enforcementOrderEntity.getId());
@@ -71,7 +71,7 @@ public class EnforcementPaymentCallbackHandler implements PaymentCallbackStrateg
         }
     }
 
-    private EnforcementOrderEntity findEnfApplicationEntity(UUID enfAppId) {
+    private EnforcementApplicationEntity findEnfApplicationEntity(UUID enfAppId) {
         return enforcementOrderRepository.findById(enfAppId)
                 .orElseThrow(() -> new EnforcementApplicationNotFoundException("Unable to find Enforcement app with ID "
                         + enfAppId));

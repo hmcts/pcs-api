@@ -10,7 +10,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthAgree
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.StatementOfTruthRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.StatementOfTruthMapper;
 
@@ -27,7 +27,7 @@ public class StatementOfTruthService {
 
     @Transactional
     public void processStatementOfTruth(StatementOfTruthDetails statementOfTruthDetails,
-                                        EnforcementOrderEntity enforcementOrderEntity) {
+                                        EnforcementApplicationEntity enforcementOrderEntity) {
         StatementOfTruthEntity statementOfTruthEntity =
                 statementOfTruthMapper.toEntity(statementOfTruthDetails);
         enforcementOrderEntity.setStatementOfTruth(statementOfTruthRepository.save(statementOfTruthEntity));

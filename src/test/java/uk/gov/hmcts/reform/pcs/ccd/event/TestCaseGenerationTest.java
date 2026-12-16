@@ -29,7 +29,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.event.enforcetheorder.EnforceTheOrder;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
-import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.testcasesupport.TestCaseSupportException;
 import uk.gov.hmcts.reform.pcs.ccd.testcasesupport.TestCaseSupportHelper;
 import uk.gov.hmcts.reform.pcs.ccd.testcasesupport.TestSupportEnvironment;
@@ -76,7 +76,7 @@ class TestCaseGenerationTest {
     @Mock
     private PcsCaseService pcsCaseService;
     @Mock
-    private EnforcementOrderService enforcementOrderService;
+    private EnforcementApplicationService enforcementOrderService;
     @Mock
     private ResumePossessionClaim resumePossessionClaim;
     @Mock
@@ -257,7 +257,7 @@ class TestCaseGenerationTest {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<EventPayload<PCSCase, State>> submitPayloadCaptor = ArgumentCaptor.forClass(EventPayload.class);
         InOrder enforcementOrder = inOrder(enforcementOrderService, enforceTheOrder);
-        enforcementOrder.verify(enforcementOrderService).createEnforcementOrder(caseReference);
+        enforcementOrder.verify(enforcementOrderService).createEnforcementApplication(caseReference);
         enforcementOrder.verify(enforceTheOrder).submit(submitPayloadCaptor.capture());
         assertThat(submitPayloadCaptor.getValue().caseReference()).isEqualTo(caseReference);
         assertThat(submitPayloadCaptor.getValue().caseData()).isEqualTo(loadedCase);
