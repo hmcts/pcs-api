@@ -528,7 +528,7 @@ class PcsCaseServiceTest {
     void shouldPatchCaseData() {
         // Given
         PcsCaseEntity pcsCaseEntity =  mock(PcsCaseEntity.class);
-        PCSCase caseData = PCSCase.builder().build();
+        PCSCase caseData = PCSCase.builder().caseLinks(List.of()).build();
         when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(java.util.Optional.of(pcsCaseEntity));
 
         // When

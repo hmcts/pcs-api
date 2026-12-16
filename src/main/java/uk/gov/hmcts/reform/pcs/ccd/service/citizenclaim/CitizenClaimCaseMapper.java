@@ -130,7 +130,8 @@ public class CitizenClaimCaseMapper {
                                       .toList());
     }
 
-    private static void mapDocuments(PCSCase.PCSCaseBuilder<?, ?> builder, CitizenPossessionClaim claim, boolean wales) {
+    private static void mapDocuments(
+        PCSCase.PCSCaseBuilder<?, ?> builder, CitizenPossessionClaim claim, boolean wales) {
         WelshCompliance compliance = claim.getWelshCompliance();
 
         // The written terms and the HMO licence have no document type of their own yet, so go in as other documents
