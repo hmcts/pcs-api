@@ -118,6 +118,16 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
     private final BreathingSpaceSummaryView breathingSpaceSummaryView;
 
     /**
+     * Data-store loads cases through this overload. Overriding it keeps the read in one transaction, which the
+     * interface default calling {@link #getCase(CaseViewRequest)} on itself would bypass.
+     */
+    @Override
+    @Transactional(readOnly = true)
+    public PCSCase getCase(CaseViewRequest<State> request, PCSCase blobCase) {
+        return getCase(request);
+    }
+
+    /**
      * Invoked by CCD to load PCS cases by reference.
      * @param request encapsulates the CCD case reference and state
      */
