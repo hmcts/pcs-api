@@ -2,13 +2,17 @@ package uk.gov.hmcts.reform.pcs.ccd.event;
 
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import uk.gov.hmcts.reform.pcs.ccd.CaseType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimSummaryPage;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskList;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListSection;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListTab;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
+import java.util.List;
 import java.util.Set;
 
 import static uk.gov.hmcts.ccd.sdk.type.YesOrNo.YES;
@@ -20,7 +24,15 @@ import static uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.Occup
  * which collects its pages as they are added to the event.
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
-final class ClaimTaskListSections {
+public final class ClaimTaskListSections {
+
+    public static final TaskListTab.Wording WORDING = new TaskListTab.Wording(
+        "Provide more details about your claim",
+        "Your answers will be saved from this point so you can return to your draft later.",
+        "Resume claim",
+        "You've already answered some questions about this claim.",
+        "Start again",
+        "Cancel");
 
     private static final String ABOUT_YOU = "about-you";
     private static final String TENANCY = "tenancy-and-grounds";
@@ -48,6 +60,19 @@ final class ClaimTaskListSections {
     private static final String UPLOAD_ADDITIONAL_DOCUMENTS = "uploadAdditionalDocuments";
     private static final String DOCUMENTS_CHECKLIST = "documentsYouveUploadedChecklist";
     private static final String STATEMENT_OF_TRUTH = "statementOfTruth";
+
+    /**
+     * The task list of the make a claim event, as the case tab shows it. The event adds the same sections to its
+     * own task list as it adds their pages.
+     */
+    public static TaskList<PCSCase> taskList() {
+        TaskList<PCSCase> taskList = new TaskList<>(
+            CaseType.getJurisdictionId(), CaseType.getCaseType(), EventId.resumePossessionClaim.name());
+        List.of(aboutYou(), aboutTheDefendants(), aboutTheTenancy(), aboutTheNotice(), proofOfRentArrears(),
+                circumstances(), uploadDocuments(), checkYourAnswersAndSubmit())
+            .forEach(taskList::addSection);
+        return taskList;
+    }
 
     static TaskListSection<PCSCase> aboutYou() {
         return TaskListSection.<PCSCase>builder(ABOUT_YOU, "About you and your contact preferences", YOUR_CLAIM)

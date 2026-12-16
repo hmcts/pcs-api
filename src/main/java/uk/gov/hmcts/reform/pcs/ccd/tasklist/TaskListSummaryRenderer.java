@@ -115,7 +115,7 @@ public class TaskListSummaryRenderer {
             }
             if (!rows.isEmpty()) {
                 html.append("<h2 class=\"govuk-heading-m\">")
-                    .append(TaskListRenderer.escape(section.getTitle())).append("</h2>\n");
+                    .append(TaskListHtml.escape(section.getTitle())).append("</h2>\n");
                 html.append(listHtml(rows, "govuk-summary-list"));
             }
         }
@@ -139,7 +139,7 @@ public class TaskListSummaryRenderer {
             return List.of();
         }
         String label = labelHtml(field.label(), answers);
-        return List.of(new Row(label == null ? TaskListRenderer.escape(fallbackLabel) : label, valueHtml));
+        return List.of(new Row(label == null ? TaskListHtml.escape(fallbackLabel) : label, valueHtml));
     }
 
     /**
@@ -158,11 +158,11 @@ public class TaskListSummaryRenderer {
             if (isEmpty(value) || !value.isValueNode()) {
                 return null;
             }
-            html.append(TaskListRenderer.escape(label.substring(end, matcher.start())))
-                .append(TaskListRenderer.escape(value.asText()));
+            html.append(TaskListHtml.escape(label.substring(end, matcher.start())))
+                .append(TaskListHtml.escape(value.asText()));
             end = matcher.end();
         }
-        return html.append(TaskListRenderer.escape(label.substring(end))).toString();
+        return html.append(TaskListHtml.escape(label.substring(end))).toString();
     }
 
     private List<Row> memberRows(JavaType type, JsonNode complex, List<AnswerField> members, JsonNode answers) {
@@ -246,11 +246,11 @@ public class TaskListSummaryRenderer {
 
     private String knownObjectText(JsonNode value) {
         if (value.has("document_filename")) {
-            return TaskListRenderer.escape(value.get("document_filename").asText());
+            return TaskListHtml.escape(value.get("document_filename").asText());
         }
         if (value.has("AddressLine1") || value.has("PostCode")) {
             AddressUK address = objectMapper.convertValue(value, AddressUK.class);
-            return TaskListRenderer.escape(addressFormatter.formatMediumAddress(address, ", "));
+            return TaskListHtml.escape(addressFormatter.formatMediumAddress(address, ", "));
         }
         if (value.has("value") && (value.has("list_items") || value.has("listItems"))) {
             return chosenLabels(value.get("value"));
@@ -271,7 +271,7 @@ public class TaskListSummaryRenderer {
 
     private static String labelOf(JsonNode element) {
         JsonNode label = element.isObject() ? element.get("label") : element;
-        return label == null || label.isNull() ? "" : TaskListRenderer.escape(label.asText());
+        return label == null || label.isNull() ? "" : TaskListHtml.escape(label.asText());
     }
 
     private String leafText(Slot slot, JsonNode value) {
@@ -279,13 +279,13 @@ public class TaskListSummaryRenderer {
         String text = value.asText();
         try {
             if (slot.money()) {
-                return TaskListRenderer.escape(moneyFormatter.formatFee(new BigDecimal(text).movePointLeft(2)));
+                return TaskListHtml.escape(moneyFormatter.formatFee(new BigDecimal(text).movePointLeft(2)));
             }
             if (raw == YesOrNo.class || raw == Boolean.class || raw == boolean.class) {
                 return "yes".equalsIgnoreCase(text) || "true".equalsIgnoreCase(text) ? "Yes" : "No";
             }
             if (raw.isEnum()) {
-                return TaskListRenderer.escape(enumLabel(objectMapper.convertValue(value, raw)));
+                return TaskListHtml.escape(enumLabel(objectMapper.convertValue(value, raw)));
             }
             if (raw == LocalDate.class) {
                 return LocalDate.parse(text).format(DATE);
@@ -294,9 +294,9 @@ public class TaskListSummaryRenderer {
                 return LocalDateTime.parse(text).format(DATE_TIME);
             }
         } catch (DateTimeParseException | IllegalArgumentException e) {
-            return TaskListRenderer.escape(text);
+            return TaskListHtml.escape(text);
         }
-        return TaskListRenderer.escape(text).replace("\r\n", "\n").replace("\n", LINE_BREAK);
+        return TaskListHtml.escape(text).replace("\r\n", "\n").replace("\n", LINE_BREAK);
     }
 
     private static String enumLabel(Object constant) {

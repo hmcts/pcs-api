@@ -17,8 +17,8 @@ import uk.gov.hmcts.reform.pcs.functional.testutils.CcdCaseReferenceGenerator;
 import uk.gov.hmcts.reform.pcs.functional.testutils.PayloadLoader;
 import uk.gov.hmcts.reform.pcs.functional.testutils.PcsIdamTokenClient;
 
+import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 @Tag("Smoke")
 @ExtendWith(SerenityJUnit5Extension.class)
@@ -71,16 +71,17 @@ class CreateAndResumePossessionClaimEventsCallbackTests extends BaseApi {
         apiSteps.theResponseBodyMatchesTheExpectedResponse(
             "/responses/createPossessionClaim-submitEventCallbackResponse.json");
 
-        String nextSteps = "case_details.case_data.nextStepsMarkdown";
-        apiSteps.theResponseBodyStringMatches(nextSteps, "Provide more details about your claim");
+        String caseData = "case_details.case_data.";
+        apiSteps.theResponseBodyStringMatches(caseData + "claimTaskListShown", "Yes");
+        apiSteps.theResponseBodyStringMatches(caseData + "claimTaskListResuming", "No");
+        apiSteps.theResponseBodyStringMatches(caseData + "aboutYouStatus", "AVAILABLE");
         apiSteps.theResponseBodyStringMatches(
-            nextSteps,
-            "<a[^>]*href=\"" + Pattern.quote("/cases/case-details/" + CaseType.getJurisdictionId() + "/" + caseType
-                                                 + "/${[CASE_REFERENCE]}/trigger/resumePossessionClaim/")
-                + "resumePossessionClaim"
-                + "(claimMadeForPage|claimantInformation)\"[^>]*>About you and your contact preferences</a>");
+            caseData + "aboutYouEntryPage", "(claimMadeForPage|claimantInformation)");
         // Every section other than About you waits for it, and Proof of rent arrears does not apply yet
-        apiSteps.theResponseBodyStringContainsTimes(nextSteps, "Not available yet", 6);
+        for (String section : List.of("defendants", "tenancyAndGrounds", "notice", "circumstances",
+                                      "uploadDocuments", "checkAndSubmit")) {
+            apiSteps.theResponseBodyStringMatches(caseData + section + "Status", "NOT_AVAILABLE_YET");
+        }
     }
 
     @Title("resumePossessionClaim start event callback test - returns 200")

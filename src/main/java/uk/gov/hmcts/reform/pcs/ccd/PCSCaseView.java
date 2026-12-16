@@ -9,6 +9,8 @@ import uk.gov.hmcts.ccd.sdk.CaseViewRequest;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimDraftDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimTaskListFields;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
@@ -26,6 +28,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.legalrepresentative.LegalRepresentati
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.DraftProgressService;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskList;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListRegistry;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListTab;
 import uk.gov.hmcts.reform.pcs.ccd.view.AlternativesToPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.AsbProhibitedConductView;
 import uk.gov.hmcts.reform.pcs.ccd.view.BreathingSpaceSummaryView;
@@ -69,7 +72,6 @@ import java.util.Optional;
 import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
-import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.startPossessionClaimAgain;
 import static uk.gov.hmcts.reform.pcs.ccd.util.CaseAccessGroupsUtil.deriveCaseAccessGroups;
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
@@ -276,8 +278,7 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
             ? taskListRegistry.find(resumePossessionClaim)
             : Optional.empty();
         if (taskList.isPresent()) {
-            pcsCase.setNextStepsMarkdown(
-                getTaskListMarkdown(taskList.get(), pcsCase, caseReference, hasUnsubmittedCaseData, draft));
+            setTaskListFields(taskList.get(), pcsCase, caseReference, hasUnsubmittedCaseData, draft);
             return;
         }
 
@@ -315,8 +316,11 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
         }
     }
 
-    private String getTaskListMarkdown(TaskList<PCSCase> taskList, PCSCase pcsCase, long caseReference,
-                                       boolean hasUnsubmittedCaseData, Optional<PCSCase> draft) {
+    /**
+     * The task list is drawn on the Next steps tab from fixed labels, which these fields choose between.
+     */
+    private void setTaskListFields(TaskList<PCSCase> taskList, PCSCase pcsCase, long caseReference,
+                                   boolean hasUnsubmittedCaseData, Optional<PCSCase> draft) {
         PCSCase answers = draft
             .map(draftAnswers -> draftAnswers.toBuilder()
                 .legislativeCountry(pcsCase.getLegislativeCountry())
@@ -331,28 +335,16 @@ public class PCSCaseView implements CaseView<PCSCase, State> {
             ? draftProgressService.everSavedVisiblePageIds(caseReference, resumePossessionClaim, answers)
             : Set.of();
 
-        boolean hasProgress = !savedPageIds.isEmpty() || !everSavedPageIds.isEmpty();
-        String heading = hasProgress ? "Resume claim" : "Provide more details about your claim";
-        String introduction = hasProgress
-            ? "You've already answered some questions about this claim."
-            : "Your answers will be saved from this point so you can return to your draft later.";
+        ClaimTaskListFields fields = new ClaimTaskListFields();
+        TaskListTab.apply(TaskListTab.values(taskList, answers, savedPageIds, everSavedPageIds), fields);
+        fields.setClaimTaskListShown(YesOrNo.YES);
+        fields.setClaimTaskListResuming(YesOrNo.from(!savedPageIds.isEmpty() || !everSavedPageIds.isEmpty()));
 
-        String startAgain = hasProgress
-            ? """
-            <p class="govuk-body govuk-!-font-size-19">
-            <span><a class="govuk-link--no-visited-state" href="%s">Start again</a></span>
-            </p>
-            """.formatted(taskList.triggerPath(startPossessionClaimAgain.name()))
-            : "";
-
-        return """
-            <h2 class="govuk-heading-m">%s</h2>
-            <p class="govuk-body">%s</p>
-            %s%s<p class="govuk-body govuk-!-font-size-19">
-            <span><a class="govuk-link--no-visited-state" href="/cases">Cancel</a></span>
-            </p>
-            """.formatted(heading, introduction, taskList.render(answers, savedPageIds, everSavedPageIds),
-                          startAgain);
+        ClaimDraftDetails details = pcsCase.getClaimDraftDetails() != null
+            ? pcsCase.getClaimDraftDetails()
+            : new ClaimDraftDetails();
+        details.setTaskList(fields);
+        pcsCase.setClaimDraftDetails(details);
     }
 
     private Optional<PartyEntity> findPartyForCurrentUser(PcsCaseEntity pcsCaseEntity) {

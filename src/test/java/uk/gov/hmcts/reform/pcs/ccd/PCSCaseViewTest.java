@@ -10,10 +10,12 @@ import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.modelmapper.ModelMapper;
 import uk.gov.hmcts.ccd.sdk.CaseViewRequest;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.SearchCriteria;
 import uk.gov.hmcts.reform.pcs.ccd.domain.UnlistedDocument;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimTaskListFields;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
@@ -606,23 +608,22 @@ class PCSCaseViewTest {
         }
 
         @Test
-        void shouldReplaceContinueButtonWithTaskListWhenThereIsNoDraft() {
+        void shouldSetTheTaskListFieldsAndNoMarkdownWhenThereIsNoDraft() {
             // When
             PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
 
             // Then
-            assertThat(pcsCase.getNextStepsMarkdown())
-                .contains("Provide more details about your claim")
-                .contains("/cases/case-details/PCS/PCS/${[CASE_REFERENCE]}/trigger/"
-                          + "resumePossessionClaim/resumePossessionClaimdefendantsDetails")
-                .contains("govuk-tag--blue\">Available")
-                .contains("href=\"/cases\">Cancel</a>")
-                .doesNotContain("govuk-button");
+            ClaimTaskListFields fields = pcsCase.getClaimDraftDetails().getTaskList();
+            assertThat(fields.getClaimTaskListShown()).isEqualTo(YesOrNo.YES);
+            assertThat(fields.getClaimTaskListResuming()).isEqualTo(YesOrNo.NO);
+            assertThat(fields.getDefendantsStatus()).isEqualTo("AVAILABLE");
+            assertThat(fields.getDefendantsEntryPage()).isEqualTo("defendantsDetails");
+            assertThat(pcsCase.getNextStepsMarkdown()).isNull();
             verifyNoInteractions(draftProgressService);
         }
 
         @Test
-        void shouldShowSectionStatusFromSavedPagesWhenDraftExists() {
+        void shouldSetSectionStatusFromSavedPagesWhenDraftExists() {
             // Given
             when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
                 .thenReturn(true);
@@ -636,32 +637,10 @@ class PCSCaseViewTest {
             PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
 
             // Then
-            assertThat(pcsCase.getNextStepsMarkdown())
-                .contains("Resume claim")
-                .contains("govuk-tag--green\">Done")
-                .doesNotContain("govuk-button");
-        }
-
-        @Test
-        void shouldOfferToStartAgainAboveCancelWhenDraftExists() {
-            // Given
-            when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
-                .thenReturn(true);
-            when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim))
-                .thenReturn(Optional.of(PCSCase.builder().build()));
-            when(draftProgressService.savedVisiblePageIds(
-                eq(CASE_REFERENCE), eq(resumePossessionClaim), any(PCSCase.class)))
-                .thenReturn(Set.of("defendantsDetails"));
-
-            // When
-            PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
-
-            // Then
-            String markdown = pcsCase.getNextStepsMarkdown();
-            assertThat(markdown)
-                .contains("href=\"/cases/case-details/PCS/PCS/${[CASE_REFERENCE]}/trigger/"
-                              + "startPossessionClaimAgain\">Start again</a>");
-            assertThat(markdown.indexOf("Start again")).isLessThan(markdown.indexOf("Cancel"));
+            ClaimTaskListFields fields = pcsCase.getClaimDraftDetails().getTaskList();
+            assertThat(fields.getClaimTaskListShown()).isEqualTo(YesOrNo.YES);
+            assertThat(fields.getClaimTaskListResuming()).isEqualTo(YesOrNo.YES);
+            assertThat(fields.getDefendantsStatus()).isEqualTo("DONE");
         }
 
         @Test
@@ -676,20 +655,9 @@ class PCSCaseViewTest {
             PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
 
             // Then
-            assertThat(pcsCase.getNextStepsMarkdown())
-                .contains("Provide more details about your claim")
-                .contains("Your answers will be saved from this point")
-                .doesNotContain("Resume claim")
-                .doesNotContain("Start again");
-        }
-
-        @Test
-        void shouldNotOfferToStartAgainWhenThereIsNoDraft() {
-            // When
-            PCSCase pcsCase = underTest.getCase(request(CASE_REFERENCE, State.AWAITING_SUBMISSION_TO_HMCTS));
-
-            // Then
-            assertThat(pcsCase.getNextStepsMarkdown()).doesNotContain("Start again");
+            ClaimTaskListFields fields = pcsCase.getClaimDraftDetails().getTaskList();
+            assertThat(fields.getClaimTaskListResuming()).isEqualTo(YesOrNo.NO);
+            assertThat(fields.getDefendantsStatus()).isEqualTo("AVAILABLE");
         }
 
         @Test
@@ -704,6 +672,7 @@ class PCSCaseViewTest {
             assertThat(pcsCase.getNextStepsMarkdown())
                 .contains("govuk-button")
                 .doesNotContain("govuk-task-list");
+            assertThat(pcsCase.getClaimDraftDetails()).isNull();
         }
 
         @Test
@@ -715,6 +684,7 @@ class PCSCaseViewTest {
             assertThat(pcsCase.getNextStepsMarkdown())
                 .contains("govuk-button")
                 .doesNotContain("govuk-task-list");
+            assertThat(pcsCase.getClaimDraftDetails()).isNull();
         }
     }
 

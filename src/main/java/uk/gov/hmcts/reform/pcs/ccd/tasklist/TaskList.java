@@ -74,12 +74,15 @@ public class TaskList<T> {
      * The link that starts another event of the case from its first page.
      */
     public String triggerPath(String targetEventId) {
-        return TaskListRenderer.triggerPath(jurisdictionId, caseTypeId, targetEventId);
+        return TaskListHtml.triggerPath(jurisdictionId, caseTypeId, targetEventId);
     }
 
-    public String render(T data, Set<String> savedPageIds, Set<String> everSavedPageIds) {
-        return TaskListRenderer.render(
-            jurisdictionId, caseTypeId, eventId, statuses(data, savedPageIds, everSavedPageIds));
+    /**
+     * The link into the event at a page whose ID is given by {@code pageExpression}, which may be a
+     * ${field} placeholder.
+     */
+    public String pagePath(String pageExpression) {
+        return TaskListHtml.triggerPath(jurisdictionId, caseTypeId, eventId) + "/" + eventId + pageExpression;
     }
 
     private TaskStatus statusOf(TaskListSection<T> section,

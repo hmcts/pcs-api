@@ -8,6 +8,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListSection;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.page.builder.SavingPageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.page.makeaclaim.StatementOfTruth;
@@ -85,6 +87,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.wales.UploadRequir
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.inOrder;
@@ -203,6 +206,28 @@ class ResumePossessionClaimConfigurerTest {
     private PrivateLandlordOtherContractGroundsWalesPage privateLandlordOtherContractGroundsWalesPage;
     @Mock
     private PrivateLandlordOtherContractReasonsWalesPage privateLandlordOtherContractReasonsWalesPage;
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void shouldAddTheSectionsTheNextStepsTabIsDrawnFrom() {
+        // Given
+        SavingPageBuilder pageBuilder = mock(SavingPageBuilder.class);
+        when(pageBuilder.add(any())).thenReturn(pageBuilder);
+        when(pageBuilder.section(any())).thenReturn(pageBuilder);
+
+        // When
+        underTest.configurePages(pageBuilder);
+
+        // Then
+        ArgumentCaptor<TaskListSection<PCSCase>> sections = ArgumentCaptor.forClass(TaskListSection.class);
+        Mockito.verify(pageBuilder, Mockito.atLeastOnce()).section(sections.capture());
+        assertThat(sections.getAllValues())
+            .extracting(TaskListSection::getId, TaskListSection::getTitle, TaskListSection::getGroup)
+            .containsExactlyElementsOf(ClaimTaskListSections.taskList().getSections().stream()
+                                           .map(section -> tuple(section.getId(), section.getTitle(),
+                                                                 section.getGroup()))
+                                           .toList());
+    }
 
     @Test
     @SuppressWarnings("squid:S5961")

@@ -4,10 +4,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.ConfigBuilder;
+import uk.gov.hmcts.ccd.sdk.api.Tab.TabBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AccessProfile;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.event.ClaimTaskListSections;
+import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
+import uk.gov.hmcts.reform.pcs.ccd.tasklist.TaskListTab;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
 import java.util.Arrays;
@@ -117,10 +121,12 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
 
         buildCaseListView(builder);
 
-        builder.tab("nextSteps", "Next steps")
+        TabBuilder<PCSCase, AccessProfile> nextSteps = builder.tab("nextSteps", "Next steps")
             .showCondition(ShowConditions.stateEquals(AWAITING_SUBMISSION_TO_HMCTS))
-            .label("nextStepsMarkdownLabel", null, "${nextStepsMarkdown}")
+            .label("nextStepsMarkdownLabel", TaskListTab.whenNotShown(), "${nextStepsMarkdown}")
             .field("nextStepsMarkdown", NEVER_SHOW);
+        TaskListTab.addTo(nextSteps, ClaimTaskListSections.taskList(), ClaimTaskListSections.WORDING,
+                          EventId.startPossessionClaimAgain.name());
 
         buildCasePartiesTab(builder);
 
