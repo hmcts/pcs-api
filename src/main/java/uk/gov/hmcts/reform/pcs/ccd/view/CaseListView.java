@@ -7,6 +7,7 @@ import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -26,7 +27,7 @@ public class CaseListView {
         List<ListValue<Party>> claimants = pcsCase.getAllClaimants();
 
         if (!CollectionUtils.isEmpty(claimants)) {
-            pcsCase.setClaimantNames(claimants.getFirst().getValue().getOrgName());
+            pcsCase.setClaimantNames(PartyDisplayMapper.displayName(claimants.getFirst().getValue()));
         }
     }
 
