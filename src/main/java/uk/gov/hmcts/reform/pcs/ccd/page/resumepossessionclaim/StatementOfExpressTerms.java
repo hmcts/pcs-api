@@ -15,6 +15,9 @@ import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 import java.util.ArrayList;
 import java.util.List;
 
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NOT_PRIVATE_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.and;
+
 @AllArgsConstructor
 @Component
 public class StatementOfExpressTerms implements CcdPageConfiguration {
@@ -26,8 +29,9 @@ public class StatementOfExpressTerms implements CcdPageConfiguration {
         pageBuilder
             .page("statementOfExpressTerms", this::midEvent)
             .pageLabel("Statement of express terms")
-            .showCondition("demotionOfTenancy_ShowHousingActsPage=\"Yes\""
-                               + " OR suspensionToBuyDemotionOfTenancyPages=\"Yes\"")
+            .showCondition(and("(demotionOfTenancy_ShowHousingActsPage=\"Yes\""
+                                   + " OR suspensionToBuyDemotionOfTenancyPages=\"Yes\")",
+                               NOT_PRIVATE_LANDLORD))
             .label("statementOfExpressTerms-info", "---")
                 .complex(PCSCase::getDemotionOfTenancy)
                 .mandatory(DemotionOfTenancy::getStatementOfExpressTermsServed)
