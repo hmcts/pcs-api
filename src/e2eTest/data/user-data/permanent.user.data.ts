@@ -98,4 +98,8 @@ export const user = {
     email: 'chieficcjudge.nichols@ejudiciary.net',
     password: process.env.IDAM_PCS_USER_PASSWORD
   },
+  bailiffAdmin: {
+    email: 'pcs-bailif-admin-test@hmcts.net',
+    password: process.env.IDAM_PCS_USER_PASSWORD
+  },
 };
