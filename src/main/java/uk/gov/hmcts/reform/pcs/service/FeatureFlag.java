@@ -37,7 +37,12 @@ public enum FeatureFlag {
     MANAGE_HEARING_R2("manage-hearing-r-2-enabled", false, true),
     // Gives court staff the Release Pack event for packs the bulk print sweep holds back (HDPI-9012).
     RELEASE_PACK("release-pack-enabled", false),
-    PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false);
+    // Shows chosen users each posted letter's evidence as it was printed, in case file view's Correspondence folder.
+    POSTED_EVIDENCE_CASE_FILE_VIEW("posted-evidence-case-file-view-enabled", false, true),
+    PRIVATE_LANDLORD_MAKE_A_CLAIM("private-landlord-make-a-claim-enabled", false),
+    // Lets chosen legal representatives make a claim for a private landlord in Manage Case. The citizen journey is
+    // gated separately by PRIVATE_LANDLORD_MAKE_A_CLAIM.
+    LR_PRIVATE_LANDLORD_MAKE_A_CLAIM("lr-private-landlord-make-a-claim-enabled", false, true);
 
     private final String key;
     private final boolean defaultValue;

@@ -19,6 +19,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDocumentVisibilityService;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppVisibilityService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.Collections;
 import java.util.List;
@@ -36,6 +38,7 @@ public class DocumentsView {
     private final UploadTimestampProvider uploadTimestampProvider;
     private final SecurityContextService securityContextService;
     private final OrderRepository orderRepository;
+    private final FeatureToggleService featureToggleService;
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity, String organisationId) {
         // CDAM only serves a document attached to a case to a user who can see it in the case. Bulk print and
@@ -89,9 +92,15 @@ public class DocumentsView {
                 .map(DocumentEntity::getId)
                 .toList());
 
+        // Posted evidence is a record of what was printed; court staff granted the flag see it, to check the print.
+        boolean showPostedEvidence = GenAppVisibilityService.isInternalUser(userRoles.roles())
+            && pcsCaseEntity.getDocuments().stream()
+            .anyMatch(document -> document.getType() == DocumentType.POSTED_EVIDENCE)
+            && featureToggleService.isEnabled(FeatureFlag.POSTED_EVIDENCE_CASE_FILE_VIEW);
+
         return pcsCaseEntity.getDocuments().stream()
-            .filter(documentEntity -> this.isDocumentVisibleToUser(documentEntity, pcsCaseEntity, userRoles,
-                                                                   organisationId, recipients))
+            .filter(documentEntity -> showPostedEvidence && documentEntity.getType() == DocumentType.POSTED_EVIDENCE
+                || this.isDocumentVisibleToUser(documentEntity, pcsCaseEntity, userRoles, organisationId, recipients))
             .map(this::toListValue)
             .collect(Collectors.toList());
     }
