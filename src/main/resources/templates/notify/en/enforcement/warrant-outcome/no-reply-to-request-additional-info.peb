@@ -1,0 +1,19 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+You did not reply to our request for additional information about the location of the property.
+
+An eviction will not be scheduled and the warrant has been closed.
+
+## What you can do next
+
+Apply for a new warrant.
+
+To make a new application, sign in to your online account at: {{ caseOverviewUrl}}
+
+HM Courts and Tribunals Service
+
+{% include "notify/en/includes/footer" %}
+
+

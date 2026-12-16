@@ -1,0 +1,25 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+The warrant was issued in error.
+
+No further action will be taken on this warrant and it has been closed.
+
+HM Courts and Tribunals Service
+
+---
+
+Annwyl {{ salutationName }}
+
+{% include "notify/cy/includes/case-number-and-name" %}
+
+Cafodd warant ei chyhoeddi mewn camgymeriad.
+
+Ni chymerir unrhyw gamau pellach ar y warant hon ac mae wedi cau.
+
+Gwasanaeth Llysoedd a Thribiwnlysoedd EF
+
+{% include "notify/cy/includes/footer" %}
+
+

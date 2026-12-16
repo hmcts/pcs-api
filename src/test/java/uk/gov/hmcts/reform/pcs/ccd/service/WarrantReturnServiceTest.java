@@ -14,10 +14,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.bailiff.WarrantReturn;
 import uk.gov.hmcts.reform.pcs.ccd.domain.bailiff.WarrantReturnName;
 import uk.gov.hmcts.reform.pcs.ccd.domain.bailiff.WarrantReturnType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.WarrantReturnEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantRepository;
+import uk.gov.hmcts.reform.pcs.notify.service.WarrantOutcomeNotificationService;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -37,6 +39,10 @@ public class WarrantReturnServiceTest {
 
     @Mock
     private WarrantRepository warrantRepository;
+    @Mock
+    private WarrantOutcomeNotificationService warrantOutcomeNotificationService;
+    @Mock
+    private PcsCaseEntity pcsCaseEntity;
 
     @InjectMocks
     private WarrantReturnService warrantReturnService;
@@ -57,7 +63,7 @@ public class WarrantReturnServiceTest {
             .build();
 
         // When
-        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn);
+        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn, pcsCaseEntity);
 
         // Then
         verify(warrantRepository).save(warrantEntity);
@@ -91,7 +97,7 @@ public class WarrantReturnServiceTest {
             .build();
 
         // When
-        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn);
+        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn, pcsCaseEntity);
 
         // Then
         verify(warrantRepository).save(warrantEntity);
@@ -124,7 +130,7 @@ public class WarrantReturnServiceTest {
             .build();
 
         // When
-        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn);
+        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn, pcsCaseEntity);
 
         // Then
         assertThat(enforcementApplication.getState()).isEqualTo(EnforcementState.CLOSED);
@@ -152,7 +158,7 @@ public class WarrantReturnServiceTest {
             .build();
 
         // When
-        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn);
+        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn, pcsCaseEntity);
 
         // Then
         assertThat(enforcementApplication.getState()).isEqualTo(EnforcementState.CLOSED);
@@ -176,7 +182,7 @@ public class WarrantReturnServiceTest {
             .build();
 
         // When
-        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn);
+        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn, pcsCaseEntity);
 
         // Then
         assertThat(enforcementApplication.getState()).isEqualTo(expectedState);
@@ -199,7 +205,7 @@ public class WarrantReturnServiceTest {
             .build();
 
         // When
-        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn);
+        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn, pcsCaseEntity);
 
         // Then
         verify(enforcementApplication, never()).setState(any());
@@ -220,10 +226,27 @@ public class WarrantReturnServiceTest {
             .build();
 
         // When
-        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn);
+        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn, pcsCaseEntity);
 
         // Then
         verify(enforcementApplication, never()).setState(any());
+    }
+
+    @Test
+    void shouldSendEmailNotificationForWarrantOutcome() {
+        // Given
+        WarrantReturn warrantReturn = WarrantReturn.builder()
+            .build();
+
+        WarrantEntity warrantEntity = WarrantEntity.builder()
+            .enfApplication(EnforcementOrderEntity.builder().build())
+            .build();
+
+        // When
+        warrantReturnService.addWarrantReturn(warrantEntity, warrantReturn, pcsCaseEntity);
+
+        // Then
+        verify(warrantOutcomeNotificationService).sendWarrantOutcomeEmail(warrantReturn, pcsCaseEntity);
     }
 
     private static Stream<Arguments> stateChangingInterimReturns() {
