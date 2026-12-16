@@ -9,7 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.releasepack.ReleasePackRecipients;
 
 /**
- * SPIKE: one section per selected pack, each with a tick list of recipients.
+ * One section per selected pack, each with a tick list of recipients.
  */
 @AllArgsConstructor
 @Component

@@ -1,20 +1,17 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.caseworker.releasepack;
 
+import lombok.AllArgsConstructor;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
-import uk.gov.hmcts.ccd.sdk.type.ListValue;
-import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.domain.releasepack.ReleasePackRecipients;
-import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
-import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
-import java.util.ArrayList;
-import java.util.List;
-
-import lombok.AllArgsConstructor;
-import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.releasepack.ReleasePackRecipientService;
+import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
+
+import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 
@@ -22,7 +19,6 @@ import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
  * Lists the packs bulk print is holding back, for court staff to choose which to release.
  */
 @AllArgsConstructor
-@Component
 public class WhichPacksPage implements CcdPageConfiguration {
 
     static final String INTRO_MARKDOWN = """
@@ -40,6 +36,9 @@ public class WhichPacksPage implements CcdPageConfiguration {
         </div>
         """;
 
+    private final PcsCaseService pcsCaseService;
+    private final ReleasePackRecipientService recipientService;
+
     @Override
     public void addTo(PageBuilder pageBuilder) {
         pageBuilder.page("releasePackWhichPacks", this::midEvent)
@@ -52,27 +51,13 @@ public class WhichPacksPage implements CcdPageConfiguration {
     }
 
 
-    // SPIKE ONLY: fake parties, every one ticked.
     private AboutToStartOrSubmitResponse<PCSCase, State> midEvent(CaseDetails<PCSCase, State> details,
                                                                   CaseDetails<PCSCase, State> detailsBefore) {
         PCSCase pcsCase = details.getData();
-        List<DynamicStringListElement> parties = List.of(
-            DynamicStringListElement.builder().code("p1").label("Treetops Housing (Claimant)").build(),
-            DynamicStringListElement.builder().code("p2").label("Billy Wright (Defendant)").build());
-        List<ListValue<ReleasePackRecipients>> sections = new ArrayList<>();
-        for (DynamicStringListElement pack : pcsCase.getReleasePackSelection().getValue()) {
-            sections.add(ListValue.<ReleasePackRecipients>builder()
-                .value(ReleasePackRecipients.builder()
-                    .packCode(pack.getCode())
-                    .packName(pack.getLabel())
-                    .recipients(DynamicMultiSelectStringList.builder()
-                        .value(new ArrayList<>(parties))
-                        .listItems(parties)
-                        .build())
-                    .build())
-                .build());
-        }
-        pcsCase.setReleasePackRecipients(sections);
+        List<DynamicStringListElement> recipients =
+            recipientService.recipients(pcsCaseService.loadCase(details.getId()).getMainClaim());
+        pcsCase.setReleasePackRecipients(recipientService.sections(
+            pcsCase.getReleasePackSelection().getValue(), pcsCase.getReleasePackRecipients(), recipients));
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder().data(pcsCase).build();
     }
 }

@@ -22,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldPack;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldPackFinder;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HeldPackType;
+import uk.gov.hmcts.reform.pcs.ccd.service.releasepack.ReleasePackRecipientService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
@@ -53,6 +54,8 @@ class ReleasePackTest extends BaseEventTest {
     private PcsCaseEntity pcsCaseEntity;
     @Mock
     private FeatureToggleService featureToggleService;
+    @Mock
+    private ReleasePackRecipientService recipientService;
     @InjectMocks
     private ReleasePack releasePack;
 

@@ -7,7 +7,8 @@ import uk.gov.hmcts.ccd.sdk.api.HasRole;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
 
 /**
- * SPIKE: ExUI checks IDAM roles, not AM roles, before letting a user edit an existing collection item.
+ * Lets court staff tick and untick recipients. ExUI checks IDAM roles, not AM roles, before letting a user edit
+ * an existing collection item, so the event grants alone leave the recipient lists read-only.
  */
 public class ReleasePackRecipientsAccess implements HasAccessControl {
 
