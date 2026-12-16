@@ -88,6 +88,7 @@ class DraftCaseJsonMergerTest {
                             "allUnderlesseeOrMortgagees",
                             "allLitigationFriends",
                             "possessionClaimResponse",
+                            "citizenPossessionClaim.supportFlags",
                             "enforcementOrder.rawWarrantDetails.vulnerableAdultsChildren",
                             "xuiGenAppRequest",
                             "documentAmendDetails",

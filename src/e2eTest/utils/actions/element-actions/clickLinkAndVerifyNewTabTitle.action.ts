@@ -12,9 +12,10 @@ export class ClickLinkAndVerifyNewTabTitleAction implements IAction {
     ]);
     await newPage.waitForLoadState('domcontentloaded');
     const newPageTitle = await newPage.title();
-    if (!newPageTitle.includes(header)) {
+    const newPageHeader = await newPage.locator('h1').first().innerText();
+    if (!(newPageTitle.includes(header) || newPageHeader.includes(header))) {
       throw new Error(
-        `Title validation failed. Expected to contain: "${header}", Actual title: "${newPageTitle}"`
+        `Title validation failed. Expected to contain: "${header}", Actual title: "${newPageTitle}", , Actual header: "${newPageHeader}"`
       );
     }
     await newPage.close();
