@@ -1,10 +1,10 @@
 -- HDPI-9995 AC1: more local copies of MRD domains, in the same shape as the other reference-data tables
--- (see V079), so ReferenceDataSyncService can write them without per-table handling. active holds
+-- (see V082), so ReferenceDataSyncService can write them without per-table handling. active holds
 -- CRD's active_flag as CRD sends it ('Y' / 'N').
 --
 -- claim_outcome_type, general_application_type and enforcement_type are seeded with the PCS (AAA3)
 -- values agreed with MRD, because CRD does not return these categories yet and the domain tables need
--- the keys to exist before their new *_key columns (V081) can be backfilled. Once CRD returns a
+-- the keys to exist before their new *_key columns (V084) can be backfilled. Once CRD returns a
 -- category, the daily sync takes over its rows: it updates changed values and deactivates keys CRD no
 -- longer sends.
 --

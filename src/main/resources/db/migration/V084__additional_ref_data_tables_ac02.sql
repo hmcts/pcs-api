@@ -1,4 +1,4 @@
--- HDPI-9995 AC2: link the domain tables to the reference tables created in V080. The columns are
+-- HDPI-9995 AC2: link the domain tables to the reference tables created in V083. The columns are
 -- nullable; existing rows are backfilled in a separate change.
 
 ALTER TABLE public.claim

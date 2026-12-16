@@ -115,7 +115,7 @@ class ReferenceDataSyncServiceIT extends AbstractPostgresContainerIT {
         // when: every category except claim_type answers 404
         underTest.synchronise();
 
-        // then: V080 seeded these from the agreed MRD values
+        // then: V083 seeded these from the agreed MRD values
         assertThat(activeKeys("claim_outcome_type")).containsExactly(
             "AAA3-outright", "AAA3-suspend", "AAA3-accelerated", "AAA3-trespass", "AAA3-struck-out",
             "AAA3-withdrawn");
