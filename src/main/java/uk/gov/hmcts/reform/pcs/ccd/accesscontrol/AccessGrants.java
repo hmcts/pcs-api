@@ -62,6 +62,19 @@ final class AccessGrants {
         WLU_TEAM_LEADER
     };
 
+    static final UserRole[] NOTIFICATIONS_READ_ROLES = {
+        JUDGE,
+        FEE_PAID_JUDGE,
+        CIRCUIT_JUDGE,
+        LEADERSHIP_JUDGE,
+        HEARING_CENTRE_ADMIN,
+        HEARING_CENTRE_TEAM_LEADER,
+        CTSC_ADMIN,
+        CTSC_TEAM_LEADER,
+        WLU_ADMIN,
+        WLU_TEAM_LEADER
+    };
+
     static final UserRole[] INTERNAL_READ_ROLES = {
         JUDGE,
         FEE_PAID_JUDGE,
@@ -150,8 +163,8 @@ final class AccessGrants {
         return readAccess(STAFF_READ_ROLES);
     }
 
-    static SetMultimap<HasRole, Permission> staffReadAccess() {
-        return readAccess(STAFF_READ_ROLES);
+    static SetMultimap<HasRole, Permission> notificationsTabReadAccess() {
+        return readAccess(NOTIFICATIONS_READ_ROLES);
     }
 
     private static SetMultimap<HasRole, Permission> readAccess(UserRole... roles) {

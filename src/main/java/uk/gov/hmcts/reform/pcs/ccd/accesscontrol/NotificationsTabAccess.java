@@ -9,16 +9,16 @@ import java.util.Arrays;
 import java.util.Collection;
 
 /**
- * Read access for court staff only: hearing centre, CTSC and WLU admins and team leaders.
+ * Read access to the Notifications tab: court staff, and judges so they can check whether a party was sent an order.
  */
-public class StaffTabAccess implements HasAccessControl {
+public class NotificationsTabAccess implements HasAccessControl {
 
     public static boolean canRead(Collection<String> roles) {
-        return Arrays.stream(AccessGrants.STAFF_READ_ROLES).anyMatch(role -> roles.contains(role.getRole()));
+        return Arrays.stream(AccessGrants.NOTIFICATIONS_READ_ROLES).anyMatch(role -> roles.contains(role.getRole()));
     }
 
     @Override
     public SetMultimap<HasRole, Permission> getGrants() {
-        return AccessGrants.staffReadAccess();
+        return AccessGrants.notificationsTabReadAccess();
     }
 }
