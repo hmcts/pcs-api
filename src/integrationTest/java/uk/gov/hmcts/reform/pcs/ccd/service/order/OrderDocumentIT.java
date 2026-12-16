@@ -63,7 +63,10 @@ import java.util.UUID;
 import java.util.Map;
 import javax.sql.DataSource;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.serviceUnavailable;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -146,6 +149,10 @@ class OrderDocumentIT extends OrderEventIT {
         assertThat(issued.isHighCourtSeal()).isFalse();
         assertThat(issued.getOrderHtml()).isEqualTo("the caseworker's wording");
         assertThat(issued.getParties()).contains(new OrderParty(IssuedCases.DEFENDANT, "Defendant"));
+        // An outright possession order ends with the guidance notes for outright possession, and no others.
+        assertThat(issued).extracting(OrderDocumentPayload::isOutrightPossessionNotes,
+                OrderDocumentPayload::isSuspendedPossessionNotes, OrderDocumentPayload::isGeneralNotes)
+            .containsExactly(true, false, false);
 
         orderDocumentService.generateAndAttach(job);
 
@@ -277,11 +284,43 @@ class OrderDocumentIT extends OrderEventIT {
                 true, List.of(), true, ClaimOutcome.of(ClaimOutcome.Kind.OTHER))));
         OrderDocumentTaskData job = scheduledGeneration();
         assertThat(job.getPayload().isHighCourtSeal()).isTrue();
+        // Any order other than for possession ends with the general guidance notes.
+        assertThat(job.getPayload().isGeneralNotes()).isTrue();
 
         orderDocumentService.generateAndAttach(job);
 
-        assertThat(job.getPayload().getSealName()).isEqualTo("High Court");
+        assertThat(job.getPayload().getSealName()).isEqualTo("High Court of Justice King's Bench Division");
         assertThat(job.getPayload().getCourtName()).isEqualTo(COURT_NAME);
+    }
+
+    @Test
+    @DisplayName("names the judge by their judicial title and ends a suspended order with its own guidance notes")
+    void namesTheJudgeByTitleOnASuspendedOrder() {
+        long caseReference = cases.issue();
+        Actor judge = events.registerActor("Sarah", "Hughes", "caseworker-pcs", "judiciary");
+        Actor caseworker = events.registerActor("Tom", "Baker", "caseworker-pcs");
+        JUDICIAL_REFERENCE_DATA.stubFor(post("/refdata/judicial/users")
+            .withRequestBody(equalToJson("{\"sidam_ids\":[\"%s\"]}".formatted(judge.uid())))
+            .willReturn(okJson("""
+                [{"sidam_id": "%s", "title": "District Judge", "known_as": "Sarah", "surname": "Hughes",
+                  "active_flag": "true", "appointments": []}]
+                """.formatted(judge.uid()))
+                .withHeader("Content-Type", "application/vnd.jrd.api+json;Version=2.0")));
+        events.external(caseReference, MAKE_ORDER).as(judge).submitExpectingSuccess(new MakeOrderRequest(
+            SUBMIT_FOR_REVIEW, new OrderChange(null, 0, OrderType.SUSPENDED_POSSESSION, Map.of(), WORDING), null));
+        UUID orderId = jdbcTemplate.queryForObject("SELECT o.id FROM orders o JOIN pcs_case c ON c.id = o.case_id "
+            + "WHERE c.case_reference = ?", UUID.class, caseReference);
+        var asCaseworker = events.external(caseReference, CONFIRM_ORDER_REVIEW).as(caseworker)
+            .withClientContext(Map.of("orderId", orderId.toString()));
+        Order order = asCaseworker.start().order();
+
+        asCaseworker.submitExpectingSuccess(issue(order, true, List.of()));
+
+        OrderDocumentPayload issued = scheduledGeneration().getPayload();
+        assertThat(issued.getJudgeName()).isEqualTo("District Judge Sarah Hughes");
+        assertThat(issued).extracting(OrderDocumentPayload::isOutrightPossessionNotes,
+                OrderDocumentPayload::isSuspendedPossessionNotes, OrderDocumentPayload::isGeneralNotes)
+            .containsExactly(false, true, false);
     }
 
     @Test

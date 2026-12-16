@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.docassembly.domain.OutputType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderSeal;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderEntity;
@@ -34,6 +35,7 @@ import uk.gov.hmcts.reform.pcs.document.service.DocAssemblyService;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
 import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
 import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
+import uk.gov.hmcts.reform.pcs.reference.service.JudicialProfileService;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -60,6 +62,7 @@ import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 public class OrderDocumentService {
 
     static final String TEMPLATE_ID = "CV-PCS-GOR-ENG-Order.docx";
+    static final String HIGH_COURT = "High Court of Justice King's Bench Division";
 
     private static final DateTimeFormatter ORDER_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK);
 
@@ -77,6 +80,7 @@ public class OrderDocumentService {
     private final ClaimActivityLogService claimActivityLogService;
     private final NotificationService notificationService;
     private final PackSkipRules packSkipRules;
+    private final JudicialProfileService judicialProfiles;
 
     public void generateAndAttach(OrderDocumentTaskData generation) {
         UUID orderId = generation.getOrderId();
@@ -109,7 +113,7 @@ public class OrderDocumentService {
         payload.setCourtAddress(Stream.of(court.courtAddress(), court.postcode())
             .filter(part -> part != null && !part.isBlank())
             .collect(Collectors.joining(", ")));
-        payload.setSealName(payload.isHighCourtSeal() ? "High Court" : court.displayName());
+        payload.setSealName(payload.isHighCourtSeal() ? HIGH_COURT : court.displayName());
         return payload;
     }
 
@@ -155,24 +159,31 @@ public class OrderDocumentService {
 
     /**
      * What the document of an order being issued says, from the case as it stands; it does not change after. The
-     * court is added as the document is made.
+     * court is added as the document is made. The judge is named with their judicial title from reference data where
+     * it has one, as the order's wording names them.
      */
     public OrderDocumentPayload payload(OrderEntity order, OrderStepEntity issued) {
         PcsCaseEntity pcsCase = order.getPcsCase();
+        OrderType orderType = issued.getOrderType();
         Optional<ClaimEntity> claim = pcsCase.getClaims().stream().findFirst();
         return OrderDocumentPayload.builder()
             .caseNumber(caseReferenceFormatter.formatCaseReferenceWithDashes(pcsCase.getCaseReference()))
-            .orderTitle(issued.getOrderType().getDocumentTitle())
+            .orderTitle(orderType.getDocumentTitle())
             .parties(claim.map(c -> Stream.concat(
                 parties(c, PartyRole.CLAIMANT, "Claimant"), parties(c, PartyRole.DEFENDANT, "Defendant")).toList())
                 .orElse(List.of()))
             .propertyAddress(addressFormatter.formatFullAddressWithoutCountry(
                 addressMapper.toAddressUK(pcsCase.getPropertyAddress()), AddressFormatter.COMMA_DELIMITER))
-            .judgeName(Optional.ofNullable(order.getAuthorName()).orElse("the Judge"))
+            .judgeName(judicialProfiles.orderJudgeName(order.getAuthorIdamUserId())
+                .or(() -> Optional.ofNullable(order.getAuthorName()))
+                .orElse("the Judge"))
             .orderDate(ORDER_DATE.format(order.getMadeOn()))
             .orderHtml(issued.getOrderHtml())
             .countyCourtSeal(order.getSeal() == OrderSeal.COUNTY_COURT)
             .highCourtSeal(order.getSeal() == OrderSeal.HIGH_COURT)
+            .outrightPossessionNotes(orderType == OrderType.OUTRIGHT_POSSESSION)
+            .suspendedPossessionNotes(orderType == OrderType.SUSPENDED_POSSESSION)
+            .generalNotes(orderType != OrderType.OUTRIGHT_POSSESSION && orderType != OrderType.SUSPENDED_POSSESSION)
             .build();
     }
 
