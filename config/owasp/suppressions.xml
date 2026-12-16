@@ -46,6 +46,15 @@
     <cve>CVE-2023-36415</cve>
     <cve>CVE-2024-35255</cve>
   </suppress>
+  <suppress until="2027-03-16">
+    <notes><![CDATA[
+    False positive. CVE-2026-109461 is in MSAL for Node.js (fixed in 7.1.0). NVD's CPE
+    (microsoft:authentication_library, target_sw node.js) matches the Java msal4j jar by name.
+    Re-review by the until date.
+    ]]></notes>
+    <packageUrl regex="true">^pkg:maven/com\.microsoft\.azure/msal4j@.*$</packageUrl>
+    <cve>CVE-2026-109461</cve>
+  </suppress>
   <!--End of false positives section -->
 
 </suppressions>

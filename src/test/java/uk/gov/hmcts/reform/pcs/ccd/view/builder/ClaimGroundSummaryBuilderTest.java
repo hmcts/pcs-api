@@ -7,6 +7,13 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedDiscretionaryGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredMandatoryGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGroundReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -44,6 +51,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessi
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractDiscretionaryGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractMandatoryGroundsWales;
 
+import uk.gov.hmcts.reform.pcs.ccd.service.ground.PrivateLandlordClaimGroundService;
+
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +60,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 class ClaimGroundSummaryBuilderTest {
 
@@ -58,7 +68,7 @@ class ClaimGroundSummaryBuilderTest {
 
     @BeforeEach
     void setUp() {
-        claimGroundSummaryBuilder = new ClaimGroundSummaryBuilder();
+        claimGroundSummaryBuilder = new ClaimGroundSummaryBuilder(new PrivateLandlordClaimGroundService());
     }
 
     @Test
@@ -915,5 +925,78 @@ class ClaimGroundSummaryBuilderTest {
             .isEqualTo(expected);
     }
 
+    @Test
+    void shouldBuildTheDraftSummaryOfALegalRepPrivateLandlordsAssuredClaim() {
+        PCSCase draftCaseData = PCSCase.builder()
+            .claimantTypePrivateLandlord(YesOrNo.YES)
+            .tenancyLicenceDetails(TenancyLicenceDetails.builder()
+                                       .privateLandlordTypeOfTenancyLicence(
+                                           PrivateLandlordTenancyLicenceType.ASSURED_TENANCY)
+                                       .build())
+            .claimDueToRentArrears(YesOrNo.NO)
+            .privateLandlordClaim(PrivateLandlordClaim.builder()
+                .groundsForPossession(PrivateLandlordGroundsForPossession.builder()
+                    .noArrearsMandatoryGrounds(Set.of(PrivateLandlordAssuredMandatoryGround.GROUND_6))
+                    .build())
+                .assuredGroundReasons(PrivateLandlordAssuredGroundReasons.builder().ground6("Planning").build())
+                .build())
+            .build();
+
+        List<ListValue<ClaimGroundSummary>> summaries =
+            claimGroundSummaryBuilder.buildClaimGroundSummariesFromDraft(draftCaseData);
+
+        assertThat(summaries).extracting(summary -> summary.getValue().getCode(),
+                                         summary -> summary.getValue().getReason())
+            .containsExactly(tuple("GROUND_6", "Planning"));
+        assertThat(summaries.getFirst().getValue().getLabel())
+            .isEqualTo(PrivateLandlordAssuredGround.GROUND_6.getLabel());
+    }
+
+    @Test
+    void shouldBuildTheDraftSummaryOfALegalRepPrivateLandlordsRegulatedClaim() {
+        PCSCase draftCaseData = PCSCase.builder()
+            .claimantTypePrivateLandlord(YesOrNo.YES)
+            .tenancyLicenceDetails(TenancyLicenceDetails.builder()
+                                       .privateLandlordTypeOfTenancyLicence(
+                                           PrivateLandlordTenancyLicenceType.REGULATED_TENANCY)
+                                       .build())
+            .privateLandlordClaim(PrivateLandlordClaim.builder()
+                .groundsForPossession(PrivateLandlordGroundsForPossession.builder()
+                    .regulatedDiscretionaryGrounds(Set.of(
+                        PrivateLandlordRegulatedDiscretionaryGround.REGULATED_GROUND_1))
+                    .regulatedOwedRent(VerticalYesNo.YES)
+                    .build())
+                .build())
+            .build();
+
+        List<ListValue<ClaimGroundSummary>> summaries =
+            claimGroundSummaryBuilder.buildClaimGroundSummariesFromDraft(draftCaseData);
+
+        assertThat(summaries).extracting(summary -> summary.getValue().getCode(),
+                                         summary -> summary.getValue().getIsRentArrears())
+            .containsExactly(tuple("REGULATED_GROUND_1", YesOrNo.YES));
+    }
+
+    @Test
+    void shouldBuildTheDraftSummaryOfALegalRepPrivateLandlordsExcludedClaim() {
+        PCSCase draftCaseData = PCSCase.builder()
+            .claimantTypePrivateLandlord(YesOrNo.YES)
+            .tenancyLicenceDetails(TenancyLicenceDetails.builder()
+                                       .privateLandlordTypeOfTenancyLicence(
+                                           PrivateLandlordTenancyLicenceType.EXCLUDED_TENANCY)
+                                       .build())
+            .introductoryDemotedOrOtherGroundsForPossession(
+                IntroductoryDemotedOtherGroundsForPossession.builder()
+                    .hasIntroductoryDemotedOtherGroundsForPossession(VerticalYesNo.YES)
+                    .introductoryDemotedOrOtherGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL))
+                    .build())
+            .build();
+
+        List<ListValue<ClaimGroundSummary>> summaries =
+            claimGroundSummaryBuilder.buildClaimGroundSummariesFromDraft(draftCaseData);
+
+        assertThat(summaries).extracting(summary -> summary.getValue().getCode())
+            .containsExactly("ANTI_SOCIAL");
+    }
 
 }

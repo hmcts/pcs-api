@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
@@ -19,42 +20,43 @@ class CitizenPossessionClaimOtherInformationJsonTest {
 
     @Test
     void shouldReadTheFrontendShapedOtherInformation() throws Exception {
-        CitizenClaimOtherInformation other = objectMapper.readValue("""
-            {"citizenPossessionClaim": {"otherInformation": {
+        CitizenPossessionClaim other = objectMapper.readValue("""
+            {"citizenPossessionClaim": {
               "otherDocuments": [{"id": "doc-1", "value": {
                 "document_url": "http://dm-store/documents/1",
                 "document_binary_url": "http://dm-store/documents/1/binary",
                 "document_filename": "letters.pdf"}}],
-              "hasOtherReasons": "YES",
-              "otherReasonsDetail": "The tenant has refused access for repairs.",
-              "generalApplicationIntent": "NO"
-            }}}
-            """, PCSCase.class).getCitizenPossessionClaim().getOtherInformation();
+              "additionalReasonsForPossession": {
+                "hasReasons": "YES",
+                "reasons": "The tenant has refused access for repairs."
+              },
+              "applicationWithClaim": "NO"
+            }}
+            """, PCSCase.class).getCitizenPossessionClaim();
 
         assertThat(other.getOtherDocuments().getFirst().getValue().getFilename()).isEqualTo("letters.pdf");
-        assertThat(other.getHasOtherReasons()).isEqualTo(VerticalYesNo.YES);
-        assertThat(other.getOtherReasonsDetail()).isEqualTo("The tenant has refused access for repairs.");
-        assertThat(other.getGeneralApplicationIntent()).isEqualTo(VerticalYesNo.NO);
+        assertThat(other.getAdditionalReasonsForPossession().getHasReasons()).isEqualTo(VerticalYesNo.YES);
+        assertThat(other.getAdditionalReasonsForPossession().getReasons())
+            .isEqualTo("The tenant has refused access for repairs.");
+        assertThat(other.getApplicationWithClaim()).isEqualTo(VerticalYesNo.NO);
     }
 
     @Test
     void shouldWriteTheOtherInformationBackInTheShapeTheFrontendReads() {
         CitizenPossessionClaim claim = CitizenPossessionClaim.builder()
-            .otherInformation(CitizenClaimOtherInformation.builder()
-                .otherDocuments(List.of(ListValue.<Document>builder().id("doc-1").value(
-                    Document.builder().url("http://dm-store/documents/1")
-                        .binaryUrl("http://dm-store/documents/1/binary").filename("letters.pdf").build()).build()))
-                .hasOtherReasons(VerticalYesNo.NO)
-                .generalApplicationIntent(VerticalYesNo.YES)
-                .build())
+            .otherDocuments(List.of(ListValue.<Document>builder().id("doc-1").value(
+                Document.builder().url("http://dm-store/documents/1")
+                    .binaryUrl("http://dm-store/documents/1/binary").filename("letters.pdf").build()).build()))
+            .additionalReasonsForPossession(AdditionalReasons.builder().hasReasons(VerticalYesNo.NO).build())
+            .applicationWithClaim(VerticalYesNo.YES)
             .build();
 
         JsonNode other = objectMapper.valueToTree(PCSCase.builder().citizenPossessionClaim(claim).build())
-            .path("citizenPossessionClaim").path("otherInformation");
+            .path("citizenPossessionClaim");
 
         assertThat(other.path("otherDocuments").get(0).path("value").path("document_filename").asText())
             .isEqualTo("letters.pdf");
-        assertThat(other.path("hasOtherReasons").asText()).isEqualTo("NO");
-        assertThat(other.path("generalApplicationIntent").asText()).isEqualTo("YES");
+        assertThat(other.path("additionalReasonsForPossession").path("hasReasons").asText()).isEqualTo("NO");
+        assertThat(other.path("applicationWithClaim").asText()).isEqualTo("YES");
     }
 }
