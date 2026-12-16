@@ -381,6 +381,52 @@ class ConfirmOrderReviewIT extends OrderEventIT {
             Boolean.class, order.id())).isTrue();
     }
 
+    @Test
+    @DisplayName("moves the case to all final orders when the order ends the claim")
+    void movesTheCaseToAllFinalOrdersWhenTheOrderEndsTheClaim() {
+        Order order = judgeSubmitsOrder("the judge's order");
+
+        asCaseworker.submitExpectingSuccess(issuingWith(order, ClaimOutcome.of(ClaimOutcome.Kind.STRUCK_OUT)));
+
+        assertThat(caseState()).isEqualTo(State.ALL_FINAL_ORDERS_ISSUED.name());
+    }
+
+    @Test
+    @DisplayName("leaves the case where it is when the order does not end the claim")
+    void leavesTheCaseWhenTheOrderDoesNotEndTheClaim() {
+        String before = caseState();
+        Order order = judgeSubmitsOrder("the judge's order");
+
+        asCaseworker.submitExpectingSuccess(issuingWith(order, ClaimOutcome.of(ClaimOutcome.Kind.ADJOURNED_GENERALLY)));
+
+        assertThat(caseState()).isEqualTo(before);
+    }
+
+    @Test
+    @DisplayName("leaves the case where it is when an order ends the claim but a counterclaim is still open")
+    void leavesTheCaseWhileACounterclaimIsOpen() {
+        String before = caseState();
+        jdbcTemplate.update("INSERT INTO counter_claim (id, case_id, party_id, status, rank) "
+            + "SELECT gen_random_uuid(), pc.id, p.id, 'COUNTER_CLAIM_ISSUED', 1 FROM pcs_case pc "
+            + "JOIN party p ON p.case_id = pc.id WHERE pc.case_reference = ? LIMIT 1", caseReference);
+        Order order = judgeSubmitsOrder("the judge's order");
+
+        asCaseworker.submitExpectingSuccess(issuingWith(order, ClaimOutcome.of(ClaimOutcome.Kind.DISMISSED)));
+
+        assertThat(caseState()).isEqualTo(before);
+    }
+
+    private static ConfirmOrderReviewRequest issuingWith(Order order, ClaimOutcome claimOutcome) {
+        return new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), "staff-review", null,
+            new Issue(new IssuedOrder(OrderType.FREE_FORM, Map.of(), WORDING, "the judge's wording"), List.of(),
+                HIGH_COURT, true, List.of(), true, claimOutcome));
+    }
+
+    private String caseState() {
+        return jdbcTemplate.queryForObject("SELECT state FROM ccd.case_data WHERE reference = ?", String.class,
+            caseReference);
+    }
+
     private static ConfirmOrderReviewRequest issuing(Order order, IssuedOrder issued, List<MoneyJudgment> judgments) {
         return new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), "staff-review", null,
             new Issue(issued, List.of(), HIGH_COURT, true, List.of(), true, OTHER, judgments, true));

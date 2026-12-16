@@ -39,6 +39,17 @@ public record ClaimOutcome(@Enumerated(EnumType.STRING) Kind kind,
         };
     }
 
+    /**
+     * Whether the order ends the claim, as the frontend reads it: possession ordered, or the claim struck out or
+     * dismissed. An adjournment, no order or the judge's own order leaves it open.
+     */
+    public boolean endsClaim() {
+        return kind != null && switch (kind) {
+            case OUTRIGHT_POSSESSION, SUSPENDED_POSSESSION, STRUCK_OUT, DISMISSED -> true;
+            default -> false;
+        };
+    }
+
     public enum Kind {
         OUTRIGHT_POSSESSION,
         SUSPENDED_POSSESSION,
