@@ -21,7 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.ClaimOutcome;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MoneyJudgment;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.OrderChange;
-import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderCosts;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.MakeOrderRequest.HearingChange;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart.Order;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart.Party;
@@ -32,6 +32,7 @@ import uk.gov.hmcts.reform.pcs.config.OrderEventIT;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
@@ -41,9 +42,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ReviewReason.GENERAL_ORDER;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.ConfirmOrderReviewRequest.Action.ISSUE;
@@ -245,6 +248,30 @@ class ConfirmOrderReviewIT extends OrderEventIT {
     }
 
     @Test
+    @DisplayName("lists an issued order under its hearing as the caseworker issued it")
+    void listsAnIssuedOrderUnderItsHearing() {
+        int hearingId = cases.hearing(caseReference, LocalDateTime.of(2026, 9, 1, 10, 0), false);
+        UUID orderId = asJudge.withClientContext(Map.of("hearingId", String.valueOf(hearingId)))
+            .submitExpectingSuccess(new MakeOrderRequest(SUBMIT_FOR_REVIEW,
+                new OrderChange(null, 0, OrderType.ADJOURNMENT, Map.of(), WORDING), null,
+                new HearingChange(hearingId, null, null, null)))
+            .changed("orders", OrderRow.class).id();
+        choose(orderId);
+        Order order = asCaseworker.start().order();
+        asCaseworker.submitExpectingSuccess(new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(),
+            "staff-review", null, new Issue(new IssuedOrder(OrderType.SUSPENDED_POSSESSION, Map.of(), WORDING,
+                "the caseworker's wording"), List.of(), HIGH_COURT, true, List.of(), true, OTHER)));
+
+        assertThat(asJudge.start().caseContext().hearings()).singleElement()
+            .satisfies(hearing -> assertThat(hearing.orders()).singleElement().satisfies(made -> {
+                assertThat(made.id()).isEqualTo(orderId);
+                assertThat(made.orderType()).isEqualTo(OrderType.SUSPENDED_POSSESSION);
+                assertThat(made.state()).isEqualTo(ISSUED);
+                assertThat(made.documentId()).as("its document is made by a job").isNull();
+            }));
+    }
+
+    @Test
     @DisplayName("records what every issued order decides about the claim, which it needs")
     void recordsWhatTheOrderDecidesAboutTheClaim() {
         Order order = judgeSubmitsOrder("the judge's order");
@@ -288,7 +315,7 @@ class ConfirmOrderReviewIT extends OrderEventIT {
     }
 
     @Test
-    @DisplayName("records the order's costs, each money judgment between the case's parties, and restitution")
+    @DisplayName("records each money judgment between the case's parties, and restitution")
     void recordsMoneyJudgments() {
         Order order = judgeSubmitsOrder("the judge's order");
         var context = asCaseworker.start().caseContext();
@@ -298,41 +325,37 @@ class ConfirmOrderReviewIT extends OrderEventIT {
 
         // A judgment needs a debtor, and parties of the case.
         assertThat(asCaseworker.submitExpectingRejection(issuing(order, freeForm,
-            List.of(new MoneyJudgment(BigDecimal.TEN, null, null, null, null, null, null, null, null, false,
+            List.of(new MoneyJudgment(BigDecimal.TEN, null, null, null, null, null, null, null, false,
                 List.of(), List.of(claimant))))).errors())
             .containsExactly(ConfirmOrderReview.INCOMPLETE_MONEY_JUDGMENT);
         assertThat(asCaseworker.submitExpectingRejection(issuing(order, freeForm,
-            List.of(new MoneyJudgment(BigDecimal.TEN, null, null, null, null, null, null, null, null, false,
+            List.of(new MoneyJudgment(BigDecimal.TEN, null, null, null, null, null, null, null, false,
                 List.of(UUID.randomUUID()), List.of(claimant))))).errors())
             .containsExactly(ConfirmOrderReview.INCOMPLETE_MONEY_JUDGMENT);
 
         // Sums are in pounds and pence.
         assertThat(asCaseworker.submitExpectingRejection(issuing(order, freeForm,
-            List.of(new MoneyJudgment(new BigDecimal("1.234"), null, null, null, null, null, null, null, null, false,
+            List.of(new MoneyJudgment(new BigDecimal("1.234"), null, null, null, null, null, null, null, false,
                 List.of(defendant), List.of(claimant))))).errors())
             .containsExactly(ConfirmOrderReview.INCOMPLETE_MONEY_JUDGMENT);
 
-        var arrears = new MoneyJudgment(new BigDecimal("2450.00"), new BigDecimal("12.50"), null,
+        var arrears = new MoneyJudgment(new BigDecimal("2450.00"), new BigDecimal("12.50"),
             new BigDecimal("100.00"), LocalDate.of(2026, 12, 1), LocalDate.of(2027, 6, 1), new BigDecimal("50.00"),
             MoneyJudgment.InstalmentFrequency.MONTHLY, LocalDate.of(2027, 1, 1), true, List.of(defendant),
             List.of(claimant));
-        var costs = new MoneyJudgment(null, null, new BigDecimal("355.00"), null, null, null, null, null, null,
-            false, List.of(claimant), List.of(defendant));
-        asCaseworker.submitExpectingSuccess(issuing(order, freeForm, List.of(arrears, costs)));
+        asCaseworker.submitExpectingSuccess(issuing(order, freeForm, List.of(arrears)));
 
-        assertThat(jdbcTemplate.queryForMap("SELECT costs, restitution_permitted FROM orders WHERE id = ?",
-            order.id())).containsAllEntriesOf(Map.of("costs", "CLAIMANT_PAYS_SUMMARY", "restitution_permitted", true));
-        assertThat(jdbcTemplate.queryForList("SELECT mj.arrears::text AS arrears, mj.costs::text AS costs, "
+        assertThat(jdbcTemplate.queryForObject("SELECT restitution_permitted FROM orders WHERE id = ?",
+            Boolean.class, order.id())).isTrue();
+        assertThat(jdbcTemplate.queryForList("SELECT mj.arrears::text AS arrears, "
             + "mj.instalment_frequency, mj.suspended, mj.status, mjp.role, mjp.party_id FROM money_judgment mj "
             + "JOIN money_judgment_party mjp ON mjp.judgment_id = mj.id WHERE mj.order_id = ?", order.id()))
-            .extracting(row -> row.get("arrears"), row -> row.get("costs"), row -> row.get("instalment_frequency"),
+            .extracting(row -> row.get("arrears"), row -> row.get("instalment_frequency"),
                 row -> row.get("suspended"), row -> row.get("status"), row -> row.get("role"),
                 row -> row.get("party_id"))
             .containsExactlyInAnyOrder(
-                tuple("2450.00", null, "MONTHLY", true, "ACTIVE", "DEBTOR", defendant),
-                tuple("2450.00", null, "MONTHLY", true, "ACTIVE", "CREDITOR", claimant),
-                tuple(null, "355.00", null, false, "ACTIVE", "DEBTOR", claimant),
-                tuple(null, "355.00", null, false, "ACTIVE", "CREDITOR", defendant));
+                tuple("2450.00", "MONTHLY", true, "ACTIVE", "DEBTOR", defendant),
+                tuple("2450.00", "MONTHLY", true, "ACTIVE", "CREDITOR", claimant));
         // The database holds each way of paying in full, and a status date exactly when it is no longer active.
         assertThatThrownBy(() -> jdbcTemplate.update(
             "UPDATE money_judgment SET one_off_date = NULL WHERE order_id = ?", order.id()))
@@ -342,10 +365,25 @@ class ConfirmOrderReviewIT extends OrderEventIT {
             .hasMessageContaining("money_judgment_status_date_check");
     }
 
+    @Test
+    @DisplayName("records an adjournment of the claim, and a transfer of enforcement to the High Court")
+    void recordsAnAdjournmentAndATransferToTheHighCourt() {
+        Order order = judgeSubmitsOrder("the judge's order");
+        var freeForm = new IssuedOrder(OrderType.FREE_FORM, Map.of(), WORDING, "the judge's wording");
+
+        asCaseworker.submitExpectingSuccess(new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(),
+            "staff-review", null, new Issue(freeForm, List.of(), HIGH_COURT, true, List.of(), true,
+                ClaimOutcome.of(ClaimOutcome.Kind.ADJOURNED_GENERALLY), List.of(), false, true)));
+
+        assertThat(jdbcTemplate.queryForObject("SELECT kind FROM order_claim WHERE order_id = ?", String.class,
+            order.id())).isEqualTo("ADJOURNED_GENERALLY");
+        assertThat(jdbcTemplate.queryForObject("SELECT high_court_enforcement FROM orders WHERE id = ?",
+            Boolean.class, order.id())).isTrue();
+    }
+
     private static ConfirmOrderReviewRequest issuing(Order order, IssuedOrder issued, List<MoneyJudgment> judgments) {
         return new ConfirmOrderReviewRequest(ISSUE, order.id(), order.version(), "staff-review", null,
-            new Issue(issued, List.of(), HIGH_COURT, true, List.of(), true, OTHER, OrderCosts.CLAIMANT_PAYS_SUMMARY,
-                judgments, true));
+            new Issue(issued, List.of(), HIGH_COURT, true, List.of(), true, OTHER, judgments, true));
     }
 
     @Test
@@ -412,39 +450,81 @@ class ConfirmOrderReviewIT extends OrderEventIT {
     }
 
     @Test
-    @DisplayName("keeps each query on the Messages tab as a closed message that came with the order, and the judge's "
-        + "message for court staff with the order, to send again")
-    void keepsEachQueryAsAClosedMessage() {
+    @DisplayName("keeps each query, and each message the judge sends court staff with the order, on the Messages tab "
+        + "as closed messages that came with the order, and keeps the judge's message on the order to send again")
+    void keepsEachQueryAndJudgesMessageAsClosedMessages() {
         asJudge.submitExpectingSuccess(startDraft("the judge's order"));
         Order draft = asJudge.start().order();
-        asJudge.submitExpectingSuccess(withStaffMessage(draft, "Serve this by post."));
-        // The order carries the judge's message to court staff, so it stays off the Messages tab.
+        asJudge.submitExpectingSuccess(withStaffMessage(draft, "  Serve this by post.\n"));
+        // Court staff read it from the order's review task, so it is closed and asks nothing of them.
         assertThat(events.view(caseReference, caseworker).getMessagesMarkdown())
-            .contains("There are no open messages").doesNotContain("Serve this by post.");
+            .contains("There are no open messages", "Message with the order written ", "Serve this by post.");
         assertThat(events.start(caseReference, sendReplyMessage.name()).as(caseworker).startExpectingSuccess()
             .caseData().getMessageReplyList().getListItems()).isEmpty();
+        verify(camundaService, never()).createTask(eq(caseReference), eq(TaskType.REVIEW_MESSAGE_STAFF), any(),
+            anyBoolean(), any());
         choose(draft.id());
         Order order = asCaseworker.start().order();
         asCaseworker.submitExpectingSuccess(returnToJudge(order));
         var asAuthor = asJudge.withClientContext(Map.of("orderId", order.id().toString()));
         Order returned = asAuthor.start().order();
-        assertThat(returned.formData()).containsEntry("staff-message-text", "Serve this by post.");
+        assertThat(returned.formData()).containsEntry("staff-message-text", "  Serve this by post.\n");
         asAuthor.submitExpectingSuccess(withStaffMessage(returned, "Paragraph 2 means the first defendant."));
         Order resubmitted = asCaseworker.start().order();
         asCaseworker.submitExpectingSuccess(new ConfirmOrderReviewRequest(RETURN_TO_JUDGE, resubmitted.id(),
             resubmitted.version(), null, "Which defendant?", null));
 
+        // The judge's own message is not a query they are asked to answer.
         assertThat(asAuthor.start().order().queryFromCaseworker()).isEqualTo("Which defendant?");
-        assertThat(jdbcTemplate.queryForList("SELECT message.subject, message.closure_note, entry.body "
+        assertThat(closedMessages())
+            .extracting(row -> row.get("sender_side"), row -> row.get("body"), row -> row.get("closure_note"))
+            .containsExactly(
+                tuple("JUDGE", "Serve this by post.", "Sent with the order, which went to court staff to review"),
+                tuple("COURT_STAFF", QUERY, "Sent with the order, which went back to its judge"),
+                tuple("JUDGE", "Paragraph 2 means the first defendant.",
+                    "Sent with the order, which went to court staff to review"),
+                tuple("COURT_STAFF", "Which defendant?", "Sent with the order, which went back to its judge"));
+        assertThat(events.view(caseReference, caseworker).getMessagesMarkdown())
+            .contains("There are no open messages", "Query on the order written ", QUERY,
+                "Message with the order written ", "Paragraph 2 means the first defendant.");
+    }
+
+    @Test
+    @DisplayName("keeps the judge's message once when they resubmit the order with it unchanged, and none for a draft "
+        + "or an order sent without one")
+    void keepsAnUnchangedMessageOnce() {
+        asJudge.submitExpectingSuccess(startDraft("the judge's order"));
+        Order draft = asJudge.start().order();
+        // A draft is not sent to anyone, and an unticked message is not sent.
+        asJudge.submitExpectingSuccess(new MakeOrderRequest(SAVE_DRAFT, new OrderChange(draft.id(), draft.version(),
+            draft.orderType(), Map.of("staff-message", List.of("yes"), "staff-message-text", "Serve this by post."),
+            draft.docweaveSnapshot()), null));
+        draft = asJudge.start().order();
+        asJudge.submitExpectingSuccess(new MakeOrderRequest(SUBMIT_FOR_REVIEW, new OrderChange(draft.id(),
+            draft.version(), draft.orderType(), Map.of("staff-message-text", "Serve this by post."),
+            draft.docweaveSnapshot()), null));
+        assertThat(closedMessages()).isEmpty();
+        choose(draft.id());
+        asCaseworker.submitExpectingSuccess(returnToJudge(asCaseworker.start().order()));
+        var asAuthor = asJudge.withClientContext(Map.of("orderId", draft.id().toString()));
+        asAuthor.submitExpectingSuccess(withStaffMessage(asAuthor.start().order(), "Serve this by post."));
+        asCaseworker.submitExpectingSuccess(returnToJudge(asCaseworker.start().order()));
+
+        asAuthor.submitExpectingSuccess(withStaffMessage(asAuthor.start().order(), "Serve this by post."));
+
+        assertThat(closedMessages()).extracting(row -> row.get("body"))
+            .containsExactly(QUERY, "Serve this by post.", QUERY);
+        assertThat(jdbcTemplate.queryForList("SELECT DISTINCT message_entry_id FROM order_steps "
+            + "WHERE order_id = ? AND state = 'SUBMITTED_FOR_REVIEW' AND message_entry_id IS NOT NULL",
+            draft.id())).hasSize(1);
+    }
+
+    /** The case's closed messages, each with its one entry, oldest first. */
+    private List<Map<String, Object>> closedMessages() {
+        return jdbcTemplate.queryForList("SELECT entry.sender_side, entry.body, message.closure_note "
             + "FROM case_message message JOIN case_message_entry entry ON entry.message_id = message.id "
             + "JOIN pcs_case pc ON pc.id = message.case_id "
-            + "WHERE pc.case_reference = ? AND message.closed_at IS NOT NULL ORDER BY entry.created_at", caseReference))
-            .extracting(row -> row.get("body"), row -> row.get("closure_note"))
-            .containsExactly(tuple(QUERY, "Sent with the order, which went back to its judge"),
-                tuple("Which defendant?", "Sent with the order, which went back to its judge"));
-        String tab = events.view(caseReference, caseworker).getMessagesMarkdown();
-        assertThat(tab).contains("There are no open messages", "Query on the order written ", QUERY)
-            .doesNotContain("Serve this by post.");
+            + "WHERE pc.case_reference = ? AND message.closed_at IS NOT NULL ORDER BY entry.created_at", caseReference);
     }
 
     @Test

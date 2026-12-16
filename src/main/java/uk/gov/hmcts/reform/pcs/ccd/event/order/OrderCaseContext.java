@@ -1,13 +1,15 @@
 package uk.gov.hmcts.reform.pcs.ccd.event.order;
 
 import lombok.AllArgsConstructor;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
+import uk.gov.hmcts.reform.pcs.ccd.entity.OrderStepEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.CaseBundleRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.order.OrderSteps;
 import uk.gov.hmcts.reform.pcs.ccd.repository.SubmittedDraftOrderRepository;
-import uk.gov.hmcts.reform.pcs.ccd.service.order.CaseCourts;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -19,6 +21,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseBundlesView;
+import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
+import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
 
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -26,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -34,11 +39,16 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.toDoma
 
 /**
  * The case as the order journeys show it: its property, its main claim's parties, its open applications, the drafts
- * the parties have filed, the hearings an order can be made at and the court managing it.
+ * the parties have filed, the hearings an order can be made at, with the orders already made at each, and the court
+ * managing it.
  */
 @Component
 @AllArgsConstructor
 class OrderCaseContext {
+
+    /** The states of an order that has been made: its judge has sent it for review. */
+    private static final Set<OrderState> MADE =
+        Set.of(OrderState.SUBMITTED_FOR_REVIEW, OrderState.RETURNED_TO_JUDGE, OrderState.ISSUED);
 
     private final AddressMapper addressMapper;
     private final PartyService partyService;
@@ -46,12 +56,15 @@ class OrderCaseContext {
     private final OrderTasks orderTasks;
     private final CaseBundleRepository bundles;
     private final CaseBundlesView bundleView;
-    private final CaseCourts caseCourts;
+    private final LocationReferenceService locationReferenceService;
     private final SubmittedDraftOrderRepository submittedDraftOrders;
+    private final OrderRepository orderRepository;
+    private final OrderSteps orderSteps;
 
     /** The case for the order, which offers the applications no issued order has decided. */
     public OrderStart.CaseContext of(PcsCaseEntity pcsCase) {
         Optional<ClaimEntity> claim = pcsCase.getClaims().stream().findFirst();
+        Map<Integer, List<OrderStart.MadeOrder>> madeAt = ordersMadeAtHearings(pcsCase);
         return new OrderStart.CaseContext(
             pcsCase.getCaseReference(),
             addressMapper.toAddressUK(pcsCase.getPropertyAddress()),
@@ -76,24 +89,41 @@ class OrderCaseContext {
             pcsCase.getHearings().stream()
                 .filter(HearingRecords::canHaveOrder)
                 .sorted(Comparator.comparing(HearingEntity::getHearingDate))
-                .map(hearing -> new OrderStart.HearingOption(hearing.getId(), hearing.getHearingDate()))
+                .map(hearing -> new OrderStart.HearingOption(hearing.getId(), hearing.getHearingDate(),
+                    madeAt.getOrDefault(hearing.getId(), List.of())))
                 .toList(),
             court(pcsCase)
         );
     }
 
     /**
-     * The court managing the case, as an order names where the judge sits: its name and its venue's short name, or a
-     * placeholder for the judge to fill in.
+     * The orders made at each of the case's hearings, by hearing id, earliest first: sent for review, returned to their
+     * judge or issued, each as its latest step left it.
      */
+    private Map<Integer, List<OrderStart.MadeOrder>> ordersMadeAtHearings(PcsCaseEntity pcsCase) {
+        return orderRepository.findByPcsCaseIdAndStateIn(pcsCase.getId(), MADE).stream()
+            .filter(order -> order.getHearing() != null)
+            .map(order -> {
+                OrderStepEntity latest = orderSteps.latest(order);
+                return Map.entry(order.getHearing().getId(), new OrderStart.MadeOrder(order.getId(),
+                    latest.getOrderType(), order.getState(), latest.getCreatedAt(),
+                    order.getDocument() == null ? null : order.getDocument().getDocumentId()));
+            })
+            .sorted(Comparator.comparing(entry -> entry.getValue().on()))
+            .collect(Collectors.groupingBy(Map.Entry::getKey, LinkedHashMap::new,
+                Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
+    }
+
+    /** The court managing the case, as an order names where the judge sits. */
     private String court(PcsCaseEntity pcsCase) {
-        return caseCourts.of(pcsCase)
-            .map(venue -> Stream.of(venue.courtName(),
-                    Optional.ofNullable(venue.externalShortName()).orElse(venue.venueName()))
-                .filter(StringUtils::isNotBlank)
-                .collect(Collectors.joining(" ")))
-            .filter(StringUtils::isNotBlank)
-            .orElse("[court]");
+        Integer epimsId = pcsCase.getCaseManagementLocation();
+        List<CourtVenue> venues = epimsId == null ? List.of()
+            : locationReferenceService.getCourtVenues(List.of(epimsId));
+        if (venues == null || venues.isEmpty()) {
+            throw new IllegalStateException(
+                "No court venue found for epimsId " + epimsId + " on case " + pcsCase.getCaseReference());
+        }
+        return venues.getFirst().displayName();
     }
 
     /** The case's current bundle, for those given the case's bundles. */
@@ -101,7 +131,7 @@ class OrderCaseContext {
         if (!bundleView.shownInMakeOrder()) {
             return null;
         }
-        return bundles.findFirstByCaseIdOrderByCaseRevisionDesc(pcsCase.getId())
+        return bundles.findFirstByCaseIdOrderByCaseRevisionDescCreatedAtDesc(pcsCase.getId())
             .map(bundle -> new OrderStart.CaseBundle(bundle.getDocumentId(), bundle.getFileName(),
                                                      bundle.getCreatedAt()))
             .orElse(null);
@@ -141,11 +171,10 @@ class OrderCaseContext {
         return List.copyOf(documents.values());
     }
 
+    /** The claim's parties in a role that are still on the case: one removed is in no future order. */
     private List<OrderStart.Party> parties(ClaimEntity claim, PartyRole role) {
-        return claim.getClaimParties().stream()
-            .filter(claimParty -> claimParty.getRole() == role)
-            .map(claimParty -> new OrderStart.Party(
-                claimParty.getId().getPartyId().toString(), partyService.getPartyName(claimParty.getParty())))
+        return PartyDisplayMapper.partiesByRole(claim, role).stream()
+            .map(party -> new OrderStart.Party(party.getId().toString(), partyService.getPartyName(party)))
             .toList();
     }
 

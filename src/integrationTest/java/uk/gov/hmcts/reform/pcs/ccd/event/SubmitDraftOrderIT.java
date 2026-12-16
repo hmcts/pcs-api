@@ -141,6 +141,40 @@ class SubmitDraftOrderIT extends AbstractPostgresContainerIT {
     }
 
     @Test
+    @DisplayName("refuses the chosen party once the solicitor no longer represents it, rather than filing for another")
+    void refusesAChosenPartyNoLongerRepresented() {
+        Map<String, UUID> parties = represent(IssuedCases.CLAIMANT, IssuedCases.DEFENDANT);
+        stopRepresentingTheClaimant();
+
+        var rejected = submit("<p>1. Possession in 14 days.</p>", parties.get(IssuedCases.CLAIMANT))
+            .submitExpectingErrors();
+
+        assertThat(rejected.errors()).containsExactly(SubmitDraftOrder.NOT_REPRESENTED);
+        assertThat(filings()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("refuses the only party the solicitor was offered once they no longer represent it")
+    void refusesTheOfferedPartyNoLongerRepresented() {
+        UUID claimant = represent(IssuedCases.CLAIMANT).get(IssuedCases.CLAIMANT);
+        PCSCase started = events.start(caseReference, submitDraftOrder.name()).as(solicitor).start().caseData();
+        assertThat(started.getMultipleRepresentedParties()).isEqualTo(VerticalYesNo.NO);
+        assertThat(started.getRepresentedPartyNames().getListItems())
+            .extracting(DynamicListElement::getCode).containsExactly(claimant);
+        represent(IssuedCases.DEFENDANT);
+        stopRepresentingTheClaimant();
+
+        var rejected = events.event(caseReference, submitDraftOrder.name(), PCSCase.builder()
+                .proposedOrderWording("<p>1. Possession in 14 days.</p>")
+                .representedPartyNames(started.getRepresentedPartyNames())
+                .build())
+            .as(solicitor).submitExpectingErrors();
+
+        assertThat(rejected.errors()).containsExactly(SubmitDraftOrder.NOT_REPRESENTED);
+        assertThat(filings()).isEmpty();
+    }
+
+    @Test
     @DisplayName("refuses a choice of a party the solicitor represents on another case")
     void refusesAPartyOnAnotherCase() {
         represent(IssuedCases.CLAIMANT, IssuedCases.DEFENDANT);
@@ -228,6 +262,13 @@ class SubmitDraftOrderIT extends AbstractPostgresContainerIT {
             organisations.save(organisation);
         });
         return ids;
+    }
+
+    /** The solicitor's organisation stops acting for the claimant, whose organisation is the party's own. */
+    private void stopRepresentingTheClaimant() {
+        cases.update(caseReference, pcsCase -> pcsCase.getParties().stream()
+            .filter(party -> organisationId.equals(party.getOrganisationId()))
+            .forEach(party -> party.setOrganisationId(null)));
     }
 
     private static <K, V> Map<V, K> invert(Map<K, V> map) {

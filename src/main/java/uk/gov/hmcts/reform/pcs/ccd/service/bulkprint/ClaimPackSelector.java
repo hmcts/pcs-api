@@ -29,8 +29,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partie
  * Defendants also get their own access code once it exists (on a Wales case, both the English and the Welsh
  * letter). Only documents not covered by a {@code PACK_SENT}
  * success row are included, so a failed access-code letter self-heals without re-sending the claim form.
- * When bulk print 2 is on, English defendants also receive the application uploads, after the claim
- * form, on that same send.
+ * When bulk print 2 is on, English and Welsh defendants also receive the application uploads, after
+ * the claim form, on that same send.
  */
 @Service
 @Slf4j
@@ -131,9 +131,11 @@ public class ClaimPackSelector {
         if (welshAccessCode != null && !sent.contains(key(defendant, welshAccessCode))) {
             unsent.add(welshAccessCode);
         }
+        List<DocumentEntity> evidence = List.of();
         if (!sent.contains(key(defendant, claimForm))) {
             unsent.add(claimForm);
-            addUnsentEvidence(unsent, pcsCase, claim, defendant, sent);
+            evidence = unsentEvidence(pcsCase, claim, defendant, sent);
+            unsent.addAll(evidence);
         }
         if (unsent.isEmpty()) {
             return null;
@@ -143,21 +145,23 @@ public class ClaimPackSelector {
                 "No Welsh access-code letter, sending the English pack - case: {}, party: {}",
                 pcsCase.getCaseReference(), defendant.getId()));
         }
-        return new ClaimPackCandidate(PartyRole.DEFENDANT, defendant, unsent, welshAccessCode != null);
+        return new ClaimPackCandidate(PartyRole.DEFENDANT, defendant, unsent, welshAccessCode != null, evidence);
     }
 
-    private void addUnsentEvidence(List<DocumentEntity> unsent, PcsCaseEntity pcsCase, ClaimEntity claim,
-                                   PartyEntity defendant, Set<String> sent) {
-        if (!featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)
-            || pcsCase.getLegislativeCountry() != LegislativeCountry.ENGLAND) {
-            return;
+    private List<DocumentEntity> unsentEvidence(PcsCaseEntity pcsCase, ClaimEntity claim, PartyEntity defendant,
+                                                Set<String> sent) {
+        LegislativeCountry country = pcsCase.getLegislativeCountry();
+        if (!(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)
+            || featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE))
+            || (country != LegislativeCountry.ENGLAND && country != LegislativeCountry.WALES)) {
+            return List.of();
         }
-        claim.getClaimDocuments().stream()
+        return claim.getClaimDocuments().stream()
             .map(ClaimDocumentEntity::getDocument)
             .sorted(Comparator.comparing(DocumentEntity::getSubmittedDate,
                 Comparator.nullsLast(Comparator.naturalOrder())))
             .filter(evidence -> !sent.contains(key(defendant, evidence)))
-            .forEach(unsent::add);
+            .toList();
     }
 
     private DocumentEntity accessCodeDocument(PcsCaseEntity pcsCase, PartyEntity defendant, boolean welsh) {

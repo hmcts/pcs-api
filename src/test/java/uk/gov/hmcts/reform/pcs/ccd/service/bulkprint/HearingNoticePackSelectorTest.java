@@ -8,6 +8,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
@@ -100,6 +101,36 @@ class HearingNoticePackSelectorTest {
     }
 
     @Test
+    void postsAFirmActingForClientsOnePackNotOnePerCoOwner() {
+        PartyEntity coOwner = party();
+        claim.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
+        claim.getClaimParties().add(
+            ClaimPartyEntity.builder().party(coOwner).role(PartyRole.CLAIMANT).rank(2).build());
+        HearingEntity hearing = hearing(1, NEXT_MONTH, 1);
+        DocumentEntity claimantNotice = notice(hearing, claimant, "Notice of hearing 1 - Claimant.pdf", 1);
+        notice(hearing, coOwner, "Notice of hearing 1 - Claimant 2.pdf", 1);
+
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).singleElement()
+            .satisfies(candidate -> {
+                assertThat(candidate.recipient()).isSameAs(claimant);
+                assertThat(candidate.documents()).containsExactly(claimantNotice);
+            });
+    }
+
+    @Test
+    void postsEachCoOwnerTheirOwnNoticeWhenTheyAreNotRepresentedByAFirm() {
+        PartyEntity coOwner = party();
+        claim.getClaimParties().add(
+            ClaimPartyEntity.builder().party(coOwner).role(PartyRole.CLAIMANT).rank(2).build());
+        HearingEntity hearing = hearing(1, NEXT_MONTH, 1);
+        notice(hearing, claimant, "Notice of hearing 1 - Claimant.pdf", 1);
+        notice(hearing, coOwner, "Notice of hearing 1 - Claimant 2.pdf", 1);
+
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).extracting(HearingNoticePackCandidate::recipient)
+            .containsExactlyInAnyOrder(claimant, coOwner);
+    }
+
+    @Test
     void neverPostsTheSameNoticeTwice() {
         HearingEntity hearing = hearing(1, NEXT_MONTH, 1);
         DocumentEntity posted = notice(hearing, defendant, "Notice of hearing 1 - Defendant 1.pdf", 1);
@@ -143,6 +174,36 @@ class HearingNoticePackSelectorTest {
         notice(past, defendant, "Notice of hearing 2 - Defendant 1.pdf", 1);
         notice(noNotice, defendant, "Notice of hearing 3 - Defendant 1.pdf", 1);
         notice(undated, defendant, "Notice of hearing 4 - Defendant 1.pdf", 1);
+
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).isEmpty();
+    }
+
+    @Test
+    void postsTheAdjournedNoticeButNotTheNoticeOfHearingItReplaces() {
+        HearingEntity hearing = hearing(1, NEXT_MONTH, 2);
+        notice(hearing, defendant, "Notice of hearing 1 - Defendant 1.pdf", 1);
+        DocumentEntity adjourned = notice(hearing, defendant, "Hearing change notice 2 - Defendant 1.pdf", 2);
+        adjourned.setType(DocumentType.HEARING_CHANGE_NOTICE);
+
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).singleElement()
+            .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(adjourned));
+
+        activityLog.add(sent(defendant, adjourned));
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).isEmpty();
+    }
+
+    @Test
+    void postsNoChangeNoticeALaterChangeReplacedOrForAHearingThatHasPassedOrBeenCancelled() {
+        HearingEntity changedAgain = hearing(1, NEXT_MONTH, 3);
+        notice(changedAgain, defendant, "Hearing change notice 2 - Defendant 1.pdf", 1)
+            .setType(DocumentType.HEARING_CHANGE_NOTICE);
+        HearingEntity past = hearing(2, LocalDateTime.of(2026, 10, 29, 11, 59), 1);
+        notice(past, defendant, "Hearing change notice 1 - Defendant 1.pdf", 1)
+            .setType(DocumentType.HEARING_CHANGE_NOTICE);
+        HearingEntity cancelled = hearing(3, NEXT_MONTH, 1);
+        cancelled.setCancelled(true);
+        notice(cancelled, defendant, "Hearing change notice 1 - Defendant 1.pdf", 1)
+            .setType(DocumentType.HEARING_CHANGE_NOTICE);
 
         assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).isEmpty();
     }

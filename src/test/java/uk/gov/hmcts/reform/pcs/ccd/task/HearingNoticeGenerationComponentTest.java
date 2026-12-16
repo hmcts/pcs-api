@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.GenerationDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingChange;
 import uk.gov.hmcts.reform.pcs.ccd.model.HearingNoticeTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeService;
@@ -101,7 +102,7 @@ class HearingNoticeGenerationComponentTest {
         CustomTask<HearingNoticeTaskData> task = component.hearingNoticeGenerationTask();
         CompletionHandler<HearingNoticeTaskData> result = task.execute(taskInstance, executionContext);
 
-        verify(hearingNoticeService).generateAndAttach(HEARING_ID);
+        verify(hearingNoticeService).generateAndAttach(taskData());
         assertThat(result).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
     }
 
@@ -111,7 +112,7 @@ class HearingNoticeGenerationComponentTest {
         when(taskInstance.getData()).thenReturn(taskData());
         execution.consecutiveFailures = maxRetries - 1;
         when(executionContext.getExecution()).thenReturn(execution);
-        doThrow(new RuntimeException("transient")).when(hearingNoticeService).generateAndAttach(HEARING_ID);
+        doThrow(new RuntimeException("transient")).when(hearingNoticeService).generateAndAttach(taskData());
 
         CustomTask<HearingNoticeTaskData> task = component.hearingNoticeGenerationTask();
 
@@ -130,7 +131,7 @@ class HearingNoticeGenerationComponentTest {
         execution.consecutiveFailures = maxRetries;
         when(executionContext.getExecution()).thenReturn(execution);
         doThrow(new RuntimeException("docassembly 500"))
-            .when(hearingNoticeService).generateAndAttach(HEARING_ID);
+            .when(hearingNoticeService).generateAndAttach(taskData());
 
         CustomTask<HearingNoticeTaskData> task = component.hearingNoticeGenerationTask();
 
@@ -160,7 +161,7 @@ class HearingNoticeGenerationComponentTest {
     void firstAttemptRecordsNonTerminalFailure() {
         when(taskInstance.getData()).thenReturn(taskData());
         when(executionContext.getExecution()).thenReturn(execution); // consecutiveFailures = 0 -> attempt 1
-        doThrow(new RuntimeException("transient")).when(hearingNoticeService).generateAndAttach(HEARING_ID);
+        doThrow(new RuntimeException("transient")).when(hearingNoticeService).generateAndAttach(taskData());
 
         CustomTask<HearingNoticeTaskData> task = component.hearingNoticeGenerationTask();
 
@@ -178,7 +179,7 @@ class HearingNoticeGenerationComponentTest {
         execution.consecutiveFailures = maxRetries;
         when(executionContext.getExecution()).thenReturn(execution);
         doThrow(new RuntimeException("docassembly 500"))
-            .when(hearingNoticeService).generateAndAttach(HEARING_ID);
+            .when(hearingNoticeService).generateAndAttach(taskData());
 
         CustomTask<HearingNoticeTaskData> task = component.hearingNoticeGenerationTask();
 
@@ -194,7 +195,7 @@ class HearingNoticeGenerationComponentTest {
         when(taskInstance.getData()).thenReturn(taskData());
         when(executionContext.getExecution()).thenReturn(execution);
         doThrow(new RuntimeException("generation failed"))
-            .when(hearingNoticeService).generateAndAttach(HEARING_ID);
+            .when(hearingNoticeService).generateAndAttach(taskData());
         doThrow(new RuntimeException("log write failed"))
             .when(claimActivityLogService).logGenerationFailure(anyLong(), any(), any());
 
@@ -203,6 +204,27 @@ class HearingNoticeGenerationComponentTest {
         assertThatThrownBy(() -> task.execute(taskInstance, executionContext))
             .isInstanceOf(RuntimeException.class)
             .hasMessage("generation failed");
+    }
+
+    @Test
+    @DisplayName("Records a failed hearing change notice as that type of document")
+    void recordsChangeNoticeFailureAsChangeNotice() {
+        HearingNoticeTaskData changeTask = HearingNoticeTaskData.builder()
+            .caseReference(CASE_REFERENCE)
+            .hearingId(HEARING_ID)
+            .change(HearingChange.ADJOURNED)
+            .noticeNumber(2)
+            .build();
+        when(taskInstance.getData()).thenReturn(changeTask);
+        when(executionContext.getExecution()).thenReturn(execution);
+        doThrow(new RuntimeException("transient")).when(hearingNoticeService).generateAndAttach(changeTask);
+
+        CustomTask<HearingNoticeTaskData> task = component.hearingNoticeGenerationTask();
+
+        assertThatThrownBy(() -> task.execute(taskInstance, executionContext))
+            .isInstanceOf(RuntimeException.class);
+        verify(claimActivityLogService).logGenerationFailure(eq(CASE_REFERENCE), isNull(),
+            argThat((GenerationDetails details) -> details.documentType() == DocumentType.HEARING_CHANGE_NOTICE));
     }
 
     private static HearingNoticeTaskData taskData() {

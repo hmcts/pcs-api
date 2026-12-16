@@ -21,7 +21,7 @@ import java.util.List;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagsDisabled;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.featureFlagsEnabled;
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.fieldEquals;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MANAGE_HEARING_R2;
 
 @Component
 @RequiredArgsConstructor
@@ -40,8 +40,8 @@ public class CancelHearingPage implements CcdPageConfiguration, CcdPage {
                 .label(pageKey + "-separator", "---")
             .complex(PCSCase::getHearing)
             .label(pageKey + "-hearingSummary", "${hearing_HearingSummaryMarkdown}")
-            .mandatory(Hearing::getCancellationReason, featureFlagsDisabled(CASE_MANAGEMENT_R2))
-            .mandatory(Hearing::getCancellationReasonSelection, featureFlagsEnabled(CASE_MANAGEMENT_R2))
+            .mandatory(Hearing::getCancellationReason, featureFlagsDisabled(MANAGE_HEARING_R2))
+            .mandatory(Hearing::getCancellationReasonSelection, featureFlagsEnabled(MANAGE_HEARING_R2))
             .done();
     }
 
@@ -54,7 +54,7 @@ public class CancelHearingPage implements CcdPageConfiguration, CcdPage {
                                                                   CaseDetails<PCSCase, State> detailsBefore) {
         PCSCase caseData = details.getData();
         Hearing hearing = caseData.getHearing();
-        if (caseData.caseManagementR2Enabled()) {
+        if (caseData.manageHearingR2Enabled()) {
             var response = AboutToStartOrSubmitResponse.<PCSCase, State>builder().data(caseData);
             try {
                 var reason = hearingService.requireCancellationReason(hearing);

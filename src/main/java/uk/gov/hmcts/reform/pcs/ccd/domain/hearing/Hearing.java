@@ -112,5 +112,8 @@ public class Hearing {
     @CCD(label = "Select a reason for cancellation", typeOverride = DynamicList)
     private DynamicStringList cancellationReasonSelection;
 
+    @CCD(label = "Why is this hearing being amended?", typeOverride = DynamicList)
+    private DynamicStringList amendmentReasonSelection;
+
     private String hearingSummaryMarkdown;
 }

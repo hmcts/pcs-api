@@ -10,17 +10,25 @@ import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PartySupport;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.CaseFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseHardDeleteRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.ClaimPartyContactDetailsRepository;
+import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.ClaimPartyOrganisationRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.ccd.service.routing.RentSectionRoutingService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
 import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
+import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.postcodecourt.service.PostCodeCourtService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.DefendantSupportEligibilityResolver;
@@ -45,9 +53,15 @@ public class PcsCaseService {
     private static final String SOCIAL_LANDLORD_NON_RENT_ARREARS_KEY = "AAA3-RNA-SL";
 
     private final PcsCaseRepository pcsCaseRepository;
+    private final PcsCaseHardDeleteRepository pcsCaseHardDeleteRepository;
+    private final NotificationRepository notificationRepository;
+    private final ClaimPartyOrganisationRepository claimPartyOrganisationRepository;
+    private final ClaimPartyContactDetailsRepository claimPartyContactDetailsRepository;
+    private final CitizenClaimSubmissionRepository citizenClaimSubmissionRepository;
     private final ClaimService claimService;
     private final PartyService partyService;
     private final DocumentService documentService;
+    private final DocumentImportService documentImportService;
     private final TenancyLicenceService tenancyLicenceService;
     private final AddressMapper addressMapper;
     private final CaseLinkService caseLinkService;
@@ -57,6 +71,8 @@ public class PcsCaseService {
     private final SecurityContextService securityContextService;
     private final DefendantSupportEligibilityResolver defendantSupportEligibilityResolver;
     private final FeatureToggleService featureToggleService;
+    private final PrivateLandlordTenancyAnswersCleaner privateLandlordTenancyAnswersCleaner;
+    private final RentSectionRoutingService rentSectionRoutingService;
 
     public PcsCaseEntity createCase(long caseReference, AddressUK propertyAddress,
                                     LegislativeCountry legislativeCountry) {
@@ -76,9 +92,13 @@ public class PcsCaseService {
 
     @Transactional
     public void createMainClaimOnCase(long caseReference, PCSCase pcsCase) {
+        if (pcsCase.isPrivateLandlordCase()) {
+            privateLandlordTenancyAnswersCleaner.clearStaleAnswers(pcsCase, rentSectionRoutingService);
+            recordNoUnderlesseeOrMortgagee(pcsCase);
+        }
         PcsCaseEntity pcsCaseEntity = loadCase(caseReference);
         ClaimEntity claimEntity = claimService.createMainClaimEntity(pcsCase);
-        List<DocumentEntity> documentEntities = documentService.createAllDocuments(pcsCase);
+        List<DocumentEntity> documentEntities = documentService.createAllDocuments(pcsCase, pcsCaseEntity);
         documentEntities.forEach(doc -> doc.setClaim(claimEntity));
         pcsCaseEntity.addDocuments(documentEntities);
         claimEntity.addClaimDocuments(documentEntities);
@@ -98,6 +118,14 @@ public class PcsCaseService {
         pcsCaseRepository.save(pcsCaseEntity);
     }
     
+    // Manage Case drops answers on hidden pages at submit, so the No is recorded here, not by a mid-event.
+    private void recordNoUnderlesseeOrMortgagee(PCSCase pcsCase) {
+        pcsCase.setHasUnderlesseeOrMortgagee(VerticalYesNo.NO);
+        pcsCase.setUnderlesseeOrMortgagee1(null);
+        pcsCase.setAddAdditionalUnderlesseeOrMortgagee(null);
+        pcsCase.setAdditionalUnderlesseeOrMortgagee(null);
+    }
+
     public void patchCaseFlags(long caseReference, PCSCase pcsCase) {
         if (pcsCase == null) {
             throw new IllegalArgumentException("PCSCase cannot be null");
@@ -180,6 +208,33 @@ public class PcsCaseService {
     public PcsCaseEntity loadCase(long caseReference) {
         return pcsCaseRepository.findByCaseReference(caseReference)
             .orElseThrow(() -> new CaseNotFoundException(caseReference));
+    }
+
+    @Transactional
+    public void deleteCase(long caseReference) {
+        PcsCaseEntity pcsCaseEntity = loadCase(caseReference);
+        UUID caseId = pcsCaseEntity.getId();
+        notificationRepository.deleteByPcsCase_Id(caseId);
+        claimPartyOrganisationRepository.deleteByParty_PcsCase_Id(caseId);
+        claimPartyContactDetailsRepository.deleteByPcsCase_Id(caseId);
+        citizenClaimSubmissionRepository.deleteByClaim_PcsCase_Id(caseId);
+        pcsCaseHardDeleteRepository.deleteBlockingDependencies(caseId);
+        pcsCaseRepository.delete(pcsCaseEntity);
+        log.debug("Deleted case with reference: {}", caseReference);
+    }
+
+    @Transactional
+    public List<String> getDocumentUrls(long caseReference) {
+        List<DocumentEntity> documents = loadCase(caseReference).getDocuments();
+        if (!CollectionUtils.isEmpty(documents)) {
+            return documents.stream().map(DocumentEntity::getUrl).toList();
+        }
+        return List.of();
+    }
+
+    public void deleteDocumentsFromCdam(List<String> documents, long caseReference) {
+        documents.forEach(documentImportService::deleteDocument);
+        log.debug("Deleted documents for case with reference: {}", caseReference);
     }
 
     public void allocateCaseManagementLocation(PCSCase pcsCase) {

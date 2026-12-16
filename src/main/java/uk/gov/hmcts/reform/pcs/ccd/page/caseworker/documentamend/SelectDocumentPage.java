@@ -41,7 +41,6 @@ public class SelectDocumentPage implements CcdPageConfiguration {
 
         page
             .complex(PCSCase::getDocumentAmendDetails)
-                .readonly(DocumentAmendDetails::getPropertyAddressSummary, NEVER_SHOW, true)
                 .mandatory(DocumentAmendDetails::getSelectedFolder)
                 .label("emptyFolderDocumentError", "", NEVER_SHOW)
                 .label("selectedFolderEmptyErrorMessage", "", NEVER_SHOW)
@@ -126,6 +125,7 @@ public class SelectDocumentPage implements CcdPageConfiguration {
             case APPLICATIONS -> FIELD_PREFIX + "ApplicationsEmpty";
             case APPEALS -> FIELD_PREFIX + "AppealsEmpty";
             case CORRESPONDENCE -> FIELD_PREFIX + "CorrespondenceEmpty";
+            case ENFORCEMENT -> FIELD_PREFIX + "EnforcementEmpty";
             case UNCATEGORISED_DOCUMENTS -> FIELD_PREFIX + "UncategorisedDocumentsEmpty";
         };
     }

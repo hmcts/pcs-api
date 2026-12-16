@@ -7,7 +7,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.util.HtmlUtils;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDocumentRef;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -82,7 +84,7 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
         pcsCase.addParty(defendant);
         pcsCase.addParty(claimant);
         DocumentEntity claimForm = DocumentEntity.builder().type(DocumentType.CLAIM).fileName("Claim form.pdf")
-            .build();
+            .url("http://dm-store/documents/" + UUID.randomUUID()).build();
         pcsCase.addDocument(claimForm);
         pcsCaseRepository.saveAndFlush(pcsCase);
         List<PackDocumentRef> pack = List.of(new PackDocumentRef(claimForm.getId(), DocumentType.CLAIM, null, false));
@@ -122,7 +124,9 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
 
     private String render(UUID caseId) {
         return transactionTemplate.execute(status -> {
-            PCSCase pcsCase = PCSCase.builder().build();
+            PCSCase pcsCase = PCSCase.builder()
+                .featureFlags(FeatureFlags.builder().hearingAndNotificationTabsEnabled(VerticalYesNo.YES).build())
+                .build();
             notificationsView.setCaseFields(pcsCase, pcsCaseRepository.findById(caseId).orElseThrow());
             String markdown = pcsCase.getNotificationsMarkdown();
             return markdown == null ? null : HtmlUtils.htmlUnescape(markdown);

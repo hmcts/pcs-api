@@ -5,12 +5,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantCircumstances;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimMadeFor;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantCircumstances;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
@@ -56,6 +58,7 @@ import static uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry.WAL
 @ExtendWith(MockitoExtension.class)
 class ClaimServiceTest {
 
+    private static final long CASE_REFERENCE = 1234L;
     private static final LocalDateTime TEST_UTC_DATE_TIME = LocalDate.of(2025, 8, 27)
         .atTime(12, 51, 19);
 
@@ -243,6 +246,19 @@ class ClaimServiceTest {
 
         // Then
         assertThat(createdClaimEntity.getClaimantType()).isEqualTo(claimantType);
+    }
+
+    @ParameterizedTest
+    @EnumSource(ClaimMadeFor.class)
+    void shouldCreateMainClaim_WithWhoTheClaimIsFor(ClaimMadeFor claimMadeFor) {
+        // Given
+        when(pcsCase.getClaimMadeFor()).thenReturn(claimMadeFor);
+
+        // When
+        ClaimEntity createdClaimEntity = claimService.createMainClaimEntity(pcsCase);
+
+        // Then
+        assertThat(createdClaimEntity.getClaimMadeFor()).isEqualTo(claimMadeFor);
     }
 
     @Test
@@ -457,21 +473,19 @@ class ClaimServiceTest {
 
     @Test
     void shouldLoadClaimWhenExists() {
-        long caseReference = 12345L;
         ClaimEntity expectedClaim = new ClaimEntity();
-        when(claimRepository.findClaimByCaseReference(caseReference)).thenReturn(Optional.of(expectedClaim));
+        when(claimRepository.findClaimByCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(expectedClaim));
 
-        ClaimEntity actualClaim = claimService.loadClaim(caseReference);
+        ClaimEntity actualClaim = claimService.loadClaim(CASE_REFERENCE);
 
         assertThat(actualClaim).isSameAs(expectedClaim);
     }
 
     @Test
     void shouldThrowClaimNotFoundExceptionWhenClaimDoesNotExist() {
-        long caseReference = 12345L;
-        when(claimRepository.findClaimByCaseReference(caseReference)).thenReturn(Optional.empty());
+        when(claimRepository.findClaimByCaseReference(CASE_REFERENCE)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> claimService.loadClaim(caseReference))
+        assertThatThrownBy(() -> claimService.loadClaim(CASE_REFERENCE))
             .isInstanceOf(ClaimNotFoundException.class);
     }
 

@@ -8,7 +8,6 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AccessProfile;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.service.bundling.CaseBundleDefinition;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
 import java.util.Arrays;
@@ -49,7 +48,7 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
 
     static final AccessProfile[] NON_INTERNAL_HISTORY_ROLES = nonInternalHistoryRoles();
 
-    @Value("${hmcts.hmctsOrgId}")
+    @Value("${hmcts.serviceId}")
     private String hmctsServiceId;
 
     @Value("${caseApi.url}")
@@ -171,7 +170,7 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
 
         builder.tab("notifications", "Notifications")
             .showCondition(ShowConditions.and(ShowConditions.stateNotEquals(AWAITING_SUBMISSION_TO_HMCTS),
-                ShowConditions.featureFlagsEnabled(FeatureFlag.CASE_MANAGEMENT_R2)))
+                ShowConditions.featureFlagsEnabled(FeatureFlag.HEARING_AND_NOTIFICATION_TABS)))
             .field("notificationsMarkdownLabel")
             .field("notificationsMarkdown", NEVER_SHOW);
 
@@ -182,7 +181,7 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
 
         builder.tab("caseHearings", "Case hearings")
             .showCondition(ShowConditions.and(ShowConditions.stateNotEquals(AWAITING_SUBMISSION_TO_HMCTS),
-                ShowConditions.featureFlagsEnabled(FeatureFlag.CASE_MANAGEMENT_R2)))
+                ShowConditions.featureFlagsEnabled(FeatureFlag.HEARING_AND_NOTIFICATION_TABS)))
             .field("hearingListMarkdownLabel")
             .field("hearingListMarkdown", NEVER_SHOW);
 
@@ -207,11 +206,6 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
                 .displayOrder(category.getDisplayOrder())
                 .build();
         }
-        builder.categories(AccessProfile.GA_CLAIMANT_SOLICITOR)
-            .categoryID(CaseBundleDefinition.FOLDER_ID)
-            .categoryLabel(CaseBundleDefinition.FOLDER_LABEL)
-            .displayOrder(CaseFileCategory.values().length + 1)
-            .build();
     }
 
     private void buildSupportTab(ConfigBuilder<PCSCase, State, AccessProfile> builder) {
@@ -263,7 +257,8 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field("occupationContractOrLicenceHeading", "summaryTab_OccupationContractOrLicenceDetails!=\"\"")
             .field("summaryTab_OccupationContractOrLicenceDetails")
             .field("noticeHeading", "summaryTab_NoticeDetails!=\"\"")
-            .field("summaryTab_NoticeDetails");
+            .field("summaryTab_NoticeDetails")
+            .field("breathingSpaceSummaryDetails", "breathingSpaceSummaryDetails!=\"\"");
     }
 
     private void buildCaseDetailsTab(ConfigBuilder<PCSCase, State, AccessProfile> builder) {
@@ -304,7 +299,8 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field("requiredDocumentsHeading", "detailsTab_RequiredDocumentsDetails!=\"\"")
             .field("detailsTab_RequiredDocumentsDetails")
             .field("documentsYouveUploadedHeading", "detailsTab_UploadedDocumentsChecklistDetails!=\"\"")
-            .field("detailsTab_UploadedDocumentsChecklistDetails");
+            .field("detailsTab_UploadedDocumentsChecklistDetails")
+            .field("detailsTab_StatementOfTruthDetails");
     }
 
     private void buildCaseListView(ConfigBuilder<PCSCase, State, AccessProfile> builder) {

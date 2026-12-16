@@ -11,12 +11,26 @@ public interface HearingRepository extends JpaRepository<HearingEntity, Integer>
     @Query(value = """
         SELECT key AS code, value_en AS label
         FROM public.case_management_cancellation_reason
-        WHERE active = 'YES'
+        WHERE active::text IN ('YES', 'Y')
         ORDER BY value_en, key
         """, nativeQuery = true)
     List<CancellationReason> findActiveCancellationReasons();
 
+    @Query(value = """
+        SELECT key AS code, value_en AS label
+        FROM public.change_reasons
+        WHERE active::text IN ('YES', 'Y')
+        ORDER BY value_en, key
+        """, nativeQuery = true)
+    List<ChangeReason> findActiveChangeReasons();
+
     interface CancellationReason {
+        String getCode();
+
+        String getLabel();
+    }
+
+    interface ChangeReason {
         String getCode();
 
         String getLabel();

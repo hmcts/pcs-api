@@ -28,6 +28,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.MoneyJudgment;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderLink;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.MoneyJudgmentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.OrderStepEntity;
@@ -76,6 +77,8 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
     static final String NO_CLAIM_OUTCOME = "Record what the order does";
     static final String INCOMPLETE_MONEY_JUDGMENT =
         "Record who each money judgment is between, its sums and how they are paid";
+    static final String REMOVED_PARTY =
+        "A party the order names has been removed from the case. Return the order to the judge to reconsider it";
     static final String RETURN_TO_JUDGE_TO_DECIDE = "Return the order to the judge with a query";
     static final String TASKS_OUTSTANDING =
         "You must complete all outstanding tasks before issuing this order and serving it on the parties";
@@ -170,9 +173,14 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
         orderTasks.requireDecidable(order.getPcsCase(), issuing.applicationDecisions(), RETURN_TO_JUDGE_TO_DECIDE);
         issuing.applicationDecisions()
             .forEach(decided -> order.getGenAppDecisions().put(decided.genAppId(), decided.decision()));
+        // An application the order disposes of closes when the order is issued.
+        issuing.applicationDecisions().stream()
+            .filter(decided -> decided.decision().disposes())
+            .forEach(decided -> order.getPcsCase().findGenApp(decided.genAppId()).ifPresent(GenAppEntity::close));
         order.setSeal(issue.seal());
         order.setMadeOn(OrderStart.Order.madeOn(order, submitted));
-        // What it decides about the case's claim; an order making no order on it records nothing.
+        // What it decides about the case's claim, an adjournment of it included; an order making no order on it
+        // records nothing.
         ClaimEntity claim = order.getPcsCase().getMainClaim();
         if (claim != null && issue.claimOutcome().kind() != ClaimOutcome.Kind.NO_ORDER) {
             order.getClaimOutcomes().put(claim.getId(), issue.claimOutcome());
@@ -180,8 +188,8 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
         if (!issue.serveAllParties()) {
             order.getServedParties().addAll(partiesToServe(order, issue.partiesToServe()));
         }
-        order.setCosts(issue.costs());
         order.setRestitutionPermitted(issue.restitutionPermitted());
+        order.setHighCourtEnforcement(issue.highCourtEnforcement());
         issue.moneyJudgments().stream()
             .map(judgment -> MoneyJudgmentEntity.of(order, validJudgment(order, judgment)))
             .forEach(order.getMoneyJudgments()::add);
@@ -204,7 +212,7 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
         return ExternalSubmitResponse.accepted("Order issued", "Reviewed and issued an order");
     }
 
-    /** A judgment that says what it needs, between the case's own parties. */
+    /** A judgment that says what it needs, between the case's own parties that have not been removed. */
     private static MoneyJudgment validJudgment(OrderEntity order, MoneyJudgment judgment) {
         Set<UUID> caseParties = order.getPcsCase().getParties().stream().map(PartyEntity::getId)
             .collect(Collectors.toSet());
@@ -212,10 +220,12 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
             || !caseParties.containsAll(judgment.creditors())) {
             throw ExternalRejection.because(INCOMPLETE_MONEY_JUDGMENT);
         }
+        rejectRemoved(order, judgment.debtors());
+        rejectRemoved(order, judgment.creditors());
         return judgment;
     }
 
-    /** The case's parties court staff chose to serve the order on without notice, at least one. */
+    /** The case's parties court staff chose to serve the order on without notice, at least one, none removed. */
     private static List<PartyEntity> partiesToServe(OrderEntity order, List<UUID> chosen) {
         List<PartyEntity> parties = order.getPcsCase().getParties().stream()
             .filter(party -> chosen.contains(party.getId()))
@@ -223,7 +233,19 @@ public class ConfirmOrderReview implements CCDConfig<PCSCase, State, UserRole> {
         if (chosen.isEmpty() || parties.size() != Set.copyOf(chosen).size()) {
             throw ExternalRejection.because(NO_PARTY_TO_SERVE);
         }
+        rejectRemoved(order, chosen);
         return parties;
+    }
+
+    /**
+     * Refuses an order naming a party removed since the judge made it: the judge reconsiders an order whose parties
+     * have changed, rather than court staff issuing it against someone no longer on the case.
+     */
+    private static void rejectRemoved(OrderEntity order, List<UUID> named) {
+        if (order.getPcsCase().getParties().stream()
+            .anyMatch(party -> party.isRemoved() && named.contains(party.getId()))) {
+            throw ExternalRejection.because(REMOVED_PARTY);
+        }
     }
 
     private OrderEntity orderAwaitingReview(UUID orderId, long caseReference) {

@@ -6,18 +6,23 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingChange;
+import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
+import uk.gov.hmcts.reform.pcs.ccd.model.HearingNoticeTaskData;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -26,6 +31,7 @@ class HearingNoticeSchedulerTest {
 
     private static final long CASE_REFERENCE = 1234567812345678L;
     private static final Integer HEARING_ID = 7;
+    private static final HearingEntity HEARING = HearingEntity.builder().id(HEARING_ID).noticeNumber(1).build();
 
     @Mock
     private SchedulerClient schedulerClient;
@@ -33,11 +39,11 @@ class HearingNoticeSchedulerTest {
     @Mock
     private FeatureToggleService featureToggleService;
 
-    @InjectMocks
     private HearingNoticeScheduler scheduler;
 
     @BeforeEach
     void setUp() {
+        scheduler = new HearingNoticeScheduler(schedulerClient, featureToggleService);
         lenient().when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)).thenReturn(true);
     }
 
@@ -45,7 +51,7 @@ class HearingNoticeSchedulerTest {
     void usesHearingIdAsTaskId() {
         when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
 
-        scheduler.scheduleHearingNoticeGeneration(CASE_REFERENCE, HEARING_ID);
+        scheduler.scheduleHearingNoticeGeneration(CASE_REFERENCE, HEARING, true);
 
         ArgumentCaptor<SchedulableInstance> captor = ArgumentCaptor.forClass(SchedulableInstance.class);
         verify(schedulerClient).scheduleIfNotExists(captor.capture());
@@ -54,19 +60,53 @@ class HearingNoticeSchedulerTest {
     }
 
     @Test
-    void rescheduleForSameHearingIsNoOp() {
+    void recordsTheNoticeNumberTheTaskIsFor() {
+        when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
+
+        scheduler.scheduleHearingNoticeGeneration(CASE_REFERENCE, HEARING, true);
+
+        ArgumentCaptor<SchedulableInstance> captor = ArgumentCaptor.forClass(SchedulableInstance.class);
+        verify(schedulerClient).scheduleIfNotExists(captor.capture());
+        assertThat(((HearingNoticeTaskData) captor.getValue().getTaskInstance().getData()).getNoticeNumber())
+            .isEqualTo(1);
+    }
+
+    @Test
+    void withChangeNoticesOffSchedulesTheJobAsBefore() {
         when(schedulerClient.scheduleIfNotExists(any())).thenReturn(false);
 
-        scheduler.scheduleHearingNoticeGeneration(CASE_REFERENCE, HEARING_ID);
+        scheduler.scheduleHearingNoticeGeneration(CASE_REFERENCE, HEARING, false);
 
-        verify(schedulerClient).scheduleIfNotExists(any());
+        ArgumentCaptor<SchedulableInstance> captor = ArgumentCaptor.forClass(SchedulableInstance.class);
+        verify(schedulerClient).scheduleIfNotExists(captor.capture());
+        verifyNoMoreInteractions(schedulerClient);
+        assertThat(captor.getValue().getId()).isEqualTo(HEARING_ID.toString());
+        assertThat(((HearingNoticeTaskData) captor.getValue().getTaskInstance().getData()).getNoticeNumber())
+            .isNull();
+    }
+
+    @Test
+    void schedulesAChangeNoticeUnderItsOwnTask() {
+        when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
+        HearingChangeNotice notice = new HearingChangeNotice(HEARING_ID, HearingChange.ADJOURNED, 2,
+            LocalDateTime.of(2030, 1, 2, 10, 0), List.of());
+
+        scheduler.scheduleHearingChangeNotice(CASE_REFERENCE, notice);
+
+        ArgumentCaptor<SchedulableInstance> captor = ArgumentCaptor.forClass(SchedulableInstance.class);
+        verify(schedulerClient).scheduleIfNotExists(captor.capture());
+        assertThat(captor.getValue().getId()).isEqualTo("change-7-2");
+        assertThat((HearingNoticeTaskData) captor.getValue().getTaskInstance().getData())
+            .extracting(HearingNoticeTaskData::getChange, HearingNoticeTaskData::getNoticeNumber,
+                HearingNoticeTaskData::getOriginalHearingDate)
+            .containsExactly(HearingChange.ADJOURNED, 2, LocalDateTime.of(2030, 1, 2, 10, 0));
     }
 
     @Test
     void doesNotScheduleWhenRelease1bDisabled() {
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)).thenReturn(false);
 
-        scheduler.scheduleHearingNoticeGeneration(CASE_REFERENCE, HEARING_ID);
+        scheduler.scheduleHearingNoticeGeneration(CASE_REFERENCE, HEARING, true);
 
         verifyNoInteractions(schedulerClient);
     }

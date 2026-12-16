@@ -21,6 +21,7 @@ import uk.gov.hmcts.ccd.sdk.type.FlagLauncher;
 import uk.gov.hmcts.ccd.sdk.type.Flags;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.ccd.sdk.type.SearchCriteria;
+import uk.gov.hmcts.ccd.sdk.type.TTL;
 import uk.gov.hmcts.ccd.sdk.type.WaysToPay;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AcaSystemUserAccess;
@@ -52,6 +53,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.WAAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.AddPartyDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.DefendantPaperResponseRequest;
+import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnforcementDecision;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.EnterGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.RemovePartyDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.caseworker.UpdatePartyDetails;
@@ -85,6 +87,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaim
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.details.CaseDetailsTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.parties.CasePartiesTab;
+import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.BreathingSpaceTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.SummaryTab;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.ASBQuestionsDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
@@ -124,6 +127,7 @@ public class PCSCase {
 
     // Field label constants - shared between domain annotations and validation
     public static final String NOTICE_EMAIL_EXPLANATION_LABEL = "Explain how it was served by email";
+    public static final String NOTICE_NOT_SERVED_REASON_LABEL = "Why haven’t you served notice?";
     public static final String NOTICE_OTHER_EXPLANATION_LABEL = "Explain what the other means were";
     public static final String OTHER_GROUND_DESCRIPTION_LABEL = "Enter your grounds for possession";
     public static final String PRE_ACTION_PROTOCOL_INCOMPLETE_EXPLANATION_LABEL =
@@ -153,6 +157,14 @@ public class PCSCase {
 
     @JsonUnwrapped
     private ClaimantInformation claimantInformation;
+
+    @CCD(
+        label = "Select who you’re making this claim for",
+        typeOverride = FieldType.FixedRadioList,
+        typeParameterOverride = "ClaimMadeFor",
+        searchable = false
+    )
+    private ClaimMadeFor claimMadeFor;
 
     @CCD(access = {ClaimantAccess.class, DefendantAccess.class})
     private List<ListValue<Party>> allClaimants;
@@ -334,6 +346,12 @@ public class PCSCase {
     @CCD(searchable = false)
     private YesOrNo showClaimantTypeNotEligibleWales;
 
+    /**
+     * Set from the claimant type so that page show conditions can hide the social and community landlord pages.
+     */
+    @CCD(searchable = false)
+    private YesOrNo claimantTypePrivateLandlord;
+
     @CCD(
         label = "Is your claim a trespass claim?"
     )
@@ -478,6 +496,9 @@ public class PCSCase {
     @CCD
     private GroundsReasonsWales groundsReasonsWales;
 
+    @CCD(searchable = false)
+    private YesOrNo hasActiveBreathingSpace;
+
     @JsonUnwrapped
     @CCD
     private SecureOrFlexibleGroundsReasons secureOrFlexibleGroundsReasons;
@@ -493,6 +514,9 @@ public class PCSCase {
 
     @JsonUnwrapped(prefix = "assuredNoArrearsReasons_")
     private NoRentArrearsGroundsReasons noRentArrearsGroundsReasons;
+
+    @JsonUnwrapped
+    private PrivateLandlordClaim privateLandlordClaim;
 
     private YesOrNo showRentSectionPage;
 
@@ -601,6 +625,9 @@ public class PCSCase {
     private DynamicList correspondenceDocuments;
 
     @CCD(searchable = false, typeOverride = DynamicRadioList)
+    private DynamicList enforcementDocuments;
+
+    @CCD(searchable = false, typeOverride = DynamicRadioList)
     private DynamicList uncategorisedDocuments;
 
     @CCD(
@@ -647,6 +674,10 @@ public class PCSCase {
 
     @JsonUnwrapped
     private EnforcementOrder enforcementOrder;
+
+    @JsonUnwrapped(prefix = "enfDecision_")
+    @CCD(searchable = false)
+    private EnforcementDecision enforcementDecision;
 
     @JsonUnwrapped
     private LegalRepDocumentUploadDetails legalRepDocumentUploadDetails;
@@ -718,6 +749,37 @@ public class PCSCase {
         return Stream.of(possessionClaimResponse, citizenPossessionClaim).filter(Objects::nonNull);
     }
 
+    /**
+     * Whether {@link #claimantTypePrivateLandlord} is Yes: set by the claimant type page, the citizen submit and the
+     * case view of a private landlord claim. A defendant's case data does not have it.
+     */
+    @JsonIgnore
+    public boolean isPrivateLandlordCase() {
+        return claimantTypePrivateLandlord == YesOrNo.YES;
+    }
+
+    /**
+     * Whether notice was served, from the answer for the case's country.
+     */
+    @JsonIgnore
+    public YesOrNo noticeServedForCountry() {
+        if (legislativeCountry == LegislativeCountry.WALES) {
+            return walesNoticeDetails != null ? walesNoticeDetails.getNoticeServed() : null;
+        }
+        return noticeServed;
+    }
+
+    /**
+     * The private landlord answers, created when the case has none yet.
+     */
+    @JsonIgnore
+    public PrivateLandlordClaim privateLandlordClaim() {
+        if (privateLandlordClaim == null) {
+            privateLandlordClaim = new PrivateLandlordClaim();
+        }
+        return privateLandlordClaim;
+    }
+
     @JsonUnwrapped
     private DefendantPaperResponseRequest defendantPaperResponse;
 
@@ -738,7 +800,7 @@ public class PCSCase {
      * only to a user who can see it in the case, so the case view returns them. Not shown in any tab.
      */
     @CCD(access = DraftUploadAccess.class)
-    private List<ListValue<DraftUpload>> draftUploads;
+    private List<ListValue<UnlistedDocument>> draftUploads;
 
     @CCD(
         label = "Case file view",
@@ -837,12 +899,20 @@ public class PCSCase {
     @CCD(label = "Which message are you replying to?", searchable = false)
     private DynamicList messageReplyList;
 
+    /** Whether a message is waiting for the user's side, which the event asks them to choose only if one is. */
+    @CCD(searchable = false)
+    private YesOrNo messageHasOpenMessages;
+
     @CCD(searchable = false)
     private String messageSummaryMarkdown;
 
     /** The message the task the event was started from is for, which the event holds the user to. */
     @CCD(searchable = false)
     private String messageTaskMessageId;
+
+    /** The subject of the message being replied to, which the reply page and check your answers show. */
+    @CCD(label = "Message subject", searchable = false)
+    private String messageReplySubject;
 
     @CCD(label = "Message history", searchable = false, typeOverride = TextArea)
     private String messageHistory;
@@ -1072,16 +1142,23 @@ public class PCSCase {
     @CCD(searchable = false, access = {PartyVisibleTabAccess.class})
     private SummaryTab summaryTab;
 
+    @CCD(
+        label = "Breathing space details",
+        searchable = false,
+        access = {InternalTabAccess.class}
+    )
+    private BreathingSpaceTabDetails breathingSpaceSummaryDetails;
+
     @JsonUnwrapped(prefix = "detailsTab_")
     @CCD(access = {PartyVisibleTabAccess.class})
     private CaseDetailsTab caseDetailsTab;
 
     /**
-     * Every version of the case bundle, newest first. In no tab: it is here so CDAM serves each version to whoever
-     * can read it, and the case title links the newest.
+     * The case bundle's readable versions, newest first. In no tab, nor case file view: it is here so CDAM serves
+     * each version to whoever can read it, and the case title links the newest.
      */
     @CCD(label = "Case bundles", searchable = false, access = {BundleReadAccess.class})
-    private List<ListValue<Document>> caseBundles;
+    private List<ListValue<UnlistedDocument>> caseBundles;
 
     @CCD(
         label = NOTE_LABEL,
@@ -1298,8 +1375,26 @@ public class PCSCase {
     @CCD(searchable = false)
     private YesOrNo hasUnsubmittedEnforcementData;
 
+    @JsonProperty("TTL")
+    @CCD(
+        typeOverride = FieldType.TTL
+    )
+    private TTL ttl;
+
+    @CCD(label = "Are you sure you want to permanently delete this case? You will no longer be able to view "
+            + "the details in the future.")
+    private YesOrNo deleteDraftClaim;
+    
     public boolean caseManagementR2Enabled() {
         return featureFlags != null && featureFlags.getCaseManagementR2Enabled() == VerticalYesNo.YES;
+    }
+
+    public boolean manageHearingR2Enabled() {
+        return featureFlags != null && featureFlags.getManageHearingR2Enabled() == VerticalYesNo.YES;
+    }
+
+    public boolean hearingAndNotificationTabsEnabled() {
+        return featureFlags != null && featureFlags.getHearingAndNotificationTabsEnabled() == VerticalYesNo.YES;
     }
 
     public boolean makeOrderEnabled() {

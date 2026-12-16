@@ -25,17 +25,22 @@ import java.util.Set;
 import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
+import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.postalClaimants;
 import static uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticePersistenceService.noticeNumberOf;
 
 /**
- * Selects the notices of hearing to post. A notice is posted only while it is still the notice for its hearing:
- * the hearing still issues a notice, is not cancelled, has not taken place, and has not been given a later notice
- * number by an edit. Each notice goes to the party it was generated for, when that party is still on the claim,
+ * Selects the notices of hearing and hearing change notices to post. A notice is posted only while it is still the
+ * notice for its hearing: the hearing still issues a notice, has not taken place, and has not been given a later
+ * notice number by an edit or change, and is not cancelled. Each notice goes to the party it was generated for,
+ * when that party is still on the claim,
  * accepts post and is not served through a legal representative. Claimants are left out when the release 1.4 flag
  * excludes them from every pack. A posted notice is never posted again.
  */
 @Service
 public class HearingNoticePackSelector {
+
+    private static final Set<DocumentType> NOTICE_TYPES =
+        Set.of(DocumentType.NOTICE_OF_HEARING, DocumentType.HEARING_CHANGE_NOTICE);
 
     private final ClaimActivityLogRepository claimActivityLogRepository;
     private final SentPackDocuments sentPackDocuments;
@@ -59,7 +64,7 @@ public class HearingNoticePackSelector {
         ClaimEntity claim = pcsCase.getClaims().getFirst();
         Map<UUID, PartyRole> roleByPartyId = new HashMap<>();
         if (!packSkipRules.shouldExcludeClaimant()) {
-            partiesByRole(claim, PartyRole.CLAIMANT).forEach(party -> roleByPartyId.put(party.getId(),
+            postalClaimants(claim).forEach(party -> roleByPartyId.put(party.getId(),
                 PartyRole.CLAIMANT));
         }
         partiesByRole(claim, PartyRole.DEFENDANT).forEach(party -> roleByPartyId.put(party.getId(),
@@ -85,7 +90,7 @@ public class HearingNoticePackSelector {
         LocalDateTime now = LocalDateTime.now(ukClock);
         Map<String, DocumentEntity> latest = new HashMap<>();
         pcsCase.getDocuments().stream()
-            .filter(document -> document.getType() == DocumentType.NOTICE_OF_HEARING)
+            .filter(document -> NOTICE_TYPES.contains(document.getType()))
             .filter(document -> document.getParty() != null && document.getHearing() != null)
             .filter(document -> isCurrentNotice(document, now))
             .forEach(document -> latest.merge(document.getHearing().getId() + ":" + document.getParty().getId(),

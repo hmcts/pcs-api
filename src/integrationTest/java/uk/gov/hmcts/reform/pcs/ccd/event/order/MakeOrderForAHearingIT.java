@@ -22,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart.CaseFacts;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart.Hearing;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderStart.Order;
+import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderType;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.OrderEventIT;
@@ -334,6 +335,8 @@ class MakeOrderForAHearingIT extends OrderEventIT {
             new HearingChange(firstHearing, null, null, null)));
         var staff = events.registerActor("Hearing", "Administrator", "caseworker-pcs");
         var cancellation = PCSCase.builder()
+            .caseNameHmctsInternal("Test case name")
+            .propertyAddress(cases.claim(ENGLAND).getPropertyAddress())
             .showManageHearingPage(VerticalYesNo.YES)
             .manageHearingOption(ManageHearingOption.CANCEL)
             .selectedHearingId(Integer.toString(firstHearing))
@@ -406,6 +409,57 @@ class MakeOrderForAHearingIT extends OrderEventIT {
 
         assertThat(forHearing(firstJudge, firstHearing).start().hearing().note()).isNull();
         assertThat(forHearing(secondJudge, secondHearing).start().hearing().earlierNotes()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("keeps a note with the judge who wrote it when another judge changes only the hearing's facts")
+    void keepsAnUnchangedNoteWithItsAuthor() {
+        submitForReview(firstJudge, firstHearing, null, facts("900.00"), "Turned up with rent book");
+        Hearing recorded = forHearing(secondJudge, firstHearing).start().hearing();
+
+        submitForReview(secondJudge, firstHearing, recorded.version(), facts("950.00"), "Turned up with rent book");
+
+        assertThat(forHearing(firstJudge, secondHearing).start().hearing().earlierNotes())
+            .singleElement().satisfies(note -> {
+                assertThat(note.by()).isEqualTo("First Judge");
+                assertThat(note.note()).isEqualTo("Turned up with rent book");
+            });
+        assertThat(events.view(caseReference, firstJudge).getJudicialNotesMarkdown())
+            .contains("First Judge")
+            .doesNotContain("Second Judge");
+    }
+
+    @Test
+    @DisplayName("shows each hearing with the orders made at it, still offering it for a further order")
+    void showsTheOrdersMadeAtEachHearing() {
+        forHearing(secondJudge, secondHearing)
+            .submitExpectingSuccess(submission(SAVE_DRAFT, secondHearing, null, null, null));
+        submitForReview(firstJudge, firstHearing, null, null, null);
+        Actor thirdJudge = events.registerActor("Third", "Judge", "caseworker-pcs", "judiciary");
+
+        OrderStart fromTheLink = forHearing(thirdJudge, firstHearing).start();
+        assertThat(fromTheLink.hearing().id()).as("still offered for a further order").isEqualTo(firstHearing);
+        assertThat(fromTheLink.otherHearings()).extracting(Hearing::id).containsExactly(secondHearing);
+        assertThat(fromTheLink.caseContext().hearings()).satisfiesExactly(
+            first -> {
+                assertThat(first.id()).isEqualTo(firstHearing);
+                assertThat(first.orders()).singleElement().satisfies(made -> {
+                    assertThat(made.orderType()).isEqualTo(OrderType.OUTRIGHT_POSSESSION);
+                    assertThat(made.state()).isEqualTo(OrderState.SUBMITTED_FOR_REVIEW);
+                    assertThat(made.on()).isNotNull();
+                    assertThat(made.documentId()).as("no document until it is issued").isNull();
+                });
+            },
+            second -> assertThat(second.orders()).as("a draft is not made yet").isEmpty());
+
+        // A further order at the same hearing is made there, and listed after the first.
+        forHearing(thirdJudge, firstHearing)
+            .submitExpectingSuccess(submission(SUBMIT_FOR_REVIEW, firstHearing, null, null, null));
+        List<OrderStart.MadeOrder> made = events.external(caseReference, MAKE_ORDER).as(thirdJudge).start()
+            .caseContext().hearings().getFirst().orders();
+        assertThat(made).hasSize(2);
+        assertThat(made.get(0).on()).isBeforeOrEqualTo(made.get(1).on());
+        assertThat(orders(thirdJudge)).extracting(row -> row.toList().get(2)).containsExactly(firstHearing);
     }
 
     @Test
