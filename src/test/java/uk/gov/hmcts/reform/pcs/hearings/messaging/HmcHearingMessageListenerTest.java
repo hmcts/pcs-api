@@ -46,13 +46,13 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class HmcHearingNotificationListenerTest {
+class HmcHearingMessageListenerTest {
 
     private static final String DEPLOYMENT_ID = "deployment-pcs-api-pr-1";
     private static final String MESSAGE_ID = "message-1";
     private static final int MAX_DELIVERY_COUNT = 10;
 
-    private static final String NOTIFICATION = """
+    private static final String HMC_MESSAGE = """
         {
           "hmctsServiceCode": "AAA3",
           "caseRef": "1234567890123456",
@@ -68,7 +68,7 @@ class HmcHearingNotificationListenerTest {
         """;
 
     @Mock
-    private HmcHearingNotificationHandler handler;
+    private HmcHearingMessageHandler handler;
     @Mock
     private ServiceBusReceivedMessageContext context;
     @Mock
@@ -78,15 +78,15 @@ class HmcHearingNotificationListenerTest {
         .registerModule(new JavaTimeModule())
         .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
-    private HmcHearingNotificationListener listener;
+    private HmcHearingMessageListener listener;
     private Logger listenerLogger;
     private ListAppender<ILoggingEvent> logAppender;
 
     @BeforeEach
     void setUp() {
-        listener = new HmcHearingNotificationListener(objectMapper, handler, DEPLOYMENT_ID, "AAA3",
+        listener = new HmcHearingMessageListener(objectMapper, handler, DEPLOYMENT_ID, "AAA3",
                                                       MAX_DELIVERY_COUNT);
-        listenerLogger = (Logger) LoggerFactory.getLogger(HmcHearingNotificationListener.class);
+        listenerLogger = (Logger) LoggerFactory.getLogger(HmcHearingMessageListener.class);
         logAppender = new ListAppender<>();
         logAppender.start();
         listenerLogger.addAppender(logAppender);
@@ -98,9 +98,9 @@ class HmcHearingNotificationListenerTest {
     }
 
     @Test
-    void shouldRetrieveHearingAndCompleteMessageOnceWhenNotificationIsValid() {
+    void shouldRetrieveHearingAndCompleteMessageOnceWhenMessageIsValid() {
         // given
-        givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
+        givenMessage(HMC_MESSAGE, deploymentProperties(DEPLOYMENT_ID));
 
         // when
         listener.onMessage(context);
@@ -119,7 +119,7 @@ class HmcHearingNotificationListenerTest {
     @Test
     void shouldCompleteMessageOnlyAfterHearingHasBeenRetrieved() {
         // given
-        givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
+        givenMessage(HMC_MESSAGE, deploymentProperties(DEPLOYMENT_ID));
         org.mockito.InOrder inOrder = org.mockito.Mockito.inOrder(handler, context);
 
         // when
@@ -131,9 +131,9 @@ class HmcHearingNotificationListenerTest {
     }
 
     @Test
-    void shouldDeadLetterNotificationAddressedToAnotherDeployment() {
+    void shouldDeadLetterMessageAddressedToAnotherDeployment() {
         // given
-        givenMessage(NOTIFICATION, deploymentProperties("deployment-pcs-api-pr-2"));
+        givenMessage(HMC_MESSAGE, deploymentProperties("deployment-pcs-api-pr-2"));
 
         // when
         listener.onMessage(context);
@@ -148,9 +148,9 @@ class HmcHearingNotificationListenerTest {
     }
 
     @Test
-    void shouldDeadLetterNotificationWithoutDeploymentId() {
+    void shouldDeadLetterMessageWithoutDeploymentId() {
         // given
-        givenMessage(NOTIFICATION, Map.of());
+        givenMessage(HMC_MESSAGE, Map.of());
 
         // when
         listener.onMessage(context);
@@ -164,9 +164,9 @@ class HmcHearingNotificationListenerTest {
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = " ")
-    void shouldDeadLetterNotificationWithBlankDeploymentId(String messageDeploymentId) {
+    void shouldDeadLetterMessageWithBlankDeploymentId(String messageDeploymentId) {
         // given
-        givenMessage(NOTIFICATION, deploymentProperties(messageDeploymentId));
+        givenMessage(HMC_MESSAGE, deploymentProperties(messageDeploymentId));
 
         // when
         listener.onMessage(context);
@@ -177,9 +177,9 @@ class HmcHearingNotificationListenerTest {
     }
 
     @Test
-    void shouldDeadLetterNotificationWithNonTextDeploymentId() {
+    void shouldDeadLetterMessageWithNonTextDeploymentId() {
         // given
-        givenMessage(NOTIFICATION, Map.of("hmctsDeploymentId", 42));
+        givenMessage(HMC_MESSAGE, Map.of("hmctsDeploymentId", 42));
 
         // when
         listener.onMessage(context);
@@ -192,10 +192,10 @@ class HmcHearingNotificationListenerTest {
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = " ")
-    void shouldProcessNotificationWithoutDeploymentPropertyWhenNoDeploymentIdIsConfigured(String configured) {
+    void shouldProcessMessageWithoutDeploymentPropertyWhenNoDeploymentIdIsConfigured(String configured) {
         // given
-        listener = new HmcHearingNotificationListener(objectMapper, handler, configured, "AAA3", MAX_DELIVERY_COUNT);
-        givenMessage(NOTIFICATION, Map.of());
+        listener = new HmcHearingMessageListener(objectMapper, handler, configured, "AAA3", MAX_DELIVERY_COUNT);
+        givenMessage(HMC_MESSAGE, Map.of());
 
         // when
         listener.onMessage(context);
@@ -209,10 +209,10 @@ class HmcHearingNotificationListenerTest {
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {" ", "deployment-pcs-api-pr-2", "any-other-deployment"})
-    void shouldProcessNotificationWithAnyDeploymentPropertyWhenNoDeploymentIdIsConfigured(String messageValue) {
+    void shouldProcessMessageWithAnyDeploymentPropertyWhenNoDeploymentIdIsConfigured(String messageValue) {
         // given
-        listener = new HmcHearingNotificationListener(objectMapper, handler, "", "AAA3", MAX_DELIVERY_COUNT);
-        givenMessage(NOTIFICATION, deploymentProperties(messageValue));
+        listener = new HmcHearingMessageListener(objectMapper, handler, "", "AAA3", MAX_DELIVERY_COUNT);
+        givenMessage(HMC_MESSAGE, deploymentProperties(messageValue));
 
         // when
         listener.onMessage(context);
@@ -224,10 +224,10 @@ class HmcHearingNotificationListenerTest {
     }
 
     @Test
-    void shouldProcessNotificationWithNonTextDeploymentPropertyWhenNoDeploymentIdIsConfigured() {
+    void shouldProcessMessageWithNonTextDeploymentPropertyWhenNoDeploymentIdIsConfigured() {
         // given
-        listener = new HmcHearingNotificationListener(objectMapper, handler, null, "AAA3", MAX_DELIVERY_COUNT);
-        givenMessage(NOTIFICATION, Map.of("hmctsDeploymentId", 42));
+        listener = new HmcHearingMessageListener(objectMapper, handler, null, "AAA3", MAX_DELIVERY_COUNT);
+        givenMessage(HMC_MESSAGE, Map.of("hmctsDeploymentId", 42));
 
         // when
         listener.onMessage(context);
@@ -238,10 +238,10 @@ class HmcHearingNotificationListenerTest {
     }
 
     @Test
-    void shouldStillRejectInvalidNotificationWhenNoDeploymentIdIsConfigured() {
+    void shouldStillRejectInvalidMessageWhenNoDeploymentIdIsConfigured() {
         // given
-        listener = new HmcHearingNotificationListener(objectMapper, handler, "", "AAA3", MAX_DELIVERY_COUNT);
-        givenMessage(NOTIFICATION.replace("AAA3", "BBA3"), Map.of());
+        listener = new HmcHearingMessageListener(objectMapper, handler, "", "AAA3", MAX_DELIVERY_COUNT);
+        givenMessage(HMC_MESSAGE.replace("AAA3", "BBA3"), Map.of());
 
         // when
         listener.onMessage(context);
@@ -254,8 +254,8 @@ class HmcHearingNotificationListenerTest {
     @Test
     void shouldLogMatchingOutcomeWithoutDeploymentWhenNoDeploymentIdIsConfigured() {
         // given
-        listener = new HmcHearingNotificationListener(objectMapper, handler, "", "AAA3", MAX_DELIVERY_COUNT);
-        givenMessage(NOTIFICATION, Map.of("hmctsServiceId", "AAA3"));
+        listener = new HmcHearingMessageListener(objectMapper, handler, "", "AAA3", MAX_DELIVERY_COUNT);
+        givenMessage(HMC_MESSAGE, Map.of("hmctsServiceId", "AAA3"));
 
         // when
         listener.onMessage(context);
@@ -266,7 +266,7 @@ class HmcHearingNotificationListenerTest {
     }
 
     @Test
-    void shouldNotReadBodyOfNotificationForAnotherDeployment() {
+    void shouldNotReadBodyOfMessageForAnotherDeployment() {
         // given
         givenMessage("not json", deploymentProperties("deployment-pcs-api-pr-2"));
 
@@ -279,7 +279,7 @@ class HmcHearingNotificationListenerTest {
     }
 
     @Test
-    void shouldDeadLetterUnreadableNotification() {
+    void shouldDeadLetterUnreadableMessage() {
         // given
         givenMessage("not json", deploymentProperties(DEPLOYMENT_ID));
 
@@ -288,7 +288,7 @@ class HmcHearingNotificationListenerTest {
 
         // then
         DeadLetterOptions options = captureDeadLetter();
-        assertThat(options.getDeadLetterReason()).isEqualTo("UnreadableHmcNotification");
+        assertThat(options.getDeadLetterReason()).isEqualTo("UnreadableHmcMessage");
         assertThat(options.getDeadLetterErrorDescription()).doesNotContain("not json");
         verifyNoInteractions(handler);
         verify(context, never()).complete();
@@ -296,8 +296,8 @@ class HmcHearingNotificationListenerTest {
     }
 
     @ParameterizedTest
-    @MethodSource("unusableNotificationBodies")
-    void shouldDeadLetterNotificationWithUnusableBody(String body, String reason) {
+    @MethodSource("unusableMessageBodies")
+    void shouldDeadLetterMessageWithUnusableBody(String body, String reason) {
         // given
         givenMessage(body, deploymentProperties(DEPLOYMENT_ID));
 
@@ -310,20 +310,20 @@ class HmcHearingNotificationListenerTest {
         verify(context, never()).complete();
     }
 
-    private static Stream<Arguments> unusableNotificationBodies() {
+    private static Stream<Arguments> unusableMessageBodies() {
         return Stream.of(
-            Arguments.of("", "UnreadableHmcNotification"),
-            Arguments.of("null", "UnreadableHmcNotification"),
+            Arguments.of("", "UnreadableHmcMessage"),
+            Arguments.of("null", "UnreadableHmcMessage"),
             Arguments.of("{\"hmctsServiceCode\": \"AAA3\", \"caseRef\": \"1234567890123456\"}",
-                        "InvalidHmcNotification"),
+                        "InvalidHmcMessage"),
             Arguments.of("{\"hmctsServiceCode\": \"AAA3\", \"hearingID\": \"2000000001\"}",
-                        "InvalidHmcNotification")
+                        "InvalidHmcMessage")
         );
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", " "})
-    void shouldDeadLetterNotificationWithBlankIdentifiers(String blank) {
+    void shouldDeadLetterMessageWithBlankIdentifiers(String blank) {
         // given
         givenMessage("{\"hmctsServiceCode\": \"AAA3\", \"caseRef\": \"" + blank + "\", \"hearingID\": \"" + blank
                          + "\"}", deploymentProperties(DEPLOYMENT_ID));
@@ -332,14 +332,14 @@ class HmcHearingNotificationListenerTest {
         listener.onMessage(context);
 
         // then
-        assertThat(captureDeadLetter().getDeadLetterReason()).isEqualTo("InvalidHmcNotification");
+        assertThat(captureDeadLetter().getDeadLetterReason()).isEqualTo("InvalidHmcMessage");
         verifyNoInteractions(handler);
     }
 
     @Test
-    void shouldDeadLetterNotificationForAnotherService() {
+    void shouldDeadLetterMessageForAnotherService() {
         // given
-        givenMessage(NOTIFICATION.replace("AAA3", "BBA3"), deploymentProperties(DEPLOYMENT_ID));
+        givenMessage(HMC_MESSAGE.replace("AAA3", "BBA3"), deploymentProperties(DEPLOYMENT_ID));
 
         // when
         listener.onMessage(context);
@@ -354,7 +354,7 @@ class HmcHearingNotificationListenerTest {
     }
 
     @Test
-    void shouldDeadLetterNotificationWithoutServiceCode() {
+    void shouldDeadLetterMessageWithoutServiceCode() {
         // given
         givenMessage("{\"caseRef\": \"1234567890123456\", \"hearingID\": \"2000000001\"}",
                      deploymentProperties(DEPLOYMENT_ID));
@@ -369,9 +369,9 @@ class HmcHearingNotificationListenerTest {
 
     @ParameterizedTest
     @ValueSource(ints = {400, 404, 409, 422})
-    void shouldDeadLetterNotificationWhenHmcRejectsPermanently(int status) {
+    void shouldDeadLetterMessageWhenHmcRejectsPermanently(int status) {
         // given
-        givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
+        givenMessage(HMC_MESSAGE, deploymentProperties(DEPLOYMENT_ID));
         doThrow(feignException(status)).when(handler).handle(any());
 
         // when
@@ -387,9 +387,9 @@ class HmcHearingNotificationListenerTest {
 
     @ParameterizedTest
     @ValueSource(ints = {-1, 401, 403, 408, 429, 500, 503})
-    void shouldLeaveNotificationUnsettledWhenHmcFailureMayBeTransient(int status) {
+    void shouldLeaveMessageUnsettledWhenHmcFailureMayBeTransient(int status) {
         // given
-        givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
+        givenMessage(HMC_MESSAGE, deploymentProperties(DEPLOYMENT_ID));
         doThrow(feignException(status)).when(handler).handle(any());
 
         // when
@@ -400,9 +400,9 @@ class HmcHearingNotificationListenerTest {
     }
 
     @Test
-    void shouldLeaveNotificationUnsettledWhenProcessingFailsUnexpectedly() {
+    void shouldLeaveMessageUnsettledWhenProcessingFailsUnexpectedly() {
         // given
-        givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
+        givenMessage(HMC_MESSAGE, deploymentProperties(DEPLOYMENT_ID));
         doThrow(new IllegalStateException("HMC unavailable")).when(handler).handle(any());
 
         // when
@@ -413,9 +413,9 @@ class HmcHearingNotificationListenerTest {
     }
 
     @Test
-    void shouldDeadLetterNotificationWhenRetriesAreExhausted() {
+    void shouldDeadLetterMessageWhenRetriesAreExhausted() {
         // given
-        givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
+        givenMessage(HMC_MESSAGE, deploymentProperties(DEPLOYMENT_ID));
         when(message.getDeliveryCount()).thenReturn((long) MAX_DELIVERY_COUNT - 1);
         doThrow(feignException(503)).when(handler).handle(any());
 
@@ -430,9 +430,9 @@ class HmcHearingNotificationListenerTest {
     }
 
     @Test
-    void shouldDeadLetterNotificationWhenRetriesAreExhaustedByUnexpectedFailure() {
+    void shouldDeadLetterMessageWhenRetriesAreExhaustedByUnexpectedFailure() {
         // given
-        givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
+        givenMessage(HMC_MESSAGE, deploymentProperties(DEPLOYMENT_ID));
         when(message.getDeliveryCount()).thenReturn((long) MAX_DELIVERY_COUNT);
         doThrow(new IllegalStateException("HMC unavailable")).when(handler).handle(any());
 
@@ -448,7 +448,7 @@ class HmcHearingNotificationListenerTest {
     @Test
     void shouldKeepRetryingWhileDeliveryCountIsBelowLimit() {
         // given
-        givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
+        givenMessage(HMC_MESSAGE, deploymentProperties(DEPLOYMENT_ID));
         when(message.getDeliveryCount()).thenReturn((long) MAX_DELIVERY_COUNT - 2);
         doThrow(feignException(503)).when(handler).handle(any());
 
@@ -462,7 +462,7 @@ class HmcHearingNotificationListenerTest {
     @Test
     void shouldNotPropagateFailureToCompleteMessage() {
         // given
-        givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
+        givenMessage(HMC_MESSAGE, deploymentProperties(DEPLOYMENT_ID));
         doThrow(new ServiceBusException(new IllegalStateException("lock lost secret"),
                                         ServiceBusErrorSource.COMPLETE)).when(context).complete();
 
@@ -489,13 +489,13 @@ class HmcHearingNotificationListenerTest {
         verify(context, times(1)).deadLetter(any());
         verify(context, never()).complete();
         assertThat(logEvent("Failed to dead-letter").getFormattedMessage())
-            .contains(MESSAGE_ID, "UnreadableHmcNotification", "IllegalStateException");
+            .contains(MESSAGE_ID, "UnreadableHmcMessage", "IllegalStateException");
     }
 
     @Test
     void shouldLogReceiptValidationRetrievalAndCompletionOutcomes() {
         // given
-        givenMessage(NOTIFICATION, Map.of("hmctsDeploymentId", DEPLOYMENT_ID, "hmctsServiceId", "AAA3"));
+        givenMessage(HMC_MESSAGE, Map.of("hmctsDeploymentId", DEPLOYMENT_ID, "hmctsServiceId", "AAA3"));
 
         // when
         listener.onMessage(context);
@@ -511,7 +511,7 @@ class HmcHearingNotificationListenerTest {
     @Test
     void shouldLogDeploymentMismatchWithoutLoggingPayload() {
         // given
-        givenMessage(NOTIFICATION, deploymentProperties("deployment-pcs-api-pr-2"));
+        givenMessage(HMC_MESSAGE, deploymentProperties("deployment-pcs-api-pr-2"));
 
         // when
         listener.onMessage(context);
@@ -526,7 +526,7 @@ class HmcHearingNotificationListenerTest {
     }
 
     @Test
-    void shouldLogUnreadableNotificationWithoutPayloadOrStackTrace() {
+    void shouldLogUnreadableMessageWithoutPayloadOrStackTrace() {
         // given
         givenMessage("secret-not-json", deploymentProperties(DEPLOYMENT_ID));
 
@@ -542,7 +542,7 @@ class HmcHearingNotificationListenerTest {
     @Test
     void shouldLogPermanentHmcFailureWithStatusAndWithoutException() {
         // given
-        givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
+        givenMessage(HMC_MESSAGE, deploymentProperties(DEPLOYMENT_ID));
         doThrow(feignException(404)).when(handler).handle(any());
 
         // when
@@ -557,7 +557,7 @@ class HmcHearingNotificationListenerTest {
     @Test
     void shouldLogTransientFailureWhenLeavingMessageForRedelivery() {
         // given
-        givenMessage(NOTIFICATION, deploymentProperties(DEPLOYMENT_ID));
+        givenMessage(HMC_MESSAGE, deploymentProperties(DEPLOYMENT_ID));
         doThrow(feignException(503)).when(handler).handle(any());
 
         // when

@@ -24,12 +24,12 @@ import static org.springframework.util.StringUtils.hasText;
 @Slf4j
 @Component
 @Conditional(HmcServiceBusConfiguration.Configured.class)
-public class HmcHearingNotificationListener {
+public class HmcHearingMessageListener {
 
     static final String HMCTS_DEPLOYMENT_ID = "hmctsDeploymentId";
     static final String HMCTS_SERVICE_ID = "hmctsServiceId";
-    static final String UNREADABLE_REASON = "UnreadableHmcNotification";
-    static final String INVALID_NOTIFICATION_REASON = "InvalidHmcNotification";
+    static final String UNREADABLE_REASON = "UnreadableHmcMessage";
+    static final String INVALID_MESSAGE_REASON = "InvalidHmcMessage";
     static final String UNEXPECTED_SERVICE_REASON = "UnexpectedHmctsServiceCode";
     static final String DEPLOYMENT_MISMATCH_REASON = "HmctsDeploymentMismatch";
     static final String HMC_REJECTED_REASON = "HmcRejectedRequest";
@@ -43,13 +43,13 @@ public class HmcHearingNotificationListener {
     );
 
     private final ObjectMapper objectMapper;
-    private final HmcHearingNotificationHandler handler;
+    private final HmcHearingMessageHandler handler;
     private final String deploymentId;
     private final String serviceId;
     private final int maxDeliveryCount;
 
-    public HmcHearingNotificationListener(ObjectMapper objectMapper,
-                                          HmcHearingNotificationHandler handler,
+    public HmcHearingMessageListener(ObjectMapper objectMapper,
+                                          HmcHearingMessageHandler handler,
                                           @Value("${hmc.deployment-id}") String deploymentId,
                                           @Value("${hmc.serviceId}") String serviceId,
                                           @Value("${hmc.service-bus.max-delivery-count}") int maxDeliveryCount) {
@@ -82,7 +82,7 @@ public class HmcHearingNotificationListener {
         } catch (IOException e) {
             log.error("HMC message {} could not be read: {}", messageId, e.getClass().getSimpleName());
             deadLetter(context, messageId, deadLetterOptions(
-                UNREADABLE_REASON, "Notification body could not be parsed: " + e.getClass().getSimpleName()));
+                UNREADABLE_REASON, "Message body could not be parsed: " + e.getClass().getSimpleName()));
             return;
         }
 
@@ -105,49 +105,49 @@ public class HmcHearingNotificationListener {
     }
 
     private void process(ServiceBusReceivedMessageContext context, ServiceBusReceivedMessage message,
-                         HmcHearingResponse notification) {
+                         HmcHearingResponse hmcMessage) {
         String messageId = message.getMessageId();
         try {
-            handler.handle(notification);
+            handler.handle(hmcMessage);
         } catch (FeignException e) {
             if (isPermanent(e)) {
                 log.error("HMC rejected retrieval of hearing {} for message {} with status {}",
-                          notification.getHearingID(), messageId, e.status());
+                          hmcMessage.getHearingID(), messageId, e.status());
                 deadLetter(context, messageId, deadLetterOptions(HMC_REJECTED_REASON, "HMC responded " + e.status()));
             } else {
-                leaveUnsettledOrDeadLetter(context, message, notification, "HMC responded " + e.status());
+                leaveUnsettledOrDeadLetter(context, message, hmcMessage, "HMC responded " + e.status());
             }
             return;
         } catch (RuntimeException e) {
-            log.error("Unexpected failure retrieving hearing {} for message {}", notification.getHearingID(),
+            log.error("Unexpected failure retrieving hearing {} for message {}", hmcMessage.getHearingID(),
                       messageId, e);
-            leaveUnsettledOrDeadLetter(context, message, notification, e.getClass().getSimpleName());
+            leaveUnsettledOrDeadLetter(context, message, hmcMessage, e.getClass().getSimpleName());
             return;
         }
 
-        complete(context, messageId, notification);
+        complete(context, messageId, hmcMessage);
     }
 
     private void leaveUnsettledOrDeadLetter(ServiceBusReceivedMessageContext context, ServiceBusReceivedMessage message,
-                            HmcHearingResponse notification, String failure) {
+                            HmcHearingResponse hmcMessage, String failure) {
         String messageId = message.getMessageId();
         if (attempt(message) >= maxDeliveryCount) {
             log.error("Giving up on HMC message {} for hearing {} after {} attempts: {}", messageId,
-                      notification.getHearingID(), attempt(message), failure);
+                      hmcMessage.getHearingID(), attempt(message), failure);
             deadLetter(context, messageId, deadLetterOptions(RETRIES_EXHAUSTED_REASON, failure));
             return;
         }
         log.warn("Leaving HMC message {} for hearing {} unsettled for redelivery after lock expiry on attempt {}: {}",
-                 messageId, notification.getHearingID(), attempt(message), failure);
+                 messageId, hmcMessage.getHearingID(), attempt(message), failure);
     }
 
     private void complete(ServiceBusReceivedMessageContext context, String messageId,
-                          HmcHearingResponse notification) {
+                          HmcHearingResponse hmcMessage) {
         try {
             context.complete();
-            log.info("Completed HMC message {} for hearing {}", messageId, notification.getHearingID());
+            log.info("Completed HMC message {} for hearing {}", messageId, hmcMessage.getHearingID());
         } catch (RuntimeException e) {
-            log.error("Failed to complete HMC message {} for hearing {}: {}", messageId, notification.getHearingID(),
+            log.error("Failed to complete HMC message {} for hearing {}: {}", messageId, hmcMessage.getHearingID(),
                       failureReason(e));
         }
     }
@@ -162,18 +162,18 @@ public class HmcHearingNotificationListener {
         }
     }
 
-    private Optional<DeadLetterOptions> validate(HmcHearingResponse notification) {
-        if (notification == null) {
-            return Optional.of(deadLetterOptions(UNREADABLE_REASON, "Notification body is empty"));
+    private Optional<DeadLetterOptions> validate(HmcHearingResponse hmcMessage) {
+        if (hmcMessage == null) {
+            return Optional.of(deadLetterOptions(UNREADABLE_REASON, "Message body is empty"));
         }
-        if (!Objects.equals(serviceId, notification.getHmctsServiceCode())) {
+        if (!Objects.equals(serviceId, hmcMessage.getHmctsServiceCode())) {
             return Optional.of(deadLetterOptions(UNEXPECTED_SERVICE_REASON,
                                                  "Expected service code " + serviceId + " but received "
-                                                     + notification.getHmctsServiceCode()));
+                                                     + hmcMessage.getHmctsServiceCode()));
         }
-        if (!hasText(notification.getHearingID()) || !hasText(notification.getCaseRef())) {
-            return Optional.of(deadLetterOptions(INVALID_NOTIFICATION_REASON,
-                                                 "Notification needs hearingID and caseRef"));
+        if (!hasText(hmcMessage.getHearingID()) || !hasText(hmcMessage.getCaseRef())) {
+            return Optional.of(deadLetterOptions(INVALID_MESSAGE_REASON,
+                                                 "Message needs hearingID and caseRef"));
         }
         return Optional.empty();
     }

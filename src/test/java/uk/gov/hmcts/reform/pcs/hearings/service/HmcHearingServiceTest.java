@@ -167,7 +167,8 @@ class HmcHearingServiceTest {
             null,
             null
         );
-        when(hmcHearingApi.getHearing(AUTH_HEADER, SERVICE_AUTH_HEADER, DEPLOYMENT_ID, DATA_STORE_URL, HEARING_ID, null))
+        when(hmcHearingApi.getHearing(AUTH_HEADER, SERVICE_AUTH_HEADER, DEPLOYMENT_ID, DATA_STORE_URL,
+                                      HEARING_ID, null))
             .thenThrow(notFound);
 
         assertThatThrownBy(() -> hmcHearingService.getHearing(CASE_REFERENCE, HEARING_ID)).isSameAs(notFound);

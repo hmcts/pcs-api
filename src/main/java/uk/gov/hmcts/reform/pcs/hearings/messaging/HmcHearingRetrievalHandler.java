@@ -9,7 +9,7 @@ import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingService;
 @Slf4j
 @Component
 @Conditional(HmcServiceBusConfiguration.Configured.class)
-public class HmcHearingRetrievalHandler implements HmcHearingNotificationHandler {
+public class HmcHearingRetrievalHandler implements HmcHearingMessageHandler {
 
     private final HmcHearingService hmcHearingService;
 
@@ -18,9 +18,9 @@ public class HmcHearingRetrievalHandler implements HmcHearingNotificationHandler
     }
 
     @Override
-    public void handle(HmcHearingResponse notification) {
-        hmcHearingService.getHearing(notification.getCaseRef(), notification.getHearingID());
-        log.info("Retrieved hearing {} for case {} from HMC", notification.getHearingID(),
-                 notification.getCaseRef());
+    public void handle(HmcHearingResponse message) {
+        hmcHearingService.getHearing(message.getCaseRef(), message.getHearingID());
+        log.info("Retrieved hearing {} for case {} from HMC", message.getHearingID(),
+                 message.getCaseRef());
     }
 }
