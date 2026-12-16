@@ -70,8 +70,9 @@ class MakeAnApplicationTest extends BaseEventTest {
     }
 
     @Test
-    void shouldGrantTheClaimCreatorForTheCitizenClaimant() {
-        assertGrants(UserRole.CREATOR, Permission.CRUD);
+    void shouldGrantTheCitizenClaimantButNotTheCaseCreator() {
+        assertGrants(UserRole.CITIZEN, Permission.CRUD);
+        assertThat(configuredEvent.getGrants().asMap()).doesNotContainKey(UserRole.CREATOR);
     }
 
     @Test

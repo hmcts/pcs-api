@@ -4,6 +4,9 @@ import lombok.Getter;
 
 @Getter
 public enum EmailTemplate {
+    // Generic pass-through template for emails rendered in pcs-api
+    GENERIC_PRE_RENDERED_CONTENT("generic-pre-rendered-content"),
+
     // Respond to Claim Email Templates
     RESPONSE_NO_COUNTERCLAIM("response-no-counterclaim"),
     RESPONSE_NO_COUNTERCLAIM_LEGAL_REP("response-no-counterclaim-legal-rep"),

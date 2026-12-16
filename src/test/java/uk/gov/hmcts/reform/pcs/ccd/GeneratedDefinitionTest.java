@@ -124,6 +124,47 @@ class GeneratedDefinitionTest {
     }
 
     @Test
+    void onlyTheClaimantSideAndPaymentStaffCanReadTheClaimFee() {
+        assertThat(readers.get("claimFee")).containsExactlyInAnyOrder(
+            "[CREATOR]", "claimant", "[CLAIMANTSOLICITOR]", "claimant-solicitor",
+            "judge", "fee-paid-judge", "circuit-judge", "leadership-judge",
+            "hearing-centre-team-leader", "hearing-centre-admin", "ctsc-team-leader", "ctsc",
+            "wlu-team-leader", "wlu-admin");
+        assertThat(readers.get("claimFee")).doesNotContainAnyElementsOf(union(DEFENDANT_PROFILES, Set.of("citizen")));
+    }
+
+    @Test
+    void theCitizenClaimantEventsAreNotGrantedToAnyoneOnTheClaimantSide() {
+        Map<String, Set<String>> grantedProfiles = new HashMap<>();
+        rows(DEFINITION_DIR.resolve("AuthorisationCaseEvent")).forEach(row -> {
+            String eventId = row.get("CaseEventID").asText();
+            if (eventId.equals("makeAnApplication") || eventId.equals("uploadDocuments")) {
+                grantedProfiles.computeIfAbsent(eventId, k -> new HashSet<>()).add(row.get("UserRole").asText());
+            }
+        });
+
+        Set<String> claimantSide = Set.of(
+            "[CREATOR]", "[CLAIMANTSOLICITOR]", "claimant", "claimant-solicitor", "caseworker-pcs-solicitor");
+        assertThat(grantedProfiles).containsOnlyKeys("makeAnApplication", "uploadDocuments");
+        grantedProfiles.forEach((eventId, profiles) -> {
+            assertThat(profiles).as(eventId).contains("citizen", "[DEFENDANT]", "defendant-solicitor");
+            assertThat(profiles).as(eventId).doesNotContainAnyElementsOf(claimantSide);
+        });
+    }
+
+    @Test
+    void theCitizenClaimantApplicationAndUploadFieldsAreNotAccessibleToTheClaimantSide() {
+        Set<String> claimantSide = Set.of(
+            "[CREATOR]", "[CLAIMANTSOLICITOR]", "claimant", "claimant-solicitor", "caseworker-pcs-solicitor");
+        for (String fieldId : List.of("citizenGenAppRequest", "uploadedAdditionalDocuments",
+                                      "showRelatedApplicationsPage", "relatedApplicationOptions",
+                                      "selectedRelatedApplicationId")) {
+            assertThat(readers.get(fieldId)).as(fieldId).contains("citizen")
+                .doesNotContainAnyElementsOf(claimantSide);
+        }
+    }
+
+    @Test
     void historyStaysInternal() {
         assertThat(readers.get("caseHistory")).containsExactlyInAnyOrderElementsOf(INTERNAL_PROFILES);
     }

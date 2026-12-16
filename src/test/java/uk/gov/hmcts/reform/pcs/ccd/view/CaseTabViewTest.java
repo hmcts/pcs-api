@@ -26,7 +26,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.parties.LitigationFriendTabDetail
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.parties.RepresentativeTabDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.summary.SummaryTab;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.view.builder.CitizenClaimTabDetailsBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.view.builder.PrivateLandlordClaimTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.ClaimGroundSummaryBuilder;
 
 import java.time.LocalDateTime;
@@ -57,7 +57,7 @@ class CaseTabViewTest {
     private PcsCaseEntity pcsCaseEntity;
 
     @Mock
-    private CitizenClaimTabDetailsBuilder citizenClaimTabDetailsBuilder;
+    private PrivateLandlordClaimTabDetailsBuilder privateLandlordClaimTabDetailsBuilder;
 
     @InjectMocks
     private CaseTabView underTest;
@@ -1241,7 +1241,7 @@ class CaseTabViewTest {
 
         underTest.setCaseTabFields(pcsCase, pcsCaseEntity);
 
-        verify(citizenClaimTabDetailsBuilder).addSummaryOtherClaimantNames(summaryTab, pcsCaseEntity);
+        verify(privateLandlordClaimTabDetailsBuilder).addSummaryOtherClaimantNames(summaryTab, pcsCaseEntity);
     }
 
 }

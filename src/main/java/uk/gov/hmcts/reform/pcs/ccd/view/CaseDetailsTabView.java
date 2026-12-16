@@ -57,7 +57,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PeriodicContractTermsWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.AdditionalDefendantInformationTabDetailsBuilder;
-import uk.gov.hmcts.reform.pcs.ccd.view.builder.CitizenClaimTabDetailsBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.view.builder.PrivateLandlordClaimTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.ClaimantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.DefendantInformationTabDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.GroundsBuilder;
@@ -98,7 +98,7 @@ public class CaseDetailsTabView {
     private final RequiredDocumentsTabDetailsBuilder requiredDocumentsTabDetailsBuilder;
     private final UploadedDocumentsChecklistTabDetailsBuilder uploadedDocumentsChecklistTabDetailsBuilder;
     private final NoticeDetailsBuilder noticeDetailsBuilder;
-    private final CitizenClaimTabDetailsBuilder citizenClaimTabDetailsBuilder;
+    private final PrivateLandlordClaimTabDetailsBuilder privateLandlordClaimTabDetailsBuilder;
 
     public CaseDetailsTab buildCaseDetailsTab(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity, boolean isSubmitted) {
         ClaimTabDetails claimTabDetails = buildClaimTabDetails(pcsCase);
@@ -174,7 +174,7 @@ public class CaseDetailsTabView {
             caseDetailsTab.setMortgageDetails(underlesseeMortgageTabDetailsList);
         }
 
-        citizenClaimTabDetailsBuilder.addCaseDetails(caseDetailsTab, pcsCaseEntity);
+        privateLandlordClaimTabDetailsBuilder.addCaseDetails(caseDetailsTab, pcsCaseEntity);
         return caseDetailsTab;
     }
 

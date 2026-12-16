@@ -29,6 +29,7 @@ import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
 import uk.gov.hmcts.reform.pcs.document.model.rentstatement.RentStatementPayload;
 import uk.gov.hmcts.reform.pcs.document.model.rentstatement.RentStatementRow;
 
+import java.io.InterruptedIOException;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
@@ -554,4 +555,96 @@ class ClaimFormServiceTest {
         assertThat(MDC.get("rentStatementMissing")).isNull();
         assertThat(MDC.get("failureReason")).isNull();
     }
+
+    @Test
+    void doesNotRetryARenderInterruptedInsideTheCall() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        RentStatementPayload rentStatement = RentStatementPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(rentStatementGenerator.generate(rentStatement)).thenThrow(
+            new RuntimeException("render failed", new InterruptedIOException("interrupted")));
+
+        try {
+            assertThatThrownBy(() -> claimFormService.generateAndAttach(CASE_REFERENCE))
+                .isInstanceOf(IllegalStateException.class)
+                .hasCauseInstanceOf(InterruptedException.class);
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            Thread.interrupted();
+        }
+
+        verify(rentStatementGenerator, times(1)).generate(rentStatement);
+        verify(documentImportService).deleteDocument(DM_STORE_URL);
+        verify(persistenceService, never()).attach(anyLong(), anyString(), any());
+        verifyNoInteractions(claimActivityLogService);
+    }
+
+    @Test
+    void retriesTheEnglishFallbackInPlace() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        RentStatementPayload rentStatement = RentStatementPayload.builder().welsh(true).build();
+        RentStatementPayload english = RentStatementPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE, true)).thenReturn(Optional.of(english));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(rentStatementGenerator.generate(rentStatement)).thenThrow(new RuntimeException("no template"));
+        when(rentStatementGenerator.generateWithEnglishTemplate(english))
+            .thenThrow(new RuntimeException("blip"))
+            .thenReturn("https://dm-store/eng");
+        when(persistenceService.attach(CASE_REFERENCE, DM_STORE_URL, "https://dm-store/eng")).thenReturn(true);
+
+        claimFormService.generateAndAttach(CASE_REFERENCE);
+
+        verify(rentStatementGenerator, times(2)).generateWithEnglishTemplate(english);
+        verify(persistenceService).attach(CASE_REFERENCE, DM_STORE_URL, "https://dm-store/eng");
+        verifyNoInteractions(claimActivityLogService);
+    }
+
+    @Test
+    void doesNotSwallowAnInterruptDuringTheEnglishFallback() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        RentStatementPayload rentStatement = RentStatementPayload.builder().welsh(true).build();
+        RentStatementPayload english = RentStatementPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE, true)).thenReturn(Optional.of(english));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(rentStatementGenerator.generate(rentStatement)).thenThrow(new RuntimeException("no template"));
+        when(rentStatementGenerator.generateWithEnglishTemplate(english)).thenThrow(
+            new RuntimeException("render failed", new InterruptedIOException("interrupted")));
+
+        try {
+            assertThatThrownBy(() -> claimFormService.generateAndAttach(CASE_REFERENCE))
+                .isInstanceOf(IllegalStateException.class)
+                .hasCauseInstanceOf(InterruptedException.class);
+        } finally {
+            Thread.interrupted();
+        }
+
+        verify(persistenceService, never()).attach(anyLong(), anyString(), any());
+        verifyNoInteractions(claimActivityLogService);
+    }
+
+    @Test
+    void doesNotSwallowADatabaseFailureOfTheEnglishFallback() {
+        ClaimFormPayload payload = ClaimFormPayload.builder().build();
+        RentStatementPayload rentStatement = RentStatementPayload.builder().welsh(true).build();
+        RentStatementPayload english = RentStatementPayload.builder().build();
+        when(persistenceService.buildPayloadIfNotAttached(CASE_REFERENCE)).thenReturn(Optional.of(payload));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE)).thenReturn(Optional.of(rentStatement));
+        when(persistenceService.buildRentStatementPayload(CASE_REFERENCE, true)).thenReturn(Optional.of(english));
+        when(documentGenerator.generate(payload)).thenReturn(DM_STORE_URL);
+        when(rentStatementGenerator.generate(rentStatement)).thenThrow(new RuntimeException("no template"));
+        when(rentStatementGenerator.generateWithEnglishTemplate(english))
+            .thenThrow(new RuntimeException("render failed", new SQLException("db down")));
+
+        assertThatThrownBy(() -> claimFormService.generateAndAttach(CASE_REFERENCE))
+            .isInstanceOf(RuntimeException.class);
+
+        verify(persistenceService, never()).attach(anyLong(), anyString(), any());
+    }
+
 }

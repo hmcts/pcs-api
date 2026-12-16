@@ -10,9 +10,8 @@ import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimClaimant;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSection;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaimFixtures;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -24,7 +23,6 @@ import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
-import java.math.BigDecimal;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -111,26 +109,6 @@ class CitizenMakePossessionClaimDraftSavePageTest extends BasePageTest {
     }
 
     @Test
-    void shouldNotEchoServerOwnedFieldsTheFrontendSent() {
-        givenTheCase(true);
-        PCSCase caseData = caseData();
-        caseData.getCitizenPossessionClaim().setSubmission(CitizenClaimSubmission.builder()
-                                                                .statementOfTruthAgreed(VerticalYesNo.YES)
-                                                                .serviceRequestReference("forged")
-                                                                .feeAmount(BigDecimal.ONE)
-                                                                .paymentStatus("PAID")
-                                                                .build());
-
-        AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
-
-        CitizenClaimSubmission echoed = response.getData().getCitizenPossessionClaim().getSubmission();
-        assertThat(echoed.getStatementOfTruthAgreed()).isEqualTo(VerticalYesNo.YES);
-        assertThat(echoed.getServiceRequestReference()).isNull();
-        assertThat(echoed.getFeeAmount()).isNull();
-        assertThat(echoed.getPaymentStatus()).isNull();
-    }
-
-    @Test
     void shouldSaveAndEchoTheConfirmedSections() {
         givenTheCase(true);
         PCSCase caseData = caseData();
@@ -171,7 +149,7 @@ class CitizenMakePossessionClaimDraftSavePageTest extends BasePageTest {
         UserInfo user = UserInfo.builder().sub("billy@example.com").build();
         when(securityContextService.getCurrentUserDetails()).thenReturn(user);
         PCSCase caseData = caseData();
-        CitizenClaimClaimant claimant = caseData.getCitizenPossessionClaim().getClaimant();
+        ClientClaimantDetails claimant = caseData.getCitizenPossessionClaim().getClaimant();
         caseData.getCitizenPossessionClaim().setSaveForLater(VerticalYesNo.YES);
 
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);

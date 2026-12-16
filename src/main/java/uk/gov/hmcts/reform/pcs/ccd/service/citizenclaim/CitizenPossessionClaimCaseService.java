@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WelshCompliance;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -7,8 +8,6 @@ import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimSubmission;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -55,7 +54,6 @@ public class CitizenPossessionClaimCaseService {
             return error != null;
         }
     }
-
 
     /**
      * Refuses an address without a postcode, then checks the postcode with
@@ -177,7 +175,7 @@ public class CitizenPossessionClaimCaseService {
      * @throws uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException if the draft version is stale
      */
     public Long saveDraft(long caseReference, CitizenPossessionClaim claim) {
-        Optional.ofNullable(claim.getTenancy()).ifPresent(CitizenClaimTenancy::clearUnchosenServiceMethods);
+        Optional.ofNullable(claim.getWelshCompliance()).ifPresent(WelshCompliance::clearUnchosenServiceMethods);
         Long expectedVersion = claim.getDraftVersion();
         PCSCase draft = PCSCase.builder().citizenPossessionClaim(withoutServerOwnedFields(claim)).build();
         if (draftCaseDataService.hasUnsubmittedCaseData(caseReference, citizenMakePossessionClaim)) {
@@ -195,15 +193,9 @@ public class CitizenPossessionClaimCaseService {
 
     /** The claim without what only pcs-api may set, and without what describes only the request that sent it. */
     public static CitizenPossessionClaim withoutServerOwnedFields(CitizenPossessionClaim claim) {
-        CitizenClaimSubmission submission = claim.getSubmission();
         return claim.toBuilder()
             .propertyAddress(null)
             .draftVersion(null)
-            .submission(submission == null ? null : submission.toBuilder()
-                .serviceRequestReference(null)
-                .feeAmount(null)
-                .paymentStatus(null)
-                .build())
             .saveForLater(null)
             .build();
     }

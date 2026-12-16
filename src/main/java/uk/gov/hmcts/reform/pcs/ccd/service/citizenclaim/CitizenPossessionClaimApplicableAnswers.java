@@ -1,35 +1,69 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim;
 
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import java.util.List;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordGroundsForPossession;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGroundReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGroundReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundsForPossession;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundReason;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessionWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsReasonsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PrivateLandlordDiscretionaryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredMandatoryGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredDiscretionaryGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredAdditionalMandatoryGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredAdditionalDiscretionaryGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedMandatoryGround;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedDiscretionaryGround;
+import java.util.LinkedHashSet;
+import java.util.function.Function;
+import java.util.function.Consumer;
+import java.util.Objects;
+import java.util.Optional;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WalesDocuments;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.WelshCompliance;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DocumentServiceDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentStatement;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentIntervalUnit;
+import java.math.BigDecimal;
+import uk.gov.hmcts.reform.pcs.ccd.service.DailyRentCalculator;
+import org.apache.commons.lang3.StringUtils;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantCircumstances;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalReasons;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
-import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
+import org.springframework.util.CollectionUtils;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordNoticeMethods;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsProofType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClientClaimantDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeServedDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.NoticeType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimDefendant;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
+import uk.gov.hmcts.reform.pcs.ccd.domain.WalesNoticeDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNotice;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeMethod;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimNoticeType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimOtherInformation;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPaymentPattern;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimServiceDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimantKind;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordAssuredGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.PrivateLandlordRegulatedGround;
-import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -58,22 +92,28 @@ public class CitizenPossessionClaimApplicableAnswers {
         reduceClaimant(applicable.getClaimant());
         reduceAdditionalClaimants(applicable);
         reduceDefendants(applicable);
-        reduceTenancy(applicable.getTenancy(), applicable.isWales());
+        reduceTenancyLicence(applicable);
+        reduceWalesAnswers(applicable);
         reduceGrounds(applicable);
         if (!applicable.hasRentArrearsGround()) {
+            applicable.setRentDetails(null);
             applicable.setRentArrears(null);
+            applicable.setArrearsJudgmentWanted(null);
+            applicable.setRentStatement(null);
         }
-        reduceRentArrears(applicable.getRentArrears());
-        applicable.setNotice(reduceNotice(applicable.getNotice(), applicable.isWales()));
+        reduceRentArrears(applicable);
+        reduceNotice(applicable);
         reduceArrearsAtNoticeDate(applicable);
-        reduceOtherInformation(applicable.getOtherInformation(), applicable.isWales());
+        reduceCircumstances(applicable);
+        reduceOtherInformation(applicable);
+        reduceStatementOfTruth(applicable.getStatementOfTruth());
         reduceHelpWithFees(applicable.getHelpWithFees());
 
         return applicable;
     }
 
     private static void reduceAdditionalClaimants(CitizenPossessionClaim claim) {
-        if (claim.getClaimant() == null || claim.getClaimant().getMultipleClaimants() != VerticalYesNo.YES) {
+        if (claim.getHasAdditionalClaimants() != VerticalYesNo.YES) {
             claim.setAdditionalClaimants(null);
             return;
         }
@@ -83,14 +123,23 @@ public class CitizenPossessionClaimApplicableAnswers {
         claim.getAdditionalClaimants().forEach(item -> reduceClaimant(item != null ? item.getValue() : null));
     }
 
-    private static void reduceClaimant(CitizenClaimantDetails claimant) {
-        if (claimant == null) {
-            return;
+    private static void reduceClaimant(ClientClaimantDetails claimant) {
+        if (claimant != null) {
+            reduceClaimantDetails(claimant, claimant.getClientClaimantType() != null);
         }
-        if (claimant.getIndividualOrOrganisation() == CitizenClaimantKind.ORGANISATION) {
+    }
+
+    private static void reduceClaimant(AdditionalClaimantDetails claimant) {
+        if (claimant != null) {
+            reduceClaimantDetails(claimant, claimant.getClaimantType() != null);
+        }
+    }
+
+    private static void reduceClaimantDetails(ClaimantContactDetails claimant, boolean typeAnswered) {
+        if (claimant.isOrganisation()) {
             claimant.setFirstName(null);
             claimant.setLastName(null);
-        } else if (claimant.getIndividualOrOrganisation() == CitizenClaimantKind.INDIVIDUAL) {
+        } else if (typeAnswered) {
             claimant.setOrganisationName(null);
         }
         if (claimant.getContactByPhone() != VerticalYesNo.YES) {
@@ -109,7 +158,7 @@ public class CitizenPossessionClaimApplicableAnswers {
             claim.setDefendants(new ArrayList<>(claim.getDefendants().subList(0, 1)));
         }
         claim.getDefendants().forEach(item -> {
-            CitizenClaimDefendant defendant = item != null ? item.getValue() : null;
+            DefendantDetails defendant = item != null ? item.getValue() : null;
             if (defendant == null) {
                 return;
             }
@@ -118,48 +167,57 @@ public class CitizenPossessionClaimApplicableAnswers {
                 defendant.setLastName(null);
             }
             if (defendant.getAddressKnown() != VerticalYesNo.YES) {
-                defendant.setAddressSameAsProperty(null);
-                defendant.setAddress(null);
-            } else if (defendant.getAddressSameAsProperty() == VerticalYesNo.YES) {
-                defendant.setAddress(null);
+                defendant.setAddressSameAsPossession(null);
+                defendant.setCorrespondenceAddress(null);
+            } else if (defendant.getAddressSameAsPossession() == VerticalYesNo.YES) {
+                defendant.setCorrespondenceAddress(null);
             }
         });
     }
 
-    private static void reduceTenancy(CitizenClaimTenancy tenancy, boolean wales) {
+    private static void reduceTenancyLicence(CitizenPossessionClaim claim) {
+        if (claim.isWales()) {
+            claim.setTenancyLicenceDetails(null);
+            OccupationLicenceDetailsWales contract = claim.getOccupationLicenceDetailsWales();
+            if (contract == null) {
+                return;
+            }
+            if (contract.getOccupationLicenceTypeWales() != OccupationLicenceTypeWales.OTHER) {
+                contract.setOtherLicenceTypeDetails(null);
+            }
+            if (contract.getHasCopyOfLicence() == VerticalYesNo.NO) {
+                contract.setLicenceDocuments(null);
+            } else {
+                contract.setReasonsForNoLicenceDocuments(null);
+            }
+            return;
+        }
+        claim.setOccupationLicenceDetailsWales(null);
+        TenancyLicenceDetails tenancy = claim.getTenancyLicenceDetails();
         if (tenancy == null) {
             return;
         }
-        if (wales) {
-            tenancy.setTenancyType(null);
+        if (tenancy.getPrivateLandlordTypeOfTenancyLicence() != PrivateLandlordTenancyLicenceType.OTHER) {
+            tenancy.setDetailsOfOtherTypeOfTenancyLicence(null);
+        }
+        if (tenancy.getHasCopyOfTenancyLicence() == VerticalYesNo.NO) {
+            tenancy.setTenancyLicenceDocuments(null);
         } else {
-            tenancy.setOccupationContractType(null);
+            tenancy.setReasonsForNoTenancyLicenceDocuments(null);
         }
-        if (tenancy.getTenancyType() != CitizenClaimTenancyType.OTHER) {
-            tenancy.setOtherTenancyTypeDetails(null);
+    }
+
+    private static void reduceWalesAnswers(CitizenPossessionClaim claim) {
+        if (!claim.isWales()) {
+            claim.setRequiredDocumentsWales(null);
+            claim.setWelshCompliance(null);
+            return;
         }
-        if (tenancy.getOccupationContractType() != OccupationLicenceTypeWales.OTHER) {
-            tenancy.setOtherOccupationContractDetails(null);
+        if (claim.getRequiredDocumentsWales() != null) {
+            reduceRequiredDocuments(claim.getRequiredDocumentsWales());
         }
-        if (tenancy.getTenancyAgreementAvailable() == VerticalYesNo.NO) {
-            tenancy.setTenancyAgreementDocuments(null);
-        } else {
-            tenancy.setNoTenancyAgreementReason(null);
-        }
-        if (wales) {
-            reduceRequiredDocuments(tenancy);
-            reduceWalesLandlordAnswers(tenancy);
-        } else {
-            clearWalesLandlordAnswers(tenancy);
-            tenancy.setHasEnergyPerformanceCertificate(null);
-            tenancy.setEnergyPerformanceDocuments(null);
-            tenancy.setNoEnergyPerformanceCertificateReason(null);
-            tenancy.setHasGasSafetyReport(null);
-            tenancy.setGasSafetyReportDocuments(null);
-            tenancy.setNoGasSafetyReportReason(null);
-            tenancy.setHasElectricalInstallationConditionReport(null);
-            tenancy.setElectricalInstallationDocuments(null);
-            tenancy.setNoElectricalInstallationConditionReason(null);
+        if (claim.getWelshCompliance() != null) {
+            reduceWalesLandlordAnswers(claim.getWelshCompliance());
         }
     }
 
@@ -167,7 +225,7 @@ public class CitizenPossessionClaimApplicableAnswers {
      * The service of the three documents, the written terms, Rent Smart Wales, deposit and HMO answers: only for a
      * property in Wales, and each only down the branch the claimant took.
      */
-    private static void reduceWalesLandlordAnswers(CitizenClaimTenancy tenancy) {
+    private static void reduceWalesLandlordAnswers(WelshCompliance tenancy) {
         tenancy.setEnergyPerformanceService(reduceServed(tenancy.getEnergyPerformanceServed(),
                                                          tenancy.getEnergyPerformanceService()));
         if (tenancy.getEnergyPerformanceServed() != VerticalYesNo.NO) {
@@ -228,7 +286,7 @@ public class CitizenPossessionClaimApplicableAnswers {
         }
     }
 
-    private static CitizenClaimServiceDetails reduceServed(VerticalYesNo served, CitizenClaimServiceDetails service) {
+    private static DocumentServiceDetails reduceServed(VerticalYesNo served, DocumentServiceDetails service) {
         if (served != VerticalYesNo.YES || service == null) {
             return null;
         }
@@ -236,303 +294,380 @@ public class CitizenPossessionClaimApplicableAnswers {
         return service;
     }
 
-    private static void clearWalesLandlordAnswers(CitizenClaimTenancy tenancy) {
-        tenancy.setEnergyPerformanceServed(null);
-        tenancy.setNoEnergyPerformanceServedReason(null);
-        tenancy.setEnergyPerformanceService(null);
-        tenancy.setGasSafetyReportServed(null);
-        tenancy.setNoGasSafetyReportServedReason(null);
-        tenancy.setGasSafetyReportService(null);
-        tenancy.setElectricalInstallationServed(null);
-        tenancy.setNoElectricalInstallationServedReason(null);
-        tenancy.setElectricalInstallationService(null);
-        tenancy.setWrittenTermsServed(null);
-        tenancy.setWrittenTermsService(null);
-        tenancy.setWrittenTermsAvailable(null);
-        tenancy.setNoWrittenTermsReason(null);
-        tenancy.setWrittenTermsDocuments(null);
-        tenancy.setRentSmartWalesLicensed(null);
-        tenancy.setLandlordRegistrationNumber(null);
-        tenancy.setLicensedAgentAppointed(null);
-        tenancy.setLicensedAgentName(null);
-        tenancy.setLicensedAgentRegistrationNumber(null);
-        tenancy.setDepositReceived(null);
-        tenancy.setDepositProtected(null);
-        tenancy.setDepositSchemeNumber(null);
-        tenancy.setDepositNotProtectedReason(null);
-        tenancy.setHouseInMultipleOccupation(null);
-        tenancy.setHmoLicenceAvailable(null);
-        tenancy.setNoHmoLicenceReason(null);
-        tenancy.setHmoLicenceDocuments(null);
-    }
-
-    private static void reduceRequiredDocuments(CitizenClaimTenancy tenancy) {
-        if (tenancy.getHasEnergyPerformanceCertificate() == VerticalYesNo.NO) {
-            tenancy.setEnergyPerformanceDocuments(null);
+    private static void reduceRequiredDocuments(WalesDocuments documents) {
+        if (documents.getHasEnergyPerformanceCertificate() == VerticalYesNo.NO) {
+            documents.setEnergyPerformance(null);
         } else {
-            tenancy.setNoEnergyPerformanceCertificateReason(null);
+            documents.setNoEpcReason(null);
         }
-        if (tenancy.getHasGasSafetyReport() == VerticalYesNo.NO) {
-            tenancy.setGasSafetyReportDocuments(null);
+        if (documents.getHasGasSafetyReport() == VerticalYesNo.NO) {
+            documents.setGasSafetyReport(null);
         } else {
-            tenancy.setNoGasSafetyReportReason(null);
+            documents.setNoGasReportReason(null);
         }
-        if (tenancy.getHasElectricalInstallationConditionReport() == VerticalYesNo.NO) {
-            tenancy.setElectricalInstallationDocuments(null);
+        if (documents.getHasElectricalInstallationConditionReport() == VerticalYesNo.NO) {
+            documents.setElectricalInstallation(null);
         } else {
-            tenancy.setNoElectricalInstallationConditionReason(null);
+            documents.setNoEicrReason(null);
         }
     }
 
+    /**
+     * Keeps only the grounds fields the tenancy or contract asks, and within them only the answers down the branch
+     * taken and the reasons of the grounds chosen.
+     */
     private static void reduceGrounds(CitizenPossessionClaim claim) {
-        CitizenClaimGrounds grounds = claim.getGrounds();
+        boolean assured = !claim.isWales() && !claim.isOtherTenancy() && !claim.isExcludedTenancy()
+            && !claim.isRegulatedTenancy();
+        final boolean introductoryDemotedOther = claim.isOtherTenancy() || claim.isExcludedTenancy();
+        if (!assured) {
+            claim.setClaimDueToRentArrears(null);
+            claim.setHasOtherAdditionalGrounds(null);
+            claim.setAssuredRentArrearsPossessionGrounds(null);
+            claim.setAssuredGroundReasons(null);
+        }
+        if (!assured && !claim.isRegulatedTenancy()) {
+            claim.setGroundsForPossession(null);
+        }
+        if (!claim.isRegulatedTenancy()) {
+            claim.setRegulatedGroundReasons(null);
+        }
+        if (!introductoryDemotedOther) {
+            claim.setIntroductoryDemotedOrOtherGroundsForPossession(null);
+            claim.setIntroductoryDemotedOtherGroundReason(null);
+        }
+        if (!claim.isWales() || claim.isOtherTenancy() || claim.isSecureContract()) {
+            claim.setGroundsForPossessionWales(null);
+        }
+        if (!claim.isSecureContract() || claim.isOtherTenancy()) {
+            claim.setSecureContractGroundsForPossessionWales(null);
+        }
+        if (!claim.isWales() || claim.isOtherTenancy()) {
+            claim.setGroundsReasonsWales(null);
+        }
+
+        if (assured) {
+            reduceAssuredGrounds(claim);
+        } else if (claim.isRegulatedTenancy()) {
+            reduceRegulatedGrounds(claim);
+        } else if (introductoryDemotedOther) {
+            reduceIntroductoryDemotedOtherGrounds(claim);
+        } else {
+            reduceWalesGrounds(claim);
+        }
+    }
+
+    private static void reduceAssuredGrounds(CitizenPossessionClaim claim) {
+        PrivateLandlordGroundsForPossession grounds = Optional.ofNullable(claim.getGroundsForPossession())
+            .orElseGet(PrivateLandlordGroundsForPossession::new);
+        grounds.setRegulatedMandatoryGrounds(null);
+        grounds.setRegulatedDiscretionaryGrounds(null);
+        grounds.setRegulatedOtherGroundDescription(null);
+        grounds.setRegulatedOwedRent(null);
+        Set<PrivateLandlordAssuredGround> chosen = new LinkedHashSet<>();
+        if (claim.getClaimDueToRentArrears() == YesOrNo.YES) {
+            grounds.setNoArrearsMandatoryGrounds(null);
+            grounds.setNoArrearsDiscretionaryGrounds(null);
+            grounds.setNoArrearsOtherGround(null);
+            grounds.setNoArrearsOtherGroundDescription(null);
+            if (claim.getHasOtherAdditionalGrounds() != YesOrNo.YES) {
+                grounds.setAdditionalMandatoryGrounds(null);
+                grounds.setAdditionalDiscretionaryGrounds(null);
+                grounds.setAdditionalOtherGround(null);
+            }
+            if (CollectionUtils.isEmpty(grounds.getAdditionalOtherGround())) {
+                grounds.setAdditionalOtherGroundDescription(null);
+            }
+            addGrounds(chosen, grounds.getAdditionalMandatoryGrounds(),
+                       PrivateLandlordAssuredAdditionalMandatoryGround::getGround);
+            addGrounds(chosen, grounds.getAdditionalDiscretionaryGrounds(),
+                       PrivateLandlordAssuredAdditionalDiscretionaryGround::getGround);
+        } else {
+            claim.setAssuredRentArrearsPossessionGrounds(null);
+            claim.setHasOtherAdditionalGrounds(null);
+            grounds.setAdditionalMandatoryGrounds(null);
+            grounds.setAdditionalDiscretionaryGrounds(null);
+            grounds.setAdditionalOtherGround(null);
+            grounds.setAdditionalOtherGroundDescription(null);
+            if (CollectionUtils.isEmpty(grounds.getNoArrearsOtherGround())) {
+                grounds.setNoArrearsOtherGroundDescription(null);
+            }
+            addGrounds(chosen, grounds.getNoArrearsMandatoryGrounds(),
+                    PrivateLandlordAssuredMandatoryGround::getGround);
+            addGrounds(chosen, grounds.getNoArrearsDiscretionaryGrounds(),
+                       PrivateLandlordAssuredDiscretionaryGround::getGround);
+        }
+        PrivateLandlordAssuredGroundReasons given = claim.getAssuredGroundReasons();
+        if (given != null) {
+            PrivateLandlordAssuredGroundReasons kept = new PrivateLandlordAssuredGroundReasons();
+            chosen.stream().filter(ground -> !ground.isRentArrears())
+                .forEach(ground -> kept.setReasonFor(ground, given.reasonFor(ground)));
+            claim.setAssuredGroundReasons(kept);
+        }
+    }
+
+    private static void reduceRegulatedGrounds(CitizenPossessionClaim claim) {
+        PrivateLandlordGroundsForPossession grounds = claim.getGroundsForPossession();
         if (grounds == null) {
             return;
         }
-        if (!claim.isRegulatedTenancy()) {
-            grounds.setRegulatedGrounds(null);
-            grounds.setRegulatedGroundReasons(null);
-        }
-        if (claim.isOtherTenancy()) {
-            reduceOtherTenancyGrounds(grounds);
-            return;
-        }
-        grounds.setOtherTenancyGrounds(null);
-        grounds.setOtherTenancyGroundReasons(null);
-        if (claim.isWales()) {
-            clearExcludedGrounds(grounds);
-            reduceWalesGrounds(grounds, claim.isSecureContract());
-            return;
-        }
-        clearWalesGrounds(grounds);
-        if (claim.isRegulatedTenancy()) {
-            clearExcludedGrounds(grounds);
-            reduceRegulatedGrounds(grounds);
-            return;
-        }
-        if (claim.isExcludedTenancy()) {
-            reduceExcludedGrounds(grounds);
-            return;
-        }
-        clearExcludedGrounds(grounds);
-        if (grounds.getHasRentArrearsGrounds() == VerticalYesNo.NO) {
-            grounds.setRentArrearsGrounds(null);
-        }
-        if (grounds.getHasOtherGrounds() == VerticalYesNo.NO) {
-            grounds.setOtherGrounds(null);
-        }
-        Set<PrivateLandlordAssuredGround> selected = grounds.allGrounds();
-        if (!selected.contains(PrivateLandlordAssuredGround.OTHER)) {
-            grounds.setOtherGroundsDetails(null);
-        }
-        if (grounds.getGroundReasons() != null) {
-            // Only grounds other than rent arrears and OTHER are asked for a reason
-            grounds.setGroundReasons(grounds.getGroundReasons().stream()
-                                         .filter(item -> item != null && item.getValue() != null)
-                                         .filter(item -> isAskedForAReason(item.getValue().getGround(), selected))
-                                         .toList());
-        }
-    }
-
-    private static void reduceExcludedGrounds(CitizenClaimGrounds grounds) {
-        grounds.setHasRentArrearsGrounds(null);
-        grounds.setRentArrearsGrounds(null);
-        grounds.setHasOtherGrounds(null);
-        grounds.setOtherGrounds(null);
-        grounds.setOtherGroundsDetails(null);
-        grounds.setGroundReasons(null);
-        if (grounds.getHasExcludedGrounds() != VerticalYesNo.YES) {
-            grounds.setExcludedGrounds(null);
-        }
-        if (grounds.getExcludedGrounds() == null
-            || !grounds.getExcludedGrounds().contains(IntroductoryDemotedOrOtherGrounds.OTHER)) {
-            grounds.setExcludedOtherGroundDetails(null);
-        }
-    }
-
-    private static void reduceRegulatedGrounds(CitizenClaimGrounds grounds) {
-        grounds.setRentArrearsGrounds(null);
-        grounds.setHasOtherGrounds(null);
-        grounds.setGroundReasons(null);
-        boolean hasOther = grounds.hasOtherGround();
-        grounds.setOtherGrounds(hasOther ? EnumSet.of(PrivateLandlordAssuredGround.OTHER) : null);
-        if (!hasOther) {
-            grounds.setOtherGroundsDetails(null);
-        }
-        Set<PrivateLandlordRegulatedGround> chosen = grounds.chosenRegulatedGrounds();
-        grounds.setRegulatedGrounds(chosen.isEmpty() ? null : EnumSet.copyOf(chosen));
-        // Whether rent is owed is asked only with Ground 1
+        PrivateLandlordGroundsForPossession regulated = PrivateLandlordGroundsForPossession.builder()
+            .regulatedMandatoryGrounds(grounds.getRegulatedMandatoryGrounds())
+            .regulatedDiscretionaryGrounds(grounds.getRegulatedDiscretionaryGrounds())
+            .regulatedOtherGroundDescription(grounds.getRegulatedOtherGroundDescription())
+            .regulatedOwedRent(grounds.getRegulatedOwedRent())
+            .build();
+        claim.setGroundsForPossession(regulated);
+        Set<PrivateLandlordRegulatedGround> chosen = new LinkedHashSet<>();
+        addGrounds(chosen, regulated.getRegulatedMandatoryGrounds(),
+                PrivateLandlordRegulatedMandatoryGround::getGround);
+        addGrounds(chosen, regulated.getRegulatedDiscretionaryGrounds(),
+                   PrivateLandlordRegulatedDiscretionaryGround::getGround);
+        // Asked only with Ground 1
         if (!chosen.contains(PrivateLandlordRegulatedGround.REGULATED_GROUND_1)) {
-            grounds.setHasRentArrearsGrounds(null);
+            regulated.setRegulatedOwedRent(null);
         }
-        if (grounds.getRegulatedGroundReasons() != null) {
-            grounds.setRegulatedGroundReasons(grounds.getRegulatedGroundReasons().stream()
-                                                  .filter(item -> item != null && item.getValue() != null)
-                                                  .filter(item -> chosen.contains(item.getValue().getGround()))
-                                                  .toList());
+        boolean others =
+            contains(regulated.getRegulatedMandatoryGrounds(), PrivateLandlordRegulatedMandatoryGround.OTHERS)
+            || contains(regulated.getRegulatedDiscretionaryGrounds(),
+                    PrivateLandlordRegulatedDiscretionaryGround.OTHERS);
+        if (!others) {
+            regulated.setRegulatedOtherGroundDescription(null);
         }
-    }
-
-    private static void clearExcludedGrounds(CitizenClaimGrounds grounds) {
-        grounds.setHasExcludedGrounds(null);
-        grounds.setExcludedGrounds(null);
-        grounds.setExcludedOtherGroundDetails(null);
-        grounds.setExcludedReason(null);
-    }
-
-    private static void clearWalesGrounds(CitizenClaimGrounds grounds) {
-        grounds.setWalesDiscretionaryGrounds(null);
-        grounds.setWalesMandatoryGrounds(null);
-        grounds.setWalesEstateManagementGrounds(null);
-        grounds.setWalesGroundReasons(null);
-    }
-
-    private static void clearAssuredGrounds(CitizenClaimGrounds grounds) {
-        grounds.setHasRentArrearsGrounds(null);
-        grounds.setRentArrearsGrounds(null);
-        grounds.setHasOtherGrounds(null);
-        grounds.setOtherGrounds(null);
-        grounds.setOtherGroundsDetails(null);
-        grounds.setGroundReasons(null);
-    }
-
-    private static void reduceOtherTenancyGrounds(CitizenClaimGrounds grounds) {
-        clearAssuredGrounds(grounds);
-        clearExcludedGrounds(grounds);
-        clearWalesGrounds(grounds);
-        Set<IntroductoryDemotedOrOtherGrounds> chosen = grounds.chosenOtherTenancyGrounds();
-        grounds.setOtherTenancyGrounds(chosen.isEmpty() ? null : EnumSet.copyOf(chosen));
-        if (grounds.getOtherTenancyGroundReasons() != null) {
-            // Rent arrears is not asked for a reason
-            grounds.setOtherTenancyGroundReasons(grounds.getOtherTenancyGroundReasons().stream()
-                .filter(item -> item != null && item.getValue() != null)
-                .filter(item -> chosen.contains(item.getValue().getGround()))
-                .filter(item -> item.getValue().getGround() != IntroductoryDemotedOrOtherGrounds.RENT_ARREARS)
-                .toList());
+        PrivateLandlordRegulatedGroundReasons given = claim.getRegulatedGroundReasons();
+        if (given != null) {
+            PrivateLandlordRegulatedGroundReasons kept = new PrivateLandlordRegulatedGroundReasons();
+            chosen.forEach(ground -> kept.setReasonFor(ground, given.reasonFor(ground)));
+            claim.setRegulatedGroundReasons(kept);
         }
     }
 
-    private static void reduceWalesGrounds(CitizenClaimGrounds grounds, boolean secureContract) {
-        grounds.setHasOtherGrounds(null);
-        grounds.setRentArrearsGrounds(null);
-        grounds.setGroundReasons(null);
-        Set<PrivateLandlordAssuredGround> other = grounds.getOtherGrounds();
-        boolean hasOther = other != null && other.contains(PrivateLandlordAssuredGround.OTHER);
-        grounds.setOtherGrounds(hasOther ? EnumSet.of(PrivateLandlordAssuredGround.OTHER) : null);
-        if (!hasOther) {
-            grounds.setOtherGroundsDetails(null);
-        }
-        if (secureContract && grounds.getWalesMandatoryGrounds() != null) {
-            grounds.setWalesMandatoryGrounds(grounds.getWalesMandatoryGrounds().stream()
-                .filter(ground -> ground != null && CitizenClaimGrounds.isOfferedOnSecureContract(ground))
-                .collect(Collectors.toCollection(HashSet::new)));
-        }
-        Set<DiscretionaryGroundWales> discretionary = grounds.getWalesDiscretionaryGrounds();
-        if (discretionary == null || !discretionary.contains(DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160)) {
-            grounds.setWalesEstateManagementGrounds(null);
-        }
-        if (grounds.getWalesGroundReasons() != null) {
-            Set<String> asked = grounds.walesGroundCodesNeedingReasons();
-            grounds.setWalesGroundReasons(grounds.getWalesGroundReasons().stream()
-                                              .filter(item -> item != null && item.getValue() != null)
-                                              .filter(item -> asked.contains(item.getValue().getGround()))
-                                              .toList());
-        }
-    }
-
-    private static boolean isAskedForAReason(PrivateLandlordAssuredGround ground,
-                                             Set<PrivateLandlordAssuredGround> selected) {
-        return ground != null
-            && selected.contains(ground)
-            && !ground.isRentArrears()
-            && ground != PrivateLandlordAssuredGround.OTHER;
-    }
-
-    private static void reduceRentArrears(CitizenClaimRentArrears rentArrears) {
-        if (rentArrears == null) {
+    private static void reduceIntroductoryDemotedOtherGrounds(CitizenPossessionClaim claim) {
+        IntroductoryDemotedOtherGroundsForPossession grounds =
+            claim.getIntroductoryDemotedOrOtherGroundsForPossession();
+        IntroductoryDemotedOtherGroundReason given =
+            Optional.ofNullable(claim.getIntroductoryDemotedOtherGroundReason())
+            .orElseGet(IntroductoryDemotedOtherGroundReason::new);
+        if (grounds == null) {
             return;
         }
-        if (rentArrears.getRentFrequency() != RentPaymentFrequency.OTHER) {
-            rentArrears.setOtherFrequencyDetails(null);
-            rentArrears.setRentPaymentPattern(null);
+        // An "Other" tenancy or contract asks for its grounds straight away
+        if (claim.isOtherTenancy()) {
+            grounds.setHasIntroductoryDemotedOtherGroundsForPossession(VerticalYesNo.YES);
         }
-        if (rentArrears.getRentPaymentPattern() != CitizenClaimRentPaymentPattern.FIXED_INTERVALS) {
-            rentArrears.setRentIntervalCount(null);
-            rentArrears.setRentIntervalUnit(null);
+        IntroductoryDemotedOtherGroundReason kept = new IntroductoryDemotedOtherGroundReason();
+        if (grounds.getHasIntroductoryDemotedOtherGroundsForPossession() != VerticalYesNo.YES) {
+            grounds.setIntroductoryDemotedOrOtherGrounds(null);
+            grounds.setOtherGroundDescription(null);
+            kept.setNoGrounds(given.getNoGrounds());
+            claim.setIntroductoryDemotedOtherGroundReason(kept);
+            return;
         }
-        CitizenClaimRentProofType proofType = rentArrears.getProofType();
-        // Asked only to lay out a created rent statement in months
-        if (rentArrears.getRentFrequency() != RentPaymentFrequency.MONTHLY
-            || proofType != CitizenClaimRentProofType.TABLE) {
-            rentArrears.setRentDueDay(null);
+        Set<IntroductoryDemotedOrOtherGrounds> chosen =
+            Optional.ofNullable(grounds.getIntroductoryDemotedOrOtherGrounds())
+            .orElse(Set.of());
+        if (!chosen.contains(IntroductoryDemotedOrOtherGrounds.OTHER) || claim.isOtherTenancy()) {
+            grounds.setOtherGroundDescription(null);
         }
-        if (rentArrears.getRentFrequency() != RentPaymentFrequency.WEEKLY
-            || proofType != CitizenClaimRentProofType.TABLE) {
-            rentArrears.setRentDueWeekday(null);
+        if (chosen.contains(IntroductoryDemotedOrOtherGrounds.ANTI_SOCIAL)) {
+            kept.setAntiSocialBehaviourGround(given.getAntiSocialBehaviourGround());
         }
-        if (proofType != CitizenClaimRentProofType.UPLOAD_STATEMENT) {
-            rentArrears.setRentStatementDocuments(null);
+        if (chosen.contains(IntroductoryDemotedOrOtherGrounds.BREACH_OF_THE_TENANCY)) {
+            kept.setBreachOfTheTenancyGround(given.getBreachOfTheTenancyGround());
         }
-        if (proofType != CitizenClaimRentProofType.TABLE) {
-            rentArrears.setRentHistoryTable(null);
+        if (chosen.contains(IntroductoryDemotedOrOtherGrounds.ABSOLUTE_GROUNDS)) {
+            kept.setAbsoluteGrounds(given.getAbsoluteGrounds());
+        }
+        if (chosen.contains(IntroductoryDemotedOrOtherGrounds.OTHER)) {
+            kept.setOtherGround(given.getOtherGround());
+        }
+        claim.setIntroductoryDemotedOtherGroundReason(kept);
+    }
+
+    private static void reduceWalesGrounds(CitizenPossessionClaim claim) {
+        boolean secure = claim.isSecureContract();
+        List<Enum<?>> chosen = new ArrayList<>();
+        if (secure) {
+            SecureContractGroundsForPossessionWales grounds = claim.getSecureContractGroundsForPossessionWales();
+            if (grounds == null) {
+                return;
+            }
+            grounds.setDiscretionaryGrounds(null);
+            grounds.setPrivateLandlordDiscretionaryGrounds(withoutNulls(grounds
+                .getPrivateLandlordDiscretionaryGrounds()));
+            grounds.setMandatoryGrounds(withoutNulls(grounds.getMandatoryGrounds()));
+            grounds.setEstateManagementGrounds(withoutNulls(grounds.getEstateManagementGrounds()));
+            reduceWalesOthersAndEstate(grounds.getPrivateLandlordDiscretionaryGrounds(),
+                    grounds::setPrivateLandlordOtherGroundsDetails,
+                                       grounds::setEstateManagementGrounds);
+            Optional.ofNullable(grounds.getPrivateLandlordDiscretionaryGrounds()).ifPresent(chosen::addAll);
+            Optional.ofNullable(grounds.getEstateManagementGrounds()).ifPresent(chosen::addAll);
+            Optional.ofNullable(grounds.getMandatoryGrounds()).ifPresent(chosen::addAll);
+        } else {
+            GroundsForPossessionWales grounds = claim.getGroundsForPossessionWales();
+            if (grounds == null) {
+                return;
+            }
+            grounds.setDiscretionaryGrounds(null);
+            grounds.setPrivateLandlordDiscretionaryGrounds(withoutNulls(grounds
+                .getPrivateLandlordDiscretionaryGrounds()));
+            grounds.setMandatoryGrounds(withoutNulls(grounds.getMandatoryGrounds()));
+            grounds.setEstateManagementGrounds(withoutNulls(grounds.getEstateManagementGrounds()));
+            reduceWalesOthersAndEstate(grounds.getPrivateLandlordDiscretionaryGrounds(),
+                    grounds::setPrivateLandlordOtherGroundsDetails,
+                                       grounds::setEstateManagementGrounds);
+            Optional.ofNullable(grounds.getPrivateLandlordDiscretionaryGrounds()).ifPresent(chosen::addAll);
+            Optional.ofNullable(grounds.getEstateManagementGrounds()).ifPresent(chosen::addAll);
+            Optional.ofNullable(grounds.getMandatoryGrounds()).ifPresent(chosen::addAll);
+        }
+        GroundsReasonsWales given = claim.getGroundsReasonsWales();
+        if (given != null) {
+            GroundsReasonsWales kept = new GroundsReasonsWales();
+            chosen.stream().filter(Objects::nonNull).forEach(ground -> WalesGroundReasonFields.forGround(ground, secure)
+                .ifPresent(field -> field.setter().accept(kept, field.getter().apply(given))));
+            claim.setGroundsReasonsWales(kept);
         }
     }
 
-    private static CitizenClaimNotice reduceNotice(CitizenClaimNotice notice, boolean wales) {
-        if (notice == null) {
-            return null;
+    private static void reduceWalesOthersAndEstate(Set<PrivateLandlordDiscretionaryGroundWales> discretionary,
+                                                   Consumer<String> othersDetails,
+                                                   Consumer<Set<EstateManagementGroundsWales>> estateGrounds) {
+        if (!contains(discretionary, PrivateLandlordDiscretionaryGroundWales.OTHERS)) {
+            othersDetails.accept(null);
         }
-        if (notice.getNoticeServed() != VerticalYesNo.YES) {
-            return CitizenClaimNotice.builder()
-                .noticeServed(notice.getNoticeServed())
-                .noNoticeReason(notice.getNoNoticeReason())
-                .build();
+        if (!contains(discretionary, PrivateLandlordDiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160)) {
+            estateGrounds.accept(null);
         }
-        notice.setNoNoticeReason(null);
+    }
+
+    private static <E, G> void addGrounds(Set<G> into, Set<E> chosen, Function<E, G> ground) {
+        if (chosen != null) {
+            chosen.stream().filter(Objects::nonNull).map(ground).filter(Objects::nonNull).forEach(into::add);
+        }
+    }
+
+    private static <T> Set<T> withoutNulls(Set<T> chosen) {
+        return chosen == null ? null : chosen.stream().filter(Objects::nonNull)
+            .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    private static <T> boolean contains(Set<T> chosen, T value) {
+        return chosen != null && chosen.contains(value);
+    }
+
+    private static void reduceRentArrears(CitizenPossessionClaim claim) {
+        RentDetails rent = claim.getRentDetails();
+        RentArrearsSection rentArrears = claim.getRentArrears();
+        CitizenClaimRentStatement statement = claim.getRentStatement();
+        RentPaymentFrequency frequency = rent != null ? rent.getFrequency() : null;
+        RentArrearsProofType proofType = rentArrears != null ? rentArrears.getProofType() : null;
+        if (statement != null) {
+            if (frequency != RentPaymentFrequency.OTHER) {
+                statement.setRentPaymentPattern(null);
+            }
+            if (statement.getRentPaymentPattern() != CitizenClaimRentPaymentPattern.FIXED_INTERVALS) {
+                statement.setRentIntervalCount(null);
+                statement.setRentIntervalUnit(null);
+            }
+            // Asked only to lay out a created rent statement in months or weeks
+            if (frequency != RentPaymentFrequency.MONTHLY || proofType != RentArrearsProofType.TABLE) {
+                statement.setRentDueDay(null);
+            }
+            if (frequency != RentPaymentFrequency.WEEKLY || proofType != RentArrearsProofType.TABLE) {
+                statement.setRentDueWeekday(null);
+            }
+            if (proofType != RentArrearsProofType.TABLE) {
+                statement.setRentHistoryTable(null);
+            }
+        }
+        if (rentArrears != null) {
+            if (proofType != RentArrearsProofType.UPLOAD_STATEMENT) {
+                rentArrears.setStatementDocuments(null);
+            }
+            rentArrears.setRecoveryAttemptDetails(blankToNull(rentArrears.getRecoveryAttemptDetails()));
+            rentArrears.setRecoveryAttempted(VerticalYesNo.from(rentArrears.getRecoveryAttemptDetails() != null));
+        }
+        if (rent != null) {
+            deriveDailyRent(rent, statement);
+        }
+    }
+
+    /**
+     * The daily rent and, for an Other frequency, its description, worked out as the legal representative's rent
+     * page does: from the frequency, or from the payment pattern the citizen chose.
+     */
+    private static void deriveDailyRent(RentDetails rent, CitizenClaimRentStatement statement) {
+        final BigDecimal rentAmount = rent.getCurrentRent();
+        final RentPaymentFrequency frequency = rent.getFrequency();
+        rent.setOtherFrequency(null);
+        rent.setDailyCharge(null);
+        rent.setCalculatedDailyCharge(null);
+        rent.setPerDayCorrect(null);
+        rent.setAmendedDailyCharge(null);
+        rent.setFormattedCalculatedDailyCharge(null);
+        if (frequency == RentPaymentFrequency.OTHER) {
+            CitizenClaimRentPaymentPattern pattern = statement != null ? statement.getRentPaymentPattern() : null;
+            if (pattern == null) {
+                return;
+            }
+            Integer count = statement.getRentIntervalCount();
+            CitizenClaimRentIntervalUnit unit = statement.getRentIntervalUnit();
+            if (pattern != CitizenClaimRentPaymentPattern.FIXED_INTERVALS || count == null || count < 1
+                || unit == null) {
+                rent.setOtherFrequency(pattern.getTenancyLabel());
+                return;
+            }
+            rent.setOtherFrequency(count == 1 ? "Every " + unit.getSingular() : "Every " + count + " " + unit.plural());
+            if (rentAmount != null) {
+                rent.setDailyCharge(DailyRentCalculator.calculate(rentAmount, count, unit));
+            }
+        } else if (frequency != null && rentAmount != null) {
+            rent.setCalculatedDailyCharge(DailyRentCalculator.calculate(rentAmount, frequency));
+        }
+    }
+
+    private static void reduceNotice(CitizenPossessionClaim claim) {
+        boolean wales = claim.isWales();
+        WalesNoticeDetails walesNotice = claim.getWalesNoticeDetails();
+        if (wales) {
+            claim.setNoticeServed(null);
+            claim.setNoticeNotServedReason(null);
+        } else {
+            claim.setWalesNoticeDetails(null);
+        }
+        if (!claim.noticeWasServed()) {
+            claim.setNoticeServedDetails(null);
+            if (walesNotice != null && wales) {
+                walesNotice.setTypeOfNoticeServed(null);
+            }
+            return;
+        }
+        if (wales) {
+            walesNotice.setNoticeStatement(null);
+        } else {
+            claim.setNoticeNotServedReason(null);
+        }
+        NoticeServedDetails details = claim.getNoticeServedDetails();
+        if (details == null) {
+            return;
+        }
         // Wales types the notice served in; England chooses it
         if (wales) {
-            notice.setNoticeType(null);
+            details.setNoticeType(null);
+        }
+        if (details.getNoticeType() != NoticeType.OTHER) {
+            details.setOtherNoticeTypeDetails(null);
+        }
+        PrivateLandlordNoticeMethods.clearUntickedMethods(details);
+        if (details.getPrivateLandlordAbleToUploadDocument() == VerticalYesNo.NO) {
+            details.setDocuments(null);
         } else {
-            notice.setWalesNoticeType(null);
+            details.setUnableToUploadReason(null);
         }
-        if (notice.getNoticeType() != CitizenClaimNoticeType.OTHER) {
-            notice.setNoticeTypeOther(null);
-        }
-        Set<CitizenClaimNoticeMethod> methods =
-            notice.getNoticeMethods() != null ? notice.getNoticeMethods() : Set.of();
-        if (!methods.contains(CitizenClaimNoticeMethod.FIRST_CLASS_POST)) {
-            notice.setPostedDate(null);
-        }
-        if (!methods.contains(CitizenClaimNoticeMethod.PERMITTED_PLACE)) {
-            notice.setDeliveredDate(null);
-        }
-        if (!methods.contains(CitizenClaimNoticeMethod.PERSONALLY_HANDED)) {
-            notice.setHandedToName(null);
-            notice.setHandedDate(null);
-        }
-        if (!methods.contains(CitizenClaimNoticeMethod.EMAIL)) {
-            notice.setEmailedTo(null);
-            notice.setEmailedDate(null);
-        }
-        if (!methods.contains(CitizenClaimNoticeMethod.OTHER_ELECTRONIC)) {
-            notice.setOtherElectronicDetails(null);
-            notice.setOtherElectronicDate(null);
-        }
-        if (!methods.contains(CitizenClaimNoticeMethod.OTHER)) {
-            notice.setOtherMethodDetails(null);
-            notice.setOtherMethodDate(null);
-        }
-        if (notice.getNoticeAvailable() == VerticalYesNo.NO) {
-            notice.setNoticeDocuments(null);
-        } else {
-            notice.setNoticeUnavailableReason(null);
-        }
-        return notice;
     }
 
     private static void reduceArrearsAtNoticeDate(CitizenPossessionClaim claim) {
-        CitizenClaimNotice notice = claim.getNotice();
-        if (claim.getRentArrears() != null && (notice == null || notice.getNoticeServed() != VerticalYesNo.YES)) {
+        if (claim.getRentArrears() != null && !claim.noticeWasServed()) {
             claim.getRentArrears().setArrearsAtNoticeDate(null);
         }
     }
@@ -549,13 +684,50 @@ public class CitizenPossessionClaimApplicableAnswers {
         }
     }
 
-    private static void reduceOtherInformation(CitizenClaimOtherInformation otherInformation, boolean wales) {
-        if (otherInformation != null && otherInformation.getHasOtherReasons() != VerticalYesNo.YES) {
-            otherInformation.setOtherReasonsDetail(null);
+    private static void reduceCircumstances(CitizenPossessionClaim claim) {
+        ClaimantCircumstances claimant = claim.getClaimantCircumstances();
+        if (claimant == null && claim.getClaimantCircumstancesAnswered() == VerticalYesNo.YES) {
+            claimant = ClaimantCircumstances.builder().build();
+            claim.setClaimantCircumstances(claimant);
         }
-        if (otherInformation != null && !wales) {
-            otherInformation.setUploadedDocumentChecklist(null);
+        if (claimant != null) {
+            claimant.setClaimantCircumstancesDetails(blankToNull(claimant.getClaimantCircumstancesDetails()));
+            claimant.setClaimantCircumstancesSelect(
+                VerticalYesNo.from(claimant.getClaimantCircumstancesDetails() != null));
         }
+        if (claim.getDefendantCircumstancesInfo() != null
+            || claim.getDefendantCircumstancesAnswered() == VerticalYesNo.YES) {
+            claim.setDefendantCircumstancesInfo(blankToNull(claim.getDefendantCircumstancesInfo()));
+            claim.setHasDefendantCircumstancesInfo(VerticalYesNo.from(claim.getDefendantCircumstancesInfo() != null));
+        }
+    }
+
+    private static void reduceOtherInformation(CitizenPossessionClaim claim) {
+        AdditionalReasons reasons = claim.getAdditionalReasonsForPossession();
+        if (reasons != null && reasons.getHasReasons() != VerticalYesNo.YES) {
+            reasons.setReasons(null);
+        }
+        if (!claim.isWales()) {
+            claim.setDocumentsYouveUploaded(null);
+        }
+    }
+
+    // A citizen signs the statement of truth as the claimant
+    private static void reduceStatementOfTruth(StatementOfTruthDetails statementOfTruth) {
+        if (statementOfTruth == null) {
+            return;
+        }
+        statementOfTruth.setCompletedBy(StatementOfTruthCompletedBy.CLAIMANT);
+        statementOfTruth.setPositionParty(blankToNull(statementOfTruth.getPositionParty()));
+        statementOfTruth.setAgreementClaimantLegalRep(null);
+        statementOfTruth.setAgreementDefendantLegalRep(null);
+        statementOfTruth.setFullNameLegalRep(null);
+        statementOfTruth.setFirmNameLegalRep(null);
+        statementOfTruth.setPositionLegalRep(null);
+    }
+
+    private static String blankToNull(String text) {
+        return StringUtils.isBlank(text) ? null : text;
     }
 
 }

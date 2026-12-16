@@ -8,10 +8,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
-import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsProofType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentStatement;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -21,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.DocumentRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.citizenclaim.CitizenClaimSubmissionRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimApplicableAnswers;
+import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
 import uk.gov.hmcts.reform.pcs.document.model.rentstatement.RentStatementPayload;
@@ -97,21 +99,29 @@ public class ClaimFormPersistenceService {
      */
     @Transactional(readOnly = true)
     public Optional<RentStatementPayload> buildRentStatementPayload(long caseReference, boolean forceEnglish) {
-        ClaimEntity claim = pcsCaseService.loadCase(caseReference).getClaims().getFirst();
+        PcsCaseEntity pcsCase = pcsCaseService.loadCase(caseReference);
+        ClaimEntity claim = pcsCase.getClaims().getFirst();
         if (!claim.isCitizenClaim()) {
             return Optional.empty();
         }
-        return submissionRepository.findByClaimId(claim.getId()).stream()
-            .findFirst()
+        return submissionRepository.findByClaimId(claim.getId())
             .map(CitizenClaimSubmissionEntity::getSubmittedClaim)
             .map(this::readClaim)
+            // the case's country decides which answers apply, whatever the submitted eligibility says
+            .map(submitted -> pcsCase.getLegislativeCountry() == null
+                ? submitted : CitizenPossessionClaimCaseService.withCaseCountry(submitted, pcsCase))
             // only what applied at submission: no rent arrears ground means no statement
             .map(applicableAnswers::of)
-            .map(CitizenPossessionClaim::getRentArrears)
-            .filter(rentArrears -> rentArrears.getProofType() == CitizenClaimRentProofType.TABLE)
-            .map(CitizenClaimRentArrears::getRentHistoryTable)
+            .filter(ClaimFormPersistenceService::provesArrearsWithCreatedStatement)
+            .map(CitizenPossessionClaim::getRentStatement)
+            .map(CitizenClaimRentStatement::getRentHistoryTable)
             .map(table -> table.stream().filter(Objects::nonNull).map(ListValue::getValue).toList())
             .flatMap(entries -> rentStatementBuilder.build(entries, useWelsh(claim) && !forceEnglish));
+    }
+
+    private static boolean provesArrearsWithCreatedStatement(CitizenPossessionClaim claim) {
+        RentArrearsSection rentArrears = claim.getRentArrears();
+        return rentArrears != null && rentArrears.getProofType() == RentArrearsProofType.TABLE;
     }
 
     /**

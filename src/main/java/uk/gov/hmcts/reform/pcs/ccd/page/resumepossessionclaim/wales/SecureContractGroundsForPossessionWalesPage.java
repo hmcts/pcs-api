@@ -17,6 +17,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractGroundsForPossessi
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.SecureContractMandatoryGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.FieldProblem;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.GroundsRules;
 
 import java.util.List;
 import java.util.Objects;
@@ -102,15 +104,17 @@ public class SecureContractGroundsForPossessionWalesPage implements CcdPageConfi
         Set<EstateManagementGroundsWales> estateManagement =
             Objects.requireNonNullElse(grounds.getEstateManagementGrounds(), Set.of());
 
-        if (discretionaryGrounds.contains(ESTATE_MANAGEMENT_GROUNDS_S160)
-                && estateManagement.isEmpty()) {
+        List<FieldProblem> groundProblems = GroundsRules.walesGrounds(
+            !discretionaryGrounds.isEmpty() || !mandatoryGrounds.isEmpty() || grounds.hasPrivateLandlordOthers(),
+            discretionaryGrounds.contains(ESTATE_MANAGEMENT_GROUNDS_S160), estateManagement);
+        if (groundProblems.contains(FieldProblem.required(GroundsRules.ESTATE_MANAGEMENT_GROUNDS))) {
             return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
                     .errorMessageOverride(
                         "Please select at least one ground in ‘Estate management grounds (section 160)’.")
                     .build();
         }
 
-        if (discretionaryGrounds.isEmpty() && mandatoryGrounds.isEmpty() && !grounds.hasPrivateLandlordOthers()) {
+        if (groundProblems.contains(FieldProblem.required(GroundsRules.GROUNDS))) {
             return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
                     .errorMessageOverride("Please select at least one ground")
                     .build();

@@ -66,10 +66,8 @@ public class DefendantResponseView {
 
     private void enrichClaimantOrganisations(PcsCaseEntity caseEntity, PossessionClaimResponse response) {
         findPrimaryClaimant(caseEntity).ifPresent(claimant -> {
-            String name = caseEntity.isCitizenClaim()
-                ? claimant.getOrgName()
-                : PartyDisplayMapper.displayName(
-                    claimant.getOrgName(), claimant.getFirstName(), claimant.getLastName());
+            String name = PartyDisplayMapper.displayName(
+                claimant.getOrgName(), claimant.getFirstName(), claimant.getLastName());
             if (StringUtils.isNotBlank(name)) {
                 response.setClaimantOrganisations(List.of(
                     ListValue.<String>builder()

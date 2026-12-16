@@ -18,6 +18,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PrivateLandlordDiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.FieldProblem;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.GroundsRules;
 import uk.gov.hmcts.reform.pcs.ccd.util.StringUtils;
 
 import java.util.ArrayList;
@@ -115,8 +117,11 @@ public class GroundsForPossessionWalesPage implements CcdPageConfiguration {
         boolean hasDiscretionary = !discretionaryGrounds.isEmpty();
         boolean hasMandatory = !mandatoryGrounds.isEmpty();
 
-        // at least one from Discretionary OR Mandatory
-        if (!hasDiscretionary && !hasMandatory && !grounds.hasPrivateLandlordOthers()) {
+        List<FieldProblem> groundProblems = GroundsRules.walesGrounds(
+            hasDiscretionary || hasMandatory || grounds.hasPrivateLandlordOthers(),
+            discretionaryGrounds.contains(DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160),
+            estateManagementGrounds);
+        if (groundProblems.contains(FieldProblem.required(GroundsRules.GROUNDS))) {
             errors.add("Please select at least one ground.");
         }
 
@@ -124,13 +129,8 @@ public class GroundsForPossessionWalesPage implements CcdPageConfiguration {
             grounds.getPrivateLandlordOtherGroundsDetails(), OTHER_GROUNDS_DETAILS_LABEL,
             TextAreaValidationService.MEDIUM_TEXT_LIMIT));
 
-        // if Estate management parent ticked, require sub-selection
-        if (discretionaryGrounds.contains(DiscretionaryGroundWales.ESTATE_MANAGEMENT_GROUNDS_S160)) {
-            boolean hasEstate = !estateManagementGrounds.isEmpty();
-
-            if (!hasEstate) {
-                errors.add("Please select at least one ground in ‘Estate management grounds (section 160)’.");
-            }
+        if (groundProblems.contains(FieldProblem.required(GroundsRules.ESTATE_MANAGEMENT_GROUNDS))) {
+            errors.add("Please select at least one ground in ‘Estate management grounds (section 160)’.");
         }
 
         if (!errors.isEmpty()) {

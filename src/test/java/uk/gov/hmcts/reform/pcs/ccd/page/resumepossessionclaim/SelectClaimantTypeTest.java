@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -133,7 +134,7 @@ class SelectClaimantTypeTest extends BasePageTest {
         assertThat(details.getServiceMethods()).containsExactly(NoticeServiceMethod.EMAIL);
         assertThat(details.getEmailSentDate()).isNotNull();
         assertThat(details.getPersonName()).isEqualTo("J Smith");
-        assertThat(caseData.getNoticeNotServedReason()).isEqualTo("reason");
+        assertThat(caseData.privateLandlordClaim().getNoticeNotServedReason()).isEqualTo("reason");
     }
 
     @ParameterizedTest
@@ -151,7 +152,7 @@ class SelectClaimantTypeTest extends BasePageTest {
         assertThat(details.getOtherElectronicDate()).isNull();
         assertThat(details.getOtherDate()).isNull();
         assertThat(details.getPrivateLandlordAbleToUploadDocument()).isNull();
-        assertThat(caseData.getNoticeNotServedReason()).isNull();
+        assertThat(caseData.privateLandlordClaim().getNoticeNotServedReason()).isNull();
         assertThat(details.getServiceMethod()).isEqualTo(NoticeServiceMethod.EMAIL);
         assertThat(details.getEmailSentDateTime()).isNotNull();
         assertThat(details.getAbleToUploadDocument()).isEqualTo(CanUploadNoticeServedDocument.Yes);
@@ -275,7 +276,7 @@ class SelectClaimantTypeTest extends BasePageTest {
             .addAdditionalUnderlesseeOrMortgagee(VerticalYesNo.YES)
             .additionalUnderlesseeOrMortgagee(List.of(ListValue.<UnderlesseeMortgageeDetails>builder()
                 .value(UnderlesseeMortgageeDetails.builder().name("Lender").build()).build()))
-            .noticeNotServedReason("reason")
+            .privateLandlordClaim(PrivateLandlordClaim.builder().noticeNotServedReason("reason").build())
             .noticeServedDetails(NoticeServedDetails.builder()
                 .serviceMethod(NoticeServiceMethod.EMAIL)
                 .emailSentDateTime(LocalDateTime.of(2026, 3, 1, 10, 0))
