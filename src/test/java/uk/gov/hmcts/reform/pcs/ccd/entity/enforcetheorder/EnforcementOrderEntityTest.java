@@ -13,7 +13,7 @@ class EnforcementOrderEntityTest {
     @Test
     void addedDocumentsBelongToTheEnforcementsCase() {
         PcsCaseEntity pcsCase = new PcsCaseEntity();
-        EnforcementOrderEntity enforcementOrder = new EnforcementOrderEntity();
+        EnforcementApplicationEntity enforcementOrder = new EnforcementApplicationEntity();
         enforcementOrder.setPcsCase(pcsCase);
         DocumentEntity document = new DocumentEntity();
 
@@ -27,7 +27,7 @@ class EnforcementOrderEntityTest {
     @Test
     void keepsADocumentsCaseWhenAlreadySet() {
         PcsCaseEntity documentCase = new PcsCaseEntity();
-        EnforcementOrderEntity enforcementOrder = new EnforcementOrderEntity();
+        EnforcementApplicationEntity enforcementOrder = new EnforcementApplicationEntity();
         enforcementOrder.setPcsCase(new PcsCaseEntity());
         DocumentEntity document = DocumentEntity.builder().pcsCase(documentCase).build();
 
