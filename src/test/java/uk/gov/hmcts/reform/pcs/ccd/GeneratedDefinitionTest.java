@@ -89,6 +89,13 @@ class GeneratedDefinitionTest {
     }
 
     @Test
+    void assignmentApplicationIdUsesTextBecauseCcdHasNoUuidBaseType() {
+        assertThat(rows(DEFINITION_DIR.resolve("CaseField.json")))
+            .filteredOn(row -> "bailiffAssignmentApplicationId".equals(row.path("ID").asText()))
+            .singleElement().satisfies(row -> assertThat(row.path("FieldType").asText()).isEqualTo("Text"));
+    }
+
+    @Test
     void assignmentUsesAnEditableGroupWithStaffSelectionAndReadOnlyTextEmail() {
         assertThat(rows(DEFINITION_DIR.resolve("CaseEventToFields/assignCase.json")))
             .filteredOn(row -> "bailiffDetails".equals(row.path("CaseFieldID").asText()))
