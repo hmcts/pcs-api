@@ -40,7 +40,7 @@ public class WarrantOfRestitutionEntity {
     @OneToOne
     @JoinColumn(name = "enf_application_id", nullable = false)
     @JsonBackReference
-    private EnforcementOrderEntity enfApplication;
+    private EnforcementApplicationEntity enfApplication;
 
     // Defendants Returned
     private String howDefendantsReturned;
