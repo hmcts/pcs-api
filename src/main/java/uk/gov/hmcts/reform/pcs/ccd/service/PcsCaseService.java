@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PartySupport;
@@ -43,6 +44,7 @@ import java.util.Objects;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PROVIDER_OF_SOCIAL_HOUSING;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.COMMUNITY_LANDLORD;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PRIVATE_LANDLORD;
 
 @Service
 @Slf4j
@@ -51,6 +53,8 @@ public class PcsCaseService {
 
     private static final String SOCIAL_LANDLORD_RENT_ARREARS_KEY = "AAA3-RA-SL";
     private static final String SOCIAL_LANDLORD_NON_RENT_ARREARS_KEY = "AAA3-RNA-SL";
+    private static final String PRIVATE_LANDLORD_RENT_ARREARS_KEY = "AAA3-RA-PL";
+    private static final String PRIVATE_LANDLORD_NON_RENT_ARREARS_KEY = "AAA3-RNA-PL";
 
     private final PcsCaseRepository pcsCaseRepository;
     private final PcsCaseHardDeleteRepository pcsCaseHardDeleteRepository;
@@ -294,15 +298,23 @@ public class PcsCaseService {
         return pcsCaseEntity.getClaims().getFirst();
     }
 
+    /**
+     * The HMC case type for the claim, from the AAA3 "caseType" list in Common Reference Data. Each case type
+     * there has one sub type with the same key, so the caller uses it for both.
+     */
     private String caseTypeKey(ClaimEntity claimEntity) {
-        if (claimEntity.getClaimantType() != PROVIDER_OF_SOCIAL_HOUSING
-            && claimEntity.getClaimantType() != COMMUNITY_LANDLORD) {
-            return null;
+        ClaimantType claimantType = claimEntity.getClaimantType();
+        if (claimantType == PROVIDER_OF_SOCIAL_HOUSING || claimantType == COMMUNITY_LANDLORD) {
+            return isRentArrearsClaim(claimEntity)
+                ? SOCIAL_LANDLORD_RENT_ARREARS_KEY
+                : SOCIAL_LANDLORD_NON_RENT_ARREARS_KEY;
         }
-
-        return isRentArrearsClaim(claimEntity)
-            ? SOCIAL_LANDLORD_RENT_ARREARS_KEY
-            : SOCIAL_LANDLORD_NON_RENT_ARREARS_KEY;
+        if (claimantType == PRIVATE_LANDLORD) {
+            return isRentArrearsClaim(claimEntity)
+                ? PRIVATE_LANDLORD_RENT_ARREARS_KEY
+                : PRIVATE_LANDLORD_NON_RENT_ARREARS_KEY;
+        }
+        return null;
     }
 
     private static boolean isRentArrearsClaim(ClaimEntity claim) {
