@@ -39,8 +39,6 @@ class PcsCaseHardDeleteRepositoryTest {
 
         underTest.deleteBlockingDependencies(caseId);
 
-        verify(jdbcTemplate).update(
-            ArgumentMatchers.contains("DELETE FROM document\nWHERE general_application_id IN"), eq(caseId));
         verify(jdbcTemplate).update(ArgumentMatchers.contains("DELETE FROM order_gen_app"), eq(caseId));
         verify(jdbcTemplate).update(ArgumentMatchers.contains("UPDATE case_message"), eq(caseId));
     }

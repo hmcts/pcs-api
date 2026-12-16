@@ -15,7 +15,8 @@ import java.util.UUID;
  *
  * <p>JPA cascade deletes the case's general applications with the case, together with their statements of truth,
  * Help with Fees records and, through the claim, fee payments. The rows that refer to an application and that JPA
- * does not delete first are cleared here: its documents, the order decisions about it and the links from messages.
+ * does not delete first are cleared here: the order decisions about it and the links from messages. Its documents
+ * are on the case, so they go with the case's documents above.
  */
 @Repository
 @AllArgsConstructor
@@ -54,10 +55,6 @@ public class PcsCaseHardDeleteRepository {
     }
 
     private void clearGeneralApplicationReferences(UUID caseId) {
-        jdbcTemplate.update("""
-            DELETE FROM document
-            WHERE general_application_id IN (SELECT id FROM general_application WHERE case_id = ?)
-            """, caseId);
         jdbcTemplate.update("""
             DELETE FROM order_gen_app
             WHERE gen_app_id IN (SELECT id FROM general_application WHERE case_id = ?)

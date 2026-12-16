@@ -359,7 +359,7 @@ class CitizenClaimantApplicationIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    @DisplayName("An expired unissued claim with an application, its document and its fee payment is discarded whole")
+    @DisplayName("An expired unissued claim with an application, its form and its fee payment is discarded whole")
     void shouldDiscardAnExpiredUnissuedClaimWithAnApplication() throws Exception {
         long caseReference = claimAwaitingPayment();
         events.seedCase(State.PENDING_CASE_ISSUED, PCSCase.builder().build()).reference(caseReference).insert();
@@ -374,6 +374,11 @@ class CitizenClaimantApplicationIT extends AbstractPostgresContainerIT {
         UUID genAppId = genApp.getId();
         final Integer sotId = jdbcTemplate.queryForObject(
             "SELECT sot_id FROM general_application WHERE id = ?", Integer.class, genAppId);
+        assertThat(count("""
+            SELECT count(*) FROM general_application ga
+            JOIN document d ON d.id = ga.submission_document_id
+            WHERE ga.id = ? AND d.case_id = ga.case_id AND d.general_application_id = ga.id
+            """, genAppId)).isOne();
         jdbcTemplate.update("""
             INSERT INTO fee_payment (party_id, request_date, payment_callback_handler_type, status,
                                      possession_claim_id, related_entity_id)
