@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService.ConditionalDocumentUpload;
 import uk.gov.hmcts.reform.pcs.ccd.service.PrivateLandlordTenancyAnswersCleaner;
 import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
+import uk.gov.hmcts.reform.pcs.ccd.service.claimvalidation.TenancyRules;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -92,7 +93,7 @@ public class TenancyLicenceDetailsPage implements CcdPageConfiguration {
         LocalDate currentDate = LocalDate.now(ukClock);
 
         // Validate tenancy licence date
-        if (tenancyLicenceDate != null && !tenancyLicenceDate.isBefore(currentDate)) {
+        if (!TenancyRules.startDate("tenancyLicenceDate", tenancyLicenceDate, currentDate).isEmpty()) {
             return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .errorMessageOverride("Date the tenancy or licence began must be in the past")
             .build();

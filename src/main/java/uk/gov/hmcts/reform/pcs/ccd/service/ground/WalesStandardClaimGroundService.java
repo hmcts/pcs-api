@@ -126,7 +126,8 @@ public class WalesStandardClaimGroundService {
 
         for (DiscretionaryGroundWales ground : discretionaryGrounds) {
             String reasonText = switch (ground) {
-                case RENT_ARREARS_S157, ANTISOCIAL_BEHAVIOUR_S157, ESTATE_MANAGEMENT_GROUNDS_S160 -> null;
+                case RENT_ARREARS_S157, ESTATE_MANAGEMENT_GROUNDS_S160 -> null;
+                case ANTISOCIAL_BEHAVIOUR_S157 -> reasons.getAntisocialBehaviourSection157Reason();
                 case OTHER_BREACH_OF_CONTRACT_S157 -> reasons.getOtherBreachSection157Reason();
             };
 

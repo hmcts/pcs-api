@@ -10,19 +10,22 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordTenancyLicenceType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsProofType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentStatement;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundsForPossession;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PrivateLandlordDiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimGrounds;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentArrears;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancy;
-import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimTenancyType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimRentPeriodEntry;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
-import uk.gov.hmcts.reform.pcs.ccd.domain.CitizenClaimRentProofType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
-import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -41,6 +44,7 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -192,9 +196,9 @@ class ClaimFormPersistenceServiceTest {
     @Test
     void buildsTheRentStatementOfACitizenClaimWithACreatedStatement() throws Exception {
         ClaimEntity claim = citizenClaim();
-        CitizenClaimSubmissionEntity stored = submission(claim, rentArrears(
-            CitizenClaimRentProofType.TABLE, rows()));
-        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(stored));
+        CitizenClaimSubmissionEntity stored = submission(claim,
+            withRentHistory(englandClaim(true), RentArrearsProofType.TABLE, rows()));
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(Optional.of(stored));
 
         var payload = underTest.buildRentStatementPayload(CASE_REFERENCE);
 
@@ -211,10 +215,10 @@ class ClaimFormPersistenceServiceTest {
     void writesTheRentStatementInWelshOnlyForAWelshClaimWithTheWelshTemplateOn(
         LanguageUsed language, boolean flag, boolean welsh) throws Exception {
         ClaimEntity claim = citizenClaim();
-        CitizenClaimSubmissionEntity stored = submission(claim, rentArrears(
-            CitizenClaimRentProofType.TABLE, rows()));
+        CitizenClaimSubmissionEntity stored = submission(claim,
+            withRentHistory(englandClaim(true), RentArrearsProofType.TABLE, rows()));
         when(claim.getLanguageUsed()).thenReturn(language);
-        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(stored));
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(Optional.of(stored));
 
         assertThat(service(flag).buildRentStatementPayload(CASE_REFERENCE)).hasValueSatisfying(statement -> {
             assertThat(statement.isWelsh()).isEqualTo(welsh);
@@ -227,10 +231,10 @@ class ClaimFormPersistenceServiceTest {
     @Test
     void buildsTheRentStatementInEnglishWhenEnglishIsForced() throws Exception {
         ClaimEntity claim = citizenClaim();
-        CitizenClaimSubmissionEntity stored = submission(claim, rentArrears(
-            CitizenClaimRentProofType.TABLE, rows()));
+        CitizenClaimSubmissionEntity stored = submission(claim,
+            withRentHistory(englandClaim(true), RentArrearsProofType.TABLE, rows()));
         when(claim.getLanguageUsed()).thenReturn(LanguageUsed.WELSH);
-        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(stored));
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(Optional.of(stored));
 
         assertThat(service(true).buildRentStatementPayload(CASE_REFERENCE, true)).hasValueSatisfying(statement -> {
             assertThat(statement.isWelsh()).isFalse();
@@ -242,9 +246,9 @@ class ClaimFormPersistenceServiceTest {
     void buildsNoRentStatementWhenTheProofIsAnUpload() throws Exception {
         ClaimEntity claim = citizenClaim();
         // a citizen who switched from creating a statement to uploading one still has the rows stored
-        CitizenClaimSubmissionEntity stored = submission(claim, rentArrears(
-            CitizenClaimRentProofType.UPLOAD_STATEMENT, rows()));
-        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(stored));
+        CitizenClaimSubmissionEntity stored = submission(claim,
+            withRentHistory(englandClaim(true), RentArrearsProofType.UPLOAD_STATEMENT, rows()));
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(Optional.of(stored));
 
         assertThat(underTest.buildRentStatementPayload(CASE_REFERENCE)).isEmpty();
     }
@@ -252,9 +256,9 @@ class ClaimFormPersistenceServiceTest {
     @Test
     void buildsNoRentStatementWhenTheRentArrearsGroundWasRemovedAfterTheTableWasBuilt() throws Exception {
         ClaimEntity claim = citizenClaim();
-        CitizenClaimSubmissionEntity stored = submission(claim, rentArrears(
-            CitizenClaimRentProofType.TABLE, rows()), false);
-        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(stored));
+        CitizenClaimSubmissionEntity stored = submission(claim,
+            withRentHistory(englandClaim(false), RentArrearsProofType.TABLE, rows()));
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(Optional.of(stored));
 
         assertThat(underTest.buildRentStatementPayload(CASE_REFERENCE)).isEmpty();
     }
@@ -262,9 +266,9 @@ class ClaimFormPersistenceServiceTest {
     @Test
     void buildsNoRentStatementWhenTheCreatedStatementHasNoRows() throws Exception {
         ClaimEntity claim = citizenClaim();
-        CitizenClaimSubmissionEntity stored = submission(claim, rentArrears(
-            CitizenClaimRentProofType.TABLE, List.of()));
-        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(stored));
+        CitizenClaimSubmissionEntity stored = submission(claim,
+            withRentHistory(englandClaim(true), RentArrearsProofType.TABLE, List.of()));
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(Optional.of(stored));
 
         assertThat(underTest.buildRentStatementPayload(CASE_REFERENCE)).isEmpty();
     }
@@ -284,7 +288,7 @@ class ClaimFormPersistenceServiceTest {
     @Test
     void buildsNoRentStatementWithoutAStoredSubmission() {
         citizenClaim();
-        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of());
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(Optional.empty());
 
         assertThat(underTest.buildRentStatementPayload(CASE_REFERENCE)).isEmpty();
     }
@@ -299,29 +303,34 @@ class ClaimFormPersistenceServiceTest {
         return claim;
     }
 
-    private CitizenClaimSubmissionEntity submission(ClaimEntity claim, CitizenClaimRentArrears rentArrears)
+    private CitizenClaimSubmissionEntity submission(ClaimEntity claim, CitizenPossessionClaim submitted)
         throws Exception {
-        return submission(claim, rentArrears, true);
+        return CitizenClaimSubmissionEntity.builder().claim(claim)
+            .submittedClaim(objectMapper.writeValueAsString(submitted)).build();
     }
 
-    private CitizenClaimSubmissionEntity submission(ClaimEntity claim, CitizenClaimRentArrears rentArrears,
-                                                    boolean withRentArrearsGround) throws Exception {
-        CitizenClaimGrounds grounds = new CitizenClaimGrounds();
+    /** An England claim on an excluded tenancy, which claims rent arrears only when it chose that ground. */
+    private static CitizenPossessionClaim.CitizenPossessionClaimBuilder englandClaim(
+        boolean withRentArrearsGround) {
+        CitizenPossessionClaim.CitizenPossessionClaimBuilder claim = CitizenPossessionClaim.builder()
+            .tenancyLicenceDetails(TenancyLicenceDetails.builder().privateLandlordTypeOfTenancyLicence(
+                PrivateLandlordTenancyLicenceType.EXCLUDED_TENANCY).build());
         if (withRentArrearsGround) {
-            grounds.setHasExcludedGrounds(VerticalYesNo.YES);
-            grounds.setExcludedGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS));
+            claim.introductoryDemotedOrOtherGroundsForPossession(IntroductoryDemotedOtherGroundsForPossession.builder()
+                .hasIntroductoryDemotedOtherGroundsForPossession(VerticalYesNo.YES)
+                .introductoryDemotedOrOtherGrounds(Set.of(IntroductoryDemotedOrOtherGrounds.RENT_ARREARS))
+                .build());
         }
-        String stored = objectMapper.writeValueAsString(CitizenPossessionClaim.builder()
-            .tenancy(CitizenClaimTenancy.builder().tenancyType(CitizenClaimTenancyType.EXCLUDED).build())
-            .grounds(grounds)
-            .rentArrears(rentArrears)
-            .build());
-        return CitizenClaimSubmissionEntity.builder().claim(claim).submittedClaim(stored).build();
+        return claim;
     }
 
-    private static CitizenClaimRentArrears rentArrears(CitizenClaimRentProofType proofType,
-                                                       List<ListValue<CitizenClaimRentPeriodEntry>> rows) {
-        return CitizenClaimRentArrears.builder().proofType(proofType).rentHistoryTable(rows).build();
+    private static CitizenPossessionClaim withRentHistory(
+        CitizenPossessionClaim.CitizenPossessionClaimBuilder claim, RentArrearsProofType proofType,
+        List<ListValue<CitizenClaimRentPeriodEntry>> rows) {
+        return claim
+            .rentArrears(RentArrearsSection.builder().proofType(proofType).build())
+            .rentStatement(CitizenClaimRentStatement.builder().rentHistoryTable(rows).build())
+            .build();
     }
 
     private static List<ListValue<CitizenClaimRentPeriodEntry>> rows() {
@@ -342,17 +351,17 @@ class ClaimFormPersistenceServiceTest {
         ClaimEntity claim = citizenClaim();
         PcsCaseEntity loaded = pcsCaseService.loadCase(CASE_REFERENCE);
         when(loaded.getLegislativeCountry()).thenReturn(country);
-        CitizenClaimGrounds grounds = new CitizenClaimGrounds();
-        grounds.setWalesDiscretionaryGrounds(Set.of(DiscretionaryGroundWales.RENT_ARREARS_S157));
         // the submitted eligibility says England whatever the case's country is
-        String stored = objectMapper.writeValueAsString(CitizenPossessionClaim.builder()
+        CitizenPossessionClaim submitted = withRentHistory(CitizenPossessionClaim.builder()
             .eligibility(CitizenClaimEligibility.builder().legislativeCountry(LegislativeCountry.ENGLAND).build())
-            .tenancy(CitizenClaimTenancy.builder()
-                         .occupationContractType(OccupationLicenceTypeWales.STANDARD_CONTRACT).build())
-            .grounds(grounds)
-            .rentArrears(rentArrears(CitizenClaimRentProofType.TABLE, rows()))
-            .build());
-        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(
+            .occupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
+                .occupationLicenceTypeWales(OccupationLicenceTypeWales.STANDARD_CONTRACT).build())
+            .groundsForPossessionWales(GroundsForPossessionWales.builder()
+                .privateLandlordDiscretionaryGrounds(Set.of(PrivateLandlordDiscretionaryGroundWales.RENT_ARREARS_S157))
+                .build()),
+            RentArrearsProofType.TABLE, rows());
+        String stored = objectMapper.writeValueAsString(submitted);
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(Optional.of(
             CitizenClaimSubmissionEntity.builder().claim(claim).submittedClaim(stored).build()));
 
         assertThat(underTest.buildRentStatementPayload(CASE_REFERENCE).isPresent()).isEqualTo(statement);
@@ -361,9 +370,9 @@ class ClaimFormPersistenceServiceTest {
     @Test
     void keepsTheSubmittedCountryWhenTheCaseHasNone() throws Exception {
         ClaimEntity claim = citizenClaim();
-        CitizenClaimSubmissionEntity stored = submission(claim, rentArrears(
-            CitizenClaimRentProofType.TABLE, rows()));
-        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(List.of(stored));
+        CitizenClaimSubmissionEntity stored = submission(claim,
+            withRentHistory(englandClaim(true), RentArrearsProofType.TABLE, rows()));
+        when(submissionRepository.findByClaimId(CLAIM_ID)).thenReturn(Optional.of(stored));
 
         assertThat(underTest.buildRentStatementPayload(CASE_REFERENCE)).isPresent();
     }

@@ -81,7 +81,7 @@ class PrivateLandlordTenancyAnswersCleanerTest {
         underTest.clearStaleAnswers(caseData, rentSectionRouting);
 
         PrivateLandlordGroundsForPossession grounds = caseData.privateLandlordClaim().getGroundsForPossession();
-        assertThat(caseData.getClaimDueToRentArrears()).isNull();
+        assertThat(caseData.getClaimDueToRentArrears()).isEqualTo(YesOrNo.NO);
         assertThat(caseData.getHasOtherAdditionalGrounds()).isNull();
         assertThat(caseData.getAssuredRentArrearsPossessionGrounds().getRentArrearsGrounds()).isNull();
         assertThat(grounds.getAdditionalMandatoryGrounds()).isNull();

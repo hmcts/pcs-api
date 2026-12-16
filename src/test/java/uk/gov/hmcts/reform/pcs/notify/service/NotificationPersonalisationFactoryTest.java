@@ -280,7 +280,7 @@ class NotificationPersonalisationFactoryTest {
         void shouldAddressTheFirmAndNameTheClientWhenTheClaimIsForAClient() {
             PCSCase pcsCase = createPcsCase(VerticalYesNo.YES, "Firm name", null);
             pcsCase.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
-            pcsCase.setClientClaimantDetails(ClientClaimantDetails.builder()
+            pcsCase.privateLandlordClaim().setClientClaimantDetails(ClientClaimantDetails.builder()
                                                  .clientClaimantType(ClientClaimantType.ORGANISATION)
                                                  .organisationName("Acme Lettings Ltd")
                                                  .build());
@@ -300,7 +300,7 @@ class NotificationPersonalisationFactoryTest {
             pcsCase.getClaimantInformation().setOrgNameFound(YesOrNo.NO);
             pcsCase.getClaimantInformation().setFallbackClaimantName("Typed Firm");
             pcsCase.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
-            pcsCase.setClientClaimantDetails(ClientClaimantDetails.builder()
+            pcsCase.privateLandlordClaim().setClientClaimantDetails(ClientClaimantDetails.builder()
                                                  .clientClaimantType(ClientClaimantType.ORGANISATION)
                                                  .organisationName("Acme Lettings Ltd")
                                                  .build());
@@ -316,7 +316,7 @@ class NotificationPersonalisationFactoryTest {
             PCSCase pcsCase = createPcsCase(VerticalYesNo.YES, "Firm name", null);
             pcsCase.setClaimantInformation(null);
             pcsCase.setClaimMadeFor(ClaimMadeFor.A_CLIENT);
-            pcsCase.setClientClaimantDetails(ClientClaimantDetails.builder()
+            pcsCase.privateLandlordClaim().setClientClaimantDetails(ClientClaimantDetails.builder()
                                                  .clientClaimantType(ClientClaimantType.ORGANISATION)
                                                  .organisationName("Acme Lettings Ltd")
                                                  .build());

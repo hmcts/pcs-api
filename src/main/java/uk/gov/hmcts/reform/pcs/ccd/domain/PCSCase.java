@@ -166,9 +166,6 @@ public class PCSCase {
     )
     private ClaimMadeFor claimMadeFor;
 
-    @CCD(searchable = false)
-    private ClientClaimantDetails clientClaimantDetails;
-
     @CCD(access = {ClaimantAccess.class, DefendantAccess.class})
     private List<ListValue<Party>> allClaimants;
 
@@ -298,23 +295,31 @@ public class PCSCase {
     private VerticalYesNo mediationAttempted;
 
     @CCD(
+        label = "Give details about the attempted mediation and what the outcome was",
+        hint = "You can enter up to 250 characters",
+        typeOverride = TextArea
+    )
+    @Deprecated
+    private String mediationAttemptedDetails;
+
+    @CCD(
         label = "Have you tried to reach a settlement with the defendants?"
     )
     private VerticalYesNo settlementAttempted;
+
+    @CCD(
+        label = "Explain what steps you’ve taken to reach a settlement",
+        hint = "You can enter up to 250 characters",
+        typeOverride = TextArea
+    )
+    @Deprecated
+    private String settlementAttemptedDetails;
 
     @CCD(
         label = "Have you served notice to the defendants?",
         access = {CitizenAccess.class, DefendantReadAccess.class}
     )
     private YesOrNo noticeServed;
-
-    @CCD(
-        label = NOTICE_NOT_SERVED_REASON_LABEL,
-        hint = "You can enter up to 500 characters",
-        typeOverride = TextArea,
-        access = {CitizenAccess.class, DefendantReadAccess.class}
-    )
-    private String noticeNotServedReason;
 
     @JsonUnwrapped(prefix = "notice_")
     @CCD(access = {ClaimantAccess.class, CitizenAccess.class, DefendantReadAccess.class})
@@ -626,8 +631,8 @@ public class PCSCase {
     private DynamicList uncategorisedDocuments;
 
     @CCD(
-        label = "Do you need to make a general application?",
-        hint = "There will be instructions on how to make a general application after you’ve submitted this claim"
+        label = "Are you planning to make an application at the same time as your claim?",
+        hint = "After you’ve submitted your claim, there will be instructions on how to make an application"
     )
     private VerticalYesNo applicationWithClaim;
 
@@ -745,8 +750,8 @@ public class PCSCase {
     }
 
     /**
-     * Whether this is a private landlord claim, made by a legal representative or a citizen. Defendant roles cannot
-     * read {@link #claimantTypePrivateLandlord}, so code building tabs for a submitted claim decides from the claim.
+     * Whether {@link #claimantTypePrivateLandlord} is Yes: set by the claimant type page, the citizen submit and the
+     * case view of a private landlord claim. A defendant's case data does not have it.
      */
     @JsonIgnore
     public boolean isPrivateLandlordCase() {

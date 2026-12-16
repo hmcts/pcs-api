@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.view.builder;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
@@ -31,11 +32,12 @@ public class ClaimantInformationTabDetailsBuilderTest {
         // Given
         PCSCase pcsCase = PCSCase.builder()
             .claimMadeFor(ClaimMadeFor.A_CLIENT)
-            .clientClaimantDetails(ClientClaimantDetails.builder()
+            .privateLandlordClaim(PrivateLandlordClaim.builder()
+                .clientClaimantDetails(ClientClaimantDetails.builder()
                                        .clientClaimantType(ClientClaimantType.INDIVIDUAL)
                                        .firstName("Jo")
                                        .lastName("Smith")
-                                       .build())
+                                       .build()).build())
             .claimantInformation(ClaimantInformation.builder().claimantName("Firm name").build())
             .build();
 
@@ -68,10 +70,11 @@ public class ClaimantInformationTabDetailsBuilderTest {
         // Given
         PCSCase pcsCase = PCSCase.builder()
             .claimMadeFor(ClaimMadeFor.MY_ORGANISATION)
-            .clientClaimantDetails(ClientClaimantDetails.builder()
+            .privateLandlordClaim(PrivateLandlordClaim.builder()
+                .clientClaimantDetails(ClientClaimantDetails.builder()
                                        .clientClaimantType(ClientClaimantType.ORGANISATION)
                                        .organisationName("Acme Lettings Ltd")
-                                       .build())
+                                       .build()).build())
             .claimantInformation(ClaimantInformation.builder().claimantName("Firm name").build())
             .build();
 

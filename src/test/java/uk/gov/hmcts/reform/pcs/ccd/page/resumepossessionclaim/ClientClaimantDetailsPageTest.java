@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim;
 
+import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -68,7 +69,7 @@ class ClientClaimantDetailsPageTest extends BasePageTest {
 
         // Then
         assertThat(response.getErrorMessageOverride()).isNull();
-        ClientClaimantDetails client = response.getData().getClientClaimantDetails();
+        ClientClaimantDetails client = response.getData().privateLandlordClaim().getClientClaimantDetails();
         assertThat(client.getOrganisationName()).isNull();
         assertThat(client.getFirstName()).isEqualTo("Jo");
         assertThat(response.getData().getClaimantCircumstances().getClaimantNamePossessiveForm())
@@ -93,7 +94,7 @@ class ClientClaimantDetailsPageTest extends BasePageTest {
         AboutToStartOrSubmitResponse<PCSCase, State> response = callMidEventHandler(caseData);
 
         // Then
-        ClientClaimantDetails client = response.getData().getClientClaimantDetails();
+        ClientClaimantDetails client = response.getData().privateLandlordClaim().getClientClaimantDetails();
         assertThat(client.getFirstName()).isNull();
         assertThat(client.getLastName()).isNull();
         assertThat(client.getOrganisationName()).isEqualTo("Acme Lettings Ltd");
@@ -172,7 +173,7 @@ class ClientClaimantDetailsPageTest extends BasePageTest {
     private static PCSCase caseWith(ClientClaimantDetails client) {
         return PCSCase.builder()
             .claimMadeFor(ClaimMadeFor.A_CLIENT)
-            .clientClaimantDetails(client)
+            .privateLandlordClaim(PrivateLandlordClaim.builder().clientClaimantDetails(client).build())
             .build();
     }
 

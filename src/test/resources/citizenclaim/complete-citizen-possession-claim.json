@@ -15,7 +15,7 @@
       "whoIsClaiming": "MYSELF"
     },
     "claimant": {
-      "individualOrOrganisation": "INDIVIDUAL",
+      "clientClaimantType": "INDIVIDUAL",
       "firstName": "Jane",
       "lastName": "Landlord",
       "address": {
@@ -27,9 +27,9 @@
       "contactByEmail": "YES",
       "contactByPhone": "YES",
       "phoneNumber": "07700900000",
-      "contactByText": "NO",
-      "multipleClaimants": "NO"
+      "contactByText": "NO"
     },
+    "hasAdditionalClaimants": "NO",
     "defendants": [
       {
         "id": null,
@@ -38,7 +38,7 @@
           "firstName": "Tom",
           "lastName": "Tenant",
           "addressKnown": "YES",
-          "addressSameAsProperty": "YES"
+          "addressSameAsPossession": "YES"
         }
       },
       {
@@ -46,8 +46,8 @@
         "value": {
           "nameKnown": "NO",
           "addressKnown": "YES",
-          "addressSameAsProperty": "NO",
-          "address": {
+          "addressSameAsPossession": "NO",
+          "correspondenceAddress": {
             "AddressLine1": "9 Elsewhere Lane",
             "PostTown": "York",
             "PostCode": "YO1 7HH"
@@ -56,79 +56,65 @@
       }
     ],
     "additionalDefendants": "YES",
-    "tenancy": {
-      "tenancyType": "ASSURED",
-      "tenancyStartDate": "2023-04-01",
-      "tenancyAgreementAvailable": "YES",
-      "tenancyAgreementDocuments": [
-        {
-          "id": null,
-          "value": {
-            "document_url": "http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000001",
-            "document_binary_url": "http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000001/binary",
-            "document_filename": "tenancy.pdf"
-          }
+    "tenancy_PrivateLandlordTypeOfTenancyLicence": "ASSURED_TENANCY",
+    "tenancy_TenancyLicenceDate": "2023-04-01",
+    "tenancy_HasCopyOfTenancyLicence": "YES",
+    "tenancy_TenancyLicenceDocuments": [
+      {
+        "id": null,
+        "value": {
+          "document_url": "http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000001",
+          "document_binary_url": "http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000001/binary",
+          "document_filename": "tenancy.pdf"
         }
-      ]
-    },
-    "grounds": {
-      "hasRentArrearsGrounds": "YES",
-      "rentArrearsGrounds": [
-        "GROUND_8",
-        "GROUND_10"
-      ],
-      "hasOtherGrounds": "YES",
-      "otherGrounds": [
-        "GROUND_1A",
-        "GROUND_14"
-      ],
-      "groundReasons": [
-        {
-          "id": null,
-          "value": {
-            "ground": "GROUND_1A",
-            "reason": "I am selling the property."
-          }
-        },
-        {
-          "id": null,
-          "value": {
-            "ground": "GROUND_14",
-            "reason": "Repeated noise complaints from neighbours."
-          }
+      }
+    ],
+    "claimDueToRentArrears": "YES",
+    "rentArrears_RentArrearsGrounds": [
+      "SERIOUS_RENT_ARREARS_GROUND8",
+      "RENT_ARREARS_GROUND10"
+    ],
+    "hasOtherAdditionalGrounds": "YES",
+    "plGrounds_AdditionalMandatoryGrounds": [
+      "GROUND_1A"
+    ],
+    "plGrounds_AdditionalDiscretionaryGrounds": [
+      "GROUND_14"
+    ],
+    "plAssuredReasons_Ground1A": "I am selling the property.",
+    "plAssuredReasons_Ground14": "Repeated noise complaints from neighbours.",
+    "noticeServed": "YES",
+    "notice_NoticeType": "NOTICE_SEEKING_POSSESSION",
+    "notice_ServiceMethods": [
+      "FIRST_CLASS_POST",
+      "EMAIL"
+    ],
+    "notice_PostedDate": "2026-08-01",
+    "notice_EmailAddress": "tom.tenant@example.com",
+    "notice_EmailSentDate": "2026-08-01",
+    "notice_PrivateLandlordAbleToUploadDocument": "YES",
+    "notice_Documents": [
+      {
+        "id": null,
+        "value": {
+          "document_url": "http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000002",
+          "document_binary_url": "http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000002/binary",
+          "document_filename": "notice.pdf"
         }
-      ]
-    },
-    "notice": {
-      "noticeServed": "YES",
-      "noticeType": "NOTICE_SEEKING_POSSESSION",
-      "noticeMethods": [
-        "FIRST_CLASS_POST",
-        "EMAIL"
-      ],
-      "postedDate": "2026-08-01",
-      "emailedTo": "tom.tenant@example.com",
-      "emailedDate": "2026-08-01",
-      "noticeAvailable": "YES",
-      "noticeDocuments": [
-        {
-          "id": null,
-          "value": {
-            "document_url": "http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000002",
-            "document_binary_url": "http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000002/binary",
-            "document_filename": "notice.pdf"
-          }
-        }
-      ]
-    },
-    "rentArrears": {
-      "rentAmount": "125000",
-      "rentFrequency": "MONTHLY",
-      "arrearsAtNoticeDate": "375000",
-      "currentArrears": "500000",
-      "currentArrearsDate": "2026-11-01",
+      }
+    ],
+    "rentDetails_CurrentRent": "125000",
+    "rentDetails_Frequency": "MONTHLY",
+    "rentDetails_CalculatedDailyCharge": "4106",
+    "rentArrears_Total": "500000",
+    "rentArrears_TotalDate": "2026-11-01",
+    "rentArrears_ArrearsAtNoticeDate": "375000",
+    "rentArrears_ProofType": "TABLE",
+    "rentArrears_RecoveryAttempted": "YES",
+    "rentArrears_RecoveryAttemptDetails": "Sent three reminder letters.",
+    "arrearsJudgmentWanted": "YES",
+    "rentStatement": {
       "rentDueDay": 1,
-      "proofType": "TABLE",
       "rentHistoryTable": [
         {
           "id": null,
@@ -156,38 +142,41 @@
             "amountDue": "125000"
           }
         }
-      ],
-      "moneyJudgmentWanted": "YES",
-      "recoverySteps": "Sent three reminder letters."
+      ]
     },
-    "circumstances": {
-      "defendantCircumstances": "The tenant has lost their job.",
-      "claimantCircumstances": "I rely on the rent to pay my mortgage.",
-      "defendantCircumstancesAnswered": "YES",
-      "claimantCircumstancesAnswered": "YES"
+    "claimantCircumstances": {
+      "claimantCircumstancesSelect": "YES",
+      "claimantCircumstancesDetails": "I rely on the rent to pay my mortgage."
     },
-    "otherInformation": {
-      "otherDocuments": [
-        {
-          "id": null,
-          "value": {
-            "document_url": "http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000003",
-            "document_binary_url": "http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000003/binary",
-            "document_filename": "letters.pdf"
-          }
+    "hasDefendantCircumstancesInfo": "YES",
+    "defendantCircumstancesInfo": "The tenant has lost their job.",
+    "defendantCircumstancesAnswered": "YES",
+    "claimantCircumstancesAnswered": "YES",
+    "otherDocuments": [
+      {
+        "id": null,
+        "value": {
+          "document_url": "http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000003",
+          "document_binary_url": "http://dm-store/documents/5f8b3c2e-0000-4000-8000-000000000003/binary",
+          "document_filename": "letters.pdf"
         }
-      ],
-      "hasOtherReasons": "YES",
-      "otherReasonsDetail": "The tenant has refused access for repairs.",
-      "generalApplicationIntent": "NO",
-      "languageUsed": "ENGLISH"
+      }
+    ],
+    "additionalReasonsForPossession": {
+      "hasReasons": "YES",
+      "reasons": "The tenant has refused access for repairs."
     },
+    "applicationWithClaim": "NO",
+    "languageUsed": "ENGLISH",
     "helpWithFees": {
       "needHwf": "NO"
     },
-    "submission": {
-      "statementOfTruthAgreed": "YES",
-      "statementOfTruthFullName": "Jane Landlord"
+    "statementOfTruth": {
+      "completedBy": "CLAIMANT",
+      "agreementClaimant": [
+        "BELIEVE_TRUE"
+      ],
+      "fullNameParty": "Jane Landlord"
     }
   }
 }

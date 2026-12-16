@@ -34,14 +34,17 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.claim.PossessionAlternativesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay.FeePaymentEntity;
+import uk.gov.hmcts.reform.pcs.feesandpay.model.PaymentCallbackHandlerType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -226,6 +229,19 @@ public class ClaimEntity {
     @JsonIgnore
     public boolean isPrivateLandlordClaim() {
         return ClaimantType.isPrivateLandlord(claimantType);
+    }
+
+    /**
+     * The claim fee payment made last, if there is one.
+     */
+    @JsonIgnore
+    public Optional<FeePaymentEntity> latestClaimFeePayment() {
+        if (feePayments == null) {
+            return Optional.empty();
+        }
+        return feePayments.stream()
+            .filter(feePayment -> feePayment.getPaymentCallbackHandlerType() == PaymentCallbackHandlerType.CLAIM)
+            .max(Comparator.comparing(FeePaymentEntity::getId, Comparator.nullsLast(Integer::compareTo)));
     }
 
     public void addFeePayment(FeePaymentEntity feePayment) {

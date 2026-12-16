@@ -117,7 +117,7 @@ public class SelectClaimantType implements CcdPageConfiguration {
     }
 
     private void clearPrivateLandlordNoticeAnswers(PCSCase caseData) {
-        caseData.setNoticeNotServedReason(null);
+        caseData.privateLandlordClaim().setNoticeNotServedReason(null);
         NoticeServedDetails details = caseData.getNoticeServedDetails();
         if (details == null) {
             return;

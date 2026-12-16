@@ -31,11 +31,8 @@ class ClientClaimantDetailsTest {
             .clientClaimantType(ClientClaimantType.ORGANISATION).organisationName("  ").build();
 
         for (ClientClaimantDetails details : new ClientClaimantDetails[] {noType, blank, blankOrg}) {
-            PCSCase pcsCase = PCSCase.builder()
-                .claimMadeFor(ClaimMadeFor.A_CLIENT).clientClaimantDetails(details).build();
-
             assertThat(details.displayName()).isEmpty();
-            assertThat(ClientClaimantDetails.forClient(pcsCase)).isEmpty();
+            assertThat(ClientClaimantDetails.forClient(claimFor(ClaimMadeFor.A_CLIENT, details))).isEmpty();
         }
     }
 
@@ -44,11 +41,15 @@ class ClientClaimantDetailsTest {
         ClientClaimantDetails details = ClientClaimantDetails.builder()
             .clientClaimantType(ClientClaimantType.INDIVIDUAL).firstName("Jo").lastName("Smith").build();
 
-        assertThat(ClientClaimantDetails.forClient(PCSCase.builder()
-            .claimMadeFor(ClaimMadeFor.A_CLIENT).clientClaimantDetails(details).build())).contains(details);
-        assertThat(ClientClaimantDetails.forClient(PCSCase.builder()
-            .claimMadeFor(ClaimMadeFor.LITIGATION_FRIEND).clientClaimantDetails(details).build())).isEmpty();
-        assertThat(ClientClaimantDetails.forClient(PCSCase.builder()
-            .claimMadeFor(ClaimMadeFor.MY_ORGANISATION).clientClaimantDetails(details).build())).isEmpty();
+        assertThat(ClientClaimantDetails.forClient(claimFor(ClaimMadeFor.A_CLIENT, details))).contains(details);
+        assertThat(ClientClaimantDetails.forClient(claimFor(ClaimMadeFor.LITIGATION_FRIEND, details))).isEmpty();
+        assertThat(ClientClaimantDetails.forClient(claimFor(ClaimMadeFor.MY_ORGANISATION, details))).isEmpty();
+    }
+
+    private static PCSCase claimFor(ClaimMadeFor claimMadeFor, ClientClaimantDetails details) {
+        return PCSCase.builder()
+            .claimMadeFor(claimMadeFor)
+            .privateLandlordClaim(PrivateLandlordClaim.builder().clientClaimantDetails(details).build())
+            .build();
     }
 }

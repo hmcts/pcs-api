@@ -113,6 +113,7 @@ class AccessCodeActivityLogServiceTest {
         verify(documentRepository).save(kept.capture());
         assertThat(kept.getValue()).satisfies(document -> {
             assertThat(document.getType()).isEqualTo(DocumentType.POSTED_EVIDENCE);
+            assertThat(document.getCategoryId()).isEqualTo("correspondence");
             assertThat(document.getPcsCase()).isEqualTo(pcsCase);
             assertThat(document.getParty()).isEqualTo(party);
             assertThat(document.getDocumentId()).isEqualTo(storedId);
