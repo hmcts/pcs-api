@@ -16,7 +16,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.AdditionalInfo
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.DefendantsDOB;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.NameAndAddressForEviction;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,11 +27,11 @@ class WarrantDetailsMapperTest {
     @InjectMocks
     private WarrantDetailsMapper underTest;
 
-    private EnforcementOrderEntity enforcementOrderEntity;
+    private EnforcementApplicationEntity enforcementOrderEntity;
 
     @BeforeEach
     void setUp() {
-        enforcementOrderEntity = new EnforcementOrderEntity();
+        enforcementOrderEntity = new EnforcementApplicationEntity();
     }
 
     @Test

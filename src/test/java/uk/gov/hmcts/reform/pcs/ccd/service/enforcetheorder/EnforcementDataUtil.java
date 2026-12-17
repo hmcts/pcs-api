@@ -13,7 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.writ.WritDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
@@ -134,9 +134,9 @@ public final class EnforcementDataUtil {
                 .build();
     }
 
-    public static RiskProfileEntity createExpectedRiskProfileEntity(EnforcementOrderEntity enforcementOrderEntity) {
+    public static RiskProfileEntity createExpectedRiskProfileEntity(EnforcementApplicationEntity enforcementAppEntity) {
         RiskProfileEntity entity = new RiskProfileEntity();
-        entity.setEnfApplication(enforcementOrderEntity);
+        entity.setEnfApplication(enforcementAppEntity);
         entity.setAnyRiskToBailiff(YesNoNotSure.YES);
         entity.setViolentDetails("Violent behavior reported");
         entity.setFirearmsDetails("Firearms present");
