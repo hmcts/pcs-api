@@ -109,7 +109,6 @@ export class CaseManagementAction implements IAction {
       ['validateCaseNotesDetails', () => this.validateCaseNotesDetails(page, fieldName as actionRecord)],
       ['addJudicialNotes', () => this.addJudicialNotes(fieldName as actionRecord)],
       ['confirmAddJudicialNotes', () => this.confirmAddJudicialNotes(fieldName as actionRecord)],
-      ['recordWarrantReturn', () => this.recordWarrantReturn(page, fieldName as actionRecord)],
       ['validateEvictionDetails', () => this.validateEvictionDetails(page, fieldName as actionRecord)],
       ['validateJudgeNotesTab',() => this.validateJudgeNotesTab(page, fieldName as actionRecord)],
       ['validateFullPartyDetails', () => this.validateFullPartyDetails(page, fieldName as actionRecord)],
@@ -132,6 +131,8 @@ export class CaseManagementAction implements IAction {
       ['submitCheckYourAnswers', () => this.submitCheckYourAnswers()],
       ['clickPreviousAndValidateAnswersRetained', () => this.clickPreviousAndValidateAnswersRetained()],
       ['cancelCheckYourAnswersAndValidate', () => this.cancelCheckYourAnswersAndValidate(fieldName as any)],
+      ['recordWarrantReturn', () => this.recordWarrantReturn(page, fieldName as actionRecord)],
+      ['validateEvictionDetails', () => this.validateEvictionDetails(page, fieldName as actionRecord)],
       ['sendOrReplyMessage', ()=> this.sendOrReplyMessage(fieldName as actionRecord)],
       ['sendNewMessage', ()=> this.sendNewMessage(fieldName as actionRecord)],
       ['confirmSentMessage',()=> this.confirmSentMessage()],
@@ -990,40 +991,30 @@ private formatDisplayDate(entered: string): string {
   }
 
   private async recordWarrantReturn(page: Page, warrantReturn: actionRecord): Promise<void> {
-    //await this.validateCaseDetails(warrantReturn.submitPayload);
+    // await this.validateCaseDetails(warrantReturn.submitPayload);
     await performAction('select', warrantReturn.question, warrantReturn.option);
-    // Outcome, Return name and Eviction date and time only render for some returns (e.g. Final).
     if (warrantReturn.outcome) {
-      await performAction('select', recordWarrantReturn.outcomeSelectLabel, warrantReturn.outcome);
+      await performAction('select', recordWarrantReturn.outcomeSelectHiddenLabel, warrantReturn.outcome);
     }
-    if (warrantReturn.outcome === recordWarrantReturn.outcomeEvictionUnsuccessfulOption) {
-      // Eviction unsuccessful: pick a reason from Return name; there is no Eviction date and time.
-      const returnName = (warrantReturn.returnName as string) ?? recordWarrantReturn.returnNameEvictionUnsuccessfulOption;
-      await performAction('select', recordWarrantReturn.returnNameSelectLabel, returnName);
-    } else {
-      if (warrantReturn.returnName) {
-        await performAction('select', recordWarrantReturn.returnNameSelectLabel, warrantReturn.returnName);
-      }
-      if (warrantReturn.evictionDateTime) {
-        await this.enterEvictionDateTime(page, warrantReturn.evictionDateTime as string);
-      }
-    }
+    await performAction('select', recordWarrantReturn.returnNameSelectHiddenLabel, warrantReturn.returnName);
+    await this.enterEvictionDateTime(page, warrantReturn.evictionDateTime as string, warrantReturn.dateAndTimeQuestion as string);
+    // Additional details (optional).
     if (warrantReturn.additionalDetails) {
       await performAction('inputText', warrantReturn.label, warrantReturn.additionalDetails);
     }
-    await performAction('clickButton', recordWarrantReturn.continueButton);
+    await performAction('reTryOnCallBackError', recordWarrantReturn.continueButton, warrantReturn.nextPage as string);
   }
 
   // dateTime is DD/MM/YYYY/HH/mm, the same order as the Day, Month, Year, Hour and Minute inputs.
-  private async enterEvictionDateTime(page: Page, dateTime: string): Promise<void> {
+  private async enterEvictionDateTime(page: Page, dateTime: string, dateAndTimeQuestion: string): Promise<void> {
     const [day, month, year, hour, minute] = dateTime.split('/');
-    const group = page.getByRole('group', { name: recordWarrantReturn.evictionDateTimeQuestion });
+    const group = page.getByRole('group', {name: dateAndTimeQuestion});
     const fields: [string, string][] = [
-      [recordWarrantReturn.dayTextLabel, day],
-      [recordWarrantReturn.monthTextLabel, month],
-      [recordWarrantReturn.yearTextLabel, year],
-      [recordWarrantReturn.hourTextLabel, hour],
-      [recordWarrantReturn.minuteTextLabel, minute],
+      [recordWarrantReturn.dayHiddenTextLabel, day],
+      [recordWarrantReturn.monthHiddenTextLabel, month],
+      [recordWarrantReturn.yearHiddenTextLabel, year],
+      [recordWarrantReturn.hourHiddenTextLabel, hour],
+      [recordWarrantReturn.minuteHiddenTextLabel, minute],
     ];
     for (const [label, value] of fields) {
       await group.getByLabel(label, { exact: true }).fill(value);
@@ -1037,8 +1028,8 @@ private formatDisplayDate(entered: string): string {
         .filter({ has: page.locator('.govuk-summary-list__key', { hasText: key }) })
         .locator('.govuk-summary-list__value');
 
-    await expect(summaryValue(recordWarrantReturn.claimantTypeTableHeader)).toHaveText(payLoad.claimantType.value.label);
-    await expect(summaryValue(recordWarrantReturn.claimantNameTableHeader)).toHaveText(payLoad.claimantName);
+    await expect(summaryValue('Claimant type')).toHaveText(payLoad.claimantType.value.label);
+    await expect(summaryValue('Claimant name')).toHaveText(payLoad.claimantName);
 
     const defendantNames: string[] = [];
     if (payLoad.defendant1.nameKnown === 'YES') {
@@ -1052,9 +1043,10 @@ private formatDisplayDate(entered: string): string {
       }
     }
     for (const name of defendantNames) {
-      await expect(summaryValue(recordWarrantReturn.defendantsNamesTableHeader)).toContainText(name);
+      await expect(summaryValue('Defendant(s) name(s)')).toContainText(name);
     }
   }
+
 
   private async confirmAddJudicialNotes(confirmNotes: actionRecord): Promise<void> {
     await this.validateCaseDetails(confirmNotes.submitPayload)
@@ -1268,6 +1260,7 @@ private formatDisplayDate(entered: string): string {
     await performAction('clickButton', confirmReplyMessage.closeAndReturnToCaseOverviewButton);
   }
 
+
   private async inputErrorValidation(page: Page, validationArr: actionRecord) {
     if (Array.isArray(validationArr.inputArray)) {
       for (const item of validationArr.inputArray) {
@@ -1435,6 +1428,46 @@ private formatDisplayDate(entered: string): string {
             }).toPass({
               timeout: VERY_LONG_TIMEOUT,
             });
+            break;
+
+          case 'bailiffDateField':
+            if (validationArr.option) {
+              await performAction('select', validationArr.drpDownQuestion, validationArr.option);
+            }
+
+            for (const item of validationArr.inputArray) {
+              const dateTimeGroup = page.getByRole('group', {name: String(validationArr.question)});
+
+              if (item.type === 'empty') {
+                // Clear all date and time fields
+                const labels = [
+                  recordWarrantReturn.dayHiddenTextLabel,
+                  recordWarrantReturn.monthHiddenTextLabel,
+                  recordWarrantReturn.yearHiddenTextLabel,
+                  recordWarrantReturn.hourHiddenTextLabel,
+                  recordWarrantReturn.minuteHiddenTextLabel
+                ];
+
+                for (const label of labels) {
+                  await dateTimeGroup
+                    .getByLabel(label, { exact: true })
+                    .clear();
+                }
+                await page.getByRole('button', {name: String(validationArr.button), exact: true}).click();
+                await expect(dateTimeGroup.locator('.govuk-error-message')).toContainText(item.errInlineMessage);
+                await performValidation('errorMessage', validationArr.header1 || validationArr.header, item.errMessage);
+
+              } else if (item.type === 'invalid') {
+                await this.enterEvictionDateTime(page, String(item.dateTime), String(validationArr.question));
+                await page.getByRole('button', {name: String(validationArr.button), exact: true}).click();
+                await expect(async () => {
+                  await performValidation('errorMessage', {header: validationArr.header1 || validationArr.header, message: String(item.errMessage).trim()});
+                }).toPass({
+                  intervals: [1_000, 2_000, 3_000],
+                  timeout: VERY_LONG_TIMEOUT
+                });
+              }
+            }
             break;
 
           default:

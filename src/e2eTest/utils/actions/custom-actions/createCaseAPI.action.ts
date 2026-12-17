@@ -79,10 +79,10 @@ export class CreateCaseAPIAction implements IAction {
       const createCasePayloadData = typeof caseData === "object" && "data" in caseData ? caseData.data : caseData;
 
       const createResponse = await this.apiRetry(() => createCaseApi.post(createCaseApiData.createCaseApiEndPoint, {
-        data: createCasePayloadData,
-        event: { id: createCaseApiData.createCaseEventName },
-        event_token: process.env.CREATE_EVENT_TOKEN,
-      })
+          data: createCasePayloadData,
+          event: { id: createCaseApiData.createCaseEventName },
+          event_token: process.env.CREATE_EVENT_TOKEN,
+        })
       );
       process.env.CASE_NUMBER = createResponse.data.id;
       caseInfo.id = createResponse.data.id;
@@ -509,10 +509,10 @@ export class CreateCaseAPIAction implements IAction {
       makeAnApplicationPayloadData = await withUploadedTestDocuments(
         typeof caseData === "object" && "data" in caseData ? caseData.data : caseData);
       const genAppResponse = await this.apiRetry(() => makeAnApplicationApi.post(makeAnApplicationApiData.makeAnApplicationApiEndPoint(), {
-        data: makeAnApplicationPayloadData,
-        event: { id: makeAnApplicationApiData.makeAnApplicationEventName },
-        event_token: process.env.MAA_EVENT_TOKEN,
-      })
+          data: makeAnApplicationPayloadData,
+          event: { id: makeAnApplicationApiData.makeAnApplicationEventName },
+          event_token: process.env.MAA_EVENT_TOKEN,
+        })
       );
       caseInfo.id = genAppResponse.data.id;
       caseInfo.fid = genAppResponse.data.id.replace(/(.{4})(?=.)/g, "$1-");
