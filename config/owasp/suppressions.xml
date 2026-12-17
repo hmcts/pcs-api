@@ -44,18 +44,6 @@
     <cve>CVE-2023-36415</cve>
     <cve>CVE-2024-35255</cve>
   </suppress>
-  <suppress until="2027-01-15">
-    <notes><![CDATA[
-    HDPI-7356: temporary false positive (CPE mismatch) to unblock preview testing.
-    CVE-2026-109461 affects the npm package @azure/msal-node, not the Java MSAL4J library.
-    Dependency-check matches msal4j 1.23.1 to the generic microsoft:authentication_library CPE.
-    Scope this exception to the reported Java package/version and this CVE only.
-    https://github.com/AzureAD/microsoft-authentication-library-for-js/security/advisories/GHSA-xcx6-jx8p-x3h5
-    Re-review or remove by the until date.
-    ]]></notes>
-    <packageUrl>pkg:maven/com.microsoft.azure/msal4j@1.23.1</packageUrl>
-    <cve>CVE-2026-109461</cve>
-  </suppress>
   <!--End of false positives section -->
 
 </suppressions>
