@@ -12,6 +12,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGround
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexiblePossessionGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.DiscretionaryGroundWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
+import uk.gov.hmcts.reform.pcs.ccd.domain.wales.PrivateLandlordDiscretionaryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
@@ -148,6 +150,26 @@ class ClaimRoutingFlagsTest {
         assertThat(caseData.getPrivateLandlordClaim().getShowPrivateLandlordOtherContractGroundsWales())
             .isEqualTo(YesOrNo.NO);
         assertThat(caseData.getShowRentSectionPage()).isEqualTo(YesOrNo.NO);
+    }
+
+    @Test
+    void shouldNotReadAStalePrivateLandlordGroundsListOnceTheClaimIsNotAPrivateLandlordOne() {
+        PCSCase caseData = PCSCase.builder()
+            .legislativeCountry(LegislativeCountry.WALES)
+            .claimantTypePrivateLandlord(YesOrNo.NO)
+            .occupationLicenceDetailsWales(OccupationLicenceDetailsWales.builder()
+                .occupationLicenceTypeWales(OccupationLicenceTypeWales.STANDARD_CONTRACT).build())
+            .groundsForPossessionWales(GroundsForPossessionWales.builder()
+                .discretionaryGrounds(Set.of(DiscretionaryGroundWales.RENT_ARREARS_S157))
+                .privateLandlordDiscretionaryGrounds(Set.of(
+                    PrivateLandlordDiscretionaryGroundWales.ANTISOCIAL_BEHAVIOUR_S157))
+                .build())
+            .build();
+
+        underTest.applyTo(caseData);
+
+        assertThat(caseData.getShowASBQuestionsPageWales()).isNotEqualTo(YesOrNo.YES);
+        assertThat(ClaimRoutingFlags.hasAntisocialBehaviourGroundWales(caseData)).isFalse();
     }
 
     private static PCSCase.PCSCaseBuilder assuredTenancy() {

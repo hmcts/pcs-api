@@ -267,13 +267,13 @@ public class ClaimRoutingFlags {
             SecureContractGroundsForPossessionWales grounds = caseData.getSecureContractGroundsForPossessionWales();
             if (grounds != null) {
                 applyWalesRouting(caseData, secureWalesRouting(
-                    grounds.chosenDiscretionaryGrounds(), orEmpty(grounds.getMandatoryGrounds())));
+                    discretionaryOf(caseData, grounds), orEmpty(grounds.getMandatoryGrounds())));
             }
         } else {
             GroundsForPossessionWales grounds = caseData.getGroundsForPossessionWales();
             if (grounds != null) {
                 applyWalesRouting(caseData, standardWalesRouting(
-                    grounds.chosenDiscretionaryGrounds(), orEmpty(grounds.getMandatoryGrounds())));
+                    discretionaryOf(caseData, grounds), orEmpty(grounds.getMandatoryGrounds())));
             }
         }
     }
@@ -334,14 +334,24 @@ public class ClaimRoutingFlags {
     public static boolean hasAntisocialBehaviourGroundWales(PCSCase caseData) {
         GroundsForPossessionWales standard = caseData.getGroundsForPossessionWales();
         SecureContractGroundsForPossessionWales secure = caseData.getSecureContractGroundsForPossessionWales();
-        Set<DiscretionaryGroundWales> standardDiscretionary = standard == null ? null
-            : standard.chosenDiscretionaryGrounds();
-        Set<SecureContractDiscretionaryGroundsWales> secureDiscretionary = secure == null ? null
-            : secure.chosenDiscretionaryGrounds();
-        return standardDiscretionary != null
-                && standardDiscretionary.contains(DiscretionaryGroundWales.ANTISOCIAL_BEHAVIOUR_S157)
-            || secureDiscretionary != null
-                && secureDiscretionary.contains(SecureContractDiscretionaryGroundsWales.ANTISOCIAL_BEHAVIOUR_S157);
+        return standard != null
+                && discretionaryOf(caseData, standard).contains(DiscretionaryGroundWales.ANTISOCIAL_BEHAVIOUR_S157)
+            || secure != null
+                && discretionaryOf(caseData, secure)
+                    .contains(SecureContractDiscretionaryGroundsWales.ANTISOCIAL_BEHAVIOUR_S157);
+    }
+
+    /** The private landlord's list is only read while the claim is a private landlord one. */
+    private static Set<DiscretionaryGroundWales> discretionaryOf(PCSCase caseData,
+                                                                 GroundsForPossessionWales grounds) {
+        return caseData.isPrivateLandlordCase() ? grounds.chosenDiscretionaryGrounds()
+            : orEmpty(grounds.getDiscretionaryGrounds());
+    }
+
+    private static Set<SecureContractDiscretionaryGroundsWales> discretionaryOf(
+        PCSCase caseData, SecureContractGroundsForPossessionWales grounds) {
+        return caseData.isPrivateLandlordCase() ? grounds.chosenDiscretionaryGrounds()
+            : orEmpty(grounds.getDiscretionaryGrounds());
     }
 
     private static boolean isNotEmpty(Collection<?> values) {

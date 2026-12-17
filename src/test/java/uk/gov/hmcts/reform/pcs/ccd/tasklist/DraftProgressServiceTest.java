@@ -859,6 +859,32 @@ class DraftProgressServiceTest {
     }
 
     @Test
+    void shouldShowALegacyDraftDoneWhenItsOnlyBlankPageHasNoMandatoryFields() {
+        // Given
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
+        TaskListSection<PCSCase> about = TaskListSection.<PCSCase>builder("about", "About", "Group")
+            .terminalPages("optionalPage").build();
+        taskList.addSection(about);
+        about.addPage("aboutPage");
+        about.addPage("optionalPage");
+        taskList.setEventPages(() -> new EventPages(
+            Map.of("aboutPage", Set.of("noticeServed"), "optionalPage", Set.of("claimDueToRentArrears")),
+            Map.of(), Map.of(),
+            Map.of("aboutPage", List.of(new EventPages.AnswerField("noticeServed", "", null, List.of(), true)),
+                   "optionalPage",
+                   List.of(new EventPages.AnswerField("claimDueToRentArrears", "", null, List.of(), false))),
+            Map.of()));
+        taskListRegistry.register(resumePossessionClaim, taskList);
+        givenDraft("{\"noticeServed\":\"YES\"}");
+        PCSCase answers = PCSCase.builder().noticeServed(YesOrNo.YES).build();
+
+        // Then
+        assertThat(underTest.sectionStatuses(CASE_REFERENCE, resumePossessionClaim, answers))
+            .extracting(SectionStatus::status)
+            .containsExactly(TaskStatus.DONE);
+    }
+
+    @Test
     void shouldShowOnlyTheAnsweredSectionsOfAPartlyAnsweredLegacyDraftDone() {
         // Given
         givenThreeAnsweredSections();

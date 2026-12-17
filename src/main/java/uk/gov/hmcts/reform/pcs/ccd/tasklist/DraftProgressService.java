@@ -294,7 +294,7 @@ public class DraftProgressService {
                 .forEach(pages::add));
             Set<String> hidden = eventPages.hiddenPages(draft, Set.of());
             taskList.getSections().forEach(section -> {
-                TaskList.QuestionProgress progress = progressOf(section, eventPages, hidden, pages, draft);
+                TaskList.QuestionProgress progress = progressOf(section, eventPages, hidden, pages, draft, true);
                 if (progress.answered() > 0 && progress.allAnswered()) {
                     pages.addAll(section.terminalPagesFor(caseData));
                 }
@@ -351,11 +351,12 @@ public class DraftProgressService {
                 shownQuestionPages(section, pages, hidden).size(), 0));
         }
 
-        Set<String> saved = isLegacyDraft(readTree(draft.get()))
+        boolean legacy = isLegacyDraft(readTree(draft.get()));
+        Set<String> saved = legacy
             ? legacyPagesWithAnswers(eventId, data, evaluated)
             : new HashSet<>(readPageIds(draft.get(), DraftChanges.SAVED_PAGE_IDS_KEY));
         saved.removeAll(hidden);
-        return taskList.statuses(evaluated, saved, section -> progressOf(section, pages, hidden, saved, data));
+        return taskList.statuses(evaluated, saved, section -> progressOf(section, pages, hidden, saved, data, legacy));
     }
 
     private static List<String> shownQuestionPages(TaskListSection<PCSCase> section, EventPages pages,
@@ -366,9 +367,11 @@ public class DraftProgressService {
     }
 
     private static TaskList.QuestionProgress progressOf(TaskListSection<PCSCase> section, EventPages pages,
-                                                        Set<String> hidden, Set<String> saved, JsonNode data) {
+                                                        Set<String> hidden, Set<String> saved, JsonNode data,
+                                                        boolean legacy) {
         List<String> shown = shownQuestionPages(section, pages, hidden);
-        long answered = shown.stream().filter(page -> pages.isAnswered(page, data, saved.contains(page))).count();
+        long answered = shown.stream()
+            .filter(page -> pages.isAnswered(page, data, legacy || saved.contains(page))).count();
         return new TaskList.QuestionProgress(shown.size(), (int) answered);
     }
 
