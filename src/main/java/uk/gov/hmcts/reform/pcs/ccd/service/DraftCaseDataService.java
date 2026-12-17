@@ -110,25 +110,39 @@ public class DraftCaseDataService {
 
     /**
      * Pre-org-keying drafts carry no org and would be missed; the first open adopts the row. The adoption
-     * runs in its own transaction so that losing a race to a colleague creating the organisation's draft
-     * does not poison the caller's, and the organisation's row is returned instead.
+     * runs in its own transaction, opened only when there is a row to adopt, so that losing a race (to a
+     * colleague creating the organisation's draft, or to this user's other tab adopting) does not poison the
+     * caller's transaction. Whenever someone else got there first, the organisation's row is returned.
      */
     private Optional<DraftCaseDataEntity> adoptUserKeyedDraft(long caseReference, EventId eventId, String userId,
                                                               String organisationId) {
-        try {
-            return adoptionTransaction.execute(status -> findUserKeyedDraft(caseReference, eventId, userId)
-                .map(draft -> {
-                    draft.setOrganisationId(organisationId);
-                    return draftCaseDataRepository.saveAndFlush(draft);
-                }));
-        } catch (DataIntegrityViolationException | OptimisticLockingFailureException e) {
-            log.info("Organisation draft created concurrently for case {}; using it instead of adopting",
-                     caseReference);
-            transactionTemplate.executeWithoutResult(status -> deleteUserKeyedDraft(caseReference, eventId, userId));
-            return draftCaseDataRepository
-                .findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
-                    caseReference, eventId, organisationId);
+        boolean legacyDraftExists = draftCaseDataRepository
+            .existsByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                caseReference, eventId, userId);
+        if (!legacyDraftExists) {
+            return findOrganisationDraft(caseReference, eventId, organisationId);
         }
+        try {
+            Optional<DraftCaseDataEntity> adopted = adoptionTransaction.execute(
+                status -> findUserKeyedDraft(caseReference, eventId, userId)
+                    .map(draft -> {
+                        draft.setOrganisationId(organisationId);
+                        return draftCaseDataRepository.saveAndFlush(draft);
+                    }));
+            return adopted.isPresent() ? adopted : findOrganisationDraft(caseReference, eventId, organisationId);
+        } catch (DataIntegrityViolationException | OptimisticLockingFailureException | OptimisticLockException e) {
+            String conflict = e instanceof DataIntegrityViolationException ? "integrity violation" : "optimistic lock";
+            log.warn("Lost the race to adopt a draft ({}) for case {}; using the organisation's draft instead",
+                     conflict, caseReference, e);
+            transactionTemplate.executeWithoutResult(status -> deleteUserKeyedDraft(caseReference, eventId, userId));
+            return findOrganisationDraft(caseReference, eventId, organisationId);
+        }
+    }
+
+    private Optional<DraftCaseDataEntity> findOrganisationDraft(long caseReference, EventId eventId,
+                                                                String organisationId) {
+        return draftCaseDataRepository
+            .findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(caseReference, eventId, organisationId);
     }
 
     private void deleteUserKeyedDraft(long caseReference, EventId eventId, String userId) {

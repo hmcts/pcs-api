@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.OptimisticLockException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -9,12 +10,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -34,6 +38,7 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -873,14 +878,11 @@ class DraftCaseDataServiceTest {
         when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn(OWNER_ORGANISATION_ID);
         when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
             CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID)).thenReturn(Optional.empty());
-        when(draftCaseDataRepository
-            .findByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
-            CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID)).thenReturn(Optional.empty());
 
         assertThat(underTest.getUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT)).isEmpty();
 
         verify(draftCaseDataRepository)
-            .findByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+            .existsByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
                 CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID);
     }
 
@@ -959,6 +961,9 @@ class DraftCaseDataServiceTest {
         when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
             CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID)).thenReturn(Optional.empty());
         when(draftCaseDataRepository
+            .existsByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID)).thenReturn(true);
+        when(draftCaseDataRepository
             .findByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
             CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID)).thenReturn(Optional.of(legacyDraft));
         when(draftCaseDataRepository.saveAndFlush(legacyDraft)).thenReturn(legacyDraft);
@@ -973,14 +978,85 @@ class DraftCaseDataServiceTest {
     }
 
 
-
     @Test
-    void shouldUseTheOrganisationsDraftAndDropTheLegacyOneWhenTwoAdoptionsRace() throws JsonProcessingException {
+    void shouldNotOpenAnAdoptionTransactionWhenThereIsNoLegacyDraft() {
         when(securityContextService.getCurrentUserDetails())
             .thenReturn(UserInfo.builder().uid(USER_ID).build());
         when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
         when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn(OWNER_ORGANISATION_ID);
-        DraftCaseDataEntity legacyDraft = new DraftCaseDataEntity();
+        when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
+            CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID)).thenReturn(Optional.empty());
+
+        assertThat(underTest.getUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT)).isEmpty();
+
+        verify(draftCaseDataRepository, never()).saveAndFlush(any());
+        verify(draftCaseDataRepository, never())
+            .findByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                anyLong(), any(), any());
+    }
+
+    @Test
+    void shouldReReadTheOrganisationsDraftWhenAnotherTabAdoptedTheLegacyDraftFirst()
+        throws JsonProcessingException {
+        when(securityContextService.getCurrentUserDetails())
+            .thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+        when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn(OWNER_ORGANISATION_ID);
+        DraftCaseDataEntity adoptedByOtherTab = new DraftCaseDataEntity();
+        adoptedByOtherTab.setCaseData("adopted json");
+        PCSCase expected = mock(PCSCase.class);
+        when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
+            CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID))
+            .thenReturn(Optional.empty())
+            .thenReturn(Optional.of(adoptedByOtherTab));
+        when(draftCaseDataRepository
+            .existsByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID)).thenReturn(true);
+        when(draftCaseDataRepository
+            .findByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID)).thenReturn(Optional.empty());
+        when(objectMapper.readValue("adopted json", PCSCase.class)).thenReturn(expected);
+
+        assertThat(underTest.getUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT)).contains(expected);
+
+        verify(draftCaseDataRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void shouldReReadTheOrganisationsDraftWhenTheLegacyDraftIsAlreadyGone() throws JsonProcessingException {
+        when(securityContextService.getCurrentUserDetails())
+            .thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+        when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn(OWNER_ORGANISATION_ID);
+        DraftCaseDataEntity organisationDraft = new DraftCaseDataEntity();
+        organisationDraft.setCaseData("organisation json");
+        PCSCase expected = mock(PCSCase.class);
+        when(draftCaseDataRepository.findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
+            CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID))
+            .thenReturn(Optional.empty())
+            .thenReturn(Optional.of(organisationDraft));
+        when(objectMapper.readValue("organisation json", PCSCase.class)).thenReturn(expected);
+
+        assertThat(underTest.getUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT)).contains(expected);
+    }
+
+    static Stream<Arguments> adoptionConflicts() {
+        return Stream.of(
+            Arguments.of("optimistic locking failure",
+                         new ObjectOptimisticLockingFailureException(DraftCaseDataEntity.class, 1)),
+            Arguments.of("JPA optimistic lock", new OptimisticLockException("stale")),
+            Arguments.of("integrity violation", new DataIntegrityViolationException("draft_case_data_organisation_key"))
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("adoptionConflicts")
+    void shouldUseTheOrganisationsDraftAndDropTheLegacyOneWhenAdoptionLosesARace(String name, RuntimeException conflict)
+        throws JsonProcessingException {
+        when(securityContextService.getCurrentUserDetails())
+            .thenReturn(UserInfo.builder().uid(USER_ID).build());
+        when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
+        when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn(OWNER_ORGANISATION_ID);
         DraftCaseDataEntity organisationDraft = new DraftCaseDataEntity();
         organisationDraft.setCaseData("organisation draft json");
         PCSCase expected = mock(PCSCase.class);
@@ -989,10 +1065,13 @@ class DraftCaseDataServiceTest {
             .thenReturn(Optional.empty())
             .thenReturn(Optional.of(organisationDraft));
         when(draftCaseDataRepository
+            .existsByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID)).thenReturn(true);
+        DraftCaseDataEntity legacyDraft = new DraftCaseDataEntity();
+        when(draftCaseDataRepository
             .findByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
                 CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID)).thenReturn(Optional.of(legacyDraft));
-        when(draftCaseDataRepository.saveAndFlush(legacyDraft))
-            .thenThrow(new ObjectOptimisticLockingFailureException(DraftCaseDataEntity.class, 1));
+        when(draftCaseDataRepository.saveAndFlush(legacyDraft)).thenThrow(conflict);
         when(objectMapper.readValue("organisation draft json", PCSCase.class)).thenReturn(expected);
 
         Optional<PCSCase> unsubmittedCaseData = underTest.getUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT);
@@ -1002,6 +1081,7 @@ class DraftCaseDataServiceTest {
             .deleteByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
                 CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID);
     }
+
     // ----- HDPI-8866 W05: draft version binding -----
 
     @Test
