@@ -125,8 +125,9 @@ class SubmitEventHandlerApplicantPartyTest {
         // Lenient defaults, so that without the check a submit runs to the end and a refusal test fails on its
         // assertion rather than on a missing stub
         lenient().when(genAppFeeCalculator.getApplicationFeeDetails(any())).thenReturn(Optional.empty());
+        GenAppEntity createdGenApp = mock(GenAppEntity.class, withSettings().strictness(Strictness.LENIENT));
         lenient().when(genAppService.createGenAppEntity(any(GenAppRequest.class), any(), any(), any()))
-            .thenReturn(mock(GenAppEntity.class, withSettings().strictness(Strictness.LENIENT)));
+            .thenReturn(createdGenApp);
         lenient().when(confirmationScreenFactory.buildConfirmationScreenResponse(any(), anyLong(), any()))
             .thenReturn(SubmitResponse.<State>builder().build());
     }
