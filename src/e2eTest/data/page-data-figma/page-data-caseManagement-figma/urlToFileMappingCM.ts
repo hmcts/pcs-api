@@ -41,12 +41,12 @@ export default {
   'sendReplyMessagereplyOrClose': 'replyToMessageDetails',
   'sendReplyMessage/submit': 'checkYourAnswersSendNewMessage',
   'record-warrant-return': 'recordWarrantReturn',
-  'check-your-answers': 'checkYourAnswersRecordWarrantOutcome',
+  'record-warrant-return/check-your-answers': 'checkYourAnswersRecordWarrantOutcome',
   'decideEnforcementacceptOrReject' : 'decideEnforcement',
   'decideEnforcement/submit/submit': 'checkYourAnswersDecideEnforcement',
   'decideEnforcement/confirm': 'confirmEnforcementDecision',
-  'eviction-details': 'scheduleEviction',
-  'check-your-answers': 'checkYourAnswersScheduleEviction',
-  'confirmed': 'confirmScheduleEviction'
+  'schedule-eviction/eviction-details': 'scheduleEviction',
+  'schedule-eviction/check-your-answers': 'checkYourAnswersScheduleEviction',
+  'schedule-eviction/confirmed': 'confirmScheduleEviction'
   
 };

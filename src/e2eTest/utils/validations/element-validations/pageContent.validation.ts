@@ -198,7 +198,9 @@ export class PageContentValidation implements IValidation {
       const urlObj = new URL(url);
       const segments = urlObj.pathname.split('/').filter(Boolean);
       const lastSegment = segments.at(-1);
-      if (lastSegment === 'confirm') {
+      // pcs-frontend events reuse page names (check-your-answers, confirmed), so key those pages by event path too.
+      const frontendEventPaths = ['record-warrant-return', 'schedule-eviction'];
+      if (lastSegment === 'confirm' || frontendEventPaths.includes(segments.at(-2) ?? '')) {
         return segments.slice(-2).join('/');
       }
       return lastSegment || 'home';

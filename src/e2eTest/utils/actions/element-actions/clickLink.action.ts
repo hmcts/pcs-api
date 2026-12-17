@@ -84,9 +84,12 @@ export class ClickLinkAction implements IAction {
     const [newPage] = await Promise.all([page.waitForEvent('popup'), link.click()]);
     await newPage.waitForLoadState('domcontentloaded');
     const newPageTitle = await newPage.title();
-    const newPageHeader = await newPage.locator('h1').first().innerText();
-    if (!(newPageTitle.includes(header) || newPageHeader.includes(header))) {
-      throw new Error(`Title validation failed. Expected to contain: "${header}", Actual title: "${newPageTitle}", Actual header: "${newPageHeader}"`);
+    // Only read the h1 when the title doesn't match: single-page apps such as ExUI render their h1 well after load.
+    if (!newPageTitle.includes(header)) {
+      const newPageHeader = await newPage.locator('h1').first().innerText();
+      if (!newPageHeader.includes(header)) {
+        throw new Error(`Title validation failed. Expected to contain: "${header}", Actual title: "${newPageTitle}", Actual header: "${newPageHeader}"`);
+      }
     }
     await newPage.close();
     await originalPage.bringToFront();

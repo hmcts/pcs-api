@@ -255,7 +255,7 @@ export class CaseManagementCommonUtils {
       year: parts.year,
       hour: parts.hour,
       minute: parts.minute,
-      cyaDisplay: `${Number(parts.day)} ${parts.month.slice(0, 3)} ${parts.year}, ${hour12}:${parts.minute}:00 ${amPm.toUpperCase()}`,
+      cyaDisplay: `${Number(parts.day)} ${parts.month.slice(0, 3)} ${parts.year}, ${hour12}:${parts.minute} ${amPm.toUpperCase()}`,
       confirmationDisplay: `${parts.weekday} ${Number(parts.day)} ${parts.month} ${parts.year} at ${parts.hour}:${parts.minute}${amPm}`,
     };
   }
