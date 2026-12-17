@@ -13,9 +13,12 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.domain.statementoftruth.StatementOfTruthCompletedBy;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.exception.PartyNotFoundException;
 
 @Slf4j
 @Component
@@ -70,13 +73,24 @@ public class StatementOfTruth implements CcdPageConfiguration {
         XuiGenAppRequest xuiGenAppRequest = caseData.getXuiGenAppRequest();
 
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        PartyEntity primaryClaimantParty = partyService.getPrimaryClaimantPartyEntity(pcsCaseEntity);
+        PartyEntity applicantParty = firstClaimantNotRemoved(pcsCaseEntity);
 
-        xuiGenAppRequest.setApplicantPartyId(primaryClaimantParty.getId().toString());
+        xuiGenAppRequest.setApplicantPartyId(applicantParty.getId().toString());
 
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .data(caseData)
             .build();
+    }
+
+    // A caseworker can remove the first claimant while another remains, so the applicant is the first claimant
+    // still on the case, not the first ever added
+    private PartyEntity firstClaimantNotRemoved(PcsCaseEntity pcsCaseEntity) {
+        return pcsCaseEntity.getClaims().getFirst().getClaimParties().stream()
+            .filter(claimParty -> claimParty.getRole() == PartyRole.CLAIMANT)
+            .map(ClaimPartyEntity::getParty)
+            .filter(partyService::isActive)
+            .findFirst()
+            .orElseThrow(() -> new PartyNotFoundException("No claimant found on case that has not been removed"));
     }
 
 }

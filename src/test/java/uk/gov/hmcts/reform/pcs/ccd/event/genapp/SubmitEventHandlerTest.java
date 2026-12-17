@@ -145,7 +145,7 @@ class SubmitEventHandlerTest {
             PartyEntity claimantParty = mock(PartyEntity.class);
 
             // A claimant legal rep, whose organisation is held on the claimant party
-            when(organisationService.getOrganisationIdForCurrentUser()).thenReturn("claimant-org");
+            when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn("claimant-org");
             when(claimantParty.getId()).thenReturn(claimantPartyId);
             when(claimantParty.getOrganisationId()).thenReturn("claimant-org");
             when(pcsCaseEntity.getParties()).thenReturn(Set.of(claimantParty));

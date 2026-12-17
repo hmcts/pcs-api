@@ -155,7 +155,7 @@ class LegalRepApplicantPartyIT extends AbstractPostgresContainerIT {
     }
 
     private void solicitorOf(String organisationId) {
-        doReturn(organisationId).when(organisationService).getOrganisationIdForCurrentUser();
+        doReturn(organisationId).when(organisationService).requireOrganisationIdForCurrentUser();
     }
 
     // The claimant's organisation is set on the claimant party; the defendant's solicitors are linked to the

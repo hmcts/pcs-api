@@ -26,6 +26,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppDocumentGenerator;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppFeeCalculator;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
+import uk.gov.hmcts.reform.pcs.exception.OrganisationDetailsException;
 import uk.gov.hmcts.reform.pcs.feesandpay.service.PaymentService;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
@@ -38,6 +39,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -45,6 +47,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim.CASE_ACCESS_DENIED;
 
@@ -213,8 +216,23 @@ class SubmitEventHandlerApplicantPartyTest {
         verifyNoInteractions(genAppService);
     }
 
+    @Test
+    void shouldRaiseAnOrganisationLookupFailureRatherThanRefuseAccess() {
+        // Given
+        OrganisationDetailsException outage = new OrganisationDetailsException("rd-professional unavailable",
+                                                                               new RuntimeException("timeout"));
+        when(organisationService.requireOrganisationIdForCurrentUser()).thenThrow(outage);
+
+        // When
+        Throwable thrown = catchThrowable(() -> underTest.submit(eventPayload(applicationNaming(claimant))));
+
+        // Then
+        assertThat(thrown).isSameAs(outage);
+        verifyNoInteractions(genAppService);
+    }
+
     private void legalRepOf(String organisationId) {
-        lenient().when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(organisationId);
+        lenient().when(organisationService.requireOrganisationIdForCurrentUser()).thenReturn(organisationId);
     }
 
     private static XuiGenAppRequest applicationNaming(PartyEntity applicant) {

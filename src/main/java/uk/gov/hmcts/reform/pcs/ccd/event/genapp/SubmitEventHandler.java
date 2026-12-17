@@ -228,7 +228,9 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
         if (genAppRequest.getApplicantPartyId() == null || isCitizen()) {
             return false;
         }
-        String organisationId = organisationService.getOrganisationIdForCurrentUser();
+        // An rd-professional failure is raised, not read as "this user has no organisation", so an outage
+        // doesn't look like a refusal
+        String organisationId = organisationService.requireOrganisationIdForCurrentUser();
         if (organisationId == null || organisationId.isBlank()) {
             return true;
         }
