@@ -145,6 +145,7 @@ class NotificationServiceTest {
             pcsCaseService
         );
         lenient().when(templateConfiguration.isRelease14Enabled()).thenReturn(true);
+        lenient().when(templateConfiguration.usesRelease14(any())).thenReturn(true);
     }
 
     @Nested
@@ -685,6 +686,97 @@ class NotificationServiceTest {
         }
 
         @Test
+        @DisplayName("Should send a citizen claimant the citizen claim issued email")
+        void shouldSendCitizenClaimantTheCitizenClaimIssuedEmail() {
+            PartyEntity claimantParty = new PartyEntity();
+            claimantParty.setEmailAddress(TEST_EMAIL);
+            when(partyService.getPrimaryClaimantPartyEntity(any())).thenReturn(claimantParty);
+            when(partyService.canSendEmailNotification(any(), any())).thenReturn(true);
+            when(templateConfiguration.isConfigured(EmailTemplate.CITIZEN_CLAIM_ISSUED)).thenReturn(true);
+            when(templateConfiguration.getTemplateId(EmailTemplate.CITIZEN_CLAIM_ISSUED)).thenReturn(TEMPLATE_ID);
+            when(notificationPersonalisationFactory.forCitizenClaimant(any(ClaimEntity.class)))
+                .thenReturn(ClaimBasePersonalisation.builder()
+                    .base(BasePersonalisation.builder()
+                              .firstName("Jane")
+                              .lastName("Smith")
+                              .caseNumber("1234567890")
+                              .caseName("Jane Smith vs John Doe")
+                              .claimantName("JANE SMITH")
+                              .primaryDefendantName("JOHN DOE")
+                              .build())
+                    .nextStepUrl("frontEndUrl/case/1234567890/claimant-dashboard")
+                    .build());
+            when(notificationRepository.save(any())).thenReturn(createCaseNotification());
+            when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
+
+            ClaimEntity claim = citizenClaim();
+            EmailNotificationResponse response = notificationService.sendClaimantClaimIssuedEmailNotification(claim);
+
+            assertThat(response).isNotNull();
+            verify(templateConfiguration).getTemplateId(EmailTemplate.CITIZEN_CLAIM_ISSUED);
+            verify(templateConfiguration, never()).getTemplateId(EmailTemplate.MAKE_A_CLAIM_CLAIM_ISSUED);
+            verify(notificationPersonalisationFactory).forCitizenClaimant(claim);
+            verify(notificationPersonalisationFactory, never()).forClaimant(any(ClaimEntity.class));
+        }
+
+        @Test
+        @DisplayName("Should send a citizen claimant the usual claim issued email while the citizen template has no id")
+        void shouldFallBackToClaimIssuedEmailWhenCitizenTemplateNotConfigured() {
+            when(templateConfiguration.isConfigured(EmailTemplate.CITIZEN_CLAIM_ISSUED)).thenReturn(false);
+            PartyEntity claimantParty = new PartyEntity();
+            claimantParty.setEmailAddress(TEST_EMAIL);
+            when(partyService.getPrimaryClaimantPartyEntity(any())).thenReturn(claimantParty);
+            when(partyService.canSendEmailNotification(any(), any())).thenReturn(true);
+            when(templateConfiguration.getTemplateId(EmailTemplate.MAKE_A_CLAIM_CLAIM_ISSUED)).thenReturn(TEMPLATE_ID);
+            when(notificationRepository.save(any())).thenReturn(createCaseNotification());
+            when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
+
+            ClaimEntity claim = citizenClaim();
+            EmailNotificationResponse response = notificationService.sendClaimantClaimIssuedEmailNotification(claim);
+
+            assertThat(response).isNotNull();
+            verify(templateConfiguration).isConfigured(EmailTemplate.CITIZEN_CLAIM_ISSUED);
+            verify(templateConfiguration, never()).getTemplateId(EmailTemplate.CITIZEN_CLAIM_ISSUED);
+            verify(notificationPersonalisationFactory).forClaimant(claim);
+            verify(notificationPersonalisationFactory, never()).forCitizenClaimant(any());
+        }
+
+        @Test
+        @DisplayName("Should send a legal rep claimant the usual claim issued email when the citizen template is set")
+        void shouldSendLegalRepClaimantTheUsualClaimIssuedEmailWhenCitizenTemplateConfigured() {
+            lenient().when(templateConfiguration.isConfigured(EmailTemplate.CITIZEN_CLAIM_ISSUED)).thenReturn(true);
+            PartyEntity claimantParty = new PartyEntity();
+            claimantParty.setEmailAddress(TEST_EMAIL);
+            when(partyService.getPrimaryClaimantPartyEntity(any())).thenReturn(claimantParty);
+            when(partyService.canSendEmailNotification(any(), any())).thenReturn(true);
+            when(templateConfiguration.getTemplateId(EmailTemplate.MAKE_A_CLAIM_CLAIM_ISSUED)).thenReturn(TEMPLATE_ID);
+            when(notificationRepository.save(any())).thenReturn(createCaseNotification());
+            when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
+
+            ClaimEntity claim = defendantResponse.getClaim();
+            assertThat(claim.getPcsCase() == null || !claim.getPcsCase().isCitizenClaim()).isTrue();
+            EmailNotificationResponse response = notificationService.sendClaimantClaimIssuedEmailNotification(claim);
+
+            assertThat(response).isNotNull();
+            verify(templateConfiguration).getTemplateId(EmailTemplate.MAKE_A_CLAIM_CLAIM_ISSUED);
+            verify(templateConfiguration, never()).getTemplateId(EmailTemplate.CITIZEN_CLAIM_ISSUED);
+            verify(notificationPersonalisationFactory).forClaimant(claim);
+            verify(notificationPersonalisationFactory, never()).forCitizenClaimant(any());
+        }
+
+        private ClaimEntity citizenClaim() {
+            PartyEntity creator = new PartyEntity();
+            creator.setClaimCreator(true);
+            creator.setIdamId(UUID.randomUUID().toString());
+            PcsCaseEntity pcsCase = new PcsCaseEntity();
+            pcsCase.setCaseReference(CASE_REFERENCE);
+            pcsCase.addParty(creator);
+            ClaimEntity claim = defendantResponse.getClaim();
+            claim.setPcsCase(pcsCase);
+            return claim;
+        }
+
+        @Test
         @DisplayName("Should throw PartyNotFoundException when claimant is null in claimantRecipient")
         void shouldThrowPartyNotFoundExceptionWhenClaimantIsNullInClaimantRecipient() {
             when(partyService.getPrimaryClaimantPartyEntity(any())).thenReturn(null);
@@ -1008,7 +1100,6 @@ class NotificationServiceTest {
 
             when(templateConfiguration.getTemplateId(EmailTemplate.WRIT_OF_POSSESSION))
                 .thenReturn(expectedTemplateId);
-            when(templateConfiguration.isRelease14Enabled()).thenReturn(true);
 
             CaseNotification savedNotification = mock(CaseNotification.class);
             when(notificationRepository.save(any())).thenReturn(savedNotification);
@@ -1047,7 +1138,6 @@ class NotificationServiceTest {
 
             when(templateConfiguration.getTemplateId(EmailTemplate.WARRANT_OF_POSSESSION))
                 .thenReturn(expectedTemplateId);
-            when(templateConfiguration.isRelease14Enabled()).thenReturn(true);
 
             CaseNotification savedNotification = mock(CaseNotification.class);
             when(notificationRepository.save(any())).thenReturn(savedNotification);
@@ -1977,14 +2067,16 @@ class NotificationServiceTest {
         @Test
         @DisplayName("Should include new fields when flag is enabled")
         void shouldIncludeNewFieldsWhenFlagIsEnabled() {
-            when(templateConfiguration.isRelease14Enabled()).thenReturn(true);
+            EmailTemplate template = EmailTemplate.RESPONSE_NO_COUNTERCLAIM;
+            when(templateConfiguration.usesRelease14(template)).thenReturn(true);
+            when(templateConfiguration.getTemplateId(template)).thenReturn(TEMPLATE_ID);
             TemplatePersonalisation personalisation = () -> Map.of(
                 "caseNumber", "1234567890", "caseName", "Jane vs John", "nextStepUrl", "https://example.test/claims",
                 "paymentUrl", "https://example.test/payment"
             );
 
             EmailNotificationRequest request = notificationService.buildRequest(
-                TEMPLATE_ID, TEST_EMAIL, NotificationClaimType.POSSESSION_CLAIM, personalisation);
+                template, TEST_EMAIL, NotificationClaimType.POSSESSION_CLAIM, personalisation);
 
             assertThat(request.getPersonalisation()).containsKeys("caseName", "nextStepUrl", "paymentUrl");
         }
@@ -1992,14 +2084,16 @@ class NotificationServiceTest {
         @Test
         @DisplayName("Should only include legacy fields when flag is disabled")
         void shouldOnlyIncludeLegacyFieldsWhenFlagIsDisabled() {
-            when(templateConfiguration.isRelease14Enabled()).thenReturn(false);
+            EmailTemplate template = EmailTemplate.RESPONSE_NO_COUNTERCLAIM;
+            when(templateConfiguration.usesRelease14(template)).thenReturn(false);
+            when(templateConfiguration.getTemplateId(template)).thenReturn(TEMPLATE_ID);
             TemplatePersonalisation personalisation = () -> Map.of(
                 "caseNumber", "1234567890", "caseName", "Jane vs John", "nextStepUrl", "https://example.test/claims",
                 "paymentUrl", "https://example.test/payment"
             );
 
             EmailNotificationRequest request = notificationService.buildRequest(
-                TEMPLATE_ID, TEST_EMAIL, NotificationClaimType.POSSESSION_CLAIM, personalisation);
+                template, TEST_EMAIL, NotificationClaimType.POSSESSION_CLAIM, personalisation);
 
             assertThat(request.getPersonalisation())
                 .containsEntry("caseNumber", "1234567890")
@@ -2111,7 +2205,7 @@ class NotificationServiceTest {
         void shouldEmailUnrepresentedDefendant() {
             when(partyService.canSendEmailNotification(party, PartyRole.DEFENDANT)).thenReturn(true);
 
-            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.DEFENDANT);
+            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.DEFENDANT, false);
 
             assertScheduledEmailTo(PARTY_EMAIL);
         }
@@ -2121,7 +2215,7 @@ class NotificationServiceTest {
         void shouldNotEmailDefendantWhoDoesNotWantEmail() {
             when(partyService.canSendEmailNotification(party, PartyRole.DEFENDANT)).thenReturn(false);
 
-            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.DEFENDANT);
+            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.DEFENDANT, false);
 
             verify(schedulerClient, never()).scheduleIfNotExists(any());
         }
@@ -2131,7 +2225,7 @@ class NotificationServiceTest {
         void shouldEmailRepresentedDefendantsLegalRep() {
             representBy(party, LEGAL_REP_EMAIL);
 
-            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.DEFENDANT);
+            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.DEFENDANT, false);
 
             assertScheduledEmailTo(LEGAL_REP_EMAIL);
             verify(partyService, never()).canSendEmailNotification(any(), any());
@@ -2143,7 +2237,7 @@ class NotificationServiceTest {
             representBy(party, LEGAL_REP_EMAIL);
             when(partyService.canSendEmailNotification(party, PartyRole.CLAIMANT)).thenReturn(true);
 
-            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.CLAIMANT);
+            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.CLAIMANT, false);
 
             assertScheduledEmailTo(PARTY_EMAIL);
         }
@@ -2156,7 +2250,7 @@ class NotificationServiceTest {
                 .thenReturn("change-template");
             representBy(party, LEGAL_REP_EMAIL);
 
-            notificationService.sendHearingChangeNoticeEmail(pcsCase, party, PartyRole.DEFENDANT);
+            notificationService.sendHearingChangeNoticeEmail(pcsCase, party, PartyRole.DEFENDANT, false);
 
             verify(schedulerClient).scheduleIfNotExists(schedulableInstanceCaptor.capture());
             SendEmailTaskData taskData = schedulableInstanceCaptor.getValue().getTaskInstance().getData();
@@ -2165,11 +2259,40 @@ class NotificationServiceTest {
         }
 
         @Test
+        @DisplayName("Should email a party who needs Welsh with the Welsh notice of hearing template")
+        void shouldEmailWelshNoticeOfHearing() {
+            when(partyService.canSendEmailNotification(party, PartyRole.DEFENDANT)).thenReturn(true);
+            when(templateConfiguration.getTemplateId(EmailTemplate.NOTICE_OF_HEARING_WELSH))
+                .thenReturn("welsh-template");
+
+            notificationService.sendHearingNoticeEmail(pcsCase, party, PartyRole.DEFENDANT, true);
+
+            verify(schedulerClient).scheduleIfNotExists(schedulableInstanceCaptor.capture());
+            SendEmailTaskData taskData = schedulableInstanceCaptor.getValue().getTaskInstance().getData();
+            assertThat(taskData.getTemplateId()).isEqualTo("welsh-template");
+        }
+
+        @Test
+        @DisplayName("Should email a party who needs Welsh with the Welsh hearing change notice template")
+        void shouldEmailWelshHearingChangeNotice() {
+            when(partyService.canSendEmailNotification(party, PartyRole.DEFENDANT)).thenReturn(true);
+            when(templateConfiguration.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE_WELSH)).thenReturn(true);
+            when(templateConfiguration.getTemplateId(EmailTemplate.HEARING_CHANGE_NOTICE_WELSH))
+                .thenReturn("welsh-change-template");
+
+            notificationService.sendHearingChangeNoticeEmail(pcsCase, party, PartyRole.DEFENDANT, true);
+
+            verify(schedulerClient).scheduleIfNotExists(schedulableInstanceCaptor.capture());
+            SendEmailTaskData taskData = schedulableInstanceCaptor.getValue().getTaskInstance().getData();
+            assertThat(taskData.getTemplateId()).isEqualTo("welsh-change-template");
+        }
+
+        @Test
         @DisplayName("Should not email a hearing change notice until its template is configured")
         void shouldNotEmailHearingChangeNoticeWithoutATemplate() {
             when(templateConfiguration.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE)).thenReturn(false);
 
-            notificationService.sendHearingChangeNoticeEmail(pcsCase, party, PartyRole.DEFENDANT);
+            notificationService.sendHearingChangeNoticeEmail(pcsCase, party, PartyRole.DEFENDANT, false);
 
             verify(schedulerClient, never()).scheduleIfNotExists(any());
             verify(templateConfiguration, never()).getTemplateId(any());

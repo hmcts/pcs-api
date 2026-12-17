@@ -93,7 +93,7 @@ public class CftlibConfig implements CFTLibConfigurer {
         lib.createIdamUser(UserBuilder.idamUserBuilder()
                                .quickLoginLabel("Legal Reps")
                                .surname("PCS Solicitor")
-                               .email("pcs-solicitor1@test.com")
+                               .email("pcs-solicitor1@example.com")
                                .roles(List.of("caseworker", "caseworker-pcs-solicitor"))
                                .build());
 
