@@ -127,7 +127,7 @@ public class DocumentsView {
             return false;
         }
 
-        if (enforcementDocumentVisibilityService.isEnforcementDocument(documentEntity.getType())) {
+        if (enforcementDocumentVisibilityService.isEnforcementDocument(documentEntity)) {
             return enforcementDocumentVisibilityService.isVisibleToUser(userRoles.roles(), pcsCaseEntity,
                                                                         organisationId);
         }

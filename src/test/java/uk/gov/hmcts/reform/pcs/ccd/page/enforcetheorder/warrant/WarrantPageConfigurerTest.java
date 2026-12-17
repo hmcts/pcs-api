@@ -84,8 +84,8 @@ class WarrantPageConfigurerTest extends BasePageTest {
         verifyAndCount(inOrder, pageBuilder, BreathingSpacePage.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, BreathingSpaceNotSurePage.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, MissedPaymentsPage.class, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, UploadPaymentsStatementWarrantPage.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, CannotApplyForWarrantInfoPage.class, verificationCount);
-        verifyAndCount(inOrder, pageBuilder, UploadStatementPage.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, ConfirmIfDOBKnownPage.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, defendantsDOBPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, LivingInThePropertyPage.class, verificationCount);

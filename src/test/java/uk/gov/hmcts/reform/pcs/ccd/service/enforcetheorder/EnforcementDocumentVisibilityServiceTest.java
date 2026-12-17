@@ -9,7 +9,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 
@@ -40,13 +42,34 @@ class EnforcementDocumentVisibilityServiceTest {
     @ParameterizedTest
     @EnumSource(value = DocumentType.class, names = {"WRIT_OF_POSSESSION", "WARRANT_OF_POSSESSION", "RISK_ASSESSMENT"})
     void shouldTreatWritWarrantAndRiskAssessmentAsEnforcementDocuments(DocumentType documentType) {
-        assertThat(underTest.isEnforcementDocument(documentType)).isTrue();
+        assertThat(underTest.isEnforcementDocument(document(documentType, null))).isTrue();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = DocumentType.class, names = {"RENT_STATEMENT", "OTHER", "PHOTOGRAPHIC_EVIDENCE"})
+    void shouldTreatDocumentsUploadedWithAnEnforcementApplicationAsEnforcementDocuments(DocumentType documentType) {
+        DocumentEntity document = document(documentType, new EnforcementApplicationEntity());
+
+        assertThat(underTest.isEnforcementDocument(document)).isTrue();
     }
 
     @Test
     void shouldNotTreatOtherOrMissingTypesAsEnforcementDocuments() {
-        assertThat(underTest.isEnforcementDocument(DocumentType.CLAIM)).isFalse();
-        assertThat(underTest.isEnforcementDocument(null)).isFalse();
+        assertThat(underTest.isEnforcementDocument(document(DocumentType.CLAIM, null))).isFalse();
+        assertThat(underTest.isEnforcementDocument(document(null, null))).isFalse();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = DocumentType.class, names = {"RENT_STATEMENT", "OTHER"})
+    void shouldNotTreatCaseDocumentsWithoutAnEnforcementApplicationAsEnforcementDocuments(DocumentType documentType) {
+        assertThat(underTest.isEnforcementDocument(document(documentType, null))).isFalse();
+    }
+
+    private static DocumentEntity document(DocumentType type, EnforcementApplicationEntity enfApplication) {
+        return DocumentEntity.builder()
+            .type(type)
+            .enfApplication(enfApplication)
+            .build();
     }
 
     @ParameterizedTest

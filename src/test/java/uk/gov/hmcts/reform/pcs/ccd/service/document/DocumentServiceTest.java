@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.document;
 
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -33,6 +34,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.UploadedDocument;
 import uk.gov.hmcts.reform.pcs.ccd.domain.documentupload.CaseworkerDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.PaymentsStatementDocument;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.PaymentsStatementDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.EvidenceDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.EvidenceOfDefendants;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.WarrantOfRestitutionDetails;
@@ -67,6 +70,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
@@ -888,6 +892,116 @@ class DocumentServiceTest {
         // Then
         assertThat(entities).isEmpty();
         verify(documentRepository).saveAll(List.of());
+    }
+
+    @Nested
+    @DisplayName("Payments statement document tests")
+    class PaymentsStatementDocumentTests {
+
+        @Test
+        void shouldCreateDocumentEntityForPaymentsStatementDocument() {
+            // Given
+            UUID documentId = UUID.fromString("bf112cdf-76d7-4d15-bb92-cd7c3483a7ef");
+            String documentUrl = "http://dm-store/documents/" + documentId;
+            when(documentIdExtractor.extractDocumentId(documentUrl)).thenReturn(documentId);
+            when(documentTypeMapper.mapToDocumentType(PaymentsStatementDocumentType.RENT_STATEMENT))
+                .thenReturn(DocumentType.RENT_STATEMENT);
+            when(documentRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+
+            List<ListValue<PaymentsStatementDocument>> documents = List.of(paymentsStatementDocument(
+                PaymentsStatementDocumentType.RENT_STATEMENT, documentUrl, "Payments statement"));
+
+            // When
+            List<DocumentEntity> result = underTest.createPaymentsStatementDocuments(documents, pcsCaseEntity);
+
+            // Then
+            verify(documentRepository).saveAll(documentEntityListCaptor.capture());
+            List<DocumentEntity> savedEntities = documentEntityListCaptor.getValue();
+            assertThat(result).isEqualTo(savedEntities);
+            assertThat(savedEntities).hasSize(1);
+
+            DocumentEntity entity = savedEntities.getFirst();
+            assertThat(entity.getUrl()).isEqualTo(documentUrl);
+            assertThat(entity.getDocumentId()).isEqualTo(documentId);
+            assertThat(entity.getFileName()).isEqualTo("statement.pdf");
+            assertThat(entity.getBinaryUrl()).isEqualTo(documentUrl + "/binary");
+            assertThat(entity.getType()).isEqualTo(DocumentType.RENT_STATEMENT);
+            assertThat(entity.getDescription()).isEqualTo("Payments statement");
+            assertThat(entity.getCategoryId()).isEqualTo(CaseFileCategory.ENFORCEMENT.getId());
+            assertThat(entity.getPcsCase()).isSameAs(pcsCaseEntity);
+        }
+
+        @Test
+        void shouldPutOtherPaymentsStatementDocumentInEnforcementFolder() {
+            // Given
+            when(documentTypeMapper.mapToDocumentType(PaymentsStatementDocumentType.OTHER))
+                .thenReturn(DocumentType.OTHER);
+
+            List<ListValue<PaymentsStatementDocument>> documents = List.of(paymentsStatementDocument(
+                PaymentsStatementDocumentType.OTHER, "http://dm-store/documents/other", null));
+
+            // When
+            underTest.createPaymentsStatementDocuments(documents, pcsCaseEntity);
+
+            // Then
+            verify(documentRepository).saveAll(documentEntityListCaptor.capture());
+            DocumentEntity entity = documentEntityListCaptor.getValue().getFirst();
+            assertThat(entity.getType()).isEqualTo(DocumentType.OTHER);
+            assertThat(entity.getDescription()).isNull();
+            assertThat(entity.getCategoryId()).isEqualTo(CaseFileCategory.ENFORCEMENT.getId());
+        }
+
+        @ParameterizedTest
+        @NullAndEmptySource
+        void shouldSaveNothingWhenNoPaymentsStatementDocumentsUploaded(
+            List<ListValue<PaymentsStatementDocument>> documents) {
+            // When
+            List<DocumentEntity> result = underTest.createPaymentsStatementDocuments(documents, pcsCaseEntity);
+
+            // Then
+            assertThat(result).isEmpty();
+            verifyNoInteractions(documentRepository, documentTypeMapper);
+        }
+
+        @Test
+        void shouldLinkPaymentsStatementDocumentsToCaseBeforeSaving() {
+            // Given
+            when(documentRepository.saveAll(anyList())).thenAnswer(invocation -> {
+                List<DocumentEntity> toSave = invocation.getArgument(0);
+                assertThat(toSave).allSatisfy(entity -> assertThat(entity.getPcsCase()).isSameAs(pcsCaseEntity));
+                return toSave;
+            });
+
+            List<ListValue<PaymentsStatementDocument>> documents = List.of(
+                paymentsStatementDocument(PaymentsStatementDocumentType.RENT_STATEMENT,
+                                          "http://dm-store/documents/one", null),
+                paymentsStatementDocument(PaymentsStatementDocumentType.OTHER,
+                                          "http://dm-store/documents/two", null));
+
+            // When
+            List<DocumentEntity> result = underTest.createPaymentsStatementDocuments(documents, pcsCaseEntity);
+
+            // Then
+            verify(documentRepository).saveAll(anyList());
+            assertThat(result).hasSize(2);
+        }
+
+        private ListValue<PaymentsStatementDocument> paymentsStatementDocument(
+            PaymentsStatementDocumentType documentType, String url, String description) {
+
+            return ListValue.<PaymentsStatementDocument>builder()
+                .id(UUID.randomUUID().toString())
+                .value(PaymentsStatementDocument.builder()
+                           .documentType(documentType)
+                           .description(description)
+                           .document(Document.builder()
+                                         .url(url)
+                                         .binaryUrl(url + "/binary")
+                                         .filename("statement.pdf")
+                                         .build())
+                           .build())
+                .build();
+        }
     }
 
     @Test

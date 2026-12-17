@@ -9,6 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplication
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.SelectedDefendantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.StatementOfTruthService;
+import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.RiskProfileService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.SuspendedOrderService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.WarrantDetailsMapper;
@@ -26,10 +27,12 @@ public class WarrantStrategy implements EnforcementTypeStrategy {
     private final SelectedDefendantsMapper selectedDefendantsMapper;
     private final WarrantDetailsMapper warrantDetailsMapper;
     private final SuspendedOrderService suspendedOrderService;
+    private final DocumentService documentService;
 
     @Override
     public void process(EnforcementApplicationEntity enforcementOrderEntity, EnforcementOrder enforcementOrder) {
         processWarrant(enforcementOrder, enforcementOrderEntity);
+        processDocuments(enforcementOrder, enforcementOrderEntity);
         riskProfileService.processRisk(enforcementOrder, enforcementOrderEntity);
         statementOfTruthService.processStatementOfTruth(
                 enforcementOrder.getRawWarrantDetails().getWarrantStatementOfTruth(), enforcementOrderEntity);
@@ -61,4 +64,9 @@ public class WarrantStrategy implements EnforcementTypeStrategy {
         }
     }
 
+    private void processDocuments(EnforcementOrder enforcementOrder,
+                                  EnforcementApplicationEntity enforcementOrderEntity) {
+        enforcementOrderEntity.addDocuments(documentService.createPaymentsStatementDocuments(
+            enforcementOrder.getWarrantUploadedDocuments(), enforcementOrderEntity.getPcsCase()));
+    }
 }

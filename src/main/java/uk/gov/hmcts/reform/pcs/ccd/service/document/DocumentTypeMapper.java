@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.document;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.PaymentsStatementDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.ClaimantDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.DefendantDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.wales.ClaimantDocumentTypeWales;
@@ -118,6 +119,17 @@ public class DocumentTypeMapper {
             case LEGAL_AID_CERTIFICATE -> DocumentType.LEGAL_AID_CERTIFICATE;
             case OTHER -> DocumentType.OTHER;
             case WITNESS_STATEMENT -> DocumentType.WITNESS_STATEMENT;
+        };
+    }
+
+    public DocumentType mapToDocumentType(PaymentsStatementDocumentType paymentsStatementDocumentType) {
+        if (paymentsStatementDocumentType == null) {
+            return null;
+        }
+
+        return switch (paymentsStatementDocumentType) {
+            case RENT_STATEMENT -> DocumentType.RENT_STATEMENT;
+            case OTHER -> DocumentType.OTHER;
         };
     }
 

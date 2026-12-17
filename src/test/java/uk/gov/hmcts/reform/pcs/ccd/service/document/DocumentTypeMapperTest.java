@@ -8,6 +8,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.PaymentsStatementDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.ClaimantDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.DefendantDocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.legalrepdocumentupload.wales.ClaimantDocumentTypeWales;
@@ -105,6 +106,25 @@ class DocumentTypeMapperTest {
         @Test
         void shouldReturnNullWhenDefendantDocumentTypeWalesIsNull() {
             assertThat(underTest.mapToDocumentType((DefendantDocumentTypeWales) null)).isNull();
+        }
+
+    }
+
+    @Nested
+    @DisplayName("Payments statement document type tests")
+    class PaymentsStatementDocumentTypeTests {
+
+        @ParameterizedTest
+        @EnumSource(PaymentsStatementDocumentType.class)
+        void shouldMapPaymentsStatementDocumentTypeToDocumentType(
+            PaymentsStatementDocumentType paymentsStatementDocumentType) {
+            assertThat(underTest.mapToDocumentType(paymentsStatementDocumentType))
+                .isEqualTo(DocumentType.valueOf(paymentsStatementDocumentType.name()));
+        }
+
+        @Test
+        void shouldReturnNullWhenPaymentsStatementDocumentTypeIsNull() {
+            assertThat(underTest.mapToDocumentType((PaymentsStatementDocumentType) null)).isNull();
         }
 
     }

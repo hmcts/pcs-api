@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 
@@ -35,8 +36,9 @@ public class EnforcementDocumentVisibilityService {
 
     private final PartyService partyService;
 
-    public boolean isEnforcementDocument(DocumentType documentType) {
-        return ENFORCEMENT_DOCUMENT_TYPES.contains(documentType);
+    public boolean isEnforcementDocument(DocumentEntity document) {
+        return ENFORCEMENT_DOCUMENT_TYPES.contains(document.getType())
+            || document.getEnfApplication() != null;
     }
 
     /**
