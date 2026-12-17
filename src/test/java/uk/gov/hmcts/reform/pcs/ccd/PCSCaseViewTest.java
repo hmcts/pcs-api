@@ -206,7 +206,7 @@ class PCSCaseViewTest {
                                     hearingView, legalRepresentativeSummaryService, organisationService,
                                     messagesView, notificationsView, judicialNoteView, enforcementOrderView,
                                     heldPacksView, claimFeeView, breathingSpaceSummaryView,
-                                    claimFeeView, enforcementEventShowConditionsView
+                                    enforcementEventShowConditionsView
         );
     }
 
