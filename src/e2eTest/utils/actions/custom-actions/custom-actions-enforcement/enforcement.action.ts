@@ -860,7 +860,7 @@ export class EnforcementAction implements IAction{
     await performAction('clickButton', enterPaymentDetails.continueButton);
   }
 
-  private async verifyEventStartIsRefused(data: actionRecord, page: Page): Promise<void> {
+  private async verifyEventStartIsRefused(data: actionRecord, page: Page) {
     // Direct Playwright: a refused start returns a 502 with no on-screen message, and no shared action checks a network response.
     const eventTriggerResponse = page.waitForResponse(
       response => response.url().includes(`/event-triggers/${data.eventId}`),

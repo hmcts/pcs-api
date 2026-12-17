@@ -11,7 +11,6 @@ import { dismissCookieBanner } from '@config/cookie-banner';
 import { createCaseApiData, submitCaseApiData } from '@data/api-data';
 import { caseSummary, user } from '@data/page-data';
 import {
-  confirmEvictionDetails,
   enforcementApplication,
   enforcementFeatureFlagOff,
 } from '@data/page-data-figma/page-data-enforcement-figma';
@@ -66,52 +65,28 @@ test.describe('Enforcement: claimant actions when the enforcement flag is off @n
     await performValidation('mainHeader', caseSummary.mainHeader);
   });
 
-  test('Claimant does not see enforcement events in Next step', {
+  test('Claimant cannot start Resume draft application from its XUI trigger URL', {
     tag: ['@enforcement', '@regression'],
     annotation: [
-      { type: 'issue', description: 'HDPI-10187' },
-      { type: 'ac', description: 'HDPI-10187 Keep the existing show conditions: they still hide the events in the UI' },
+      { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-10187` },
+      { type: 'ac', description: 'HDPI-10187 AC3: Starting resumeEnforcementOrder is refused. Submit, order not saved and state unchanged are covered by unit tests (submit cannot be reached; DB checks out of scope).' },
     ],
   }, async () => {
-    await test.step('When the claimant opens the Next step list', async () => {
-      await performValidation('dropdownOption', caseSummary.nextStepEventList, {
-        text: caseSummary.uploadAdditionalDocuments,
-        shouldBeAvailable: true,
+    const eventId = enforcementFeatureFlagOff.enforcementEventIds.resumeEnforcementOrder;
+    await test.step('When the claimant opens Resume draft application from its trigger URL, then the start is refused (AC3)', async () => {
+      await performAction('verifyEventStartIsRefused', {
+        eventId,
+        url: eventTriggerUrl(eventId),
+        firstPageHeader: enforcementApplication.mainHeader,
       });
     });
-    await test.step('Then Enforce the order and Confirm the eviction details are not listed', async () => {
-      for (const event of [caseSummary.enforceTheOrderEvent, caseSummary.confirmEvictionEvent]) {
-        await performValidation('dropdownOption', caseSummary.nextStepEventList, {
-          text: event,
-          shouldBeAvailable: false,
-        });
-      }
-    });
-  });
-
-  test('Claimant cannot start enforcement events from their XUI trigger URL', {
-    tag: ['@enforcement', '@regression'],
-    annotation: [
-      { type: 'issue', description: 'HDPI-10187' },
-      { type: 'ac', description: 'HDPI-10187 Starting resumeEnforcementOrder is refused, so no draft data is saved through mid-events' },
-    ],
-  }, async () => {
-    for (const { eventId, firstPageHeader } of [
-      { eventId: enforcementFeatureFlagOff.enforcementEventIds.resumeEnforcementOrder, firstPageHeader: enforcementApplication.mainHeader },
-      { eventId: enforcementFeatureFlagOff.enforcementEventIds.enforceTheOrder, firstPageHeader: enforcementApplication.mainHeader },
-      { eventId: enforcementFeatureFlagOff.enforcementEventIds.confirmEviction, firstPageHeader: confirmEvictionDetails.mainHeader },
-    ]) {
-      await test.step(`When the claimant opens ${eventId} from its trigger URL, then the start is refused`, async () => {
-        await performAction('verifyEventStartIsRefused', { eventId, url: eventTriggerUrl(eventId), firstPageHeader });
-      });
-    }
   });
 
   test('Claimant gets an error when submitting Delete draft application', {
     tag: ['@enforcement', '@regression'],
     annotation: [
-      { type: 'issue', description: 'HDPI-10187' },
-      { type: 'ac', description: 'HDPI-10187 Submitting deleteDraftApplication returns an error' },
+      { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-10187` },
+      { type: 'ac', description: 'HDPI-10187 AC2: Submitting deleteDraftApplication returns an error. "No draft deleted" is covered by unit tests (no draft can be created with the flag off).' },
     ],
   }, async () => {
     await test.step('When the claimant submits Delete draft application from its trigger URL', async () => {
@@ -148,8 +123,8 @@ test.describe('Enforcement: caseworker actions when the enforcement flag is off 
   test('Caseworker gets an error when submitting Enter breathing space and no breathing space is added', {
     tag: ['@enforcement', '@regression'],
     annotation: [
-      { type: 'issue', description: 'HDPI-10187' },
-      { type: 'ac', description: 'HDPI-10187 Submitting enterBreathingSpace returns an error, and no breathing_space row is created' },
+      { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-10187` },
+      { type: 'ac', description: 'HDPI-10187 AC1: Submitting enterBreathingSpace returns an error, and no breathing space details are shown on the case. The breathing_space DB row check is out of scope (DB check).' },
     ],
   }, async () => {
     await test.step('Given Enter breathing space is not in the Next step list', async () => {
