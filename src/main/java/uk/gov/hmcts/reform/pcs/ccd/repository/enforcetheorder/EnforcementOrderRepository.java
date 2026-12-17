@@ -5,7 +5,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -13,16 +13,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrderEntity, UUID> {
+public interface EnforcementOrderRepository extends JpaRepository<EnforcementApplicationEntity, UUID> {
 
-    Optional<EnforcementOrderEntity> findFirstByPcsCaseCaseReferenceAndState(
+    Optional<EnforcementApplicationEntity> findFirstByPcsCaseCaseReferenceAndState(
         long caseReference,
         EnforcementState state
     );
 
     @Query("""
         SELECT application.id
-        FROM EnforcementOrderEntity application
+        FROM EnforcementApplicationEntity application
         WHERE application.state = :state
           AND application.lastModifiedAt < :cutoff
         """)
@@ -33,7 +33,7 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrd
 
     @Query("""
         SELECT application.draftCaseData.id
-        FROM EnforcementOrderEntity application
+        FROM EnforcementApplicationEntity application
         WHERE application.id IN (:ids)
           AND application.draftCaseData IS NOT NULL
         """)
@@ -45,7 +45,7 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrd
      */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
-        UPDATE EnforcementOrderEntity application
+        UPDATE EnforcementApplicationEntity application
         SET application.state = :newState,
             application.lastModifiedAt = CURRENT_TIMESTAMP
         WHERE application.state = :currentState
@@ -67,7 +67,7 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrd
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
-        UPDATE EnforcementOrderEntity application
+        UPDATE EnforcementApplicationEntity application
         SET application.state = :newState,
             application.lastModifiedAt = CURRENT_TIMESTAMP
         WHERE application.lastModifiedAt < :cutoff
@@ -81,7 +81,7 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementOrd
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
-        UPDATE EnforcementOrderEntity application
+        UPDATE EnforcementApplicationEntity application
         SET application.state = :newState,
             application.lastModifiedAt = CURRENT_TIMESTAMP
         WHERE application.id IN (:ids)

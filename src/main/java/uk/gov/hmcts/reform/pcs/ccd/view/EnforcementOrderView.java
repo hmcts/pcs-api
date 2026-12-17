@@ -5,13 +5,13 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 
 @Component
 @RequiredArgsConstructor
 public class EnforcementOrderView {
 
-    private final EnforcementOrderService enforcementOrderService;
+    private final EnforcementApplicationService enforcementOrderService;
 
     public void setCaseFields(PCSCase pcsCase, long caseReference, State state) {
         setHasEnforcementDraftData(caseReference, state, pcsCase);

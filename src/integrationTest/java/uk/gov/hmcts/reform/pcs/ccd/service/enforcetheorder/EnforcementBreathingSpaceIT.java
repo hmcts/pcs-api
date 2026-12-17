@@ -11,7 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DraftCaseDataRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
@@ -48,14 +48,14 @@ class EnforcementBreathingSpaceIT extends AbstractPostgresContainerIT {
     private DraftCaseDataRepository draftCaseDataRepository;
 
     @Autowired
-    private EnforcementOrderService underTest;
+    private EnforcementApplicationService underTest;
 
     @Test
     @DisplayName("deletes the linked draft and marks the application for deletion")
     void shouldDeleteLinkedDraftAndRequestDeletion() {
         // Given
         long caseReference = 3000000000000001L;
-        EnforcementOrderEntity application = saveApplicationWithLinkedDraft(caseReference);
+        EnforcementApplicationEntity application = saveApplicationWithLinkedDraft(caseReference);
         final int draftId = linkedDraftId(application);
 
         // When
@@ -65,7 +65,7 @@ class EnforcementBreathingSpaceIT extends AbstractPostgresContainerIT {
 
         // Then
         assertThat(draftCaseDataRepository.existsById(draftId)).isFalse();
-        EnforcementOrderEntity reloaded = enforcementOrderRepository.findById(application.getId()).orElseThrow();
+        EnforcementApplicationEntity reloaded = enforcementOrderRepository.findById(application.getId()).orElseThrow();
         assertThat(reloaded.getState()).isEqualTo(REQUESTED_FOR_DELETION);
         assertThat(reloaded.getDraftCaseData()).isNull();
     }
@@ -75,10 +75,10 @@ class EnforcementBreathingSpaceIT extends AbstractPostgresContainerIT {
     void shouldSaveWhenApplicationsAlreadyLoadedInTransaction() {
         // Given
         long caseReference = 3000000000000002L;
-        EnforcementOrderEntity application = saveApplicationWithLinkedDraft(caseReference);
+        EnforcementApplicationEntity application = saveApplicationWithLinkedDraft(caseReference);
         final int draftId = linkedDraftId(application);
         // As a caller would that read the case before entering breathing space.
-        pcsCaseService.loadCase(caseReference).getEnforcementOrders()
+        pcsCaseService.loadCase(caseReference).getEnforcementApplications()
             .forEach(order -> order.getDraftCaseData().getId());
 
         // When
@@ -88,15 +88,15 @@ class EnforcementBreathingSpaceIT extends AbstractPostgresContainerIT {
 
         // Then
         assertThat(draftCaseDataRepository.existsById(draftId)).isFalse();
-        EnforcementOrderEntity reloaded = enforcementOrderRepository.findById(application.getId()).orElseThrow();
+        EnforcementApplicationEntity reloaded = enforcementOrderRepository.findById(application.getId()).orElseThrow();
         assertThat(reloaded.getState()).isEqualTo(REQUESTED_FOR_DELETION);
     }
 
-    private EnforcementOrderEntity saveApplicationWithLinkedDraft(long caseReference) {
+    private EnforcementApplicationEntity saveApplicationWithLinkedDraft(long caseReference) {
         PcsCaseEntity pcsCase = pcsCaseRepository.saveAndFlush(
             PcsCaseEntity.builder().caseReference(caseReference).build());
-        final EnforcementOrderEntity application = enforcementOrderRepository.saveAndFlush(
-            EnforcementOrderEntity.builder()
+        final EnforcementApplicationEntity application = enforcementOrderRepository.saveAndFlush(
+            EnforcementApplicationEntity.builder()
                 .pcsCase(pcsCase)
                 .enforcementOrder(EnforcementOrder.builder().build())
                 .state(AWAITING_SUBMISSION_TO_HMCTS)
@@ -119,7 +119,7 @@ class EnforcementBreathingSpaceIT extends AbstractPostgresContainerIT {
         return application;
     }
 
-    private int linkedDraftId(EnforcementOrderEntity application) {
+    private int linkedDraftId(EnforcementApplicationEntity application) {
         EnforcementState state = enforcementOrderRepository.findById(application.getId()).orElseThrow().getState();
         assertThat(state).isEqualTo(AWAITING_SUBMISSION_TO_HMCTS);
         Integer draftId = enforcementOrderRepository.findDraftCaseDataIdsByIdIn(List.of(application.getId()))

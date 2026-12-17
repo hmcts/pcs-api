@@ -13,6 +13,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.wales.EstateManagementGroundsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.GroundsForPossessionWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.MandatoryGroundWales;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
+import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 
 import java.util.Set;
 import java.util.stream.Stream;
@@ -25,7 +26,7 @@ class GroundsForPossessionWalesPageTest extends BasePageTest {
 
     @BeforeEach
     void setUp() {
-        setPageUnderTest(new GroundsForPossessionWalesPage());
+        setPageUnderTest(new GroundsForPossessionWalesPage(new TextAreaValidationService()));
     }
 
     @ParameterizedTest

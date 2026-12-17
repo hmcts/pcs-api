@@ -15,7 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DraftCaseDataRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
@@ -787,7 +787,7 @@ public class DraftCaseDataService {
                                                               String patchEventDataJson,
                                                               Supplier<DraftCaseDataEntity> createDraft) {
 
-        Optional<EnforcementOrderEntity> enforcementOrderEntity =
+        Optional<EnforcementApplicationEntity> enforcementOrderEntity =
                 enforcementOrderRepository.findFirstByPcsCaseCaseReferenceAndState(draftCaseData.getCaseReference(),
                 AWAITING_SUBMISSION_TO_HMCTS);
         if (enforcementOrderEntity.isEmpty()) {
@@ -798,7 +798,7 @@ public class DraftCaseDataService {
             return null;
         }
 
-        EnforcementOrderEntity order = enforcementOrderEntity.get();
+        EnforcementApplicationEntity order = enforcementOrderEntity.get();
         DraftCaseDataEntity draft = order.getDraftCaseData();
         if (draft == null) {
             draft = draftCaseDataRepository.save(createDraft.get());

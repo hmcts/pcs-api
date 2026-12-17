@@ -11,7 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DraftCaseDataRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
@@ -55,9 +55,9 @@ class DraftEnforcementDeletionServiceIT extends AbstractPostgresContainerIT {
     void shouldKeepNewerDraftOnTheSameCaseWhenDeletingRequestedDraft() {
         // Given
         PcsCaseEntity pcsCase = saveCase(2000000000000001L);
-        EnforcementOrderEntity requested = saveApplication(pcsCase, REQUESTED_FOR_DELETION, daysAgo(31));
+        EnforcementApplicationEntity requested = saveApplication(pcsCase, REQUESTED_FOR_DELETION, daysAgo(31));
         DraftCaseDataEntity requestedDraft = saveLinkedDraft(requested, daysAgo(35));
-        EnforcementOrderEntity active = saveApplication(pcsCase, AWAITING_SUBMISSION_TO_HMCTS, daysAgo(1));
+        EnforcementApplicationEntity active = saveApplication(pcsCase, AWAITING_SUBMISSION_TO_HMCTS, daysAgo(1));
         DraftCaseDataEntity activeDraft = saveLinkedDraft(active, daysAgo(1));
 
         // When
@@ -75,7 +75,7 @@ class DraftEnforcementDeletionServiceIT extends AbstractPostgresContainerIT {
     void shouldKeepRequestedApplicationWithinRetentionPeriod() {
         // Given
         PcsCaseEntity pcsCase = saveCase(2000000000000002L);
-        EnforcementOrderEntity requested = saveApplication(pcsCase, REQUESTED_FOR_DELETION, daysAgo(5));
+        EnforcementApplicationEntity requested = saveApplication(pcsCase, REQUESTED_FOR_DELETION, daysAgo(5));
         DraftCaseDataEntity requestedDraft = saveLinkedDraft(requested, daysAgo(5));
 
         // When
@@ -91,9 +91,9 @@ class DraftEnforcementDeletionServiceIT extends AbstractPostgresContainerIT {
     void shouldJudgeAwaitingApplicationOnItsOwnDraftOnly() {
         // Given
         PcsCaseEntity pcsCase = saveCase(2000000000000003L);
-        EnforcementOrderEntity requested = saveApplication(pcsCase, REQUESTED_FOR_DELETION, daysAgo(5));
+        EnforcementApplicationEntity requested = saveApplication(pcsCase, REQUESTED_FOR_DELETION, daysAgo(5));
         saveLinkedDraft(requested, daysAgo(40));
-        EnforcementOrderEntity active = saveApplication(pcsCase, AWAITING_SUBMISSION_TO_HMCTS, daysAgo(40));
+        EnforcementApplicationEntity active = saveApplication(pcsCase, AWAITING_SUBMISSION_TO_HMCTS, daysAgo(40));
         saveLinkedDraft(active, daysAgo(1));
 
         // When
@@ -109,7 +109,7 @@ class DraftEnforcementDeletionServiceIT extends AbstractPostgresContainerIT {
     void shouldDiscardAwaitingApplicationWhoseOwnDraftHasExpired() {
         // Given
         PcsCaseEntity pcsCase = saveCase(2000000000000004L);
-        EnforcementOrderEntity active = saveApplication(pcsCase, AWAITING_SUBMISSION_TO_HMCTS, daysAgo(1));
+        EnforcementApplicationEntity active = saveApplication(pcsCase, AWAITING_SUBMISSION_TO_HMCTS, daysAgo(1));
         saveLinkedDraft(active, daysAgo(31));
 
         // When
@@ -124,9 +124,9 @@ class DraftEnforcementDeletionServiceIT extends AbstractPostgresContainerIT {
     void shouldJudgeAwaitingApplicationWithoutDraftOnItsOwnLastUpdate() {
         // Given
         PcsCaseEntity expiredCase = saveCase(2000000000000005L);
-        EnforcementOrderEntity expired = saveApplication(expiredCase, AWAITING_SUBMISSION_TO_HMCTS, daysAgo(31));
+        EnforcementApplicationEntity expired = saveApplication(expiredCase, AWAITING_SUBMISSION_TO_HMCTS, daysAgo(31));
         PcsCaseEntity recentCase = saveCase(2000000000000006L);
-        EnforcementOrderEntity recent = saveApplication(recentCase, AWAITING_SUBMISSION_TO_HMCTS, daysAgo(5));
+        EnforcementApplicationEntity recent = saveApplication(recentCase, AWAITING_SUBMISSION_TO_HMCTS, daysAgo(5));
 
         // When
         underTest.markExpiredCasesAsDraftDiscarded(DISCARD_AFTER_DAYS);
@@ -140,10 +140,10 @@ class DraftEnforcementDeletionServiceIT extends AbstractPostgresContainerIT {
         return pcsCaseRepository.saveAndFlush(PcsCaseEntity.builder().caseReference(caseReference).build());
     }
 
-    private EnforcementOrderEntity saveApplication(PcsCaseEntity pcsCase, EnforcementState state,
+    private EnforcementApplicationEntity saveApplication(PcsCaseEntity pcsCase, EnforcementState state,
                                                    Instant lastModifiedAt) {
-        EnforcementOrderEntity application = enforcementOrderRepository.saveAndFlush(
-            EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity application = enforcementOrderRepository.saveAndFlush(
+            EnforcementApplicationEntity.builder()
                 .pcsCase(pcsCase)
                 .enforcementOrder(EnforcementOrder.builder().build())
                 .state(state)
@@ -152,7 +152,7 @@ class DraftEnforcementDeletionServiceIT extends AbstractPostgresContainerIT {
         return application;
     }
 
-    private DraftCaseDataEntity saveLinkedDraft(EnforcementOrderEntity application, Instant lastModifiedAt) {
+    private DraftCaseDataEntity saveLinkedDraft(EnforcementApplicationEntity application, Instant lastModifiedAt) {
         DraftCaseDataEntity draft = new DraftCaseDataEntity();
         draft.setCaseReference(application.getPcsCase().getCaseReference());
         draft.setCaseData("{}");
@@ -187,7 +187,7 @@ class DraftEnforcementDeletionServiceIT extends AbstractPostgresContainerIT {
         entityManager.clear();
     }
 
-    private EnforcementState stateOf(EnforcementOrderEntity application) {
+    private EnforcementState stateOf(EnforcementApplicationEntity application) {
         entityManager.clear();
         return enforcementOrderRepository.findById(application.getId()).orElseThrow().getState();
     }

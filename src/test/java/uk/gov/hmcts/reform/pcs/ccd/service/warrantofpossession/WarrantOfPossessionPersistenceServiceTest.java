@@ -9,7 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -70,7 +70,7 @@ class WarrantOfPossessionPersistenceServiceTest {
 
     @Test
     void shouldBuildNoPayloadWhenTheApplicationIsNotAWarrant() {
-        EnforcementOrderEntity writOrder = enforcementOrder(null);
+        EnforcementApplicationEntity writOrder = enforcementOrder(null);
         writOrder.setWritDetails(WritEntity.builder().build());
         stubEnforcementOrder(writOrder);
 
@@ -80,7 +80,7 @@ class WarrantOfPossessionPersistenceServiceTest {
 
     @Test
     void shouldBuildNoPayloadWhenTheWarrantHasAlreadyBeenAttached() {
-        EnforcementOrderEntity enforcementOrder = enforcementOrder(new WarrantEntity());
+        EnforcementApplicationEntity enforcementOrder = enforcementOrder(new WarrantEntity());
         enforcementOrder.addDocuments(
             List.of(DocumentEntity.builder().type(DocumentType.WARRANT_OF_POSSESSION).build()));
         stubEnforcementOrder(enforcementOrder);
@@ -91,7 +91,7 @@ class WarrantOfPossessionPersistenceServiceTest {
 
     @Test
     void shouldBuildThePayloadWhenTheApplicationOnlyHasOtherDocuments() {
-        EnforcementOrderEntity enforcementOrder = enforcementOrder(new WarrantEntity());
+        EnforcementApplicationEntity enforcementOrder = enforcementOrder(new WarrantEntity());
         enforcementOrder.addDocuments(
             List.of(DocumentEntity.builder().type(DocumentType.RISK_ASSESSMENT).build()));
         stubEnforcementOrder(enforcementOrder);
@@ -110,7 +110,7 @@ class WarrantOfPossessionPersistenceServiceTest {
 
     @Test
     void shouldUseThePayloadFromThePayloadBuilder() {
-        EnforcementOrderEntity enforcementOrder = enforcementOrder(new WarrantEntity());
+        EnforcementApplicationEntity enforcementOrder = enforcementOrder(new WarrantEntity());
         stubEnforcementOrder(enforcementOrder);
         WarrantOfPossessionPayload payload = WarrantOfPossessionPayload.builder().build();
         when(payloadBuilder.build(enforcementOrder)).thenReturn(payload);
@@ -120,7 +120,7 @@ class WarrantOfPossessionPersistenceServiceTest {
 
     @Test
     void shouldAttachTheWarrantToTheApplicationInTheEnforcementFolder() {
-        EnforcementOrderEntity enforcementOrder = enforcementOrder(new WarrantEntity());
+        EnforcementApplicationEntity enforcementOrder = enforcementOrder(new WarrantEntity());
         stubEnforcementOrder(enforcementOrder);
 
         underTest.attachDocumentAndQueueEmail(ENFORCEMENT_ORDER_ID, DOCUMENT_URL);
@@ -145,7 +145,7 @@ class WarrantOfPossessionPersistenceServiceTest {
 
     @Test
     void shouldPassTheApplicationRankForTheWarrantName() {
-        EnforcementOrderEntity enforcementOrder = enforcementOrder(new WarrantEntity());
+        EnforcementApplicationEntity enforcementOrder = enforcementOrder(new WarrantEntity());
         enforcementOrder.setRank(2);
         stubEnforcementOrder(enforcementOrder);
 
@@ -159,12 +159,12 @@ class WarrantOfPossessionPersistenceServiceTest {
         assertThat(underTest.buildRenderContext(ENFORCEMENT_ORDER_ID).orElseThrow().rank()).isEqualTo(1);
     }
 
-    private void stubEnforcementOrder(EnforcementOrderEntity enforcementOrder) {
+    private void stubEnforcementOrder(EnforcementApplicationEntity enforcementOrder) {
         when(enforcementOrderRepository.findById(ENFORCEMENT_ORDER_ID)).thenReturn(Optional.of(enforcementOrder));
     }
 
-    private EnforcementOrderEntity enforcementOrder(WarrantEntity warrant) {
-        return EnforcementOrderEntity.builder()
+    private EnforcementApplicationEntity enforcementOrder(WarrantEntity warrant) {
+        return EnforcementApplicationEntity.builder()
             .id(ENFORCEMENT_ORDER_ID)
             .pcsCase(pcsCase)
             .warrantDetails(warrant)

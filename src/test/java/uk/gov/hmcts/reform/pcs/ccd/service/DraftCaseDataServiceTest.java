@@ -20,7 +20,7 @@ import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.DefendantResponses;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
 import uk.gov.hmcts.reform.pcs.exception.DraftVersionConflictException;
@@ -285,7 +285,7 @@ class DraftCaseDataServiceTest {
 
     @Test
     void shouldAssociateNewEnforcementDraftWithExistingApplication() {
-        EnforcementOrderEntity enforcementOrder = new EnforcementOrderEntity();
+        EnforcementApplicationEntity enforcementOrder = new EnforcementApplicationEntity();
         when(securityContextService.getCurrentUserDetails())
             .thenReturn(UserInfo.builder().uid(USER_ID).build());
         when(securityContextService.toUserId(USER_ID)).thenReturn(USER_ID);
@@ -295,7 +295,7 @@ class DraftCaseDataServiceTest {
         )).thenReturn(Optional.of(enforcementOrder));
         when(draftCaseDataRepository.save(any(DraftCaseDataEntity.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
-        when(enforcementOrderRepository.saveAndFlush(any(EnforcementOrderEntity.class)))
+        when(enforcementOrderRepository.saveAndFlush(any(EnforcementApplicationEntity.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
 
         underTest.patchUnsubmittedCaseData(CASE_REFERENCE, EventId.enforceTheOrder, "case data json");
@@ -319,7 +319,7 @@ class DraftCaseDataServiceTest {
         underTest.patchUnsubmittedCaseData(CASE_REFERENCE, EventId.enforceTheOrder, "case data json");
 
         verify(draftCaseDataRepository, never()).save(any(DraftCaseDataEntity.class));
-        verify(enforcementOrderRepository, never()).saveAndFlush(any(EnforcementOrderEntity.class));
+        verify(enforcementOrderRepository, never()).saveAndFlush(any(EnforcementApplicationEntity.class));
     }
 
     @Test
