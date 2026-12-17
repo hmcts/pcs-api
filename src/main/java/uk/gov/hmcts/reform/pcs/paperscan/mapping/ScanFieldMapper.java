@@ -4,27 +4,30 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.AnalyzeResult;
-import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.Element;
-import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.KeyValuePair;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.FormLayout.Item;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField.Box;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField.Role;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField.Source;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
- * Finds each {@link ScanField} among the key-value pairs Document Intelligence read, by comparing the printed label
- * with the field's known labels as normalised text. Position on the page plays no part, so a reflowed or re-issued
- * form still reads.
+ * Reads each {@link ScanField} from a scan by placing the key-value pairs in the form and section they are printed
+ * in (see {@link FormLayout}) and matching their labels, as normalised text, with the labels of the field's
+ * {@link Source}s. Nothing is read that is not on the scan: a field with no value is reported missing.
  */
 @Component
 public class ScanFieldMapper {
@@ -34,80 +37,196 @@ public class ScanFieldMapper {
     static final double MATCH_THRESHOLD = 0.7;
     private static final double GENERIC_ALIAS_SCORE = 0.9;
     private static final double FUZZY_MIN_SIMILARITY = 0.8;
+    private static final int PARTY_BLOCKS = 3;
     private static final Pattern OPTIONAL_PLURAL = Pattern.compile("\\(s\\)");
     private static final Pattern NON_ALPHANUMERIC = Pattern.compile("[^a-z0-9]+");
+    private static final Pattern HAS_DIGIT = Pattern.compile("\\d");
+    private static final Pattern HAS_LETTER_OR_DIGIT = Pattern.compile("[\\p{L}\\d]");
 
-    /**
-     * Gives each field the best matching pair that has a value. A pair fills one field only, the closest label
-     * winning, so a label that suits two fields goes to the one it matches better.
-     */
     public List<ExtractedField> map(AnalyzeResult result) {
-        List<KeyValuePair> pairs = result == null || result.keyValuePairs() == null
-            ? List.of() : result.keyValuePairs().stream()
-            .filter(pair -> pair.key() != null && StringUtils.isNotBlank(pair.key().content()))
+        FormLayout layout = FormLayout.of(result);
+        return Arrays.stream(ScanField.values())
+            .map(field -> extract(field, layout))
             .toList();
+    }
 
-        List<Candidate> candidates = new ArrayList<>();
-        for (ScanField field : ScanField.values()) {
-            for (KeyValuePair pair : pairs) {
-                double score = score(field, pair.key().content());
-                if (score >= MATCH_THRESHOLD) {
-                    candidates.add(new Candidate(field, pair, score));
-                }
+    private ExtractedField extract(ScanField field, FormLayout layout) {
+        for (Source source : field.getSources()) {
+            Optional<Found> found = read(source, layout);
+            if (found.isPresent()) {
+                Found value = found.get();
+                return new ExtractedField(field, value.label(), value.text(), value.confidence(), value.page(),
+                                          outcomeFor(field, value));
             }
         }
-
-        Map<ScanField, KeyValuePair> assigned = new EnumMap<>(ScanField.class);
-        Set<KeyValuePair> claimed = Collections.newSetFromMap(new IdentityHashMap<>());
-        candidates.stream()
-            .filter(candidate -> hasValue(candidate.pair()))
-            .sorted(Comparator.comparingDouble(Candidate::score).reversed()
-                        .thenComparing(Comparator.comparingDouble(
-                            (Candidate candidate) -> confidenceOf(candidate.pair())).reversed()))
-            .forEach(candidate -> {
-                if (!assigned.containsKey(candidate.field()) && claimed.add(candidate.pair())) {
-                    assigned.put(candidate.field(), candidate.pair());
-                }
-            });
-
-        return Arrays.stream(ScanField.values())
-            .map(field -> assigned.containsKey(field)
-                ? extract(field, assigned.get(field))
-                : missing(field, candidates))
-            .toList();
-    }
-
-    private ExtractedField extract(ScanField field, KeyValuePair pair) {
-        String text = StringUtils.trimToNull(pair.value().content());
-        Double confidence = pair.confidence();
-        return new ExtractedField(field, clean(pair.key().content()), text, confidence, pageOf(pair),
-                                  outcomeFor(field, text, confidence));
-    }
-
-    private ExtractedField missing(ScanField field, List<Candidate> candidates) {
-        return candidates.stream()
-            .filter(candidate -> candidate.field() == field)
-            .max(Comparator.comparingDouble(Candidate::score))
-            .map(candidate -> ExtractedField.missing(field, clean(candidate.pair().key().content()),
-                                                     pageOf(candidate.pair())))
+        return field.getSources().stream()
+            .map(source -> unansweredLabel(source, layout))
+            .flatMap(Optional::stream)
+            .findFirst()
+            .map(item -> ExtractedField.missing(field, clean(item.label()), item.page()))
             .orElseGet(() -> ExtractedField.missing(field, null, null));
     }
 
-    private static boolean hasValue(KeyValuePair pair) {
-        return pair.value() != null && StringUtils.isNotBlank(pair.value().content());
-    }
-
-    private FieldOutcome outcomeFor(ScanField field, String text, Double confidence) {
-        if (!field.applyTo(PCSCase.builder().build(), text)) {
+    private FieldOutcome outcomeFor(ScanField field, Found found) {
+        if (!field.applyTo(PCSCase.builder().build(), found.text())) {
             return FieldOutcome.UNREADABLE;
         }
-        return confidence == null || confidence < LOW_CONFIDENCE_THRESHOLD
+        return found.confidence() == null || found.confidence() < LOW_CONFIDENCE_THRESHOLD
             ? FieldOutcome.LOW_CONFIDENCE : FieldOutcome.EXTRACTED;
     }
 
-    static double score(ScanField field, String printedLabel) {
+    private Optional<Found> read(Source source, FormLayout layout) {
+        return switch (source.kind()) {
+            case VALUE -> readValue(source, layout, HAS_LETTER_OR_DIGIT);
+            case MONEY -> readValue(source, layout, HAS_DIGIT);
+            case DATE -> readDate(source, layout);
+            case ADDRESS_BOXES -> readAddress(source, layout);
+            case PARTIES -> readParties(source, layout);
+            case SELECTION -> readSelection(source, layout);
+        };
+    }
+
+    private Optional<Found> readValue(Source source, FormLayout layout, Pattern realValue) {
+        return best(source, layout, source.labels(), realValue)
+            .map(item -> Found.of(item, item.value()));
+    }
+
+    private Optional<Found> readDate(Source source, FormLayout layout) {
+        Optional<Found> whole = readValue(source, layout, HAS_DIGIT);
+        if (whole.isPresent()) {
+            return whole;
+        }
+        Optional<Item> day = best(source, layout, List.of("day"), HAS_DIGIT);
+        Optional<Item> monthYear = best(source, layout, List.of("month year"), HAS_DIGIT);
+        if (day.isEmpty() || monthYear.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new Found(source.labels().getFirst(), day.get().value() + " " + monthYear.get().value(),
+                                     minConfidence(day.get(), monthYear.get()), day.get().page()));
+    }
+
+    private Optional<Found> readAddress(Source source, FormLayout layout) {
+        Map<Box, Item> boxes = boxes(layout, source.form(), source.section());
+        if (boxes.isEmpty()) {
+            return Optional.empty();
+        }
+        String text = ScanValueParser.addressBoxes(
+            value(boxes, Box.FIRST_LINE), value(boxes, Box.SECOND_LINE), value(boxes, Box.TOWN),
+            value(boxes, Box.COUNTY), value(boxes, Box.POSTCODE));
+        return Optional.of(new Found("Address", text, minConfidence(boxes.values()),
+                                     boxes.values().iterator().next().page()));
+    }
+
+    private Optional<Found> readParties(Source source, FormLayout layout) {
+        List<String> names = new ArrayList<>();
+        List<Item> used = new ArrayList<>();
+        String roleName = source.role().name().toLowerCase(Locale.UK);
+        for (int block = 1; block <= PARTY_BLOCKS; block++) {
+            Map<Box, Item> boxes = boxes(layout, source.form(), FormLayout.PARTY_SECTION.formatted(roleName, block));
+            String name = (value(boxes, Box.FIRST_NAME) + " " + value(boxes, Box.LAST_NAME)).trim();
+            if (!name.isEmpty()) {
+                names.add(name);
+                used.addAll(List.of(boxes.get(Box.FIRST_NAME), boxes.get(Box.LAST_NAME)).stream()
+                                .filter(Objects::nonNull).toList());
+            }
+        }
+        if (names.isEmpty()) {
+            return Optional.empty();
+        }
+        String label = source.role() == Role.CLAIMANT ? "Claimant name(s)" : "Defendant name(s)";
+        return Optional.of(new Found(label, String.join("\n", names), minConfidence(used), used.getFirst().page()));
+    }
+
+    private Optional<Found> readSelection(Source source, FormLayout layout) {
+        List<Item> options = layout.items().stream()
+            .filter(item -> inScope(item, source))
+            .filter(item -> isSelectionMark(item.value()))
+            .toList();
+        if (options.isEmpty()) {
+            return Optional.empty();
+        }
+        List<Item> ticked = options.stream()
+            .filter(item -> ScanValueParser.SELECTED.equals(item.value()))
+            .toList();
+        if (ticked.isEmpty()) {
+            return Optional.empty();
+        }
+        String text = ticked.stream().map(item -> optionName(item.label()))
+            .collect(Collectors.joining(", "));
+        return Optional.of(new Found(clean(options.getFirst().label()), text, minConfidence(ticked),
+                                     ticked.getFirst().page()));
+    }
+
+    private static String optionName(String label) {
+        return clean(label).split(" ")[0].toLowerCase(Locale.UK);
+    }
+
+    private static boolean isSelectionMark(String value) {
+        return ScanValueParser.SELECTED.equals(value) || ScanValueParser.UNSELECTED.equals(value);
+    }
+
+    private Map<Box, Item> boxes(FormLayout layout, Form form, String section) {
+        Map<Box, Item> boxes = new EnumMap<>(Box.class);
+        for (Box box : Box.values()) {
+            layout.items().stream()
+                .filter(item -> item.form() == form && section.equals(item.section()) && item.value() != null)
+                .filter(item -> labelScore(item.label(), box.getLabels()) >= MATCH_THRESHOLD)
+                .max(Comparator.comparingDouble((Item item) -> labelScore(item.label(), box.getLabels())))
+                .ifPresent(item -> boxes.put(box, item));
+        }
+        return boxes;
+    }
+
+    private Optional<Item> best(Source source, FormLayout layout, List<String> labels, Pattern realValue) {
+        return layout.items().stream()
+            .filter(item -> inScope(item, source))
+            .filter(item -> item.value() != null && realValue.matcher(item.value()).find())
+            .filter(item -> !isSelectionMark(item.value()))
+            .map(item -> new Scored(item, labelScore(item.label(), labels)))
+            .filter(scored -> scored.score() >= MATCH_THRESHOLD)
+            .max(Comparator.comparingDouble(Scored::score)
+                     .thenComparingDouble(scored -> confidenceOf(scored.item())))
+            .map(Scored::item);
+    }
+
+    private Optional<Item> unansweredLabel(Source source, FormLayout layout) {
+        if (source.labels().isEmpty()) {
+            return Optional.empty();
+        }
+        return layout.items().stream()
+            .filter(item -> inScope(item, source) && labelScore(item.label(), source.labels()) >= MATCH_THRESHOLD)
+            .findFirst();
+    }
+
+    private static boolean inScope(Item item, Source source) {
+        return item.form() == source.form()
+            && (source.section() == null || source.section().equals(item.section()));
+    }
+
+    private static String value(Map<Box, Item> boxes, Box box) {
+        Item item = boxes.get(box);
+        return item == null ? "" : item.value();
+    }
+
+    private static Double minConfidence(Item... items) {
+        return minConfidence(Arrays.asList(items));
+    }
+
+    private static Double minConfidence(Collection<Item> items) {
+        return items.stream()
+            .map(item -> item.pair().confidence())
+            .map(confidence -> confidence == null ? Double.valueOf(0) : confidence)
+            .min(Double::compare)
+            .orElse(null);
+    }
+
+    private static double confidenceOf(Item item) {
+        return item.pair().confidence() == null ? 0 : item.pair().confidence();
+    }
+
+    static double labelScore(String printedLabel, List<String> aliases) {
         String label = normalise(printedLabel);
-        return field.getLabels().stream()
+        return aliases.stream()
             .mapToDouble(alias -> similarity(label, normalise(alias)))
             .max()
             .orElse(0);
@@ -123,8 +242,7 @@ public class ScanFieldMapper {
 
         Set<String> labelTokens = new HashSet<>(Arrays.asList(label.split(" ")));
         Set<String> aliasTokens = new HashSet<>(Arrays.asList(alias.split(" ")));
-        boolean aliasContained = aliasTokens.size() > 1 && labelTokens.containsAll(aliasTokens);
-        if (aliasContained) {
+        if (aliasTokens.size() > 1 && labelTokens.containsAll(aliasTokens)) {
             return 0.6 + 0.4 * aliasTokens.size() / labelTokens.size();
         }
 
@@ -139,28 +257,17 @@ public class ScanFieldMapper {
         return NON_ALPHANUMERIC.matcher(withoutPlural).replaceAll(" ").trim();
     }
 
-    private static double confidenceOf(KeyValuePair pair) {
-        return pair.confidence() == null ? 0 : pair.confidence();
-    }
-
-    private static Integer pageOf(KeyValuePair pair) {
-        return firstPage(pair.key()).or(() -> firstPage(pair.value())).orElse(null);
-    }
-
-    private static Optional<Integer> firstPage(Element element) {
-        if (element == null || element.boundingRegions() == null) {
-            return Optional.empty();
-        }
-        return element.boundingRegions().stream()
-            .map(region -> region.pageNumber())
-            .filter(page -> page != null)
-            .findFirst();
-    }
-
     private static String clean(String text) {
         return text.replaceAll("\\s*\\R\\s*", " ").trim();
     }
 
-    private record Candidate(ScanField field, KeyValuePair pair, double score) {
+    private record Scored(Item item, double score) {
+    }
+
+    private record Found(String label, String text, Double confidence, Integer page) {
+
+        static Found of(Item item, String text) {
+            return new Found(clean(item.label()), text, item.pair().confidence(), item.page());
+        }
     }
 }

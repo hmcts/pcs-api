@@ -23,7 +23,7 @@ public class PaperScanView {
     private final PaperScanService paperScanService;
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
-        paperScanService.findSnapshot(pcsCaseEntity.getCaseReference()).ifPresent(scan -> {
+        paperScanService.snapshotOf(pcsCaseEntity).ifPresent(scan -> {
             pcsCase.setPaperScanDocument(scan.toDocument());
             pcsCase.setPaperScanExtractionStatus(
                 scan.documentRemoved() ? "The scan has been removed from the case" : statusLabel(scan.status()));

@@ -8,6 +8,7 @@ import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.reform.pcs.paperscan.client.AnalysisOutcome.State;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.FieldOutcome;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanFieldMapper;
 
 import java.util.List;
@@ -55,7 +56,11 @@ class DocumentIntelligenceStubTest {
 
         List<ExtractedField> fields = new ScanFieldMapper().map(secondPoll.result());
         assertThat(fields).extracting(ExtractedField::outcome)
-            .containsOnly(FieldOutcome.EXTRACTED, FieldOutcome.LOW_CONFIDENCE);
+            .containsOnly(FieldOutcome.EXTRACTED, FieldOutcome.LOW_CONFIDENCE, FieldOutcome.MISSING);
+        assertThat(fields).filteredOn(field -> field.field() == ScanField.TOTAL_ARREARS)
+            .singleElement().returns(FieldOutcome.MISSING, ExtractedField::outcome);
+        assertThat(fields).filteredOn(field -> field.field() == ScanField.RENT_FREQUENCY)
+            .singleElement().returns("month", ExtractedField::text);
     }
 
     @Test

@@ -104,7 +104,7 @@ class ScanExtractionServiceTest {
     @Test
     void shouldRecordTheExtractedFieldsAndMoveTheCaseToReviewWhenTheAnalysisSucceeds() {
         // Given
-        AnalyzeResult result = new AnalyzeResult("prebuilt-layout", List.of(), List.of());
+        AnalyzeResult result = new AnalyzeResult("prebuilt-layout", List.of(), List.of(), List.of());
         List<ExtractedField> fields = List.of(
             new ExtractedField(ScanField.CLAIMANT_NAME, "Claimant name", "Acme", 0.95, 1, FieldOutcome.EXTRACTED),
             ExtractedField.missing(ScanField.TOTAL_ARREARS, null, null));

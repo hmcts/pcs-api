@@ -169,6 +169,48 @@ class PaperScanServiceTest {
         assertThat(scan.getFailureReason()).isNull();
     }
 
+    @Test
+    void shouldKeepTheFieldsOfAScanThatWasReadWhenTheCaseCouldNotBeMovedOn() {
+        // Given
+        PaperScanEntity scan = scanEntity(PaperScanStatus.EXTRACTED);
+        scan.replaceFields(List.of(fieldEntity("rentAmount")));
+        when(paperScanRepository.findByPcsCaseCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(scan));
+
+        // When
+        underTest.recordFailure(CASE_REFERENCE, "The case could not be moved to review");
+
+        // Then
+        assertThat(scan.getStatus()).isEqualTo(PaperScanStatus.EXTRACTED);
+        assertThat(scan.getFields()).hasSize(1);
+        assertThat(scan.getFailureReason()).isEqualTo("The case could not be moved to review");
+    }
+
+    @Test
+    void shouldNotRecordASubmittedOperationOnAScanThatWasReviewedMeanwhile() {
+        // Given
+        PaperScanEntity scan = scanEntity(PaperScanStatus.REVIEWED);
+        when(paperScanRepository.findByPcsCaseCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(scan));
+
+        // When
+        underTest.recordSubmitted(CASE_REFERENCE, "http://gateway/result", "prebuilt-layout");
+
+        // Then
+        assertThat(scan.getStatus()).isEqualTo(PaperScanStatus.REVIEWED);
+        assertThat(scan.getOperationLocation()).isNull();
+    }
+
+    @Test
+    void shouldReadTheSnapshotFromTheScanOfACaseAlreadyLoaded() {
+        // Given
+        PcsCaseEntity pcsCaseEntity = new PcsCaseEntity();
+        pcsCaseEntity.getPaperScans().add(scanEntity(PaperScanStatus.EXTRACTED));
+
+        // When / Then
+        assertThat(underTest.snapshotOf(pcsCaseEntity)).get()
+            .returns(DOCUMENT_ID, PaperScanSnapshot::documentId);
+        assertThat(underTest.snapshotOf(new PcsCaseEntity())).isEmpty();
+    }
+
     private static PaperScanEntity scanEntity(PaperScanStatus status) {
         DocumentEntity document = DocumentEntity.builder()
             .documentId(DOCUMENT_ID).url("url").binaryUrl("binary").fileName("claim.pdf").build();

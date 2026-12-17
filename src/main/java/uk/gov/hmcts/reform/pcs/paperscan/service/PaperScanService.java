@@ -67,6 +67,9 @@ public class PaperScanService {
     @Transactional
     public void recordSubmitted(long caseReference, String operationLocation, String modelId) {
         PaperScanEntity scan = load(caseReference);
+        if (scan.getStatus() == PaperScanStatus.REVIEWED) {
+            return;
+        }
         scan.setOperationLocation(operationLocation);
         scan.setModelId(modelId);
         scan.setStatus(PaperScanStatus.EXTRACTION_SUBMITTED);
@@ -85,9 +88,17 @@ public class PaperScanService {
     }
 
     @Transactional
+    /**
+     * Records why the scan could not be read, or why the case could not be moved on. What was read from the scan is
+     * never discarded: a scan that was read keeps its fields and only gains the reason.
+     */
     public void recordFailure(long caseReference, String reason) {
         PaperScanEntity scan = load(caseReference);
         if (scan.getStatus() == PaperScanStatus.REVIEWED) {
+            return;
+        }
+        if (scan.getStatus() == PaperScanStatus.EXTRACTED) {
+            scan.setFailureReason(reason);
             return;
         }
         scan.replaceFields(List.of());
@@ -104,6 +115,13 @@ public class PaperScanService {
     private PaperScanEntity load(long caseReference) {
         return paperScanRepository.findByPcsCaseCaseReference(caseReference)
             .orElseThrow(() -> new CaseNotFoundException(caseReference));
+    }
+
+    /**
+     * The scan on a case already loaded, which costs nothing for a case that has none.
+     */
+    public Optional<PaperScanSnapshot> snapshotOf(PcsCaseEntity pcsCaseEntity) {
+        return pcsCaseEntity.getPaperScans().stream().findFirst().map(this::toSnapshot);
     }
 
     private PaperScanSnapshot toSnapshot(PaperScanEntity scan) {

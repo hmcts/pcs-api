@@ -15,7 +15,8 @@ public record AnalyzeOperation(String status, ErrorDetail error, AnalyzeResult a
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record AnalyzeResult(String modelId, List<KeyValuePair> keyValuePairs, List<Page> pages) {
+    public record AnalyzeResult(String modelId, List<KeyValuePair> keyValuePairs, List<Page> pages,
+                               List<Paragraph> paragraphs) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -27,7 +28,11 @@ public record AnalyzeOperation(String status, ErrorDetail error, AnalyzeResult a
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record BoundingRegion(Integer pageNumber) {
+    public record Paragraph(String role, String content, List<BoundingRegion> boundingRegions) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record BoundingRegion(Integer pageNumber, List<Double> polygon) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

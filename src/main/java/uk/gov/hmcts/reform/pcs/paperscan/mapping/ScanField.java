@@ -14,40 +14,110 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanValueParser.PersonName;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
+
+import static uk.gov.hmcts.reform.pcs.paperscan.mapping.Form.N119;
+import static uk.gov.hmcts.reform.pcs.paperscan.mapping.Form.N5;
+import static uk.gov.hmcts.reform.pcs.paperscan.mapping.Form.OTHER;
 
 /**
- * Every value read off the scanned N5 and N119, with the printed labels it can be found under and where it goes on
- * the case. To read another value, add a constant here: the labels are matched as normalised text (see
- * {@link ScanFieldMapper}), and the applier writes the parsed value into the case data the review event shows.
+ * Every value read off the scanned forms, where it is printed, and where it goes on the case. This is the one place
+ * to change to read another value: add a constant with the {@link Source}s to try in order, and the applier that
+ * writes the parsed value into the case data the review event shows.
+ *
+ * <p>A source names the form, the section of that form (a numbered question of the N119, or the claimant or
+ * defendant block of the N5) and the printed labels, which are matched as normalised text, never by page position.
+ * The first source that has a value wins.</p>
  */
 @Getter
 public enum ScanField {
 
     PROPERTY_ADDRESS("propertyAddress", "Property address", ScanField::applyPropertyAddress,
-        "property address", "address of the property", "the claimant is claiming possession of",
-        "claiming possession of", "address of premises", "premises address", "property to be recovered"),
+        Source.addressBoxes(N119, "1"),
+        Source.value(N5, null, "the claimant is claiming possession of", "claiming possession of")),
 
-    CLAIMANT_NAME("claimantName", "Claimant name", ScanField::applyClaimantName,
-        "claimant name", "claimants name", "name of claimant", "claimant full name", "landlord name"),
+    CLAIMANT_NAME("claimantName", "Claimant name(s)", ScanField::applyClaimantNames,
+        Source.parties(N5, Role.CLAIMANT),
+        Source.value(N119, null, "name of claimant")),
 
     DEFENDANT_NAMES("defendantNames", "Defendant name(s)", ScanField::applyDefendantNames,
-        "defendant name", "defendants name", "name of defendant", "name of tenant", "tenant name",
-        "defendant full name"),
+        Source.parties(N5, Role.DEFENDANT),
+        Source.value(N119, null, "name of defendant"),
+        Source.value(N5, null, "defendants name")),
 
     TENANCY_START_DATE("tenancyStartDate", "Tenancy start date", ScanField::applyTenancyStartDate,
-        "tenancy start date", "start date of tenancy", "date tenancy began", "tenancy began on",
-        "the defendants tenancy began on", "tenancy commenced on", "date of tenancy", "tenancy started on"),
+        Source.date(N119, "3.1", "date tenancy started")),
 
     RENT_AMOUNT("rentAmount", "Rent amount", ScanField::applyRentAmount,
-        "rent amount", "the rent is", "current rent", "amount of rent", "rent"),
+        Source.money(N119, "3.2", "the current rent is")),
 
     RENT_FREQUENCY("rentFrequency", "Rent frequency", ScanField::applyRentFrequency,
-        "rent payable", "rent frequency", "frequency of rent", "rent is payable", "rent paid",
-        "payment frequency"),
+        Source.selection(N119, "3.2")),
+
+    DAILY_RENT("dailyRent", "Daily rate for unpaid rent", ScanField::applyDailyRent,
+        Source.money(N119, "3.3", "any unpaid rent or charge for use and occupation should be calculated at")),
 
     TOTAL_ARREARS("totalArrears", "Total arrears", ScanField::applyTotalArrears,
-        "total arrears", "total rent arrears", "arrears total", "arrears of rent", "amount of arrears",
-        "rent arrears", "arrears");
+        Source.money(OTHER, null, "total arrears", "total rent arrears", "arrears total", "amount of arrears"));
+
+    public enum Role {
+        CLAIMANT, DEFENDANT
+    }
+
+    /**
+     * The boxes of the name and address block that the N5 repeats for each party, and the N119 has once for the
+     * property.
+     */
+    public enum Box {
+        FIRST_NAME("first name"),
+        LAST_NAME("last name"),
+        FIRST_LINE("first line of address", "building and street"),
+        SECOND_LINE("second line of address"),
+        TOWN("town or city"),
+        COUNTY("county", "county optional"),
+        POSTCODE("postcode");
+
+        @Getter
+        private final List<String> labels;
+
+        Box(String... labels) {
+            this.labels = List.of(labels);
+        }
+    }
+
+    public enum Kind {
+        VALUE, MONEY, DATE, ADDRESS_BOXES, PARTIES, SELECTION
+    }
+
+    /**
+     * Where to look for a value. A null section means anywhere on the form.
+     */
+    public record Source(Kind kind, Form form, String section, Role role, List<String> labels) {
+
+        static Source value(Form form, String section, String... labels) {
+            return new Source(Kind.VALUE, form, section, null, List.of(labels));
+        }
+
+        static Source money(Form form, String section, String... labels) {
+            return new Source(Kind.MONEY, form, section, null, List.of(labels));
+        }
+
+        static Source date(Form form, String section, String... labels) {
+            return new Source(Kind.DATE, form, section, null, List.of(labels));
+        }
+
+        static Source addressBoxes(Form form, String section) {
+            return new Source(Kind.ADDRESS_BOXES, form, section, null, List.of());
+        }
+
+        static Source parties(Form form, Role role) {
+            return new Source(Kind.PARTIES, form, null, role, List.of());
+        }
+
+        static Source selection(Form form, String section) {
+            return new Source(Kind.SELECTION, form, section, null, List.of());
+        }
+    }
 
     @FunctionalInterface
     interface Applier {
@@ -57,13 +127,13 @@ public enum ScanField {
     private final String key;
     private final String displayName;
     private final Applier applier;
-    private final List<String> labels;
+    private final List<Source> sources;
 
-    ScanField(String key, String displayName, Applier applier, String... labels) {
+    ScanField(String key, String displayName, Applier applier, Source... sources) {
         this.key = key;
         this.displayName = displayName;
         this.applier = applier;
-        this.labels = List.of(labels);
+        this.sources = List.of(sources);
     }
 
     /**
@@ -89,14 +159,20 @@ public enum ScanField {
         }).orElse(false);
     }
 
-    private static boolean applyClaimantName(PCSCase caseData, String text) {
-        return ScanValueParser.text(text).map(name -> {
-            ClaimantInformation info = caseData.getClaimantInformation() != null
-                ? caseData.getClaimantInformation() : new ClaimantInformation();
-            info.setFallbackClaimantName(name);
-            caseData.setClaimantInformation(info);
-            return true;
-        }).orElse(false);
+    private static boolean applyClaimantNames(PCSCase caseData, String text) {
+        List<PersonName> names = ScanValueParser.personNames(text);
+        if (names.isEmpty()) {
+            return false;
+        }
+        ClaimantInformation info = caseData.getClaimantInformation() != null
+            ? caseData.getClaimantInformation() : new ClaimantInformation();
+        info.setFallbackClaimantName(names.stream().map(ScanField::fullName).collect(Collectors.joining(" and ")));
+        caseData.setClaimantInformation(info);
+        return true;
+    }
+
+    private static String fullName(PersonName name) {
+        return name.firstName() == null ? name.lastName() : name.firstName() + " " + name.lastName();
     }
 
     private static boolean applyDefendantNames(PCSCase caseData, String text) {
@@ -151,6 +227,13 @@ public enum ScanField {
             if (frequency.frequency() == RentPaymentFrequency.OTHER) {
                 rent.setOtherFrequency(frequency.otherDescription());
             }
+            return true;
+        }).orElse(false);
+    }
+
+    private static boolean applyDailyRent(PCSCase caseData, String text) {
+        return ScanValueParser.money(text).map(amount -> {
+            rentDetails(caseData).setDailyCharge(amount);
             return true;
         }).orElse(false);
     }

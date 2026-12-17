@@ -6,6 +6,8 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
+import uk.gov.hmcts.reform.pcs.ccd.util.DailyRentDetails;
+import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityResult;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
@@ -20,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.service.EligibilityService;
 public class ScanPrefillService {
 
     private final EligibilityService eligibilityService;
+    private final MoneyFormatter moneyFormatter;
 
     public void prefill(PCSCase caseData, PaperScanSnapshot scan) {
         caseData.setPaperScanDocument(scan.toDocument());
@@ -30,6 +33,7 @@ public class ScanPrefillService {
 
         resolveLegislativeCountry(caseData);
         carryTenancyStartDateToWales(caseData);
+        DailyRentDetails.calculate(caseData.getRentDetails(), moneyFormatter);
     }
 
     private void carryTenancyStartDateToWales(PCSCase caseData) {

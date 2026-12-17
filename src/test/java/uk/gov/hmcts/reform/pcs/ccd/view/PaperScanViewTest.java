@@ -21,6 +21,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -37,7 +38,7 @@ class PaperScanViewTest {
     @Test
     void shouldLeaveACaseWithoutAScanUntouched() {
         // Given
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.empty());
+        when(paperScanService.snapshotOf(any(PcsCaseEntity.class))).thenReturn(Optional.empty());
         PCSCase pcsCase = PCSCase.builder().build();
 
         // When
@@ -51,7 +52,7 @@ class PaperScanViewTest {
     @Test
     void shouldShowEachExtractedValueWithItsConfidencePageAndResult() {
         // Given
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
+        when(paperScanService.snapshotOf(any(PcsCaseEntity.class))).thenReturn(Optional.of(snapshot(
             PaperScanStatus.EXTRACTED, null,
             new ExtractedField(ScanField.TENANCY_START_DATE, "Tenancy began on", "1 March 2019", 0.712, 2,
                                FieldOutcome.LOW_CONFIDENCE),
@@ -83,7 +84,7 @@ class PaperScanViewTest {
     @Test
     void shouldShowWhyTheScanCouldNotBeRead() {
         // Given
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
+        when(paperScanService.snapshotOf(any(PcsCaseEntity.class))).thenReturn(Optional.of(snapshot(
             PaperScanStatus.FAILED, "HTTP 403 (missing_role)")));
         PCSCase pcsCase = PCSCase.builder().build();
 
@@ -99,7 +100,7 @@ class PaperScanViewTest {
     @Test
     void shouldShowAScanWhoseDocumentWasRemovedAsRemoved() {
         // Given
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(new PaperScanSnapshot(
+        when(paperScanService.snapshotOf(any(PcsCaseEntity.class))).thenReturn(Optional.of(new PaperScanSnapshot(
             PaperScanStatus.EXTRACTED, null, null, null, null, null, null, List.of())));
         PCSCase pcsCase = PCSCase.builder().build();
 

@@ -10,6 +10,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.FieldOutcome;
@@ -34,6 +35,8 @@ class ScanPrefillServiceTest {
 
     @Mock
     private EligibilityService eligibilityService;
+    @Mock
+    private MoneyFormatter moneyFormatter;
 
     @InjectMocks
     private ScanPrefillService underTest;
@@ -75,6 +78,37 @@ class ScanPrefillServiceTest {
         assertThat(caseData.getRentDetails().getCurrentRent()).isEqualByComparingTo(new BigDecimal("120.50"));
         assertThat(caseData.getRentDetails().getFrequency()).isEqualTo(RentPaymentFrequency.WEEKLY);
         assertThat(caseData.getRentArrears().getTotal()).isEqualByComparingTo(new BigDecimal("1445.00"));
+    }
+
+    @Test
+    void shouldReadWhatTheFormsBoxesGiveAndWorkOutTheDailyCharge() {
+        // Given
+        when(eligibilityService.checkEligibility(eq("M21 9TB"), eq(null)))
+            .thenReturn(EligibilityResult.builder().legislativeCountry(LegislativeCountry.ENGLAND).build());
+        when(moneyFormatter.formatFee(any())).thenReturn("£17.21");
+        PCSCase caseData = PCSCase.builder().build();
+
+        // When
+        underTest.prefill(caseData, snapshot(
+            field(ScanField.PROPERTY_ADDRESS, "14 Acacia Avenue\nChorlton\nManchester\nGreater Manchester\nM219TB",
+                  FieldOutcome.LOW_CONFIDENCE),
+            field(ScanField.CLAIMANT_NAME, "Priya Raman\nDev Raman", FieldOutcome.EXTRACTED),
+            field(ScanField.TENANCY_START_DATE, "01032019", FieldOutcome.EXTRACTED),
+            field(ScanField.RENT_AMOUNT, "£ 120.50", FieldOutcome.EXTRACTED),
+            field(ScanField.RENT_FREQUENCY, "week", FieldOutcome.EXTRACTED),
+            field(ScanField.DAILY_RENT, "£ 17.21\nper day.", FieldOutcome.EXTRACTED)));
+
+        // Then
+        assertThat(caseData.getPropertyAddress().getAddressLine2()).isEqualTo("Chorlton");
+        assertThat(caseData.getPropertyAddress().getPostTown()).isEqualTo("Manchester");
+        assertThat(caseData.getPropertyAddress().getCounty()).isEqualTo("Greater Manchester");
+        assertThat(caseData.getPropertyAddress().getPostCode()).isEqualTo("M21 9TB");
+        assertThat(caseData.getClaimantInformation().getFallbackClaimantName()).isEqualTo("Priya Raman and Dev Raman");
+        assertThat(caseData.getTenancyLicenceDetails().getTenancyLicenceDate()).isEqualTo(LocalDate.of(2019, 3, 1));
+        assertThat(caseData.getRentDetails().getFrequency()).isEqualTo(RentPaymentFrequency.WEEKLY);
+        assertThat(caseData.getRentDetails().getDailyCharge()).isEqualByComparingTo("17.21");
+        assertThat(caseData.getRentDetails().getCalculatedDailyCharge()).isEqualByComparingTo("17.21");
+        assertThat(caseData.getRentDetails().getFormattedCalculatedDailyCharge()).isEqualTo("£17.21");
     }
 
     @Test

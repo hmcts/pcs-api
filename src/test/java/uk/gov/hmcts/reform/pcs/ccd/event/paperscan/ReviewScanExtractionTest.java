@@ -11,8 +11,10 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
+import uk.gov.hmcts.reform.pcs.ccd.page.paperscan.ReviewScanDailyRent;
 import uk.gov.hmcts.reform.pcs.ccd.page.paperscan.ReviewScanRent;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
+import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanPrefillService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanReviewService;
@@ -23,6 +25,8 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -38,11 +42,13 @@ class ReviewScanExtractionTest extends BaseEventTest {
     private ScanReviewService scanReviewService;
     @Mock
     private ReviewScanRent reviewScanRent;
+    @Mock
+    private ReviewScanDailyRent reviewScanDailyRent;
 
     @BeforeEach
     void setUp() {
         setEventUnderTest(new ReviewScanExtraction(paperScanService, scanPrefillService, scanReviewService,
-                                                reviewScanRent));
+                                                   reviewScanRent, reviewScanDailyRent));
     }
 
     @Test
@@ -78,6 +84,24 @@ class ReviewScanExtractionTest extends BaseEventTest {
             .containsExactly("PRIVATE_LANDLORD", "PROVIDER_OF_SOCIAL_HOUSING", "COMMUNITY_LANDLORD",
                              "MORTGAGE_LENDER", "OTHER");
         verify(scanPrefillService).prefill(caseData, scan);
+    }
+
+    @Test
+    void shouldOfferOnlyTheClaimantTypesForThePrefilledCountry() {
+        // Given
+        PCSCase caseData = PCSCase.builder().build();
+        when(paperScanService.findSnapshot(TEST_CASE_REFERENCE)).thenReturn(Optional.of(snapshot()));
+        doAnswer(call -> {
+            ((PCSCase) call.getArgument(0)).setLegislativeCountry(LegislativeCountry.WALES);
+            return null;
+        }).when(scanPrefillService).prefill(any(), any());
+
+        // When
+        PCSCase result = callStartHandler(caseData);
+
+        // Then
+        assertThat(result.getClaimantType().getListItems()).extracting(item -> item.getCode())
+            .containsExactly("PRIVATE_LANDLORD", "COMMUNITY_LANDLORD", "MORTGAGE_LENDER", "OTHER");
     }
 
     @Test

@@ -79,15 +79,100 @@ class ScanValueParserTest {
 
     @ParameterizedTest
     @CsvSource({
-        "weekly, WEEKLY",
-        "Per week, WEEKLY",
-        "fortnightly, FORTNIGHTLY",
+        "week, WEEKLY",
+        "Weekly, WEEKLY",
+        "fortnight, FORTNIGHTLY",
+        "month, MONTHLY",
         "Monthly, MONTHLY",
-        "calendar month, MONTHLY"
+        "':unselected: week :unselected: fortnight :selected: month', MONTHLY",
+        "'and is payable each :selected: ✔ week :unselected: fortnight', WEEKLY"
     })
-    void shouldReadStandardRentFrequencies(String text, RentPaymentFrequency expected) {
+    void shouldReadTheFrequencyOfTheTickedOption(String text, RentPaymentFrequency expected) {
         assertThat(ScanValueParser.frequency(text)).map(Frequency::frequency).contains(expected);
     }
+
+    @Test
+    void shouldReadOtherWithItsDescription() {
+        // When
+        Frequency frequency = ScanValueParser.frequency(":selected: other - every 4 weeks").orElseThrow();
+        Frequency plain = ScanValueParser.frequency("other").orElseThrow();
+
+        // Then
+        assertThat(frequency.frequency()).isEqualTo(RentPaymentFrequency.OTHER);
+        assertThat(frequency.otherDescription()).isEqualTo("every 4 weeks");
+        assertThat(plain.otherDescription()).isNull();
+        assertThat(ScanValueParser.frequency(":selected: other (please specify)").orElseThrow().otherDescription())
+            .isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        ":unselected: weekly :selected: monthly :selected: fortnight",
+        ":unselected: week :unselected: month",
+        ":selected: week :selected: month",
+        "£500", "N/A", "every 4 weeks", "", "  "
+    })
+    void shouldNotReadAFrequencyWhenNoSingleOptionIsTickedOrTheTextIsNoise(String text) {
+        assertThat(ScanValueParser.frequency(text)).isEmpty();
+    }
+
+    @Test
+    void shouldLetTheOptionThatIsTickedDecideNotTheOrderOfTheOptions() {
+        assertThat(ScanValueParser.frequency(":unselected: weekly :selected: monthly"))
+            .map(Frequency::frequency).contains(RentPaymentFrequency.MONTHLY);
+    }
+
+    @Test
+    void shouldReadTheOptionsThatAreSelected() {
+        assertThat(ScanValueParser.selectedOptions(":selected: week :unselected: fortnight :selected: month"))
+            .containsExactly("week", "month");
+    }
+
+    @Test
+    void shouldReadEightDigitAndSpacedDates() {
+        assertThat(ScanValueParser.date("01032019")).contains(LocalDate.of(2019, 3, 1));
+        assertThat(ScanValueParser.date("01 03 2019")).contains(LocalDate.of(2019, 3, 1));
+    }
+
+    @Test
+    void shouldReadTheBoxesOfAnAddressFormAsFirstLineSecondLineTownCountyAndPostcode() {
+        // When
+        AddressUK address = ScanValueParser.address(
+            ScanValueParser.addressBoxes("14 Acacia Avenue", "Chorlton", "Manchester", "Greater Manchester", "M219TB"))
+            .orElseThrow();
+
+        // Then
+        assertThat(address.getAddressLine1()).isEqualTo("14 Acacia Avenue");
+        assertThat(address.getAddressLine2()).isEqualTo("Chorlton");
+        assertThat(address.getPostTown()).isEqualTo("Manchester");
+        assertThat(address.getCounty()).isEqualTo("Greater Manchester");
+        assertThat(address.getPostCode()).isEqualTo("M21 9TB");
+    }
+
+    @Test
+    void shouldLeaveBlankBoxesOutOfTheAddress() {
+        // When
+        AddressUK address = ScanValueParser.address(
+            ScanValueParser.addressBoxes("1 High Street", null, "Leeds", "", "LS1 4AB")).orElseThrow();
+
+        // Then
+        assertThat(address.getAddressLine2()).isNull();
+        assertThat(address.getPostTown()).isEqualTo("Leeds");
+        assertThat(address.getCounty()).isNull();
+    }
+
+    @Test
+    void shouldCarryTheSurnameAcrossATitleThatStandsAlone() {
+        assertThat(ScanValueParser.personNames("Mr and Mrs J Smith")).containsExactly(
+            new PersonName(null, "Smith"), new PersonName("J", "Smith"));
+    }
+
+    @Test
+    void shouldSplitNamesOnCommas() {
+        assertThat(ScanValueParser.personNames("John Smith, Jane Jones, Sam O'Neil")).containsExactly(
+            new PersonName("John", "Smith"), new PersonName("Jane", "Jones"), new PersonName("Sam", "O'Neil"));
+    }
+
 
     @ParameterizedTest
     @CsvSource({
@@ -110,30 +195,6 @@ class ScanValueParserTest {
     })
     void shouldReadAbbreviatedMonthNamesIncludingSept(String text, LocalDate expected) {
         assertThat(ScanValueParser.date(text)).contains(expected);
-    }
-
-    @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-        "4 weeks|OTHER",
-        "every 4 weeks|OTHER",
-        "2 weekly|OTHER",
-        "£120.50 weekly|WEEKLY",
-        "120.50 per week|WEEKLY",
-        "£1,200 monthly|MONTHLY",
-        "1 week|WEEKLY"
-    })
-    void shouldTellAMultipleOfAPeriodFromAnAmountPerPeriod(String text, RentPaymentFrequency expected) {
-        assertThat(ScanValueParser.frequency(text)).map(Frequency::frequency).contains(expected);
-    }
-
-    @Test
-    void shouldTreatAMultipleOfAPeriodAsOtherAndKeepTheDescription() {
-        // When
-        Frequency frequency = ScanValueParser.frequency("every 4 weeks").orElseThrow();
-
-        // Then
-        assertThat(frequency.frequency()).isEqualTo(RentPaymentFrequency.OTHER);
-        assertThat(frequency.otherDescription()).isEqualTo("every 4 weeks");
     }
 
     @Test

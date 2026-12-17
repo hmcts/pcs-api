@@ -34,18 +34,25 @@ public final class ScanValueParser {
         "\\b([A-Z]{1,2}\\d[A-Z\\d]?)\\s*(\\d[A-Z]{2})\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern AMOUNT = Pattern.compile("(\\d{1,3}(?:,\\d{3})+|\\d+)(\\.\\d{1,2})?");
     private static final Pattern ORDINAL_SUFFIX = Pattern.compile("(?<=\\d)(st|nd|rd|th)\\b", Pattern.CASE_INSENSITIVE);
-    private static final Pattern NAME_SEPARATOR = Pattern.compile("\\s+and\\s+|\\s*&\\s*|\\s*;\\s*|\\s*\\R\\s*",
-                                                                  Pattern.CASE_INSENSITIVE);
+    private static final Pattern NAME_SEPARATOR = Pattern.compile(
+        "\\s+and\\s+|\\s*[&;,]\\s*|\\s*\\R\\s*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TITLE_ONLY = Pattern.compile("(?i)(mr|mrs|ms|miss|mx|dr)\\.?");
     private static final Pattern TITLE = Pattern.compile("^(mr|mrs|ms|miss|mx|dr)\\.?\\s+", Pattern.CASE_INSENSITIVE);
 
     private static final Pattern TWO_DIGIT_YEAR = Pattern.compile("(\\d{1,2})([/.-])(\\d{1,2})[/.-](\\d{2})");
-    private static final Pattern MONEY = Pattern.compile("£\\s*[\\d,]+(\\.\\d+)?|\\b[\\d,]+\\.\\d{2}\\b");
-    private static final Pattern MULTIPLE_PERIOD = Pattern.compile(
-        "\\b(?!1\\b)(\\d{1,2}|two|four|eight)\\s*-?\\s*(weeks?|months?|weekly|monthly)\\b");
+    private static final int ADDRESS_BOXES = 5;
+    public static final String SELECTED = ":selected:";
+    public static final String UNSELECTED = ":unselected:";
+    private static final Pattern SELECTION_OPTION = Pattern.compile(
+        "(:selected:|:unselected:)\\s*(?:[✔✓☑☒xX]\\s+)?(.+?)(?=\\s*:(?:un)?selected:|\\z)", Pattern.DOTALL);
+    private static final Pattern PLEASE_SPECIFY = Pattern.compile("(?i)[\\s\\-:(]*please\\s+specify\\)?");
+    private static final Pattern OTHER_OPTION = Pattern.compile("(?i)other(?:\\s*[:\\-]\\s*(.*))?");
     private static final Pattern WORD = Pattern.compile("[A-Za-z]+");
     private static final Map<String, String> MONTH_NAMES = monthNames();
     private static final List<DateTimeFormatter> DATE_FORMATS = List.of(
         dateFormat("d/M/uuuu"),
+        dateFormat("d M uuuu"),
+        dateFormat("ddMMuuuu"),
         dateFormat("d-M-uuuu"),
         dateFormat("d.M.uuuu"),
         dateFormat("d MMMM uuuu"),
@@ -65,6 +72,10 @@ public final class ScanValueParser {
     public static Optional<AddressUK> address(String text) {
         if (isBlank(text)) {
             return Optional.empty();
+        }
+        Optional<AddressUK> structured = structuredAddress(text);
+        if (structured.isPresent()) {
+            return structured;
         }
 
         String postcode = null;
@@ -96,6 +107,47 @@ public final class ScanValueParser {
             address.addressLine2(String.join(", ", lines.subList(1, lines.size() - 1)));
         }
         return Optional.of(address.build());
+    }
+
+    /**
+     * Joins the boxes of an address form, in order, as first line, second line, town or city, county and postcode,
+     * one per line and empty when a box is blank, so that {@link #address} can tell which is which.
+     */
+    public static String addressBoxes(String firstLine, String secondLine, String town, String county,
+                                      String postcode) {
+        return String.join("\n", nullToEmpty(firstLine), nullToEmpty(secondLine), nullToEmpty(town),
+                           nullToEmpty(county), nullToEmpty(postcode));
+    }
+
+    private static Optional<AddressUK> structuredAddress(String text) {
+        String[] boxes = text.split("\\R", -1);
+        if (boxes.length != ADDRESS_BOXES) {
+            return Optional.empty();
+        }
+        String postcode = boxes[ADDRESS_BOXES - 1].trim();
+        Matcher postcodeMatcher = POSTCODE.matcher(postcode);
+        if (!postcode.isEmpty() && !postcodeMatcher.matches()) {
+            return Optional.empty();
+        }
+        if (boxes[0].isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(AddressUK.builder()
+            .addressLine1(boxes[0].trim())
+            .addressLine2(blankToNull(boxes[1]))
+            .postTown(blankToNull(boxes[2]))
+            .county(blankToNull(boxes[3]))
+            .postCode(postcode.isEmpty() ? null
+                          : (postcodeMatcher.group(1) + " " + postcodeMatcher.group(2)).toUpperCase(Locale.UK))
+            .build());
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value.trim().replaceAll("\\s*\\R\\s*", " ");
+    }
+
+    private static String blankToNull(String value) {
+        return value.isBlank() ? null : value.trim();
     }
 
     public static Optional<LocalDate> date(String text) {
@@ -157,43 +209,96 @@ public final class ScanValueParser {
         return Optional.of(new BigDecimal(whole + pence).setScale(2, RoundingMode.UNNECESSARY));
     }
 
+    /**
+     * Reads a rent frequency from the one option that is ticked. The text is either that option's label ("week",
+     * "month", "other: every 4 weeks") or a run of options as Document Intelligence writes them, where only the
+     * ones marked selected count. No ticked option, several, or any other text, is not a frequency.
+     */
     public static Optional<Frequency> frequency(String text) {
         if (isBlank(text)) {
             return Optional.empty();
         }
-        String lower = text.toLowerCase(Locale.UK);
-        String withoutMoney = MONEY.matcher(lower).replaceAll(" ");
-        boolean multiple = MULTIPLE_PERIOD.matcher(withoutMoney).find();
-        if (!multiple) {
-            if (lower.contains("fortnight")) {
-                return Optional.of(new Frequency(RentPaymentFrequency.FORTNIGHTLY, null));
+        String option = text.trim();
+        if (text.contains(SELECTED) || text.contains(UNSELECTED)) {
+            List<String> selected = selectedOptions(text);
+            if (selected.size() != 1) {
+                return Optional.empty();
             }
-            if (lower.contains("week")) {
-                return Optional.of(new Frequency(RentPaymentFrequency.WEEKLY, null));
-            }
-            if (lower.contains("month")) {
-                return Optional.of(new Frequency(RentPaymentFrequency.MONTHLY, null));
-            }
+            option = selected.getFirst();
         }
-        return Optional.of(new Frequency(RentPaymentFrequency.OTHER, text.trim()));
+
+        option = PLEASE_SPECIFY.matcher(option).replaceAll("").trim();
+        String lower = option.toLowerCase(Locale.UK);
+        if (lower.matches("week(ly)?")) {
+            return Optional.of(new Frequency(RentPaymentFrequency.WEEKLY, null));
+        }
+        if (lower.matches("fortnight(ly)?")) {
+            return Optional.of(new Frequency(RentPaymentFrequency.FORTNIGHTLY, null));
+        }
+        if (lower.matches("month(ly)?")) {
+            return Optional.of(new Frequency(RentPaymentFrequency.MONTHLY, null));
+        }
+        Matcher other = OTHER_OPTION.matcher(option);
+        if (other.matches()) {
+            String description = other.group(1) == null || other.group(1).isBlank() ? null : other.group(1).trim();
+            return Optional.of(new Frequency(RentPaymentFrequency.OTHER, description));
+        }
+        return Optional.empty();
     }
 
+    /**
+     * The labels that follow a selected mark, in the order they appear, from text such as
+     * {@code ":selected: week :unselected: fortnight"}.
+     */
+    public static List<String> selectedOptions(String text) {
+        List<String> selected = new ArrayList<>();
+        if (isBlank(text)) {
+            return selected;
+        }
+        Matcher matcher = SELECTION_OPTION.matcher(text);
+        while (matcher.find()) {
+            if (SELECTED.equals(matcher.group(1))) {
+                selected.add(matcher.group(2).trim());
+            }
+        }
+        return selected;
+    }
+
+    /**
+     * Splits text such as "Mr John Smith and Mrs Jane Smith" or "Mr and Mrs J Smith" into people. A fragment that is
+     * only a title takes the surname of the next person.
+     */
     public static List<PersonName> personNames(String text) {
         if (isBlank(text)) {
             return List.of();
         }
+        List<String> fragments = Arrays.stream(NAME_SEPARATOR.split(text.trim()))
+            .map(part -> part.trim())
+            .filter(part -> !part.isEmpty())
+            .toList();
+
         List<PersonName> names = new ArrayList<>();
-        for (String part : NAME_SEPARATOR.split(text.trim())) {
-            String name = TITLE.matcher(part.trim()).replaceFirst("").trim();
-            if (name.isEmpty()) {
+        int titleOnly = 0;
+        for (String fragment : fragments) {
+            if (TITLE_ONLY.matcher(fragment).matches()) {
+                titleOnly++;
                 continue;
             }
-            int lastSpace = name.lastIndexOf(' ');
-            names.add(lastSpace < 0
-                          ? new PersonName(null, name)
-                          : new PersonName(name.substring(0, lastSpace).trim(), name.substring(lastSpace + 1)));
+            PersonName name = personName(TITLE.matcher(fragment).replaceFirst("").trim());
+            for (int i = 0; i < titleOnly; i++) {
+                names.add(new PersonName(null, name.lastName()));
+            }
+            titleOnly = 0;
+            names.add(name);
         }
         return names;
+    }
+
+    private static PersonName personName(String name) {
+        int lastSpace = name.lastIndexOf(' ');
+        return lastSpace < 0
+            ? new PersonName(null, name)
+            : new PersonName(name.substring(0, lastSpace).trim(), name.substring(lastSpace + 1));
     }
 
     public static Optional<String> text(String text) {

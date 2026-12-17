@@ -42,6 +42,24 @@ class CaseFileDocumentDeduplicationServiceTest {
     }
 
     @Test
+    void shouldShowTheScannedPaperClaimOnceWhenItAppearsAsTheScanField() {
+        // Given
+        ListValue<Document> scan = ListValue.<Document>builder().id("scan-id")
+            .value(Document.builder().filename("claim.pdf").url("http://dm/documents/scan").build()).build();
+        ListValue<Document> otherDocument = documentListValue("other-document-id", "genApps.docx");
+        PCSCase pcsCase = PCSCase.builder()
+            .allDocuments(List.of(scan, otherDocument))
+            .paperScanDocument(scan.getValue())
+            .build();
+
+        // When
+        underTest.removeDocumentsAlreadyPresentInOtherCaseFields(pcsCase);
+
+        // Then
+        assertThat(pcsCase.getAllDocuments()).containsExactly(otherDocument);
+    }
+
+    @Test
     void shouldRemoveRentStatementFromAllDocumentsWhenItAppearsInRentArrears() {
         // Given
         ListValue<Document> rentStatement = documentListValue("rent-statement-id", "rent-statement.pdf");

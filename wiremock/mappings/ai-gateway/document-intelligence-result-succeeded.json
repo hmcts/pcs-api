@@ -9,6 +9,6 @@
   "response": {
     "status": 200,
     "headers": { "Content-Type": "application/json" },
-    "bodyFileName": "ai-gateway/n5-n119-analyze-result.json"
+    "bodyFileName": "ai-gateway/n5-n119-filled.json"
   }
 }

@@ -29,6 +29,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.DefendantResponseEntity;
 import uk.gov.hmcts.reform.pcs.notify.entities.CaseNotification;
+import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanEntity;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.time.Instant;
@@ -150,6 +151,12 @@ public class PcsCaseEntity {
     @Builder.Default
     @JsonManagedReference
     private List<HearingEntity> hearings = new ArrayList<>();
+
+    // Loaded with the case by PcsCaseRepository, so a case with no scan costs no extra query.
+    @OneToMany(mappedBy = "pcsCase", fetch = LAZY)
+    @Builder.Default
+    @JsonIgnore
+    private Set<PaperScanEntity> paperScans = new HashSet<>();
 
     private Integer regionId;
 
