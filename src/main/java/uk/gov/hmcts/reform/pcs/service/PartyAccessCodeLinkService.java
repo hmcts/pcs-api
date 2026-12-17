@@ -39,6 +39,18 @@ public class PartyAccessCodeLinkService {
     ) {
         String idamUserId = IdamUserIds.normalise(userInfo.getUid());
 
+        // An unknown case goes through the same access code check as a known one, against an id with no
+        // codes, so the response and the time taken don't reveal whether the case exists. The system event
+        // would answer 404 for an unknown case, so this check runs before it.
+        PcsCaseEntity caseEntity = findCase(caseReference);
+        validator.validateAccessCode(
+            caseEntity != null ? caseEntity.getId() : UNKNOWN_CASE_ID,
+            accessCode
+        );
+        if (caseEntity == null) {
+            throw new IllegalStateException("Access code matched for an unknown case");
+        }
+
         systemEventExecutor.execute(
             caseReference,
             UUID.randomUUID(),
@@ -47,17 +59,9 @@ public class PartyAccessCodeLinkService {
     }
 
     private SystemEventResult linkParty(long caseReference, String accessCode, String idamUserId) {
-        PcsCaseEntity caseEntity = findCase(caseReference);
+        PcsCaseEntity caseEntity = pcsCaseService.loadCase(caseReference);
 
-        // An unknown case goes through the same access code check as a known one, against an id with no
-        // codes, so the response and the time taken don't reveal whether the case exists.
-        PartyAccessCodeEntity pac = validator.validateAccessCode(
-            caseEntity != null ? caseEntity.getId() : UNKNOWN_CASE_ID,
-            accessCode
-        );
-        if (caseEntity == null) {
-            throw new IllegalStateException("Access code matched for an unknown case");
-        }
+        PartyAccessCodeEntity pac = validator.validateAccessCode(caseEntity.getId(), accessCode);
 
         UUID partyId = pac.getParty().getId();
 

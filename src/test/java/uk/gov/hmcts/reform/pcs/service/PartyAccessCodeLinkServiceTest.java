@@ -34,6 +34,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -66,7 +67,8 @@ class PartyAccessCodeLinkServiceTest {
     @BeforeEach
     void setUp() {
         testUser = createUser();
-        when(systemEventExecutor.execute(anyLong(), any(), any())).thenAnswer(invocation -> {
+        // Lenient: the rejection tests fail before the system event runs.
+        lenient().when(systemEventExecutor.execute(anyLong(), any(), any())).thenAnswer(invocation -> {
             invocation.getArgument(2, SystemEventAction.class).execute(null);
             return null;
         });
@@ -148,6 +150,7 @@ class PartyAccessCodeLinkServiceTest {
         assertThatThrownBy(() -> service.linkPartyByAccessCode(CASE_REFERENCE, ACCESS_CODE, testUser))
             .isInstanceOf(InvalidAccessCodeException.class)
             .hasMessageContaining("Invalid access code");
+        verifyNoInteractions(systemEventExecutor);
     }
 
     @Test
@@ -162,6 +165,7 @@ class PartyAccessCodeLinkServiceTest {
         assertThatThrownBy(() -> service.linkPartyByAccessCode(CASE_REFERENCE, ACCESS_CODE, testUser))
             .isSameAs(rejection);
         verifyNoInteractions(caseRoleAssignmentService);
+        verifyNoInteractions(systemEventExecutor);
     }
 
     @Test
@@ -177,6 +181,7 @@ class PartyAccessCodeLinkServiceTest {
         assertThatThrownBy(() -> service.linkPartyByAccessCode(CASE_REFERENCE, ACCESS_CODE, testUser))
             .isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(caseRoleAssignmentService);
+        verifyNoInteractions(systemEventExecutor);
     }
 
     @Test
