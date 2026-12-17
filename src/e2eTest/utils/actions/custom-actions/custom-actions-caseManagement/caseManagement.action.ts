@@ -457,7 +457,7 @@ private formatDisplayDate(entered: string): string {
   }
 
   private async enterApplicationDetails(appDetails: actionRecord) {
-    await this.validateCaseDetails(appDetails.submitPayLoad);
+    await this.validateCaseDetails(appDetails.submitPayload);
     await performAction('clickRadioButton', {question: appDetails.question1, option: appDetails.option1});
     await performAction('inputDate', appDetails.label1 as string, appDetails.date);
     await performAction('clickRadioButton', { question: appDetails.question2, option: appDetails.option2 });
