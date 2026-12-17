@@ -1,9 +1,13 @@
+provider "azurerm" {
+  features {}
+  alias                           = "private_dns"
+  subscription_id                 = var.private_dns_subscription_id
+  resource_provider_registrations = "none"
+}
+
 locals {
   document_intelligence_enabled = var.env == "aat"
   document_intelligence_name    = "${var.product}-document-intelligence-${var.env}"
-  cognitive_private_dns_zone_ids = [
-    "/subscriptions/${var.private_dns_subscription_id}/resourceGroups/core-infra-intsvc-rg/providers/Microsoft.Network/privateDnsZones/privatelink.cognitiveservices.azure.com"
-  ]
 }
 
 data "azurerm_user_assigned_identity" "pcs" {
@@ -12,12 +16,11 @@ data "azurerm_user_assigned_identity" "pcs" {
   resource_group_name = "managed-identities-${var.env}-rg"
 }
 
-data "azurerm_subnet" "private_endpoints" {
+data "azurerm_subnet" "document_intelligence_private_endpoint" {
   count                = local.document_intelligence_enabled ? 1 : 0
-  provider             = azurerm.postgres_network
-  name                 = "private-endpoints"
-  virtual_network_name = "cft-${var.env}-vnet"
-  resource_group_name  = "cft-${var.env}-network-rg"
+  name                 = "core-infra-subnet-2-${var.env}"
+  resource_group_name  = "core-infra-${var.env}"
+  virtual_network_name = "core-infra-vnet-${var.env}"
 }
 
 module "document_intelligence" {
@@ -25,7 +28,7 @@ module "document_intelligence" {
   source = "git@github.com:hmcts/terraform-module-ai-services?ref=main"
 
   providers = {
-    azurerm.private_dns = azurerm
+    azurerm.private_dns = azurerm.private_dns
   }
 
   env         = var.env
@@ -51,28 +54,12 @@ module "document_intelligence" {
   public_network_access_cognitive                      = false
   cognitive_account_network_acls_default_action        = "Deny"
   cognitive_account_outbound_network_access_restricted = true
-}
 
-resource "azurerm_private_endpoint" "document_intelligence" {
-  count               = local.document_intelligence_enabled ? 1 : 0
-  provider            = azurerm.postgres_network
-  name                = "${local.document_intelligence_name}-pe"
-  resource_group_name = "cft-${var.env}-network-rg"
-  location            = var.location
-  subnet_id           = data.azurerm_subnet.private_endpoints[0].id
-  tags                = var.common_tags
-
-  private_service_connection {
-    name                           = "${local.document_intelligence_name}-psc"
-    is_manual_connection           = false
-    private_connection_resource_id = module.document_intelligence[0].cognitive_account_id
-    subresource_names              = ["account"]
-  }
-
-  private_dns_zone_group {
-    name                 = "endpoint-dnszonegroup"
-    private_dns_zone_ids = local.cognitive_private_dns_zone_ids
-  }
+  enable_managed_network = true
+  subnet_id              = data.azurerm_subnet.document_intelligence_private_endpoint[0].id
+  cognitive_private_dns_zone_ids = [
+    "/subscriptions/${var.private_dns_subscription_id}/resourceGroups/core-infra-intsvc-rg/providers/Microsoft.Network/privateDnsZones/privatelink.cognitiveservices.azure.com"
+  ]
 }
 
 resource "azurerm_role_assignment" "document_intelligence_user" {
