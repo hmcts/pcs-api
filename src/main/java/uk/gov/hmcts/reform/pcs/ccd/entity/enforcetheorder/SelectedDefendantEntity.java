@@ -33,7 +33,7 @@ public class SelectedDefendantEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "enf_application_id")
     @JsonBackReference
-    private EnforcementOrderEntity enfApplication;
+    private EnforcementApplicationEntity enfApplication;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "party_id", nullable = false)

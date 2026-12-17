@@ -77,7 +77,6 @@ class HeldPackFinderTest {
 
     @BeforeEach
     void setUp() {
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(true);
         lenient().when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
         lenient().when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(List.of());
 
@@ -134,14 +133,6 @@ class HeldPackFinderTest {
         assertThat(underTest.findHeldPacks(caseWith(claim(LanguageUsed.ENGLISH, claimForm())))).isEmpty();
 
         verify(claimActivityLogRepository, never()).findAllByPcsCase_Id(any());
-    }
-
-    @Test
-    @DisplayName("Lists nothing while the release 1.3 hold rules are off")
-    void shouldFindNothingWhenHoldRulesOff() {
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_3)).thenReturn(false);
-
-        assertThat(underTest.findHeldPacks(caseWith(claim(LanguageUsed.WELSH, claimForm())))).isEmpty();
     }
 
     @Test
