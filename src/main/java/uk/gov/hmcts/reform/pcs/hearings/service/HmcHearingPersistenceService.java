@@ -23,6 +23,7 @@ import uk.gov.hmcts.reform.pcs.hearings.model.HearingWindow;
 import uk.gov.hmcts.reform.pcs.hearings.model.HmcHearingResponse;
 
 import java.time.Duration;
+import java.time.ZoneOffset;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -212,11 +213,12 @@ public class HmcHearingPersistenceService {
             .build();
     }
 
-    // HMC lets a day have no start or end time, and then there is no length to work out.
+    // HMC lets a day have no start or end time, and then there is no length to work out. HMC sends its times in UTC.
     private static Integer durationMinutes(HearingDaySchedule day) {
         if (day.getHearingStartDateTime() == null || day.getHearingEndDateTime() == null) {
             return null;
         }
-        return (int) Duration.between(day.getHearingStartDateTime(), day.getHearingEndDateTime()).toMinutes();
+        return (int) Duration.between(day.getHearingStartDateTime().atOffset(ZoneOffset.UTC),
+                                      day.getHearingEndDateTime().atOffset(ZoneOffset.UTC)).toMinutes();
     }
 }
