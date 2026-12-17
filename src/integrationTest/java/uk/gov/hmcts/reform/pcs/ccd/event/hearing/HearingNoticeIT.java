@@ -105,7 +105,8 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
 
     @AfterEach
     void tearDown() {
-        setFlags(false);
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(true));
+        flags.update(flags.flag(FeatureFlag.RELEASE_1_DOT_4.key()).variationForAll(false));
         jdbc.update("DELETE FROM scheduled_tasks WHERE task_name IN (?, 'send-email-task')",
             HEARING_NOTICE_TASK_DESCRIPTOR.getTaskName());
     }
@@ -126,10 +127,10 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    @DisplayName("before releases 1B and 1.4, only staff chosen for hearing notices have them sent and emailed")
-    void beforeRelease1bOnlyChosenStaffHaveNoticesSent() {
+    @DisplayName("before case management release 2 and release 1.4, only chosen staff have notices sent and emailed")
+    void beforeCaseManagementR2OnlyChosenStaffHaveNoticesSent() {
         final Actor chosen = events.registerActor("Chosen", "Administrator", "caseworker-pcs");
-        flags.update(flags.flag(FeatureFlag.RELEASE_1B.key()).variationForAll(false));
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(false));
         flags.update(flags.flag(FeatureFlag.RELEASE_1_DOT_4.key()).variationForAll(false));
         cases.update(reference, pcsCase -> pcsCase.getParties().stream()
             .filter(party -> IssuedCases.CLAIMANT.equals(party.getOrgName())).findFirst().orElseThrow()
@@ -199,7 +200,7 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
     }
 
     private void setFlags(boolean on) {
-        flags.update(flags.flag(FeatureFlag.RELEASE_1B.key()).variationForAll(on));
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(on));
         flags.update(flags.flag(FeatureFlag.RELEASE_1_DOT_4.key()).variationForAll(on));
         flags.update(flags.flag(FeatureFlag.HEARING_NOTICES.key()).clearTargets().variationForAll(false));
     }
