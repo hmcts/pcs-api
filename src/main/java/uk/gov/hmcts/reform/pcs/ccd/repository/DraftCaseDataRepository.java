@@ -56,11 +56,12 @@ public interface DraftCaseDataRepository extends JpaRepository<DraftCaseDataEnti
                                            @Param("eventId") EventId eventId,
                                            @Param("userId") String userId);
 
-    /** Version is bumped by hand: a bulk update bypasses the @Version handling. */
+    /** A bulk update bypasses @Version and @UpdateTimestamp, so both are set by hand. */
     @Modifying
-    @Query("update DraftCaseDataEntity d set d.organisationId = :organisationId, d.version = d.version + 1 "
-        + "where d.id = :id and d.organisationId is null")
-    int adoptUserKeyedDraft(@Param("id") int id, @Param("organisationId") String organisationId);
+    @Query("update DraftCaseDataEntity d set d.organisationId = :organisationId, d.version = d.version + 1, "
+        + "d.lastModifiedAt = :now where d.id = :id and d.organisationId is null")
+    int adoptUserKeyedDraft(@Param("id") int id, @Param("organisationId") String organisationId,
+                            @Param("now") Instant now);
 
     boolean existsByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
         long caseReference, EventId eventId, String idamUserId);

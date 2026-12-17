@@ -28,6 +28,7 @@ import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -97,8 +98,7 @@ public class DraftCaseDataService {
     private Optional<DraftCaseDataEntity> findDraft(long caseReference, EventId eventId, String userId,
                                                     Optional<String> organisationId) {
         return organisationId
-            .map(orgId -> draftCaseDataRepository
-                .findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(caseReference, eventId, orgId)
+            .map(orgId -> findOrganisationDraft(caseReference, eventId, orgId)
                 .or(() -> adoptUserKeyedDraft(caseReference, eventId, userId, orgId)))
             .orElseGet(() -> findUserKeyedDraft(caseReference, eventId, userId));
     }
@@ -125,7 +125,7 @@ public class DraftCaseDataService {
         }
         try {
             adoptionTransaction.executeWithoutResult(status -> draftCaseDataRepository
-                .adoptUserKeyedDraft(legacyDraftId.get(), organisationId));
+                .adoptUserKeyedDraft(legacyDraftId.get(), organisationId, Instant.now()));
         } catch (DataIntegrityViolationException e) {
             log.info("Adoption conflict ({}) for case {}; using the organisation's draft instead",
                      e.getClass().getSimpleName(), caseReference);

@@ -41,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -962,7 +963,8 @@ class DraftCaseDataServiceTest {
             .thenReturn(Optional.of(adoptedDraft));
         when(draftCaseDataRepository.findUserKeyedDraftId(CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID))
             .thenReturn(Optional.of(LEGACY_DRAFT_ID));
-        when(draftCaseDataRepository.adoptUserKeyedDraft(LEGACY_DRAFT_ID, OWNER_ORGANISATION_ID)).thenReturn(1);
+        when(draftCaseDataRepository.adoptUserKeyedDraft(eq(LEGACY_DRAFT_ID), eq(OWNER_ORGANISATION_ID), any()))
+            .thenReturn(1);
         when(objectMapper.readValue("pre-existing draft json", PCSCase.class)).thenReturn(expected);
 
         // When
@@ -970,7 +972,7 @@ class DraftCaseDataServiceTest {
 
         // Then the answers survive, read back as the organisation's draft
         assertThat(unsubmittedCaseData).contains(expected);
-        verify(draftCaseDataRepository).adoptUserKeyedDraft(LEGACY_DRAFT_ID, OWNER_ORGANISATION_ID);
+        verify(draftCaseDataRepository).adoptUserKeyedDraft(eq(LEGACY_DRAFT_ID), eq(OWNER_ORGANISATION_ID), any());
     }
 
     @Test
@@ -989,7 +991,7 @@ class DraftCaseDataServiceTest {
         verify(draftCaseDataRepository, times(1))
             .findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
                 CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID);
-        verify(draftCaseDataRepository, never()).adoptUserKeyedDraft(anyInt(), any());
+        verify(draftCaseDataRepository, never()).adoptUserKeyedDraft(anyInt(), any(), any());
     }
 
     @Test
@@ -1008,7 +1010,8 @@ class DraftCaseDataServiceTest {
             .thenReturn(Optional.of(organisationDraft));
         when(draftCaseDataRepository.findUserKeyedDraftId(CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID))
             .thenReturn(Optional.of(LEGACY_DRAFT_ID));
-        when(draftCaseDataRepository.adoptUserKeyedDraft(LEGACY_DRAFT_ID, OWNER_ORGANISATION_ID)).thenReturn(0);
+        when(draftCaseDataRepository.adoptUserKeyedDraft(eq(LEGACY_DRAFT_ID), eq(OWNER_ORGANISATION_ID), any()))
+            .thenReturn(0);
         when(objectMapper.readValue("organisation json", PCSCase.class)).thenReturn(expected);
 
         assertThat(underTest.getUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT)).contains(expected);
@@ -1030,7 +1033,7 @@ class DraftCaseDataServiceTest {
             .thenReturn(Optional.of(organisationDraft));
         when(draftCaseDataRepository.findUserKeyedDraftId(CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID))
             .thenReturn(Optional.of(LEGACY_DRAFT_ID));
-        when(draftCaseDataRepository.adoptUserKeyedDraft(LEGACY_DRAFT_ID, OWNER_ORGANISATION_ID))
+        when(draftCaseDataRepository.adoptUserKeyedDraft(eq(LEGACY_DRAFT_ID), eq(OWNER_ORGANISATION_ID), any()))
             .thenThrow(new DataIntegrityViolationException("draft_case_data_organisation_key"));
         when(objectMapper.readValue("organisation draft json", PCSCase.class)).thenReturn(expected);
 

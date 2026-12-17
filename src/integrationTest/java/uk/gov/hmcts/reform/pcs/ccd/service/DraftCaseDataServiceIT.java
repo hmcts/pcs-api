@@ -4,6 +4,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
@@ -15,6 +16,9 @@ import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -53,6 +57,9 @@ class DraftCaseDataServiceIT extends AbstractPostgresContainerIT {
     @Autowired
     private TransactionTemplate transactionTemplate;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @AfterEach
     void cleanUp() {
         transactionTemplate.executeWithoutResult(status ->
@@ -88,13 +95,19 @@ class DraftCaseDataServiceIT extends AbstractPostgresContainerIT {
     @Test
     void shouldAdoptAnOrganisationLessLegacyDraftForAnOrganisationUser() {
         saveDraft(null);
+        Instant backdated = Instant.now().minus(30, ChronoUnit.DAYS);
+        jdbc.update("UPDATE draft.draft_case_data SET last_modified_at = ? WHERE case_reference = ?",
+                    Timestamp.from(backdated), CASE_REFERENCE);
         actingAs(ORG_X, false);
 
         assertThat(underTest.hasUnsubmittedCaseData(CASE_REFERENCE, EVENT_ID)).isTrue();
         assertThat(underTest.getUnsubmittedCaseData(CASE_REFERENCE, EVENT_ID)).isPresent();
 
         assertThat(draftCaseDataRepository.findByCaseReferenceAndEventId(CASE_REFERENCE, EVENT_ID))
-            .singleElement().extracting(DraftCaseDataEntity::getOrganisationId).isEqualTo(ORG_X);
+            .singleElement().satisfies(draft -> {
+                assertThat(draft.getOrganisationId()).isEqualTo(ORG_X);
+                assertThat(draft.getLastModifiedAt()).isAfter(backdated.plus(1, ChronoUnit.DAYS));
+            });
     }
 
     @Test
