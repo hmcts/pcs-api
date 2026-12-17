@@ -137,6 +137,16 @@ class ReleasePackTest extends BaseEventTest {
     }
 
     @Test
+    void shouldLabelThePackChoiceAsPacksToReleaseForCheckYourAnswers() {
+        Field<?, ?, ?, ?> packs = eventFields()
+            .filter(field -> "releasePackSelection".equals(field.getId()))
+            .findFirst()
+            .orElseThrow();
+
+        assertThat(packs.getCaseEventFieldLabel()).isEqualTo("Packs to release");
+    }
+
+    @Test
     void shouldCarryHasHeldPacksSoItsRolesCanReadTheShowCondition() {
         Field<?, ?, ?, ?> hasHeldPacks = eventFields()
             .filter(field -> "hasHeldPacks".equals(field.getId()))

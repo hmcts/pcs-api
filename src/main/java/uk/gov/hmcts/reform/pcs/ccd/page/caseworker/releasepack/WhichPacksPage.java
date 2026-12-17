@@ -48,11 +48,11 @@ public class WhichPacksPage implements CcdPageConfiguration {
     @Override
     public void addTo(PageBuilder pageBuilder) {
         var page = pageBuilder.page("releasePackWhichPacks", this::midEvent)
-            .pageLabel("Manually notify packs")
+            .pageLabel("Which packs do you want to release?")
             .label("releasePackWhichPacks-lineSeparator", "---")
             .label("releasePackWhichPacks-intro", INTRO_MARKDOWN)
             .mandatory(PCSCase::getReleasePackSelection, null, null,
-                       "Which packs do you want to release?", "Select all that apply")
+                       "Packs to release", "Select all that apply")
             .readonly(PCSCase::getHasHeldPacks, NEVER_SHOW, true);
 
         // The packs in each recipient slot sit on this page, so the mid-event can tell which slots already hold their
