@@ -35,8 +35,8 @@ public class HmcHearingNoticeTaskComponent {
     private final Duration backoffDelay;
 
     public HmcHearingNoticeTaskComponent(
-        @Value("${hmc.hearing-notice.max-retries}") int maxRetries,
-        @Value("${hmc.hearing-notice.backoff-delay-seconds}") Duration backoffDelay
+        @Value("${hmc-hearing-notice.request.max-retries}") int maxRetries,
+        @Value("${hmc-hearing-notice.request.backoff-delay-seconds}") Duration backoffDelay
     ) {
         this.maxRetries = maxRetries;
         this.backoffDelay = backoffDelay;

@@ -32,7 +32,7 @@ public class HmcHearingNoticeScheduler {
     public HmcHearingNoticeScheduler(SchedulerClient schedulerClient,
                                      FeatureToggleService featureToggleService,
                                      @Qualifier("ukClock") Clock ukClock,
-                                     @Value("${hmc.hearing-notice.standard-send-time}") String standardSendTime) {
+                                     @Value("${hmc-hearing-notice.standard-send-time}") String standardSendTime) {
         this.schedulerClient = schedulerClient;
         this.featureToggleService = featureToggleService;
         this.ukClock = ukClock;
