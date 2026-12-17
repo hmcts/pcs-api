@@ -43,6 +43,7 @@ public class NotificationTemplateConfigurationTest {
     @Test
     void shouldAlwaysUseReleaseTemplatesForHearingNoticesAndNoOtherEmail() {
         config.setTemplates(Map.of("notice-of-hearing", "notice-1-4", "hearing-change-notice", "change-1-4",
+            "notice-of-hearing-cy", "notice-cy", "hearing-change-notice-cy", "change-cy",
             "response-no-counterclaim", RELEASE_TEMPLATE_ID));
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
 
@@ -50,6 +51,9 @@ public class NotificationTemplateConfigurationTest {
         assertEquals("change-1-4", config.getTemplateId(EmailTemplate.HEARING_CHANGE_NOTICE));
         assertTrue(config.usesRelease14(EmailTemplate.HEARING_CHANGE_NOTICE));
         assertTrue(config.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE));
+        assertEquals("notice-cy", config.getTemplateId(EmailTemplate.NOTICE_OF_HEARING_WELSH));
+        assertEquals("change-cy", config.getTemplateId(EmailTemplate.HEARING_CHANGE_NOTICE_WELSH));
+        assertTrue(config.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE_WELSH));
         assertEquals(LEGACY_TEMPLATE_ID, config.getTemplateId(TEST_EMAIL_TEMPLATE));
         assertFalse(config.usesRelease14(TEST_EMAIL_TEMPLATE));
     }
