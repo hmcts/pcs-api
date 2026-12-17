@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -25,7 +26,11 @@ import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.util.DailyRentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
+import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanEntity;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
+
+import java.util.List;
+import java.util.Objects;
 
 /**
  * Saves what a caseworker confirmed on the review pages into the same tables a claim made through the service uses,
@@ -71,6 +76,7 @@ public class ScanReviewService {
         pcsCaseEntity.addClaim(claim);
         claim.setRentArrears(rentArrearsService.createRentArrearsEntity(reviewed));
         claimRepository.save(claim);
+        linkScanToClaim(pcsCaseEntity, claim);
 
         PartyEntity claimant = claimantParty(pcsCaseEntity);
         claimant.setOrgName(reviewed.getClaimantInformation().getFallbackClaimantName());
@@ -92,6 +98,15 @@ public class ScanReviewService {
         pcsCaseRepository.save(pcsCaseEntity);
         paperScanService.markReviewed(caseReference);
         return true;
+    }
+
+    private static void linkScanToClaim(PcsCaseEntity pcsCaseEntity, ClaimEntity claim) {
+        List<DocumentEntity> scans = pcsCaseEntity.getPaperScans().stream()
+            .map(PaperScanEntity::getDocument)
+            .filter(Objects::nonNull)
+            .toList();
+        scans.forEach(document -> document.setClaim(claim));
+        claim.addClaimDocuments(scans);
     }
 
     // A caseworker who says the worked-out daily charge is not correct enters the daily rate to use instead.

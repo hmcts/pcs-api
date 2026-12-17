@@ -152,7 +152,6 @@ public class PcsCaseEntity {
     @JsonManagedReference
     private List<HearingEntity> hearings = new ArrayList<>();
 
-    // Loaded with the case by PcsCaseRepository, so a case with no scan costs no extra query.
     @OneToMany(mappedBy = "pcsCase", fetch = LAZY)
     @Builder.Default
     @JsonIgnore

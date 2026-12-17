@@ -19,11 +19,14 @@ import uk.gov.hmcts.reform.pcs.ccd.page.paperscan.ReviewScanProperty;
 import uk.gov.hmcts.reform.pcs.ccd.page.paperscan.ReviewScanRent;
 import uk.gov.hmcts.reform.pcs.ccd.page.paperscan.ReviewScanTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.page.paperscan.ReviewScanTenancyWales;
+import uk.gov.hmcts.reform.pcs.exception.ScanStillBeingReadException;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
+import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanPrefillService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanReviewService;
 
 import java.util.List;
+import java.util.Optional;
 
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
@@ -71,8 +74,11 @@ public class ReviewScanExtraction implements CCDConfig<PCSCase, State, UserRole>
 
     private PCSCase start(EventPayload<PCSCase, State> eventPayload) {
         PCSCase caseData = eventPayload.caseData();
-        paperScanService.findSnapshot(eventPayload.caseReference())
-            .ifPresent(scan -> scanPrefillService.prefill(caseData, scan));
+        Optional<PaperScanSnapshot> scan = paperScanService.findSnapshot(eventPayload.caseReference());
+        if (scan.map(found -> !found.status().isExtractionFinished()).orElse(false)) {
+            throw new ScanStillBeingReadException();
+        }
+        scan.ifPresent(found -> scanPrefillService.prefill(caseData, found));
         caseData.setClaimantType(ClaimantTypeOptions.forCountry(caseData.getLegislativeCountry(), null));
         return caseData;
     }

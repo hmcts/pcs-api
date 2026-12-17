@@ -15,8 +15,10 @@ import uk.gov.hmcts.reform.pcs.ccd.page.paperscan.ReviewScanDailyRent;
 import uk.gov.hmcts.reform.pcs.ccd.page.paperscan.ReviewScanParties;
 import uk.gov.hmcts.reform.pcs.ccd.page.paperscan.ReviewScanProperty;
 import uk.gov.hmcts.reform.pcs.ccd.page.paperscan.ReviewScanRent;
+import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.exception.ScanStillBeingReadException;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanSnapshot;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanPrefillService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanReviewService;
@@ -27,9 +29,11 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -94,6 +98,35 @@ class ReviewScanExtractionTest extends BaseEventTest {
     }
 
     @Test
+    void shouldNotOpenWhileTheScanIsStillBeingRead() {
+        // Given
+        when(paperScanService.findSnapshot(TEST_CASE_REFERENCE)).thenReturn(Optional.of(
+            new PaperScanSnapshot(PaperScanStatus.EXTRACTION_SUBMITTED, "url", null, UUID.randomUUID(), "url",
+                                  "binaryUrl", "scan.pdf", "statementsOfCase", List.of())));
+
+        // When / Then
+        assertThatThrownBy(() -> callStartHandler(PCSCase.builder().build()))
+            .isInstanceOf(ScanStillBeingReadException.class)
+            .hasMessage("The scan is still being read. Try again in a minute.");
+        verifyNoInteractions(scanPrefillService);
+    }
+
+    @Test
+    void shouldOpenWhenTheExtractionFailed() {
+        // Given
+        PaperScanSnapshot failed = new PaperScanSnapshot(PaperScanStatus.FAILED, "url", "reason", UUID.randomUUID(),
+            "url", "binaryUrl", "scan.pdf", "statementsOfCase", List.of());
+        when(paperScanService.findSnapshot(TEST_CASE_REFERENCE)).thenReturn(Optional.of(failed));
+        PCSCase caseData = PCSCase.builder().build();
+
+        // When
+        callStartHandler(caseData);
+
+        // Then
+        verify(scanPrefillService).prefill(caseData, failed);
+    }
+
+    @Test
     void shouldOfferOnlyTheClaimantTypesForThePrefilledCountry() {
         // Given
         PCSCase caseData = PCSCase.builder().build();
@@ -153,7 +186,8 @@ class ReviewScanExtractionTest extends BaseEventTest {
     }
 
     private static PaperScanSnapshot snapshot() {
-        return new PaperScanSnapshot(null, null, null, UUID.randomUUID(), "url", "binaryUrl", "scan.pdf",
+        return new PaperScanSnapshot(PaperScanStatus.EXTRACTED, null, null, UUID.randomUUID(), "url", "binaryUrl",
+                                     "scan.pdf",
                                      "statementsOfCase", List.of());
     }
 }

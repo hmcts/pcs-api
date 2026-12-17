@@ -19,6 +19,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimDocumentEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.TenancyLicenceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.RentArrearsEntity;
@@ -34,6 +36,7 @@ import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
+import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanEntity;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
@@ -310,6 +313,22 @@ class ScanReviewServiceTest {
         assertThat(applied).isFalse();
         verifyNoInteractions(pcsCaseService, claimRepository, pcsCaseRepository, partyService);
         verify(paperScanService, never()).markReviewed(CASE_REFERENCE);
+    }
+
+    @Test
+    void shouldLinkTheScanDocumentToTheClaim() {
+        // Given
+        DocumentEntity scanDocument = DocumentEntity.builder().build();
+        PaperScanEntity scan = PaperScanEntity.builder().document(scanDocument).build();
+        pcsCaseEntity.getPaperScans().add(scan);
+
+        // When
+        underTest.applyReviewedClaim(CASE_REFERENCE, reviewedClaim());
+
+        // Then
+        assertThat(scanDocument.getClaim()).isSameAs(pcsCaseEntity.getMainClaim());
+        assertThat(pcsCaseEntity.getMainClaim().getClaimDocuments())
+            .extracting(ClaimDocumentEntity::getDocument).containsExactly(scanDocument);
     }
 
     @Test

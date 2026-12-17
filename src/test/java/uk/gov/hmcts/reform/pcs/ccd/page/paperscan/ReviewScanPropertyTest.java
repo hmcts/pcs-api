@@ -163,6 +163,57 @@ class ReviewScanPropertyTest {
         assertThat(response.getErrorMessageOverride()).isEqualTo("This postcode is in Wales");
     }
 
+    @Test
+    void shouldBlockAPostcodeWithNoCourt() {
+        // Given
+        AddressUK address = AddressUK.builder().postCode("ZZ1 1AA").build();
+        PCSCase caseData = PCSCase.builder().propertyAddress(address)
+            .legislativeCountry(LegislativeCountry.ENGLAND).build();
+        when(eligibilityService.checkEligibility("ZZ1 1AA", null))
+            .thenReturn(EligibilityResult.builder().status(EligibilityStatus.NO_MATCH_FOUND).build());
+
+        // When
+        AboutToStartOrSubmitResponse<PCSCase, State> response = respond(caseData);
+
+        // Then
+        assertThat(response.getErrorMessageOverride()).contains("cannot determine which court");
+    }
+
+    @Test
+    void shouldBlockAPostcodeWithSeveralCourts() {
+        // Given
+        AddressUK address = AddressUK.builder().postCode("ZZ1 1AA").build();
+        PCSCase caseData = PCSCase.builder().propertyAddress(address)
+            .legislativeCountry(LegislativeCountry.ENGLAND).build();
+        when(eligibilityService.checkEligibility("ZZ1 1AA", null))
+            .thenReturn(EligibilityResult.builder().status(EligibilityStatus.MULTIPLE_MATCHES_FOUND).build());
+
+        // When
+        AboutToStartOrSubmitResponse<PCSCase, State> response = respond(caseData);
+
+        // Then
+        assertThat(response.getErrorMessageOverride()).contains("cannot determine which court");
+    }
+
+    @Test
+    void shouldBlockABorderPostcodeWithNoCourtInTheChosenCountry() {
+        // Given
+        AddressUK address = AddressUK.builder().postCode("SY13 3AA").build();
+        PCSCase caseData = PCSCase.builder().propertyAddress(address)
+            .legislativeCountry(LegislativeCountry.WALES).build();
+        when(eligibilityService.checkEligibility("SY13 3AA", null)).thenReturn(EligibilityResult.builder()
+            .status(EligibilityStatus.LEGISLATIVE_COUNTRY_REQUIRED)
+            .legislativeCountries(List.of(LegislativeCountry.ENGLAND, LegislativeCountry.WALES)).build());
+        when(eligibilityService.checkEligibility("SY13 3AA", LegislativeCountry.WALES))
+            .thenReturn(EligibilityResult.builder().status(EligibilityStatus.NO_MATCH_FOUND).build());
+
+        // When
+        AboutToStartOrSubmitResponse<PCSCase, State> response = respond(caseData);
+
+        // Then
+        assertThat(response.getErrorMessageOverride()).contains("cannot determine which court");
+    }
+
     private AboutToStartOrSubmitResponse<PCSCase, State> respond(PCSCase caseData) {
         CaseDetails<PCSCase, State> details = new CaseDetails<>();
         details.setData(caseData);

@@ -30,6 +30,9 @@ import java.util.stream.Collectors;
 public class ReviewScanProperty implements CcdPageConfiguration {
 
     static final String PROPERTY_MUST_BE_IN_ENGLAND_OR_WALES = "The property must be located in England or Wales";
+    static final String NO_COURT_FOR_POSTCODE =
+        "Based on the postcode, we cannot determine which court the claim should be assigned to,"
+            + " so it cannot be made through this service";
     private static final Set<LegislativeCountry> SUPPORTED_COUNTRIES =
         EnumSet.of(LegislativeCountry.ENGLAND, LegislativeCountry.WALES);
 
@@ -90,16 +93,29 @@ public class ReviewScanProperty implements CcdPageConfiguration {
         }
 
         EligibilityResult eligibility = eligibilityService.checkEligibility(propertyAddress.getPostCode(), null);
+        if (hasNoCourt(eligibility)) {
+            errors.add(NO_COURT_FOR_POSTCODE);
+            return errors;
+        }
+
         List<LegislativeCountry> borderCountries = eligibility.getLegislativeCountries();
-        if (eligibility.getStatus() == EligibilityStatus.LEGISLATIVE_COUNTRY_REQUIRED
-            && borderCountries != null && !borderCountries.contains(chosen)) {
-            errors.add("The postcode is on the border of %s. Choose one of those countries."
-                           .formatted(borderCountries.stream().map(LegislativeCountry::getLabel)
-                                          .collect(Collectors.joining(" and "))));
+        if (eligibility.getStatus() == EligibilityStatus.LEGISLATIVE_COUNTRY_REQUIRED) {
+            if (borderCountries != null && !borderCountries.contains(chosen)) {
+                errors.add("The postcode is on the border of %s. Choose one of those countries."
+                               .formatted(borderCountries.stream().map(LegislativeCountry::getLabel)
+                                              .collect(Collectors.joining(" and "))));
+            } else if (hasNoCourt(eligibilityService.checkEligibility(propertyAddress.getPostCode(), chosen))) {
+                errors.add(NO_COURT_FOR_POSTCODE);
+            }
         } else if (eligibility.getLegislativeCountry() != null && eligibility.getLegislativeCountry() != chosen) {
             errors.add("This postcode is in %s".formatted(eligibility.getLegislativeCountry().getLabel()));
         }
         return errors;
+    }
+
+    private static boolean hasNoCourt(EligibilityResult eligibility) {
+        return eligibility.getStatus() == EligibilityStatus.NO_MATCH_FOUND
+            || eligibility.getStatus() == EligibilityStatus.MULTIPLE_MATCHES_FOUND;
     }
 
     // The scan fills the start date for the country read from its postcode; a caseworker who corrects the country

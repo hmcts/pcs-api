@@ -81,6 +81,19 @@ class ScanPrefillServiceTest {
     }
 
     @Test
+    void shouldFormatTheDailyRateOnTheFormLikeTheCalculatedCharge() {
+        // Given
+        when(moneyFormatter.formatFee(new BigDecimal("17.50"))).thenReturn("£17.5");
+        PCSCase caseData = PCSCase.builder().build();
+
+        // When
+        underTest.prefill(caseData, snapshot(field(ScanField.DAILY_RENT, "£ 17.50", FieldOutcome.EXTRACTED)));
+
+        // Then
+        assertThat(caseData.getPaperScanDailyRate()).isEqualTo("£17.5");
+    }
+
+    @Test
     void shouldReadWhatTheFormsBoxesGiveAndWorkOutTheDailyCharge() {
         // Given
         when(eligibilityService.checkEligibility(eq("M21 9TB"), eq(null)))

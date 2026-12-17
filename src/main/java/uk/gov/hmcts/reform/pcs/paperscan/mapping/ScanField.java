@@ -236,7 +236,6 @@ public enum ScanField {
             RentDetails rent = rentDetails(caseData);
             rent.setDailyCharge(amount);
             rent.setAmendedDailyCharge(amount);
-            caseData.setPaperScanDailyRate("£" + amount.toPlainString());
             return true;
         }).orElse(false);
     }

@@ -32,8 +32,15 @@ public class ScanPrefillService {
             .forEach(field -> applyField(caseData, field));
 
         resolveLegislativeCountry(caseData);
+        showScannedDailyRateAsTheCalculatedChargeIs(caseData);
         carryTenancyStartDateToWales(caseData);
         DailyRentDetails.calculate(caseData.getRentDetails(), moneyFormatter);
+    }
+
+    private void showScannedDailyRateAsTheCalculatedChargeIs(PCSCase caseData) {
+        if (caseData.getRentDetails() != null) {
+            caseData.setPaperScanDailyRate(moneyFormatter.formatFee(caseData.getRentDetails().getDailyCharge()));
+        }
     }
 
     private void carryTenancyStartDateToWales(PCSCase caseData) {
