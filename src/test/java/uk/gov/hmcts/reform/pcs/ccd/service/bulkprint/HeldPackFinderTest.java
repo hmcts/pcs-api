@@ -212,6 +212,49 @@ class HeldPackFinderTest {
     }
 
     @Test
+    @DisplayName("Lists the claim and a claimant's with-notice gen app made within the hold for an expected gen app")
+    void shouldListClaimAndClaimantGenAppMadeWithinExpectedGenAppHold() {
+        DocumentEntity claimForm = claimForm();
+        ClaimEntity claim = claim(LanguageUsed.ENGLISH, claimForm);
+        claim.setGenAppExpected(VerticalYesNo.YES);
+        DocumentEntity genAppForm = document(DocumentType.GENERAL_APPLICATION, CaseFileCategory.APPLICATIONS, 1);
+        GenAppEntity genApp = genApp(claimant, VerticalYesNo.NO, LanguageUsed.ENGLISH, genAppForm);
+        genApp.setApplicationSubmittedDate(claim.getClaimIssuedDate().plusHours(2));
+
+        assertThat(underTest.findHeldPacks(caseWith(claim, genApp))).containsExactly(
+            new HeldDocument(HeldPackType.CLAIM, claimForm),
+            new HeldDocument(HeldPackType.GEN_APP, genAppForm));
+    }
+
+    @Test
+    @DisplayName("Does not list a claimant's English with-notice gen app made after the hold for an expected gen app")
+    void shouldNotListClaimantGenAppMadeAfterExpectedGenAppHold() {
+        DocumentEntity claimForm = claimForm();
+        ClaimEntity claim = claim(LanguageUsed.ENGLISH, claimForm);
+        claim.setGenAppExpected(VerticalYesNo.YES);
+        GenAppEntity genApp = genApp(claimant, VerticalYesNo.NO, LanguageUsed.ENGLISH,
+                                     document(DocumentType.GENERAL_APPLICATION, CaseFileCategory.APPLICATIONS, 1));
+        genApp.setApplicationSubmittedDate(claim.getClaimIssuedDate().plusHours(25));
+
+        assertThat(underTest.findHeldPacks(caseWith(claim, genApp)))
+            .containsExactly(new HeldDocument(HeldPackType.CLAIM, claimForm));
+    }
+
+    @Test
+    @DisplayName("Lists a claimant's with-notice gen app that needs translation, but not an English one")
+    void shouldListClaimantGenAppOnlyWhenItNeedsTranslation() {
+        DocumentEntity welshForm = document(DocumentType.GENERAL_APPLICATION, CaseFileCategory.APPLICATIONS, 1);
+        DocumentEntity englishForm = document(DocumentType.GENERAL_APPLICATION, CaseFileCategory.APPLICATIONS, 2);
+        GenAppEntity welshGenApp = genApp(claimant, VerticalYesNo.NO, LanguageUsed.WELSH, welshForm);
+        GenAppEntity englishGenApp = genApp(claimant, VerticalYesNo.NO, LanguageUsed.ENGLISH, englishForm);
+
+        PcsCaseEntity pcsCase = caseWith(claim(LanguageUsed.ENGLISH, claimForm()), welshGenApp, englishGenApp);
+
+        assertThat(underTest.findHeldPacks(pcsCase))
+            .containsExactly(new HeldDocument(HeldPackType.GEN_APP, welshForm));
+    }
+
+    @Test
     @DisplayName("Does not list a pending gen app")
     void shouldNotListPendingGenApp() {
         DocumentEntity genAppForm = document(DocumentType.GENERAL_APPLICATION, CaseFileCategory.APPLICATIONS, 1);

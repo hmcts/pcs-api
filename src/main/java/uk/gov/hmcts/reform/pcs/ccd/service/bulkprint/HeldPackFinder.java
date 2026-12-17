@@ -37,9 +37,10 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partie
 
 /**
  * Finds the packs held back on a case, for court staff to release with the Release Pack event.
- * Uses {@link PackSkipRules} so the list matches what the bulk print sweep holds, plus issued without-notice gen apps
- * and pending counterclaims with a Help with Fees reference. Anything already posted is left out. Sorted as Case File
- * View sorts: by category, then by date.
+ * Uses {@link PackSkipRules} so the list matches what the bulk print sweep holds, plus issued without-notice gen apps,
+ * pending counterclaims with a Help with Fees reference, and claimant gen apps that need translation or were made
+ * within the hold for an expected gen app. Anything already posted is left out. Sorted as Case File View sorts: by
+ * category, then by date.
  */
 @Service
 @RequiredArgsConstructor
@@ -121,14 +122,21 @@ public class HeldPackFinder {
     }
 
     private void addGenAppPacks(List<HeldPack> candidates, PcsCaseEntity pcsCase, ClaimEntity claim) {
-        Set<UUID> defendantIds = partiesByRole(claim, PartyRole.DEFENDANT).stream()
-            .map(PartyEntity::getId)
-            .collect(Collectors.toSet());
+        Set<UUID> defendantIds = partyIds(claim, PartyRole.DEFENDANT);
+        Set<UUID> claimantIds = partyIds(claim, PartyRole.CLAIMANT);
         for (GenAppEntity genApp : streamOf(pcsCase.getGenApps()).toList()) {
-            if (isIssuedWithoutNotice(genApp) || isHeldForTranslation(pcsCase, genApp, defendantIds)) {
+            if (isIssuedWithoutNotice(genApp)
+                || isHeldForTranslation(pcsCase, genApp, defendantIds)
+                || isHeldClaimantGenApp(pcsCase, claim, genApp, claimantIds)) {
                 candidates.add(new HeldDocument(HeldPackType.GEN_APP, genApp.getSubmissionDocument()));
             }
         }
+    }
+
+    private static Set<UUID> partyIds(ClaimEntity claim, PartyRole role) {
+        return partiesByRole(claim, role).stream()
+            .map(PartyEntity::getId)
+            .collect(Collectors.toSet());
     }
 
     private boolean isSubmittedDefenceForm(DocumentEntity document) {
@@ -157,6 +165,16 @@ public class HeldPackFinder {
     private boolean isHeldForTranslation(PcsCaseEntity pcsCase, GenAppEntity genApp, Set<UUID> defendantIds) {
         return genAppPackSelector.isDefendantSelfServeWithNoticeAndDocument(genApp, defendantIds)
             && packSkipRules.shouldSkipGenAppPack(pcsCase, genApp);
+    }
+
+    private boolean isHeldClaimantGenApp(PcsCaseEntity pcsCase, ClaimEntity claim, GenAppEntity genApp,
+                                         Set<UUID> claimantIds) {
+        return genApp.getState() == GenAppState.GEN_APP_ISSUED
+            && genApp.getSubmissionDocument() != null
+            && genApp.getParty() != null
+            && claimantIds.contains(genApp.getParty().getId())
+            && (packSkipRules.isMadeWithinGenAppExpectedHold(claim, genApp)
+                || packSkipRules.shouldSkipGenAppPack(pcsCase, genApp));
     }
 
     private Set<UUID> sentDocumentIds(PcsCaseEntity pcsCase) {
