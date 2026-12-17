@@ -18,7 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.AdditionalInfo
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.WarrantOfRestitutionDetails;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantOfRestitutionEntity;
 
 import java.math.BigDecimal;
@@ -30,11 +30,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WarrantOfRestitutionMapperTest {
 
     private final WarrantOfRestitutionMapper underTest = new WarrantOfRestitutionMapper();
-    private EnforcementOrderEntity enforcementOrderEntity;
+    private EnforcementApplicationEntity enforcementOrderEntity;
 
     @BeforeEach
     void setUp() {
-        enforcementOrderEntity = new EnforcementOrderEntity();
+        enforcementOrderEntity = new EnforcementApplicationEntity();
     }
 
     @Test

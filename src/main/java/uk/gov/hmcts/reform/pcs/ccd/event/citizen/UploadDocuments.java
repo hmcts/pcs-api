@@ -24,10 +24,12 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventStates;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenClaimantEventAccess;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentService;
 import uk.gov.hmcts.reform.pcs.ccd.service.genapp.GenAppVisibilityService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.service.respondpossessionclaim.CounterClaimVisibilityService;
+import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
 import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
@@ -51,6 +53,7 @@ public class UploadDocuments implements CCDConfig<PCSCase, State, UserRole> {
     private final DocumentService documentService;
     private final GenAppVisibilityService genAppVisibilityService;
     private final CounterClaimVisibilityService counterClaimVisibilityService;
+    private final CitizenClaimantEventAccess citizenClaimantEventAccess;
 
     @Override
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
@@ -60,7 +63,8 @@ public class UploadDocuments implements CCDConfig<PCSCase, State, UserRole> {
             .name("Upload additional documents")
             .showCondition(ShowConditions.NEVER_SHOW)
             .grant(Permission.CRU, UserRole.DEFENDANT)
-            .grant(Permission.CRU, UserRole.GA_DEFENDANT_SOLICITOR);
+            .grant(Permission.CRU, UserRole.GA_DEFENDANT_SOLICITOR)
+            .grant(Permission.CRU, UserRole.CITIZEN);
     }
 
     private PCSCase start(EventPayload<PCSCase, State> eventPayload) {
@@ -74,6 +78,9 @@ public class UploadDocuments implements CCDConfig<PCSCase, State, UserRole> {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         String currentUserId = securityContextService.getCurrentUserId();
         String organisationId = organisationService.getOrganisationIdForCurrentUser();
+        citizenClaimantEventAccess.refusal(pcsCaseEntity).ifPresent(error -> {
+            throw new CaseAccessException(error);
+        });
 
         List<ListValue<RelatedApplicationOption>> options = new ArrayList<>(
             visibleGenAppsForUser(pcsCaseEntity, currentUserId, organisationId).stream()
@@ -156,6 +163,10 @@ public class UploadDocuments implements CCDConfig<PCSCase, State, UserRole> {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         String currentUserId = securityContextService.getCurrentUserId();
         String organisationId = organisationService.getOrganisationIdForCurrentUser();
+        Optional<String> refusal = citizenClaimantEventAccess.refusal(pcsCaseEntity);
+        if (refusal.isPresent()) {
+            return SubmitResponse.<State>builder().errors(List.of(refusal.get())).build();
+        }
 
         PartyEntity uploadingParty = partyService.getPartyEntityByIdamId(currentUserId, caseReference);
 

@@ -7,7 +7,6 @@ import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.DecentralisedConfigBuilder;
 import uk.gov.hmcts.ccd.sdk.api.Event.EventBuilder;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
-import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -30,7 +29,6 @@ import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhichLanguage;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.claimantMakeAnApplication;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventStates.claimantMakeAnApplication;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
 
 @Slf4j
 @Component
@@ -53,7 +51,6 @@ public class ClaimantMakeAnApplication implements CCDConfig<PCSCase, State, User
         EventBuilder<PCSCase, UserRole, State> eventBuilder = configBuilder
             .decentralisedEvent(claimantMakeAnApplication.name(), submitEventHandler, startEventHandler)
             .forStates(claimantMakeAnApplication())
-            .showCondition(ShowConditions.featureFlagsEnabled(RELEASE_1_DOT_3))
             .name("Make an application")
             .grant(Permission.CRUD, UserRole.CLAIMANT_SOLICITOR)
             .grant(Permission.CRUD, UserRole.GA_CLAIMANT_SOLICITOR)
