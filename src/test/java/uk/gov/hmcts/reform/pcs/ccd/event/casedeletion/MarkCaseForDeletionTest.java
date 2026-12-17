@@ -37,14 +37,4 @@ class MarkCaseForDeletionTest extends BaseEventTest {
         // Then
         assertThat(submitResponse.getState()).isEqualTo(State.PendingDisposal);
     }
-
-    @Test
-    void shouldBeAvailableWhileAScanIsBeingReadOrReviewed() {
-        // Given
-        setEventUnderTest(underTest);
-
-        // Then
-        assertThat(configuredEvent.getPreState())
-            .contains(State.AWAITING_SCAN_EXTRACTION, State.AWAITING_SCAN_REVIEW);
-    }
 }

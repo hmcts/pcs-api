@@ -52,6 +52,7 @@ public enum EventId {
     ConfirmDisposal,
     deleteThisCase,
     createCaseFromPaper,
+    deletePaperCase,
     reviewScanExtraction,
     scanExtractionCompleted
 }

@@ -112,6 +112,14 @@ public class PaperScanService {
     }
 
     /**
+     * Removes the scan record of a case that is being deleted.
+     */
+    @Transactional
+    public void deleteScan(long caseReference) {
+        paperScanRepository.findByPcsCaseCaseReference(caseReference).ifPresent(paperScanRepository::delete);
+    }
+
+    /**
      * Takes the write lock on the scan for the rest of the transaction, so that what saves the reviewed claim and
      * what locates the property from the scan cannot overwrite each other.
      */

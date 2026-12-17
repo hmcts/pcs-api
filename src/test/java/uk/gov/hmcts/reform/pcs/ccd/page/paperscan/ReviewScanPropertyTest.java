@@ -103,16 +103,16 @@ class ReviewScanPropertyTest {
         // Given
         AddressUK address = AddressUK.builder().postCode("SY13 3AA").build();
         PCSCase caseData = PCSCase.builder().propertyAddress(address)
-            .legislativeCountry(LegislativeCountry.SCOTLAND).build();
+            .legislativeCountry(LegislativeCountry.WALES).build();
         when(eligibilityService.checkEligibility("SY13 3AA", null)).thenReturn(EligibilityResult.builder()
             .status(EligibilityStatus.LEGISLATIVE_COUNTRY_REQUIRED)
-            .legislativeCountries(List.of(LegislativeCountry.ENGLAND, LegislativeCountry.WALES)).build());
+            .legislativeCountries(List.of(LegislativeCountry.ENGLAND, LegislativeCountry.SCOTLAND)).build());
 
         // When
         AboutToStartOrSubmitResponse<PCSCase, State> response = respond(caseData);
 
         // Then
-        assertThat(response.getErrorMessageOverride()).contains("England and Wales");
+        assertThat(response.getErrorMessageOverride()).contains("England and Scotland");
     }
 
     @Test
@@ -131,6 +131,36 @@ class ReviewScanPropertyTest {
         // Then
         assertThat(response.getErrorMessageOverride()).isNull();
         assertThat(response.getData()).isSameAs(caseData);
+    }
+
+    @Test
+    void shouldOnlyAcceptEnglandOrWales() {
+        // Given
+        AddressUK address = AddressUK.builder().postCode("EH1 1AA").build();
+        PCSCase caseData = PCSCase.builder().propertyAddress(address)
+            .legislativeCountry(LegislativeCountry.SCOTLAND).build();
+
+        // When
+        AboutToStartOrSubmitResponse<PCSCase, State> response = respond(caseData);
+
+        // Then
+        assertThat(response.getErrorMessageOverride()).isEqualTo("The property must be located in England or Wales");
+    }
+
+    @Test
+    void shouldRejectACountryThatDoesNotMatchThePostcode() {
+        // Given
+        AddressUK address = AddressUK.builder().postCode("CF10 1AA").build();
+        PCSCase caseData = PCSCase.builder().propertyAddress(address)
+            .legislativeCountry(LegislativeCountry.ENGLAND).build();
+        when(eligibilityService.checkEligibility("CF10 1AA", null)).thenReturn(EligibilityResult.builder()
+            .status(EligibilityStatus.ELIGIBLE).legislativeCountry(LegislativeCountry.WALES).build());
+
+        // When
+        AboutToStartOrSubmitResponse<PCSCase, State> response = respond(caseData);
+
+        // Then
+        assertThat(response.getErrorMessageOverride()).isEqualTo("This postcode is in Wales");
     }
 
     private AboutToStartOrSubmitResponse<PCSCase, State> respond(PCSCase caseData) {

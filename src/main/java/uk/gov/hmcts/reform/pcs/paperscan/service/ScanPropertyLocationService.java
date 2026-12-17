@@ -23,7 +23,7 @@ import java.util.List;
 /**
  * Gives a case its property address, country, region and court as soon as the scan has been read, so that caseworkers
  * who can only see cases for their region or court can find it to review. It does nothing unless the property address
- * was read with confidence and its postcode works out to a country; the review sets them as it always has.
+ * was read with confidence and its postcode works out to a country.
  */
 @Slf4j
 @Service

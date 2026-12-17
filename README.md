@@ -303,19 +303,14 @@ case to "Awaiting Scan Review", where "Review scan extraction" shows the values 
 submit. What was read, with its confidence and page, is on the "Extracted from scan" tab.
 
 pcs-api calls the PCS-owned Document Intelligence resource directly, with an Entra token for
-`https://cognitiveservices.azure.com/.default` acquired through `DefaultAzureCredential`. There are no keys: in AKS it
-uses the pod's managed identity, and locally it uses `az login`. The resource endpoint is
-`https://pcs-document-intelligence-<env>.cognitiveservices.azure.com`.
+`https://cognitiveservices.azure.com/.default` acquired through `DefaultAzureCredential`. There are no keys. The
+resource is only configured in AAT and in previews, where pcs-api reaches it as `pcs-aat-mi`; the endpoint is
+`https://pcs-document-intelligence-aat.cognitiveservices.azure.com`. Other environments have no endpoint and fail the
+extraction with "Document Intelligence is not configured in this environment".
 
-By default pcs-api calls the WireMock stub in `wiremock/mappings/document-intelligence` (start it as above) and sends no
-credentials. To use the real resource, sign in with an account that has the Cognitive Services User role on it, and set
-these before starting pcs-api:
-
-```
-az login
-DOCUMENT_INTELLIGENCE_ENDPOINT=https://pcs-document-intelligence-aat.cognitiveservices.azure.com
-DOCUMENT_INTELLIGENCE_AUTH_ENABLED=true
-```
+Local runs use the WireMock stub in `wiremock/mappings/document-intelligence` (start it as above), which is the
+default and needs no credentials. Developers have no role on the AAT account and its public access is off, so it
+cannot be called from a local machine.
 
 The other settings (`api-version`, model, polling and retries) are under `document-intelligence` in `application.yaml`.
 

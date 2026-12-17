@@ -169,6 +169,19 @@ class PaperScanServiceTest {
     }
 
     @Test
+    void shouldDeleteTheScanOfTheCase() {
+        // Given
+        PaperScanEntity scan = scanEntity(PaperScanStatus.AWAITING_EXTRACTION);
+        when(paperScanRepository.findByPcsCaseCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(scan));
+
+        // When
+        underTest.deleteScan(CASE_REFERENCE);
+
+        // Then
+        verify(paperScanRepository).delete(scan);
+    }
+
+    @Test
     void shouldMarkTheScanReviewedUnderTheWriteLock() {
         // Given
         PaperScanEntity scan = scanEntity(PaperScanStatus.EXTRACTED);

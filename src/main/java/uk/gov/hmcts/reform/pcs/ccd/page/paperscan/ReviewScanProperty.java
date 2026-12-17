@@ -19,13 +19,19 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.postcodecourt.service.EligibilityService;
 
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
 public class ReviewScanProperty implements CcdPageConfiguration {
+
+    static final String PROPERTY_MUST_BE_IN_ENGLAND_OR_WALES = "The property must be located in England or Wales";
+    private static final Set<LegislativeCountry> SUPPORTED_COUNTRIES =
+        EnumSet.of(LegislativeCountry.ENGLAND, LegislativeCountry.WALES);
 
     private final AddressValidator addressValidator;
     private final EligibilityService eligibilityService;
@@ -67,8 +73,9 @@ public class ReviewScanProperty implements CcdPageConfiguration {
             .build();
     }
 
-    // The address is validated as on the online property page. A border postcode is where the online flow asks which
-    // country the property is in, so the country chosen here must be one of the countries the postcode covers.
+    // The address is validated as on the online property page. Only England and Wales are handled, as there. A border
+    // postcode is where the online flow asks which country the property is in, so the country chosen must be one of
+    // those the postcode covers; any other postcode must be in the country chosen.
     private List<String> validate(PCSCase caseData) {
         AddressUK propertyAddress = caseData.getPropertyAddress();
         List<String> errors = new ArrayList<>(addressValidator.validateAddressFields(propertyAddress));
@@ -76,13 +83,21 @@ public class ReviewScanProperty implements CcdPageConfiguration {
             return errors;
         }
 
+        LegislativeCountry chosen = caseData.getLegislativeCountry();
+        if (!SUPPORTED_COUNTRIES.contains(chosen)) {
+            errors.add(PROPERTY_MUST_BE_IN_ENGLAND_OR_WALES);
+            return errors;
+        }
+
         EligibilityResult eligibility = eligibilityService.checkEligibility(propertyAddress.getPostCode(), null);
         List<LegislativeCountry> borderCountries = eligibility.getLegislativeCountries();
         if (eligibility.getStatus() == EligibilityStatus.LEGISLATIVE_COUNTRY_REQUIRED
-            && borderCountries != null && !borderCountries.contains(caseData.getLegislativeCountry())) {
+            && borderCountries != null && !borderCountries.contains(chosen)) {
             errors.add("The postcode is on the border of %s. Choose one of those countries."
                            .formatted(borderCountries.stream().map(LegislativeCountry::getLabel)
                                           .collect(Collectors.joining(" and "))));
+        } else if (eligibility.getLegislativeCountry() != null && eligibility.getLegislativeCountry() != chosen) {
+            errors.add("This postcode is in %s".formatted(eligibility.getLegislativeCountry().getLabel()));
         }
         return errors;
     }
