@@ -45,7 +45,7 @@ public class UploadTranslationPage implements CcdPageConfiguration, CcdPage {
     static final String NOTICE = """
         <div class="govuk-inset-text">
           <p class="govuk-body govuk-!-font-size-19">You are uploading a translation for:
-            <strong>${translatedDoc_RelatesToSummary}</strong></p>
+            <strong class="govuk-!-font-size-19">${translatedDoc_RelatesToSummary}</strong></p>
           <p class="govuk-body govuk-!-font-size-19"><a class="govuk-link"
             href="/cases/case-details/${[CASE_REFERENCE]}/trigger/%s">Change what the translation relates to</a></p>
         </div>
