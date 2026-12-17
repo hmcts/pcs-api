@@ -1,0 +1,42 @@
+Dear {{ salutationName }}
+
+{% include "notify/en/includes/case-number-and-name" %}
+
+We've received your application for a writ of possession.
+
+## What happens next
+
+You do not need to do anything else.
+
+We aim to review your case within 10 working days and we'll contact you again once we have made a decision.
+
+HM Courts and Tribunals Service
+
+---
+
+Annwyl {{ salutationName }}
+
+{% include "notify/cy/includes/case-number-and-name" %}
+
+{# TODO HDPI-9860: replace the [CY] lines below with the Welsh translation #}
+[CY] We've received your application for a writ of possession.
+
+## [CY] What happens next
+
+[CY] You do not need to do anything else. We aim to review your case within 10 working days and we'll contact you again once we have made a decision.
+
+Gwasanaeth Llysoedd a Thribiwnlysoedd EF
+
+---
+
+## Ffôn
+
+0300 123 7050
+Oriau: 8.30am tan 5pm, dydd Llun tan ddydd Gwener
+Gwybodaeth am gostau galwadau: https://www.gov.uk/costau-galwadau
+
+## E-bost
+
+Defnyddiwch y [gwasanaeth chwilio am lys neu dribiwnlys](https://www.find-court-tribunal.service.gov.uk/?lng=cy) i gael cyfeiriad e-bost eich llys lleol.
+
+[CY] If you do not know the name of your local court, select the 'High Court district registries' to find it.
