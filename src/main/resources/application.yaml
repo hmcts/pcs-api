@@ -347,6 +347,12 @@ access-code:
   request:
     max-retries: ${ACCESS_CODE_MAX_RETRIES:5}
     backoff-delay-seconds: ${ACCESS_CODE_BACKOFF_DELAY_SECONDS:3600s}
+  # Rejected access code attempts per user on validate-access-code before it answers 429, and the window
+  # they are counted in (from the first rejection). Same settings as pcs-frontend's access your case limit.
+  rate-limit:
+    enabled: ${ACCESS_CODE_RATE_LIMIT_ENABLED:true}
+    max-failures: ${ACCESS_CODE_RATE_LIMIT_MAX_FAILURES:5}
+    window-minutes: ${ACCESS_CODE_RATE_LIMIT_WINDOW_MINUTES:15}
 
 bulk-print:
   schedule: ${BULK_PRINT_SCHEDULE:DAILY|15:00|Europe/London}

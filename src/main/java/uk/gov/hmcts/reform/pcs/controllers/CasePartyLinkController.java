@@ -17,7 +17,9 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import uk.gov.hmcts.reform.pcs.idam.IdamAuthenticator;
+import uk.gov.hmcts.reform.pcs.idam.IdamUserIds;
 import uk.gov.hmcts.reform.pcs.model.ValidateAccessCodeRequest;
+import uk.gov.hmcts.reform.pcs.service.AccessCodeAttemptLimiter;
 import uk.gov.hmcts.reform.pcs.service.PartyAccessCodeLinkService;
 
 @RestController
@@ -29,6 +31,7 @@ public class CasePartyLinkController {
 
     private final IdamAuthenticator idamAuthenticator;
     private final PartyAccessCodeLinkService partyAccessCodeLinkService;
+    private final AccessCodeAttemptLimiter accessCodeAttemptLimiter;
 
     @PostMapping(
             value = "/{caseReference}/validate-access-code",
@@ -55,6 +58,8 @@ public class CasePartyLinkController {
             content = @Content())
     @ApiResponse(responseCode = "409", description = "Access code already used by another user",
             content = @Content())
+    @ApiResponse(responseCode = "429", description = "Too many rejected attempts; try again after Retry-After seconds",
+            content = @Content())
     public ResponseEntity<Void> validateAccessCode(
             @Parameter(description = "The 12-digit case reference number", required = true)
             @PathVariable long caseReference,
@@ -66,7 +71,10 @@ public class CasePartyLinkController {
     ) {
         var user = idamAuthenticator.validateAuthToken(authorization).getUserDetails();
 
-        partyAccessCodeLinkService.linkPartyByAccessCode(caseReference, request.getAccessCode(), user);
+        accessCodeAttemptLimiter.attempt(
+            IdamUserIds.normalise(user.getUid()),
+            () -> partyAccessCodeLinkService.linkPartyByAccessCode(caseReference, request.getAccessCode(), user)
+        );
 
         return ResponseEntity.ok().build();
     }

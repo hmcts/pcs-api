@@ -5,7 +5,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -53,6 +55,7 @@ import static org.mockito.Mockito.verify;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static uk.gov.hmcts.reform.pcs.controllers.CaseCreationHelper.ACCESS_CODE;
@@ -103,8 +106,14 @@ class CasePartyLinkControllerIT extends AbstractPostgresContainerIT {
     @Autowired
     private FlagRefDataRepository flagRefDataRepository;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @BeforeEach
     void setUp() {
+        // Every test links as USER_ID, so start each one with no rejected attempts counted.
+        jdbcTemplate.update("DELETE FROM access_code_attempt");
+
         UserInfo userInfo = UserInfo.builder().uid(USER_ID.toString()).build();
         doReturn(userInfo).when(idamUserInfoApi).getUserInfo(anyString());
 
@@ -362,6 +371,44 @@ class CasePartyLinkControllerIT extends AbstractPostgresContainerIT {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Should return 429 after five rejected access codes, even for the right code")
+    void shouldReturn429AfterFiveRejectedAccessCodes() throws Exception {
+        // Given
+        long caseReference = 12360L;
+        seedCcdCase(caseReference);
+        PcsCaseEntity caseEntity = caseCreationHelper.createTestCaseWithParty(
+            caseReference, null,
+            PartyRole.DEFENDANT
+        );
+        String accessCode = caseCreationHelper.createPartyAccessCode(
+            caseEntity,
+            caseCreationHelper.getDefendants(caseEntity).getFirst().getId()
+        );
+
+        ValidateAccessCodeRequest wrongCode = new ValidateAccessCodeRequest("WRONGCODE123");
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(post("/cases/{caseReference}/validate-access-code", caseReference)
+                                .header(AUTHORIZATION, AUTH_HEADER)
+                                .header(SERVICE_AUTHORIZATION, SERVICE_AUTH_HEADER)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(wrongCode)))
+                .andExpect(status().isBadRequest());
+        }
+
+        // When/Then
+        mockMvc.perform(post("/cases/{caseReference}/validate-access-code", caseReference)
+                            .header(AUTHORIZATION, AUTH_HEADER)
+                            .header(SERVICE_AUTHORIZATION, SERVICE_AUTH_HEADER)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(new ValidateAccessCodeRequest(accessCode))))
+            .andExpect(status().isTooManyRequests())
+            .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
+            .andExpect(jsonPath("$.message", is("Too many access code attempts")));
+
+        assertThat(caseCreationHelper.getDefendants(loadCase(caseReference)).getFirst().getIdamId()).isNull();
     }
 
     @Test

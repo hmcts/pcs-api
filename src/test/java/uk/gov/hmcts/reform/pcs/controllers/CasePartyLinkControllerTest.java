@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.controllers;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -10,15 +11,20 @@ import org.springframework.http.ResponseEntity;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidAccessCodeException;
 import uk.gov.hmcts.reform.pcs.exception.InvalidAuthTokenException;
+import uk.gov.hmcts.reform.pcs.exception.TooManyAccessCodeAttemptsException;
 import uk.gov.hmcts.reform.pcs.idam.IdamAuthenticator;
 import uk.gov.hmcts.reform.pcs.idam.User;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.model.ValidateAccessCodeRequest;
+import uk.gov.hmcts.reform.pcs.service.AccessCodeAttemptLimiter;
 import uk.gov.hmcts.reform.pcs.service.PartyAccessCodeLinkService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -36,9 +42,20 @@ class CasePartyLinkControllerTest {
     private IdamAuthenticator idamAuthenticator;
     @Mock
     private PartyAccessCodeLinkService partyAccessCodeLinkService;
+    @Mock
+    private AccessCodeAttemptLimiter accessCodeAttemptLimiter;
 
     @InjectMocks
     private CasePartyLinkController underTest;
+
+    @BeforeEach
+    void setUp() {
+        // Lenient: the auth failure test stops before the limiter.
+        lenient().doAnswer(invocation -> {
+            invocation.getArgument(1, Runnable.class).run();
+            return null;
+        }).when(accessCodeAttemptLimiter).attempt(any(), any());
+    }
 
     @Test
     void shouldValidateAccessCodeAndLinkParty() {
@@ -61,6 +78,39 @@ class CasePartyLinkControllerTest {
     }
 
     @Test
+    void shouldCountAttemptsAgainstTheNormalisedIdamUserId() {
+        UserInfo userDetails = mock(UserInfo.class);
+        when(userDetails.getUid()).thenReturn("ABC-Uid");
+        User user = mock(User.class);
+        when(user.getUserDetails()).thenReturn(userDetails);
+        when(idamAuthenticator.validateAuthToken(AUTH_HEADER)).thenReturn(user);
+
+        ValidateAccessCodeRequest request = new ValidateAccessCodeRequest(ACCESS_CODE);
+
+        underTest.validateAccessCode(CASE_REFERENCE, request, AUTH_HEADER, S2S_TOKEN);
+
+        verify(accessCodeAttemptLimiter).attempt(eq("abc-uid"), any());
+    }
+
+    @Test
+    void shouldNotLinkWhenTheUserHasRunOutOfAttempts() {
+        UserInfo userDetails = mock(UserInfo.class);
+        User user = mock(User.class);
+        when(user.getUserDetails()).thenReturn(userDetails);
+        when(idamAuthenticator.validateAuthToken(AUTH_HEADER)).thenReturn(user);
+        doThrow(new TooManyAccessCodeAttemptsException(900))
+            .when(accessCodeAttemptLimiter).attempt(any(), any());
+
+        ValidateAccessCodeRequest request = new ValidateAccessCodeRequest(ACCESS_CODE);
+
+        assertThatThrownBy(() ->
+            underTest.validateAccessCode(CASE_REFERENCE, request, AUTH_HEADER, S2S_TOKEN))
+            .isInstanceOf(TooManyAccessCodeAttemptsException.class);
+
+        verifyNoInteractions(partyAccessCodeLinkService);
+    }
+
+    @Test
     void shouldPropagateInvalidAuthTokenExceptionAndNotCallLinkService() {
         when(idamAuthenticator.validateAuthToken(AUTH_HEADER))
             .thenThrow(new InvalidAuthTokenException("Malformed Authorization token"));
@@ -73,6 +123,7 @@ class CasePartyLinkControllerTest {
             .hasMessageContaining("Malformed Authorization token");
 
         verifyNoInteractions(partyAccessCodeLinkService);
+        verifyNoInteractions(accessCodeAttemptLimiter);
     }
 
     @Test
