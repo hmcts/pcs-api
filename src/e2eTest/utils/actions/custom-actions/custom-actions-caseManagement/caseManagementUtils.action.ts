@@ -98,6 +98,26 @@ export class CaseManagementCommonUtils {
     return formatDate(randomDate);
   }
 
+  /**
+   * Yesterday at 10:30 as DD/MM/YYYY/HH/mm (the Record warrant return date-time fields), so a warrant return
+   * outcome is in the past but after the warrant was issued.
+   */
+  public static getPastOutcomeDateTime(): string {
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    return `${yesterday.getDate()}/${yesterday.getMonth() + 1}/${yesterday.getFullYear()}/10/30`;
+  }
+
+  /**
+   * DD/MM/YYYY/HH/mm as pcs-frontend's formatDateTime shows it on Check your answers ('d MMM yyyy, h:mm a', en-US),
+   * e.g. 13/12/2026/10/30 -> "13 Dec 2026, 10:30 AM".
+   */
+  public static formatOutcomeDateTimeForDisplay(dateTime: string): string {
+    const [day, month, year, hour, minute] = dateTime.split('/').map(Number);
+    const monthName = new Date(year, month - 1, day).toLocaleString('en-US', { month: 'short' });
+    const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+    return `${day} ${monthName} ${year}, ${hour12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+  }
+
   public static getRandomElementForAnArray<T>(arr: T[]): T | undefined {
 
     if (arr.length === 0) return undefined;

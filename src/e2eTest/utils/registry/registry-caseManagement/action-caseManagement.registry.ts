@@ -140,6 +140,9 @@ export class ActionCMRegistry {
     ['submitCheckYourAnswers', new CaseManagementAction()],
     ['clickPreviousAndValidateAnswersRetained', new CaseManagementAction()],
     ['cancelCheckYourAnswersAndValidate', new CaseManagementAction()],
+    ['recordWarrantReturn', new CaseManagementAction()],
+    ['validateEvictionDetails', new CaseManagementAction()],
+    ['errorValidationRecordWarrantReturn', new ErrorValidationAction()],
     ['errorValidationSendReplyMessages', new ErrorValidationAction()],
     ['sendOrReplyMessage', new CaseManagementAction()],
     ['sendNewMessage', new CaseManagementAction()],
@@ -148,11 +151,14 @@ export class ActionCMRegistry {
     ['selectReplyToMessage', new CaseManagementAction()],
     ['replyToMessageWithDetails', new CaseManagementAction()],
     ['confirmReplyMessage', new CaseManagementAction()],
-    ['skipTestIfFlagOff', new LaunchDarklyAction()],
     ['decideEnforcementDecision', new CaseManagementAction()],
     ['confirmEnforcementDecision', new CaseManagementAction()],
     ['errorValidationDecideEnforcementPage', new ErrorValidationAction()],
     ['skipTestIfFlagOff', new LaunchDarklyAction()],
+    ['changeRecordWarrantOutcome', new CaseManagementAction()],
+    ['previousRecordWarrantOutcome', new CaseManagementAction()],
+    ['cancelRecordWarrantOutcome', new CaseManagementAction()],
+    ['confirmRecordWarrantOutcome', new CaseManagementAction()],
       ]);
 
   static getAction(actionName: string): IAction {

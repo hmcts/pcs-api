@@ -15,7 +15,7 @@ public enum FeatureFlag {
     CLAIM_PACK_EVIDENCE("claim-pack-evidence-enabled", false),
     SDP_EXPORT("sdp-export-enabled", false),
     CUI_RESPOND_TO_CLAIM_LR("cui-respond-to-claim-lr-enabled", true),
-    RELEASE_1B("release-1b-enabled", false),
+    DEFENDANT_GENERAL_APPLICATIONS_R_2("defendant-general-applications-r-2", false),
     RELEASE_1_DOT_4("release-1.4-enabled", false),
     MAKE_ORDER("make-order-enabled", false, true),
     ENFORCEMENT("enforcement-enabled", false),
@@ -32,7 +32,7 @@ public enum FeatureFlag {
     // staff.
     MANAGE_HEARING_R2("manage-hearing-r-2-enabled", false, true),
     // Sends notices of hearing, and hearing change notices when they adjourn a hearing, for hearings chosen staff add
-    // or change in Manage hearing, before release 1B sends them for all court staff.
+    // or change in Manage hearing, before case management release 2 sends them for all court staff.
     HEARING_NOTICES("hearing-notices-enabled", false, true),
     // Shows chosen users each posted letter's evidence as it was printed, in case file view's Correspondence folder.
     POSTED_EVIDENCE_CASE_FILE_VIEW("posted-evidence-case-file-view-enabled", false, true),
