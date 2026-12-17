@@ -1,5 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.paperscan;
 
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
@@ -8,12 +10,25 @@ import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
+import uk.gov.hmcts.reform.pcs.ccd.service.AddressValidator;
+import uk.gov.hmcts.reform.pcs.ccd.util.StringUtils;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
+import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityResult;
+import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityStatus;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
+import uk.gov.hmcts.reform.pcs.postcodecourt.service.EligibilityService;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
 
+@Component
+@RequiredArgsConstructor
 public class ReviewScanProperty implements CcdPageConfiguration {
+
+    private final AddressValidator addressValidator;
+    private final EligibilityService eligibilityService;
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -37,12 +52,39 @@ public class ReviewScanProperty implements CcdPageConfiguration {
     AboutToStartOrSubmitResponse<PCSCase, State> midEvent(CaseDetails<PCSCase, State> details,
                                                                   CaseDetails<PCSCase, State> detailsBefore) {
         PCSCase caseData = details.getData();
+        List<String> validationErrors = validate(caseData);
+        if (!validationErrors.isEmpty()) {
+            return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
+                .errorMessageOverride(StringUtils.joinIfNotEmpty("\n", validationErrors))
+                .build();
+        }
+
         caseData.setClaimantType(ClaimantTypeOptions.forCountry(caseData.getLegislativeCountry(),
                                                                 caseData.getClaimantType()));
         carryTenancyStartDate(caseData);
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .data(caseData)
             .build();
+    }
+
+    // The address is validated as on the online property page. A border postcode is where the online flow asks which
+    // country the property is in, so the country chosen here must be one of the countries the postcode covers.
+    private List<String> validate(PCSCase caseData) {
+        AddressUK propertyAddress = caseData.getPropertyAddress();
+        List<String> errors = new ArrayList<>(addressValidator.validateAddressFields(propertyAddress));
+        if (!errors.isEmpty() || propertyAddress == null || caseData.getLegislativeCountry() == null) {
+            return errors;
+        }
+
+        EligibilityResult eligibility = eligibilityService.checkEligibility(propertyAddress.getPostCode(), null);
+        List<LegislativeCountry> borderCountries = eligibility.getLegislativeCountries();
+        if (eligibility.getStatus() == EligibilityStatus.LEGISLATIVE_COUNTRY_REQUIRED
+            && borderCountries != null && !borderCountries.contains(caseData.getLegislativeCountry())) {
+            errors.add("The postcode is on the border of %s. Choose one of those countries."
+                           .formatted(borderCountries.stream().map(LegislativeCountry::getLabel)
+                                          .collect(Collectors.joining(" and "))));
+        }
+        return errors;
     }
 
     // The scan fills the start date for the country read from its postcode; a caseworker who corrects the country

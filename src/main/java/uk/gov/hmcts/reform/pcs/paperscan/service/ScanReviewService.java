@@ -25,6 +25,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.util.DailyRentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
+import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 
 /**
  * Saves what a caseworker confirmed on the review pages into the same tables a claim made through the service uses,
@@ -46,9 +47,14 @@ public class ScanReviewService {
     private final MoneyFormatter moneyFormatter;
     private final PaperScanService paperScanService;
 
+    /**
+     * Returns false, having changed nothing, when another submission has already reviewed the scan.
+     */
     @Transactional
-    public void applyReviewedClaim(long caseReference, PCSCase reviewed) {
-        paperScanService.lockForReview(caseReference);
+    public boolean applyReviewedClaim(long caseReference, PCSCase reviewed) {
+        if (paperScanService.lockForReview(caseReference) == PaperScanStatus.REVIEWED) {
+            return false;
+        }
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
 
         pcsCaseEntity.setPropertyAddress(addressMapper.toAddressEntityAndNormalise(reviewed.getPropertyAddress()));
@@ -85,6 +91,7 @@ public class ScanReviewService {
 
         pcsCaseRepository.save(pcsCaseEntity);
         paperScanService.markReviewed(caseReference);
+        return true;
     }
 
     // A caseworker who says the worked-out daily charge is not correct enters the daily rate to use instead.

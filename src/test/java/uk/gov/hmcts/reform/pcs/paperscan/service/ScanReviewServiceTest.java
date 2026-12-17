@@ -34,6 +34,7 @@ import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
+import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.math.BigDecimal;
@@ -44,7 +45,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -85,9 +89,9 @@ class ScanReviewServiceTest {
         pcsCaseEntity.setCaseReference(CASE_REFERENCE);
         pcsCaseEntity.addParty(claimantStub);
 
-        when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
-        when(partyService.findClaimantStub(pcsCaseEntity)).thenReturn(Optional.of(claimantStub));
-        when(partyRepository.save(any(PartyEntity.class))).thenAnswer(call -> call.getArgument(0));
+        lenient().when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
+        lenient().when(partyService.findClaimantStub(pcsCaseEntity)).thenReturn(Optional.of(claimantStub));
+        lenient().when(partyRepository.save(any(PartyEntity.class))).thenAnswer(call -> call.getArgument(0));
 
         underTest = new ScanReviewService(pcsCaseService, pcsCaseRepository, claimRepository, partyRepository,
                                           partyService, tenancyLicenceService, rentArrearsService, addressMapper,
@@ -292,6 +296,20 @@ class ScanReviewServiceTest {
 
         // Then
         verify(pcsCaseService).applyCaseTypeKeys(pcsCaseEntity, ClaimantType.PRIVATE_LANDLORD, true);
+    }
+
+    @Test
+    void shouldChangeNothingWhenTheScanWasAlreadyReviewed() {
+        // Given
+        when(paperScanService.lockForReview(CASE_REFERENCE)).thenReturn(PaperScanStatus.REVIEWED);
+
+        // When
+        boolean applied = underTest.applyReviewedClaim(CASE_REFERENCE, reviewedClaim());
+
+        // Then
+        assertThat(applied).isFalse();
+        verifyNoInteractions(pcsCaseService, claimRepository, pcsCaseRepository, partyService);
+        verify(paperScanService, never()).markReviewed(CASE_REFERENCE);
     }
 
     @Test

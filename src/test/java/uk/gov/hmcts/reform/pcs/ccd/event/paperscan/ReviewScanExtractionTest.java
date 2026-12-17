@@ -12,6 +12,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
 import uk.gov.hmcts.reform.pcs.ccd.page.paperscan.ReviewScanDailyRent;
+import uk.gov.hmcts.reform.pcs.ccd.page.paperscan.ReviewScanParties;
+import uk.gov.hmcts.reform.pcs.ccd.page.paperscan.ReviewScanProperty;
 import uk.gov.hmcts.reform.pcs.ccd.page.paperscan.ReviewScanRent;
 import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
@@ -41,6 +43,10 @@ class ReviewScanExtractionTest extends BaseEventTest {
     @Mock
     private ScanReviewService scanReviewService;
     @Mock
+    private ReviewScanProperty reviewScanProperty;
+    @Mock
+    private ReviewScanParties reviewScanParties;
+    @Mock
     private ReviewScanRent reviewScanRent;
     @Mock
     private ReviewScanDailyRent reviewScanDailyRent;
@@ -48,7 +54,8 @@ class ReviewScanExtractionTest extends BaseEventTest {
     @BeforeEach
     void setUp() {
         setEventUnderTest(new ReviewScanExtraction(paperScanService, scanPrefillService, scanReviewService,
-                                                   reviewScanRent, reviewScanDailyRent));
+                                                   reviewScanProperty, reviewScanParties, reviewScanRent,
+                                                   reviewScanDailyRent));
     }
 
     @Test
@@ -118,9 +125,24 @@ class ReviewScanExtractionTest extends BaseEventTest {
     }
 
     @Test
+    void shouldRefuseTheSubmitWhenTheClaimWasAlreadyReviewed() {
+        // Given
+        PCSCase caseData = PCSCase.builder().build();
+        when(scanReviewService.applyReviewedClaim(TEST_CASE_REFERENCE, caseData)).thenReturn(false);
+
+        // When
+        SubmitResponse<State> response = callSubmitHandler(caseData);
+
+        // Then
+        assertThat(response.getErrors()).containsExactly("This claim has already been reviewed");
+        assertThat(response.getState()).isNull();
+    }
+
+    @Test
     void shouldSaveTheReviewedClaimAndMoveToPendingCaseIssued() {
         // Given
         PCSCase caseData = PCSCase.builder().build();
+        when(scanReviewService.applyReviewedClaim(TEST_CASE_REFERENCE, caseData)).thenReturn(true);
 
         // When
         SubmitResponse<State> response = callSubmitHandler(caseData);

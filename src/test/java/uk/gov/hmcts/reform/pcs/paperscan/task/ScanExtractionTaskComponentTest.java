@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.paperscan.client.DocumentIntelligenceException;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanEntity;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanExtractionService;
@@ -105,6 +106,35 @@ class ScanExtractionTaskComponentTest {
         // Then
         assertThat(result).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
         verify(scanExtractionService).completeWithFailure(CASE_REFERENCE, "HTTP 503");
+    }
+
+    @Test
+    void shouldStopQuietlyWhenTheCaseHasBeenDeleted() {
+        // Given
+        when(scanExtractionService.advance(CASE_REFERENCE, 2)).thenThrow(new CaseNotFoundException(CASE_REFERENCE));
+
+        // When
+        CompletionHandler<ScanExtractionTaskData> result = task.execute(taskInstance, executionContext);
+
+        // Then
+        assertThat(result).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
+        verify(scanExtractionService, never()).completeWithFailure(anyLong(), anyString());
+    }
+
+    @Test
+    void shouldNotFailTheTaskWhenTheCaseWasDeletedBeforeTheFailureWasRecorded() {
+        // Given
+        givenConsecutiveFailures(0);
+        when(scanExtractionService.advance(CASE_REFERENCE, 2))
+            .thenThrow(new DocumentIntelligenceException("HTTP 403", false));
+        doThrow(new CaseNotFoundException(CASE_REFERENCE))
+            .when(scanExtractionService).completeWithFailure(CASE_REFERENCE, "HTTP 403");
+
+        // When
+        CompletionHandler<ScanExtractionTaskData> result = task.execute(taskInstance, executionContext);
+
+        // Then
+        assertThat(result).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
     }
 
     @Test

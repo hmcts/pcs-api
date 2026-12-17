@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.paperscan.client.DocumentIntelligenceException;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanExtractionService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanExtractionService.Progress;
@@ -71,6 +72,10 @@ public class ScanExtractionTaskComponent {
                             .pollCount(taskData.getPollCount() + 1)
                             .build());
                 } catch (Exception e) {
+                    if (e instanceof CaseNotFoundException) {
+                        log.info("Case {} no longer exists, so its scan extraction stops", caseReference);
+                        return new CompletionHandler.OnCompleteRemove<>();
+                    }
                     if (isLostRace(e) && scanExtractionService.extractionFinished(caseReference)) {
                         return new CompletionHandler.OnCompleteRemove<>();
                     }
@@ -93,6 +98,8 @@ public class ScanExtractionTaskComponent {
     private void recordFailureWithoutFailingTheTask(long caseReference, String reason) {
         try {
             scanExtractionService.completeWithFailure(caseReference, reason);
+        } catch (CaseNotFoundException e) {
+            log.info("Case {} no longer exists, so its scan failure is not recorded", caseReference);
         } catch (RuntimeException e) {
             log.error("Could not move case {} to scan review after the scan failed", caseReference, e);
         }

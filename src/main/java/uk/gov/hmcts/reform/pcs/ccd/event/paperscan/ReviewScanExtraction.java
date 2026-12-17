@@ -23,6 +23,8 @@ import uk.gov.hmcts.reform.pcs.paperscan.service.PaperScanService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanPrefillService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanReviewService;
 
+import java.util.List;
+
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.reviewScanExtraction;
@@ -36,9 +38,13 @@ import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.reviewScanExtraction;
 @RequiredArgsConstructor
 public class ReviewScanExtraction implements CCDConfig<PCSCase, State, UserRole> {
 
+    static final String ALREADY_REVIEWED = "This claim has already been reviewed";
+
     private final PaperScanService paperScanService;
     private final ScanPrefillService scanPrefillService;
     private final ScanReviewService scanReviewService;
+    private final ReviewScanProperty reviewScanProperty;
+    private final ReviewScanParties reviewScanParties;
     private final ReviewScanRent reviewScanRent;
     private final ReviewScanDailyRent reviewScanDailyRent;
 
@@ -55,8 +61,8 @@ public class ReviewScanExtraction implements CCDConfig<PCSCase, State, UserRole>
             .grantHistoryOnly(JUDICIAL_HISTORY_ROLES);
 
         new PageBuilder(eventBuilder)
-            .add(new ReviewScanProperty())
-            .add(new ReviewScanParties())
+            .add(reviewScanProperty)
+            .add(reviewScanParties)
             .add(new ReviewScanTenancy())
             .add(new ReviewScanTenancyWales())
             .add(reviewScanRent)
@@ -72,7 +78,9 @@ public class ReviewScanExtraction implements CCDConfig<PCSCase, State, UserRole>
     }
 
     private SubmitResponse<State> submit(EventPayload<PCSCase, State> eventPayload) {
-        scanReviewService.applyReviewedClaim(eventPayload.caseReference(), eventPayload.caseData());
+        if (!scanReviewService.applyReviewedClaim(eventPayload.caseReference(), eventPayload.caseData())) {
+            return SubmitResponse.<State>builder().errors(List.of(ALREADY_REVIEWED)).build();
+        }
 
         return SubmitResponse.<State>builder()
             .state(State.PENDING_CASE_ISSUED)
