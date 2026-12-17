@@ -16,7 +16,10 @@ import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.ClaimPackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.DefencePackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.GenAppPackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HearingNoticePackSender;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HmcHearingNoticePackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.OrderPackSender;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -40,28 +43,34 @@ public class BulkPrintScheduledTask {
     public static final String BULK_PRINT_TASK_NAME = "bulk-print-task";
     private static final String MDC_TASK_NAME = "taskName";
 
+    private final FeatureToggleService featureToggleService;
     private final ClaimActivityLogRepository claimActivityLogRepository;
     private final ClaimPackSender claimPackSender;
     private final DefencePackSender defencePackSender;
     private final GenAppPackSender genAppPackSender;
     private final HearingNoticePackSender hearingNoticePackSender;
+    private final HmcHearingNoticePackSender hmcHearingNoticePackSender;
     private final OrderPackSender orderPackSender;
     private final String schedule;
     private final Integer lookbackHours;
 
-    public BulkPrintScheduledTask(ClaimActivityLogRepository claimActivityLogRepository,
+    public BulkPrintScheduledTask(FeatureToggleService featureToggleService,
+                                        ClaimActivityLogRepository claimActivityLogRepository,
                                         ClaimPackSender claimPackSender,
                                         DefencePackSender defencePackSender,
                                         GenAppPackSender genAppPackSender,
                                         HearingNoticePackSender hearingNoticePackSender,
+                                        HmcHearingNoticePackSender hmcHearingNoticePackSender,
                                         OrderPackSender orderPackSender,
                                         @Value("${bulk-print.schedule}") String schedule,
                                         @Value("${bulk-print.lookback-hours:#{null}}") Integer lookbackHours) {
+        this.featureToggleService = featureToggleService;
         this.claimActivityLogRepository = claimActivityLogRepository;
         this.claimPackSender = claimPackSender;
         this.defencePackSender = defencePackSender;
         this.genAppPackSender = genAppPackSender;
         this.hearingNoticePackSender = hearingNoticePackSender;
+        this.hmcHearingNoticePackSender = hmcHearingNoticePackSender;
         this.orderPackSender = orderPackSender;
         this.schedule = schedule;
         this.lookbackHours = lookbackHours;
@@ -80,6 +89,9 @@ public class BulkPrintScheduledTask {
             List<UUID> caseIds = discoverCandidateCases();
             log.info("Bulk print sweep starting for {} candidate cases (lookbackHours={})",
                 caseIds.size(), lookbackHours);
+            if (!featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)) {
+                log.info("HMC hearing notice packs not sent: HMC integration is off");
+            }
             caseIds.forEach(this::sendPacksForCase);
         } finally {
             MDC.remove(MDC_TASK_NAME);
@@ -94,6 +106,10 @@ public class BulkPrintScheduledTask {
         // Hearing notices and issued orders are posted without checking their flags: only staff the flags are on for
         // can create them, and the sweep has no user, so a flag would be checked for pcs-api, not for them.
         sendPhase(caseId, "hearing notice pack", () -> hearingNoticePackSender.sendHearingNoticePacks(caseId));
+        if (featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)) {
+            sendPhase(caseId, "HMC hearing notice pack",
+                () -> hmcHearingNoticePackSender.sendHmcHearingNoticePacks(caseId));
+        }
         sendPhase(caseId, "order pack", () -> orderPackSender.sendOrderPacks(caseId));
     }
 

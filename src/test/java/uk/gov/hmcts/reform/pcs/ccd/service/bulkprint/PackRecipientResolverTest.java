@@ -27,6 +27,8 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.DefendantRespon
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.DefenceCorrespondenceAddressResolver;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.RecipientAddressResolver;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HmcHearingNoticeAddressResolver;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HmcHearingNoticeAddressee;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
@@ -36,6 +38,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -54,6 +57,10 @@ class PackRecipientResolverTest {
     private GenAppPackSelector genAppPackSelector;
     @Mock
     private HearingNoticePackSelector hearingNoticePackSelector;
+    @Mock
+    private HmcHearingNoticePackSelector hmcHearingNoticePackSelector;
+    @Mock
+    private HmcHearingNoticeAddressResolver hmcHearingNoticeAddressResolver;
     @Mock
     private RecipientAddressResolver recipientAddressResolver;
     @Mock
@@ -268,6 +275,64 @@ class PackRecipientResolverTest {
         assertThat(resolved.getFirst().documents()).containsExactly(notice);
         when(pcsCaseRepository.findById(CASE_ID)).thenReturn(Optional.empty());
         assertThat(underTest.resolveHearingNoticeRecipients(CASE_ID)).isEmpty();
+    }
+
+    @Test
+    void shouldAddressAnHmcHearingNoticeToThePartysLitigationFriend() {
+        ClaimEntity claim = ClaimEntity.builder().build();
+        PcsCaseEntity hmcCase = PcsCaseEntity.builder().caseReference(1234567890123456L).claims(List.of(claim))
+            .build();
+        DocumentEntity notice = DocumentEntity.builder().id(UUID.randomUUID()).build();
+        AddressUK friendAddress = AddressUK.builder().addressLine1("5 Friend Close").build();
+        when(pcsCaseRepository.findById(CASE_ID)).thenReturn(Optional.of(hmcCase));
+        when(hmcHearingNoticePackSelector.findHearingNoticePackCandidates(hmcCase)).thenReturn(List.of(
+            new HearingNoticePackCandidate(PartyRole.DEFENDANT, defendant, List.of(notice))));
+        when(hmcHearingNoticeAddressResolver.resolveAddressee(hmcCase, claim, defendant, false, false))
+            .thenReturn(new HmcHearingNoticeAddressee("Bob Tenant", "Lisa Friend", friendAddress, "Lisa Friend",
+                null));
+
+        List<ResolvedRecipient> resolved = underTest.resolveHmcHearingNoticeRecipients(CASE_ID);
+
+        assertThat(resolved).singleElement().satisfies(recipient -> {
+            assertThat(recipient.recipient()).isEqualTo(defendant);
+            assertThat(recipient.letterType()).isEqualTo(LetterType.HEARING_NOTICE_PACK);
+            assertThat(recipient.documents()).containsExactly(notice);
+            assertThat(recipient.recipientName()).isEqualTo("Lisa Friend");
+            assertThat(recipient.address()).isEqualTo(friendAddress);
+        });
+    }
+
+    @Test
+    void shouldAddressAnHmcHearingNoticeToThePartyFoundByCaseReferenceInEnglish() {
+        ClaimEntity claim = ClaimEntity.builder().build();
+        PcsCaseEntity hmcCase = PcsCaseEntity.builder().caseReference(1234567890123456L).claims(List.of(claim))
+            .build();
+        DocumentEntity notice = DocumentEntity.builder().id(UUID.randomUUID()).build();
+        AddressUK claimantAddress = AddressUK.builder().addressLine1("1 Landlord Road").build();
+        when(pcsCaseRepository.findByCaseReference(1234567890123456L)).thenReturn(Optional.of(hmcCase));
+        when(hmcHearingNoticePackSelector.findHearingNoticePackCandidates(hmcCase)).thenReturn(List.of(
+            new HearingNoticePackCandidate(PartyRole.CLAIMANT, claimant, List.of(notice))));
+        when(hmcHearingNoticeAddressResolver.resolveAddressee(hmcCase, claim, claimant, true, false))
+            .thenReturn(new HmcHearingNoticeAddressee("Tom Landlord", null, claimantAddress, "Tom Landlord",
+                null));
+
+        List<ResolvedRecipient> resolved = underTest.resolveHmcHearingNoticeRecipients(1234567890123456L);
+
+        assertThat(resolved).singleElement().satisfies(recipient -> {
+            assertThat(recipient.recipientName()).isEqualTo("Tom Landlord");
+            assertThat(recipient.address()).isEqualTo(claimantAddress);
+        });
+        // The address page is the same for English and Welsh notices
+        verify(hmcHearingNoticeAddressResolver).resolveAddressee(hmcCase, claim, claimant, true, false);
+    }
+
+    @Test
+    void shouldReturnNoHmcHearingNoticeRecipientsWhenTheCaseIsNotFound() {
+        when(pcsCaseRepository.findById(CASE_ID)).thenReturn(Optional.empty());
+        when(pcsCaseRepository.findByCaseReference(1234567890123456L)).thenReturn(Optional.empty());
+
+        assertThat(underTest.resolveHmcHearingNoticeRecipients(CASE_ID)).isEmpty();
+        assertThat(underTest.resolveHmcHearingNoticeRecipients(1234567890123456L)).isEmpty();
     }
 
     @Test

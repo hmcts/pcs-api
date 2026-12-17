@@ -32,7 +32,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticePersisten
  * notice for its hearing: the hearing still issues a notice, has not taken place, and has not been given a later
  * notice number by an edit or change, and is not cancelled. Each notice goes to the defendant it was generated for,
  * when that defendant is still on the claim, accepts post and is not served through a legal representative.
- * Claimants are never posted a notice. A posted notice is never posted again.
+ * Claimants are never posted a notice. A posted notice is never posted again. Notices for HMC hearings are left to
+ * {@link HmcHearingNoticePackSelector}.
  */
 @Service
 public class HearingNoticePackSelector {
@@ -88,6 +89,8 @@ public class HearingNoticePackSelector {
         pcsCase.getDocuments().stream()
             .filter(document -> NOTICE_TYPES.contains(document.getType()))
             .filter(document -> document.getParty() != null && document.getHearing() != null)
+            // HMC hearing notices are posted by HmcHearingNoticePackSelector
+            .filter(document -> document.getHearing().getHmcHearingId() == null)
             .filter(document -> isCurrentNotice(document, now))
             .forEach(document -> latest.merge(document.getHearing().getId() + ":" + document.getParty().getId(),
                 document, HearingNoticePackSelector::later));

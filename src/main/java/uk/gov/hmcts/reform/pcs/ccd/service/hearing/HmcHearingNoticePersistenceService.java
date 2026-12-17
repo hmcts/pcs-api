@@ -6,12 +6,10 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
-import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.HearingNoticeIssuedDetails;
-import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -20,10 +18,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingNoticePartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingRequirementsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.PlannedHearingEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.PlannedHearingScheduleEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyContactDetailsEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyOrganisationEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.OrganisationEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.model.HmcHearingNoticeTaskData;
@@ -31,15 +25,12 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRequirementsRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PlannedHearingRepository;
-import uk.gov.hmcts.reform.pcs.ccd.repository.legalrepresentative.ClaimPartyContactDetailsRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentNameService;
-import uk.gov.hmcts.reform.pcs.ccd.service.form.DefenceCorrespondenceAddressResolver;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.RecipientAddressResolver;
-import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.document.model.hearingnotice.HmcHearingNoticeDay;
 import uk.gov.hmcts.reform.pcs.document.model.hearingnotice.HmcHearingNoticePayload;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
@@ -90,8 +81,6 @@ public class HmcHearingNoticePersistenceService {
     static final String WELSH_COURT_HEADING = "Llys";
     static final String HYBRID_CHANNEL = "Hybrid";
     static final String WELSH_HYBRID_CHANNEL = "Cymysg";
-    static final String THE_OCCUPIER = "The occupier";
-    static final String WELSH_THE_OCCUPIER = "Y meddiannydd";
     static final String WELSH_PERSONS_UNKNOWN = "Unigolion anhysbys";
     static final String AND_OTHERS = " and Others";
     static final String WELSH_AND_OTHERS = " ac Eraill";
@@ -108,7 +97,6 @@ public class HmcHearingNoticePersistenceService {
     private final HearingRepository hearingRepository;
     private final HearingRequirementsRepository hearingRequirementsRepository;
     private final PlannedHearingRepository plannedHearingRepository;
-    private final ClaimPartyContactDetailsRepository claimPartyContactDetailsRepository;
     private final LocationReferenceService locationReferenceService;
     private final DocumentImportService documentImportService;
     private final DocumentNameService documentNameService;
@@ -117,15 +105,13 @@ public class HmcHearingNoticePersistenceService {
     private final CaseFlagService caseFlagService;
     private final CaseReferenceFormatter caseReferenceFormatter;
     private final RecipientAddressResolver recipientAddressResolver;
-    private final DefenceCorrespondenceAddressResolver defenceCorrespondenceAddressResolver;
-    private final AddressMapper addressMapper;
+    private final HmcHearingNoticeAddressResolver hmcHearingNoticeAddressResolver;
     private final DurationFormatter durationFormatter;
     private final Clock ukClock;
 
     public HmcHearingNoticePersistenceService(HearingRepository hearingRepository,
                                               HearingRequirementsRepository hearingRequirementsRepository,
                                               PlannedHearingRepository plannedHearingRepository,
-                                              ClaimPartyContactDetailsRepository claimPartyContactDetailsRepository,
                                               LocationReferenceService locationReferenceService,
                                               DocumentImportService documentImportService,
                                               DocumentNameService documentNameService,
@@ -134,15 +120,12 @@ public class HmcHearingNoticePersistenceService {
                                               CaseFlagService caseFlagService,
                                               CaseReferenceFormatter caseReferenceFormatter,
                                               RecipientAddressResolver recipientAddressResolver,
-                                              DefenceCorrespondenceAddressResolver
-                                                  defenceCorrespondenceAddressResolver,
-                                              AddressMapper addressMapper,
+                                              HmcHearingNoticeAddressResolver hmcHearingNoticeAddressResolver,
                                               DurationFormatter durationFormatter,
                                               @Qualifier("ukClock") Clock ukClock) {
         this.hearingRepository = hearingRepository;
         this.hearingRequirementsRepository = hearingRequirementsRepository;
         this.plannedHearingRepository = plannedHearingRepository;
-        this.claimPartyContactDetailsRepository = claimPartyContactDetailsRepository;
         this.locationReferenceService = locationReferenceService;
         this.documentImportService = documentImportService;
         this.documentNameService = documentNameService;
@@ -151,8 +134,7 @@ public class HmcHearingNoticePersistenceService {
         this.caseFlagService = caseFlagService;
         this.caseReferenceFormatter = caseReferenceFormatter;
         this.recipientAddressResolver = recipientAddressResolver;
-        this.defenceCorrespondenceAddressResolver = defenceCorrespondenceAddressResolver;
-        this.addressMapper = addressMapper;
+        this.hmcHearingNoticeAddressResolver = hmcHearingNoticeAddressResolver;
         this.durationFormatter = durationFormatter;
         this.ukClock = ukClock;
     }
@@ -197,7 +179,8 @@ public class HmcHearingNoticePersistenceService {
             boolean welshRecipient = hasWelshCommunicationsFlag(recipient);
             NoticeText text = textsByWelsh.computeIfAbsent(welshRecipient,
                 welsh -> noticeText(task, welsh, requirements, days, venues, claimants, defendants, noticeNumber));
-            Addressee addressee = addressee(pcsCase, claim, recipient, claimants.contains(recipient), welshRecipient);
+            HmcHearingNoticeAddressee addressee = hmcHearingNoticeAddressResolver.resolveAddressee(pcsCase, claim,
+                recipient, claimants.contains(recipient), welshRecipient);
             AddressUK address = addressee.address();
             HmcHearingNoticePayload payload = HmcHearingNoticePayload.builder()
                 .recipientName(addressee.name())
@@ -512,88 +495,6 @@ public class HmcHearingNoticePersistenceService {
             && party.getDefendantFlags().stream().anyMatch(caseFlagService::isWelshCommunicationsPreference);
     }
 
-    /**
-     * Who the notice is written to. A party with a legal representative is named and addressed through them, and
-     * the representative's own reference is shown. A party with a litigation friend keeps their own name, with a
-     * "by way of litigation friend" line, and the notice is addressed to the litigation friend.
-     */
-    private Addressee addressee(PcsCaseEntity pcsCase, ClaimEntity claim, PartyEntity recipient,
-                                boolean isClaimant, boolean welsh) {
-        OrganisationEntity legalRep = activeLegalRep(recipient);
-        ClaimPartyContactDetailsEntity legalRepContact = legalRep == null || legalRep.getOrganisationId() == null
-            ? null
-            : claimPartyContactDetailsRepository
-                .findFirstByOrganisationOrganisationIdAndPcsCaseCaseReferenceOrderByIdDesc(
-                    legalRep.getOrganisationId(), pcsCase.getCaseReference())
-                .orElse(null);
-        PartyEntity litigationFriend = litigationFriendFor(claim, recipient);
-        String litigationFriendName = litigationFriend == null
-            ? null : recipientAddressResolver.resolveDisplayName(litigationFriend, welsh);
-
-        if (legalRep != null) {
-            AddressEntity legalRepAddress = legalRepContact == null ? null : legalRepContact.getAddress();
-            AddressUK address = legalRepAddress != null
-                ? addressMapper.toAddressUK(legalRepAddress)
-                : partyAddress(pcsCase, recipient, isClaimant);
-            return new Addressee(legalRep.getOrganisationName(), litigationFriendName, address,
-                legalRep.getOrganisationName(), legalRepContact == null ? null : legalRepContact.getContactReference());
-        }
-
-        String partyName = recipientName(recipient, welsh);
-        if (litigationFriend != null) {
-            AddressUK address = litigationFriend.getAddress() != null
-                ? addressMapper.toAddressUK(litigationFriend.getAddress())
-                : partyAddress(pcsCase, recipient, isClaimant);
-            return new Addressee(partyName, litigationFriendName, address, litigationFriendName, null);
-        }
-        return new Addressee(partyName, null, partyAddress(pcsCase, recipient, isClaimant), partyName, null);
-    }
-
-    // A recipient whose name is not known is written to as the occupier
-    private String recipientName(PartyEntity recipient, boolean welsh) {
-        if (recipientAddressResolver.isPersonsUnknown(recipient)) {
-            return welsh ? WELSH_THE_OCCUPIER : THE_OCCUPIER;
-        }
-        return recipientAddressResolver.resolveDisplayName(recipient, welsh);
-    }
-
-    private AddressUK partyAddress(PcsCaseEntity pcsCase, PartyEntity recipient, boolean isClaimant) {
-        if (!isClaimant) {
-            return defenceCorrespondenceAddressResolver.resolveCorrespondenceAddress(
-                recipient, pcsCase.getPropertyAddress());
-        }
-        AddressEntity address = recipientAddressResolver.resolvePostalAddress(
-            recipient, PartyRole.CLAIMANT, pcsCase.getPropertyAddress());
-        return address == null ? null : addressMapper.toAddressUK(address);
-    }
-
-    private static OrganisationEntity activeLegalRep(PartyEntity party) {
-        if (party.getClaimPartyOrganisationList() == null) {
-            return null;
-        }
-        return party.getClaimPartyOrganisationList().stream()
-            .filter(link -> YesOrNo.YES.equals(link.getActive()))
-            .map(ClaimPartyOrganisationEntity::getOrganisation)
-            .filter(Objects::nonNull)
-            .findFirst()
-            .orElse(null);
-    }
-
-    private static PartyEntity litigationFriendFor(ClaimEntity claim, PartyEntity party) {
-        if (claim.getClaimParties() == null) {
-            return null;
-        }
-        return claim.getClaimParties().stream()
-            .filter(claimParty -> claimParty.getRole() == PartyRole.LITIGATION_FRIEND)
-            .filter(claimParty -> claimParty.getActingForParty() != null
-                && party.getId().equals(claimParty.getActingForParty().getId()))
-            .map(ClaimPartyEntity::getParty)
-            .filter(Objects::nonNull)
-            .filter(litigationFriend -> !litigationFriend.isRemoved())
-            .findFirst()
-            .orElse(null);
-    }
-
     private static MissingHearingDataException missing(HmcHearingNoticeTaskData task, String what) {
         return new MissingHearingDataException(task.getHmcHearingId(), task.getCaseReference(), List.of(what));
     }
@@ -601,9 +502,5 @@ public class HmcHearingNoticePersistenceService {
     private record NoticeText(String templateId, String filenamePrefix, String courtHeading, String courtShortName,
                               String claimantName, String defendantName, String issueDate, String hearingType,
                               String hearingChannel, List<HmcHearingNoticeDay> hearingDays) {
-    }
-
-    private record Addressee(String name, String litigationFriendName, AddressUK address, String salutationName,
-                             String reference) {
     }
 }

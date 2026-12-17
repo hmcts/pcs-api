@@ -1,8 +1,13 @@
 package uk.gov.hmcts.reform.pcs.ccd.task;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.github.kagkarlsson.scheduler.task.helper.RecurringTask;
 import com.github.kagkarlsson.scheduler.task.schedule.Schedule;
 import com.github.kagkarlsson.scheduler.task.schedule.Schedules;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -10,6 +15,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.slf4j.LoggerFactory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityStatus;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
@@ -17,7 +23,10 @@ import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.ClaimPackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.DefencePackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.GenAppPackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HearingNoticePackSender;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.HmcHearingNoticePackSender;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.OrderPackSender;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -38,6 +47,8 @@ import static org.mockito.Mockito.when;
 class BulkPrintScheduledTaskTest {
 
     @Mock
+    private FeatureToggleService featureToggleService;
+    @Mock
     private ClaimActivityLogRepository claimActivityLogRepository;
     @Mock
     private ClaimPackSender claimPackSender;
@@ -49,7 +60,25 @@ class BulkPrintScheduledTaskTest {
     @Mock
     private HearingNoticePackSender hearingNoticePackSender;
     @Mock
+    private HmcHearingNoticePackSender hmcHearingNoticePackSender;
+    @Mock
     private OrderPackSender orderPackSender;
+
+    private Logger taskLogger;
+    private ListAppender<ILoggingEvent> logAppender;
+
+    @BeforeEach
+    void setUp() {
+        taskLogger = (Logger) LoggerFactory.getLogger(BulkPrintScheduledTask.class);
+        logAppender = new ListAppender<>();
+        logAppender.start();
+        taskLogger.addAppender(logAppender);
+    }
+
+    @AfterEach
+    void tearDown() {
+        taskLogger.detachAppender(logAppender);
+    }
 
     private static final String DEFAULT_SCHEDULE = "DAILY|15:00|Europe/London";
 
@@ -161,6 +190,62 @@ class BulkPrintScheduledTaskTest {
     }
 
     @Test
+    void shouldPostHmcHearingNoticesOnlyWhenHmcIntegrationIsEnabled() {
+        UUID caseId = UUID.randomUUID();
+        when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
+            ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(caseId));
+
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(false);
+        runSweep(null);
+        verify(hmcHearingNoticePackSender, never()).sendHmcHearingNoticePacks(any(UUID.class));
+
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        runSweep(null);
+        verify(hmcHearingNoticePackSender).sendHmcHearingNoticePacks(caseId);
+    }
+
+    @Test
+    void shouldLogOncePerSweepThatHmcHearingNoticesAreNotSentWhenHmcIntegrationIsOff() {
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(false);
+        when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
+            ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS))
+            .thenReturn(List.of(UUID.randomUUID(), UUID.randomUUID()));
+
+        runSweep(null);
+
+        assertThat(logMessages())
+            .filteredOn(message -> message.equals("HMC hearing notice packs not sent: HMC integration is off"))
+            .hasSize(1);
+    }
+
+    @Test
+    void shouldNotLogThatHmcHearingNoticesAreNotSentWhenHmcIntegrationIsOn() {
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
+            ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS)).thenReturn(List.of(UUID.randomUUID()));
+
+        runSweep(null);
+
+        assertThat(logMessages()).noneMatch(message -> message.startsWith("HMC hearing notice packs not sent"));
+    }
+
+    @Test
+    void shouldIsolateFailingHmcHearingNoticePhaseAndContinue() {
+        UUID failingCase = UUID.randomUUID();
+        UUID healthyCase = UUID.randomUUID();
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+        when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
+            ClaimActivityType.DOCUMENTS_CREATED, ClaimActivityStatus.SUCCESS))
+            .thenReturn(List.of(failingCase, healthyCase));
+        doThrow(new RuntimeException("boom")).when(hmcHearingNoticePackSender).sendHmcHearingNoticePacks(failingCase);
+
+        assertThatCode(() -> runSweep(null)).doesNotThrowAnyException();
+
+        verify(orderPackSender).sendOrderPacks(failingCase);
+        verify(hmcHearingNoticePackSender).sendHmcHearingNoticePacks(healthyCase);
+    }
+
+    @Test
     void shouldPostIssuedOrders() {
         UUID caseId = UUID.randomUUID();
         when(claimActivityLogRepository.findCaseIdsByActivityTypeAndStatus(
@@ -186,6 +271,10 @@ class BulkPrintScheduledTaskTest {
         verify(claimPackSender).sendClaimPacks(healthyCase);
     }
 
+    private List<String> logMessages() {
+        return logAppender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+    }
+
     private void runSweep(Integer lookbackHours) {
         RecurringTask<Void> task = component("DAILY|02:00", lookbackHours).bulkPrintTask();
         task.execute(null, null);
@@ -193,7 +282,7 @@ class BulkPrintScheduledTaskTest {
 
     private BulkPrintScheduledTask component(String schedule, Integer lookbackHours) {
         return new BulkPrintScheduledTask(
-            claimActivityLogRepository, claimPackSender, defencePackSender, genAppPackSender,
-            hearingNoticePackSender, orderPackSender, schedule, lookbackHours);
+            featureToggleService, claimActivityLogRepository, claimPackSender, defencePackSender, genAppPackSender,
+            hearingNoticePackSender, hmcHearingNoticePackSender, orderPackSender, schedule, lookbackHours);
     }
 }

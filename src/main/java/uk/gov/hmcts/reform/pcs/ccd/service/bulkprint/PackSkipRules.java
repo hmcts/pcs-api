@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.LanguageUsed;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppState;
@@ -17,6 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.entity.respondpossessionclaim.CounterClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
+import uk.gov.hmcts.reform.pcs.ccd.view.CaseFlagsView;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -27,6 +29,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -37,12 +40,18 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partie
  * has a follow-on gen app (until its hold period after claim issue ends), and the defence pack is held back only when
  * it needs translation — no {@code PACK_SENT} or {@code PACK_FAILED} row is written.
  * When {@link FeatureFlag#RELEASE_1_DOT_4} is on, claimants are excluded from every pack type.
+ * The HMC hearing notice pack is held back for a party who needs documents in an alternative format.
  */
 @Service
 @Slf4j
 public class PackSkipRules {
 
     private static final String TRANSLATION_REQUIRED = "translation required";
+    private static final String ALTERNATIVE_FORMAT_REQUIRED = "documents needed in an alternative format";
+    private static final String ACTIVE_STATUS = "Active";
+    private static final String ALTERNATIVE_FORMAT_PATH = "I need documents in an alternative format";
+    private static final Set<String> ALTERNATIVE_FORMAT_FLAG_CODES =
+        Set.of("RA0010", "RA0011", "RA0012", "RA0013", "RA0014", "RA0015", "RA0016");
 
     private final FeatureToggleService featureToggleService;
     private final CaseFlagService caseFlagService;
@@ -73,6 +82,11 @@ public class PackSkipRules {
 
     public boolean shouldSkipHearingNoticePack(PcsCaseEntity pcsCase, ClaimEntity claim) {
         return skipWhenTranslationRequired(pcsCase, claim, "hearing notice");
+    }
+
+    public boolean shouldSkipHmcHearingNoticePack(PcsCaseEntity pcsCase, PartyEntity party) {
+        return skipIfPresent(pcsCase, "HMC hearing notice",
+            hasAlternativeFormatFlag(party) ? Optional.of(ALTERNATIVE_FORMAT_REQUIRED) : Optional.empty());
     }
 
     /** An order on a case needing Welsh goes to the Welsh Language Unit, not out to the parties. */
@@ -193,6 +207,23 @@ public class PackSkipRules {
 
     private boolean hasActiveWelshCommunicationsFlag(List<? extends BaseCaseFlag> flags) {
         return streamOf(flags).anyMatch(caseFlagService::isWelshCommunicationsPreference);
+    }
+
+    private static boolean hasAlternativeFormatFlag(PartyEntity party) {
+        return streamOf(party.getDefendantFlags()).anyMatch(PackSkipRules::isAlternativeFormat);
+    }
+
+    private static boolean isAlternativeFormat(BaseCaseFlag flag) {
+        if (!ACTIVE_STATUS.equals(flag.getDefaultStatus()) || flag.getFlagRefData() == null) {
+            return false;
+        }
+        if (ALTERNATIVE_FORMAT_FLAG_CODES.contains(flag.getFlagRefData().getFlagCode())) {
+            return true;
+        }
+        // "Other" under "I need documents in an alternative format" has no flag code of its own.
+        return CaseFlagsView.parsePaths(flag.getPaths()).stream()
+            .map(ListValue::getValue)
+            .anyMatch(ALTERNATIVE_FORMAT_PATH::equals);
     }
 
     private static boolean requiresTranslation(LanguageUsed languageUsed) {

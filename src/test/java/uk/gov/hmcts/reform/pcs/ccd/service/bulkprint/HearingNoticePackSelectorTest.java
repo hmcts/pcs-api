@@ -187,6 +187,19 @@ class HearingNoticePackSelectorTest {
     }
 
     @Test
+    void leavesHmcHearingNoticesToTheHmcSelector() {
+        HearingEntity hmcHearing = hearing(1, NEXT_MONTH, 1);
+        hmcHearing.setHmcHearingId("2000000001");
+        // Named like a PCS notice, so only the HMC hearing ID keeps it out
+        notice(hmcHearing, defendant, "Notice of hearing 1 - Defendant 1.pdf", 1);
+        DocumentEntity pcsNotice = notice(hearing(2, NEXT_MONTH, 1), coDefendant,
+            "Notice of hearing 1 - Defendant 2.pdf", 1);
+
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).singleElement()
+            .satisfies(candidate -> assertThat(candidate.documents()).containsExactly(pcsNotice));
+    }
+
+    @Test
     void leavesOutPartiesServedOtherwiseOrNoLongerOnTheClaim() {
         final HearingEntity hearing = hearing(1, NEXT_MONTH, 1);
         PartyEntity represented = addDefendant(3);

@@ -134,12 +134,14 @@ class HmcHearingNoticePersistenceServiceTest {
 
     @BeforeEach
     void setUp() {
+        RecipientAddressResolver recipientAddressResolver = new RecipientAddressResolver();
+        HmcHearingNoticeAddressResolver addressResolver = new HmcHearingNoticeAddressResolver(
+            claimPartyContactDetailsRepository, recipientAddressResolver, defenceCorrespondenceAddressResolver,
+            addressMapper);
         underTest = new HmcHearingNoticePersistenceService(hearingRepository, hearingRequirementsRepository,
-            plannedHearingRepository, claimPartyContactDetailsRepository, locationReferenceService,
-            documentImportService, documentNameService, claimActivityLogService, claimActivityLogRepository,
-            caseFlagService,
-            new CaseReferenceFormatter(), new RecipientAddressResolver(), defenceCorrespondenceAddressResolver,
-            addressMapper, new DurationFormatter(), UK_CLOCK);
+            plannedHearingRepository, locationReferenceService, documentImportService, documentNameService,
+            claimActivityLogService, claimActivityLogRepository, caseFlagService, new CaseReferenceFormatter(),
+            recipientAddressResolver, addressResolver, new DurationFormatter(), UK_CLOCK);
 
         claimParties.add(claimParty(claimant, PartyRole.CLAIMANT, 1));
         claimParties.add(claimParty(defendant1, PartyRole.DEFENDANT, 1));

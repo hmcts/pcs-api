@@ -12,6 +12,8 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.DefenceCorrespondenceAddressResolver;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper;
 import uk.gov.hmcts.reform.pcs.ccd.service.form.RecipientAddressResolver;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HmcHearingNoticeAddressResolver;
+import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HmcHearingNoticeAddressee;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 
 import java.util.List;
@@ -29,29 +31,35 @@ public class PackRecipientResolver {
     private final DefencePackSelector defencePackSelector;
     private final GenAppPackSelector genAppPackSelector;
     private final HearingNoticePackSelector hearingNoticePackSelector;
+    private final HmcHearingNoticePackSelector hmcHearingNoticePackSelector;
     private final OrderPackSelector orderPackSelector;
     private final RecipientAddressResolver recipientAddressResolver;
     private final DefenceCorrespondenceAddressResolver defenceCorrespondenceAddressResolver;
     private final AddressMapper addressMapper;
+    private final HmcHearingNoticeAddressResolver hmcHearingNoticeAddressResolver;
 
     public PackRecipientResolver(PcsCaseRepository pcsCaseRepository,
                                  ClaimPackSelector claimPackSelector,
                                  DefencePackSelector defencePackSelector,
                                  GenAppPackSelector genAppPackSelector,
                                  HearingNoticePackSelector hearingNoticePackSelector,
+                                 HmcHearingNoticePackSelector hmcHearingNoticePackSelector,
                                  OrderPackSelector orderPackSelector,
                                  RecipientAddressResolver recipientAddressResolver,
                                  DefenceCorrespondenceAddressResolver defenceCorrespondenceAddressResolver,
-                                 AddressMapper addressMapper) {
+                                 AddressMapper addressMapper,
+                                 HmcHearingNoticeAddressResolver hmcHearingNoticeAddressResolver) {
         this.pcsCaseRepository = pcsCaseRepository;
         this.claimPackSelector = claimPackSelector;
         this.defencePackSelector = defencePackSelector;
         this.genAppPackSelector = genAppPackSelector;
         this.hearingNoticePackSelector = hearingNoticePackSelector;
+        this.hmcHearingNoticePackSelector = hmcHearingNoticePackSelector;
         this.orderPackSelector = orderPackSelector;
         this.recipientAddressResolver = recipientAddressResolver;
         this.defenceCorrespondenceAddressResolver = defenceCorrespondenceAddressResolver;
         this.addressMapper = addressMapper;
+        this.hmcHearingNoticeAddressResolver = hmcHearingNoticeAddressResolver;
     }
 
     @Transactional(readOnly = true)
@@ -91,6 +99,39 @@ public class PackRecipientResolver {
                     correspondenceAddress(candidate.recipient(), candidate.role(), pcsCase.getPropertyAddress())))
                 .toList())
             .orElseGet(List::of);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ResolvedRecipient> resolveHmcHearingNoticeRecipients(UUID caseId) {
+        return pcsCaseRepository.findById(caseId)
+            .map(this::hmcHearingNoticeRecipients)
+            .orElseGet(List::of);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ResolvedRecipient> resolveHmcHearingNoticeRecipients(long caseReference) {
+        return pcsCaseRepository.findByCaseReference(caseReference)
+            .map(this::hmcHearingNoticeRecipients)
+            .orElseGet(List::of);
+    }
+
+    private List<ResolvedRecipient> hmcHearingNoticeRecipients(PcsCaseEntity pcsCase) {
+        return hmcHearingNoticePackSelector.findHearingNoticePackCandidates(pcsCase).stream()
+            .map(candidate -> resolveHmcHearingNoticeRecipient(pcsCase, candidate))
+            .toList();
+    }
+
+    // The address page goes to the litigation friend when the party has one, otherwise to the party. It is the same
+    // for English and Welsh notices, so it is always resolved in English.
+    private ResolvedRecipient resolveHmcHearingNoticeRecipient(PcsCaseEntity pcsCase,
+                                                               HearingNoticePackCandidate candidate) {
+        HmcHearingNoticeAddressee addressee = hmcHearingNoticeAddressResolver.resolveAddressee(pcsCase,
+            pcsCase.getMainClaim(), candidate.recipient(), candidate.role() == PartyRole.CLAIMANT, false);
+        String recipientName = addressee.litigationFriendName() != null
+            ? addressee.litigationFriendName()
+            : addressee.name();
+        return new ResolvedRecipient(pcsCase, candidate.recipient(), LetterType.HEARING_NOTICE_PACK,
+            candidate.documents(), recipientName, addressee.address());
     }
 
     @Transactional(readOnly = true)
