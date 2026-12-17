@@ -63,9 +63,7 @@ public enum UserRole implements HasRole {
     SUPER_USER("caseworker-pcs-superuser", CRU, IDAM),
     WA_SYSTEM_USER("caseworker-wa-task-configuration", Permission.CRU, IDAM),
     ORGANISATION_CASE_ACCESS_ADMINISTRATOR("caseworker-caa", Permission.CRU, IDAM),
-    BAILIFF("bailiff", Permission.CRU, RAS, AccessProfile.BAILIFF),
-    BAILIFF_ADMIN("bailiff-admin", Permission.CRU, RAS, AccessProfile.BAILIFF_ADMIN),
-    BAILIFF_MANAGER("bailiff-manager", Permission.CRU, RAS, AccessProfile.BAILIFF_MANAGER);
+    BAILIFF_ADMIN("bailiff-admin", Permission.CRU, RAS, AccessProfile.BAILIFF_ADMIN);
 
     @JsonValue
     private final String role;
