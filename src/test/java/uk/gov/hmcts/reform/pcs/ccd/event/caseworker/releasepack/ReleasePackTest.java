@@ -98,7 +98,7 @@ class ReleasePackTest extends BaseEventTest {
 
     @Test
     void shouldBeNamedReleasePack() {
-        assertThat(configuredEvent.getName()).isEqualTo("Release Pack");
+        assertThat(configuredEvent.getName()).isEqualTo("Manually notify packs");
     }
 
     @Test

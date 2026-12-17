@@ -63,7 +63,7 @@ public class ReleasePack implements CCDConfig<PCSCase, State, UserRole> {
                 State.CASE_STAYED,
                 State.ALL_FINAL_ORDERS_ISSUED
             )
-            .name("Release Pack")
+            .name("Manually notify packs")
             .showCondition(and(featureFlagsEnabled(RELEASE_PACK), "hasHeldPacks=\"Yes\""))
             .grant(Permission.CRUD, CASEWORKER_ROLES)
             .grantHistoryOnly(JUDICIAL_HISTORY_ROLES)
