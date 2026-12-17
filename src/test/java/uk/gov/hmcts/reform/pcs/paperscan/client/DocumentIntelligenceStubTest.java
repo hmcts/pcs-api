@@ -31,6 +31,7 @@ class DocumentIntelligenceStubTest {
 
         DocumentIntelligenceProperties properties = new DocumentIntelligenceProperties();
         properties.setBaseUrl(stub.baseUrl() + "/ai/platform/v1/document-intelligence");
+        properties.setEnvironment("local");
         properties.setApiVersion("2024-11-30");
         properties.setModelId("prebuilt-layout");
         properties.setFeatures("keyValuePairs");

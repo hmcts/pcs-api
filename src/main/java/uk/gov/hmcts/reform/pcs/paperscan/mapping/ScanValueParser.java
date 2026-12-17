@@ -81,7 +81,10 @@ public final class ScanValueParser {
         if (structured.isPresent()) {
             return structured;
         }
+        return freeTextAddress(text.replace('\t', ' '));
+    }
 
+    private static Optional<AddressUK> freeTextAddress(String text) {
         String postcode = null;
         String remainder = text;
         Matcher matcher = POSTCODE.matcher(text);
@@ -119,12 +122,12 @@ public final class ScanValueParser {
      */
     public static String addressBoxes(String firstLine, String secondLine, String town, String county,
                                       String postcode) {
-        return String.join("\n", nullToEmpty(firstLine), nullToEmpty(secondLine), nullToEmpty(town),
+        return String.join("\t", nullToEmpty(firstLine), nullToEmpty(secondLine), nullToEmpty(town),
                            nullToEmpty(county), nullToEmpty(postcode));
     }
 
     private static Optional<AddressUK> structuredAddress(String text) {
-        String[] boxes = text.split("\\R", -1);
+        String[] boxes = text.split("\t", -1);
         if (boxes.length != ADDRESS_BOXES || boxes[0].isBlank()) {
             return Optional.empty();
         }
@@ -144,7 +147,7 @@ public final class ScanValueParser {
      * Whether the postcode box of text from {@link #addressBoxes} is filled in with something that is not a postcode.
      */
     public static boolean hasInvalidPostcodeBox(String boxedAddress) {
-        String[] boxes = boxedAddress.split("\\R", -1);
+        String[] boxes = boxedAddress.split("\t", -1);
         if (boxes.length != ADDRESS_BOXES) {
             return false;
         }
@@ -153,7 +156,7 @@ public final class ScanValueParser {
     }
 
     private static String nullToEmpty(String value) {
-        return value == null ? "" : value.trim().replaceAll("\\s*\\R\\s*", " ");
+        return value == null ? "" : value.trim().replaceAll("\\s*[\\t\\r\\n]+\\s*", " ");
     }
 
     private static String blankToNull(String value) {
@@ -310,6 +313,29 @@ public final class ScanValueParser {
 
     private static boolean isNotPerson(String fragment) {
         return ORGANISATION_WORD.matcher(fragment).find() || fragment.chars().anyMatch(Character::isDigit);
+    }
+
+    /**
+     * One party from the first-name and last-name boxes of a form, kept apart by a tab so that a last name with a
+     * space in it, such as "Da Silva", is not split again.
+     */
+    public static String partyLine(String firstName, String lastName) {
+        return nullToEmpty(firstName) + "\t" + nullToEmpty(lastName);
+    }
+
+    /**
+     * The people in the defendants' text: the lines made by {@link #partyLine} as they were read, or otherwise the
+     * names split by {@link #personNames}.
+     */
+    public static List<PersonName> partyNames(String text) {
+        if (isBlank(text) || !text.contains("\t")) {
+            return personNames(text);
+        }
+        return Arrays.stream(text.split("\\R"))
+            .map(line -> line.split("\t", -1))
+            .filter(parts -> parts.length == 2 && !(parts[0].isBlank() && parts[1].isBlank()))
+            .map(parts -> new PersonName(blankToNull(parts[0]), parts[1].trim()))
+            .toList();
     }
 
     private static PersonName personName(String name) {

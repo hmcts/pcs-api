@@ -9,9 +9,11 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
+import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanValueParser;
+import uk.gov.hmcts.reform.pcs.paperscan.repository.PaperScanRepository;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityResult;
 import uk.gov.hmcts.reform.pcs.postcodecourt.service.EligibilityService;
 
@@ -30,6 +32,7 @@ public class ScanPropertyLocationService {
     private final PcsCaseService pcsCaseService;
     private final EligibilityService eligibilityService;
     private final AddressMapper addressMapper;
+    private final PaperScanRepository paperScanRepository;
 
     @Transactional
     public boolean locate(long caseReference, List<ExtractedField> fields) {
@@ -49,6 +52,13 @@ public class ScanPropertyLocationService {
         }
         probe.setLegislativeCountry(eligibility.getLegislativeCountry());
         pcsCaseService.allocateRegionId(probe);
+
+        boolean reviewed = paperScanRepository.findByPcsCaseCaseReference(caseReference)
+            .map(scan -> scan.getStatus() == PaperScanStatus.REVIEWED)
+            .orElse(false);
+        if (reviewed) {
+            return false;
+        }
 
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
         pcsCaseEntity.setPropertyAddress(addressMapper.toAddressEntityAndNormalise(address));

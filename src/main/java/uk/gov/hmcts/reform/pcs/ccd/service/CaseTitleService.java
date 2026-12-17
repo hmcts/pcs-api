@@ -32,6 +32,8 @@ public class CaseTitleService {
         UserRole.BAILIFF_ADMIN.getRole()
     );
 
+    static final String ADDRESS_NOT_KNOWN = "not yet known";
+
     private final AddressFormatter addressFormatter;
     private final UserRoleService userRoleService;
     private final FeatureToggleService featureToggleService;
@@ -66,7 +68,7 @@ public class CaseTitleService {
             </p>
             <p class="govuk-!-font-size-24 govuk-!-margin-bottom-0">
                 ${caseNameHmctsInternal}
-            </p>%s""".formatted(addressFormatter.formatShortAddress(pcsCase.getPropertyAddress(), COMMA_DELIMITER),
+            </p>%s""".formatted(propertyAddress(pcsCase),
                                   caseBundleLink(pcsCase));
     }
 
@@ -78,8 +80,13 @@ public class CaseTitleService {
             </p>
             <p class="govuk-!-font-size-24 govuk-!-margin-bottom-0">
                 Property address: %s
-            </p>%s""".formatted(addressFormatter.formatShortAddress(pcsCase.getPropertyAddress(), COMMA_DELIMITER),
+            </p>%s""".formatted(propertyAddress(pcsCase),
                                 caseBundleLink(pcsCase));
+    }
+
+    private String propertyAddress(PCSCase pcsCase) {
+        String address = addressFormatter.formatShortAddress(pcsCase.getPropertyAddress(), COMMA_DELIMITER);
+        return address == null || address.isBlank() ? ADDRESS_NOT_KNOWN : address;
     }
 
     private boolean isCurrentUserInternal(long caseReference) {

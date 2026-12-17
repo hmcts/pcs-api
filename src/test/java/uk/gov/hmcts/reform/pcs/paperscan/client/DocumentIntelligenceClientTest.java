@@ -48,6 +48,7 @@ class DocumentIntelligenceClientTest {
         properties.setApiVersion("2024-11-30");
         properties.setModelId("prebuilt-layout");
         properties.setFeatures("keyValuePairs");
+        properties.setEnvironment("local");
         properties.setAuthenticationEnabled(false);
 
         underTest = new DocumentIntelligenceClient(properties, tokenProvider, new JacksonConfiguration().getMapper());
@@ -200,13 +201,53 @@ class DocumentIntelligenceClientTest {
     }
 
     @Test
-    void shouldRetryWhenTheGatewayCannotBeReached() {
+    void shouldFailAtOnceWhenTheLocalStubIsNotRunning() {
         // Given
         gateway.stop();
 
         // When / Then
         assertThatThrownBy(() -> underTest.startAnalysis(new byte[] {1}))
+            .isInstanceOfSatisfying(DocumentIntelligenceException.class, e -> {
+                assertThat(e.isRetryable()).isFalse();
+                assertThat(e.getMessage()).contains("not configured in this environment");
+            });
+    }
+
+    @Test
+    void shouldRetryWhenTheRealGatewayCannotBeReached() {
+        // Given
+        properties.setAuthenticationEnabled(true);
+        properties.setSubscriptionKey("subscription-key");
+        when(tokenProvider.getToken()).thenReturn("entra-token");
+        gateway.stop();
+
+        // When / Then
+        assertThatThrownBy(() -> underTest.startAnalysis(new byte[] {1}))
             .isInstanceOfSatisfying(DocumentIntelligenceException.class, e -> assertThat(e.isRetryable()).isTrue());
+    }
+
+    @Test
+    void shouldNotBeConfiguredWithoutCredentialsOutsideTheLocalEnvironment() {
+        // Given
+        properties.setEnvironment("preview-pr-1");
+
+        // When / Then
+        assertThatThrownBy(() -> underTest.startAnalysis(new byte[] {1}))
+            .isInstanceOfSatisfying(DocumentIntelligenceException.class, e -> {
+                assertThat(e.isRetryable()).isFalse();
+                assertThat(e.getMessage()).isEqualTo("Document Intelligence is not configured in this environment");
+            });
+        gateway.verify(0, postRequestedFor(urlPathEqualTo(ANALYZE_PATH)));
+    }
+
+    @Test
+    void shouldNotBeConfiguredWithCredentialsOnButNoSubscriptionKey() {
+        // Given
+        properties.setAuthenticationEnabled(true);
+        properties.setSubscriptionKey(" ");
+
+        // When / Then
+        assertThatThrownBy(underTest::requireConfigured).isInstanceOf(DocumentIntelligenceException.class);
     }
 
     @Test

@@ -162,7 +162,7 @@ public enum ScanField {
 
     private static boolean applyClaimantNames(PCSCase caseData, String text) {
         String name = text == null ? "" : Arrays.stream(text.split("\\R"))
-            .map(String::trim)
+            .map(line -> line.replace('\t', ' ').trim())
             .filter(line -> !line.isEmpty())
             .collect(Collectors.joining(" and "));
         if (name.isEmpty()) {
@@ -176,7 +176,7 @@ public enum ScanField {
     }
 
     private static boolean applyDefendantNames(PCSCase caseData, String text) {
-        List<PersonName> names = ScanValueParser.personNames(text);
+        List<PersonName> names = ScanValueParser.partyNames(text);
         if (names.isEmpty()) {
             return false;
         }

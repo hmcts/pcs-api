@@ -15,10 +15,13 @@ import java.time.Duration;
 @ConfigurationProperties(prefix = "document-intelligence")
 public class DocumentIntelligenceProperties {
 
+    public static final String LOCAL_ENVIRONMENT = "local";
+
     private String baseUrl;
     private String apiVersion;
     private String modelId;
     private String features;
+    private String environment;
     private boolean authenticationEnabled;
     private String subscriptionKey;
     private String tokenAudience;

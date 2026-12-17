@@ -2,6 +2,7 @@ CREATE TABLE paper_scan (
   id UUID NOT NULL PRIMARY KEY,
   case_id UUID NOT NULL UNIQUE REFERENCES pcs_case(id) ON DELETE CASCADE,
   document_id UUID NOT NULL REFERENCES document(id),
+  version INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL,
   operation_location TEXT,
   model_id TEXT,

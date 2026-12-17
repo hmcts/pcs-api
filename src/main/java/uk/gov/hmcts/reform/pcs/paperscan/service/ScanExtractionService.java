@@ -99,6 +99,16 @@ public class ScanExtractionService {
         }
     }
 
+    /**
+     * Whether the scan is already read, failed or reviewed, which is what a task that lost a race with a caseworker
+     * finds on looking again.
+     */
+    public boolean extractionFinished(long caseReference) {
+        return paperScanService.findSnapshot(caseReference)
+            .map(scan -> scan.status().isExtractionFinished())
+            .orElse(true);
+    }
+
     public void completeWithFailure(long caseReference, String reason) {
         log.warn("Reading the scan for case {} failed: {}", caseReference, reason);
         paperScanService.recordFailure(caseReference, reason);
@@ -106,6 +116,7 @@ public class ScanExtractionService {
     }
 
     private void startAnalysis(long caseReference, PaperScanSnapshot scan) {
+        client.requireConfigured();
         byte[] content = documentFetcher.fetchBytes(scan.documentId());
         String operationLocation = client.startAnalysis(content);
         paperScanService.recordSubmitted(caseReference, operationLocation, properties.getModelId());

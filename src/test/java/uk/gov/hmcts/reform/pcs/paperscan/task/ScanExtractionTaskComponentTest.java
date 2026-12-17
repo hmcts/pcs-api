@@ -12,8 +12,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.paperscan.client.DocumentIntelligenceException;
+import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanEntity;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanExtractionService;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanExtractionService.Progress;
+
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -148,6 +151,34 @@ class ScanExtractionTaskComponentTest {
 
         // Then
         assertThat(result).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
+    }
+
+    @Test
+    void shouldStopWhenTheRunLostARaceWithACaseworkerReviewingTheClaim() {
+        // Given
+        when(scanExtractionService.advance(CASE_REFERENCE, 2))
+            .thenThrow(new ObjectOptimisticLockingFailureException(PaperScanEntity.class, "id"));
+        when(scanExtractionService.extractionFinished(CASE_REFERENCE)).thenReturn(true);
+
+        // When
+        CompletionHandler<ScanExtractionTaskData> result = task.execute(taskInstance, executionContext);
+
+        // Then
+        assertThat(result).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
+        verify(scanExtractionService, never()).completeWithFailure(anyLong(), anyString());
+    }
+
+    @Test
+    void shouldRetryWhenALockFailureLeavesTheExtractionUnfinished() {
+        // Given
+        givenConsecutiveFailures(0);
+        when(scanExtractionService.advance(CASE_REFERENCE, 2))
+            .thenThrow(new ObjectOptimisticLockingFailureException(PaperScanEntity.class, "id"));
+        when(scanExtractionService.extractionFinished(CASE_REFERENCE)).thenReturn(false);
+
+        // When / Then
+        assertThatThrownBy(() -> task.execute(taskInstance, executionContext))
+            .isInstanceOf(ObjectOptimisticLockingFailureException.class);
     }
 
     private void givenConsecutiveFailures(int consecutiveFailures) {

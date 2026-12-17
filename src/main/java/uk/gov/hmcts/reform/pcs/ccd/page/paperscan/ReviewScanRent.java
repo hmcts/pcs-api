@@ -24,6 +24,8 @@ import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 public class ReviewScanRent implements CcdPageConfiguration {
 
     private static final String FREQUENCY_OTHER = "rentDetails_Frequency=\"OTHER\"";
+    private static final String FREQUENCY_STANDARD = "rentDetails_Frequency=\"WEEKLY\""
+        + " OR rentDetails_Frequency=\"FORTNIGHTLY\" OR rentDetails_Frequency=\"MONTHLY\"";
 
     private final MoneyFormatter moneyFormatter;
 
@@ -35,8 +37,8 @@ public class ReviewScanRent implements CcdPageConfiguration {
             .label("reviewScanRent-lineSeparator", "---")
             .readonly(PCSCase::getPaperScanDocument)
             .complex(PCSCase::getRentDetails)
-                .optional(RentDetails::getCurrentRent)
                 .optional(RentDetails::getFrequency)
+                .mandatory(RentDetails::getCurrentRent, FREQUENCY_STANDARD)
                 .optional(RentDetails::getOtherFrequency, FREQUENCY_OTHER)
                 .optional(RentDetails::getDailyCharge, FREQUENCY_OTHER)
                 .readonly(RentDetails::getCalculatedDailyCharge, NEVER_SHOW)

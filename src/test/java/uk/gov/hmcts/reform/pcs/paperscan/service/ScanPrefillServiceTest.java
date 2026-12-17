@@ -90,9 +90,9 @@ class ScanPrefillServiceTest {
 
         // When
         underTest.prefill(caseData, snapshot(
-            field(ScanField.PROPERTY_ADDRESS, "14 Acacia Avenue\nChorlton\nManchester\nGreater Manchester\nM219TB",
+            field(ScanField.PROPERTY_ADDRESS, "14 Acacia Avenue\tChorlton\tManchester\tGreater Manchester\tM219TB",
                   FieldOutcome.LOW_CONFIDENCE),
-            field(ScanField.CLAIMANT_NAME, "Priya Raman\nDev Raman", FieldOutcome.EXTRACTED),
+            field(ScanField.CLAIMANT_NAME, "Priya\tRaman\nDev\tRaman", FieldOutcome.EXTRACTED),
             field(ScanField.TENANCY_START_DATE, "01032019", FieldOutcome.EXTRACTED),
             field(ScanField.RENT_AMOUNT, "£ 120.50", FieldOutcome.EXTRACTED),
             field(ScanField.RENT_FREQUENCY, "week", FieldOutcome.EXTRACTED),

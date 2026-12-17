@@ -125,9 +125,10 @@ public class ScanFieldMapper {
         String roleName = source.role().name().toLowerCase(Locale.UK);
         for (int block = 1; block <= PARTY_BLOCKS; block++) {
             Map<Box, Item> boxes = boxes(layout, source.form(), FormLayout.PARTY_SECTION.formatted(roleName, block));
-            String name = (value(boxes, Box.FIRST_NAME) + " " + value(boxes, Box.LAST_NAME)).trim();
-            if (!name.isEmpty()) {
-                names.add(name);
+            String first = value(boxes, Box.FIRST_NAME);
+            String last = value(boxes, Box.LAST_NAME);
+            if (!(first + last).isBlank()) {
+                names.add(ScanValueParser.partyLine(first, last));
                 used.addAll(List.of(boxes.get(Box.FIRST_NAME), boxes.get(Box.LAST_NAME)).stream()
                                 .filter(Objects::nonNull).toList());
             }

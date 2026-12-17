@@ -35,6 +35,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -291,6 +292,32 @@ class ScanExtractionServiceTest {
         assertThat(progress).isEqualTo(Progress.COMPLETE);
         assertThat(runSystemEvent(State.AWAITING_SCAN_EXTRACTION).state().map(Enum::name))
             .contains(State.AWAITING_SCAN_REVIEW.name());
+    }
+
+    @Test
+    void shouldFailBeforeDownloadingTheScanWhenNoGatewayIsConfigured() {
+        // Given
+        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
+            PaperScanStatus.AWAITING_EXTRACTION, null)));
+        doThrow(new DocumentIntelligenceException("Document Intelligence is not configured in this environment", false))
+            .when(client).requireConfigured();
+
+        // When / Then
+        assertThatThrownBy(() -> underTest.advance(CASE_REFERENCE, 0))
+            .isInstanceOfSatisfying(DocumentIntelligenceException.class, e -> assertThat(e.isRetryable()).isFalse());
+        verifyNoInteractions(documentFetcher);
+    }
+
+    @Test
+    void shouldSayWhetherTheExtractionIsFinished() {
+        // Given
+        when(paperScanService.findSnapshot(CASE_REFERENCE))
+            .thenReturn(Optional.of(snapshot(PaperScanStatus.REVIEWED, OPERATION_LOCATION)))
+            .thenReturn(Optional.of(snapshot(PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
+
+        // When / Then
+        assertThat(underTest.extractionFinished(CASE_REFERENCE)).isTrue();
+        assertThat(underTest.extractionFinished(CASE_REFERENCE)).isFalse();
     }
 
     private SystemEventResult runSystemEvent(State currentState) {

@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.paperscan.client;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -12,6 +13,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation;
 
+import java.net.ConnectException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -29,6 +31,7 @@ public class DocumentIntelligenceClient {
     static final String SUBSCRIPTION_KEY_HEADER = "Ocp-Apim-Subscription-Key";
     static final String OPERATION_LOCATION_HEADER = "Operation-Location";
     static final String CONTENT_FILTERED = "content_filtered";
+    static final String NOT_CONFIGURED = "Document Intelligence is not configured in this environment";
 
     private final DocumentIntelligenceProperties properties;
     private final GatewayTokenProvider tokenProvider;
@@ -51,7 +54,21 @@ public class DocumentIntelligenceClient {
     /**
      * Starts the analysis of a document and returns the gateway URL to poll for the result.
      */
+    /**
+     * Fails at once, without retries, where there is no gateway to call: with credentials off the client can only talk
+     * to the local stub, and with them on it needs the subscription key.
+     */
+    public void requireConfigured() {
+        boolean usable = properties.isAuthenticationEnabled()
+            ? StringUtils.isNotBlank(properties.getSubscriptionKey())
+            : DocumentIntelligenceProperties.LOCAL_ENVIRONMENT.equals(properties.getEnvironment());
+        if (!usable) {
+            throw new DocumentIntelligenceException(NOT_CONFIGURED, false);
+        }
+    }
+
     public String startAnalysis(byte[] document) {
+        requireConfigured();
         URI uri = UriComponentsBuilder.fromUriString(properties.getBaseUrl())
             .path("/documentModels/{modelId}:analyze")
             .queryParam("api-version", properties.getApiVersion())
@@ -115,8 +132,20 @@ public class DocumentIntelligenceClient {
                 res.getStatusCode(), res.getHeaders(), new String(res.getBody().readAllBytes(),
                                                                    StandardCharsets.UTF_8)));
         } catch (Exception e) {
-            throw new DocumentIntelligenceException("Could not reach the AI Gateway: " + e.getMessage(), true, e);
+            boolean stubDown = !properties.isAuthenticationEnabled() && causedByRefusedConnection(e);
+            throw new DocumentIntelligenceException(
+                stubDown ? NOT_CONFIGURED + ": nothing is listening at " + properties.getBaseUrl()
+                    : "Could not reach the AI Gateway: " + e.getMessage(), !stubDown, e);
         }
+    }
+
+    private static boolean causedByRefusedConnection(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConnectException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void addCredentials(HttpHeaders headers) {

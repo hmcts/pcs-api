@@ -207,6 +207,20 @@ class ScanReviewServiceTest {
     }
 
     @Test
+    void shouldNotTreatAZeroTotalAsRentArrears() {
+        // Given
+        PCSCase reviewed = reviewedClaim();
+        reviewed.getRentArrears().setTotal(BigDecimal.ZERO);
+
+        // When
+        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+
+        // Then
+        assertThat(pcsCaseEntity.getMainClaim().getDueToRentArrears()).isNull();
+        verify(pcsCaseService).applyCaseTypeKeys(pcsCaseEntity, ClaimantType.PRIVATE_LANDLORD, false);
+    }
+
+    @Test
     void shouldClearAStaleCalculatedDailyChargeWhenTheRentWasCleared() {
         // Given
         PCSCase reviewed = reviewedClaim();

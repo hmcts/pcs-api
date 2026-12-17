@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -54,7 +55,7 @@ class CaseTitleServiceTest {
                   Case number: ${[CASE_REFERENCE]}
               </p>
               <p class="govuk-!-font-size-24 govuk-!-margin-bottom-1">
-                  Property address: null
+                  Property address: not yet known
               </p>
               <p class="govuk-!-font-size-24 govuk-!-margin-bottom-0">
                   ${caseNameHmctsInternal}
@@ -77,7 +78,7 @@ class CaseTitleServiceTest {
                   Case number: ${[CASE_REFERENCE]}
               </p>
               <p class="govuk-!-font-size-24 govuk-!-margin-bottom-0">
-                  Property address: null
+                  Property address: not yet known
               </p>""";
         assertThat(actualCaseTitle).isEqualTo(expectedCaseTitle);
     }
@@ -96,9 +97,36 @@ class CaseTitleServiceTest {
                   Case number: ${[CASE_REFERENCE]}
               </p>
               <p class="govuk-!-font-size-24 govuk-!-margin-bottom-0">
-                  Property address: null
+                  Property address: not yet known
               </p>""";
         assertThat(actualCaseTitle).isEqualTo(expectedCaseTitle);
+    }
+
+    @Test
+    void shouldShowThePropertyAddressWhenTheCaseHasOne() {
+        // Given
+        stubUserRole(UserRole.CLAIMANT);
+        when(addressFormatter.formatShortAddress(any(), any())).thenReturn("1 High Street, Leeds, LS1 4AB");
+
+        // When
+        String actualCaseTitle = underTest.buildCaseTitle(pcsCase, CASE_REFERENCE);
+
+        // Then
+        assertThat(actualCaseTitle).contains("Property address: 1 High Street, Leeds, LS1 4AB")
+            .doesNotContain("not yet known");
+    }
+
+    @Test
+    void shouldSayThePropertyAddressIsNotYetKnownWhenThereIsNoneToShow() {
+        // Given
+        stubUserRole(UserRole.CLAIMANT);
+        when(addressFormatter.formatShortAddress(any(), any())).thenReturn("");
+
+        // When
+        String actualCaseTitle = underTest.buildCaseTitle(pcsCase, CASE_REFERENCE);
+
+        // Then
+        assertThat(actualCaseTitle).contains("Property address: not yet known").doesNotContain("null");
     }
 
     private void stubUserRole(UserRole userRole) {

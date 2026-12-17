@@ -588,6 +588,7 @@ document-intelligence:
   api-version: ${DOCUMENT_INTELLIGENCE_API_VERSION:2024-11-30}
   model-id: ${DOCUMENT_INTELLIGENCE_MODEL_ID:prebuilt-layout}
   features: ${DOCUMENT_INTELLIGENCE_FEATURES:keyValuePairs}
+  environment: ${PCS_API_ENV:default}
   authentication-enabled: ${DOCUMENT_INTELLIGENCE_AUTH_ENABLED:false}
   subscription-key: ${DOCUMENT_INTELLIGENCE_SUBSCRIPTION_KEY:}
   token-audience: ${DOCUMENT_INTELLIGENCE_TOKEN_AUDIENCE:b3bfa0f5-faa5-4d10-bba0-e284144aea89}

@@ -120,6 +120,7 @@ public class ScanReviewService {
     }
 
     private static boolean hasArrears(PCSCase reviewed) {
-        return reviewed.getRentArrears() != null && reviewed.getRentArrears().getTotal() != null;
+        return reviewed.getRentArrears() != null && reviewed.getRentArrears().getTotal() != null
+            && reviewed.getRentArrears().getTotal().signum() > 0;
     }
 }

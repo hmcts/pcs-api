@@ -162,6 +162,34 @@ class ScanValueParserTest {
     }
 
     @Test
+    void shouldNeverReadFreeTextAsAddressBoxesWhateverItsLineCount() {
+        // When
+        AddressUK address = ScanValueParser.address("1 High Street\nFlat 2\nLeeds\nWest Yorkshire\nLS1 4AB")
+            .orElseThrow();
+
+        // Then
+        assertThat(address.getAddressLine1()).isEqualTo("1 High Street");
+        assertThat(address.getPostTown()).isEqualTo("West Yorkshire");
+        assertThat(address.getCounty()).isNull();
+        assertThat(address.getPostCode()).isEqualTo("LS1 4AB");
+    }
+
+    @Test
+    void shouldKeepALastNameWithASpaceWholeWhenItComesFromItsOwnBox() {
+        // When
+        List<PersonName> names = ScanValueParser.partyNames(
+            ScanValueParser.partyLine("Maria", "Da Silva") + "\n" + ScanValueParser.partyLine("", "Okafor"));
+
+        // Then
+        assertThat(names).containsExactly(new PersonName("Maria", "Da Silva"), new PersonName(null, "Okafor"));
+    }
+
+    @Test
+    void shouldSplitTextWithoutPartyLinesAsNames() {
+        assertThat(ScanValueParser.partyNames("Ann Able and Bob Baker")).hasSize(2);
+    }
+
+    @Test
     void shouldCarryTheSurnameAcrossATitleThatStandsAlone() {
         assertThat(ScanValueParser.personNames("Mr and Mrs J Smith")).containsExactly(
             new PersonName(null, "Smith"), new PersonName("J", "Smith"));

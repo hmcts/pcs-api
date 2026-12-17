@@ -60,12 +60,12 @@ class ScanFieldMapperTest {
 
         // Then
         assertThat(field(fields, ScanField.CLAIMANT_NAME))
-            .returns("Priya Raman\nDev Raman", ExtractedField::text)
+            .returns("Priya\tRaman\nDev\tRaman", ExtractedField::text)
             .returns("Claimant name(s)", ExtractedField::printedLabel)
             .returns(2, ExtractedField::pageNumber)
             .returns(FieldOutcome.EXTRACTED, ExtractedField::outcome);
         assertThat(field(fields, ScanField.DEFENDANT_NAMES))
-            .returns("Tomasz Kowalski\nElena Kowalska", ExtractedField::text)
+            .returns("Tomasz\tKowalski\nElena\tKowalska", ExtractedField::text)
             .returns(3, ExtractedField::pageNumber)
             .returns(FieldOutcome.EXTRACTED, ExtractedField::outcome);
         assertThat(field(fields, ScanField.PROPERTY_ADDRESS))
@@ -84,7 +84,7 @@ class ScanFieldMapperTest {
 
         // Then
         assertThat(field(fields, ScanField.PROPERTY_ADDRESS))
-            .returns("14 Acacia Avenue\nChorlton\nManchester\nGreater Manchester\nM219TB", ExtractedField::text)
+            .returns("14 Acacia Avenue\tChorlton\tManchester\tGreater Manchester\tM219TB", ExtractedField::text)
             .returns(1, ExtractedField::pageNumber)
             .returns(FieldOutcome.LOW_CONFIDENCE, ExtractedField::outcome);
         assertThat(field(fields, ScanField.CLAIMANT_NAME).text()).isEqualTo("Priya Raman and Dev Raman");
@@ -108,10 +108,10 @@ class ScanFieldMapperTest {
         List<ExtractedField> fields = underTest.map(fixture("n5-n119-filled.json"));
 
         // Then
-        assertThat(field(fields, ScanField.CLAIMANT_NAME).text()).isEqualTo("Priya Raman\nDev Raman");
-        assertThat(field(fields, ScanField.DEFENDANT_NAMES).text()).isEqualTo("Tomasz Kowalski\nElena Kowalska");
+        assertThat(field(fields, ScanField.CLAIMANT_NAME).text()).isEqualTo("Priya\tRaman\nDev\tRaman");
+        assertThat(field(fields, ScanField.DEFENDANT_NAMES).text()).isEqualTo("Tomasz\tKowalski\nElena\tKowalska");
         assertThat(field(fields, ScanField.PROPERTY_ADDRESS))
-            .returns("14 Acacia Avenue\nChorlton\nManchester\nGreater Manchester\nM219TB", ExtractedField::text)
+            .returns("14 Acacia Avenue\tChorlton\tManchester\tGreater Manchester\tM219TB", ExtractedField::text)
             .returns(9, ExtractedField::pageNumber);
         assertThat(field(fields, ScanField.TENANCY_START_DATE).pageNumber()).isEqualTo(10);
         assertThat(field(fields, ScanField.RENT_AMOUNT).text()).isEqualTo("£ 650.00");
@@ -165,8 +165,26 @@ class ScanFieldMapperTest {
         List<ExtractedField> fields = underTest.map(result);
 
         // Then
-        assertThat(field(fields, ScanField.CLAIMANT_NAME).text()).isEqualTo("Ann Able\nBob Baker");
-        assertThat(field(fields, ScanField.DEFENDANT_NAMES).text()).isEqualTo("Cy Dunn");
+        assertThat(field(fields, ScanField.CLAIMANT_NAME).text()).isEqualTo("Ann\tAble\nBob\tBaker");
+        assertThat(field(fields, ScanField.DEFENDANT_NAMES).text()).isEqualTo("Cy\tDunn");
+    }
+
+    @Test
+    void shouldKeepAMultiWordLastNameFromTheN5BoxesTogether() {
+        // Given
+        List<Paragraph> paragraphs = List.of(
+            footer(1, "N5 ENGLAND Claim form"), paragraph("sectionHeading", "First defendant", 1, 0.5));
+        AnalyzeResult result = result(
+            paragraphs, pair("First name(s)", "Maria", 0.9, 1, 1.0), pair("Last name", "Da Silva", 0.9, 1, 1.5));
+        PCSCase caseData = PCSCase.builder().build();
+
+        // When
+        ExtractedField defendants = field(underTest.map(result), ScanField.DEFENDANT_NAMES);
+        defendants.field().applyTo(caseData, defendants.text());
+
+        // Then
+        assertThat(caseData.getDefendant1().getFirstName()).isEqualTo("Maria");
+        assertThat(caseData.getDefendant1().getLastName()).isEqualTo("Da Silva");
     }
 
     @Test
@@ -182,7 +200,7 @@ class ScanFieldMapperTest {
         List<ExtractedField> fields = underTest.map(result);
 
         // Then
-        assertThat(field(fields, ScanField.DEFENDANT_NAMES).text()).isEqualTo("Eve Fox");
+        assertThat(field(fields, ScanField.DEFENDANT_NAMES).text()).isEqualTo("Eve\tFox");
     }
 
     @Test
@@ -266,7 +284,7 @@ class ScanFieldMapperTest {
         ExtractedField address = field(underTest.map(result), ScanField.PROPERTY_ADDRESS);
 
         // Then
-        assertThat(address.text()).isEqualTo("14 Acacia Avenue\n\nManchester\n\nM21 9T8");
+        assertThat(address.text()).isEqualTo("14 Acacia Avenue\t\tManchester\t\tM21 9T8");
         assertThat(address.outcome()).isEqualTo(FieldOutcome.LOW_CONFIDENCE);
     }
 

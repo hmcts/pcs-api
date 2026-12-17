@@ -9,6 +9,7 @@ import com.github.kagkarlsson.scheduler.task.schedule.Schedules;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.reform.pcs.paperscan.client.DocumentIntelligenceException;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanExtractionService;
@@ -70,6 +71,9 @@ public class ScanExtractionTaskComponent {
                             .pollCount(taskData.getPollCount() + 1)
                             .build());
                 } catch (Exception e) {
+                    if (isLostRace(e) && scanExtractionService.extractionFinished(caseReference)) {
+                        return new CompletionHandler.OnCompleteRemove<>();
+                    }
                     int attempt = executionContext.getExecution().consecutiveFailures + 1;
                     if (isPermanent(e) || attempt > maxRetries) {
                         log.error("Reading the scan for case {} failed permanently after {} attempt(s)",
@@ -92,6 +96,10 @@ public class ScanExtractionTaskComponent {
         } catch (RuntimeException e) {
             log.error("Could not move case {} to scan review after the scan failed", caseReference, e);
         }
+    }
+
+    private static boolean isLostRace(Exception e) {
+        return e instanceof OptimisticLockingFailureException;
     }
 
     private static boolean isPermanent(Exception e) {
