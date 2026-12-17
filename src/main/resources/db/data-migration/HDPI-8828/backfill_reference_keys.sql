@@ -17,6 +17,7 @@
 BEGIN;
 
 SET LOCAL lock_timeout = '10s';
+SET LOCAL ccd.audit_disabled = 'true';  -- disabling ccd audit for refdata migration, hearing data does not change in real terms
 
 -- claim_party.claimant_type_key: claimant parties only, from the claim's claimant type
 UPDATE public.claim_party cp
