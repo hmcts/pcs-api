@@ -35,7 +35,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.BREATHING_SPACE;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.CASE_ISSUED;
@@ -157,21 +156,12 @@ class ManageHearingReadinessIT extends AbstractPostgresContainerIT {
         assertThat(added.state()).isEqualTo(HEARING_READINESS);
     }
 
-    @Test
-    void movingToHearingReadinessClosesTheRequestToListAHearingOnce() {
+    @ParameterizedTest
+    @EnumSource(value = HearingType.class, names = {"POSSESSION", "ADJOURNED", "APPLICATION"})
+    void listingAHearingLeavesTheRequestToListAHearingForXuiToCompleteAsTheUser(HearingType type) {
         long reference = cases.issue();
 
-        addHearing(reference, HearingType.POSSESSION);
-        addHearing(reference, HearingType.ADJOURNED);
-
-        verify(camundaService, times(1)).cancelTask(reference, TaskType.NEW_CLAIM_CREATE_NEW_HEARING);
-    }
-
-    @Test
-    void hearingThatDoesNotMoveTheCaseLeavesTheRequestToListAHearingOpen() {
-        long reference = cases.issue();
-
-        addHearing(reference, HearingType.APPLICATION);
+        addHearing(reference, type);
 
         verify(camundaService, never()).cancelTask(reference, TaskType.NEW_CLAIM_CREATE_NEW_HEARING);
     }

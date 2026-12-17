@@ -10,14 +10,15 @@
       <output id="Output_1" label="Task Type" name="taskType" typeRef="string" biodi:width="342" />
       <output id="OutputClause_1mldd9e" label="Completion Mode" name="completionMode" typeRef="string" />
       <rule id="DecisionRule_0tn82oz">
+        <description>Adding a hearing, whose notice of hearing is then generated and served automatically</description>
         <inputEntry id="UnaryTests_152sy88">
-          <text>"manually verified event"</text>
+          <text>"manageHearing"</text>
         </inputEntry>
         <outputEntry id="LiteralExpression_1buwwcz">
           <text>"NewClaimCreateNewHearing"</text>
         </outputEntry>
         <outputEntry id="LiteralExpression_11jctvq">
-          <text>"manual"</text>
+          <text>"Auto"</text>
         </outputEntry>
       </rule>
       <rule id="DecisionRule_0g5ps73">
