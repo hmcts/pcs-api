@@ -22,8 +22,8 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
  * Payload for the HMC hearing notice db-scheduler task: the notification-relevant details of a hearing that List
  * Assist has listed. The case and hearing IDs come from HMC's subscription message; everything else comes from HMC's
  * GET /hearing/{id} reply. The hearing days are every listed day with a start time, earliest first, each with its
- * date, time, duration and venue. The planned hearing version is HMC's response version. Times are UTC, as HMC sends
- * them.
+ * date, time, duration and venue. The request version goes up each time the hearing request is amended. Times are
+ * UTC, as HMC sends them.
  *
  * <p>Any field HMC left out is null or an empty list here; the task checks for missing mandatory data when it runs.
  */
@@ -35,7 +35,6 @@ public class HmcHearingNoticeTaskData {
     private final long caseReference;
     private final String hmcHearingId;
     private final Integer requestVersion;
-    private final Integer plannedHearingVersion;
     private final List<HearingDay> hearingDays;
     private final String hearingTypeKey;
     private final List<String> hearingChannelKeys;
@@ -60,17 +59,16 @@ public class HmcHearingNoticeTaskData {
         HearingDetails details = Optional.ofNullable(hearing.getHearingDetails()).orElseGet(HearingDetails::new);
 
         return HmcHearingNoticeTaskData.builder()
-            .requestVersion(hearing.getRequestDetails() == null
-                                ? null : hearing.getRequestDetails().getVersionNumber())
-            .plannedHearingVersion(responseVersion(hearing))
+            .requestVersion(requestVersionNumber(hearing))
             .hearingDays(hearingDays(hearing))
             .hearingTypeKey(details.getHearingType())
             .hearingChannelKeys(details.getHearingChannels() == null ? List.of() : details.getHearingChannels())
             .hearingPriority(details.getHearingPriorityType());
     }
 
-    public static Integer responseVersion(GetHearingResponse hearing) {
-        return hearing.getHearingResponse() == null ? null : hearing.getHearingResponse().getResponseVersion();
+    /** HMC's request version, which goes up each time the hearing request is amended. */
+    public static Integer requestVersionNumber(GetHearingResponse hearing) {
+        return hearing.getRequestDetails() == null ? null : hearing.getRequestDetails().getVersionNumber();
     }
 
     /**

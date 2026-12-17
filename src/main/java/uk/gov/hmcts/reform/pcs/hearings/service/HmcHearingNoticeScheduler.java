@@ -42,8 +42,8 @@ public class HmcHearingNoticeScheduler {
     /**
      * Schedules the hearing notice task, unless HMC integration is off. An urgent hearing's task is due straight away,
      * a standard one's at the next standard send time (UK time), to fit the Xerox print run. Any other priority,
-     * including none, is logged as a warning and due straight away. The task ID is the HMC hearing ID and planned
-     * hearing version, so scheduling the same hearing and version again does nothing while its task is still waiting.
+     * including none, is logged as a warning and due straight away. The task ID is the HMC hearing ID and request
+     * version, so scheduling the same hearing and version again does nothing while its task is still waiting.
      */
     public void schedule(HmcHearingNoticeTaskData data) {
         if (!featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)) {
@@ -68,8 +68,8 @@ public class HmcHearingNoticeScheduler {
         );
 
         if (created) {
-            log.info("Created hearing notice task {} for hearing {} planned version {} on case {} with priority {}, "
-                         + "scheduled for {}", instanceId, data.getHmcHearingId(), data.getPlannedHearingVersion(),
+            log.info("Created hearing notice task {} for hearing {} request version {} on case {} with priority {}, "
+                         + "scheduled for {}", instanceId, data.getHmcHearingId(), data.getRequestVersion(),
                      data.getCaseReference(), priority, scheduledTo);
         } else {
             log.info("Hearing notice task {} for hearing {} on case {} already exists: not scheduled again",
@@ -78,7 +78,7 @@ public class HmcHearingNoticeScheduler {
     }
 
     static String instanceId(HmcHearingNoticeTaskData data) {
-        return data.getHmcHearingId() + "-p" + data.getPlannedHearingVersion();
+        return data.getHmcHearingId() + "-v" + data.getRequestVersion();
     }
 
     private Instant scheduledTo(String priority) {

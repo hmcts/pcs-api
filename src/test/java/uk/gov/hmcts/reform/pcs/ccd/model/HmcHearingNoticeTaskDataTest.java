@@ -7,7 +7,7 @@ import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingDaySchedule;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingDetails;
-import uk.gov.hmcts.reform.pcs.hearings.model.HearingResponse;
+import uk.gov.hmcts.reform.pcs.hearings.model.HearingListingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HmcHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HmcHearingUpdate;
 import uk.gov.hmcts.reform.pcs.hearings.model.RequestDetails;
@@ -83,7 +83,6 @@ class HmcHearingNoticeTaskDataTest {
 
         // then
         assertThat(data.getRequestVersion()).isEqualTo(2);
-        assertThat(data.getPlannedHearingVersion()).isEqualTo(5);
         assertThat(data.getHearingTypeKey()).isEqualTo("AAA3-FPH");
         assertThat(data.getHearingChannelKeys()).containsExactly("INTER");
         assertThat(data.getHearingPriority()).isEqualTo("Standard");
@@ -105,7 +104,6 @@ class HmcHearingNoticeTaskDataTest {
 
         // then
         assertThat(data.getRequestVersion()).isNull();
-        assertThat(data.getPlannedHearingVersion()).isNull();
         assertThat(data.getHearingDays()).isEmpty();
         assertThat(data.getHearingTypeKey()).isNull();
         assertThat(data.getHearingChannelKeys()).isEmpty();
@@ -176,9 +174,9 @@ class HmcHearingNoticeTaskDataTest {
     }
 
     @Test
-    void shouldReadResponseVersionOnlyWhenHmcSentAHearingResponse() {
-        assertThat(HmcHearingNoticeTaskData.responseVersion(new GetHearingResponse())).isNull();
-        assertThat(HmcHearingNoticeTaskData.responseVersion(hearing())).isEqualTo(5);
+    void shouldReadTheRequestVersionNumber() {
+        assertThat(HmcHearingNoticeTaskData.requestVersionNumber(new GetHearingResponse())).isNull();
+        assertThat(HmcHearingNoticeTaskData.requestVersionNumber(hearing())).isEqualTo(2);
     }
 
     // The message's next hearing date and venue differ from the listed days, so a test shows which one is used.
@@ -207,8 +205,8 @@ class HmcHearingNoticeTaskDataTest {
         details.setHearingType("AAA3-FPH");
         details.setHearingChannels(List.of("INTER"));
         details.setHearingPriorityType("Standard");
-        HearingResponse hearingResponse = new HearingResponse();
-        hearingResponse.setResponseVersion(5);
+        HearingListingResponse hearingResponse = new HearingListingResponse();
+        hearingResponse.setRequestVersion(2);
         hearingResponse.setHearingDaySchedule(Arrays.asList(days));
         GetHearingResponse hearing = new GetHearingResponse();
         hearing.setRequestDetails(requestDetails);

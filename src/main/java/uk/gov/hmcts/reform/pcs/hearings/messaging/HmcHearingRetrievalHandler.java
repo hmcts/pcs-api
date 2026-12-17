@@ -31,8 +31,8 @@ public class HmcHearingRetrievalHandler implements HmcHearingMessageHandler {
         log.info("Retrieved hearing {} for case {} from HMC", message.getHearingID(),
                  message.getCaseRef());
 
-        if (isListedAndFixed(message) && hasResponseVersion(message, hearing)) {
-            // A repeated LISTED message carries the same response version, so while the first one's task is waiting
+        if (isListedAndFixed(message) && hasRequestVersion(message, hearing)) {
+            // A repeated LISTED message carries the same request version, so while the first one's task is waiting
             // the scheduler does not schedule another.
             hmcHearingNoticeScheduler.schedule(HmcHearingNoticeTaskData.from(message, hearing));
         }
@@ -50,11 +50,11 @@ public class HmcHearingRetrievalHandler implements HmcHearingMessageHandler {
         return false;
     }
 
-    private static boolean hasResponseVersion(HmcHearingResponse message, GetHearingResponse hearing) {
-        if (HmcHearingNoticeTaskData.responseVersion(hearing) != null) {
+    private static boolean hasRequestVersion(HmcHearingResponse message, GetHearingResponse hearing) {
+        if (HmcHearingNoticeTaskData.requestVersionNumber(hearing) != null) {
             return true;
         }
-        log.warn("No hearing notice for listed hearing {} on case {}: HMC's reply has no response version",
+        log.warn("No hearing notice for listed hearing {} on case {}: HMC's reply has no request version",
                  message.getHearingID(), message.getCaseRef());
         return false;
     }

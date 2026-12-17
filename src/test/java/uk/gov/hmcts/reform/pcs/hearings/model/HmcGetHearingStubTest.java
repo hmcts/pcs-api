@@ -32,7 +32,6 @@ class HmcGetHearingStubTest {
         assertThat(response.getHearingResponse().getRequestVersion()).isEqualTo(1);
         assertThat(response.getRequestDetails().getStatus()).isEqualTo("LISTED");
         assertThat(response.getHearingResponse().getListingStatus()).isEqualTo("FIXED");
-        assertThat(response.getHearingResponse().getResponseVersion()).isEqualTo(1);
         assertThat(response.getHearingResponse().getHearingDaySchedule()).singleElement().satisfies(day -> {
             assertThat(day.getHearingStartDateTime()).isEqualTo(LocalDateTime.of(2027, 1, 11, 10, 0));
             assertThat(day.getHearingEndDateTime()).isEqualTo(LocalDateTime.of(2027, 1, 11, 11, 0));

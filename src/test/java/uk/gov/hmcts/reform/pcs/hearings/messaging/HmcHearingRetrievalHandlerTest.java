@@ -16,7 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 import uk.gov.hmcts.reform.pcs.ccd.model.HmcHearingNoticeTaskData;
 import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
-import uk.gov.hmcts.reform.pcs.hearings.model.HearingResponse;
+import uk.gov.hmcts.reform.pcs.hearings.model.RequestDetails;
 import uk.gov.hmcts.reform.pcs.hearings.model.HmcHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HmcHearingUpdate;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingNoticeScheduler;
@@ -72,7 +72,7 @@ class HmcHearingRetrievalHandlerTest {
     }
 
     @Test
-    void shouldScheduleNoticeForListedAndFixedHearingWithItsResponseVersion() {
+    void shouldScheduleNoticeForListedAndFixedHearingWithItsRequestVersion() {
         // given
         when(hmcHearingService.getHearing(CASE_REF, HEARING_ID)).thenReturn(hearing(3));
 
@@ -84,7 +84,7 @@ class HmcHearingRetrievalHandlerTest {
         verify(hmcHearingNoticeScheduler).schedule(captor.capture());
         assertThat(captor.getValue().getCaseReference()).isEqualTo(Long.parseLong(CASE_REF));
         assertThat(captor.getValue().getHmcHearingId()).isEqualTo(HEARING_ID);
-        assertThat(captor.getValue().getPlannedHearingVersion()).isEqualTo(3);
+        assertThat(captor.getValue().getRequestVersion()).isEqualTo(3);
     }
 
     @ParameterizedTest
@@ -126,7 +126,7 @@ class HmcHearingRetrievalHandlerTest {
     }
 
     @Test
-    void shouldNotScheduleNoticeAndWarnWhenHmcReplyHasNoResponseVersion() {
+    void shouldNotScheduleNoticeAndWarnWhenHmcReplyHasNoRequestVersion() {
         // given
         when(hmcHearingService.getHearing(CASE_REF, HEARING_ID)).thenReturn(hearing(null));
 
@@ -137,12 +137,12 @@ class HmcHearingRetrievalHandlerTest {
         verifyNoInteractions(hmcHearingNoticeScheduler);
         assertThat(logAppender.list).anySatisfy(event -> {
             assertThat(event.getLevel()).isEqualTo(Level.WARN);
-            assertThat(event.getFormattedMessage()).contains(HEARING_ID, CASE_REF, "no response version");
+            assertThat(event.getFormattedMessage()).contains(HEARING_ID, CASE_REF, "no request version");
         });
     }
 
     @Test
-    void shouldNotScheduleNoticeWhenHmcReplyHasNoHearingResponse() {
+    void shouldNotScheduleNoticeWhenHmcReplyHasNoRequestDetails() {
         // given
         when(hmcHearingService.getHearing(CASE_REF, HEARING_ID)).thenReturn(new GetHearingResponse());
 
@@ -182,11 +182,11 @@ class HmcHearingRetrievalHandlerTest {
         return message;
     }
 
-    private static GetHearingResponse hearing(Integer responseVersion) {
-        HearingResponse hearingResponse = new HearingResponse();
-        hearingResponse.setResponseVersion(responseVersion);
+    private static GetHearingResponse hearing(Integer requestVersion) {
+        RequestDetails requestDetails = new RequestDetails();
+        requestDetails.setVersionNumber(requestVersion);
         GetHearingResponse hearing = new GetHearingResponse();
-        hearing.setHearingResponse(hearingResponse);
+        hearing.setRequestDetails(requestDetails);
         return hearing;
     }
 }

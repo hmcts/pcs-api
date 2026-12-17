@@ -76,10 +76,10 @@ public class HmcHearingNoticeTaskComponent {
     }
 
     /**
-     * The first run uses the data stored when the task was scheduled, fetched from HMC moments before. A retry gets
-     * the hearing from HMC again, so data that was missing can arrive. The task is removed without a notice if the
-     * hearing is no longer listed and fixed, or has been relisted under a newer HMC response version, which has a task
-     * of its own. It fails, and so is retried, while mandatory data is still missing.
+     * The first run uses the data stored when the task was scheduled. A retry gets the hearing from HMC again, so data
+     * that was missing can arrive. The task is removed without a notice if the hearing is no longer listed and fixed,
+     * or its request has been amended to a newer version, which has a task of its own. It fails, and so is retried,
+     * while mandatory data is still missing.
      */
     private CompletionHandler<HmcHearingNoticeTaskData> run(TaskInstance<HmcHearingNoticeTaskData> taskInstance,
                                                             ExecutionContext executionContext) {
@@ -100,11 +100,12 @@ public class HmcHearingNoticeTaskComponent {
                 return new CompletionHandler.OnCompleteRemove<>();
             }
 
-            Integer responseVersion = HmcHearingNoticeTaskData.responseVersion(hearing);
-            if (responseVersion != null && !Objects.equals(responseVersion, data.getPlannedHearingVersion())) {
-                log.info("Hearing notice task {} removed without a notice: hearing {} on case {} is now at planned "
+            Integer requestVersion = HmcHearingNoticeTaskData.requestVersionNumber(hearing);
+            if (requestVersion != null
+                && !Objects.equals(requestVersion, data.getRequestVersion())) {
+                log.info("Hearing notice task {} removed without a notice: hearing {} on case {} is now at request "
                              + "version {}, not {}", taskInstance.getId(), data.getHmcHearingId(),
-                         data.getCaseReference(), responseVersion, data.getPlannedHearingVersion());
+                         data.getCaseReference(), requestVersion, data.getRequestVersion());
                 return new CompletionHandler.OnCompleteRemove<>();
             }
 
@@ -118,9 +119,8 @@ public class HmcHearingNoticeTaskComponent {
                                                                 String.join(", ", missing)));
         }
 
-        log.info("Hearing notice task {} ran for hearing {} planned version {} request version {} on case {}: "
-                     + "notice data is ready", taskInstance.getId(), data.getHmcHearingId(),
-                 data.getPlannedHearingVersion(), data.getRequestVersion(), data.getCaseReference());
+        log.info("Hearing notice task {} ran for hearing {} request version {} on case {}: notice data is ready",
+                 taskInstance.getId(), data.getHmcHearingId(), data.getRequestVersion(), data.getCaseReference());
         return new CompletionHandler.OnCompleteRemove<>();
     }
 

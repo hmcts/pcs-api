@@ -27,7 +27,7 @@ import uk.gov.hmcts.reform.pcs.ccd.task.HmcHearingNoticeTaskComponent.MissingHea
 import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingDaySchedule;
 import uk.gov.hmcts.reform.pcs.hearings.model.HearingDetails;
-import uk.gov.hmcts.reform.pcs.hearings.model.HearingResponse;
+import uk.gov.hmcts.reform.pcs.hearings.model.HearingListingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.RequestDetails;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingService;
 
@@ -49,7 +49,7 @@ class HmcHearingNoticeTaskComponentTest {
     private static final long CASE_REFERENCE = 1234567890123456L;
     private static final String CASE_REF = String.valueOf(CASE_REFERENCE);
     private static final String HMC_HEARING_ID = "2000000123";
-    private static final String TASK_ID = HMC_HEARING_ID + "-p2";
+    private static final String TASK_ID = HMC_HEARING_ID + "-v2";
     private static final LocalDateTime START = LocalDateTime.of(2027, 1, 11, 10, 0);
 
     @Mock
@@ -106,11 +106,11 @@ class HmcHearingNoticeTaskComponentTest {
         verifyNoInteractions(hmcHearingService);
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
             .startsWith("Hearing notice task " + TASK_ID + " ran")
-            .contains(HMC_HEARING_ID, "planned version 2", "request version 1", CASE_REF));
+            .contains(HMC_HEARING_ID, "request version 2", CASE_REF, "notice data is ready"));
     }
 
     @Test
-    void shouldFailOnTheFirstRunWhenMandatoryDataIsMissingSoTheTaskIsRetried() {
+    void shouldFailOnTheFirstRunWhenTheStoredDataIsMissingMandatoryFields() {
         // given
         TaskInstance<HmcHearingNoticeTaskData> instance = instance(taskDataWithoutPriorityOrDays());
         givenRun(instance, 0);
@@ -119,13 +119,13 @@ class HmcHearingNoticeTaskComponentTest {
         // then
         assertThatThrownBy(() -> execute(instance))
             .isInstanceOf(MissingHearingNoticeDataException.class)
-            .hasMessage("Hearing " + HMC_HEARING_ID + " on case " + CASE_REF + " is missing hearingDays, "
-                            + "hearingPriority");
+            .hasMessage("Hearing " + HMC_HEARING_ID + " on case " + CASE_REF
+                            + " is missing hearingDays, hearingPriority");
         verifyNoInteractions(hmcHearingService);
     }
 
     @Test
-    void shouldGetTheHearingFromHmcAgainOnARetryAndUseItsData() {
+    void shouldGetTheHearingFromHmcOnARetryAndCompleteWhenTheDataHasArrived() {
         // given
         TaskInstance<HmcHearingNoticeTaskData> instance = instance(taskDataWithoutPriorityOrDays());
         givenRun(instance, 1);
@@ -153,7 +153,7 @@ class HmcHearingNoticeTaskComponentTest {
         // then
         assertThatThrownBy(() -> execute(instance))
             .isInstanceOf(MissingHearingNoticeDataException.class)
-            .hasMessageEndingWith("is missing hearingPriority");
+            .hasMessage("Hearing " + HMC_HEARING_ID + " on case " + CASE_REF + " is missing hearingPriority");
     }
 
     @ParameterizedTest
@@ -164,9 +164,10 @@ class HmcHearingNoticeTaskComponentTest {
         "LISTED, PROVISIONAL",
         "null, null"
     })
-    void shouldRemoveTheTaskWithoutANoticeWhenTheHearingIsNoLongerListedAndFixed(String status, String listing) {
+    void shouldRemoveTheTaskOnARetryWithoutANoticeWhenTheHearingIsNoLongerListedAndFixed(String status,
+                                                                                          String listing) {
         // given
-        TaskInstance<HmcHearingNoticeTaskData> instance = instance(taskDataWithoutPriorityOrDays());
+        TaskInstance<HmcHearingNoticeTaskData> instance = instance(completeTaskData());
         givenRun(instance, 1);
         when(hmcHearingService.getHearing(CASE_REF, HMC_HEARING_ID))
             .thenReturn(hearing(status, listing, 2, "Standard"));
@@ -183,9 +184,9 @@ class HmcHearingNoticeTaskComponentTest {
     }
 
     @Test
-    void shouldRemoveTheTaskWithoutANoticeWhenTheHearingHasANewerVersion() {
+    void shouldRemoveTheTaskOnARetryWithoutANoticeWhenTheRequestHasANewerVersion() {
         // given
-        TaskInstance<HmcHearingNoticeTaskData> instance = instance(taskDataWithoutPriorityOrDays());
+        TaskInstance<HmcHearingNoticeTaskData> instance = instance(completeTaskData());
         givenRun(instance, 1);
         when(hmcHearingService.getHearing(CASE_REF, HMC_HEARING_ID))
             .thenReturn(hearing("LISTED", "FIXED", 3, "Standard"));
@@ -197,14 +198,14 @@ class HmcHearingNoticeTaskComponentTest {
         assertThat(result).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
         assertThat(logMessages()).anySatisfy(message -> assertThat(message)
             .startsWith("Hearing notice task " + TASK_ID + " removed without a notice")
-            .contains("planned version 3, not 2"));
+            .contains("request version 3, not 2"));
         assertThat(logMessages()).noneMatch(message -> message.contains("notice data is ready"));
     }
 
     @Test
-    void shouldFailSoTheTaskIsRetriedWhenHmcCannotBeReachedOnARetry() {
+    void shouldFailAgainOnARetryWhenHmcCannotBeReached() {
         // given
-        TaskInstance<HmcHearingNoticeTaskData> instance = instance(taskDataWithoutPriorityOrDays());
+        TaskInstance<HmcHearingNoticeTaskData> instance = instance(completeTaskData());
         givenRun(instance, 1);
         when(hmcHearingService.getHearing(CASE_REF, HMC_HEARING_ID))
             .thenThrow(new IllegalStateException("HMC unavailable"));
@@ -295,8 +296,7 @@ class HmcHearingNoticeTaskComponentTest {
         return HmcHearingNoticeTaskData.builder()
             .caseReference(CASE_REFERENCE)
             .hmcHearingId(HMC_HEARING_ID)
-            .requestVersion(1)
-            .plannedHearingVersion(2)
+            .requestVersion(2)
             .hearingDays(List.of(new HearingDay(START, 60, "231596")))
             .hearingTypeKey("AAA3-FPH")
             .hearingChannelKeys(List.of("INTER"))
@@ -308,18 +308,16 @@ class HmcHearingNoticeTaskComponentTest {
         return HmcHearingNoticeTaskData.builder()
             .caseReference(CASE_REFERENCE)
             .hmcHearingId(HMC_HEARING_ID)
-            .requestVersion(1)
-            .plannedHearingVersion(2)
+            .requestVersion(2)
             .hearingDays(List.of())
             .hearingTypeKey("AAA3-FPH")
             .hearingChannelKeys(List.of("INTER"))
             .build();
     }
 
-    private static GetHearingResponse hearing(String status, String listingStatus, int responseVersion,
-                                              String priority) {
+    private static GetHearingResponse hearing(String status, String listingStatus, Integer version, String priority) {
         RequestDetails requestDetails = new RequestDetails();
-        requestDetails.setVersionNumber(1);
+        requestDetails.setVersionNumber(version);
         requestDetails.setStatus(status);
         HearingDetails details = new HearingDetails();
         details.setHearingType("AAA3-FPH");
@@ -329,14 +327,14 @@ class HmcHearingNoticeTaskComponentTest {
         day.setHearingStartDateTime(START);
         day.setHearingEndDateTime(START.plusHours(1));
         day.setHearingVenueId("231596");
-        HearingResponse hearingResponse = new HearingResponse();
-        hearingResponse.setResponseVersion(responseVersion);
-        hearingResponse.setListingStatus(listingStatus);
-        hearingResponse.setHearingDaySchedule(List.of(day));
+        HearingListingResponse listing = new HearingListingResponse();
+        listing.setListingStatus(listingStatus);
+        listing.setRequestVersion(version);
+        listing.setHearingDaySchedule(List.of(day));
         GetHearingResponse hearing = new GetHearingResponse();
         hearing.setRequestDetails(requestDetails);
         hearing.setHearingDetails(details);
-        hearing.setHearingResponse(hearingResponse);
+        hearing.setHearingResponse(listing);
         return hearing;
     }
 }
