@@ -11,7 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.W
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.PropertyAccessDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskCategory;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantOfRestitutionEntity;
 
 import java.util.HashSet;
@@ -79,7 +79,7 @@ public class WarrantOfRestitutionMapper {
     }
 
     public WarrantOfRestitutionEntity toEntity(EnforcementOrder enforcementOrder,
-                                               EnforcementOrderEntity enforcementOrderEntity) {
+                                               EnforcementApplicationEntity enforcementOrderEntity) {
         WarrantOfRestitutionEntity warrantOfRestitutionEntity = WarrantOfRestitutionEntity.builder()
                 .enfApplication(enforcementOrderEntity).build();
         if (enforcementOrder.getWarrantOfRestitutionDetails() != null) {

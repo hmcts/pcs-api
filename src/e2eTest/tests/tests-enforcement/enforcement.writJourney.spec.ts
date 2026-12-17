@@ -22,11 +22,11 @@ import {
   defendantInBreathingSpace,
   enforcementApplication,
   languageUsed, missedPayments,
-  nameAndAddressForEviction, statementOfTruth, statementOfTruthWrit,
+  nameAndAddressForEviction, statementOfTruth, caseSummary,
 } from '@data/index.selector.enforcement';
-import { caseSummary } from '@data/page-data-figma/page-data-enforcement-figma';
 import { confirm } from '@data/page-data-figma/page-data-enforcement-figma/confirm.page.data';
 import {home} from "@data/page-data-cy";
+import { chooseAnApplication } from '@data/index.selector.genApps';
 
 let payClaimFeeWrit: ReturnType<typeof payTheClaimFeeConfirm>;
 let sotWrit: ReturnType<typeof statementOfTruth>;
@@ -398,7 +398,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
   test('Writ - As a Claimant I apply for a "Writ of Possession" through the General Application journey @enforcement', {
     annotation: {
       type: 'issue',
-      description: 'General application journey is a placeholder for now,this test will be fully etched out when this is ready to be developed',
+      description: 'General application journey is a placeholder for now, this test will be fully etched out when this is ready to be developed',
     },
   },
     async () => {
@@ -425,5 +425,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       await performValidation('mainHeader', changeNameAddress.mainHeader);
       await performAction('clickButton', changeNameAddress.continueButton);
       await performValidation('errorMessage', { header: changeNameAddress.eventCouldNotBeCreatedErrorMessageHeader, message: changeNameAddress.errMessageDynamic });
+
+      await performAction('clickLinkAndVerifyNewTabTitle', changeNameAddress.askTheJudgeParagraph, chooseAnApplication.mainHeader);
     });
 });

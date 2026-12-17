@@ -7,7 +7,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.writ.WritDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 
@@ -45,7 +45,7 @@ class EnforcementDMTest {
      * - Console output shows missing fields on every test run
      * - Test passes/fails based on whether implementation is complete
      * GOAL: Achieve "Entity Graph: COMPLETE" status
-     * @see EnforcementOrderEntity
+     * @see EnforcementApplicationEntity
      * @see EnforcementOrder
      */
     @Test
@@ -53,7 +53,7 @@ class EnforcementDMTest {
         domainDataModelSupportHelper = new DomainDataModelSupportHelper(EnforcementOrder.class);
         domainDataModelSupportHelper.addClassesToIgnore(ClaimEntity.class);
         List<DomainDataModelSupportHelper.MissingCCDFieldInfo> missingFields =
-            domainDataModelSupportHelper.findMissingCCDFields(EnforcementOrderEntity.class);
+            domainDataModelSupportHelper.findMissingCCDFields(EnforcementApplicationEntity.class);
 
         consoleOutput(missingFields);
 
@@ -67,7 +67,7 @@ class EnforcementDMTest {
     void shouldCaptureAllMissingEntityFieldsFromTheEnforcementWarrantDetailsDomain() throws IOException {
         domainDataModelSupportHelper = new DomainDataModelSupportHelper(WarrantDetails.class);
         domainDataModelSupportHelper.addClassesToIgnore(EnforcementOrder.class, ClaimEntity.class,
-                                                        EnforcementOrderEntity.class,
+                                                        EnforcementApplicationEntity.class,
                                                         RiskDetails.class, WritDetails.class);
         domainDataModelSupportHelper.addFieldsToIgnore("enforcementOrder", "writDetails",
                                                        "enforcementLanguageUsed", "anyRiskToBailiff",
@@ -89,7 +89,7 @@ class EnforcementDMTest {
     void shouldCaptureAllMissingEntityFieldsFromTheEnforcementWritDetailsDomain() throws IOException {
         domainDataModelSupportHelper = new DomainDataModelSupportHelper(WritDetails.class);
         domainDataModelSupportHelper.addClassesToIgnore(EnforcementOrder.class, ClaimEntity.class,
-                                                        EnforcementOrderEntity.class,
+                                                        EnforcementApplicationEntity.class,
                                                         RiskDetails.class, WarrantDetails.class);
         // showChangeNameAddressPage is not stored with this to flow path but used in the show conditions.
         domainDataModelSupportHelper.addFieldsToIgnore("enforcementOrder", "warrantDetails",
@@ -138,9 +138,9 @@ class EnforcementDMTest {
     private void generateReport() throws IOException {
         File tempFile = File.createTempFile("missing_entity_representation_for_ccd_fields_report_",
                                             ".txt");
-        if (!domainDataModelSupportHelper.findMissingCCDFields(EnforcementOrderEntity.class).isEmpty()) {
+        if (!domainDataModelSupportHelper.findMissingCCDFields(EnforcementApplicationEntity.class).isEmpty()) {
             try (PrintWriter writer = new PrintWriter(new FileWriter(tempFile))) {
-                domainDataModelSupportHelper.printMissingCCDFields(writer, EnforcementOrderEntity.class);
+                domainDataModelSupportHelper.printMissingCCDFields(writer, EnforcementApplicationEntity.class);
                 System.out.println("Created Missing field report : " + tempFile.getAbsolutePath());
             }
         }

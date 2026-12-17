@@ -19,10 +19,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
-import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
@@ -48,7 +48,7 @@ class EnforcementSubmitEventTest {
     private static final String REFUSAL_EXPECTED_STRING = "This action is not available";
 
     @Mock
-    private EnforcementOrderService enforcementOrderService;
+    private EnforcementApplicationService enforcementOrderService;
     @Mock
     private EventPayload<PCSCase, State> payload;
     @Mock
@@ -90,16 +90,16 @@ class EnforcementSubmitEventTest {
         PartyEntity partyEntity = mock(PartyEntity.class);
         when(partyService.getPrimaryClaimantPartyEntity(any())).thenReturn(partyEntity);
         UUID enforcementApplicationId = UUID.randomUUID();
-        EnforcementOrderEntity enforcementOrderEntity = new EnforcementOrderEntity();
+        EnforcementApplicationEntity enforcementOrderEntity = new EnforcementApplicationEntity();
         enforcementOrderEntity.setId(enforcementApplicationId);
-        when(enforcementOrderService.submitEnforcementOrder(caseReference, enforcementOrder))
+        when(enforcementOrderService.submitEnforcementApplication(caseReference, enforcementOrder))
             .thenReturn(enforcementOrderEntity);
 
         // When
         SubmitResponse<State> response = event.submit(payload);
 
         // Then
-        verify(enforcementOrderService).submitEnforcementOrder(caseReference, enforcementOrder);
+        verify(enforcementOrderService).submitEnforcementApplication(caseReference, enforcementOrder);
         assertThat(response).isNotNull();
         verify(feeService).getFee(any());
         verify(pcsCaseService).loadCase(anyLong());

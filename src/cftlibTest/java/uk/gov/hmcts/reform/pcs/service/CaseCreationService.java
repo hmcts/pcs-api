@@ -46,6 +46,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.List;
+import java.util.UUID;
 
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
 import static uk.gov.hmcts.reform.pcs.utils.TestDataGenerator.createClaimant;
@@ -95,7 +96,7 @@ public class CaseCreationService {
 
         long caseReference = caseDetails.getId();
 
-        PCSCase.PCSCaseBuilder builder = PCSCase.builder()
+        PCSCase.PCSCaseBuilder<?, ?> builder = PCSCase.builder()
             .caseManagementLocationNumber(20262)
             .regionId(1)
             .claimantInformation(createClaimant("CftLibTest Claimant"))
@@ -130,6 +131,8 @@ public class CaseCreationService {
     }
 
     public long createMaximalCase(String authorisation) {
+        // pcs-api records each DM Store file once, so each case needs its own.
+        String rentStatementId = UUID.randomUUID().toString();
 
         PCSCase createData = PCSCase.builder()
             .propertyAddress(AddressUK.builder()
@@ -205,10 +208,10 @@ public class CaseCreationService {
                              .recoveryAttempted(VerticalYesNo.NO)
                              .statementDocuments(List.of(
                                  ListValue.<Document>builder()
-                                     .id("00000000-AA00-0000-A000-A0AA000A0000")
+                                     .id(rentStatementId)
                                      .value(Document.builder()
-                                                .url("http://localhost:9400/documents/00000000-AA00-0000-A000-A0AA000A0000")
-                                                .binaryUrl("http://localhost:9400/documents/00000000-AA00-0000-A000-A0AA000A0000/binary")
+                                                .url("http://localhost:9400/documents/" + rentStatementId)
+                                                .binaryUrl("http://localhost:9400/documents/" + rentStatementId + "/binary")
                                                 .filename("rent-statement.pdf")
                                                 .build())
                                      .build()

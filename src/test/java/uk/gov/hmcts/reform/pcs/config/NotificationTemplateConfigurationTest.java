@@ -41,6 +41,20 @@ public class NotificationTemplateConfigurationTest {
     }
 
     @Test
+    void shouldAlwaysUseReleaseTemplatesForHearingNoticesAndNoOtherEmail() {
+        config.setTemplates(Map.of("notice-of-hearing", "notice-1-4", "hearing-change-notice", "change-1-4",
+            "response-no-counterclaim", RELEASE_TEMPLATE_ID));
+        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
+
+        assertEquals("notice-1-4", config.getTemplateId(EmailTemplate.NOTICE_OF_HEARING));
+        assertEquals("change-1-4", config.getTemplateId(EmailTemplate.HEARING_CHANGE_NOTICE));
+        assertTrue(config.usesRelease14(EmailTemplate.HEARING_CHANGE_NOTICE));
+        assertTrue(config.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE));
+        assertEquals(LEGACY_TEMPLATE_ID, config.getTemplateId(TEST_EMAIL_TEMPLATE));
+        assertFalse(config.usesRelease14(TEST_EMAIL_TEMPLATE));
+    }
+
+    @Test
     void shouldTreatABlankOrMissingTemplateAsNotConfigured() {
         config.setTemplates(Map.of("response-no-counterclaim", RELEASE_TEMPLATE_ID, "hearing-change-notice", ""));
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(true);
@@ -51,6 +65,7 @@ public class NotificationTemplateConfigurationTest {
 
         when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4)).thenReturn(false);
         assertFalse(config.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE));
+        assertFalse(config.isConfigured(EmailTemplate.CITIZEN_CLAIM_ISSUED));
     }
 
     @Test
