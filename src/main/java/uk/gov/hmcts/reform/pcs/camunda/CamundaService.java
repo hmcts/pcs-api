@@ -16,8 +16,6 @@ import uk.gov.hmcts.reform.pcs.ccd.repository.WaTaskRepository;
 import uk.gov.hmcts.reform.pcs.exception.CaseNotFoundException;
 import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
 import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -42,7 +40,6 @@ public class CamundaService {
     private final WorkAllocationWorkflowApi workAllocationWorkflowApi;
     private final AuthTokenGenerator authTokenGenerator;
     private final SchedulerClient schedulerClient;
-    private final FeatureToggleService featureToggleService;
     private final LocationReferenceService locationReferenceService;
     private final PcsCaseRepository pcsCaseRepository;
     private final WaTaskRepository waTaskRepository;
@@ -59,7 +56,6 @@ public class CamundaService {
     public CamundaService(WorkAllocationWorkflowApi workAllocationWorkflowApi,
                           AuthTokenGenerator authTokenGenerator,
                           SchedulerClient schedulerClient,
-                          FeatureToggleService featureToggleService,
                           LocationReferenceService locationReferenceService,
                           PcsCaseRepository pcsCaseRepository,
                           WaTaskRepository waTaskRepository,
@@ -68,7 +64,6 @@ public class CamundaService {
         this.workAllocationWorkflowApi = workAllocationWorkflowApi;
         this.authTokenGenerator = authTokenGenerator;
         this.schedulerClient = schedulerClient;
-        this.featureToggleService = featureToggleService;
         this.locationReferenceService = locationReferenceService;
         this.pcsCaseRepository = pcsCaseRepository;
         this.waTaskRepository = waTaskRepository;
@@ -195,11 +190,6 @@ public class CamundaService {
     }
 
     private void scheduleCamundaRequest(CamundaRequestTaskData taskData, Instant scheduledTo) {
-        if (!featureToggleService.isEnabled(FeatureFlag.CASEWORKER_WA)) {
-            log.info("Skipped scheduling Camunda request for {}", taskData.getCaseReference());
-            return;
-        }
-
         schedulerClient.scheduleIfNotExists(
             CAMUNDA_REQUEST_TASK_DESCRIPTOR
                 .instance(UUID.randomUUID().toString())
@@ -216,11 +206,6 @@ public class CamundaService {
         Boolean urgent,
         String messageId
     ) {
-        if (!featureToggleService.isEnabled(FeatureFlag.CASEWORKER_WA)) {
-            log.info("Skipped creating task for {}", caseId);
-            return;
-        }
-
         log.info("Creating task for {}", caseId);
         Map<String, DmnValue<?>> processVariables = new ConcurrentHashMap<>();
 
@@ -285,11 +270,6 @@ public class CamundaService {
 
     /** Cancels the case's tasks in every one of the process categories. */
     private void requestTaskCancellation(Long caseId, TaskType taskType, List<String> processCategories) {
-        if (!featureToggleService.isEnabled(FeatureFlag.CASEWORKER_WA)) {
-            log.info("Skipped cancelling task for {}", caseId);
-            return;
-        }
-
         Map<String, DmnValue<?>> correlationKeys = new ConcurrentHashMap<>();
         correlationKeys.put("caseId", dmnStringValue(caseId.toString()));
         processCategories.forEach(category -> correlationKeys.put(PROCESS_CATEGORY + category, dmnBooleanValue(true)));
