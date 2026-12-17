@@ -81,7 +81,7 @@ test.afterEach(async () => {
   PageContentValidation.finaliseTest();
 });
 
-test.describe('Judicial Orders - As a Judge Make an Order journey', async () => {
+test.describe('Judicial Orders - As a Judge Make an Order journey @HO', async () => {
   test('Judicial Orders - Judge creates an order to List the application for hearing',
     {
       tag: ['@HO'],
@@ -544,6 +544,121 @@ test.describe('Judicial Orders - As a Judge Make an Order journey', async () => 
       });
 
       await test.step(`Then the user validates the order preview, which has no clause for the applications`, async () => {
+        await performAction('validateOrderPreview', { judicialUser: user.judicialJudgeUser });
+      });
+
+      await test.step(`And the user confirms and makes the judicial order`, async () => {
+        await performAction('confirmMakeJudicialOrder', { submitPayload: submitPayload });
+      });
+
+      if (makeAnOrder.runE2E === 'YES') {
+
+        await test.step(`Given the hearing centre admin logs in to the Manage Cases application`, async () => {
+          await clearBrowserSession(page, context);
+          await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}`);
+          await page.context().pages()[0].bringToFront();
+          await dismissCookieBanner(page, 'additional');
+          await performAction('login', user.hearingCenterAdmin);
+          await dismissCookieBanner(page, 'analytics');
+        });
+
+        await test.step(`And the user navigates to the case summary page`, async () => {
+          await performAction('navigateToUrl', `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}#Summary`);
+          await performValidation('mainHeader', home.caseSummary);
+        });
+
+        await test.step(`When the user assigns the "Confirm order review" task to themselves`, async () => {
+          await performAction('clickTab', home.tasks);
+          await performAction('assignTaskToMe', 'Confirm order review');
+        });
+
+        await test.step(`Then the user reviews the order and validates the details`, async () => {
+          await performAction('reviewOrderAndValidate', {
+            taskName: 'Confirm order review',
+            submitPayload: submitPayload
+          });
+        });
+
+        await test.step(`And the user records and issues the order`, async () => {
+          await performAction('recordAndIssueOrder', { submitPayload: submitPayload });
+          await performAction('checkYourAnswersAndIssueOrder',{ submitPayload: submitPayload });
+        });
+
+        await test.step(`Then the user sees the order issued confirmation and returns to the case summary`, async () => {
+          await performAction('confirmOrderIssued', { submitPayload: submitPayload });
+        });
+
+        await test.step(`Then the user sees the order document in the Case File view`, async () => {
+          await performAction('clickTab', home.caseFileView);
+          await performAction('validateCaseFileViewIndividualFolder', {
+            folder: 'Orders and Notice of Hearings',
+            caseWorkerUpload: [makeAnOrder.finalOrderHiddenDoc]
+          });
+        });
+      }
+    });
+
+  test('Judicial Orders - Judge creates an order deciding the application Freeform in their own wording',
+    {
+      tag: ['@HO'],
+      annotation: [
+        { type: 'jira', description: `The corresponding jira ticket : https://hmcts.atlassian.net/browse/HDPI-7447` },
+      ],
+    },
+    async ({ page, context }) => {
+      await performAction('fetchCurrentUserAPI', { email: user.judicialJudgeUser.email });
+      const recitalTextInput = CaseManagementCommonUtils.generateRandomString(makeAnOrder.recitalParagraphHiddenTextInput);
+      await test.step(`Given the user selects the "Make an Order" event from the event dropdown`, async () => {
+        await performAction('selectAnEvent', { eventType: caseSummary.makeAnOrder });
+        await performValidation('mainHeader', makeAnOrder.mainHeader);
+      });
+
+      await test.step(`When the user provides the recital details in make an order`, async () => {
+        await performAction('makeAnOrderRecitalSection', {
+          submitPayload: submitPayload,
+          recitalCheckBox: makeAnOrder.recitalCheckBox,
+          textLabel: makeAnOrder.recitalParagraphHiddenTextLabel,
+          recitalInput: recitalTextInput,
+        });
+      });
+
+      await test.step(`And the user selects "Freeform" for each application`, async () => {
+        for (const [index] of defendantUserDetails.entries()) {
+          await performAction('makeAnOrderApplicationsSection', {
+            question: `${makeAnOrder.appDecisionHiddenQuestion} GA${index + 1}?`,
+            option: makeAnOrder.decisionHiddenOptions[5],
+            appType: `GA${index + 1}: Adjourn the hearing`,
+            index: index
+          });
+        }
+      });
+
+      await test.step(`And the user adjourns the claim generally`, async () => {
+        await performAction('makeAnOrderClaimSection', {
+          ...claimAdjournmentTab,
+          submitPayload: submitPayload,
+        });
+      });
+
+      await test.step(`And the user provides the costs details`, async () => {
+        await performAction('makeAnOrderCostsSection', {
+          question: makeAnOrder.neitherPartyQuestion,
+          option: makeAnOrder.neitherPartyCostsRadioOption[Math.floor(Math.random() * makeAnOrder.neitherPartyCostsRadioOption.length)],
+        });
+      });
+
+      await test.step(`And the user provides the notice details`, async () => {
+        await performAction('makeAnOrderNoticeSection', {
+          question: makeAnOrder.noticeQuestion,
+          option: makeAnOrder.noticeRadioOptions[Math.floor(Math.random() * makeAnOrder.noticeRadioOptions.length)],
+        });
+      });
+
+      await test.step(`And the user writes the decision on each application in the order`, async () => {
+        await performAction('writeFreeformDecisionsInOrder');
+      });
+
+      await test.step(`Then the user validates the order preview, which has the judge's own wording for the applications`, async () => {
         await performAction('validateOrderPreview', { judicialUser: user.judicialJudgeUser });
       });
 

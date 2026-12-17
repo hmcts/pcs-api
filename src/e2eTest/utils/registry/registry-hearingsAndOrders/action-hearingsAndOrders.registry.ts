@@ -102,6 +102,7 @@ export class ActionHORegistry {
     ['validateMakeAnOrderErrors', new HearingsAndOrdersAction()],
     ['verifyAdjournmentAnswersRetained', new HearingsAndOrdersAction()],
     ['validateOrderPreview', new HearingsAndOrdersAction()],
+    ['writeFreeformDecisionsInOrder', new HearingsAndOrdersAction()],
     ['confirmMakeJudicialOrder', new HearingsAndOrdersAction()],
     ['skipTestIfFlagOff', new LaunchDarklyAction()],
     ['errorValidationAddJudicialNotes', new ErrorValidationHOAction()],

@@ -9,7 +9,7 @@ import { performActions } from "@utils/controller";
 import { caseInfo, defendantUserDetails } from '../createCaseAPI.action';
 import { confirmOrderReview, makeAnOrder } from "@data/page-data-figma/page-data-judicialOrders-figma";
 import { CaseManagementCommonUtils } from '../custom-actions-caseManagement/caseManagementUtils.action';
-import { ADJ_DATE_IDS, adjournmentItem, calendarDaysFromToday, claimAdjournmentItems, compareOrderLines, costsItem, formatOrderDate, HEARING_FORMAT_WORDING, listedForHearingItem, outrightPossessionItems, suspendedPossessionItems, transferToHighCourtItems } from './hearingAndOrdersUtils.action';
+import { ADJ_DATE_IDS, adjournmentItem, calendarDaysFromToday, claimAdjournmentItems, compareOrderLines, costsItem, formatOrderDate, HEARING_FORMAT_WORDING, listedForHearingItem, outrightPossessionItems, suspendedPossessionItems, transferToHighCourtItems, withoutInsertedClauseMarker } from './hearingAndOrdersUtils.action';
 import { AdjournmentDetails, ApplicationSelection, ClaimAdjournmentInput, CommonOrderSelections, CostsSelection, DateEntry, ExpectedLine, ListedForHearingDetails, ORDINALS, OutrightPossessionInput, OutrightPossessionSelection, POSSESSION_LIST_OPTION, SuspendedPossessionInput, SuspendedPossessionSelection, TimeEstimate } from './hearingsAndOrder.constants';
 import { performAction, performValidation } from '@utils/controller-hearingsAndOrders';
 import { resolveLdFlagged, whenLdFlag, LD_FLAGS } from '../launchDarkly.action';
@@ -53,6 +53,7 @@ export class HearingsAndOrdersAction implements IAction {
       ['makeAnOrderStaffMessage', () => this.makeAnOrderStaffMessage(page, fieldName as actionRecord)],
       ['validateMakeAnOrderErrors', () => this.validateMakeAnOrderErrors(page, fieldName as actionRecord)],
       ['verifyAdjournmentAnswersRetained', () => this.verifyAdjournmentAnswersRetained(page, fieldName as actionRecord)],
+      ['writeFreeformDecisionsInOrder', () => this.writeFreeformDecisionsInOrder(page)],
       ['validateOrderPreview', () => this.validateOrderPreview(page, fieldName as any)],
       ['verifySavedDraftOrderDetails', () => this.verifySavedDraftOrderDetails(page, fieldName as actionRecord)],
       ['makeAnOrderDetailsProvided', () => this.makeAnOrderDetailsProvided(fieldName as actionRecord)],
@@ -528,6 +529,17 @@ export class HearingsAndOrdersAction implements IAction {
           timeEstimate,
           listedForHearing,
           hearingTime,
+        });
+        break;
+
+      case 'Freeform':
+        // A freeform decision generates no wording: the judge writes it in the order (writeFreeformDecisionsInOrder)
+        applicationSelections.push({
+          appType: orderData.appType as string,
+          defendantIndex,
+          decision: appDecision,
+          freeformWording: (orderData.freeformWording as string | undefined)
+            ?? `The ${defendantLabel(defendantIndex)}'s application dated ${getCurrentDate()} is decided as follows: ${generateRandomString(20)}.`,
         });
         break;
 
@@ -1242,6 +1254,51 @@ export class HearingsAndOrdersAction implements IAction {
     commonOrderSelections.noticeDays = await getWorkingDate(noticeDays);
   }
 
+  /**
+   * Writes the judge's wording for each application decided "Freeform" into the order, as new paragraphs straight
+   * after "IT IS ORDERED THAT:". The order cannot be sent without it: a freeform decision generates no wording.
+   */
+  private async writeFreeformDecisionsInOrder(page: Page): Promise<void> {
+    const wordings = applicationSelections
+      .filter(app => app.decision === 'Freeform' && app.freeformWording)
+      .map(app => app.freeformWording as string);
+    if (wordings.length === 0) {
+      throw new Error('No application was decided "Freeform", so there is no wording to write in the order');
+    }
+    const editor = page.getByRole('textbox', { name: 'Order', exact: true });
+    const orderedThat = editor.locator(':scope > p', { hasText: 'IT IS ORDERED THAT:' });
+    await expect(orderedThat).toBeVisible();
+    // Leaving the last form field answered (e.g. a date box) fires its "change", and the form re-renders the order
+    // on change. If that happens on the click into the order, the cursor is moved off "IT IS ORDERED THAT:" and the
+    // wording lands in the last numbered list. So leave the field first, letting the order re-render before the click.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+    // Docweave's Enter adds a new paragraph straight after the clause holding the cursor, wherever in it the cursor is
+    // (other than its very start). So put the cursor inside "IT IS ORDERED THAT:" by clicking on "IS" (not at its very
+    // start, where Enter would add the paragraph before it).
+    // Don't press End to reach the line end: on macOS it moves to the end of the whole order.
+    const cursorInOrderedThat = () =>
+      orderedThat.evaluate(p => {
+        const node = document.getSelection()?.anchorNode;
+        return !!node && p.contains(node);
+      });
+    await expect(async () => {
+      const box = await orderedThat.boundingBox();
+      if (!box) {
+        throw new Error('"IT IS ORDERED THAT:" has no position on the page to click');
+      }
+      await orderedThat.click({ position: { x: 40, y: box.height / 2 } });
+      expect(await cursorInOrderedThat(), 'The cursor is not in "IT IS ORDERED THAT:"').toBe(true);
+    }).toPass({ timeout: LONG_TIMEOUT });
+    for (const wording of wordings) {
+      await page.keyboard.press('Enter');
+      await page.keyboard.type(wording);
+    }
+    for (const wording of wordings) {
+      await expect(editor.locator(':scope > p', { hasText: wording })).toBeVisible();
+    }
+  }
+
   private async validateOrderPreview(page: Page, userData: actionRecord) {
     const editor = page.getByRole('textbox', { name: 'Order', exact: true });
 
@@ -1264,8 +1321,8 @@ export class HearingsAndOrdersAction implements IAction {
       errors = [];
       captured = undefined;
       await expect(editor).toBeVisible();
-      const actualParagraphs = await editor.locator(':scope > p').allInnerTexts();
-      const actualOrders = await editor.locator(':scope > ol > li').allInnerTexts();
+      const actualParagraphs = (await editor.locator(':scope > p').allInnerTexts()).map(withoutInsertedClauseMarker);
+      const actualOrders = (await editor.locator(':scope > ol > li').allInnerTexts()).map(withoutInsertedClauseMarker);
 
       errors = [
         ...compareOrderLines('Paragraph', expectedParagraphs, actualParagraphs.filter(t => normText(t))),
@@ -1416,6 +1473,12 @@ export class HearingsAndOrdersAction implements IAction {
     }
 
     lines.push({ text: 'IT IS ORDERED THAT:' });
+    // The judge's own wording for each freeform decision, written straight after "IT IS ORDERED THAT:"
+    for (const app of applicationSelections) {
+      if (app.decision === 'Freeform' && app.freeformWording) {
+        lines.push({ text: app.freeformWording });
+      }
+    }
     return lines;
   };
 
@@ -1473,6 +1536,9 @@ export class HearingsAndOrdersAction implements IAction {
           break;
         case 'Not dealt with':
           // an application left as it is adds nothing to the order
+          break;
+        case 'Freeform':
+          // the order generates no clause: the judge's wording is a paragraph after "IT IS ORDERED THAT:"
           break;
         default:
           throw new Error(`Application decision "${app.decision}" is not supported by validateOrderPreview yet`);
@@ -1655,8 +1721,8 @@ export class HearingsAndOrdersAction implements IAction {
     const outcome = await expect(async () => {
       errors = [];
       await expect(editor).toBeVisible();
-      const actualParagraphs = await editor.locator(':scope > p').allInnerTexts();
-      const actualOrders = await editor.locator(':scope > ol > li').allInnerTexts();
+      const actualParagraphs = (await editor.locator(':scope > p').allInnerTexts()).map(withoutInsertedClauseMarker);
+      const actualOrders = (await editor.locator(':scope > ol > li').allInnerTexts()).map(withoutInsertedClauseMarker);
       errors = [
         ...compareOrderLines('Paragraph', toExact(expected.paragraphs), actualParagraphs.filter(t => normText(t))),
         ...compareOrderLines('Order', toExact(expected.orders), actualOrders),

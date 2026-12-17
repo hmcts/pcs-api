@@ -90,6 +90,12 @@ export const lineMatches = (actual: string, exp: ExpectedLine): boolean => {
 export const describeLine = (exp: ExpectedLine): string =>
   `${exp.match === 'startsWith' ? 'starts with ' : ''}"${exp.text}"${exp.pattern ? ` + ${exp.pattern}` : ''}`;
 
+/**
+ * A clause the judge types in the order editor is tracked as an insertion: the editor prefixes it with a visually
+ * hidden "Inserted clause." label (next to an undo button) that innerText still reads. Drops that label.
+ */
+export const withoutInsertedClauseMarker = (line: string): string => line.replace(/^\s*Inserted clause\.\s*/, '');
+
 /** Positional compare. Returns readable errors (empty = pass). */
 export const compareOrderLines = (section: string, expected: ExpectedLine[], actual: string[]): string[] => {
   const errors: string[] = [];

@@ -21,6 +21,7 @@ export interface ApplicationSelection {
   listedForHearing?: string;    // which "When the hearing is" option was chosen
   hearingTime?: string;         // "Time of hearing" – only set for "Specific date"
   hearingFormat?: string;       // "Hearing format" label chosen – only set for an adjournment to a further hearing
+  freeformWording?: string;     // the judge's own wording – only set for a "Freeform" decision
 }
 
 /** The quick-date pills offered on date fields. */
