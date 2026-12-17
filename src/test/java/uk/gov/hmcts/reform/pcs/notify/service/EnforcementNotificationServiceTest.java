@@ -3,6 +3,8 @@ package uk.gov.hmcts.reform.pcs.notify.service;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -52,17 +54,19 @@ class EnforcementNotificationServiceTest {
     @InjectMocks
     private EnforcementNotificationService underTest;
 
-    @Test
-    @DisplayName("A warrant for an English case sends the warrant submitted email in English")
-    void givenEnglishCase_whenSendApplicationSubmittedEmail_thenSendEnglishWarrantEmail() {
-        EnforcementOrderEntity order = order(SelectEnforcementType.WARRANT);
+    @ParameterizedTest
+    @CsvSource({"WARRANT, WARRANT_OF_POSSESSION_SUBMITTED", "WRIT, WRIT_OF_POSSESSION_SUBMITTED"})
+    @DisplayName("A warrant or writ for an English case sends its submitted email in English")
+    void givenEnglishCase_whenSendApplicationSubmittedEmail_thenSendEnglishEmail(
+        SelectEnforcementType enforcementType, EnforcementEmailTemplate expectedTemplate) {
+        EnforcementOrderEntity order = order(enforcementType);
         NotificationRecipient recipient = recipientFor(order);
 
         underTest.sendApplicationSubmittedEmail(order);
 
         ArgumentCaptor<TemplatePersonalisation> personalisation =
             ArgumentCaptor.forClass(TemplatePersonalisation.class);
-        verify(emailService).sendEmail(eq(recipient), eq(EnforcementEmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED),
+        verify(emailService).sendEmail(eq(recipient), eq(expectedTemplate),
                                        eq(EmailTemplateLanguage.ENGLISH), personalisation.capture(),
                                        eq(NotificationClaimType.ENFORCEMENT));
         assertThat(personalisation.getValue().toMap())
@@ -71,18 +75,39 @@ class EnforcementNotificationServiceTest {
             .containsEntry("caseName", "Claimant v Defendant");
     }
 
-    @Test
-    @DisplayName("A case in Wales gets the Welsh email")
-    void givenWelshCase_whenSendApplicationSubmittedEmail_thenSendWelshEmail() {
-        EnforcementOrderEntity order = order(SelectEnforcementType.WARRANT);
+    @ParameterizedTest
+    @CsvSource({"WARRANT, WARRANT_OF_POSSESSION_SUBMITTED", "WRIT, WRIT_OF_POSSESSION_SUBMITTED"})
+    @DisplayName("A warrant or writ for a case in Wales sends its submitted email in Welsh")
+    void givenWelshCase_whenSendApplicationSubmittedEmail_thenSendWelshEmail(
+        SelectEnforcementType enforcementType, EnforcementEmailTemplate expectedTemplate) {
+        EnforcementOrderEntity order = order(enforcementType);
         NotificationRecipient recipient = recipientFor(order);
         when(order.getPcsCase().getLegislativeCountry()).thenReturn(LegislativeCountry.WALES);
 
         underTest.sendApplicationSubmittedEmail(order);
 
-        verify(emailService).sendEmail(eq(recipient), eq(EnforcementEmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED),
+        verify(emailService).sendEmail(eq(recipient), eq(expectedTemplate),
                                        eq(EmailTemplateLanguage.WELSH), any(),
                                        eq(NotificationClaimType.ENFORCEMENT));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ENGLAND, ENGLISH", "WALES, WELSH", "SCOTLAND, ENGLISH", "ISLE_OF_MAN, ENGLISH",
+        "CHANNEL_ISLANDS, ENGLISH", "NORTHERN_IRELAND, ENGLISH"})
+    @DisplayName("Only a case in Wales gets the Welsh email")
+    void givenLegislativeCountry_whenSendApplicationSubmittedEmail_thenSendInExpectedLanguage(
+
+        LegislativeCountry legislativeCountry, EmailTemplateLanguage expectedLanguage) {
+        EnforcementOrderEntity order = order(SelectEnforcementType.WRIT);
+
+        NotificationRecipient recipient = recipientFor(order);
+        when(order.getPcsCase().getLegislativeCountry()).thenReturn(legislativeCountry);
+
+        underTest.sendApplicationSubmittedEmail(order);
+
+        verify(emailService).sendEmail(eq(recipient),
+                                       eq(EnforcementEmailTemplate.WRIT_OF_POSSESSION_SUBMITTED),
+                                       eq(expectedLanguage), any(), eq(NotificationClaimType.ENFORCEMENT));
     }
 
     @Test

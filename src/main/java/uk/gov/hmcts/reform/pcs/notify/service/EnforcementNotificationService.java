@@ -66,7 +66,8 @@ public class EnforcementNotificationService {
 
         return switch (enforcementType) {
             case WARRANT -> EnforcementEmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED;
-            case WRIT, WARRANT_OF_RESTITUTION, WRIT_OF_RESTITUTION -> null;
+            case WRIT -> EnforcementEmailTemplate.WRIT_OF_POSSESSION_SUBMITTED;
+            case WARRANT_OF_RESTITUTION, WRIT_OF_RESTITUTION -> null;
         };
     }
 }
