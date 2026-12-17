@@ -33,7 +33,8 @@ public class RiskAssessmentView {
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
         enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)
             .ifPresent(application -> {
-                Collection<String> roles = userRoleService.getCurrentUserCaseRoles(pcsCaseEntity.getCaseReference()).roles();
+                Collection<String> roles
+                    = userRoleService.getCurrentUserCaseRoles(pcsCaseEntity.getCaseReference()).roles();
                 boolean claimantView = hasReadAccess(new RiskAssessmentClaimantAccess(), roles);
                 if (claimantView || userRoleService.isCurrentUserInternal()) {
                     setRiskAssessment(pcsCase, application, claimantView);

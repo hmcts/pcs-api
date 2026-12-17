@@ -1383,7 +1383,7 @@ public class PCSCase {
 
     @CCD(
         searchable = false,
-        access = {BailiffAccess.class}
+        access = {BailiffAccess.class, CaseworkerAccess.class}
     )
     private EnforcementShowConditions enfShowConditions;
 
