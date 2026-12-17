@@ -26,7 +26,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyContactDetailsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyOrganisationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.OrganisationEntity;
@@ -1991,7 +1991,7 @@ class NotificationServiceTest {
         void shouldPersistEnforcementApplicationAndTemplateIntoNotification() {
             EmailNotificationRequest request = createValidEmailRequest();
             request.setTemplateKey(EmailTemplate.ENFORCEMENT_DRAFT_REMINDER_WARRANT.getTemplateKey());
-            EnforcementOrderEntity enfApplication = new EnforcementOrderEntity();
+            EnforcementApplicationEntity enfApplication = new EnforcementApplicationEntity();
 
             when(notificationRepository.save(any())).thenReturn(createCaseNotification());
             when(schedulerClient.scheduleIfNotExists(any())).thenReturn(true);
@@ -2020,7 +2020,7 @@ class NotificationServiceTest {
         @Test
         void shouldEmailWhoeverLastSavedTheApplicationAndLinkTheNotificationToIt() {
             PcsCaseEntity pcsCase = createCase();
-            EnforcementOrderEntity enfApplication = EnforcementOrderEntity.builder()
+            EnforcementApplicationEntity enfApplication = EnforcementApplicationEntity.builder()
                 .pcsCase(pcsCase)
                 .lastSavedByEmail("saver@example.com")
                 .build();
@@ -2048,7 +2048,7 @@ class NotificationServiceTest {
 
         @Test
         void shouldSkipWhenNobodyIsRecordedAsHavingSavedTheApplication() {
-            EnforcementOrderEntity enfApplication = EnforcementOrderEntity.builder().pcsCase(createCase()).build();
+            EnforcementApplicationEntity enfApplication = EnforcementApplicationEntity.builder().pcsCase(createCase()).build();
 
             EmailNotificationResponse response = notificationService.sendEnforcementDraftReminderEmailNotification(
                 enfApplication,

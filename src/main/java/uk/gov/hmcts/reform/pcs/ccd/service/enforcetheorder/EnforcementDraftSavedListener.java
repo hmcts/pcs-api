@@ -18,7 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.builder.DraftSavedListener;
 @AllArgsConstructor
 public class EnforcementDraftSavedListener implements DraftSavedListener {
 
-    private final EnforcementOrderService enforcementOrderService;
+    private final EnforcementApplicationService enforcementApplicationService;
 
     @Override
     public EventId eventId() {
@@ -28,7 +28,7 @@ public class EnforcementDraftSavedListener implements DraftSavedListener {
     @Override
     public void onDraftSaved(long caseReference) {
         try {
-            enforcementOrderService.recordDraftSaved(caseReference);
+            enforcementApplicationService.recordDraftSaved(caseReference);
         } catch (RuntimeException e) {
             log.error("Failed to record who saved the enforcement draft for case {}", caseReference, e);
         }

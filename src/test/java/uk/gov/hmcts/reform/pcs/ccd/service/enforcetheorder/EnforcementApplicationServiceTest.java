@@ -608,17 +608,17 @@ class EnforcementApplicationServiceTest {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
         final EnforcementOrder enforcementOrder = buildEnforcementOrderWithSpecifiedType(WARRANT);
-        EnforcementOrderEntity draft = EnforcementOrderEntity.builder().state(AWAITING_SUBMISSION_TO_HMCTS).build();
-        pcsCaseEntity.setEnforcementOrders(new HashSet<>(Set.of(draft)));
+        EnforcementApplicationEntity draft = EnforcementApplicationEntity.builder().state(AWAITING_SUBMISSION_TO_HMCTS).build();
+        pcsCaseEntity.setEnforcementApplications(new HashSet<>(Set.of(draft)));
 
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
         when(strategyFactory.getStrategy(WARRANT)).thenReturn(mock(EnforcementTypeStrategy.class));
-        when(enforcementOrderRepository.saveAndFlush(any(EnforcementOrderEntity.class)))
+        when(enforcementOrderRepository.saveAndFlush(any(EnforcementApplicationEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
         stubCurrentUser();
 
         // When
-        enforcementOrderService.submitEnforcementOrder(CASE_REFERENCE, enforcementOrder);
+        enforcementApplicationService.submitEnforcementApplication(CASE_REFERENCE, enforcementOrder);
 
         // Then
         assertLastSavedByCurrentUser(draft);
@@ -628,7 +628,7 @@ class EnforcementApplicationServiceTest {
     void shouldRecordWhoSavedTheDraftWithoutChangingItsLastModifiedTime() {
         // Given
         Instant previouslySaved = Instant.parse("2026-01-01T10:00:00Z");
-        EnforcementOrderEntity draft = EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity draft = EnforcementApplicationEntity.builder()
                 .state(AWAITING_SUBMISSION_TO_HMCTS)
                 .lastModifiedAt(previouslySaved)
                 .build();
@@ -638,7 +638,7 @@ class EnforcementApplicationServiceTest {
         stubCurrentUser();
 
         // When
-        enforcementOrderService.recordDraftSaved(CASE_REFERENCE);
+        enforcementApplicationService.recordDraftSaved(CASE_REFERENCE);
 
         // Then
         verify(enforcementOrderRepository).save(draft);
@@ -654,24 +654,24 @@ class EnforcementApplicationServiceTest {
                 .thenReturn(Optional.empty());
 
         // When
-        enforcementOrderService.recordDraftSaved(CASE_REFERENCE);
+        enforcementApplicationService.recordDraftSaved(CASE_REFERENCE);
 
         // Then
-        verify(enforcementOrderRepository, never()).save(any(EnforcementOrderEntity.class));
+        verify(enforcementOrderRepository, never()).save(any(EnforcementApplicationEntity.class));
         verifyNoMoreInteractions(securityContextService);
     }
 
     @Test
     void shouldNotRecordSaverWhenThereIsNoCurrentUser() {
         // Given
-        EnforcementOrderEntity draft = EnforcementOrderEntity.builder().state(AWAITING_SUBMISSION_TO_HMCTS).build();
+        EnforcementApplicationEntity draft = EnforcementApplicationEntity.builder().state(AWAITING_SUBMISSION_TO_HMCTS).build();
         when(enforcementOrderRepository
                 .findFirstByPcsCaseCaseReferenceAndState(CASE_REFERENCE, AWAITING_SUBMISSION_TO_HMCTS))
                 .thenReturn(Optional.of(draft));
         when(securityContextService.getCurrentUserDetails()).thenReturn(null);
 
         // When
-        enforcementOrderService.recordDraftSaved(CASE_REFERENCE);
+        enforcementApplicationService.recordDraftSaved(CASE_REFERENCE);
 
         // Then
         assertThat(draft.getLastSavedByEmail()).isNull();
@@ -689,7 +689,7 @@ class EnforcementApplicationServiceTest {
         when(securityContextService.toUserId("user-id")).thenReturn("user-id");
     }
 
-    private static void assertLastSavedByCurrentUser(EnforcementOrderEntity entity) {
+    private static void assertLastSavedByCurrentUser(EnforcementApplicationEntity entity) {
         assertThat(entity.getLastSavedByUserId()).isEqualTo("user-id");
         assertThat(entity.getLastSavedByEmail()).isEqualTo("saver@example.com");
         assertThat(entity.getLastSavedByFirstName()).isEqualTo("Sam");

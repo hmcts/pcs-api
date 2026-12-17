@@ -19,7 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.OrganisationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
@@ -208,7 +208,7 @@ public class NotificationPersonalisationFactory {
      * @param deletionDate the date the draft will be deleted, sent in English ({@code deletionDate}) and Welsh
      *                     ({@code deletionDateCy})
      */
-    public EnforcementDraftReminderPersonalisation enforcementDraftReminder(EnforcementOrderEntity enfApplication,
+    public EnforcementDraftReminderPersonalisation enforcementDraftReminder(EnforcementApplicationEntity enfApplication,
                                                                             LocalDate deletionDate) {
         PcsCaseEntity pcsCase = enfApplication.getPcsCase();
         String caseReference = pcsCase.getCaseReference().toString();

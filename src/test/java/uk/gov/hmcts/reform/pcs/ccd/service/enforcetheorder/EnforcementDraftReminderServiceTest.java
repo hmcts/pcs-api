@@ -19,7 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.CasePartyFlagEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DraftCaseDataRepository;
@@ -138,7 +138,7 @@ class EnforcementDraftReminderServiceTest {
     @Test
     void shouldRemindAwaitingSubmissionApplicationUsingTheTypeAndSaveTimeOfTheDraft() {
         // Given: the application row changed recently, but the deletion clock runs from the draft
-        EnforcementOrderEntity application = application(AWAITING_SUBMISSION_TO_HMCTS, emptyEnforcementOrder());
+        EnforcementApplicationEntity application = application(AWAITING_SUBMISSION_TO_HMCTS, emptyEnforcementOrder());
         application.setLastModifiedAt(NOW);
         dueApplications(application);
         draftWithType(WRIT);
@@ -158,7 +158,7 @@ class EnforcementDraftReminderServiceTest {
     @Test
     void shouldRemindSubmittedApplicationUsingTheTypeInTheApplication() {
         // Given
-        EnforcementOrderEntity application = application(PENDING_CASE_ISSUED, enforcementOrder(WARRANT));
+        EnforcementApplicationEntity application = application(PENDING_CASE_ISSUED, enforcementOrder(WARRANT));
         dueApplications(application);
         EnforcementDraftReminderPersonalisation personalisation = personalisationFor(application);
         emailScheduled(application, ENFORCEMENT_DRAFT_REMINDER_WARRANT, personalisation);
@@ -176,7 +176,7 @@ class EnforcementDraftReminderServiceTest {
     @Test
     void shouldSendWelshReminderWhenTheCaseHasTheWelshFlag() {
         // Given
-        EnforcementOrderEntity application = application(PENDING_CASE_ISSUED, enforcementOrder(WARRANT));
+        EnforcementApplicationEntity application = application(PENDING_CASE_ISSUED, enforcementOrder(WARRANT));
         CaseFlagEntity welshFlag = new CaseFlagEntity();
         application.getPcsCase().setCaseFlags(List.of(welshFlag));
         when(caseFlagService.isWelshCommunicationsPreference(welshFlag)).thenReturn(true);
@@ -195,7 +195,7 @@ class EnforcementDraftReminderServiceTest {
     @Test
     void shouldSendWelshReminderWhenTheClaimantHasTheWelshFlag() {
         // Given
-        EnforcementOrderEntity application = application(PENDING_CASE_ISSUED, enforcementOrder(WRIT));
+        EnforcementApplicationEntity application = application(PENDING_CASE_ISSUED, enforcementOrder(WRIT));
         CasePartyFlagEntity welshFlag = new CasePartyFlagEntity();
         PartyEntity claimant = new PartyEntity();
         claimant.setDefendantFlags(List.of(welshFlag));
@@ -216,7 +216,7 @@ class EnforcementDraftReminderServiceTest {
     @Test
     void shouldSkipApplicationWhenTheEnforcementTypeCannotBeFound() {
         // Given
-        EnforcementOrderEntity application = application(AWAITING_SUBMISSION_TO_HMCTS, emptyEnforcementOrder());
+        EnforcementApplicationEntity application = application(AWAITING_SUBMISSION_TO_HMCTS, emptyEnforcementOrder());
         dueApplications(application);
         when(draftCaseDataRepository.findFirstByCaseReferenceAndEventIdOrderByLastModifiedAtDesc(
             CASE_REFERENCE, EventId.enforceTheOrder)).thenReturn(Optional.empty());
@@ -233,7 +233,7 @@ class EnforcementDraftReminderServiceTest {
     @Test
     void shouldSkipAwaitingApplicationWithNoSavedDraft() {
         // Given
-        EnforcementOrderEntity application = application(AWAITING_SUBMISSION_TO_HMCTS, enforcementOrder(WARRANT));
+        EnforcementApplicationEntity application = application(AWAITING_SUBMISSION_TO_HMCTS, enforcementOrder(WARRANT));
         dueApplications(application);
         when(draftCaseDataRepository.findEarliestLastModifiedAt(CASE_REFERENCE, EventId.enforceTheOrder))
             .thenReturn(Optional.empty());
@@ -249,7 +249,7 @@ class EnforcementDraftReminderServiceTest {
     @Test
     void shouldNotMarkReminderSentWhenNoEmailWasScheduled() {
         // Given
-        EnforcementOrderEntity application = application(PENDING_CASE_ISSUED, enforcementOrder(WARRANT));
+        EnforcementApplicationEntity application = application(PENDING_CASE_ISSUED, enforcementOrder(WARRANT));
         dueApplications(application);
         when(personalisationFactory.enforcementDraftReminder(any(), any()))
             .thenReturn(EnforcementDraftReminderPersonalisation.builder().build());
@@ -267,8 +267,8 @@ class EnforcementDraftReminderServiceTest {
     @Test
     void shouldCarryOnWithOtherApplicationsWhenOneFails() {
         // Given
-        EnforcementOrderEntity failing = application(PENDING_CASE_ISSUED, enforcementOrder(WARRANT));
-        EnforcementOrderEntity succeeding = application(PENDING_CASE_ISSUED, enforcementOrder(WRIT));
+        EnforcementApplicationEntity failing = application(PENDING_CASE_ISSUED, enforcementOrder(WARRANT));
+        EnforcementApplicationEntity succeeding = application(PENDING_CASE_ISSUED, enforcementOrder(WRIT));
         dueApplications(failing, succeeding);
         when(personalisationFactory.enforcementDraftReminder(any(), any()))
             .thenReturn(EnforcementDraftReminderPersonalisation.builder().build());
@@ -324,13 +324,13 @@ class EnforcementDraftReminderServiceTest {
         );
     }
 
-    private static EnforcementOrderEntity application(EnforcementState state, EnforcementOrder enforcementOrder) {
+    private static EnforcementApplicationEntity application(EnforcementState state, EnforcementOrder enforcementOrder) {
 
         PcsCaseEntity pcsCase = new PcsCaseEntity();
         pcsCase.setCaseReference(CASE_REFERENCE);
         pcsCase.setClaims(List.of(new ClaimEntity()));
 
-        return EnforcementOrderEntity.builder()
+        return EnforcementApplicationEntity.builder()
             .id(UUID.randomUUID())
             .state(state)
             .pcsCase(pcsCase)
@@ -359,12 +359,12 @@ class EnforcementDraftReminderServiceTest {
      * Returns the applications from the finder for their state. An awaiting application's draft was last saved at
      * {@link #LAST_SAVED}.
      */
-    private void dueApplications(EnforcementOrderEntity... applications) {
+    private void dueApplications(EnforcementApplicationEntity... applications) {
         when(enforcementOrderRepository.findIdsOfAwaitingApplicationsDueDraftReminder(any(), any(), any(), any()))
             .thenReturn(idsInState(AWAITING_SUBMISSION_TO_HMCTS, applications));
         when(enforcementOrderRepository.findIdsOfSubmittedApplicationsDueDraftReminder(any(), any(), any()))
             .thenReturn(idsInState(PENDING_CASE_ISSUED, applications));
-        for (EnforcementOrderEntity application : applications) {
+        for (EnforcementApplicationEntity application : applications) {
             when(enforcementOrderRepository.findById(application.getId())).thenReturn(Optional.of(application));
             if (application.getState() == AWAITING_SUBMISSION_TO_HMCTS) {
                 lenient().when(draftCaseDataRepository.findEarliestLastModifiedAt(
@@ -373,10 +373,10 @@ class EnforcementDraftReminderServiceTest {
         }
     }
 
-    private static List<UUID> idsInState(EnforcementState state, EnforcementOrderEntity... applications) {
+    private static List<UUID> idsInState(EnforcementState state, EnforcementApplicationEntity... applications) {
         return Stream.of(applications)
             .filter(application -> application.getState() == state)
-            .map(EnforcementOrderEntity::getId)
+            .map(EnforcementApplicationEntity::getId)
             .toList();
     }
 
@@ -389,14 +389,14 @@ class EnforcementDraftReminderServiceTest {
         when(draftCaseDataService.parseCaseDataJson("{draft json}")).thenReturn(draftCase);
     }
 
-    private EnforcementDraftReminderPersonalisation personalisationFor(EnforcementOrderEntity application) {
+    private EnforcementDraftReminderPersonalisation personalisationFor(EnforcementApplicationEntity application) {
         EnforcementDraftReminderPersonalisation personalisation = mock(EnforcementDraftReminderPersonalisation.class);
         when(personalisationFactory.enforcementDraftReminder(application, DELETION_DATE))
             .thenReturn(personalisation);
         return personalisation;
     }
 
-    private void emailScheduled(EnforcementOrderEntity application, EmailTemplate template,
+    private void emailScheduled(EnforcementApplicationEntity application, EmailTemplate template,
                                 EnforcementDraftReminderPersonalisation personalisation) {
         when(notificationService.sendEnforcementDraftReminderEmailNotification(application, template, personalisation))
             .thenReturn(new EmailNotificationResponse());

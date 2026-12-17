@@ -21,7 +21,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.OrganisationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
@@ -219,7 +219,7 @@ class NotificationPersonalisationFactoryTest {
 
         @Test
         void shouldAddressWhoeverLastSavedTheApplicationWithTheDeletionDateAndLink() {
-            EnforcementOrderEntity enfApplication = EnforcementOrderEntity.builder()
+            EnforcementApplicationEntity enfApplication = EnforcementApplicationEntity.builder()
                 .pcsCase(pcsCaseEntity)
                 .lastSavedByFirstName("Sam")
                 .lastSavedByLastName("Saver")
@@ -241,7 +241,7 @@ class NotificationPersonalisationFactoryTest {
 
         @Test
         void shouldSendTheDeletionDateInEnglishAndWelshAndBlankNamesWhenUnknown() {
-            EnforcementOrderEntity enfApplication = EnforcementOrderEntity.builder().pcsCase(pcsCaseEntity).build();
+            EnforcementApplicationEntity enfApplication = EnforcementApplicationEntity.builder().pcsCase(pcsCaseEntity).build();
 
             Map<String, Object> map = factory
                 .enforcementDraftReminder(enfApplication, LocalDate.of(2026, 1, 5))

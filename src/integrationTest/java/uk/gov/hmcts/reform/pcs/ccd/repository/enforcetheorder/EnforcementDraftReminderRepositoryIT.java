@@ -11,7 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DraftCaseDataEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DraftCaseDataRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
@@ -102,7 +102,7 @@ class EnforcementDraftReminderRepositoryIT extends AbstractPostgresContainerIT {
         enforcementOrderRepository.markDraftReminderSent(id, now);
         entityManager.clear();
 
-        EnforcementOrderEntity saved = enforcementOrderRepository.findById(id).orElseThrow();
+        EnforcementApplicationEntity saved = enforcementOrderRepository.findById(id).orElseThrow();
         assertThat(saved.getDraftReminderSentAt()).isEqualTo(now);
         assertThat(saved.getLastModifiedAt()).isEqualTo(lastModified);
         assertThat(enforcementOrderRepository.findIdsOfSubmittedApplicationsDueDraftReminder(
@@ -133,7 +133,7 @@ class EnforcementDraftReminderRepositoryIT extends AbstractPostgresContainerIT {
         assertThat(enforcementOrderRepository
                        .findFirstByPcsCaseCaseReferenceAndState(caseReference, AWAITING_SUBMISSION_TO_HMCTS))
             .get()
-            .extracting(EnforcementOrderEntity::getId)
+            .extracting(EnforcementApplicationEntity::getId)
             .isEqualTo(awaiting);
     }
 
@@ -156,7 +156,7 @@ class EnforcementDraftReminderRepositoryIT extends AbstractPostgresContainerIT {
 
     private UUID application(PcsCaseEntity pcsCase, EnforcementState state, Instant lastModifiedAt,
                              Instant reminderSentAt) {
-        EnforcementOrderEntity saved = enforcementOrderRepository.saveAndFlush(EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity saved = enforcementOrderRepository.saveAndFlush(EnforcementApplicationEntity.builder()
             .pcsCase(pcsCase)
             .enforcementOrder(EnforcementOrder.builder().build())
             .state(state)
@@ -164,7 +164,7 @@ class EnforcementDraftReminderRepositoryIT extends AbstractPostgresContainerIT {
 
         // A bulk update, so @UpdateTimestamp does not overwrite the time being set.
         entityManager.createQuery("""
-                update EnforcementOrderEntity e
+                update EnforcementApplicationEntity e
                 set e.lastModifiedAt = :lastModifiedAt, e.draftReminderSentAt = :reminderSentAt
                 where e.id = :id
                 """)

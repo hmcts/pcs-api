@@ -14,7 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.GenAppEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyContactDetailsEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.ClaimPartyOrganisationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.legalrepresentative.OrganisationEntity;
@@ -262,7 +262,7 @@ public class NotificationService {
      * email against the application.
      */
     public EmailNotificationResponse sendEnforcementDraftReminderEmailNotification(
-        EnforcementOrderEntity enfApplication,
+        EnforcementApplicationEntity enfApplication,
         EmailTemplate template,
         TemplatePersonalisation personalisation
     ) {
@@ -541,7 +541,7 @@ public class NotificationService {
         PcsCaseEntity pcsCase,
         ClaimEntity claim,
         PartyEntity party,
-        EnforcementOrderEntity enfApplication
+        EnforcementApplicationEntity enfApplication
     ) {
         String taskId = UUID.randomUUID().toString();
 
@@ -649,7 +649,7 @@ public class NotificationService {
         PcsCaseEntity pcsCase,
         ClaimEntity claim,
         PartyEntity party,
-        EnforcementOrderEntity enfApplication
+        EnforcementApplicationEntity enfApplication
     ) {
         CaseNotification toSaveNotification = new CaseNotification();
         toSaveNotification.setPcsCase(pcsCase);

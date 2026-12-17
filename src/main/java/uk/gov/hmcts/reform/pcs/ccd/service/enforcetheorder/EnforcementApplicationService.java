@@ -217,7 +217,7 @@ public class EnforcementApplicationService {
             });
     }
 
-    private void recordLastSavedBy(EnforcementOrderEntity enfEntity) {
+    private void recordLastSavedBy(EnforcementApplicationEntity enfEntity) {
         UserInfo user = securityContextService.getCurrentUserDetails();
         if (user == null) {
             return;

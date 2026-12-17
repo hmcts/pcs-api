@@ -10,7 +10,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.BaseCaseFlag;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.DraftCaseDataRepository;
@@ -123,11 +123,11 @@ public class EnforcementDraftReminderService {
     }
 
     private boolean sendReminder(UUID id, int discardAfterDays, Instant now) {
-        Optional<EnforcementOrderEntity> found = enforcementOrderRepository.findById(id);
+        Optional<EnforcementApplicationEntity> found = enforcementOrderRepository.findById(id);
         if (found.isEmpty()) {
             return false;
         }
-        EnforcementOrderEntity enfApplication = found.get();
+        EnforcementApplicationEntity enfApplication = found.get();
 
         Optional<SelectEnforcementType> enforcementType = findEnforcementType(enfApplication);
         if (enforcementType.isEmpty()) {
@@ -162,7 +162,7 @@ public class EnforcementDraftReminderService {
      * When the deletion clock started: the oldest draft save while awaiting submission, otherwise the application's
      * own last change (its submission).
      */
-    private Optional<Instant> findLastSaved(EnforcementOrderEntity enfApplication) {
+    private Optional<Instant> findLastSaved(EnforcementApplicationEntity enfApplication) {
         if (enfApplication.getState() == AWAITING_SUBMISSION_TO_HMCTS) {
             return draftCaseDataRepository.findEarliestLastModifiedAt(
                 enfApplication.getPcsCase().getCaseReference(), EventId.enforceTheOrder);
@@ -174,7 +174,7 @@ public class EnforcementDraftReminderService {
      * The enforcement type chosen for the application. A submitted application holds it in the application itself;
      * before that it is only in the saved draft.
      */
-    private Optional<SelectEnforcementType> findEnforcementType(EnforcementOrderEntity enfApplication) {
+    private Optional<SelectEnforcementType> findEnforcementType(EnforcementApplicationEntity enfApplication) {
         Optional<SelectEnforcementType> submittedType = toEnforcementType(enfApplication.getEnforcementOrder());
         if (submittedType.isPresent()) {
             return submittedType;

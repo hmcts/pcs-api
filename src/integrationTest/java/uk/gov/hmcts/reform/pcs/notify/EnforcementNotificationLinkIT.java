@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
@@ -44,7 +44,7 @@ class EnforcementNotificationLinkIT extends AbstractPostgresContainerIT {
     @Test
     @DisplayName("keeps the template and the enforcement application the email is about")
     void keepsTemplateAndEnforcementApplication() {
-        EnforcementOrderEntity enfApplication = draftEnforcementApplication();
+        EnforcementApplicationEntity enfApplication = draftEnforcementApplication();
         Integer id = notificationAbout(enfApplication).getId();
         entityManager.flush();
         entityManager.clear();
@@ -58,7 +58,7 @@ class EnforcementNotificationLinkIT extends AbstractPostgresContainerIT {
     @Test
     @DisplayName("keeps the notification when the enforcement application is deleted")
     void keepsNotificationWhenEnforcementApplicationIsDeleted() {
-        EnforcementOrderEntity enfApplication = draftEnforcementApplication();
+        EnforcementApplicationEntity enfApplication = draftEnforcementApplication();
         final Integer id = notificationAbout(enfApplication).getId();
         entityManager.flush();
 
@@ -71,17 +71,17 @@ class EnforcementNotificationLinkIT extends AbstractPostgresContainerIT {
         assertThat(saved.getEnfApplication()).isNull();
     }
 
-    private EnforcementOrderEntity draftEnforcementApplication() {
+    private EnforcementApplicationEntity draftEnforcementApplication() {
         PcsCaseEntity pcsCase = pcsCaseRepository.save(
             PcsCaseEntity.builder().caseReference(1234567890123456L).build());
-        return enforcementOrderRepository.save(EnforcementOrderEntity.builder()
+        return enforcementOrderRepository.save(EnforcementApplicationEntity.builder()
             .pcsCase(pcsCase)
             .enforcementOrder(EnforcementOrder.builder().build())
             .state(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS)
             .build());
     }
 
-    private CaseNotification notificationAbout(EnforcementOrderEntity enfApplication) {
+    private CaseNotification notificationAbout(EnforcementApplicationEntity enfApplication) {
         CaseNotification notification = new CaseNotification();
         notification.setPcsCase(enfApplication.getPcsCase());
         notification.setEnfApplication(enfApplication);

@@ -16,7 +16,7 @@ import static org.mockito.Mockito.verify;
 class EnforcementDraftSavedListenerTest {
 
     @Mock
-    private EnforcementOrderService enforcementOrderService;
+    private EnforcementApplicationService enforcementApplicationService;
     @InjectMocks
     private EnforcementDraftSavedListener underTest;
 
@@ -31,17 +31,17 @@ class EnforcementDraftSavedListenerTest {
         underTest.onDraftSaved(1234L);
 
         // Then
-        verify(enforcementOrderService).recordDraftSaved(1234L);
+        verify(enforcementApplicationService).recordDraftSaved(1234L);
     }
 
     @Test
     void shouldNotStopTheJourneyWhenRecordingTheSaverFails() {
         // Given
         doThrow(new IllegalStateException("database unavailable"))
-            .when(enforcementOrderService).recordDraftSaved(1234L);
+            .when(enforcementApplicationService).recordDraftSaved(1234L);
 
         // When / Then
         assertThatNoException().isThrownBy(() -> underTest.onDraftSaved(1234L));
-        verify(enforcementOrderService).recordDraftSaved(1234L);
+        verify(enforcementApplicationService).recordDraftSaved(1234L);
     }
 }

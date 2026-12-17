@@ -102,7 +102,7 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementApp
      * before {@code remindIfSavedBefore}, not yet old enough to have been discarded, and not reminded since.
      */
     @Query("""
-        select application.id from EnforcementOrderEntity application
+        select application.id from EnforcementApplicationEntity application
         where application.state = :awaitingState
           and (select min(draft.lastModifiedAt) from DraftCaseDataEntity draft
                where draft.caseReference = application.pcsCase.caseReference
@@ -128,7 +128,7 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementApp
      * set when it is submitted.
      */
     @Query("""
-        select application.id from EnforcementOrderEntity application
+        select application.id from EnforcementApplicationEntity application
         where application.state = :pendingState
           and application.lastModifiedAt < :remindIfSavedBefore
           and application.lastModifiedAt >= :deletedIfSavedBefore
@@ -146,6 +146,6 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementApp
      * submitted application that would restart the deletion clock.
      */
     @Modifying
-    @Query("update EnforcementOrderEntity e set e.draftReminderSentAt = :sentAt where e.id = :id")
+    @Query("update EnforcementApplicationEntity e set e.draftReminderSentAt = :sentAt where e.id = :id")
     int markDraftReminderSent(@Param("id") UUID id, @Param("sentAt") Instant sentAt);
 }
