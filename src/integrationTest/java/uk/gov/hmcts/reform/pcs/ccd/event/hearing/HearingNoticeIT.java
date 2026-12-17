@@ -28,7 +28,11 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.Hearing;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingNoticeWording;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.ManageHearingOption;
+import uk.gov.hmcts.reform.pcs.ccd.entity.CasePartyFlagEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.FlagRefDataEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.model.HearingNoticeTaskData;
+import uk.gov.hmcts.reform.pcs.ccd.repository.FlagRefDataRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticeService;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
 import uk.gov.hmcts.reform.pcs.config.IssuedCases;
@@ -85,6 +89,8 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
     private JdbcTemplate jdbc;
     @Autowired
     private ObjectMapper objectMapper;
+    @Autowired
+    private FlagRefDataRepository flagRefDataRepository;
 
     private Actor staff;
     private long reference;
@@ -105,7 +111,8 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
 
     @AfterEach
     void tearDown() {
-        setFlags(false);
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(true));
+        flags.update(flags.flag(FeatureFlag.RELEASE_1_DOT_4.key()).variationForAll(false));
         jdbc.update("DELETE FROM scheduled_tasks WHERE task_name IN (?, 'send-email-task')",
             HEARING_NOTICE_TASK_DESCRIPTOR.getTaskName());
     }
@@ -126,10 +133,10 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    @DisplayName("before releases 1B and 1.4, only staff chosen for hearing notices have them sent and emailed")
-    void beforeRelease1bOnlyChosenStaffHaveNoticesSent() {
+    @DisplayName("before case management release 2 and release 1.4, only chosen staff have notices sent and emailed")
+    void beforeCaseManagementR2OnlyChosenStaffHaveNoticesSent() {
         final Actor chosen = events.registerActor("Chosen", "Administrator", "caseworker-pcs");
-        flags.update(flags.flag(FeatureFlag.RELEASE_1B.key()).variationForAll(false));
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(false));
         flags.update(flags.flag(FeatureFlag.RELEASE_1_DOT_4.key()).variationForAll(false));
         cases.update(reference, pcsCase -> pcsCase.getParties().stream()
             .filter(party -> IssuedCases.CLAIMANT.equals(party.getOrgName())).findFirst().orElseThrow()
@@ -148,6 +155,37 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
             assertThat(email.getTemplateId()).isEqualTo("f2025c6f-0287-4d9d-a447-d7815d33f608");
             assertThat(email.getPersonalisation()).hasEntrySatisfying("caseName",
                 caseName -> assertThat(caseName).asString().isNotBlank());
+        });
+    }
+
+    @Test
+    @DisplayName("a party who needs Welsh is sent a Welsh notice and a Welsh email, and everyone else English")
+    void partyWhoNeedsWelshGetsAWelshNoticeAndEmail() {
+        FlagRefDataEntity welsh = flagRefDataRepository.findByFlagCode("PF0026")
+            .orElseGet(() -> flagRefDataRepository.save(FlagRefDataEntity.builder().flagCode("PF0026")
+                .flagName("Welsh communications").hearingRelevant(false).availableExternally(true).build()));
+        cases.update(reference, pcsCase -> {
+            PartyEntity claimant = pcsCase.getParties().stream()
+                .filter(party -> IssuedCases.CLAIMANT.equals(party.getOrgName())).findFirst().orElseThrow();
+            claimant.setEmailAddress("claimant@example.com");
+            CasePartyFlagEntity flag = new CasePartyFlagEntity();
+            flag.setFlagRefData(welsh);
+            flag.setDefaultStatus("Active");
+            flag.setVisibility("Internal");
+            flag.setPaths(":Party");
+            flag.setDateTimeCreated(LocalDateTime.of(2029, 12, 1, 9, 0));
+            flag.setParty(claimant);
+            claimant.getDefendantFlags().add(flag);
+        });
+
+        addHearing(HearingNoticeWording.RES);
+        runNoticeJob();
+
+        assertThat(noticesInCaseFile()).extracting(this::templateOf).containsExactlyInAnyOrder(
+            "CV-PCS-HNO-WEL-Hearing-Notice-Restored.docx", "CV-PCS-HNO-ENG-Hearing-Notice-Restored.docx");
+        assertThat(emails()).singleElement().satisfies(email -> {
+            assertThat(email.getEmailAddress()).isEqualTo("claimant@example.com");
+            assertThat(email.getTemplateId()).isEqualTo("33fab377-012e-4199-9492-3a2b82c10f55");
         });
     }
 
@@ -199,7 +237,7 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
     }
 
     private void setFlags(boolean on) {
-        flags.update(flags.flag(FeatureFlag.RELEASE_1B.key()).variationForAll(on));
+        flags.update(flags.flag(FeatureFlag.CASE_MANAGEMENT_R2.key()).variationForAll(on));
         flags.update(flags.flag(FeatureFlag.RELEASE_1_DOT_4.key()).variationForAll(on));
         flags.update(flags.flag(FeatureFlag.HEARING_NOTICES.key()).clearTargets().variationForAll(false));
     }
