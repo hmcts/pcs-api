@@ -10,13 +10,14 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.OrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
@@ -24,8 +25,6 @@ import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategy;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategyFactory;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
-import static org.mockito.Mockito.verify;
 
 import java.util.HashSet;
 import java.util.List;
@@ -50,7 +49,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDat
 import static uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDataUtil.buildPcsCaseEntity;
 
 @ExtendWith(MockitoExtension.class)
-class EnforcementOrderServiceTest {
+class EnforcementApplicationServiceTest {
 
     @Mock
     private DraftCaseDataService draftCaseDataService;
@@ -63,7 +62,7 @@ class EnforcementOrderServiceTest {
     @Mock
     private EnforcementTypeStrategyFactory strategyFactory;
     @InjectMocks
-    private EnforcementOrderService enforcementOrderService;
+    private EnforcementApplicationService enforcementApplicationService;
 
     private final UUID claimId = UUID.fromString("a1b2c3d4-e5f6-7890-1234-567890abcdef");
     private final UUID pcsCaseId = UUID.fromString("7b9e0f1a-2b3c-4d5e-6f7a-8b9c0d1e2f3a");
@@ -74,13 +73,13 @@ class EnforcementOrderServiceTest {
     void shouldReturnEnforcementOrderIfFoundInDatabase() {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
-        EnforcementOrderEntity enforcementOrderEntity = new EnforcementOrderEntity();
+        EnforcementApplicationEntity enforcementOrderEntity = new EnforcementApplicationEntity();
         EnforcementOrder enforcementOrder = EnforcementDataUtil.buildEnforcementOrder();
         enforcementOrderEntity.setEnforcementOrder(enforcementOrder);
-        pcsCaseEntity.setEnforcementOrders(Set.of(enforcementOrderEntity));
+        pcsCaseEntity.setEnforcementApplications(Set.of(enforcementOrderEntity));
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
         // When
-        EnforcementOrder retOrder = enforcementOrderService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
+        EnforcementOrder retOrder = enforcementApplicationService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
 
         // Then
         assertThat(retOrder).isNotNull();
@@ -95,7 +94,7 @@ class EnforcementOrderServiceTest {
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         // When
-        EnforcementOrder retOrder = enforcementOrderService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
+        EnforcementOrder retOrder = enforcementApplicationService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
 
         // Then
         assertThat(retOrder).isNull();
@@ -105,15 +104,15 @@ class EnforcementOrderServiceTest {
     void shouldNotReturnDraftDiscardedEnforcementOrder() {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
-        final EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
+        final EnforcementApplicationEntity enforcementOrderEntity = EnforcementApplicationEntity.builder()
                 .enforcementOrder(buildEnforcementOrderWithSpecifiedType(WARRANT))
                 .state(DRAFT_DISCARDED)
                 .build();
-        pcsCaseEntity.setEnforcementOrders(Set.of(enforcementOrderEntity));
+        pcsCaseEntity.setEnforcementApplications(Set.of(enforcementOrderEntity));
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         // When
-        EnforcementOrder retOrder = enforcementOrderService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
+        EnforcementOrder retOrder = enforcementApplicationService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
 
         // Then
         assertThat(retOrder).isNull();
@@ -123,15 +122,15 @@ class EnforcementOrderServiceTest {
     void shouldNotReturnEnforcementOrderRequestedForDeletion() {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
-        final EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
+        final EnforcementApplicationEntity enforcementOrderEntity = EnforcementApplicationEntity.builder()
             .enforcementOrder(buildEnforcementOrderWithSpecifiedType(WARRANT))
             .state(REQUESTED_FOR_DELETION)
             .build();
-        pcsCaseEntity.setEnforcementOrders(Set.of(enforcementOrderEntity));
+        pcsCaseEntity.setEnforcementApplications(Set.of(enforcementOrderEntity));
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         // When
-        EnforcementOrder retOrder = enforcementOrderService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
+        EnforcementOrder retOrder = enforcementApplicationService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
 
         // Then
         assertThat(retOrder).isNull();
@@ -141,20 +140,20 @@ class EnforcementOrderServiceTest {
     void shouldCreateNewEnforcementOrderWhenExistingOneIsRequestedForDeletion() {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
-        final EnforcementOrderEntity requestedForDeletion = EnforcementOrderEntity.builder()
+        final EnforcementApplicationEntity requestedForDeletion = EnforcementApplicationEntity.builder()
             .pcsCase(pcsCaseEntity)
             .enforcementOrder(buildEnforcementOrderWithSpecifiedType(WARRANT))
             .state(REQUESTED_FOR_DELETION)
             .build();
-        pcsCaseEntity.setEnforcementOrders(new HashSet<>(Set.of(requestedForDeletion)));
+        pcsCaseEntity.setEnforcementApplications(new HashSet<>(Set.of(requestedForDeletion)));
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         // When
-        enforcementOrderService.createEnforcementOrder(CASE_REFERENCE);
+        enforcementApplicationService.createEnforcementApplication(CASE_REFERENCE);
 
         // Then
         assertThat(requestedForDeletion.getState()).isEqualTo(REQUESTED_FOR_DELETION);
-        assertThat(pcsCaseEntity.getEnforcementOrders())
+        assertThat(pcsCaseEntity.getEnforcementApplications())
             .hasSize(2)
             .filteredOn(order -> order != requestedForDeletion)
             .singleElement()
@@ -167,15 +166,15 @@ class EnforcementOrderServiceTest {
     void shouldMarkAwaitingEnforcementOrderAsDraftDiscarded() {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
-        final EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
+        final EnforcementApplicationEntity enforcementOrderEntity = EnforcementApplicationEntity.builder()
                 .pcsCase(pcsCaseEntity)
                 .state(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS)
                 .build();
-        pcsCaseEntity.setEnforcementOrders(Set.of(enforcementOrderEntity));
+        pcsCaseEntity.setEnforcementApplications(Set.of(enforcementOrderEntity));
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         // When
-        enforcementOrderService.markEnforcementApplicationAsDraftDiscarded(CASE_REFERENCE);
+        enforcementApplicationService.markEnforcementApplicationAsDraftDiscarded(CASE_REFERENCE);
 
         // Then
         assertThat(enforcementOrderEntity.getState()).isEqualTo(DRAFT_DISCARDED);
@@ -186,19 +185,19 @@ class EnforcementOrderServiceTest {
     void shouldReuseDraftDiscardedEnforcementOrderWhenCreatingEnforcementOrder() {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
-        final EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
+        final EnforcementApplicationEntity enforcementOrderEntity = EnforcementApplicationEntity.builder()
                 .pcsCase(pcsCaseEntity)
                 .enforcementOrder(buildEnforcementOrderWithSpecifiedType(WARRANT))
                 .state(DRAFT_DISCARDED)
                 .build();
-        pcsCaseEntity.setEnforcementOrders(new HashSet<>(Set.of(enforcementOrderEntity)));
+        pcsCaseEntity.setEnforcementApplications(new HashSet<>(Set.of(enforcementOrderEntity)));
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         // When
-        enforcementOrderService.createEnforcementOrder(CASE_REFERENCE);
+        enforcementApplicationService.createEnforcementApplication(CASE_REFERENCE);
 
         // Then
-        assertThat(pcsCaseEntity.getEnforcementOrders()).containsExactly(enforcementOrderEntity);
+        assertThat(pcsCaseEntity.getEnforcementApplications()).containsExactly(enforcementOrderEntity);
         assertThat(enforcementOrderEntity.getState()).isEqualTo(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS);
         verify(enforcementOrderRepository).save(enforcementOrderEntity);
     }
@@ -207,19 +206,19 @@ class EnforcementOrderServiceTest {
     void shouldNotCreateAnotherEnforcementOrderWhenOneIsAwaitingSubmission() {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
-        final EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
+        final EnforcementApplicationEntity enforcementOrderEntity = EnforcementApplicationEntity.builder()
                 .pcsCase(pcsCaseEntity)
                 .state(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS)
                 .build();
-        pcsCaseEntity.setEnforcementOrders(new HashSet<>(Set.of(enforcementOrderEntity)));
+        pcsCaseEntity.setEnforcementApplications(new HashSet<>(Set.of(enforcementOrderEntity)));
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
 
         // When
-        enforcementOrderService.createEnforcementOrder(CASE_REFERENCE);
+        enforcementApplicationService.createEnforcementApplication(CASE_REFERENCE);
 
         // Then
-        assertThat(pcsCaseEntity.getEnforcementOrders()).containsExactly(enforcementOrderEntity);
-        verify(enforcementOrderRepository, never()).save(any(EnforcementOrderEntity.class));
+        assertThat(pcsCaseEntity.getEnforcementApplications()).containsExactly(enforcementOrderEntity);
+        verify(enforcementOrderRepository, never()).save(any(EnforcementApplicationEntity.class));
     }
 
     @Test
@@ -227,30 +226,30 @@ class EnforcementOrderServiceTest {
         // Given
         final PcsCaseEntity pcsCase = buildPcsCaseEntity(pcsCaseId, claimId);
 
-        EnforcementOrderEntity liveApplication =
-            EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity liveApplication =
+            EnforcementApplicationEntity.builder()
                 .pcsCase(pcsCase)
                 .state(EnforcementState.CASE_PROGRESSION)
                 .build();
 
-        EnforcementOrderEntity draftApplication =
-            EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity draftApplication =
+            EnforcementApplicationEntity.builder()
                 .pcsCase(pcsCase)
                 .state(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS)
                 .build();
 
-        EnforcementOrderEntity pendingApplication =
-            EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity pendingApplication =
+            EnforcementApplicationEntity.builder()
                 .pcsCase(pcsCase)
                 .state(EnforcementState.PENDING_CASE_ISSUED)
                 .build();
 
-        pcsCase.setEnforcementOrders(Set.of(liveApplication, draftApplication, pendingApplication));
+        pcsCase.setEnforcementApplications(Set.of(liveApplication, draftApplication, pendingApplication));
 
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCase);
 
         // When
-        enforcementOrderService.updateStatesForBreathingSpace(CASE_REFERENCE);
+        enforcementApplicationService.updateStatesForBreathingSpace(CASE_REFERENCE);
 
         // Then
         assertThat(liveApplication.getState()).isEqualTo(EnforcementState.BREATHING_SPACE);
@@ -264,15 +263,15 @@ class EnforcementOrderServiceTest {
     void shouldHandleCaseWithNoEnforcementApplications() {
         // Given
         final PcsCaseEntity pcsCase = buildPcsCaseEntity(pcsCaseId, claimId);
-        pcsCase.setEnforcementOrders(Set.of());
+        pcsCase.setEnforcementApplications(Set.of());
 
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCase);
 
         // When
-        enforcementOrderService.updateStatesForBreathingSpace(CASE_REFERENCE);
+        enforcementApplicationService.updateStatesForBreathingSpace(CASE_REFERENCE);
 
         // Then
-        assertThat(pcsCase.getEnforcementOrders()).isEmpty();
+        assertThat(pcsCase.getEnforcementApplications()).isEmpty();
 
         verify(draftCaseDataService)
             .discardAllUnsubmittedEventData(CASE_REFERENCE, EventId.enforceTheOrder);
@@ -283,13 +282,13 @@ class EnforcementOrderServiceTest {
     void shouldHandleNullEnforcementApplications() {
         // Given
         final PcsCaseEntity pcsCase = buildPcsCaseEntity(pcsCaseId, claimId);
-        pcsCase.setEnforcementOrders(null);
+        pcsCase.setEnforcementApplications(null);
 
         when(pcsCaseService.loadCase(CASE_REFERENCE))
             .thenReturn(pcsCase);
 
         // When
-        enforcementOrderService.updateStatesForBreathingSpace(CASE_REFERENCE);
+        enforcementApplicationService.updateStatesForBreathingSpace(CASE_REFERENCE);
 
         // Then
         verify(pcsCaseService).loadCase(CASE_REFERENCE);
@@ -300,7 +299,7 @@ class EnforcementOrderServiceTest {
     void shouldDiscardUnsubmittedEnforcementDraftsWhenEnteringBreathingSpace() {
         // Given
         PcsCaseEntity pcsCase = buildPcsCaseEntity(pcsCaseId, claimId);
-        pcsCase.setEnforcementOrders(Set.of());
+        pcsCase.setEnforcementApplications(Set.of());
 
         when(pcsCaseService.loadCase(CASE_REFERENCE))
             .thenReturn(pcsCase);
@@ -310,7 +309,7 @@ class EnforcementOrderServiceTest {
         )).thenReturn(2);
 
         // When
-        enforcementOrderService.updateStatesForBreathingSpace(CASE_REFERENCE);
+        enforcementApplicationService.updateStatesForBreathingSpace(CASE_REFERENCE);
 
         // Then
         verify(draftCaseDataService).discardAllUnsubmittedEventData(
@@ -329,26 +328,27 @@ class EnforcementOrderServiceTest {
 
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
         when(strategyFactory.getStrategy(enforcementType)).thenReturn(strategy);
-        when(enforcementOrderRepository.save(any(EnforcementOrderEntity.class)))
+        when(enforcementOrderRepository.save(any(EnforcementApplicationEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        enforcementOrderService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
-        enforcementOrderService.createEnforcementOrder(CASE_REFERENCE);
-        EnforcementOrderEntity enforcementOrderEntity = pcsCaseEntity.getEnforcementOrders().iterator().next();
+        enforcementApplicationService.retrieveEnforcementOrder(CASE_REFERENCE, WARRANT);
+        enforcementApplicationService.createEnforcementApplication(CASE_REFERENCE);
+        EnforcementApplicationEntity enforcementOrderEntity
+            = pcsCaseEntity.getEnforcementApplications().iterator().next();
 
         // When
-        EnforcementOrderEntity result =
-                enforcementOrderService.submitEnforcementOrder(CASE_REFERENCE, enforcementOrder);
+        EnforcementApplicationEntity result =
+                enforcementApplicationService.submitEnforcementApplication(CASE_REFERENCE, enforcementOrder);
 
         // Then
-        ArgumentCaptor<EnforcementOrderEntity> processedEntityCaptor =
-                ArgumentCaptor.forClass(EnforcementOrderEntity.class);
+        ArgumentCaptor<EnforcementApplicationEntity> processedEntityCaptor =
+                ArgumentCaptor.forClass(EnforcementApplicationEntity.class);
         var saveOrder = inOrder(strategyFactory, strategy, draftCaseDataService, enforcementOrderRepository);
         saveOrder.verify(strategyFactory).getStrategy(enforcementType);
         saveOrder.verify(strategy).process(processedEntityCaptor.capture(), eq(enforcementOrder));
         saveOrder.verify(draftCaseDataService).deleteUnsubmittedCaseData(CASE_REFERENCE, EventId.enforceTheOrder);
         saveOrder.verify(enforcementOrderRepository).save(processedEntityCaptor.getValue());
 
-        EnforcementOrderEntity savedEntity = processedEntityCaptor.getValue();
+        EnforcementApplicationEntity savedEntity = processedEntityCaptor.getValue();
         assertThat(savedEntity).isSameAs(enforcementOrderEntity);
         assertThat(savedEntity.getEnforcementOrder()).isEqualTo(enforcementOrder);
         assertThat(savedEntity.getState()).isEqualTo(EnforcementState.PENDING_CASE_ISSUED);
@@ -364,19 +364,19 @@ class EnforcementOrderServiceTest {
         // Given
         final PcsCaseEntity pcsCase = buildPcsCaseEntity(pcsCaseId, claimId);
 
-        EnforcementOrderEntity enforcementState =
-            EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity enforcementState =
+            EnforcementApplicationEntity.builder()
                 .pcsCase(pcsCase)
                 .state(initialState)
                 .build();
 
-        pcsCase.setEnforcementOrders(Set.of(enforcementState));
+        pcsCase.setEnforcementApplications(Set.of(enforcementState));
 
         when(pcsCaseService.loadCase(CASE_REFERENCE))
             .thenReturn(pcsCase);
 
         // When
-        enforcementOrderService.updateStatesForBreathingSpace(CASE_REFERENCE);
+        enforcementApplicationService.updateStatesForBreathingSpace(CASE_REFERENCE);
 
         // Then
         assertThat(enforcementState.getState()).isEqualTo(expectedState);
@@ -409,50 +409,52 @@ class EnforcementOrderServiceTest {
 
     @Test
     void shouldRankTheFirstApplicationOfATypeOne() {
-        EnforcementOrderEntity saved = saveWarrantOnCaseWith(List.of());
+        EnforcementApplicationEntity saved = saveWarrantOnCaseWith(List.of());
 
         assertThat(saved.getRank()).isEqualTo(1);
     }
 
     @Test
     void shouldRankOneMoreThanTheCasesExistingApplicationsOfTheSameType() {
-        EnforcementOrderEntity existingWrit = EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity existingWrit = EnforcementApplicationEntity.builder()
             .enforcementOrder(buildEnforcementOrderWithSpecifiedType(WRIT)).build();
-        EnforcementOrderEntity existingWarrant = EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity existingWarrant = EnforcementApplicationEntity.builder()
             .enforcementOrder(buildEnforcementOrderWithSpecifiedType(WARRANT)).build();
 
-        EnforcementOrderEntity saved = saveWarrantOnCaseWith(List.of(existingWrit, existingWarrant));
+        EnforcementApplicationEntity saved = saveWarrantOnCaseWith(List.of(existingWrit, existingWarrant));
 
         assertThat(saved.getRank()).isEqualTo(2);
     }
 
     @Test
     void shouldNotCountApplicationsWithoutAnEnforcementTypeWhenRanking() {
-        EnforcementOrderEntity withoutOrder = EnforcementOrderEntity.builder().build();
-        EnforcementOrderEntity withoutType = EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity withoutOrder = EnforcementApplicationEntity.builder().build();
+        EnforcementApplicationEntity withoutType = EnforcementApplicationEntity.builder()
             .enforcementOrder(EnforcementOrder.builder().build()).build();
 
-        EnforcementOrderEntity saved = saveWarrantOnCaseWith(List.of(withoutOrder, withoutType));
+        EnforcementApplicationEntity saved = saveWarrantOnCaseWith(List.of(withoutOrder, withoutType));
 
         assertThat(saved.getRank()).isEqualTo(1);
     }
 
-    private EnforcementOrderEntity saveWarrantOnCaseWith(List<EnforcementOrderEntity> existingApplications) {
+    private EnforcementApplicationEntity saveWarrantOnCaseWith(
+        List<EnforcementApplicationEntity> existingApplications
+    ) {
         PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
-        EnforcementOrderEntity draft = EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity draft = EnforcementApplicationEntity.builder()
             .state(EnforcementState.AWAITING_SUBMISSION_TO_HMCTS)
             .pcsCase(pcsCaseEntity)
             .build();
-        Set<EnforcementOrderEntity> applications = new HashSet<>(existingApplications);
+        Set<EnforcementApplicationEntity> applications = new HashSet<>(existingApplications);
         applications.add(draft);
-        pcsCaseEntity.setEnforcementOrders(applications);
+        pcsCaseEntity.setEnforcementApplications(applications);
         final EnforcementOrder enforcementOrder = buildEnforcementOrderWithSpecifiedType(WARRANT);
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
         when(strategyFactory.getStrategy(WARRANT)).thenReturn(mock(EnforcementTypeStrategy.class));
-        when(enforcementOrderRepository.save(any(EnforcementOrderEntity.class)))
+        when(enforcementOrderRepository.save(any(EnforcementApplicationEntity.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
 
-        return enforcementOrderService.submitEnforcementOrder(CASE_REFERENCE, enforcementOrder);
+        return enforcementApplicationService.submitEnforcementApplication(CASE_REFERENCE, enforcementOrder);
     }
 
     private static Stream<Arguments> enforcementOrderTypes() {

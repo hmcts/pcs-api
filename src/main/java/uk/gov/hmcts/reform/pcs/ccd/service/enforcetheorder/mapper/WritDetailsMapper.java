@@ -7,14 +7,14 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.writ.NameAndAddressForEviction;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.writ.WritDetails;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 
 @Component
 @AllArgsConstructor
 public class WritDetailsMapper {
 
-    public WritEntity toEntity(EnforcementOrder enforcementOrder, EnforcementOrderEntity enforcementOrderEntity) {
+    public WritEntity toEntity(EnforcementOrder enforcementOrder, EnforcementApplicationEntity enforcementOrderEntity) {
         WritEntity entity = WritEntity.builder()
                 .enfApplication(enforcementOrderEntity).build();
         if (enforcementOrder.getWritDetails() != null) {

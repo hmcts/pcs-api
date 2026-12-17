@@ -9,7 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -70,7 +70,7 @@ class WritOfPossessionPersistenceServiceTest {
 
     @Test
     void shouldBuildNoPayloadWhenTheApplicationIsNotAWrit() {
-        EnforcementOrderEntity warrantOrder = enforcementOrder(null);
+        EnforcementApplicationEntity warrantOrder = enforcementOrder(null);
         warrantOrder.setWarrantDetails(new WarrantEntity());
         stubEnforcementOrder(warrantOrder);
 
@@ -80,7 +80,7 @@ class WritOfPossessionPersistenceServiceTest {
 
     @Test
     void shouldBuildNoPayloadWhenTheWritHasAlreadyBeenAttached() {
-        EnforcementOrderEntity enforcementOrder = enforcementOrder(WritEntity.builder().build());
+        EnforcementApplicationEntity enforcementOrder = enforcementOrder(WritEntity.builder().build());
         enforcementOrder.addDocuments(List.of(DocumentEntity.builder().type(DocumentType.WRIT_OF_POSSESSION).build()));
         stubEnforcementOrder(enforcementOrder);
 
@@ -90,7 +90,7 @@ class WritOfPossessionPersistenceServiceTest {
 
     @Test
     void shouldBuildThePayloadWhenTheApplicationOnlyHasOtherDocuments() {
-        EnforcementOrderEntity enforcementOrder = enforcementOrder(WritEntity.builder().build());
+        EnforcementApplicationEntity enforcementOrder = enforcementOrder(WritEntity.builder().build());
         enforcementOrder.addDocuments(
             List.of(DocumentEntity.builder().type(DocumentType.WARRANT_OF_POSSESSION).build()));
         stubEnforcementOrder(enforcementOrder);
@@ -109,7 +109,7 @@ class WritOfPossessionPersistenceServiceTest {
 
     @Test
     void shouldUseThePayloadFromThePayloadBuilder() {
-        EnforcementOrderEntity enforcementOrder = enforcementOrder(WritEntity.builder().build());
+        EnforcementApplicationEntity enforcementOrder = enforcementOrder(WritEntity.builder().build());
         stubEnforcementOrder(enforcementOrder);
         WritOfPossessionPayload payload = WritOfPossessionPayload.builder().build();
         when(payloadBuilder.build(enforcementOrder)).thenReturn(payload);
@@ -119,7 +119,7 @@ class WritOfPossessionPersistenceServiceTest {
 
     @Test
     void shouldAttachTheWritToTheApplicationInTheEnforcementFolder() {
-        EnforcementOrderEntity enforcementOrder = enforcementOrder(WritEntity.builder().build());
+        EnforcementApplicationEntity enforcementOrder = enforcementOrder(WritEntity.builder().build());
         stubEnforcementOrder(enforcementOrder);
 
         underTest.attachDocumentAndQueueEmail(ENFORCEMENT_ORDER_ID, DOCUMENT_URL);
@@ -144,7 +144,7 @@ class WritOfPossessionPersistenceServiceTest {
 
     @Test
     void shouldPassTheApplicationRankForTheWritName() {
-        EnforcementOrderEntity enforcementOrder = enforcementOrder(WritEntity.builder().build());
+        EnforcementApplicationEntity enforcementOrder = enforcementOrder(WritEntity.builder().build());
         enforcementOrder.setRank(2);
         stubEnforcementOrder(enforcementOrder);
 
@@ -158,12 +158,12 @@ class WritOfPossessionPersistenceServiceTest {
         assertThat(underTest.buildRenderContext(ENFORCEMENT_ORDER_ID).orElseThrow().rank()).isEqualTo(1);
     }
 
-    private void stubEnforcementOrder(EnforcementOrderEntity enforcementOrder) {
+    private void stubEnforcementOrder(EnforcementApplicationEntity enforcementOrder) {
         when(enforcementOrderRepository.findById(ENFORCEMENT_ORDER_ID)).thenReturn(Optional.of(enforcementOrder));
     }
 
-    private EnforcementOrderEntity enforcementOrder(WritEntity writ) {
-        return EnforcementOrderEntity.builder()
+    private EnforcementApplicationEntity enforcementOrder(WritEntity writ) {
+        return EnforcementApplicationEntity.builder()
             .id(ENFORCEMENT_ORDER_ID)
             .pcsCase(pcsCase)
             .writDetails(writ)

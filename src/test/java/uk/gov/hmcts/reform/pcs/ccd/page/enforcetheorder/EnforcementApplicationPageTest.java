@@ -16,7 +16,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.writ.WritDetails;
 import uk.gov.hmcts.reform.pcs.ccd.page.BasePageTest;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDataUtil;
-import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.WarrantOfRestitutionMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,7 +32,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementDat
 class EnforcementApplicationPageTest extends BasePageTest {
 
     @Mock
-    private EnforcementOrderService enforcementOrderService;
+    private EnforcementApplicationService enforcementOrderService;
     @Mock
     private WarrantOfRestitutionMapper warrantOfRestitutionMapper;
     @InjectMocks
@@ -65,7 +65,7 @@ class EnforcementApplicationPageTest extends BasePageTest {
 
         // Then
         assertThat(response.getErrors()).isNull();
-        verify(enforcementOrderService).createEnforcementOrder(TEST_CASE_REFERENCE);
+        verify(enforcementOrderService).createEnforcementApplication(TEST_CASE_REFERENCE);
     }
 
     @Test
@@ -107,7 +107,7 @@ class EnforcementApplicationPageTest extends BasePageTest {
         assertThat(response.getErrors()).isNull();
         assertThat(caseData.getEnforcementOrder().getWritDetails().getHasClaimTransferredToHighCourt())
             .isEqualTo(YesOrNo.YES);
-        verify(enforcementOrderService).createEnforcementOrder(TEST_CASE_REFERENCE);
+        verify(enforcementOrderService).createEnforcementApplication(TEST_CASE_REFERENCE);
     }
 
     @Test

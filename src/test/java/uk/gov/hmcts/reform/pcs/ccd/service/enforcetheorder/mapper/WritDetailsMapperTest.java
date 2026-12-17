@@ -15,7 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.YesNoNotSure;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.writ.NameAndAddressForEviction;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.writ.WritDetails;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,7 +29,7 @@ class WritDetailsMapperTest {
 
     private WritDetails writDetails;
 
-    private EnforcementOrderEntity enforcementOrderEntity;
+    private EnforcementApplicationEntity enforcementOrderEntity;
     private EnforcementOrder enforcementOrder;
 
 
@@ -47,7 +47,7 @@ class WritDetailsMapperTest {
             .hasClaimTransferredToHighCourt(YesOrNo.YES)
             .build();
 
-        enforcementOrderEntity = new EnforcementOrderEntity();
+        enforcementOrderEntity = new EnforcementApplicationEntity();
         enforcementOrder = EnforcementOrder.builder()
                 .writDetails(writDetails)
                 .build();

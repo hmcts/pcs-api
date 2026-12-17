@@ -14,7 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -107,7 +107,7 @@ class WritOfPossessionPayloadBuilderTest {
             .firmName("Solicitors LLP")
             .completedDate(LocalDateTime.of(2026, 11, 10, 9, 30))
             .build();
-        EnforcementOrderEntity application = enforcementOrder(writ, statementOfTruth);
+        EnforcementApplicationEntity application = enforcementOrder(writ, statementOfTruth);
 
         WritOfPossessionPayload payload = underTest.build(application);
 
@@ -136,7 +136,7 @@ class WritOfPossessionPayloadBuilderTest {
     void shouldJoinTheNamesOfEveryActiveDefendantOnTheClaim() {
         when(partyService.getPartyName(defendant1)).thenReturn("Bob Tenant");
         when(partyService.getPartyName(defendant2)).thenReturn("Jo Tenant");
-        EnforcementOrderEntity application = enforcementOrder(WritEntity.builder().build());
+        EnforcementApplicationEntity application = enforcementOrder(WritEntity.builder().build());
 
         WritOfPossessionPayload payload = underTest.build(application);
 
@@ -149,7 +149,7 @@ class WritOfPossessionPayloadBuilderTest {
             .hasHiredHighCourtEnforcementOfficer(VerticalYesNo.NO)
             .hceoDetails("Ignored Officer")
             .build();
-        EnforcementOrderEntity application = enforcementOrder(writ);
+        EnforcementApplicationEntity application = enforcementOrder(writ);
 
         WritOfPossessionPayload payload = underTest.build(application);
 
@@ -158,14 +158,14 @@ class WritOfPossessionPayloadBuilderTest {
             .isEqualTo(WritOfPossessionPayloadBuilder.HCEO_SELECTED_BY_NICE);
     }
 
-    private EnforcementOrderEntity enforcementOrder(WritEntity writ) {
+    private EnforcementApplicationEntity enforcementOrder(WritEntity writ) {
         return enforcementOrder(writ, StatementOfTruthEntity.builder()
             .completedDate(LocalDateTime.of(2026, 11, 10, 9, 30))
             .build());
     }
 
-    private EnforcementOrderEntity enforcementOrder(WritEntity writ, StatementOfTruthEntity statementOfTruth) {
-        return EnforcementOrderEntity.builder()
+    private EnforcementApplicationEntity enforcementOrder(WritEntity writ, StatementOfTruthEntity statementOfTruth) {
+        return EnforcementApplicationEntity.builder()
             .id(ENFORCEMENT_ORDER_ID)
             .pcsCase(pcsCase)
             .writDetails(writ)

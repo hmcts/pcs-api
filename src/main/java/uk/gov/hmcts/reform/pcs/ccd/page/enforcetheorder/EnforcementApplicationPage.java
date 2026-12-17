@@ -12,7 +12,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.writ.WritDetails;
-import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.mapper.WarrantOfRestitutionMapper;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
@@ -22,7 +22,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent.SAVE_AND_RETURN
 @AllArgsConstructor
 public class EnforcementApplicationPage implements CcdPageConfiguration {
 
-    private final EnforcementOrderService enforcementOrderService;
+    private final EnforcementApplicationService enforcementOrderService;
     private final WarrantOfRestitutionMapper warrantOfRestitutionMapper;
 
     public static final String ENFORCEMENT_TYPES_INFORMATION = """
@@ -126,7 +126,7 @@ public class EnforcementApplicationPage implements CcdPageConfiguration {
             setClaimTransferredToHighCourt(enforcementOrder, details.getId());
         }
 
-        enforcementOrderService.createEnforcementOrder(details.getId());
+        enforcementOrderService.createEnforcementApplication(details.getId());
 
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .data(data)

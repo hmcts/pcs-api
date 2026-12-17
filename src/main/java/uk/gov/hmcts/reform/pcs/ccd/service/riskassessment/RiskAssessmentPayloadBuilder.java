@@ -7,7 +7,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskCategory;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.SelectedDefendantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
@@ -37,7 +37,7 @@ public class RiskAssessmentPayloadBuilder {
     private final AddressMapper addressMapper;
     private final AddressFormatter addressFormatter;
 
-    public RiskAssessmentPayload build(EnforcementOrderEntity enforcementOrder) {
+    public RiskAssessmentPayload build(EnforcementApplicationEntity enforcementOrder) {
         PcsCaseEntity pcsCase = enforcementOrder.getPcsCase();
         WarrantEntity warrant = enforcementOrder.getWarrantDetails();
         RiskProfileEntity risk = enforcementOrder.getRiskProfileDetails();
@@ -82,7 +82,7 @@ public class RiskAssessmentPayloadBuilder {
     /**
      * Every defendant on the claim when the claimant chose to evict everyone, otherwise the defendants they selected.
      */
-    private List<PartyEntity> defendantsToEvict(EnforcementOrderEntity enforcementOrder) {
+    private List<PartyEntity> defendantsToEvict(EnforcementApplicationEntity enforcementOrder) {
         if (enforcementOrder.getWarrantDetails().getEvictEveryone() == VerticalYesNo.YES) {
             return partiesByRole(enforcementOrder.getPcsCase().getMainClaim(), PartyRole.DEFENDANT);
         }
@@ -91,7 +91,7 @@ public class RiskAssessmentPayloadBuilder {
             .toList();
     }
 
-    private String selectedRisks(EnforcementOrderEntity enforcementOrder) {
+    private String selectedRisks(EnforcementApplicationEntity enforcementOrder) {
         Set<RiskCategory> riskCategories =
             enforcementOrder.getEnforcementOrder().getWarrantDetails().getRiskCategories();
         return riskCategories == null ? null : riskCategories.stream()
