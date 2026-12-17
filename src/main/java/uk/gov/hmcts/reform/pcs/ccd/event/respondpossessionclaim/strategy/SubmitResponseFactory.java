@@ -13,7 +13,9 @@ import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.RespondToClaimCa
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.DefendantContactDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.DefendantResponses;
 import uk.gov.hmcts.reform.pcs.ccd.domain.respondpossessionclaim.PossessionClaimResponse;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.AddressValidator;
+import uk.gov.hmcts.reform.pcs.ccd.service.PartyFlagDuplicateValidator;
 
 import java.util.List;
 import java.util.Optional;
@@ -26,6 +28,7 @@ public class SubmitResponseFactory {
     private static final String CORRESPONDENCE_ADDRESS_HINT = "correspondence address";
 
     private final AddressValidator addressValidator;
+    private final PartyFlagDuplicateValidator partyFlagDuplicateValidator;
 
     public Optional<SubmitResponse<State>> validate(PossessionClaimResponse possessionClaimResponse,
                                                     long caseReference) {
@@ -60,6 +63,22 @@ public class SubmitResponseFactory {
             log.warn("Submit rejected for case {}: reviewed draft version {} but stored draft is at {}",
                      eventPayload.caseReference(), reviewedVersion, currentVersion);
             return Optional.of(error(RespondToClaimCallbackError.DRAFT_CHANGED));
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Rejects a final submit whose support flags would duplicate a flag already saved on the defendant's
+     * party, such as one a caseworker added after the draft was last saved.
+     */
+    public Optional<SubmitResponse<State>> validateNoDuplicateFlags(PossessionClaimResponse storedDraft,
+                                                                    PartyEntity defendantParty,
+                                                                    long caseReference) {
+        List<String> flagErrors = partyFlagDuplicateValidator
+            .validateAgainstStoredFlags(defendantParty, storedDraft.getDefendantFlags());
+        if (!flagErrors.isEmpty()) {
+            log.warn("Submit rejected for case {}: duplicate support flag", caseReference);
+            return Optional.of(SubmitResponse.<State>builder().errors(flagErrors).build());
         }
         return Optional.empty();
     }

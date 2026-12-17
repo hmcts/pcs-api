@@ -414,6 +414,43 @@ class LegalRepSubmissionEventStrategyTest {
     }
 
     @Test
+    void shouldNotSaveTheResponseWhenSupportFlagsDuplicateAFlagSavedOnTheParty() {
+        // given
+        UUID representedPartyId = UUID.randomUUID();
+        String organisationId = "org";
+        PartyEntity representedParty = PartyEntity.builder().id(representedPartyId).build();
+
+        PossessionClaimResponse possessionClaimResponse = PossessionClaimResponse.builder()
+            .defendantResponses(DefendantResponses.builder().tenancyTypeConfirmation(YesNoNotSure.YES).build())
+            .build();
+        PCSCase caseData = PCSCase.builder()
+            .possessionClaimResponse(possessionClaimResponse)
+            .build();
+        SubmitResponse<State> duplicateFlagResponse = SubmitResponse.<State>builder()
+            .errors(List.of("More than one of the same flag cannot be added"))
+            .build();
+
+        when(securityContextService.getCurrentUserId()).thenReturn(USER_ID);
+        when(selectedPartyRetriever.getCurrentRepresentedPartyId(caseData)).thenReturn(Optional.of(representedPartyId));
+        when(draftCaseDataService.getUnsubmittedCaseData(CASE_REFERENCE, respondPossessionClaim, representedPartyId,
+                                                         organisationId))
+            .thenReturn(Optional.of(caseData));
+        when(eventPayload.caseReference()).thenReturn(CASE_REFERENCE);
+        when(eventPayload.caseData()).thenReturn(caseData);
+        when(organisationService.getOrganisationIdForCurrentUser()).thenReturn(organisationId);
+        when(partyService.getPartyEntityById(representedPartyId, CASE_REFERENCE)).thenReturn(representedParty);
+        when(submitResponseFactory.validateNoDuplicateFlags(possessionClaimResponse, representedParty, CASE_REFERENCE))
+            .thenReturn(Optional.of(duplicateFlagResponse));
+
+        // when
+        SubmitResponse<State> result = underTest.process(eventPayload);
+
+        // then
+        assertThat(result).isSameAs(duplicateFlagResponse);
+        verify(respondPossessionClaimSubmitService, never()).persistFinalSubmit(anyLong(), any(), any(), any());
+    }
+
+    @Test
     void shouldThrowExceptionWhenNoDraft() {
         // Given
         UUID representedPartyId = UUID.randomUUID();

@@ -1,0 +1,17 @@
+export const communicatingAndUnderstandingForFlag = {
+    mainHeader: `Create case flags`,
+    communicatingAndUnderstandingLabel: `I need help communicating and understanding`,
+    hearingEnhancementSystemRadioOption: `Hearing Enhancement System (Hearing/Induction Loop, Infrared Receiver)`,
+    extraTimeToThinkRadioOption: `Extra time to think and explain myself`,
+    intermediaryRadioOption: `Intermediary`,
+    speechToTextReporterRadioOption: `Speech to text reporter (palantypist)`,
+    closeToSpeakerRadioOption: `Need to be close to who is speaking`,
+    lipSpeakerRadioOption: `Lip speaker`,
+    signLanguageInterpreterRadioOption: `Sign Language Interpreter`,
+    visitCourtBeforeHearingRadioOption: `Visit to court or tribunal before the hearing`,
+    hearingRoomExplanationRadioOption: `Explanation of the court or tribunal and who's in the room at the hearing`,
+    otherRadioOption: `Other`,
+    continueButton: `Continue`,
+    cancelButton: `Cancel`,
+    previousButton: `Previous`,
+};

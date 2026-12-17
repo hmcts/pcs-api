@@ -14,6 +14,8 @@ export const selectFlagType = {
     warrantOfArrestConclusionOrWithdrawnRadioOption: `Warrant of arrest conclusion/withdrawn`,
     welshFormsAndCommunicationsRadioOption: `Welsh forms and communications`,
     specialMeasureRadioOption: `Special measure`,
+    reasonableAdjustmentOption: `Reasonable adjustment`,
+    languageInterpreterOption: `Language Interpreter`,
     otherRadioOption: `Other`,
     enterAFlagTypeInputLabel: `Enter a flag type`,
     enterAFlagTypeInputText: `Test Flag`,
