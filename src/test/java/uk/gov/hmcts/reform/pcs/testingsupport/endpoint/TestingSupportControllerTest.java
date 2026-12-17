@@ -284,7 +284,6 @@ class TestingSupportControllerTest {
         when(userInfo.getUid()).thenReturn(userUid);
         when(userInfo.getSub()).thenReturn(legalRepEmail);
         when(organisationDetailsService.getOrganisationDetails(userUid)).thenReturn(organisationDetails);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
 
         // when
@@ -313,7 +312,6 @@ class TestingSupportControllerTest {
         when(user.getUserDetails()).thenReturn(userInfo);
         when(userInfo.getUid()).thenReturn(userUid);
         when(organisationDetailsService.getOrganisationDetails(userUid)).thenReturn(null);
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(true);
 
         // when
@@ -325,32 +323,11 @@ class TestingSupportControllerTest {
     }
 
     @Test
-    void linkDefendantSolicitorToPartyReleaseFeatureFlagNotSet() {
-        // given
-        long caseReference = 111111111111L;
-        String partyId = "abc";
-        String authToken = "testAuth";
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(false);
-
-        // when
-        ResponseEntity<Void> response = underTest.linkDefendantSolicitorToParty(
-            caseReference,
-            partyId,
-            authToken,
-            "testS2S"
-        );
-
-        // then
-        assertThat(HttpStatus.PRECONDITION_FAILED.equals(response.getStatusCode()));
-    }
-
-    @Test
     void linkDefendantSolicitorToPartyFeatureFlagNotSet() {
         // given
         long caseReference = 111111111111L;
         String partyId = "abc";
         String authToken = "testAuth";
-        when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
         when(featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR)).thenReturn(false);
 
         // when

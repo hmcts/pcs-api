@@ -6,15 +6,11 @@ import uk.gov.hmcts.ccd.sdk.type.DynamicListElement;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.domain.AdditionalDocument;
 import uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService;
-import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
-import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mock;
 import static uk.gov.hmcts.reform.pcs.ccd.util.ListValueUtils.wrapListItems;
 
 /**
@@ -34,9 +30,7 @@ public final class DocumentTestData {
     }
 
     public static FileUploadValidationService restrictionEnabledFileUploadValidationService() {
-        FeatureToggleService featureToggleService = mock(FeatureToggleService.class);
-        lenient().when(featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)).thenReturn(true);
-        return new FileUploadValidationService(featureToggleService);
+        return new FileUploadValidationService();
     }
 
     public static List<ListValue<AdditionalDocument>> additionalDocumentsWithFilenames(String... filenames) {
