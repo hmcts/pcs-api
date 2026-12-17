@@ -25,6 +25,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.BailiffRoles.BAILIFF_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.CaseworkerRoles.CASEWORKER_ROLES;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.JudicialHistoryRoles.JUDICIAL_HISTORY_ROLES;
 
@@ -34,7 +35,7 @@ public class UserRoleService {
     private static final Set<String> INTERNAL_ROLES = Stream.of(
         CASEWORKER_ROLES,
         JUDICIAL_HISTORY_ROLES,
-        new UserRole[] {UserRole.BAILIFF, UserRole.BAILIFF_ADMIN, UserRole.BAILIFF_MANAGER}
+        BAILIFF_ROLES
     ).flatMap(Arrays::stream).map(UserRole::getRole).collect(Collectors.toUnmodifiableSet());
 
     private static final Duration RAS_ROLE_CACHE_TTL = Duration.ofMinutes(1);
