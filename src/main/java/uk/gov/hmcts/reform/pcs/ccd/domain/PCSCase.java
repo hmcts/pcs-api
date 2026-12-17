@@ -602,6 +602,9 @@ public class PCSCase {
     @CCD(label = "Why extraction failed", searchable = false, access = {PaperScanAccess.class})
     private String paperScanFailureReason;
 
+    @CCD(label = "Daily rate on the form", searchable = false, access = {PaperScanAccess.class})
+    private String paperScanDailyRate;
+
     @CCD(
         label = "Extracted from scan",
         typeOverride = Collection,

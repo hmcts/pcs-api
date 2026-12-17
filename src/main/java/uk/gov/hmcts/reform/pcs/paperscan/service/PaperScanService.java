@@ -87,11 +87,11 @@ public class PaperScanService {
         scan.setExtractedAt(Instant.now(utcClock));
     }
 
-    @Transactional
     /**
      * Records why the scan could not be read, or why the case could not be moved on. What was read from the scan is
      * never discarded: a scan that was read keeps its fields and only gains the reason.
      */
+    @Transactional
     public void recordFailure(long caseReference, String reason) {
         PaperScanEntity scan = load(caseReference);
         if (scan.getStatus() == PaperScanStatus.REVIEWED) {

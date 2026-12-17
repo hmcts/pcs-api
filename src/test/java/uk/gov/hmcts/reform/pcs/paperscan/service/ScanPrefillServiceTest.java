@@ -107,6 +107,8 @@ class ScanPrefillServiceTest {
         assertThat(caseData.getTenancyLicenceDetails().getTenancyLicenceDate()).isEqualTo(LocalDate.of(2019, 3, 1));
         assertThat(caseData.getRentDetails().getFrequency()).isEqualTo(RentPaymentFrequency.WEEKLY);
         assertThat(caseData.getRentDetails().getDailyCharge()).isEqualByComparingTo("17.21");
+        assertThat(caseData.getRentDetails().getAmendedDailyCharge()).isEqualByComparingTo("17.21");
+        assertThat(caseData.getPaperScanDailyRate()).isEqualTo("£17.21");
         assertThat(caseData.getRentDetails().getCalculatedDailyCharge()).isEqualByComparingTo("17.21");
         assertThat(caseData.getRentDetails().getFormattedCalculatedDailyCharge()).isEqualTo("£17.21");
     }

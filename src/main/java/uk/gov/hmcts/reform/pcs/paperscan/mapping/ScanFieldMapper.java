@@ -71,7 +71,8 @@ public class ScanFieldMapper {
         if (!field.applyTo(PCSCase.builder().build(), found.text())) {
             return FieldOutcome.UNREADABLE;
         }
-        return found.confidence() == null || found.confidence() < LOW_CONFIDENCE_THRESHOLD
+        return found.needsChecking() || found.confidence() == null
+            || found.confidence() < LOW_CONFIDENCE_THRESHOLD
             ? FieldOutcome.LOW_CONFIDENCE : FieldOutcome.EXTRACTED;
     }
 
@@ -114,7 +115,8 @@ public class ScanFieldMapper {
             value(boxes, Box.FIRST_LINE), value(boxes, Box.SECOND_LINE), value(boxes, Box.TOWN),
             value(boxes, Box.COUNTY), value(boxes, Box.POSTCODE));
         return Optional.of(new Found("Address", text, minConfidence(boxes.values()),
-                                     boxes.values().iterator().next().page()));
+                                     boxes.values().iterator().next().page(),
+                                     ScanValueParser.hasInvalidPostcodeBox(text)));
     }
 
     private Optional<Found> readParties(Source source, FormLayout layout) {
@@ -264,7 +266,11 @@ public class ScanFieldMapper {
     private record Scored(Item item, double score) {
     }
 
-    private record Found(String label, String text, Double confidence, Integer page) {
+    private record Found(String label, String text, Double confidence, Integer page, boolean needsChecking) {
+
+        Found(String label, String text, Double confidence, Integer page) {
+            this(label, text, confidence, page, false);
+        }
 
         static Found of(Item item, String text) {
             return new Found(clean(item.label()), text, item.pair().confidence(), item.page());

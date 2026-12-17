@@ -168,9 +168,42 @@ class ScanValueParserTest {
     }
 
     @Test
-    void shouldSplitNamesOnCommas() {
-        assertThat(ScanValueParser.personNames("John Smith, Jane Jones, Sam O'Neil")).containsExactly(
-            new PersonName("John", "Smith"), new PersonName("Jane", "Jones"), new PersonName("Sam", "O'Neil"));
+    void shouldReadSurnameCommaForenameAsOnePerson() {
+        assertThat(ScanValueParser.personNames("Smith, John")).containsExactly(new PersonName("John", "Smith"));
+        assertThat(ScanValueParser.personNames("Smith, John and Jones, Jane")).containsExactly(
+            new PersonName("John", "Smith"), new PersonName("Jane", "Jones"));
+    }
+
+    @Test
+    void shouldNotSplitOnCommasBetweenWholeNames() {
+        assertThat(ScanValueParser.personNames("John Smith, Jane Jones")).hasSize(1);
+    }
+
+    @Test
+    void shouldNeverSplitTheNameOfAnOrganisation() {
+        assertThat(ScanValueParser.personNames("Smith & Sons Lettings, Ltd"))
+            .containsExactly(new PersonName(null, "Smith & Sons Lettings, Ltd"));
+        assertThat(ScanValueParser.personNames("Greenfield Housing Association and Partners"))
+            .containsExactly(new PersonName(null, "Greenfield Housing Association and Partners"));
+    }
+
+    @Test
+    void shouldSplitPeopleOnAmpersandAndSemicolonAndNewLine() {
+        assertThat(ScanValueParser.personNames("Ann Able & Bob Baker; Cy Dunn\nEve Fox")).hasSize(4);
+    }
+
+    @Test
+    void shouldKeepAnInvalidPostcodeInThePostcodeBoxAndNeverInTheTown() {
+        // When
+        String boxes = ScanValueParser.addressBoxes("14 Acacia Avenue", "Chorlton", "Manchester", "", "M21 9T8");
+        AddressUK address = ScanValueParser.address(boxes).orElseThrow();
+
+        // Then
+        assertThat(address.getPostTown()).isEqualTo("Manchester");
+        assertThat(address.getPostCode()).isEqualTo("M21 9T8");
+        assertThat(ScanValueParser.hasInvalidPostcodeBox(boxes)).isTrue();
+        assertThat(ScanValueParser.hasInvalidPostcodeBox(
+            ScanValueParser.addressBoxes("1 High Street", "", "Leeds", "", "LS1 4AB"))).isFalse();
     }
 
 

@@ -10,11 +10,17 @@ public final class DailyRentDetails {
     }
 
     /**
-     * Works out the daily charge for a rent paid weekly, fortnightly or monthly, as the online rent page does.
+     * Works out the daily charge for a rent paid weekly, fortnightly or monthly. Without a rent, or with a frequency
+     * of other, there is no worked-out charge, so one left from earlier answers is cleared.
      */
     public static void calculate(RentDetails rent, MoneyFormatter moneyFormatter) {
-        if (rent == null || rent.getCurrentRent() == null || rent.getFrequency() == null
+        if (rent == null) {
+            return;
+        }
+        if (rent.getCurrentRent() == null || rent.getFrequency() == null
             || rent.getFrequency() == RentPaymentFrequency.OTHER) {
+            rent.setCalculatedDailyCharge(null);
+            rent.setFormattedCalculatedDailyCharge(null);
             return;
         }
         var dailyCharge = DailyRentCalculator.calculate(rent.getCurrentRent(), rent.getFrequency());

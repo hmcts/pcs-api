@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.SystemEventAction;
@@ -34,6 +35,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -56,6 +58,8 @@ class ScanExtractionServiceTest {
     @Mock
     private ScanFieldMapper mapper;
     @Mock
+    private ScanPropertyLocationService propertyLocationService;
+    @Mock
     private SystemEventExecutor systemEventExecutor;
 
     private ScanExtractionService underTest;
@@ -65,6 +69,7 @@ class ScanExtractionServiceTest {
         DocumentIntelligenceProperties properties = new DocumentIntelligenceProperties();
         properties.setModelId("prebuilt-layout");
         underTest = new ScanExtractionService(paperScanService, documentFetcher, client, properties, mapper,
+                                              propertyLocationService,
                                               systemEventExecutor, MAX_POLLS);
     }
 
@@ -228,6 +233,44 @@ class ScanExtractionServiceTest {
         assertThat(progress).isEqualTo(Progress.COMPLETE);
         verify(paperScanService).recordFailure(CASE_REFERENCE, "The scan was removed from the case");
         verifyNoInteractions(documentFetcher);
+    }
+
+    @Test
+    void shouldGiveTheCaseItsPropertyLocationOnceTheScanIsRead() {
+        // Given
+        AnalyzeResult result = new AnalyzeResult("prebuilt-layout", List.of(), List.of(), List.of());
+        List<ExtractedField> fields = List.of(ExtractedField.missing(ScanField.TOTAL_ARREARS, null, null));
+        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
+            PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
+        when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.succeeded(result));
+        when(mapper.map(result)).thenReturn(fields);
+
+        // When
+        underTest.advance(CASE_REFERENCE, 0);
+
+        // Then
+        InOrder inOrder = inOrder(paperScanService, propertyLocationService);
+        inOrder.verify(paperScanService).recordExtraction(CASE_REFERENCE, fields);
+        inOrder.verify(propertyLocationService).locate(CASE_REFERENCE, fields);
+    }
+
+    @Test
+    void shouldStillMoveTheCaseToReviewWhenItsPropertyLocationCannotBeWorkedOut() {
+        // Given
+        AnalyzeResult result = new AnalyzeResult("prebuilt-layout", List.of(), List.of(), List.of());
+        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
+            PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
+        when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.succeeded(result));
+        when(mapper.map(result)).thenReturn(List.of());
+        when(propertyLocationService.locate(anyLong(), any())).thenThrow(new IllegalStateException("no court"));
+
+        // When
+        Progress progress = underTest.advance(CASE_REFERENCE, 0);
+
+        // Then
+        assertThat(progress).isEqualTo(Progress.COMPLETE);
+        assertThat(runSystemEvent(State.AWAITING_SCAN_EXTRACTION).state().map(Enum::name))
+            .contains(State.AWAITING_SCAN_REVIEW.name());
     }
 
     private SystemEventResult runSystemEvent(State currentState) {

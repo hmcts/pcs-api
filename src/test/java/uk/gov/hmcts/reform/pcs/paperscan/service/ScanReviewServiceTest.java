@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
@@ -32,6 +33,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
+import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.math.BigDecimal;
@@ -65,6 +67,8 @@ class ScanReviewServiceTest {
     private RentArrearsService rentArrearsService;
     @Mock
     private AddressMapper addressMapper;
+    @Spy
+    private MoneyFormatter moneyFormatter = new MoneyFormatter();
     @Mock
     private PaperScanService paperScanService;
 
@@ -85,7 +89,7 @@ class ScanReviewServiceTest {
 
         underTest = new ScanReviewService(pcsCaseService, pcsCaseRepository, claimRepository, partyRepository,
                                           partyService, tenancyLicenceService, rentArrearsService, addressMapper,
-                                          paperScanService);
+                                          moneyFormatter, paperScanService);
     }
 
     @Test
@@ -169,12 +173,90 @@ class ScanReviewServiceTest {
     }
 
     @Test
+    void shouldFlagTheClaimAsRentArrearsForTheCaseTypeKeyOnlyWhenArrearsWereGiven() {
+        // Given
+        PCSCase reviewed = reviewedClaim();
+        reviewed.setRentArrears(null);
+
+        // When
+        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+
+        // Then
+        verify(pcsCaseService).applyCaseTypeKeys(pcsCaseEntity, ClaimantType.PRIVATE_LANDLORD, false);
+    }
+
+    @Test
+    void shouldClearAStaleCalculatedDailyChargeWhenTheRentWasCleared() {
+        // Given
+        PCSCase reviewed = reviewedClaim();
+        reviewed.getRentDetails().setCalculatedDailyCharge(new BigDecimal("17.21"));
+        reviewed.getRentDetails().setCurrentRent(null);
+
+        // When
+        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+
+        // Then
+        assertThat(reviewed.getRentDetails().getCalculatedDailyCharge()).isNull();
+    }
+
+    @Test
+    void shouldStoreTheDailyRateFromTheFormWhenTheCaseworkerSaysTheWorkedOutChargeIsNotCorrect() {
+        // Given
+        PCSCase reviewed = reviewedClaim();
+        reviewed.getRentDetails().setFrequency(RentPaymentFrequency.MONTHLY);
+        reviewed.getRentDetails().setCurrentRent(new BigDecimal("650.00"));
+        reviewed.getRentDetails().setPerDayCorrect(VerticalYesNo.NO);
+        reviewed.getRentDetails().setAmendedDailyCharge(new BigDecimal("21.37"));
+        TenancyLicenceEntity tenancy = new TenancyLicenceEntity();
+        tenancy.setRentPerDay(new BigDecimal("21.35"));
+        when(tenancyLicenceService.createTenancyLicenceEntity(reviewed)).thenReturn(tenancy);
+
+        // When
+        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+
+        // Then
+        assertThat(tenancy.getRentPerDay()).isEqualByComparingTo("21.37");
+    }
+
+    @Test
+    void shouldKeepTheWorkedOutDailyChargeWhenTheCaseworkerAgreesWithIt() {
+        // Given
+        PCSCase reviewed = reviewedClaim();
+        reviewed.getRentDetails().setPerDayCorrect(VerticalYesNo.YES);
+        reviewed.getRentDetails().setAmendedDailyCharge(new BigDecimal("99.00"));
+        TenancyLicenceEntity tenancy = new TenancyLicenceEntity();
+        tenancy.setRentPerDay(new BigDecimal("17.21"));
+        when(tenancyLicenceService.createTenancyLicenceEntity(reviewed)).thenReturn(tenancy);
+
+        // When
+        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+
+        // Then
+        assertThat(tenancy.getRentPerDay()).isEqualByComparingTo("17.21");
+    }
+
+    @Test
+    void shouldTreatAddAnotherDefendantWithNoneAddedAsNo() {
+        // Given
+        PCSCase reviewed = reviewedClaim();
+        reviewed.setAddAnotherDefendant(VerticalYesNo.YES);
+        reviewed.setAdditionalDefendants(null);
+
+        // When
+        underTest.applyReviewedClaim(CASE_REFERENCE, reviewed);
+
+        // Then
+        assertThat(reviewed.getAddAnotherDefendant()).isEqualTo(VerticalYesNo.NO);
+        assertThat(pcsCaseEntity.getMainClaim().getAdditionalDefendants()).isEqualTo(VerticalYesNo.NO);
+    }
+
+    @Test
     void shouldSetTheCaseTypeKeysTheWayAnOnlineClaimDoes() {
         // When
         underTest.applyReviewedClaim(CASE_REFERENCE, reviewedClaim());
 
         // Then
-        verify(pcsCaseService).applyCaseTypeKeys(pcsCaseEntity, pcsCaseEntity.getMainClaim());
+        verify(pcsCaseService).applyCaseTypeKeys(pcsCaseEntity, ClaimantType.PRIVATE_LANDLORD, true);
     }
 
     @Test

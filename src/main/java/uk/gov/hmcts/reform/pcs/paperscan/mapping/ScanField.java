@@ -12,6 +12,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanValueParser.PersonName;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -160,19 +161,18 @@ public enum ScanField {
     }
 
     private static boolean applyClaimantNames(PCSCase caseData, String text) {
-        List<PersonName> names = ScanValueParser.personNames(text);
-        if (names.isEmpty()) {
+        String name = text == null ? "" : Arrays.stream(text.split("\\R"))
+            .map(String::trim)
+            .filter(line -> !line.isEmpty())
+            .collect(Collectors.joining(" and "));
+        if (name.isEmpty()) {
             return false;
         }
         ClaimantInformation info = caseData.getClaimantInformation() != null
             ? caseData.getClaimantInformation() : new ClaimantInformation();
-        info.setFallbackClaimantName(names.stream().map(ScanField::fullName).collect(Collectors.joining(" and ")));
+        info.setFallbackClaimantName(name);
         caseData.setClaimantInformation(info);
         return true;
-    }
-
-    private static String fullName(PersonName name) {
-        return name.firstName() == null ? name.lastName() : name.firstName() + " " + name.lastName();
     }
 
     private static boolean applyDefendantNames(PCSCase caseData, String text) {
@@ -233,7 +233,10 @@ public enum ScanField {
 
     private static boolean applyDailyRent(PCSCase caseData, String text) {
         return ScanValueParser.money(text).map(amount -> {
-            rentDetails(caseData).setDailyCharge(amount);
+            RentDetails rent = rentDetails(caseData);
+            rent.setDailyCharge(amount);
+            rent.setAmendedDailyCharge(amount);
+            caseData.setPaperScanDailyRate("£" + amount.toPlainString());
             return true;
         }).orElse(false);
     }

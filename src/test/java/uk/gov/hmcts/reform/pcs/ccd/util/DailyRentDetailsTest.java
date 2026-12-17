@@ -27,19 +27,29 @@ class DailyRentDetailsTest {
     }
 
     @Test
-    void shouldLeaveTheDailyChargeForOtherFrequenciesAndIncompleteRentAlone() {
+    void shouldClearAStaleDailyChargeWhenTheRentOrFrequencyWasCleared() {
         // Given
-        RentDetails other = RentDetails.builder()
-            .currentRent(new BigDecimal("100")).frequency(RentPaymentFrequency.OTHER).build();
-        RentDetails noAmount = RentDetails.builder().frequency(RentPaymentFrequency.MONTHLY).build();
+        RentDetails noRent = RentDetails.builder().frequency(RentPaymentFrequency.WEEKLY)
+            .calculatedDailyCharge(new BigDecimal("17.21")).formattedCalculatedDailyCharge("£17.21").build();
+        RentDetails noFrequency = RentDetails.builder().currentRent(new BigDecimal("100"))
+            .calculatedDailyCharge(new BigDecimal("3.00")).build();
+        RentDetails other = RentDetails.builder().currentRent(new BigDecimal("100"))
+            .frequency(RentPaymentFrequency.OTHER).calculatedDailyCharge(new BigDecimal("3.00")).build();
 
         // When
+        DailyRentDetails.calculate(noRent, moneyFormatter);
+        DailyRentDetails.calculate(noFrequency, moneyFormatter);
         DailyRentDetails.calculate(other, moneyFormatter);
-        DailyRentDetails.calculate(noAmount, moneyFormatter);
-        DailyRentDetails.calculate(null, moneyFormatter);
 
         // Then
+        assertThat(noRent.getCalculatedDailyCharge()).isNull();
+        assertThat(noRent.getFormattedCalculatedDailyCharge()).isNull();
+        assertThat(noFrequency.getCalculatedDailyCharge()).isNull();
         assertThat(other.getCalculatedDailyCharge()).isNull();
-        assertThat(noAmount.getCalculatedDailyCharge()).isNull();
+    }
+
+    @Test
+    void shouldDoNothingWithoutRentDetails() {
+        DailyRentDetails.calculate(null, moneyFormatter);
     }
 }

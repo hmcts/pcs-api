@@ -35,7 +35,11 @@ public final class ScanValueParser {
     private static final Pattern AMOUNT = Pattern.compile("(\\d{1,3}(?:,\\d{3})+|\\d+)(\\.\\d{1,2})?");
     private static final Pattern ORDINAL_SUFFIX = Pattern.compile("(?<=\\d)(st|nd|rd|th)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern NAME_SEPARATOR = Pattern.compile(
-        "\\s+and\\s+|\\s*[&;,]\\s*|\\s*\\R\\s*", Pattern.CASE_INSENSITIVE);
+        "\\s+and\\s+|\\s+&\\s+|\\s*;\\s*|\\s*\\R\\s*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ORGANISATION_WORD = Pattern.compile(
+        "(?i)\\b(ltd|limited|plc|llp|llc|inc|co|company|sons|lettings|estates|properties|holdings|housing"
+            + "|association|council|trust|group|services|partnership|bank|society)\\b\\.?");
+    private static final Pattern SURNAME_COMMA_FORENAME = Pattern.compile("^([^,\\s]+),\\s*([^,\\s]+)$");
     private static final Pattern TITLE_ONLY = Pattern.compile("(?i)(mr|mrs|ms|miss|mx|dr)\\.?");
     private static final Pattern TITLE = Pattern.compile("^(mr|mrs|ms|miss|mx|dr)\\.?\\s+", Pattern.CASE_INSENSITIVE);
 
@@ -121,25 +125,31 @@ public final class ScanValueParser {
 
     private static Optional<AddressUK> structuredAddress(String text) {
         String[] boxes = text.split("\\R", -1);
-        if (boxes.length != ADDRESS_BOXES) {
+        if (boxes.length != ADDRESS_BOXES || boxes[0].isBlank()) {
             return Optional.empty();
         }
         String postcode = boxes[ADDRESS_BOXES - 1].trim();
         Matcher postcodeMatcher = POSTCODE.matcher(postcode);
-        if (!postcode.isEmpty() && !postcodeMatcher.matches()) {
-            return Optional.empty();
-        }
-        if (boxes[0].isBlank()) {
-            return Optional.empty();
-        }
         return Optional.of(AddressUK.builder()
             .addressLine1(boxes[0].trim())
             .addressLine2(blankToNull(boxes[1]))
             .postTown(blankToNull(boxes[2]))
             .county(blankToNull(boxes[3]))
-            .postCode(postcode.isEmpty() ? null
-                          : (postcodeMatcher.group(1) + " " + postcodeMatcher.group(2)).toUpperCase(Locale.UK))
+            .postCode(postcode.isEmpty() ? null : postcodeMatcher.matches()
+                ? (postcodeMatcher.group(1) + " " + postcodeMatcher.group(2)).toUpperCase(Locale.UK) : postcode)
             .build());
+    }
+
+    /**
+     * Whether the postcode box of text from {@link #addressBoxes} is filled in with something that is not a postcode.
+     */
+    public static boolean hasInvalidPostcodeBox(String boxedAddress) {
+        String[] boxes = boxedAddress.split("\\R", -1);
+        if (boxes.length != ADDRESS_BOXES) {
+            return false;
+        }
+        String postcode = boxes[ADDRESS_BOXES - 1].trim();
+        return !postcode.isEmpty() && !POSTCODE.matcher(postcode).matches();
     }
 
     private static String nullToEmpty(String value) {
@@ -265,17 +275,21 @@ public final class ScanValueParser {
     }
 
     /**
-     * Splits text such as "Mr John Smith and Mrs Jane Smith" or "Mr and Mrs J Smith" into people. A fragment that is
-     * only a title takes the surname of the next person.
+     * Splits the defendants' names into people, on "and", "&", semicolons and new lines. A fragment that is only a
+     * title takes the surname of the next person, and "Surname, Forename" is one person. Text that is not made of
+     * people, such as the name of an organisation, is one party and is never split.
      */
     public static List<PersonName> personNames(String text) {
         if (isBlank(text)) {
             return List.of();
         }
         List<String> fragments = Arrays.stream(NAME_SEPARATOR.split(text.trim()))
-            .map(part -> part.trim())
+            .map(String::trim)
             .filter(part -> !part.isEmpty())
             .toList();
+        if (fragments.stream().anyMatch(ScanValueParser::isNotPerson)) {
+            return List.of(new PersonName(null, text.trim().replaceAll("\\s*\\R\\s*", " ")));
+        }
 
         List<PersonName> names = new ArrayList<>();
         int titleOnly = 0;
@@ -294,15 +308,19 @@ public final class ScanValueParser {
         return names;
     }
 
+    private static boolean isNotPerson(String fragment) {
+        return ORGANISATION_WORD.matcher(fragment).find() || fragment.chars().anyMatch(Character::isDigit);
+    }
+
     private static PersonName personName(String name) {
+        Matcher surnameFirst = SURNAME_COMMA_FORENAME.matcher(name);
+        if (surnameFirst.matches()) {
+            return new PersonName(surnameFirst.group(2), surnameFirst.group(1));
+        }
         int lastSpace = name.lastIndexOf(' ');
         return lastSpace < 0
             ? new PersonName(null, name)
             : new PersonName(name.substring(0, lastSpace).trim(), name.substring(lastSpace + 1));
-    }
-
-    public static Optional<String> text(String text) {
-        return isBlank(text) ? Optional.empty() : Optional.of(text.trim().replaceAll("\\s*\\R\\s*", " "));
     }
 
     private static Map<String, String> monthNames() {

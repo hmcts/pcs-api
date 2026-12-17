@@ -1,0 +1,63 @@
+package uk.gov.hmcts.reform.pcs.paperscan.service;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
+import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
+import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityResult;
+import uk.gov.hmcts.reform.pcs.postcodecourt.service.EligibilityService;
+
+import java.util.List;
+import java.util.regex.Pattern;
+
+/**
+ * Gives a case its property address, country, region and court as soon as the scan has been read, so that caseworkers
+ * who can only see cases for their region or court can find it to review. It does nothing when the scan gave no
+ * property postcode that works out to a country, and the review sets them as it always has.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class ScanPropertyLocationService {
+
+    private static final Pattern POSTCODE = Pattern.compile(
+        "[A-Z]{1,2}\\d[A-Z\\d]? \\d[A-Z]{2}", Pattern.CASE_INSENSITIVE);
+
+    private final PcsCaseService pcsCaseService;
+    private final EligibilityService eligibilityService;
+    private final AddressMapper addressMapper;
+
+    @Transactional
+    public boolean locate(long caseReference, List<ExtractedField> fields) {
+        PCSCase probe = PCSCase.builder().build();
+        boolean read = fields.stream()
+            .filter(field -> field.field() == ScanField.PROPERTY_ADDRESS && field.outcome().hasUsableValue())
+            .anyMatch(field -> field.field().applyTo(probe, field.text()));
+        AddressUK address = probe.getPropertyAddress();
+        if (!read || address.getPostCode() == null || !POSTCODE.matcher(address.getPostCode()).matches()) {
+            return false;
+        }
+
+        EligibilityResult eligibility = eligibilityService.checkEligibility(address.getPostCode(), null);
+        if (eligibility.getLegislativeCountry() == null) {
+            return false;
+        }
+        probe.setLegislativeCountry(eligibility.getLegislativeCountry());
+        pcsCaseService.allocateRegionId(probe);
+
+        PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
+        pcsCaseEntity.setPropertyAddress(addressMapper.toAddressEntityAndNormalise(address));
+        pcsCaseEntity.setLegislativeCountry(probe.getLegislativeCountry());
+        pcsCaseEntity.setRegionId(probe.getRegionId());
+        pcsCaseEntity.setBaseLocation(probe.getCaseManagementLocationNumber());
+        pcsCaseEntity.setCaseManagementLocation(probe.getCaseManagementLocationNumber());
+        return true;
+    }
+}

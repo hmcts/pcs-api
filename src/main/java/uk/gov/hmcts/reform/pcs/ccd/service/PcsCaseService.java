@@ -7,7 +7,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.ListValue;
-import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.Party;
@@ -41,6 +40,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import java.util.List;
 import java.util.UUID;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.Objects;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType.PROVIDER_OF_SOCIAL_HOUSING;
@@ -132,10 +132,24 @@ public class PcsCaseService {
 
     public void applyCaseTypeKeys(PcsCaseEntity pcsCaseEntity, ClaimEntity claimEntity) {
         if (featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)) {
-            String caseTypeKey = caseTypeKey(claimEntity);
-            pcsCaseEntity.setCaseTypeKey(caseTypeKey);
-            pcsCaseEntity.setCaseSubtypeKey(caseTypeKey);
+            setCaseTypeKeys(pcsCaseEntity, claimEntity.getClaimantType(), () -> isRentArrearsClaim(claimEntity));
         }
+    }
+
+    /**
+     * For a claim that has no claim grounds to say whether it is for rent arrears, such as one made from a paper form.
+     */
+    public void applyCaseTypeKeys(PcsCaseEntity pcsCaseEntity, ClaimantType claimantType, boolean rentArrears) {
+        if (featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)) {
+            setCaseTypeKeys(pcsCaseEntity, claimantType, () -> rentArrears);
+        }
+    }
+
+    private void setCaseTypeKeys(PcsCaseEntity pcsCaseEntity, ClaimantType claimantType,
+                                BooleanSupplier rentArrears) {
+        String caseTypeKey = caseTypeKey(claimantType, rentArrears);
+        pcsCaseEntity.setCaseTypeKey(caseTypeKey);
+        pcsCaseEntity.setCaseSubtypeKey(caseTypeKey);
     }
     
     // Manage Case drops answers on hidden pages at submit, so the No is recorded here, not by a mid-event.
@@ -318,15 +332,14 @@ public class PcsCaseService {
      * The HMC case type for the claim, from the AAA3 "caseType" list in Common Reference Data. Each case type
      * there has one sub type with the same key, so the caller uses it for both.
      */
-    private String caseTypeKey(ClaimEntity claimEntity) {
-        ClaimantType claimantType = claimEntity.getClaimantType();
+    private String caseTypeKey(ClaimantType claimantType, BooleanSupplier rentArrears) {
         if (claimantType == PROVIDER_OF_SOCIAL_HOUSING || claimantType == COMMUNITY_LANDLORD) {
-            return isRentArrearsClaim(claimEntity)
+            return rentArrears.getAsBoolean()
                 ? SOCIAL_LANDLORD_RENT_ARREARS_KEY
                 : SOCIAL_LANDLORD_NON_RENT_ARREARS_KEY;
         }
         if (claimantType == PRIVATE_LANDLORD) {
-            return isRentArrearsClaim(claimEntity)
+            return rentArrears.getAsBoolean()
                 ? PRIVATE_LANDLORD_RENT_ARREARS_KEY
                 : PRIVATE_LANDLORD_NON_RENT_ARREARS_KEY;
         }
@@ -334,10 +347,7 @@ public class PcsCaseService {
     }
 
     private static boolean isRentArrearsClaim(ClaimEntity claim) {
-        if (claim.getClaimGrounds() == null || claim.getClaimGrounds().isEmpty()) {
-            return claim.getDueToRentArrears() == YesOrNo.YES;
-        }
-        return claim.getClaimGrounds().stream()
+        return claim.getClaimGrounds() != null && claim.getClaimGrounds().stream()
             .anyMatch(ground -> Boolean.TRUE.equals(ground.getIsRentArrears()));
     }
 }

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.AnalyzeResult;
 import uk.gov.hmcts.reform.pcs.paperscan.client.model.AnalyzeOperation.BoundingRegion;
@@ -247,6 +248,42 @@ class ScanFieldMapperTest {
         // Then
         assertThat(frequency.text()).isEqualTo("other");
         assertThat(frequency.outcome()).isEqualTo(FieldOutcome.EXTRACTED);
+    }
+
+    @Test
+    void shouldFlagAnAddressWhosePostcodeBoxIsNotAPostcodeWithoutShiftingIt() {
+        // Given
+        List<Paragraph> paragraphs = List.of(
+            footer(1, "N119 Particulars of claim (05.26)"),
+            paragraph(null, "1. The claimant has a right to possession of:", 1, 1.0));
+        AnalyzeResult result = result(
+            paragraphs,
+            pair("First line of address", "14 Acacia Avenue", 0.99, 1, 2.0),
+            pair("Town or city", "Manchester", 0.99, 1, 3.0),
+            pair("Postcode", "M21 9T8", 0.99, 1, 4.0));
+
+        // When
+        ExtractedField address = field(underTest.map(result), ScanField.PROPERTY_ADDRESS);
+
+        // Then
+        assertThat(address.text()).isEqualTo("14 Acacia Avenue\n\nManchester\n\nM21 9T8");
+        assertThat(address.outcome()).isEqualTo(FieldOutcome.LOW_CONFIDENCE);
+    }
+
+    @Test
+    void shouldKeepTheClaimantNameAsOneNameEvenWithCommasAndAmpersands() {
+        // Given
+        List<Paragraph> paragraphs = List.of(footer(1, "N119 Particulars of claim (05.26)"));
+        AnalyzeResult result = result(
+            paragraphs, pair("Name of claimant (including any reference)", "Smith & Sons Lettings, Ltd", 0.9, 1, 1.0));
+
+        // When
+        PCSCase caseData = PCSCase.builder().build();
+        ExtractedField claimant = field(underTest.map(result), ScanField.CLAIMANT_NAME);
+        claimant.field().applyTo(caseData, claimant.text());
+
+        // Then
+        assertThat(caseData.getClaimantInformation().getFallbackClaimantName()).isEqualTo("Smith & Sons Lettings, Ltd");
     }
 
     @Test

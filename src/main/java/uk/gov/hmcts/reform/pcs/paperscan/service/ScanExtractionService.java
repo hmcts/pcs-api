@@ -38,6 +38,7 @@ public class ScanExtractionService {
     private final DocumentIntelligenceClient client;
     private final DocumentIntelligenceProperties properties;
     private final ScanFieldMapper mapper;
+    private final ScanPropertyLocationService propertyLocationService;
     private final SystemEventExecutor systemEventExecutor;
     private final int maxPolls;
 
@@ -46,6 +47,7 @@ public class ScanExtractionService {
                                  DocumentIntelligenceClient client,
                                  DocumentIntelligenceProperties properties,
                                  ScanFieldMapper mapper,
+                                 ScanPropertyLocationService propertyLocationService,
                                  SystemEventExecutor systemEventExecutor,
                                  @Value("${document-intelligence.extraction.max-polls}") int maxPolls) {
         this.paperScanService = paperScanService;
@@ -53,6 +55,7 @@ public class ScanExtractionService {
         this.client = client;
         this.properties = properties;
         this.mapper = mapper;
+        this.propertyLocationService = propertyLocationService;
         this.systemEventExecutor = systemEventExecutor;
         this.maxPolls = maxPolls;
     }
@@ -115,7 +118,16 @@ public class ScanExtractionService {
         String summary = "Read %d of %d fields, %d to check".formatted(
             fields.stream().filter(field -> field.outcome().hasUsableValue()).count(), fields.size(), needsAttention);
         paperScanService.recordExtraction(caseReference, fields);
+        locateProperty(caseReference, fields);
         moveToReview(caseReference, summary);
+    }
+
+    private void locateProperty(long caseReference, List<ExtractedField> fields) {
+        try {
+            propertyLocationService.locate(caseReference, fields);
+        } catch (RuntimeException e) {
+            log.warn("Could not give case {} the property location read from its scan", caseReference, e);
+        }
     }
 
     private void moveToReview(long caseReference, String summary) {

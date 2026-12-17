@@ -1,17 +1,26 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.paperscan;
 
+import org.springframework.util.CollectionUtils;
+import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
+import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DefendantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.State;
+import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+
+import java.util.List;
 
 public class ReviewScanParties implements CcdPageConfiguration {
+
+    static final String NO_OTHER_DEFENDANT_ADDED = "Add the other defendant or answer No";
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
         pageBuilder
-            .page("reviewScanParties")
+            .page("reviewScanParties", this::midEvent)
             .pageLabel("Check the claimant and defendants")
             .label("reviewScanParties-lineSeparator", "---")
             .readonly(PCSCase::getPaperScanDocument)
@@ -30,5 +39,18 @@ public class ReviewScanParties implements CcdPageConfiguration {
                 .mandatory(DefendantDetails::getFirstName)
                 .mandatory(DefendantDetails::getLastName)
             .done();
+    }
+
+    AboutToStartOrSubmitResponse<PCSCase, State> midEvent(CaseDetails<PCSCase, State> details,
+                                                                  CaseDetails<PCSCase, State> detailsBefore) {
+        PCSCase caseData = details.getData();
+        AboutToStartOrSubmitResponse.AboutToStartOrSubmitResponseBuilder<PCSCase, State> response =
+            AboutToStartOrSubmitResponse.<PCSCase, State>builder().data(caseData);
+
+        if (caseData.getAddAnotherDefendant() == VerticalYesNo.YES
+            && CollectionUtils.isEmpty(caseData.getAdditionalDefendants())) {
+            response.errors(List.of(NO_OTHER_DEFENDANT_ADDED));
+        }
+        return response.build();
     }
 }

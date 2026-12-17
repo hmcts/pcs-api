@@ -7,7 +7,9 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 
 /**
- * Confirms the daily charge worked out from the rent, for a rent paid weekly, fortnightly or monthly.
+ * Confirms the daily charge worked out from the rent, for a rent paid weekly, fortnightly or monthly, next to the
+ * daily rate the landlord wrote on the form. If the caseworker says the worked-out charge is not correct, the amount
+ * they enter starts from the one on the form.
  */
 @Component
 public class ReviewScanDailyRent implements CcdPageConfiguration {
@@ -22,9 +24,11 @@ public class ReviewScanDailyRent implements CcdPageConfiguration {
             .pageLabel("Check the daily rent")
             .showCondition(FREQUENCY_STANDARD)
             .label("reviewScanDailyRent-lineSeparator", "---")
+            .readonly(PCSCase::getPaperScanDailyRate, "paperScanDailyRate!=\"\"")
             .complex(PCSCase::getRentDetails)
                 .readonly(RentDetails::getFormattedCalculatedDailyCharge)
                 .optional(RentDetails::getPerDayCorrect)
+                .optional(RentDetails::getAmendedDailyCharge, "rentDetails_PerDayCorrect=\"NO\"")
             .done();
     }
 }

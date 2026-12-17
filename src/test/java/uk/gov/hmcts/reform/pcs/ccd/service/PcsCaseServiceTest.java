@@ -441,21 +441,46 @@ class PcsCaseServiceTest {
     }
 
     @Test
-    void shouldSetPrivateLandlordRentArrearsCaseTypeForAClaimWithoutGroundsDueToRentArrears() {
+    void shouldSetPrivateLandlordRentArrearsCaseTypeWhenToldTheClaimIsForRentArrears() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = mock(PcsCaseEntity.class);
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+
+        // When
+        underTest.applyCaseTypeKeys(pcsCaseEntity, ClaimantType.PRIVATE_LANDLORD, true);
+
+        // Then
+        verify(pcsCaseEntity).setCaseTypeKey("AAA3-RA-PL");
+        verify(pcsCaseEntity).setCaseSubtypeKey("AAA3-RA-PL");
+    }
+
+    @Test
+    void shouldSetSocialLandlordNonRentArrearsCaseTypeWhenToldTheClaimIsNotForRentArrears() {
+        // Given
+        final PcsCaseEntity pcsCaseEntity = mock(PcsCaseEntity.class);
+        when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
+
+        // When
+        underTest.applyCaseTypeKeys(pcsCaseEntity, ClaimantType.PROVIDER_OF_SOCIAL_HOUSING, false);
+
+        // Then
+        verify(pcsCaseEntity).setCaseTypeKey("AAA3-RNA-SL");
+    }
+
+    @Test
+    void shouldStillReadRentArrearsFromTheClaimGroundsOnlyForAnOnlineClaim() {
         // Given
         final PcsCaseEntity pcsCaseEntity = mock(PcsCaseEntity.class);
         ClaimEntity claim = mock(ClaimEntity.class);
         when(featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)).thenReturn(true);
         when(claim.getClaimantType()).thenReturn(ClaimantType.PRIVATE_LANDLORD);
         when(claim.getClaimGrounds()).thenReturn(Set.of());
-        when(claim.getDueToRentArrears()).thenReturn(YesOrNo.YES);
 
         // When
         underTest.applyCaseTypeKeys(pcsCaseEntity, claim);
 
         // Then
-        verify(pcsCaseEntity).setCaseTypeKey("AAA3-RA-PL");
-        verify(pcsCaseEntity).setCaseSubtypeKey("AAA3-RA-PL");
+        verify(pcsCaseEntity).setCaseTypeKey("AAA3-RNA-PL");
     }
 
     @Test
