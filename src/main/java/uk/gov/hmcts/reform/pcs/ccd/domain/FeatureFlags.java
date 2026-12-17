@@ -7,7 +7,7 @@ import lombok.Data;
 @Builder
 public class FeatureFlags {
 
-    private VerticalYesNo release1bEnabled;
+    private VerticalYesNo defendantGeneralApplicationsR2Enabled;
     private VerticalYesNo release1dot4Enabled;
     private VerticalYesNo cuiRespondToClaimLrEnabled;
     private VerticalYesNo makeOrderEnabled;

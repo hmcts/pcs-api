@@ -108,9 +108,9 @@ public class HearingNoticeScheduler {
         }
     }
 
-    // Release 1B sends notices for all court staff; before then, staff chosen in LaunchDarkly get them.
+    // Case management release 2 sends notices for all court staff; before then, staff chosen in LaunchDarkly get them.
     private boolean noticesEnabled() {
-        return featureToggleService.isEnabled(FeatureFlag.RELEASE_1B)
+        return featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)
             || featureToggleService.isEnabled(FeatureFlag.HEARING_NOTICES);
     }
 
