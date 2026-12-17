@@ -2,4 +2,4 @@
 
 {{caseworkerName}} has returned your {{orderType}} order with a query, which you can read on the order and on the Messages tab.
 
-<a href="{{changeUrl}}">Change the order</a> and submit it for review again. The task will close when you submit it.
+<a href="{{changeUrl}}">Review the order</a>, change it if you need to, then submit it for review again. The task will close when you submit it.

@@ -709,7 +709,7 @@ public class NotificationService {
 
         return scheduleEmailNotification(
             buildRequest(
-                templateConfiguration.getTemplateId(template),
+                template,
                 recipient.email(),
                 claimType,
                 personalisation
@@ -752,7 +752,7 @@ public class NotificationService {
 
         return scheduleEmailNotification(
             buildRequest(
-                templateConfiguration.getTemplateId(template),
+                template,
                 recipient.email(),
                 claimType,
                 personalisation
@@ -764,13 +764,14 @@ public class NotificationService {
     }
 
     protected EmailNotificationRequest buildRequest(
-        String templateId,
+        EmailTemplate template,
         String email,
         NotificationClaimType claimType,
         TemplatePersonalisation personalisation
     ) {
+        String templateId = templateConfiguration.getTemplateId(template);
         Map<String, Object> fields = personalisation.toMap();
-        if (!templateConfiguration.isRelease14Enabled()) {
+        if (!templateConfiguration.usesRelease14(template)) {
             fields = new HashMap<>(fields);
             fields.remove("caseName");
             fields.remove("nextStepUrl");

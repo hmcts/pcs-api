@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder;
 
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -8,14 +9,13 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.strategy.EnforcementTypeStrategyFactory;
 import uk.gov.hmcts.reform.pcs.exception.EnforcementApplicationNotFoundException;
-import lombok.extern.slf4j.Slf4j;
 
 import java.util.Set;
 
@@ -27,7 +27,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementStat
 @Service
 @Slf4j
 @AllArgsConstructor
-public class EnforcementOrderService {
+public class EnforcementApplicationService {
 
     private final EnforcementOrderRepository enforcementOrderRepository;
     private final PcsCaseService pcsCaseService;
@@ -35,39 +35,39 @@ public class EnforcementOrderService {
     private final EnforcementTypeStrategyFactory strategyFactory;
 
     @Transactional
-    public void createEnforcementOrder(long caseReference) {
+    public void createEnforcementApplication(long caseReference) {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        Set<EnforcementOrderEntity> enforcementOrders = pcsCaseEntity.getEnforcementOrders();
-        if (!CollectionUtils.isEmpty(enforcementOrders)) {
-            if (enforcementOrders.stream().anyMatch(order ->
+        Set<EnforcementApplicationEntity> enforcementApplications = pcsCaseEntity.getEnforcementApplications();
+        if (!CollectionUtils.isEmpty(enforcementApplications)) {
+            if (enforcementApplications.stream().anyMatch(order ->
                     order.getState() == AWAITING_SUBMISSION_TO_HMCTS)) {
                 return;
             }
 
-            EnforcementOrderEntity discardedOrder = enforcementOrders.stream()
+            EnforcementApplicationEntity discardedApplication = enforcementApplications.stream()
                     .filter(order -> order.getState() == DRAFT_DISCARDED
                                     && order.getState() != REQUESTED_FOR_DELETION)
                     .findFirst()
                     .orElse(null);
-            if (discardedOrder != null) {
-                discardedOrder.setState(AWAITING_SUBMISSION_TO_HMCTS);
-                enforcementOrderRepository.save(discardedOrder);
+            if (discardedApplication != null) {
+                discardedApplication.setState(AWAITING_SUBMISSION_TO_HMCTS);
+                enforcementOrderRepository.save(discardedApplication);
                 return;
             }
         }
 
-        EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity enforcementApplicationEntity = EnforcementApplicationEntity.builder()
                 .pcsCase(pcsCaseEntity)
                 .enforcementOrder(EnforcementOrder.builder().build())
                 .state(AWAITING_SUBMISSION_TO_HMCTS)
                 .build();
-        pcsCaseEntity.getEnforcementOrders().add(enforcementOrderEntity);
-        enforcementOrderRepository.save(enforcementOrderEntity);
+        pcsCaseEntity.getEnforcementApplications().add(enforcementApplicationEntity);
+        enforcementOrderRepository.save(enforcementApplicationEntity);
     }
 
     public EnforcementOrder retrieveEnforcementOrder(long caseReference, SelectEnforcementType enforcementType) {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        Set<EnforcementOrderEntity> enforcementEntitySet = pcsCaseEntity.getEnforcementOrders();
+        Set<EnforcementApplicationEntity> enforcementEntitySet = pcsCaseEntity.getEnforcementApplications();
         if (CollectionUtils.isEmpty(enforcementEntitySet)) {
             return null;
         }
@@ -76,7 +76,7 @@ public class EnforcementOrderService {
                 .stream()
                 .filter(entity -> entity.getState() != DRAFT_DISCARDED
                                 && entity.getState() != REQUESTED_FOR_DELETION)
-                .map(EnforcementOrderEntity::getEnforcementOrder)
+                .map(EnforcementApplicationEntity::getEnforcementOrder)
                 .filter(order ->
                         order.getChooseEnforcementType().getValue().getCode().equals(enforcementType.name()))
                 .findFirst()
@@ -103,15 +103,15 @@ public class EnforcementOrderService {
         // Preserve AC02
         PcsCaseEntity pcsCase = pcsCaseService.loadCase(caseReference);
 
-        Set<EnforcementOrderEntity> applications =
-            pcsCase.getEnforcementOrders();
+        Set<EnforcementApplicationEntity> applications =
+            pcsCase.getEnforcementApplications();
 
         if (CollectionUtils.isEmpty(applications)) {
             log.info("No enforcement state found for case {}", caseReference);
             return;
         }
 
-        for (EnforcementOrderEntity application : applications) {
+        for (EnforcementApplicationEntity application : applications) {
             EnforcementState currentState = application.getState();
 
             if (currentState == EnforcementState.CASE_PROGRESSION) {
@@ -128,10 +128,12 @@ public class EnforcementOrderService {
     }
 
     @Transactional
-    public EnforcementOrderEntity submitEnforcementOrder(long caseReference, EnforcementOrder enforcementOrder) {
+    public EnforcementApplicationEntity submitEnforcementApplication(long caseReference,
+                                                                     EnforcementOrder enforcementOrder) {
+
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
 
-        EnforcementOrderEntity enfEntity = findDraftEnforcementOrderEntity(pcsCaseEntity);
+        EnforcementApplicationEntity enfEntity = findDraftEnforcementApplicationEntity(pcsCaseEntity);
         enfEntity.setEnforcementOrder(enforcementOrder);
         enfEntity.setState(PENDING_CASE_ISSUED);
         strategyFactory.getStrategy(SelectEnforcementType.valueOf(
@@ -147,13 +149,13 @@ public class EnforcementOrderService {
     @Transactional
     public void markEnforcementApplicationAsDraftDiscarded(long caseReference) {
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        EnforcementOrderEntity enfEntity = findDraftEnforcementOrderEntity(pcsCaseEntity);
+        EnforcementApplicationEntity enfEntity = findDraftEnforcementApplicationEntity(pcsCaseEntity);
         enfEntity.setState(DRAFT_DISCARDED);
         enforcementOrderRepository.save(enfEntity);
     }
 
-    private EnforcementOrderEntity findDraftEnforcementOrderEntity(PcsCaseEntity pcsCaseEntity) {
-        return pcsCaseEntity.getEnforcementOrders().stream()
+    private EnforcementApplicationEntity findDraftEnforcementApplicationEntity(PcsCaseEntity pcsCaseEntity) {
+        return pcsCaseEntity.getEnforcementApplications().stream()
                 .filter(order -> order.getState() == AWAITING_SUBMISSION_TO_HMCTS)
                 .findFirst()
                 .orElseThrow(() -> new EnforcementApplicationNotFoundException(
@@ -165,16 +167,16 @@ public class EnforcementOrderService {
      * One more than the number of the case's existing applications of the same type, so writs and warrants are
      * numbered separately.
      */
-    private int nextRankForType(PcsCaseEntity pcsCaseEntity, EnforcementOrderEntity newApplication) {
+    private int nextRankForType(PcsCaseEntity pcsCaseEntity, EnforcementApplicationEntity newApplication) {
         String type = enforcementType(newApplication);
-        long sameType = pcsCaseEntity.getEnforcementOrders().stream()
+        long sameType = pcsCaseEntity.getEnforcementApplications().stream()
             .filter(existing -> existing != newApplication)
             .filter(existing -> type.equals(enforcementType(existing)))
             .count();
         return (int) sameType + 1;
     }
 
-    private String enforcementType(EnforcementOrderEntity application) {
+    private String enforcementType(EnforcementApplicationEntity application) {
         EnforcementOrder enforcementOrder = application.getEnforcementOrder();
         return enforcementOrder == null || enforcementOrder.getChooseEnforcementType() == null
             ? null : enforcementOrder.getChooseEnforcementType().getValueCode();

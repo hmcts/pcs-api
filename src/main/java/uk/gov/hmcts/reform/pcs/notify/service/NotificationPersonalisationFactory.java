@@ -297,6 +297,17 @@ public class NotificationPersonalisationFactory {
         PcsCaseEntity pcsCaseEntity,
         PartyEntity primaryClaimant
     ) {
+        return buildPersonalisation(recipientFirstName, recipientLastName, pcsCaseEntity, primaryClaimant,
+            release14Enabled());
+    }
+
+    private BasePersonalisation buildPersonalisation(
+        String recipientFirstName,
+        String recipientLastName,
+        PcsCaseEntity pcsCaseEntity,
+        PartyEntity primaryClaimant,
+        boolean release14
+    ) {
         PartyEntity primaryDefendant = partyService.getPrimaryDefendantPartyEntity(pcsCaseEntity);
 
         String claimantName = primaryClaimant.getOrgName() != null
@@ -312,7 +323,7 @@ public class NotificationPersonalisationFactory {
             .firstName(recipientFirstName)
             .lastName(recipientLastName)
             .caseNumber(formatCaseReference(pcsCaseEntity.getCaseReference().toString()))
-            .caseName(release14Enabled() ? getFormattedCaseName(pcsCaseEntity) : "")
+            .caseName(release14 ? getFormattedCaseName(pcsCaseEntity) : "")
             .claimantName(claimantName)
             .primaryDefendantName(primaryDefendantName)
             .build();
@@ -324,16 +335,17 @@ public class NotificationPersonalisationFactory {
 
     /**
      * The personalisation for a hearing notice email. A party emailed directly is addressed by name, or by
-     * organisation name; one emailed through their legal representative is addressed by the firm's name.
+     * organisation name; one emailed through their legal representative is addressed by the firm's name. It always
+     * has the release 1.4 fields, as hearing notice emails always use their release 1.4 templates.
      */
     public HearingNoticePersonalisation hearingNotice(PcsCaseEntity pcsCaseEntity, PartyEntity recipient,
                                                       OrganisationEntity legalRepresentative) {
-        BasePersonalisation base = legalRepresentative != null
-            ? buildPersonalisation(Objects.toString(legalRepresentative.getOrganisationName(), ""), "", pcsCaseEntity)
-            : buildPersonalisation(
-                Objects.toString(recipientFirstName(recipient), ""),
-                Objects.toString(recipient.getLastName(), ""),
-                pcsCaseEntity);
+        String firstName = legalRepresentative != null
+            ? Objects.toString(legalRepresentative.getOrganisationName(), "")
+            : Objects.toString(recipientFirstName(recipient), "");
+        String lastName = legalRepresentative != null ? "" : Objects.toString(recipient.getLastName(), "");
+        BasePersonalisation base = buildPersonalisation(firstName, lastName, pcsCaseEntity,
+            partyService.getPrimaryClaimantPartyEntity(pcsCaseEntity), true);
         return HearingNoticePersonalisation.builder()
             .base(base)
             .loginUrl(frontendUrl)
