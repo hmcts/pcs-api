@@ -253,8 +253,8 @@ class HeldPackFinderTest {
         pcsCase.setCounterClaims(List.of(first, second));
 
         assertThat(underTest.findHeldPacks(pcsCase)).extracting(HeldPack::label).containsExactly(
-            "Counterclaim CC1 - Defendant 1.pdf (Help with Fees)",
-            "Counterclaim CC2 - Defendant 1.pdf (Help with Fees)");
+            "Counterclaim CC1 - Defendant 1 (Help with Fees)",
+            "Counterclaim CC2 - Defendant 1 (Help with Fees)");
     }
 
     @ParameterizedTest

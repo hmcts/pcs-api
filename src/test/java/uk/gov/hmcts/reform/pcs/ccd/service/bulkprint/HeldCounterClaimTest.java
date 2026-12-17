@@ -23,7 +23,7 @@ class HeldCounterClaimTest {
 
         assertThat(heldCounterClaim.type()).isEqualTo(HeldPackType.COUNTERCLAIM);
         assertThat(heldCounterClaim.code()).isEqualTo("counterclaim:" + counterClaim.getId());
-        assertThat(heldCounterClaim.label()).isEqualTo("Counterclaim CC1 - Defendant 2.pdf (Help with Fees)");
+        assertThat(heldCounterClaim.label()).isEqualTo("Counterclaim CC1 - Defendant 2 (Help with Fees)");
     }
 
     @Test

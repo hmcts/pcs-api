@@ -177,8 +177,8 @@ class ReleasePackTest extends BaseEventTest {
         assertThat(selection.getListItems())
             .extracting(DynamicStringListElement::getCode, DynamicStringListElement::getLabel)
             .containsExactly(
-                tuple(claimForm.getId().toString(), "Claim form.pdf"),
-                tuple(genAppForm.getId().toString(), "General application.pdf"));
+                tuple(claimForm.getId().toString(), "Claim form"),
+                tuple(genAppForm.getId().toString(), "General application"));
     }
 
     @Test

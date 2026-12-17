@@ -28,7 +28,7 @@ public record HeldCounterClaim(CounterClaimEntity counterClaim, String formFileN
 
     @Override
     public String label() {
-        return formFileName + HELP_WITH_FEES_SUFFIX;
+        return HeldPack.withoutPdfExtension(formFileName) + HELP_WITH_FEES_SUFFIX;
     }
 
     // Its form will be filed under statements of case, so it sorts with them.

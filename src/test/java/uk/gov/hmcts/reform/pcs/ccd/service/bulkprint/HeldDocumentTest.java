@@ -27,7 +27,7 @@ class HeldDocumentTest {
 
         assertThat(heldDocument.type()).isEqualTo(HeldPackType.CLAIM);
         assertThat(heldDocument.code()).isEqualTo(document.getId().toString());
-        assertThat(heldDocument.label()).isEqualTo("Claim form.pdf");
+        assertThat(heldDocument.label()).isEqualTo("Claim form");
         assertThat(heldDocument.categoryId()).isEqualTo(CaseFileCategory.STATEMENTS_OF_CASE.getId());
         assertThat(heldDocument.submittedDate()).isEqualTo(submitted);
     }
