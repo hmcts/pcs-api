@@ -420,12 +420,7 @@ public class CaseFlagService {
         }
     }
 
-    public boolean shouldReceiveWelshCommunications(PartyEntity party, PcsCaseEntity pcsCase) {
-        return hasActiveWelshCommunicationsFlag(party.getDefendantFlags())
-            || hasActiveWelshCommunicationsFlag(pcsCase.getCaseFlags());
-    }
-
-    private boolean hasActiveWelshCommunicationsFlag(List<? extends BaseCaseFlag> flags) {
+    private boolean hasActiveWelshCommunicationsFlag(List<CasePartyFlagEntity> flags) {
         return flags.stream().anyMatch(this::isWelshCommunicationsPreference);
     }
 
