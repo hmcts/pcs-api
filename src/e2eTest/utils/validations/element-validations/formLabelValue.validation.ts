@@ -29,7 +29,10 @@ export class FormLabelValueValidation implements IValidation {
 
       page.locator(`//th[normalize-space(.)="${fieldName}"]/following-sibling::td`),
 
-      page.locator(`//p[normalize-space(.)="${fieldName}"]/following-sibling::ul[1]/li[1]`)
+      page.locator(`//p[normalize-space(.)="${fieldName}"]/following-sibling::ul[1]/li[1]`),
+
+      // GOV.UK summary list (pcs-frontend check your answers pages)
+      page.locator(`//dt[normalize-space(.)="${fieldName}"]/following-sibling::dd[1]`)
     ];
 
     // Settle the DOM: the probes below do not poll.
