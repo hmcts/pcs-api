@@ -69,7 +69,7 @@ public class ShowConditions {
 
     private static String getCcdFieldName(FeatureFlag featureFlag) {
         return switch (featureFlag) {
-            case RELEASE_1B -> "release1bEnabled";
+            case DEFENDANT_GENERAL_APPLICATIONS_R_2 -> "defendantGeneralApplicationsR2Enabled";
             case RELEASE_1_DOT_4 -> "release1dot4Enabled";
             case CUI_RESPOND_TO_CLAIM_LR -> "cuiRespondToClaimLrEnabled";
             case MAKE_ORDER -> "makeOrderEnabled";
