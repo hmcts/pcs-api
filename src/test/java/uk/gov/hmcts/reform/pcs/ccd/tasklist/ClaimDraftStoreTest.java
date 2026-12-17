@@ -71,7 +71,7 @@ class ClaimDraftStoreTest {
         ClaimTaskListHooks hooks =
             new ClaimTaskListHooks(
                 securityContextService, TestClaimRoutingFlags.create(), featureFlagView, draftCaseDataService,
-                mock(FeatureToggleService.class));
+                mock(FeatureToggleService.class), mock(ClaimSummaryFormats.class));
         underTest = new ClaimDraftStore(draftCaseDataService, pcsCaseService, claimTaskList, hooks, objectMapper);
 
         lenient().when(draftCaseDataService.getUnsubmittedCaseDataJson(CASE_REFERENCE, resumePossessionClaim))
@@ -225,21 +225,6 @@ class ClaimDraftStoreTest {
         JsonNode stored = readTree(storedDraft.get());
         assertThat(stored.get(RENT_ARREARS).asText()).isEqualTo("Yes");
         assertThat(savedPages(stored)).containsExactly("pageA");
-    }
-
-    @Test
-    void shouldNotSaveTheSummaryOfTheAnswers() {
-        // Given
-        TaskListDraftChanges changes = new TaskListDraftChanges(
-            Map.of("claimSummaryMarkdown", JsonNodeFactory.instance.textNode("<dl>"),
-                   RENT_ARREARS, JsonNodeFactory.instance.textNode("Yes")),
-            Set.of(), Set.of("pageA"), Set.of());
-
-        // When
-        underTest.patch(CASE_REFERENCE, EVENT, changes);
-
-        // Then
-        assertThat(readTree(storedDraft.get()).has("claimSummaryMarkdown")).isFalse();
     }
 
     @Test

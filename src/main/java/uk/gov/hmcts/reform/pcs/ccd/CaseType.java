@@ -9,7 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AccessProfile;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.ClaimNextStepsTab;
+import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 
 import java.util.Arrays;
@@ -32,6 +32,9 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
     private static final String JURISDICTION_ID = "PCS";
     private static final String JURISDICTION_NAME = "Civil Possession";
     private static final String JURISDICTION_DESCRIPTION = "Civil Possession Jurisdiction";
+
+    /** Shown for a claim that is not worked through as a task list, which keeps its own Next steps text. */
+    private static final String NEXT_STEPS_WHEN_NO_TASK_LIST = "resumePossessionClaimTaskListShown!=\"Yes\"";
     static final AccessProfile[] INTERNAL_TAB_ROLES = {
         AccessProfile.JUDGE,
         AccessProfile.FEE_PAID_JUDGE,
@@ -121,9 +124,9 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
 
         TabBuilder<PCSCase, AccessProfile> nextSteps = builder.tab("nextSteps", "Next steps")
             .showCondition(ShowConditions.stateEquals(AWAITING_SUBMISSION_TO_HMCTS))
-            .label("nextStepsMarkdownLabel", ClaimNextStepsTab.WHEN_NOT_SHOWN, "${nextStepsMarkdown}")
+            .label("nextStepsMarkdownLabel", NEXT_STEPS_WHEN_NO_TASK_LIST, "${nextStepsMarkdown}")
             .field("nextStepsMarkdown", NEVER_SHOW);
-        ClaimNextStepsTab.addTo(nextSteps);
+        nextSteps.taskList(EventId.resumePossessionClaim.name());
 
         buildCasePartiesTab(builder);
 

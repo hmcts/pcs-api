@@ -15,6 +15,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.CompletionNextStep.SUBMIT_AND_PAY_NOW;
@@ -39,6 +40,7 @@ public class ClaimTaskListHooks implements TaskListHooks<PCSCase> {
     private final FeatureFlagView featureFlagView;
     private final DraftCaseDataService draftCaseDataService;
     private final FeatureToggleService featureToggleService;
+    private final ClaimSummaryFormats summaryFormats;
 
     @Override
     public boolean usesTaskList(long caseReference, String eventId) {
@@ -89,6 +91,11 @@ public class ClaimTaskListHooks implements TaskListHooks<PCSCase> {
     @Override
     public boolean submitWithoutDraftAllowed(long caseReference, String eventId, PCSCase caseData) {
         return !draftCaseDataService.hasUnsubmittedCaseData(caseReference, EventId.valueOf(eventId));
+    }
+
+    @Override
+    public Optional<String> formatSummaryValue(String fieldId, JsonNode value) {
+        return summaryFormats.format(fieldId, value);
     }
 
     private boolean privateLandlordJourneyIsOn() {

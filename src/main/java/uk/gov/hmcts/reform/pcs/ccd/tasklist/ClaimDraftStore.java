@@ -18,9 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.exception.UnsubmittedDataException;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -36,9 +34,6 @@ import java.util.TreeSet;
  */
 @Component
 public class ClaimDraftStore implements TaskListDraftStore {
-
-    /** Worked out again from the answers, so never saved. */
-    private static final String CLAIM_SUMMARY_KEY = "claimSummaryMarkdown";
 
     private final DraftCaseDataService draftCaseDataService;
     private final PcsCaseService pcsCaseService;
@@ -63,13 +58,8 @@ public class ClaimDraftStore implements TaskListDraftStore {
 
     @Override
     public void patch(long caseReference, String eventId, TaskListDraftChanges changes) {
-        Map<String, JsonNode> values = new HashMap<>(changes.values());
-        values.remove(CLAIM_SUMMARY_KEY);
-        TaskListDraftChanges stored = new TaskListDraftChanges(
-            values, changes.removedKeys(), changes.savedPageIds(), changes.unsavedPageIds());
-
         draftCaseDataService.updateUnsubmittedCaseData(caseReference, EventId.valueOf(eventId), json ->
-            write(stored.applyTo(withLegacyProgress(caseReference, readDraft(json)))));
+            write(changes.applyTo(withLegacyProgress(caseReference, readDraft(json)))));
     }
 
     @Override

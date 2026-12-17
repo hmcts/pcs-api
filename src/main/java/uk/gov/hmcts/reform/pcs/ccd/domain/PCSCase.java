@@ -432,9 +432,6 @@ public class PCSCase {
     @CCD(searchable = false)
     private String nextStepsMarkdown;
 
-    @JsonUnwrapped
-    private ClaimDraftDetails claimDraftDetails;
-
     @CCD(searchable = false, access = {DefendantSolicitorAccess.class, PartyVisibleTabAccess.class})
     private String summaryLegalRepresentativeMarkdown;
 

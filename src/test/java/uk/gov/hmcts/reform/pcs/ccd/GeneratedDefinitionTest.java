@@ -207,7 +207,7 @@ class GeneratedDefinitionTest {
     /** The task list is chrome for the make a claim task list, readable wherever its tab is. */
     private static boolean isTaskListField(String tabAndField) {
         return tabAndField.matches(
-            "nextSteps/(taskList_.*|resumePossessionClaimTaskListShown|[a-zA-Z]+(Status|EntryPage))");
+            "nextSteps/(taskList_.*|resumePossessionClaimTaskList(Shown|Started)|[a-zA-Z]+(Status|EntryPage))");
     }
 
     @Test

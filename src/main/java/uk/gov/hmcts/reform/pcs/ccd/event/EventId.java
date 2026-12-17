@@ -50,6 +50,5 @@ public enum EventId {
     enforcementPayment,
     MarkForDisposal,
     ConfirmDisposal,
-    deleteThisCase,
-    startPossessionClaimAgain
+    deleteThisCase
 }

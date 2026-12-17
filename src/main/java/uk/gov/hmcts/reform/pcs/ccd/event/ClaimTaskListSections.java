@@ -7,7 +7,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimMadeForPage;
-import uk.gov.hmcts.reform.pcs.ccd.page.resumepossessionclaim.ClaimSummaryPage;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.util.Set;
@@ -27,6 +26,7 @@ public final class ClaimTaskListSections {
     public static final String ABOUT_YOU = "about-you";
     public static final String UPLOAD_DOCUMENTS = "upload-documents";
     public static final String CHECK_AND_SUBMIT = "check-and-submit";
+    public static final String SUMMARY_PAGE_ID = "claimSummary";
 
     private static final String TENANCY = "tenancy-and-grounds";
     private static final String NOTICE = "notice";
@@ -124,7 +124,7 @@ public final class ClaimTaskListSections {
     public static TaskListSectionDeclaration checkYourAnswersAndSubmit() {
         return new TaskListSectionDeclaration(CHECK_AND_SUBMIT, "Check your answers and submit", section -> section
             .group(REVIEW_AND_SUBMIT)
-            .entryPage(data -> ClaimSummaryPage.PAGE_ID)
+            .entryPage(data -> SUMMARY_PAGE_ID)
             .completedBy(STATEMENT_OF_TRUTH));
     }
 

@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.tasklist;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,7 @@ import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,13 +41,15 @@ class ClaimTaskListHooksTest {
     private DraftCaseDataService draftCaseDataService;
     @Mock
     private FeatureToggleService featureToggleService;
+    @Mock
+    private ClaimSummaryFormats summaryFormats;
 
     private ClaimTaskListHooks underTest;
 
     @BeforeEach
     void setUp() {
         underTest = new ClaimTaskListHooks(securityContextService, TestClaimRoutingFlags.create(), featureFlagView,
-            draftCaseDataService, featureToggleService);
+            draftCaseDataService, featureToggleService, summaryFormats);
     }
 
     @Test
@@ -146,6 +150,14 @@ class ClaimTaskListHooksTest {
         assertThat(underTest.submitWithoutDraftAllowed(
             CASE_REFERENCE, "resumePossessionClaim", PCSCase.builder().build()))
             .isFalse();
+    }
+
+    @Test
+    void shouldLetTheSummaryFormatsWriteTheSummaryValues() {
+        JsonNode value = JsonNodeFactory.instance.textNode("12345");
+        when(summaryFormats.format("rentAmount", value)).thenReturn(Optional.of("£123.45"));
+
+        assertThat(underTest.formatSummaryValue("rentAmount", value)).contains("£123.45");
     }
 
     private void privateLandlordJourney(boolean on) {

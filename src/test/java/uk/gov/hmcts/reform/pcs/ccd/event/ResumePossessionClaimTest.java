@@ -14,7 +14,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
@@ -23,6 +22,7 @@ import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskList;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
@@ -37,7 +37,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
-import uk.gov.hmcts.reform.pcs.ccd.tasklist.ClaimSummaryService;
 import uk.gov.hmcts.reform.pcs.ccd.tasklist.ClaimTaskListHooks;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
@@ -68,7 +67,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mock.Strictness.LENIENT;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -116,8 +114,6 @@ class ResumePossessionClaimTest extends BaseEventTest {
     @Mock
     private FeatureFlagView featureFlagView;
     @Mock
-    private ClaimSummaryService claimSummaryService;
-    @Mock
     private ClaimTaskListHooks taskListHooks;
     @Mock
     private MidEvent<PCSCase, State> pageMidEvent;
@@ -143,10 +139,10 @@ class ResumePossessionClaimTest extends BaseEventTest {
             pcsCaseService, partyService, securityContextService,
             organisationService, schedulerClient, draftCaseDataService, addressFormatter, feeService,
             moneyFormatter, resumePossessionClaimConfigurer, notificationService, featureFlagView,
-            claimSummaryService, taskListHooks
+            taskListHooks
         );
 
-        setEventUnderTest(underTest);
+        setEventUnderTest(underTest, resumePossessionClaim);
     }
 
     @Test
@@ -157,6 +153,22 @@ class ResumePossessionClaimTest extends BaseEventTest {
     @Test
     void shouldBeConfiguredAsNeverShow() {
         assertConfiguredAsNeverShow();
+    }
+
+    @Test
+    void shouldShowTheApprovedWordingWhenTheSummaryCannotBeBuilt() {
+        TaskList<?> taskList = (TaskList<?>) configuredEvent.getTaskList();
+
+        assertThat(taskList.getSummaryUnavailable()).isEqualTo(
+            "<p class=\"govuk-body\">Your answers cannot be shown here. "
+                + "Check them in the case tabs before you continue.</p>");
+    }
+
+    @Test
+    void shouldContinueFromTheStartAgainQuestionWithTheContinueButton() {
+        TaskList<?> taskList = (TaskList<?>) configuredEvent.getTaskList();
+
+        assertThat(taskList.getStartAgain().endButtonLabel()).isEqualTo("Continue");
     }
 
     @Nested
@@ -175,34 +187,6 @@ class ResumePossessionClaimTest extends BaseEventTest {
         }
 
         @Test
-        void shouldSummariseTheAnswersAfterAPageOfTheUploadDocumentsSectionForALegalRepresentative() {
-            // Given
-            when(taskListHooks.usesTaskList()).thenReturn(true);
-            PCSCase caseData = PCSCase.builder().build();
-
-            // When
-            AboutToStartOrSubmitResponse<PCSCase, State> response =
-                midEventOf("wantToUploadDocuments").handle(details(caseData), null);
-
-            // Then
-            verify(claimSummaryService).setSummary(caseData);
-            verify(draftCaseDataService, never()).patchUnsubmittedEventData(anyLong(), any(), any());
-            assertThat(response.getData()).isSameAs(caseData);
-        }
-
-        @Test
-        void shouldNotSummariseTheAnswersAfterAPageOutsideTheUploadDocumentsSection() {
-            // Given
-            when(taskListHooks.usesTaskList()).thenReturn(true);
-
-            // When
-            midEventOf("statementOfTruth").handle(details(PCSCase.builder().build()), null);
-
-            // Then
-            verify(claimSummaryService, never()).setSummary(any());
-        }
-
-        @Test
         void shouldSaveTheAnswersAfterAPageForAUserWhoHasNoTaskList() {
             // Given
             when(taskListHooks.usesTaskList()).thenReturn(false);
@@ -213,7 +197,6 @@ class ResumePossessionClaimTest extends BaseEventTest {
 
             // Then
             verify(draftCaseDataService).patchUnsubmittedEventData(CASE_REFERENCE, caseData, resumePossessionClaim);
-            verify(claimSummaryService, never()).setSummary(any());
         }
 
         @Test
@@ -231,9 +214,8 @@ class ResumePossessionClaimTest extends BaseEventTest {
 
             // Then
             assertThat(response).isSameAs(pageResponse);
-            InOrder inOrder = inOrder(pageMidEvent, claimSummaryService);
-            inOrder.verify(pageMidEvent).handle(details, null);
-            inOrder.verify(claimSummaryService).setSummary(caseData);
+            verify(pageMidEvent).handle(details, null);
+            verify(draftCaseDataService, never()).patchUnsubmittedEventData(anyLong(), any(), any());
         }
     }
 
@@ -583,24 +565,6 @@ class ResumePossessionClaimTest extends BaseEventTest {
             // Then
             assertThat(updatedCaseData.getClaimantContactPreferences().getClaimantContactEmail())
                 .isEqualTo("colleague@test.com");
-        }
-
-        @Test
-        void shouldSummariseTheAnswersWhenStarting() {
-            // Given
-            when(draftCaseDataService.hasUnsubmittedCaseData(TEST_CASE_REFERENCE, resumePossessionClaim))
-                .thenReturn(true);
-            when(userDetails.getSub()).thenReturn("user@test.com");
-            PCSCase caseData = PCSCase.builder()
-                .propertyAddress(mock(AddressUK.class))
-                .legislativeCountry(ENGLAND)
-                .build();
-
-            // When
-            callStartHandler(caseData);
-
-            // Then
-            verify(claimSummaryService).setSummary(caseData);
         }
 
         @Test
