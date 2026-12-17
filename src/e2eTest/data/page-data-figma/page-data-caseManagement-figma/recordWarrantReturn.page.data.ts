@@ -4,14 +4,20 @@ const returnHiddenOptionArray = [
   'Eviction cancelled',
 ];
 
-// Return name options shown when Outcome is "Eviction unsuccessful".
-// TODO: confirm the full list against pcs-frontend (the dropdown scrolls past "Claimant did not confirm eviction").
+// Return name options shown when Outcome is "Eviction unsuccessful" (evictionUnsuccessfulReturnTypeList in pcs-frontend).
 const returnNameEvictionUnsuccessfulOptionArray = [
   'Warrant withdrawn',
   'Warrant suspended by Order',
   'Possession Order set aside',
   'Unable to gain access to the property',
   'Claimant did not confirm eviction',
+  'No locksmith in attendance (Claimant failed to arrange)',
+  'No animal handler in attendance (Claimant failed to arrange)',
+  'No Claimant or agent in attendance for eviction',
+  'No reply to request for additional information',
+  'Eviction unsuccessful - other',
+  'Warrant expired',
+  'Warrant issued in error',
 ];
 
 // Return name options shown when Return is "Interim" (select#interim-return-name in pcs-frontend).
@@ -39,6 +45,9 @@ const invalidDateTime =
 
 export const recordWarrantReturn = {
   mainHeader: `Record warrant return`,
+  selectAValueSelectOptionDynamic: `--Select a value--`,
+  // Check your answers: each Change link reads "Change <row label in lower case>"; the label part is visually hidden.
+  changeLinkDynamic: `Change`,
   recordWarrantReturnCaption: `Record warrant return`,
   evictionDetailsHeader: `Eviction details`,
   returnSelectLabel: `Return`,
