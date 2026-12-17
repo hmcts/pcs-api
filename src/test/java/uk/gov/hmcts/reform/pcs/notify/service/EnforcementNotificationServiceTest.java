@@ -14,7 +14,6 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
-import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseNameFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
@@ -23,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.notify.model.NotificationRecipient;
 import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplateLanguage;
 import uk.gov.hmcts.reform.pcs.notify.template.EnforcementEmailTemplate;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.TemplatePersonalisation;
+import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -45,8 +45,6 @@ class EnforcementNotificationServiceTest {
     @Mock
     private PartyService partyService;
     @Mock
-    private CaseFlagService caseFlagService;
-    @Mock
     private CaseNameFormatter caseNameFormatter;
     @Mock
     private CaseReferenceFormatter caseReferenceFormatter;
@@ -55,8 +53,8 @@ class EnforcementNotificationServiceTest {
     private EnforcementNotificationService underTest;
 
     @Test
-    @DisplayName("A warrant sends the warrant submitted email in English when there is no Welsh flag")
-    void givenWarrantAndNoWelshFlag_whenSendApplicationSubmittedEmail_thenSendEnglishWarrantEmail() {
+    @DisplayName("A warrant for an English case sends the warrant submitted email in English")
+    void givenEnglishCase_whenSendApplicationSubmittedEmail_thenSendEnglishWarrantEmail() {
         EnforcementOrderEntity order = order(SelectEnforcementType.WARRANT);
         NotificationRecipient recipient = recipientFor(order);
 
@@ -74,11 +72,11 @@ class EnforcementNotificationServiceTest {
     }
 
     @Test
-    @DisplayName("A claimant or case with a Welsh communications flag gets the Welsh email")
-    void givenWelshCommunicationsFlag_whenSendApplicationSubmittedEmail_thenSendWelshEmail() {
+    @DisplayName("A case in Wales gets the Welsh email")
+    void givenWelshCase_whenSendApplicationSubmittedEmail_thenSendWelshEmail() {
         EnforcementOrderEntity order = order(SelectEnforcementType.WARRANT);
         NotificationRecipient recipient = recipientFor(order);
-        when(caseFlagService.shouldReceiveWelshCommunications(recipient.party(), order.getPcsCase())).thenReturn(true);
+        when(order.getPcsCase().getLegislativeCountry()).thenReturn(LegislativeCountry.WALES);
 
         underTest.sendApplicationSubmittedEmail(order);
 
@@ -92,7 +90,7 @@ class EnforcementNotificationServiceTest {
     void givenTypeWithoutTemplate_whenSendApplicationSubmittedEmail_thenDoNotSendEmail() {
         underTest.sendApplicationSubmittedEmail(order(SelectEnforcementType.WRIT_OF_RESTITUTION));
 
-        verifyNoInteractions(emailService, notificationService, partyService, caseFlagService);
+        verifyNoInteractions(emailService, notificationService, partyService);
     }
 
     private static EnforcementOrderEntity order(SelectEnforcementType enforcementType) {
