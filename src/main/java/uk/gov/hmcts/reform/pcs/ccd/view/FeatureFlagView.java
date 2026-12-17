@@ -27,6 +27,7 @@ public class FeatureFlagView {
                                     .lrPrivateLandlordMakeAClaimEnabled(
                                         getFlag(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM))
                                     .bailiffManagementEnabled(getFlag(FeatureFlag.BAILIFF_MANAGEMENT))
+                                    .allocateEnforcementCaseEnabled(getFlag(FeatureFlag.ALLOCATE_ENFORCEMENT_CASE))
                                     .hearingAndNotificationTabsEnabled(
                                         chosenUsersOrRelease2(FeatureFlag.HEARING_AND_NOTIFICATION_TABS))
                                     .recordWarrantReturnEnabled(getFlag(FeatureFlag.RECORD_WARRANT_RETURN))

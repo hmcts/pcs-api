@@ -24,6 +24,7 @@ public class RoleAssignment {
     private String roleCategory;
     private boolean readOnly;
     private LocalDateTime beginTime;
+    private LocalDateTime endTime;
     private LocalDateTime created;
     private RoleAssignmentAttributes attributes;
 

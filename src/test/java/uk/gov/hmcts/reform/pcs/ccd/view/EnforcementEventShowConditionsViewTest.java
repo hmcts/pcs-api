@@ -75,7 +75,8 @@ class EnforcementEventShowConditionsViewTest {
         PCSCase pcsCase = PCSCase.builder().build();
         PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().build();
         when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity))
-            .thenReturn(Optional.of(EnforcementOrderEntity.builder().state(EnforcementState.CASE_PROGRESSION).build()));
+            .thenReturn(Optional.of(EnforcementApplicationEntity.builder()
+                .state(EnforcementState.CASE_PROGRESSION).build()));
         when(featureToggleService.isEnabled(FeatureFlag.BAILIFF_MANAGEMENT)).thenReturn(false);
 
         // When

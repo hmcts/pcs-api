@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ALLOCATE_ENFORCEMENT_CASE;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.BAILIFF_MANAGEMENT;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
@@ -52,6 +53,7 @@ class FeatureFlagViewTest {
         Map.entry(CASE_MANAGEMENT_R2, FeatureFlags::getCaseManagementR2Enabled),
         Map.entry(HEARING_AND_NOTIFICATION_TABS, FeatureFlags::getHearingAndNotificationTabsEnabled),
         Map.entry(BAILIFF_MANAGEMENT, FeatureFlags::getBailiffManagementEnabled),
+        Map.entry(ALLOCATE_ENFORCEMENT_CASE, FeatureFlags::getAllocateEnforcementCaseEnabled),
         Map.entry(MANAGE_HEARING_R2, FeatureFlags::getManageHearingR2Enabled),
         Map.entry(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM, FeatureFlags::getLrPrivateLandlordMakeAClaimEnabled)
     );

@@ -9,6 +9,7 @@ public enum EventId {
     enterBreathingSpace,
     liftBreathingSpace,
     decideEnforcement,
+    assignCase,
     respondPossessionClaim,
     submitDefendantResponse,
     makeAnApplication,

@@ -52,6 +52,15 @@ spring:
   application:
     name: pcs api
   cloud:
+    openfeign:
+      client:
+        config:
+          rd-caseworker:
+            connectTimeout: 3000
+            readTimeout: 10000
+          role-assignment:
+            connectTimeout: 3000
+            readTimeout: 10000
     loadbalancer:
       enabled: false
   datasource:
@@ -145,6 +154,9 @@ hmc:
     max-delivery-count: ${HEARINGS_SERVICEBUS_MAX_DELIVERY_COUNT:10}
     activation-check-interval: ${HEARINGS_SERVICEBUS_ACTIVATION_CHECK_INTERVAL:PT30S}
   serviceId: ${HMC_SERVICE_ID:AAA3}
+
+rd-caseworker:
+  api-url: ${RD_CASEWORKER_API_URL:http://localhost:8083}
 
 rd-judicial:
   enabled: ${RD_JUDICIAL_ENABLED:false}

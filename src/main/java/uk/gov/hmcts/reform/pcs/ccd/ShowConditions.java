@@ -78,6 +78,7 @@ public class ShowConditions {
             case CASE_MANAGEMENT_R2 -> "caseManagementR2Enabled";
             case LR_PRIVATE_LANDLORD_MAKE_A_CLAIM -> "lrPrivateLandlordMakeAClaimEnabled";
             case BAILIFF_MANAGEMENT -> "bailiffManagementEnabled";
+            case ALLOCATE_ENFORCEMENT_CASE -> "allocateEnforcementCaseEnabled";
             case HEARING_AND_NOTIFICATION_TABS -> "hearingAndNotificationTabsEnabled";
             case RECORD_WARRANT_RETURN -> "recordWarrantReturnEnabled";
             case MANAGE_HEARING_R2 -> "manageHearingR2Enabled";

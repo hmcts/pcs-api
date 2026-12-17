@@ -116,7 +116,7 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
                 .orElseThrow(() -> new WarrantNotFoundException("Unable to find warrant " + warrantId));
 
             warrantEntity.setEnforcementApplicationDecision(decisionEntity);
-            EnforcementOrderEntity application = warrantEntity.getEnfApplication();
+            EnforcementApplicationEntity application = warrantEntity.getEnfApplication();
             applyEnforcementState(
                 application,
                 enforcementDecision.getAcceptReject(),
@@ -128,7 +128,7 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
                 .orElseThrow(() -> new WritNotFoundException("Unable to find writ " + writId));
 
             writEntity.setEnforcementApplicationDecision(decisionEntity);
-            EnforcementOrderEntity application = writEntity.getEnfApplication();
+            EnforcementApplicationEntity application = writEntity.getEnfApplication();
             applyEnforcementState(application, enforcementDecision.getAcceptReject(), EnforcementState.WRIT_ISSUED);
         } else {
             throw new IllegalStateException("No warrant or writ ID provided");
@@ -193,7 +193,7 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
     }
 
     private void applyEnforcementState(
-        EnforcementOrderEntity enforcementOrder,
+        EnforcementApplicationEntity enforcementOrder,
         AcceptReject acceptReject,
         EnforcementState acceptedState
     ) {
