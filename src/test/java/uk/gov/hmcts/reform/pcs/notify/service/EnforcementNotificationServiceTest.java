@@ -3,6 +3,8 @@ package uk.gov.hmcts.reform.pcs.notify.service;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -54,17 +56,19 @@ class EnforcementNotificationServiceTest {
     @InjectMocks
     private EnforcementNotificationService underTest;
 
-    @Test
-    @DisplayName("A warrant sends the warrant submitted email in English when there is no Welsh flag")
-    void givenWarrantAndNoWelshFlag_whenSendApplicationSubmittedEmail_thenSendEnglishWarrantEmail() {
-        EnforcementOrderEntity order = order(SelectEnforcementType.WARRANT);
+    @ParameterizedTest
+    @CsvSource({"WARRANT, WARRANT_OF_POSSESSION_SUBMITTED", "WRIT, WRIT_OF_POSSESSION_SUBMITTED"})
+    @DisplayName("A warrant or writ sends its submitted email in English when there is no Welsh flag")
+    void givenNoWelshFlag_whenSendApplicationSubmittedEmail_thenSendEnglishEmail(
+        SelectEnforcementType enforcementType, EnforcementEmailTemplate expectedTemplate) {
+        EnforcementOrderEntity order = order(enforcementType);
         NotificationRecipient recipient = recipientFor(order);
 
         underTest.sendApplicationSubmittedEmail(order);
 
         ArgumentCaptor<TemplatePersonalisation> personalisation =
             ArgumentCaptor.forClass(TemplatePersonalisation.class);
-        verify(emailService).sendEmail(eq(recipient), eq(EnforcementEmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED),
+        verify(emailService).sendEmail(eq(recipient), eq(expectedTemplate),
                                        eq(EmailTemplateLanguage.ENGLISH), personalisation.capture(),
                                        eq(NotificationClaimType.ENFORCEMENT));
         assertThat(personalisation.getValue().toMap())
@@ -73,16 +77,18 @@ class EnforcementNotificationServiceTest {
             .containsEntry("caseName", "Claimant v Defendant");
     }
 
-    @Test
+    @ParameterizedTest
+    @CsvSource({"WARRANT, WARRANT_OF_POSSESSION_SUBMITTED", "WRIT, WRIT_OF_POSSESSION_SUBMITTED"})
     @DisplayName("A claimant or case with a Welsh communications flag gets the Welsh email")
-    void givenWelshCommunicationsFlag_whenSendApplicationSubmittedEmail_thenSendWelshEmail() {
-        EnforcementOrderEntity order = order(SelectEnforcementType.WARRANT);
+    void givenWelshCommunicationsFlag_whenSendApplicationSubmittedEmail_thenSendWelshEmail(
+        SelectEnforcementType enforcementType, EnforcementEmailTemplate expectedTemplate) {
+        EnforcementOrderEntity order = order(enforcementType);
         NotificationRecipient recipient = recipientFor(order);
         when(caseFlagService.shouldReceiveWelshCommunications(recipient.party(), order.getPcsCase())).thenReturn(true);
 
         underTest.sendApplicationSubmittedEmail(order);
 
-        verify(emailService).sendEmail(eq(recipient), eq(EnforcementEmailTemplate.WARRANT_OF_POSSESSION_SUBMITTED),
+        verify(emailService).sendEmail(eq(recipient), eq(expectedTemplate),
                                        eq(EmailTemplateLanguage.WELSH), any(),
                                        eq(NotificationClaimType.ENFORCEMENT));
     }
