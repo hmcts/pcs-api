@@ -316,7 +316,7 @@ class DecideEnforcementTest extends BaseEventTest {
             callSubmitHandler(caseData);
 
             // Then
-            verify(enforcementApplicationService).assignEnforcementOrderNumber(eq(enforcementApplicationId));
+            verify(enforcementApplicationService).assignEnforcementOrderNumber(enforcementApplicationId);
         }
 
         @Test
