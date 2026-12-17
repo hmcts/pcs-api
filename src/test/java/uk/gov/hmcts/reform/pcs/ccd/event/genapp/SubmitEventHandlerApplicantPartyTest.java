@@ -49,7 +49,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
-import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim.CASE_ACCESS_DENIED;
+import static uk.gov.hmcts.reform.pcs.ccd.event.genapp.SubmitEventHandler.NOT_REPRESENTING_APPLICANT;
 
 /**
  * A legal representative may name, as a general application's applicant, only a party their organisation
@@ -155,7 +155,7 @@ class SubmitEventHandlerApplicantPartyTest {
         SubmitResponse<State> response = underTest.submit(eventPayload(applicationNaming(defendant)));
 
         // Then
-        assertThat(response.getErrors()).containsExactly(CASE_ACCESS_DENIED);
+        assertThat(response.getErrors()).containsExactly(NOT_REPRESENTING_APPLICANT);
         verifyNoInteractions(genAppService);
     }
 
@@ -185,7 +185,7 @@ class SubmitEventHandlerApplicantPartyTest {
         SubmitResponse<State> response = underTest.submit(eventPayload(applicationNaming(claimant)));
 
         // Then
-        assertThat(response.getErrors()).containsExactly(CASE_ACCESS_DENIED);
+        assertThat(response.getErrors()).containsExactly(NOT_REPRESENTING_APPLICANT);
         verifyNoInteractions(genAppService);
     }
 
@@ -198,7 +198,7 @@ class SubmitEventHandlerApplicantPartyTest {
         SubmitResponse<State> response = underTest.submit(eventPayload(applicationNaming(defendant)));
 
         // Then
-        assertThat(response.getErrors()).containsExactly(CASE_ACCESS_DENIED);
+        assertThat(response.getErrors()).containsExactly(NOT_REPRESENTING_APPLICANT);
         verifyNoInteractions(genAppService);
     }
 
@@ -212,7 +212,7 @@ class SubmitEventHandlerApplicantPartyTest {
         SubmitResponse<State> response = underTest.submit(eventPayload(applicationNaming(claimant)));
 
         // Then
-        assertThat(response.getErrors()).containsExactly(CASE_ACCESS_DENIED);
+        assertThat(response.getErrors()).containsExactly(NOT_REPRESENTING_APPLICANT);
         verifyNoInteractions(genAppService);
     }
 

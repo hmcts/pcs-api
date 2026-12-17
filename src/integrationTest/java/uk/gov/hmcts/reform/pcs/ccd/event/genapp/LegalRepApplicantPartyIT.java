@@ -47,7 +47,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
-import static uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim.CASE_ACCESS_DENIED;
+import static uk.gov.hmcts.reform.pcs.ccd.event.genapp.SubmitEventHandler.NOT_REPRESENTING_APPLICANT;
 
 /**
  * A legal representative may name, as a general application's applicant, only a party their organisation represents
@@ -120,10 +120,12 @@ class LegalRepApplicantPartyIT extends AbstractPostgresContainerIT {
         SubmitResponse<State> response = submit(claimantMakeAnApplication, EventId.claimantMakeAnApplication,
                                                 defendant);
 
-        assertThat(response.getErrors()).containsExactly(CASE_ACCESS_DENIED);
+        assertThat(response.getErrors()).containsExactly(NOT_REPRESENTING_APPLICANT);
         assertThat(applicants()).isEmpty();
     }
 
+    // Manage Case's makeAnApplication journey never sets applicantPartyId (it uses currentRepresentedPartyId),
+    // so the defendant cases here stand for an edited request, which is the hole HDPI-10621 closes
     @Test
     @DisplayName("a defendant's solicitor makes an application for the defendant they represent")
     void defendantSolicitorAppliesForTheDefendant() {
@@ -142,7 +144,7 @@ class LegalRepApplicantPartyIT extends AbstractPostgresContainerIT {
 
         SubmitResponse<State> response = submit(makeAnApplication, EventId.makeAnApplication, claimant);
 
-        assertThat(response.getErrors()).containsExactly(CASE_ACCESS_DENIED);
+        assertThat(response.getErrors()).containsExactly(NOT_REPRESENTING_APPLICANT);
         assertThat(applicants()).isEmpty();
     }
 

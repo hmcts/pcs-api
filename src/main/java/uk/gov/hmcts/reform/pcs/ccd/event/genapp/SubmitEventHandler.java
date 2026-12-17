@@ -50,6 +50,11 @@ import static uk.gov.hmcts.reform.pcs.feesandpay.task.FeesAndPayTaskComponent.FE
 @RequiredArgsConstructor
 public class SubmitEventHandler implements Submit<PCSCase, State> {
 
+    // Manage Case shows a submit error exactly as returned, so a legal rep needs words, not the code that
+    // pcs-frontend translates for citizens
+    static final String NOT_REPRESENTING_APPLICANT =
+        "You can only make an application for a party your organisation represents on this case";
+
     private final PcsCaseService pcsCaseService;
     private final PartyService partyService;
     private final SecurityContextService securityContextService;
@@ -74,9 +79,11 @@ public class SubmitEventHandler implements Submit<PCSCase, State> {
         GenAppRequest createGenAppRequest = getGenAppRequest(caseData);
 
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        if (isCitizenNamingAnotherParty(pcsCaseEntity, createGenAppRequest)
-            || isLegalRepNamingAPartyTheyDoNotRepresent(pcsCaseEntity, createGenAppRequest)) {
+        if (isCitizenNamingAnotherParty(pcsCaseEntity, createGenAppRequest)) {
             return errorResponse(CASE_ACCESS_DENIED);
+        }
+        if (isLegalRepNamingAPartyTheyDoNotRepresent(pcsCaseEntity, createGenAppRequest)) {
+            return errorResponse(NOT_REPRESENTING_APPLICANT);
         }
         PartyEntity applicantParty = getApplicantParty(caseReference, caseData, createGenAppRequest);
 
