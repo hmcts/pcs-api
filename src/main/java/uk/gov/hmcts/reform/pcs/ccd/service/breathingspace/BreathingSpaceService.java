@@ -2,7 +2,6 @@ package uk.gov.hmcts.reform.pcs.ccd.service.breathingspace;
 
 import lombok.AllArgsConstructor;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import uk.gov.hmcts.reform.pcs.ccd.domain.breathingspace.BreathingSpaceDetails;
@@ -10,7 +9,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.breathingspace.BreathingSpaceType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.breathingspace.BreathingSpaceEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.breathingspace.BreathingSpaceRepository;
-import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.exception.ActiveBreathingSpaceExistsException;
 
@@ -24,7 +23,7 @@ public class BreathingSpaceService {
 
     private final PcsCaseService pcsCaseService;
     private final BreathingSpaceRepository breathingSpaceRepository;
-    private final EnforcementOrderService enforcementOrderService;
+    private final EnforcementApplicationService enforcementOrderService;
     @Qualifier("ukClock")
     private final Clock ukClock;
 

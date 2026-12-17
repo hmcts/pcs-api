@@ -7,7 +7,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritOfRestitutionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WritOfRestitutionRepository;
 
@@ -25,7 +25,7 @@ public class WritOfRestitutionStrategyTest {
     @Test
     void shouldProcess() {
         // Given
-        EnforcementOrderEntity enforcementOrderEntity = new EnforcementOrderEntity();
+        EnforcementApplicationEntity enforcementOrderEntity = new EnforcementApplicationEntity();
         EnforcementOrder enforcementOrder = new EnforcementOrder();
 
         // When

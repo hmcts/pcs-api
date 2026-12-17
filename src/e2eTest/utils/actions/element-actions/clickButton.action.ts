@@ -10,7 +10,12 @@ export class ClickButtonAction implements IAction {
                                   [value="${buttonText}"],
                                   :has-text("${buttonText}") + button,
                                   :has-text("${buttonText}") ~ button,
-                                  a >> text=${buttonText}`).nth(i);
+                                  a >> text=${buttonText}`)
+      // Only real, on-screen buttons: drops display:none/hidden copies, then screen-reader-only/aria-hidden decoys
+      // (e.g. GOV.UK default-submit buttons). The CSS check stays because a visually-hidden 1x1px element still counts as visible.
+      .filter({ visible: true })
+      .and(page.locator(':not([aria-hidden="true"]):not(.govuk-visually-hidden)'))
+      .nth(i);
     const actionsMap = new Map<string, () => Promise<void>>([
       ['clickButton', () => this.clickButton(page, button)],
       ['clickButtonAndVerifyPageNavigation', () => this.clickButtonAndVerifyPageNavigation(page, button, actionParams)],

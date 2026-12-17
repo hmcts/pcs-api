@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.bankholidays.BankHolidays;
 import uk.gov.hmcts.ccd.sdk.bankholidays.Division;
 import uk.gov.hmcts.ccd.sdk.bankholidays.UnknownBankHolidaysException;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.StaffTabAccess;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.NotificationsTabAccess;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDocumentRef;
@@ -75,9 +75,9 @@ public class NotificationsView {
     }
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity pcsCaseEntity) {
-        // Only court staff see the tab, so nobody else pays for building it.
+        // Only court staff and judges see the tab, so nobody else pays for building it.
         if (!pcsCase.hearingAndNotificationTabsEnabled()
-            || !StaffTabAccess.canRead(userRoleService.getCurrentUserOrganisationalRoles().roles())) {
+            || !NotificationsTabAccess.canRead(userRoleService.getCurrentUserOrganisationalRoles().roles())) {
             return;
         }
         Map<UUID, DocumentEntity> documents = pcsCaseEntity.getDocuments().stream()

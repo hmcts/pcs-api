@@ -45,7 +45,7 @@ import static jakarta.persistence.FetchType.LAZY;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class EnforcementOrderEntity {
+public class EnforcementApplicationEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
