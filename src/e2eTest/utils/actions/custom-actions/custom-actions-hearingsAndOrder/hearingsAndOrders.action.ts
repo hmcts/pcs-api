@@ -560,7 +560,11 @@ export class HearingsAndOrdersAction implements IAction {
    * `submitPayload` gives the number of defendants, which changes the order wording.
    */
   private async makeAnOrderClaimSection(page: Page, claimData: actionRecord): Promise<void> {
-    await performAction('check', { question: claimData.question, option: claimData.option });
+    // "Do you wish to make an order on the main claim?" is only asked when the case has applications;
+    // without any, the claim's tabs are shown straight away
+    if (claimData.question) {
+      await performAction('check', { question: claimData.question, option: claimData.option });
+    }
     await page.getByRole('tab', { name: claimData.decision as string }).click();
     // "What is adjourned" is only asked on a case with an open counterclaim
     const whatIsAdjourned = page.locator('#tab-adjournment').getByRole('group', { name: claimData.adjournQuestion as string });
