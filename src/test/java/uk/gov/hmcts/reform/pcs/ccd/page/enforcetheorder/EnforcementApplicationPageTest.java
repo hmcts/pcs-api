@@ -86,7 +86,7 @@ class EnforcementApplicationPageTest extends BasePageTest {
         assertThat(response.getErrors()).isNull();
         assertThat(caseData.getEnforcementOrder().getWritDetails().getHasClaimTransferredToHighCourt())
             .isEqualTo(YesOrNo.NO);
-        verify(enforcementOrderService).createEnforcementOrder(TEST_CASE_REFERENCE);
+        verify(enforcementOrderService).createEnforcementApplication(TEST_CASE_REFERENCE);
     }
 
     @Test

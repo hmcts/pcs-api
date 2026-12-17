@@ -472,7 +472,7 @@ class EnforcementApplicationServiceTest {
             CASE_REFERENCE, OrderState.ISSUED)).thenReturn(transferred);
 
         // When
-        boolean result = enforcementOrderService.isTransferredToHighCourt(CASE_REFERENCE);
+        boolean result = enforcementApplicationService.isTransferredToHighCourt(CASE_REFERENCE);
 
         // Then
         assertThat(result).isEqualTo(transferred);
