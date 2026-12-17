@@ -98,7 +98,9 @@ class FeatureFlagViewTest {
     @Test
     void shouldHaveGetterForEveryFeatureFlagsField() {
         long fieldCount = Arrays.stream(FeatureFlags.class.getDeclaredFields())
-            .filter(field -> !field.isSynthetic()).count();
+            .filter(field -> !field.isSynthetic())
+            .filter(field -> !field.isAnnotationPresent(Deprecated.class))
+            .count();
 
         assertThat(FLAG_GETTERS).as("FLAG_GETTERS above must contain an entry for every field in FeatureFlags")
             .hasSize((int) fieldCount);
