@@ -31,7 +31,6 @@ export class FormLabelValueValidation implements IValidation {
 
       page.locator(`//p[normalize-space(.)="${fieldName}"]/following-sibling::ul[1]/li[1]`),
 
-      // GOV.UK summary list rendered with divs (e.g. ExUI hearing summaries)
       page.locator(`//div[contains(@class,"govuk-summary-list__key")][normalize-space(.)="${fieldName}"]`
         + `/following-sibling::div[contains(@class,"govuk-summary-list__value")][1]`)
     ];

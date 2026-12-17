@@ -41,7 +41,6 @@ export class ClickLinkAction implements IAction {
     await locator.click();
   }
 
-  /** For repeated link text (e.g. several "Change" links) told apart only by their aria-label. */
   private async clickLinkByAriaLabel(page: Page, ariaLabel: string): Promise<void> {
     const locator = page.locator(`a[aria-label="${ariaLabel}"]`).filter({ visible: true }).first();
     await locator.waitFor({ state: 'visible' });

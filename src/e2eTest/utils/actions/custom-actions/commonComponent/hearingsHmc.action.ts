@@ -22,11 +22,6 @@ import {
   hearingWelsh,
 } from '@data/page-data-figma';
 
-/*
- * ExUI Hearings tab journeys that go through HMC (HDPI-10359): request, amend and cancel a hearing.
- * ExUI pre-fills the request from pcs-api /serviceHearingValues, so the summary checks cover what pcs-api sends.
- * Every step goes through performAction / performValidation.
- */
 export class HearingsHmcAction implements IAction {
   async execute(page: Page, action: string, fieldName?: actionData | actionRecord): Promise<void> {
     const actionsMap = new Map<string, () => Promise<void>>([
@@ -40,22 +35,12 @@ export class HearingsHmcAction implements IAction {
     await actionToPerform();
   }
 
-  /**
-   * Opens ExUI's HMC Hearings tab by URL. The case also has a PCS "Case hearings" tab, and clickTab's
-   * name match is not exact, so clicking "Hearings" could open the wrong one.
-   */
   private async openHearingsTab(): Promise<void> {
     await performAction('navigateToUrl',
       `${process.env.MANAGE_CASE_BASE_URL}/cases/case-details/PCS/${getCaseTypeId()}/${process.env.CASE_NUMBER}/hearings`);
     await performValidation('text', { elementType: 'th', text: hearingsTab.currentAndUpcomingTableHeader });
   }
 
-  /**
-   * Walks ExUI's default screen flow, keeps the values pcs-api pre-filled and answers only what has no default.
-   * params.priority: expected hearing priority on the summary (Standard or Urgent).
-   * params.welshVenue: true when the case is in Wales, which adds the Welsh-language page (region 7).
-   * params.partyCount: number of parties on the attendance page; pcs-api sends no hearing channel for them.
-   */
   private async requestHearing(params: actionRecord): Promise<void> {
     await performAction('clickButton', hearingsTab.requestAHearingDynamicButton);
 
@@ -101,7 +86,6 @@ export class HearingsHmcAction implements IAction {
     });
     await performAction('clickButton', hearingPanel.continueButton);
 
-    // pcs-api sends no duration, so the length has to be entered
     await performValidation('mainHeader', hearingTiming.mainHeader);
     await performAction('inputText', hearingTiming.hoursTextLabel, hearingTiming.requestHoursInput);
     await performAction('clickButton', hearingTiming.continueButton);
@@ -112,7 +96,6 @@ export class HearingsHmcAction implements IAction {
     await performValidation('mainHeader', hearingAdditionalInstructions.mainHeader);
     await performAction('clickButton', hearingAdditionalInstructions.continueButton);
 
-    // Values pre-filled from pcs-api /serviceHearingValues
     await performValidation('formLabelValue', hearingCreateEditSummary.hearingStageTextLabel,
       hearingCreateEditSummary.firstPossessionHearingDynamic);
     await performValidation('formLabelValue', hearingCreateEditSummary.hearingPriorityTextLabel,
@@ -141,7 +124,6 @@ export class HearingsHmcAction implements IAction {
     await performValidation('mainHeader', hearingConfirmation.mainHeader);
   }
 
-  /** ExUI returns to the Hearings tab after a cancel; there is no confirmation page. */
   private async cancelHearing(): Promise<void> {
     await performAction('clickButton', hearingsTab.cancelDynamicButton);
     await performValidation('mainHeader', cancelHMCHearing.mainHeader);

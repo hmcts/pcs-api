@@ -32,7 +32,6 @@ export class VisibilityValidation implements IValidation {
     }
   }
 
-  /** Matches <button> and links styled or announced as buttons (role="button"), by accessible name. */
   private buttonLocator(page: Page, name: string): Locator {
     return page.getByRole('button', { name, exact: true });
   }

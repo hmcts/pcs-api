@@ -296,7 +296,6 @@ export class PageContentValidation implements IValidation {
       filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-legalRepresentative', `${fileName}.${suffix}`);
     }
     else if (page.url().includes("globalSearch") || page.url().includes("/hearings")) {
-      // /hearings: ExUI Hearings tab and HMC hearing pages
       filePath = path.join(__dirname, '../../../data/page-data-figma/page-data-common-component', `${fileName}.${suffix}`);
     }
     else if (
