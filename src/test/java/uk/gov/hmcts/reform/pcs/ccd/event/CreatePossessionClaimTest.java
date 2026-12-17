@@ -5,13 +5,13 @@ import com.github.kagkarlsson.scheduler.task.SchedulableInstance;
 import com.github.kagkarlsson.scheduler.task.TaskInstance;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.reform.pcs.ccd.CaseType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.page.createpossessionclaim.CrossBorderPostcodeSelection;
 import uk.gov.hmcts.reform.pcs.ccd.page.createpossessionclaim.EnterPropertyAddress;
@@ -30,6 +30,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -100,7 +101,6 @@ class CreatePossessionClaimTest extends BaseEventTest {
     }
 
     @Test
-    @DisabledIfEnvironmentVariable(named = "CASE_TYPE_SUFFIX", matches = "\\s*\\S.*")
     void shouldScheduleCreatorRoleRevocationOnSubmit() {
         // When
         callSubmitHandler(PCSCase.builder().build());
@@ -112,9 +112,11 @@ class CreatePossessionClaimTest extends BaseEventTest {
     }
 
     @Test
-    @EnabledIfEnvironmentVariable(named = "CASE_TYPE_SUFFIX", matches = "\\s*\\S.*")
     void shouldKeepCreatorAccessOnSuffixedCaseTypes() {
-        callSubmitHandler(PCSCase.builder().build());
+        try (MockedStatic<CaseType> caseType = mockStatic(CaseType.class)) {
+            caseType.when(CaseType::isSuffixedCaseType).thenReturn(true);
+            callSubmitHandler(PCSCase.builder().build());
+        }
 
         verifyNoInteractions(schedulerClient);
     }
