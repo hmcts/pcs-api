@@ -19,7 +19,7 @@ import java.util.Set;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.CompletionNextStep.SUBMIT_AND_PAY_NOW;
 
 /**
- * What PCS adds to the make a claim task list. Only legal representatives work through it; citizens keep the
+ * What PCS adds to the make a claim task list. Only legal representatives work through it; everyone else keeps the
  * journey they had.
  */
 @Component
@@ -41,7 +41,7 @@ public class ClaimTaskListHooks implements TaskListHooks<PCSCase> {
 
     @Override
     public boolean usesTaskList(long caseReference, String eventId) {
-        return !securityContextService.isCitizen();
+        return securityContextService.isLegalRepresentative();
     }
 
     /**

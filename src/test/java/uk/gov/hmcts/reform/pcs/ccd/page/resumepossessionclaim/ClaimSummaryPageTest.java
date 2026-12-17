@@ -38,12 +38,13 @@ class ClaimSummaryPageTest extends BasePageTest {
     }
 
     @Test
-    void shouldAlwaysBeShownAndAskNothingOfTheUser() {
+    void shouldBeShownOnlyWhenThereIsASummaryAndAskNothingOfTheUser() {
         // When
         EventPages pages = EventPages.from(event.getFields());
 
         // Then
-        assertThat(event.getFields().getPageShowConditions()).doesNotContainKey("claimSummary");
+        assertThat(event.getFields().getPageShowConditions())
+            .containsEntry("claimSummary", "claimSummaryMarkdown=\"*\"");
         assertThat(pages.ownedKeys("claimSummary")).isEmpty();
         assertThat(pages.fieldsOf("claimSummary")).isEmpty();
     }

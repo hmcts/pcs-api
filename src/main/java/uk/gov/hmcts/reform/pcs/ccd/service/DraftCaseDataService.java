@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -472,20 +473,34 @@ public class DraftCaseDataService {
     }
 
     /**
-     * Rewrites the current user's, or their organisation's, draft from its stored JSON, or from an empty draft
-     * when there is none. The draft row is locked until the surrounding transaction ends, so concurrent
-     * updates are applied one after the other and none is lost. When two first saves race to create the row,
-     * the loser hits the unique index and tries once more, now finding and locking the winner's row.
+     * Rewrites the current user's, or their organisation's, draft from its stored JSON. The draft row is locked
+     * until the surrounding transaction ends, so concurrent updates are applied one after the other and none is
+     * lost.
+     *
+     * <p>A first save creates the row in a transaction of its own and ignores a unique index violation, which
+     * means another first save created it. The violation then aborts only that transaction, not the event's, and
+     * the update that follows finds and locks whichever row won.
      */
     public void updateUnsubmittedCaseData(long caseReference, EventId eventId, UnaryOperator<String> update) {
         String userId = getCurrentUserId();
         Optional<String> organisationId = currentUserOrganisationId();
 
+        if (findDraft(caseReference, eventId, userId, organisationId).isEmpty()) {
+            createEmptyDraft(caseReference, eventId, userId, organisationId);
+        }
+        rewriteDraft(caseReference, eventId, userId, organisationId, update);
+    }
+
+    private void createEmptyDraft(long caseReference, EventId eventId, String userId,
+                                  Optional<String> organisationId) {
+        TransactionTemplate createInOwnTransaction =
+            new TransactionTemplate(transactionTemplate.getTransactionManager());
+        createInOwnTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         try {
-            rewriteDraft(caseReference, eventId, userId, organisationId, update);
+            createInOwnTransaction.executeWithoutResult(status -> draftCaseDataRepository.saveAndFlush(
+                createNewDraft(caseReference, eventId, userId, "{}", organisationId)));
         } catch (DataIntegrityViolationException e) {
-            log.debug("Draft created by a concurrent save, updating it instead: caseReference={}", caseReference);
-            rewriteDraft(caseReference, eventId, userId, organisationId, update);
+            log.debug("Draft created by a concurrent save: caseReference={}", caseReference);
         }
     }
 

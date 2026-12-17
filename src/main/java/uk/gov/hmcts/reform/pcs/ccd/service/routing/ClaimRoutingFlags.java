@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.routing;
 
 import org.springframework.stereotype.Component;
+import org.springframework.util.CollectionUtils;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
@@ -182,10 +183,10 @@ public class ClaimRoutingFlags {
         boolean otherDiscretionary = discretionary != null
             && discretionary.stream().anyMatch(ground -> ground != RENT_ARREARS_OR_BREACH_OF_TENANCY);
         return otherDiscretionary
-            || isNotEmpty(grounds.getSecureOrFlexibleDiscretionaryGroundsAlt())
-            || isNotEmpty(grounds.getSecureOrFlexibleMandatoryGrounds())
-            || isNotEmpty(grounds.getSecureOrFlexibleMandatoryGroundsAlt())
-            || isNotEmpty(grounds.getSecureOrFlexibleOtherGround());
+            || !CollectionUtils.isEmpty(grounds.getSecureOrFlexibleDiscretionaryGroundsAlt())
+            || !CollectionUtils.isEmpty(grounds.getSecureOrFlexibleMandatoryGrounds())
+            || !CollectionUtils.isEmpty(grounds.getSecureOrFlexibleMandatoryGroundsAlt())
+            || !CollectionUtils.isEmpty(grounds.getSecureOrFlexibleOtherGround());
     }
 
     public static boolean showsBreachOfTenancyTextarea(Set<RentArrearsOrBreachOfTenancy> chosen) {
@@ -212,7 +213,7 @@ public class ClaimRoutingFlags {
         boolean otherDiscretionary = discretionary != null
             && discretionary.stream().anyMatch(ground -> ground != AssuredDiscretionaryGround.RENT_ARREARS_GROUND10
                 && ground != AssuredDiscretionaryGround.PERSISTENT_DELAY_GROUND11);
-        return otherDiscretionary || otherMandatory || isNotEmpty(other);
+        return otherDiscretionary || otherMandatory || !CollectionUtils.isEmpty(other);
     }
 
     private static void applyPrivateLandlordGroundsFlags(PCSCase caseData) {
@@ -234,9 +235,11 @@ public class ClaimRoutingFlags {
     /** Any ground chosen, as each of a regulated tenancy's grounds has a reason. */
     public static boolean showsRegulatedReasonsPage(PrivateLandlordGroundsForPossession grounds) {
         return Stream.concat(
-                orEmpty(grounds.getRegulatedMandatoryGrounds()).stream()
+                Objects.<Set<PrivateLandlordRegulatedMandatoryGround>>requireNonNullElse(
+                    grounds.getRegulatedMandatoryGrounds(), Set.of()).stream()
                     .map(PrivateLandlordRegulatedMandatoryGround::getGround),
-                orEmpty(grounds.getRegulatedDiscretionaryGrounds()).stream()
+                Objects.<Set<PrivateLandlordRegulatedDiscretionaryGround>>requireNonNullElse(
+                    grounds.getRegulatedDiscretionaryGrounds(), Set.of()).stream()
                     .map(PrivateLandlordRegulatedDiscretionaryGround::getGround))
             .anyMatch(Objects::nonNull);
     }
@@ -248,7 +251,7 @@ public class ClaimRoutingFlags {
             .filter(Objects::nonNull)
             .flatMap(Collection::stream)
             .anyMatch(option -> !option.getGround().isRentArrears());
-        return groundNeedingReason || isNotEmpty(grounds.getNoArrearsOtherGround());
+        return groundNeedingReason || !CollectionUtils.isEmpty(grounds.getNoArrearsOtherGround());
     }
 
     private void applyWalesFlags(PCSCase caseData) {
@@ -268,13 +271,15 @@ public class ClaimRoutingFlags {
             SecureContractGroundsForPossessionWales grounds = caseData.getSecureContractGroundsForPossessionWales();
             if (grounds != null) {
                 applyWalesRouting(caseData, secureWalesRouting(
-                    discretionaryOf(caseData, grounds), orEmpty(grounds.getMandatoryGrounds())));
+                    discretionaryOf(caseData, grounds),
+                    Objects.requireNonNullElse(grounds.getMandatoryGrounds(), Set.of())));
             }
         } else {
             GroundsForPossessionWales grounds = caseData.getGroundsForPossessionWales();
             if (grounds != null) {
                 applyWalesRouting(caseData, standardWalesRouting(
-                    discretionaryOf(caseData, grounds), orEmpty(grounds.getMandatoryGrounds())));
+                    discretionaryOf(caseData, grounds),
+                    Objects.requireNonNullElse(grounds.getMandatoryGrounds(), Set.of())));
             }
         }
     }
@@ -349,20 +354,12 @@ public class ClaimRoutingFlags {
     private static Set<DiscretionaryGroundWales> discretionaryOf(PCSCase caseData,
                                                                  GroundsForPossessionWales grounds) {
         return caseData.isPrivateLandlordCase() ? grounds.chosenDiscretionaryGrounds()
-            : orEmpty(grounds.getDiscretionaryGrounds());
+            : Objects.requireNonNullElse(grounds.getDiscretionaryGrounds(), Set.of());
     }
 
     private static Set<SecureContractDiscretionaryGroundsWales> discretionaryOf(
         PCSCase caseData, SecureContractGroundsForPossessionWales grounds) {
         return caseData.isPrivateLandlordCase() ? grounds.chosenDiscretionaryGrounds()
-            : orEmpty(grounds.getDiscretionaryGrounds());
-    }
-
-    private static boolean isNotEmpty(Collection<?> values) {
-        return values != null && !values.isEmpty();
-    }
-
-    private static <T> Set<T> orEmpty(Set<T> values) {
-        return values == null ? Set.of() : values;
+            : Objects.requireNonNullElse(grounds.getDiscretionaryGrounds(), Set.of());
     }
 }

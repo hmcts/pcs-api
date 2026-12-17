@@ -146,10 +146,47 @@ public class ClaimDraftStore implements TaskListDraftStore {
 
     private ObjectNode readDraft(String json) {
         try {
-            return objectMapper.readTree(json) instanceof ObjectNode object ? object : objectMapper.createObjectNode();
+            return objectMapper.readTree(json) instanceof ObjectNode object
+                ? withSdkCasing(object) : objectMapper.createObjectNode();
         } catch (JsonProcessingException e) {
             throw new UnsubmittedDataException("Failed to read saved answers", e);
         }
+    }
+
+    /**
+     * Drafts saved before the task list write YesOrNo as "YES" and "NO", where the SDK writes "Yes" and "No", and
+     * it counts a value that differs only in case as a changed answer. Each answer is taken in the SDK's form when
+     * it differs from the saved one in case alone, so nothing else in the draft changes.
+     */
+    private ObjectNode withSdkCasing(ObjectNode draft) {
+        JsonNode sdkForm = objectMapper.valueToTree(objectMapper.convertValue(draft, PCSCase.class));
+        ObjectNode normalised = draft.deepCopy();
+        draft.properties().forEach(entry -> {
+            JsonNode written = sdkForm.get(entry.getKey());
+            if (written != null && sameIgnoringCase(entry.getValue(), written)) {
+                normalised.set(entry.getKey(), written);
+            }
+        });
+        return normalised;
+    }
+
+    private static boolean sameIgnoringCase(JsonNode saved, JsonNode written) {
+        if (saved.isTextual() && written.isTextual()) {
+            return saved.asText().equalsIgnoreCase(written.asText());
+        }
+        if (saved.isObject() && written.isObject() && saved.size() == written.size()) {
+            return saved.properties().stream().allMatch(entry -> written.has(entry.getKey())
+                && sameIgnoringCase(entry.getValue(), written.get(entry.getKey())));
+        }
+        if (saved.isArray() && written.isArray() && saved.size() == written.size()) {
+            for (int i = 0; i < saved.size(); i++) {
+                if (!sameIgnoringCase(saved.get(i), written.get(i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return saved.equals(written);
     }
 
     private String write(JsonNode draft) {

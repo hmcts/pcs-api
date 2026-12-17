@@ -85,6 +85,17 @@ public class SecurityContextService {
             && userInfo.getRoles().contains(UserRole.CITIZEN.getRole());
     }
 
+    /**
+     * Whether the current user is a legal representative, who holds the solicitor role. A user whose details or
+     * roles are not known is not.
+     */
+    public boolean isLegalRepresentative() {
+        UserInfo userInfo = getCurrentUserDetails();
+        return userInfo != null
+            && userInfo.getRoles() != null
+            && userInfo.getRoles().contains(UserRole.PCS_SOLICITOR.getRole());
+    }
+
     private User getCurrentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 

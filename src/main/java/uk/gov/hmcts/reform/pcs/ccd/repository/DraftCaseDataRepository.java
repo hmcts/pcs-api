@@ -36,10 +36,11 @@ public interface DraftCaseDataRepository extends JpaRepository<DraftCaseDataEnti
                                                      @Param("eventId") EventId eventId,
                                                      @Param("organisationId") String organisationId);
 
-    /** As the user lookup below, locking the row until the transaction ends. */
+    /** As the user lookup below, for a row no organisation owns, locking it until the transaction ends. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select d from DraftCaseDataEntity d where d.caseReference = :caseReference "
-        + "and d.eventId = :eventId and d.idamUserId = :userId and d.partyId is null")
+        + "and d.eventId = :eventId and d.idamUserId = :userId and d.partyId is null "
+        + "and d.organisationId is null")
     Optional<DraftCaseDataEntity> lockByUser(@Param("caseReference") long caseReference,
                                              @Param("eventId") EventId eventId,
                                              @Param("userId") String userId);

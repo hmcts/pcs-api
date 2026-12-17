@@ -49,14 +49,14 @@ class ClaimTaskListHooksTest {
 
     @Test
     void shouldUseTheTaskListForLegalRepresentatives() {
-        when(securityContextService.isCitizen()).thenReturn(false);
+        when(securityContextService.isLegalRepresentative()).thenReturn(true);
 
         assertThat(underTest.usesTaskList(CASE_REFERENCE, "resumePossessionClaim")).isTrue();
     }
 
     @Test
-    void shouldLeaveCitizensOutOfTheTaskList() {
-        when(securityContextService.isCitizen()).thenReturn(true);
+    void shouldLeaveEveryoneElseOutOfTheTaskList() {
+        when(securityContextService.isLegalRepresentative()).thenReturn(false);
 
         assertThat(underTest.usesTaskList(CASE_REFERENCE, "resumePossessionClaim")).isFalse();
     }

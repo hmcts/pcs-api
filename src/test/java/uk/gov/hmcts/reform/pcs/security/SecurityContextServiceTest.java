@@ -293,4 +293,21 @@ class SecurityContextServiceTest {
         assertThat(underTest.isCitizen()).isFalse();
     }
 
+    @Test
+    @DisplayName("Should report a legal representative only from the solicitor role")
+    void isLegalRepresentativeOnlyWithTheSolicitorRole() {
+        when(securityContext.getAuthentication()).thenReturn(authentication);
+        when(authentication.getPrincipal()).thenReturn(user);
+        when(user.getUserDetails())
+            .thenReturn(UserInfo.builder().roles(List.of("caseworker-pcs-solicitor")).build())
+            .thenReturn(UserInfo.builder().roles(List.of("caseworker-pcs", "judge")).build())
+            .thenReturn(UserInfo.builder().build())
+            .thenReturn(null);
+
+        assertThat(underTest.isLegalRepresentative()).isTrue();
+        assertThat(underTest.isLegalRepresentative()).isFalse();
+        assertThat(underTest.isLegalRepresentative()).isFalse();
+        assertThat(underTest.isLegalRepresentative()).isFalse();
+    }
+
 }

@@ -45,7 +45,7 @@ public class ClaimSummaryService {
         }
         claimTaskList.find().ifPresent(taskList -> {
             try {
-                PCSCase evaluated = caseData.toBuilder().build();
+                PCSCase evaluated = objectMapper.convertValue(caseData, PCSCase.class);
                 hooks.deriveRouting(evaluated);
                 JsonNode answers = objectMapper.valueToTree(evaluated);
                 String summary = summaryRenderer.render(taskList, evaluated, answers);

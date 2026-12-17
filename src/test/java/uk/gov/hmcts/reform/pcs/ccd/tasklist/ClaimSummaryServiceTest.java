@@ -11,6 +11,8 @@ import uk.gov.hmcts.ccd.sdk.tasklist.TaskList;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimDraftDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceType;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
@@ -65,6 +67,7 @@ class ClaimSummaryServiceTest {
 
     @Test
     void shouldSummariseTheAnswersWithTheRoutingTheTaskListDerivesAndLeaveTheCaseDataAlone() {
+        // nested routing flags are derived on a copy too
         // Given
         when(claimTaskList.find()).thenReturn(Optional.of(mock(TaskList.class)));
         doAnswer(invocation -> {
@@ -85,6 +88,28 @@ class ClaimSummaryServiceTest {
         // Then
         assertThat(caseData.getClaimDraftDetails().getClaimSummaryMarkdown()).isEqualToIgnoringCase("YES/YES");
         assertThat(caseData.getShowRentSectionPage()).isEqualTo(YesOrNo.NO);
+    }
+
+
+    @Test
+    void shouldNotChangeNestedObjectsOfTheCaseDataWhenDerivingTheRouting() {
+        // Given
+        when(claimTaskList.find()).thenReturn(Optional.of(mock(TaskList.class)));
+        doAnswer(invocation -> {
+            PCSCase evaluated = invocation.getArgument(0);
+            evaluated.getTenancyLicenceDetails().setTypeOfTenancyLicence(TenancyLicenceType.INTRODUCTORY_TENANCY);
+            return null;
+        }).when(hooks).deriveRouting(any(PCSCase.class));
+        when(summaryRenderer.render(any(), any(PCSCase.class), any(JsonNode.class))).thenReturn("");
+        TenancyLicenceDetails tenancy = TenancyLicenceDetails.builder()
+            .typeOfTenancyLicence(TenancyLicenceType.ASSURED_TENANCY).build();
+        PCSCase caseData = PCSCase.builder().tenancyLicenceDetails(tenancy).build();
+
+        // When
+        underTest.setSummary(caseData);
+
+        // Then
+        assertThat(tenancy.getTypeOfTenancyLicence()).isEqualTo(TenancyLicenceType.ASSURED_TENANCY);
     }
 
     @Test

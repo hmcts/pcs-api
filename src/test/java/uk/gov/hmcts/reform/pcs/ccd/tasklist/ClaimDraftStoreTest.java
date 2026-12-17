@@ -102,6 +102,37 @@ class ClaimDraftStoreTest {
             .isEqualTo(readTree(storedDraft.get()));
     }
 
+
+    @Test
+    void shouldLoadALegacyDraftsYesOrNoAnswersAsTheSdkWritesThemAndKeepEverythingElse() {
+        // Given
+        storedDraft.set("{\"claimDueToRentArrears\":\"YES\",\"wantToUploadDocuments\":\"YES\","
+                            + "\"savedPageIds\":[\"pageA\"],\"keyTheCaseDoesNotKnow\":\"YES\"}");
+
+        // When
+        JsonNode loaded = readTree(underTest.load(CASE_REFERENCE, EVENT).orElseThrow());
+
+        // Then: YesOrNo takes the SDK's casing, the other enum and unknown values are untouched
+        assertThat(loaded.get(RENT_ARREARS).asText()).isEqualTo("Yes");
+        assertThat(loaded.get(WANT_TO_UPLOAD).asText()).isEqualTo("YES");
+        assertThat(loaded.get("keyTheCaseDoesNotKnow").asText()).isEqualTo("YES");
+        assertThat(savedPages(loaded)).containsExactly("pageA");
+    }
+
+    @Test
+    void shouldStoreALegacyDraftInTheSdksCasingWhenTheFirstPatchIsSaved() {
+        // Given
+        storedDraft.set("{\"claimDueToRentArrears\":\"YES\"}");
+        TaskListDraftChanges changes = new TaskListDraftChanges(
+            Map.of(WANT_TO_UPLOAD, JsonNodeFactory.instance.textNode("YES")), Set.of(), Set.of("pageC"), Set.of());
+
+        // When
+        underTest.patch(CASE_REFERENCE, EVENT, changes);
+
+        // Then
+        assertThat(readTree(storedDraft.get()).get(RENT_ARREARS).asText()).isEqualTo("Yes");
+    }
+
     @Test
     void shouldNotTreatAnEmptyOrRoutingOnlyDraftAsLegacy() {
         storedDraft.set("{\"hasUnsubmittedCaseData\":\"Yes\",\"featureFlags\":{}}");

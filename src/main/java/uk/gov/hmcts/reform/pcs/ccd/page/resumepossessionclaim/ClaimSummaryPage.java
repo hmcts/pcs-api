@@ -20,6 +20,7 @@ public class ClaimSummaryPage implements CcdPageConfiguration {
         pageBuilder
             .page(PAGE_ID)
             .pageLabel("Check your answers")
+            .showCondition("claimSummaryMarkdown=\"*\"")
             .complex(PCSCase::getClaimDraftDetails)
                 .readonly(ClaimDraftDetails::getClaimSummaryMarkdown, NEVER_SHOW, true)
             .done()
