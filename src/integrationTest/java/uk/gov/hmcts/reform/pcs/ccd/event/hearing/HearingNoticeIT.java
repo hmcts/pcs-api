@@ -9,6 +9,7 @@ import com.launchdarkly.sdk.server.integrations.TestData;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -123,8 +124,29 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
         assertThat(noticesInCaseFile()).extracting(this::templateOf).containsExactly(template, template);
     }
 
+    @Test
+    @DisplayName("before release 1B, only staff chosen for hearing notices have them sent")
+    void beforeRelease1bOnlyChosenStaffHaveNoticesSent() {
+        Actor chosen = events.registerActor("Chosen", "Administrator", "caseworker-pcs");
+        flags.update(flags.flag(FeatureFlag.RELEASE_1B.key()).variationForAll(false));
+        flags.update(flags.flag(FeatureFlag.HEARING_NOTICES.key()).clearTargets().variationForAll(false)
+            .variationForUser(chosen.uid(), true));
+
+        addHearing(staff, HearingNoticeWording.TPL);
+        runNoticeJob();
+        assertThat(noticesInCaseFile()).isEmpty();
+
+        addHearing(chosen, HearingNoticeWording.TPL);
+        runNoticeJob();
+        assertThat(noticesInCaseFile()).hasSize(2);
+    }
+
     private void addHearing(HearingNoticeWording wording) {
-        PCSCase form = events.start(reference, "manageHearing").as(staff).startExpectingSuccess().caseData();
+        addHearing(staff, wording);
+    }
+
+    private void addHearing(Actor actor, HearingNoticeWording wording) {
+        PCSCase form = events.start(reference, "manageHearing").as(actor).startExpectingSuccess().caseData();
         form.setManageHearingOption(ManageHearingOption.ADD);
         form.setHearing(Hearing.builder()
             .type(HearingType.POSSESSION)
@@ -136,7 +158,7 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
             .issueNotice(VerticalYesNo.YES)
             .isWithoutNotice(VerticalYesNo.NO)
             .build());
-        events.event(reference, "manageHearing", form).as(staff).submitExpectingSuccess();
+        events.event(reference, "manageHearing", form).as(actor).submitExpectingSuccess();
     }
 
     /** Runs the notice job the event scheduled, as the scheduler would. */
@@ -162,5 +184,6 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
     private void setFlags(boolean on) {
         flags.update(flags.flag(FeatureFlag.RELEASE_1B.key()).variationForAll(on));
         flags.update(flags.flag(FeatureFlag.RELEASE_1_DOT_4.key()).variationForAll(on));
+        flags.update(flags.flag(FeatureFlag.HEARING_NOTICES.key()).clearTargets().variationForAll(false));
     }
 }

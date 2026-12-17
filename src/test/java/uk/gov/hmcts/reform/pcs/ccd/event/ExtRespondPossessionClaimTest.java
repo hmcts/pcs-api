@@ -10,7 +10,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
 
 class ExtRespondPossessionClaimTest extends BaseEventTest {
 
@@ -35,11 +34,10 @@ class ExtRespondPossessionClaimTest extends BaseEventTest {
     }
 
     @Test
-    void shouldBeConfiguredAsShowForFeatureFlagsAndLegalRepUpdatedDetails() {
+    void shouldBeConfiguredAsShowForLegalRepUpdatedDetails() {
         assertConfiguredShowConditions(ShowConditions.and(
             "legalRepUpdatedDetails=\"Yes\"",
-            "hasUnsubmittedDefendantResponses=\"Yes\"",
-            ShowConditions.featureFlagsEnabled(RELEASE_1_DOT_2)));
+            "hasUnsubmittedDefendantResponses=\"Yes\""));
     }
 
     @Test
