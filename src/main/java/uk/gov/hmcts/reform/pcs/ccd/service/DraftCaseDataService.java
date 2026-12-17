@@ -5,8 +5,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import jakarta.persistence.OptimisticLockException;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -94,33 +96,49 @@ public class DraftCaseDataService {
             .map(orgId -> draftCaseDataRepository
                 .findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(caseReference, eventId, orgId)
                 .or(() -> adoptUserKeyedDraft(caseReference, eventId, userId, orgId)))
-            .orElseGet(() -> draftCaseDataRepository
-                .findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(caseReference, eventId, userId));
+            .orElseGet(() -> findUserKeyedDraft(caseReference, eventId, userId));
     }
 
-    /** Pre-org-keying drafts carry no org and would be missed; the first open adopts the row. */
-    private Optional<DraftCaseDataEntity> adoptUserKeyedDraft(long caseReference, EventId eventId, String userId,
-                                                              String organisationId) {
+    private Optional<DraftCaseDataEntity> findUserKeyedDraft(long caseReference, EventId eventId, String userId) {
         return draftCaseDataRepository
             .findByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
-                caseReference, eventId, userId)
-            .map(draft -> {
-                draft.setOrganisationId(organisationId);
-                return draftCaseDataRepository.save(draft);
-            });
+                caseReference, eventId, userId);
+    }
+
+    /**
+     * Pre-org-keying drafts carry no org and would be missed; the first open adopts the row. The adoption
+     * runs in its own transaction so that losing a race to a colleague creating the organisation's draft
+     * does not poison the caller's, and the organisation's row is returned instead.
+     */
+    private Optional<DraftCaseDataEntity> adoptUserKeyedDraft(long caseReference, EventId eventId, String userId,
+                                                              String organisationId) {
+        TransactionTemplate adoption = new TransactionTemplate(transactionTemplate.getTransactionManager());
+        adoption.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        try {
+            return adoption.execute(status -> findUserKeyedDraft(caseReference, eventId, userId)
+                .map(draft -> {
+                    draft.setOrganisationId(organisationId);
+                    return draftCaseDataRepository.saveAndFlush(draft);
+                }));
+        } catch (DataIntegrityViolationException e) {
+            log.info("Organisation draft created concurrently for case {}; using it instead of adopting",
+                     caseReference);
+            return draftCaseDataRepository
+                .findByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
+                    caseReference, eventId, organisationId);
+        }
     }
 
     /** Counts a not-yet-adopted draft too, so the dashboard matches what opening will find. */
     private boolean draftExists(long caseReference, EventId eventId, String userId,
                                 Optional<String> organisationId) {
-        return organisationId
+        boolean userKeyedExists = draftCaseDataRepository
+            .existsByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                caseReference, eventId, userId);
+        return userKeyedExists || organisationId
             .map(orgId -> draftCaseDataRepository
-                    .existsByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(caseReference, eventId, orgId)
-                || draftCaseDataRepository
-                    .existsByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
-                        caseReference, eventId, userId))
-            .orElseGet(() -> draftCaseDataRepository
-                .existsByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(caseReference, eventId, userId));
+                .existsByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(caseReference, eventId, orgId))
+            .orElse(false);
     }
 
     /**
@@ -474,7 +492,8 @@ public class DraftCaseDataService {
                 orgId -> draftCaseDataRepository
                     .deleteByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(caseReference, eventId, orgId),
                 () -> draftCaseDataRepository
-                    .deleteByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(caseReference, eventId, userId))
+                    .deleteByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
+                        caseReference, eventId, userId))
         );
     }
 
@@ -541,7 +560,7 @@ public class DraftCaseDataService {
         return newDraft;
     }
 
-    /** Org identifies the draft when present; idamUserId always records who last touched it. */
+    /** Org identifies the draft when present; idamUserId always records its creator. */
     private DraftCaseDataEntity createNewDraft(long caseReference, EventId eventId, String userId, String caseData,
                                                Optional<String> organisationId) {
         DraftCaseDataEntity newDraft = createNewDraft(caseReference, eventId, userId, caseData);

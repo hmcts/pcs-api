@@ -16,7 +16,7 @@ public interface DraftCaseDataRepository extends JpaRepository<DraftCaseDataEnti
 
     /** The stored JSON of every draft on the case that the user, or their organisation, owns. */
     @Query("select d.caseData from DraftCaseDataEntity d where d.caseReference = :caseReference "
-        + "and (d.idamUserId = :userId or d.organisationId = :organisationId)")
+        + "and ((d.idamUserId = :userId and d.organisationId is null) or d.organisationId = :organisationId)")
     List<String> findCaseDataOwnedBy(@Param("caseReference") long caseReference,
                                      @Param("userId") String userId,
                                      @Param("organisationId") String organisationId);
@@ -35,7 +35,7 @@ public interface DraftCaseDataRepository extends JpaRepository<DraftCaseDataEnti
     void deleteByCaseReferenceAndEventIdAndOrganisationIdAndPartyIdIsNull(
         long caseReference, EventId eventId, String organisationId);
 
-    void deleteByCaseReferenceAndEventIdAndIdamUserId(
+    void deleteByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNull(
         long caseReference, EventId eventId, String idamUserId);
 
     void deleteByCaseReferenceAndEventIdAndOrganisationIdAndPartyId(
@@ -44,20 +44,15 @@ public interface DraftCaseDataRepository extends JpaRepository<DraftCaseDataEnti
     boolean existsByCaseReferenceAndEventIdAndOrganisationIdAndPartyId(
         long caseReference, EventId eventId, String legalRepresentativeOrganisationId, UUID partId);
 
-    Optional<DraftCaseDataEntity> findByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
-        long caseReference, EventId eventId, String idamUserId);
-
-    boolean existsByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
-        long caseReference, EventId eventId, String idamUserId);
-
-    /** A user-keyed draft that predates organisation keying; never another organisation's row. */
+    // idam_user_id is also the creator on organisation-owned rows, so user-keyed lookups must
+    // exclude them: an organisation row is reachable only through its organisation.
     Optional<DraftCaseDataEntity> findByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
         long caseReference, EventId eventId, String idamUserId);
 
     boolean existsByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
         long caseReference, EventId eventId, String idamUserId);
 
-    void deleteByCaseReferenceAndEventIdAndIdamUserIdAndPartyIdIsNull(
+    void deleteByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNullAndPartyIdIsNull(
         long caseReference, EventId eventId, String idamUserId);
 
     Optional<DraftCaseDataEntity> findByCaseReferenceAndEventIdAndOrganisationIdAndPartyId(

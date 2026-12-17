@@ -186,7 +186,7 @@ class RevokeAccessHelperTest {
         assertEquals(idamId, scheduledData.getUserId());
         assertEquals(UserRole.DEFENDANT, scheduledData.getRole());
         assertEquals(String.valueOf(caseReference), scheduledData.getCaseReference());
-        verify(draftCaseDataRepository).deleteByCaseReferenceAndEventIdAndIdamUserId(
+        verify(draftCaseDataRepository).deleteByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNull(
             eq(caseReference), eq(EventId.respondPossessionClaim), eq(idamId));
         verify(partyAccessCodeRepository).deleteByPcsCase_IdAndParty_Id(eq(caseEntity.getId()), eq(defendant.getId()));
     }
@@ -213,7 +213,7 @@ class RevokeAccessHelperTest {
 
         // then
         verify(schedulerClient, never()).scheduleIfNotExists(any());
-        verify(draftCaseDataRepository, never()).deleteByCaseReferenceAndEventIdAndIdamUserId(
+        verify(draftCaseDataRepository, never()).deleteByCaseReferenceAndEventIdAndIdamUserIdAndOrganisationIdIsNull(
             eq(caseReference), eq(EventId.respondPossessionClaim), any());
         verify(partyAccessCodeRepository).deleteByPcsCase_IdAndParty_Id(eq(caseEntity.getId()), eq(defendant.getId()));
     }
