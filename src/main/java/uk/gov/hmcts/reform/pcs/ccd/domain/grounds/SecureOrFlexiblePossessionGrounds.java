@@ -54,4 +54,19 @@ public class SecureOrFlexiblePossessionGrounds {
         typeParameterOverride = "SecureAntisocialAdditionalGrounds"
     )
     private Set<SecureAntisocialAdditionalGrounds> secureAntisocialAdditionalGrounds;
+
+    @CCD(
+        label = "Additional grounds",
+        hint = "Select all that you allege apply",
+        typeOverride = FieldType.MultiSelectList,
+        typeParameterOverride = "AssuredAdditionalOtherGround"
+    )
+    private Set<AssuredAdditionalOtherGround> secureOrFlexibleOtherGround;
+
+    @CCD(
+        label = "Give details of your other grounds for possession",
+        hint = "You can enter up to 500 characters",
+        typeOverride = FieldType.TextArea
+    )
+    private String secureOrFlexibleOtherGroundDescription;
 }
