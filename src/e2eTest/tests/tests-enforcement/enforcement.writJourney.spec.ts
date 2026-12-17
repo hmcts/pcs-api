@@ -159,14 +159,6 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
         await performAction('errorValidationIsDefendantInBreathingSpacePage', defendantInBreathingSpace.errorValidation);
         await performAction('isDefendantInBreathingSpace', {
           option: defendantInBreathingSpace.noRadioOption,
-          nextPage: missedPayments.mainHeader
-        });
-      });
-
-      await test.step(`The user provides missed payment details`, async () => {
-        await performAction('errorValidationMissedPaymentsPage', missedPayments.errorValidation);
-        await performAction('missedPayments', {
-          option: missedPayments.yesRadioOption,
           nextPage: confirmHCEOfficer.mainHeader
         });
       });
@@ -257,8 +249,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       nextPage: defendantInBreathingSpace.mainHeader,
       journey: enforcementApplication.writOfPossessionRadioOption
     });
-    await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
-    await performAction('missedPayments', {option: missedPayments.noRadioOption, nextPage: confirmHCEOfficer.mainHeader});
+    await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: confirmHCEOfficer.mainHeader});
     await performAction('selectHaveHiredHCEO', {
       question: confirmHCEOfficer.haveYouHiredHCEOQuestion,
       option: confirmHCEOfficer.noRadioOption,
@@ -315,8 +306,7 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
       nextPage: defendantInBreathingSpace.mainHeader,
       journey: enforcementApplication.writOfPossessionRadioOption
     });
-    await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: missedPayments.mainHeader});
-    await performAction('missedPayments', {option: missedPayments.noRadioOption, nextPage: confirmHCEOfficer.mainHeader});
+    await performAction('isDefendantInBreathingSpace', {option: defendantInBreathingSpace.noRadioOption, nextPage: confirmHCEOfficer.mainHeader});
     await performAction('selectHaveHiredHCEO', {
       question: confirmHCEOfficer.haveYouHiredHCEOQuestion,
       option: confirmHCEOfficer.noRadioOption,
@@ -421,8 +411,6 @@ test.describe('[Enforcement - Writ of Possession] @nightly', async () => {
         journey: enforcementApplication.writOfPossessionRadioOption
       });
       await performValidation('mainHeader', changeNameAddress.mainHeader);
-      await performAction('clickButton', changeNameAddress.continueButton);
-      await performValidation('errorMessage', { header: changeNameAddress.eventCouldNotBeCreatedErrorMessageHeader, message: changeNameAddress.errMessageDynamic });
 
       await performAction('clickLinkAndVerifyNewTabTitle', changeNameAddress.askTheJudgeParagraph, chooseAnApplication.mainHeader);
     });

@@ -29,4 +29,6 @@ public interface OrderStepRepository extends JpaRepository<OrderStepEntity, Long
         where step.order.pcsCase.id = :caseId
         and step.id = (select max(latest.id) from OrderStepEntity latest where latest.order = step.order)""")
     List<OrderStepEntity> findLatestByCaseId(UUID caseId);
+
+    Optional<OrderStepEntity> findFirstByOrderPcsCaseIdAndStateOrderByIdDesc(UUID caseId, OrderState state);
 }

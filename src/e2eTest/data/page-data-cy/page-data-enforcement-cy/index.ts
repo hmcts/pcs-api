@@ -40,3 +40,4 @@ export * from '@data/page-data-cy/page-data-enforcement-cy/cannotApplyForWarrant
 export * from '@data/page-data-cy/page-data-enforcement-cy/enforceTheOrderstatementOfTruth.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/enforceTheOrderstatementOfTruthWrit.page.data.cy';
 export * from '@data/page-data-cy/page-data-enforcement-cy/checkYourAnswersEnforcement.page.data.cy';
+export * from '@data/page-data-cy/page-data-enforcement-cy/breathingSpaceNotSure.page.data.cy';

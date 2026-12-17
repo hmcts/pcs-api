@@ -100,6 +100,7 @@ public class EnforcementApplicationPage implements CcdPageConfiguration {
             .readonly(PCSCase::getHasUnsubmittedEnforcementData, NEVER_SHOW, true)
             .readonly(PCSCase::getHasActiveBreathingSpace, NEVER_SHOW, true)
             .complex(PCSCase::getEnforcementOrder)
+            .readonly(EnforcementOrder::getEnforcementIsSuspendedOrder, NEVER_SHOW, true)
             .mandatory(EnforcementOrder::getChooseEnforcementType)
             .readonly(EnforcementOrder::getWarrantFeeAmount, NEVER_SHOW, true)
             .readonly(EnforcementOrder::getWritFeeAmount, NEVER_SHOW, true)

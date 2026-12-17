@@ -29,7 +29,6 @@ public class StatementOfTruthPage implements CcdPageConfiguration {
             .complex(PCSCase::getEnforcementOrder)
                 .complex(EnforcementOrder::getWarrantDetails)
                     .label("statementOfTruth-lineSeparator", "---")
-                    .readonly(WarrantDetails::getIsSuspendedOrder, NEVER_SHOW)
                     .mandatoryNoSummary(WarrantDetails::getCertification)
                     .label("statementOfTruth-cert-suspended",
                         """
@@ -43,7 +42,7 @@ public class StatementOfTruthPage implements CcdPageConfiguration {
                         </ul>
                         </div>
                         """,
-                        "warrantIsSuspendedOrder=\"YES\""
+                        ShowConditionsEnforcementType.SUSPENDED_ORDER
                     )
                     .label("statementOfTruth-cert-not-suspended",
                         """
@@ -54,7 +53,7 @@ public class StatementOfTruthPage implements CcdPageConfiguration {
                         </ul>
                         </div>
                         """,
-                        "warrantIsSuspendedOrder=\"NO\""
+                        ShowConditionsEnforcementType.NOT_SUSPENDED_ORDER
                     )
                     .complex(WarrantDetails::getRepaymentCosts)
                         .readonly(RepaymentCosts::getStatementOfTruthRepaymentSummaryMarkdown, NEVER_SHOW, true)
