@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import jakarta.persistence.OptimisticLockException;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -473,12 +474,23 @@ public class DraftCaseDataService {
     /**
      * Rewrites the current user's, or their organisation's, draft from its stored JSON, or from an empty draft
      * when there is none. The draft row is locked until the surrounding transaction ends, so concurrent
-     * updates are applied one after the other and none is lost.
+     * updates are applied one after the other and none is lost. When two first saves race to create the row,
+     * the loser hits the unique index and tries once more, now finding and locking the winner's row.
      */
     public void updateUnsubmittedCaseData(long caseReference, EventId eventId, UnaryOperator<String> update) {
         String userId = getCurrentUserId();
         Optional<String> organisationId = currentUserOrganisationId();
 
+        try {
+            rewriteDraft(caseReference, eventId, userId, organisationId, update);
+        } catch (DataIntegrityViolationException e) {
+            log.debug("Draft created by a concurrent save, updating it instead: caseReference={}", caseReference);
+            rewriteDraft(caseReference, eventId, userId, organisationId, update);
+        }
+    }
+
+    private void rewriteDraft(long caseReference, EventId eventId, String userId, Optional<String> organisationId,
+                              UnaryOperator<String> update) {
         transactionTemplate.executeWithoutResult(status -> {
             Optional<DraftCaseDataEntity> existing = findDraftForUpdate(caseReference, eventId, userId, organisationId);
             DraftCaseDataEntity draft = existing.orElseGet(

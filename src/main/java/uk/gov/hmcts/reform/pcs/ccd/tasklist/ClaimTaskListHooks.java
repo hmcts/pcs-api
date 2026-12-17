@@ -5,12 +5,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListHooks;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags;
 import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -29,9 +30,6 @@ public class ClaimTaskListHooks implements TaskListHooks<PCSCase> {
     static final Set<String> TRANSIENT_KEYS = Set.of("resumeClaimKeepAnswers", "hasUnsubmittedCaseData",
                                                      "featureFlags");
 
-    /** What the claim summary page shows, which is worked out again from the answers. */
-    static final String CLAIM_SUMMARY_KEY = "claimSummaryMarkdown";
-
     /** Answers for the private landlord journey, which the case does not use while the journey is off. */
     private static final Set<String> PRIVATE_LANDLORD_KEYS = Set.of("claimMadeFor", "clientClaimantDetails");
 
@@ -39,6 +37,7 @@ public class ClaimTaskListHooks implements TaskListHooks<PCSCase> {
     private final ClaimRoutingFlags claimRoutingFlags;
     private final FeatureFlagView featureFlagView;
     private final DraftCaseDataService draftCaseDataService;
+    private final FeatureToggleService featureToggleService;
 
     @Override
     public boolean usesTaskList(long caseReference, String eventId) {
@@ -58,7 +57,6 @@ public class ClaimTaskListHooks implements TaskListHooks<PCSCase> {
     @Override
     public Set<String> ignoredDraftKeys(JsonNode draft) {
         Set<String> ignored = new HashSet<>(TRANSIENT_KEYS);
-        ignored.add(CLAIM_SUMMARY_KEY);
         if (!privateLandlordJourneyIsOn()) {
             ignored.addAll(PRIVATE_LANDLORD_KEYS);
         }
@@ -81,9 +79,6 @@ public class ClaimTaskListHooks implements TaskListHooks<PCSCase> {
     }
 
     private boolean privateLandlordJourneyIsOn() {
-        PCSCase live = PCSCase.builder().build();
-        featureFlagView.setCaseFields(live);
-        return live.getFeatureFlags() != null
-            && live.getFeatureFlags().getLrPrivateLandlordMakeAClaimEnabled() == VerticalYesNo.YES;
+        return featureToggleService.isEnabled(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM);
     }
 }

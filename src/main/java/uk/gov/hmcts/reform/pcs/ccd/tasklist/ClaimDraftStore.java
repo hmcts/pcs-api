@@ -37,6 +37,9 @@ import java.util.TreeSet;
 @Component
 public class ClaimDraftStore implements TaskListDraftStore {
 
+    /** Worked out again from the answers, so never saved. */
+    private static final String CLAIM_SUMMARY_KEY = "claimSummaryMarkdown";
+
     private final DraftCaseDataService draftCaseDataService;
     private final PcsCaseService pcsCaseService;
     private final ClaimTaskList claimTaskList;
@@ -61,7 +64,7 @@ public class ClaimDraftStore implements TaskListDraftStore {
     @Override
     public void patch(long caseReference, String eventId, TaskListDraftChanges changes) {
         Map<String, JsonNode> values = new HashMap<>(changes.values());
-        values.remove(ClaimTaskListHooks.CLAIM_SUMMARY_KEY);
+        values.remove(CLAIM_SUMMARY_KEY);
         TaskListDraftChanges stored = new TaskListDraftChanges(
             values, changes.removedKeys(), changes.savedPageIds(), changes.unsavedPageIds());
 

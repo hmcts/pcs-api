@@ -176,7 +176,7 @@ public class ClaimRoutingFlags {
         }
     }
 
-    /** Any ground other than the rent arrears or breach one, or any alternative accommodation ground. */
+    /** Any ground other than the rent arrears or breach one, an alternative accommodation ground, or Other. */
     public static boolean showsSecureOrFlexibleReasonsPage(SecureOrFlexiblePossessionGrounds grounds) {
         Set<SecureOrFlexibleDiscretionaryGrounds> discretionary = grounds.getSecureOrFlexibleDiscretionaryGrounds();
         boolean otherDiscretionary = discretionary != null
@@ -184,7 +184,8 @@ public class ClaimRoutingFlags {
         return otherDiscretionary
             || isNotEmpty(grounds.getSecureOrFlexibleDiscretionaryGroundsAlt())
             || isNotEmpty(grounds.getSecureOrFlexibleMandatoryGrounds())
-            || isNotEmpty(grounds.getSecureOrFlexibleMandatoryGroundsAlt());
+            || isNotEmpty(grounds.getSecureOrFlexibleMandatoryGroundsAlt())
+            || isNotEmpty(grounds.getSecureOrFlexibleOtherGround());
     }
 
     public static boolean showsBreachOfTenancyTextarea(Set<RentArrearsOrBreachOfTenancy> chosen) {

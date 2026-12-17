@@ -8,11 +8,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskList;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimDraftDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
-import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
@@ -20,11 +18,9 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -40,7 +36,7 @@ class ClaimSummaryServiceTest {
     @Mock
     private TaskListSummaryRenderer summaryRenderer;
     @Mock
-    private FeatureFlagView featureFlagView;
+    private ClaimTaskListHooks hooks;
     @Mock
     private SecurityContextService securityContextService;
 
@@ -48,8 +44,8 @@ class ClaimSummaryServiceTest {
 
     @BeforeEach
     void setUp() {
-        underTest = new ClaimSummaryService(
-            claimTaskList, summaryRenderer, featureFlagView, securityContextService, objectMapper);
+        underTest = new ClaimSummaryService(claimTaskList, summaryRenderer, hooks, securityContextService,
+                                            objectMapper);
     }
 
     @Test
@@ -57,9 +53,8 @@ class ClaimSummaryServiceTest {
         // Given
         TaskList<PCSCase> taskList = mock(TaskList.class);
         when(claimTaskList.find()).thenReturn(Optional.of(taskList));
+        when(summaryRenderer.render(any(), any(PCSCase.class), any(JsonNode.class))).thenReturn("<dl>answers</dl>");
         PCSCase caseData = PCSCase.builder().build();
-        when(summaryRenderer.render(eq(taskList), eq(caseData), any(JsonNode.class)))
-            .thenReturn("<dl>answers</dl>");
 
         // When
         underTest.setSummary(caseData);
@@ -69,35 +64,34 @@ class ClaimSummaryServiceTest {
     }
 
     @Test
-    void shouldEvaluateTheSummaryAgainstTheFeatureFlagsAsTheyAreNow() {
+    void shouldSummariseTheAnswersWithTheRoutingTheTaskListDerivesAndLeaveTheCaseDataAlone() {
         // Given
-        TaskList<PCSCase> taskList = mock(TaskList.class);
-        when(claimTaskList.find()).thenReturn(Optional.of(taskList));
+        when(claimTaskList.find()).thenReturn(Optional.of(mock(TaskList.class)));
         doAnswer(invocation -> {
-            PCSCase live = invocation.getArgument(0);
-            live.setFeatureFlags(FeatureFlags.builder().lrPrivateLandlordMakeAClaimEnabled(VerticalYesNo.YES).build());
+            PCSCase evaluated = invocation.getArgument(0);
+            evaluated.setShowRentSectionPage(YesOrNo.YES);
             return null;
-        }).when(featureFlagView).setCaseFields(any(PCSCase.class));
-        when(summaryRenderer.render(any(), any(), any(JsonNode.class))).thenAnswer(invocation -> {
+        }).when(hooks).deriveRouting(any(PCSCase.class));
+        when(summaryRenderer.render(any(), any(PCSCase.class), any(JsonNode.class))).thenAnswer(invocation -> {
+            PCSCase evaluated = invocation.getArgument(1);
             JsonNode answers = invocation.getArgument(2);
-            return answers.at("/featureFlags/lrPrivateLandlordMakeAClaimEnabled").asText();
+            return evaluated.getShowRentSectionPage() + "/" + answers.get("showRentSectionPage").asText();
         });
-        PCSCase caseData = PCSCase.builder()
-            .featureFlags(FeatureFlags.builder().lrPrivateLandlordMakeAClaimEnabled(VerticalYesNo.NO).build())
-            .build();
+        PCSCase caseData = PCSCase.builder().showRentSectionPage(YesOrNo.NO).build();
 
         // When
         underTest.setSummary(caseData);
 
         // Then
-        assertThat(caseData.getClaimDraftDetails().getClaimSummaryMarkdown()).isEqualToIgnoringCase("YES");
+        assertThat(caseData.getClaimDraftDetails().getClaimSummaryMarkdown()).isEqualToIgnoringCase("YES/YES");
+        assertThat(caseData.getShowRentSectionPage()).isEqualTo(YesOrNo.NO);
     }
 
     @Test
     void shouldLeaveOutTheSummaryWhenThereIsNothingToSummarise() {
         // Given
         when(claimTaskList.find()).thenReturn(Optional.of(mock(TaskList.class)));
-        when(summaryRenderer.render(any(), any(), any(JsonNode.class))).thenReturn("");
+        when(summaryRenderer.render(any(), any(PCSCase.class), any(JsonNode.class))).thenReturn("");
         PCSCase caseData = PCSCase.builder()
             .claimDraftDetails(ClaimDraftDetails.builder().claimSummaryMarkdown("old").build()).build();
 
@@ -112,7 +106,7 @@ class ClaimSummaryServiceTest {
     void shouldLeaveOutTheSummaryRatherThanStopTheUserWhenItCannotBeBuilt() {
         // Given
         when(claimTaskList.find()).thenReturn(Optional.of(mock(TaskList.class)));
-        when(summaryRenderer.render(any(), any(), any(JsonNode.class)))
+        when(summaryRenderer.render(any(), any(PCSCase.class), any(JsonNode.class)))
             .thenThrow(new IllegalStateException("broken"));
         PCSCase caseData = PCSCase.builder()
             .claimDraftDetails(ClaimDraftDetails.builder().claimSummaryMarkdown("old").build()).build();
@@ -134,8 +128,7 @@ class ClaimSummaryServiceTest {
         underTest.setSummary(caseData);
 
         // Then
-        verifyNoInteractions(summaryRenderer);
-        verify(claimTaskList, never()).find();
+        verifyNoInteractions(summaryRenderer, hooks);
         assertThat(caseData.getClaimDraftDetails()).isNull();
     }
 
@@ -143,12 +136,12 @@ class ClaimSummaryServiceTest {
     void shouldDoNothingWhenTheEventHasNoTaskList() {
         // Given
         lenient().when(claimTaskList.find()).thenReturn(Optional.empty());
-        PCSCase caseData = PCSCase.builder().build();
 
         // When
-        underTest.setSummary(caseData);
+        underTest.setSummary(PCSCase.builder().build());
 
         // Then
         verifyNoInteractions(summaryRenderer);
+        verify(claimTaskList).find();
     }
 }

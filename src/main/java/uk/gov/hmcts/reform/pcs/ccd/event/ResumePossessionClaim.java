@@ -19,6 +19,7 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
+import uk.gov.hmcts.reform.pcs.ccd.common.TaskListSectionDeclaration;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
@@ -105,33 +106,43 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
 
     /**
      * The task list saves a legal representative's answers on every page. A citizen has no task list, so their
-     * answers are saved here, and a legal representative's page also rebuilds the summary of their answers.
+     * answers are saved here instead. The summary of a legal representative's answers is shown on the page that
+     * follows the upload documents section, so it is rebuilt after that section's pages, and at start for a user
+     * who enters the final section directly.
      */
     private class ClaimPageBuilder extends PageBuilder {
+
+        private boolean summaryFollowsPage;
 
         ClaimPageBuilder(EventBuilder<PCSCase, UserRole, State> eventBuilder) {
             super(eventBuilder);
         }
 
         @Override
+        public PageBuilder section(TaskListSectionDeclaration section) {
+            summaryFollowsPage = ClaimTaskListSections.UPLOAD_DOCUMENTS.equals(section.id());
+            return super.section(section);
+        }
+
+        @Override
         public FieldCollectionBuilder<PCSCase, State, EventBuilder<PCSCase, UserRole, State>> page(String id) {
-            return super.page(id, afterPage(null));
+            return super.page(id, afterPage(null, summaryFollowsPage));
         }
 
         @Override
         public FieldCollectionBuilder<PCSCase, State, EventBuilder<PCSCase, UserRole, State>> page(
             String id, MidEvent<PCSCase, State> midEventCallback) {
-            return super.page(id, afterPage(midEventCallback));
+            return super.page(id, afterPage(midEventCallback, summaryFollowsPage));
         }
 
-        private MidEvent<PCSCase, State> afterPage(MidEvent<PCSCase, State> pageMidEvent) {
+        private MidEvent<PCSCase, State> afterPage(MidEvent<PCSCase, State> pageMidEvent, boolean summarise) {
             return (details, detailsBefore) -> {
                 AboutToStartOrSubmitResponse<PCSCase, State> response =
                     pageMidEvent == null ? null : pageMidEvent.handle(details, detailsBefore);
                 if (securityContextService.isCitizen()) {
                     draftCaseDataService.patchUnsubmittedEventData(
                         details.getId(), details.getData(), resumePossessionClaim);
-                } else {
+                } else if (summarise) {
                     claimSummaryService.setSummary(details.getData());
                 }
                 return response != null ? response : AboutToStartOrSubmitResponse.<PCSCase, State>builder()
@@ -140,6 +151,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
             };
         }
     }
+
 
     private PCSCase start(EventPayload<PCSCase, State> eventPayload) {
         long caseReference = eventPayload.caseReference();

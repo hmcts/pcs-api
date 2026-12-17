@@ -25,6 +25,7 @@ public final class ClaimTaskListSections {
 
     public static final String TAB_ID = "nextSteps";
     public static final String ABOUT_YOU = "about-you";
+    public static final String UPLOAD_DOCUMENTS = "upload-documents";
     public static final String CHECK_AND_SUBMIT = "check-and-submit";
 
     private static final String TENANCY = "tenancy-and-grounds";
@@ -112,7 +113,7 @@ public final class ClaimTaskListSections {
     }
 
     public static TaskListSectionDeclaration uploadDocuments() {
-        return new TaskListSectionDeclaration("upload-documents", "Upload documents", section -> section
+        return new TaskListSectionDeclaration(UPLOAD_DOCUMENTS, "Upload documents", section -> section
             .group(PROVIDE_EVIDENCE)
             .requires(ABOUT_YOU)
             .entryPage(data -> isWales(data) ? UPLOAD_REQUIRED_DOCUMENTS_WALES : WANT_TO_UPLOAD_DOCUMENTS)

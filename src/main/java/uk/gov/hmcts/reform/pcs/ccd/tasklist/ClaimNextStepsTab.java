@@ -8,9 +8,9 @@ import uk.gov.hmcts.reform.pcs.ccd.CaseType;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 
 /**
- * The Next steps tab's own wording around the make a claim task list, which the SDK draws where the tab marks it.
- * read the status of the first section: it is Available until a question is answered, as every other section waits
- * for it, and In progress or Done after.
+ * The Next steps tab's own wording around the make a claim task list. The SDK draws the list where the tab marks
+ * it. The labels read the status of the first section: it is Available until a question is answered, as every
+ * other section waits for it, and In progress or Done after.
  */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ClaimNextStepsTab {

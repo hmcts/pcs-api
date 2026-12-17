@@ -7,7 +7,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundsForPossession;
-import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimDraftDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.NoRentArrearsGroundsReasons;
@@ -32,7 +31,6 @@ class DraftCaseJsonMergerTest {
         // Use the real object mapper, (without the Mixin), to ensure that it is also configured correctly
         objectMapper = new JacksonConfiguration().draftCaseDataObjectMapper();
         objectMapper.addMixIn(PCSCase.class, null);
-        objectMapper.addMixIn(ClaimDraftDetails.class, null);
 
         underTest = new DraftCaseJsonMerger(objectMapper);
     }

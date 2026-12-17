@@ -15,6 +15,8 @@ import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.routing.TestClaimRoutingFlags;
 import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.Set;
 
@@ -34,13 +36,15 @@ class ClaimTaskListHooksTest {
     private FeatureFlagView featureFlagView;
     @Mock
     private DraftCaseDataService draftCaseDataService;
+    @Mock
+    private FeatureToggleService featureToggleService;
 
     private ClaimTaskListHooks underTest;
 
     @BeforeEach
     void setUp() {
         underTest = new ClaimTaskListHooks(securityContextService, TestClaimRoutingFlags.create(), featureFlagView,
-            draftCaseDataService);
+            draftCaseDataService, featureToggleService);
     }
 
     @Test
@@ -87,15 +91,15 @@ class ClaimTaskListHooksTest {
 
     @Test
     void shouldNotBringBackRoutingAndFlagsTheCaseReadsLive() {
-        liveFlags(VerticalYesNo.YES);
+        privateLandlordJourney(true);
 
         assertThat(underTest.ignoredDraftKeys(JsonNodeFactory.instance.objectNode()))
-            .contains("resumeClaimKeepAnswers", "hasUnsubmittedCaseData", "featureFlags", "claimSummaryMarkdown");
+            .contains("resumeClaimKeepAnswers", "hasUnsubmittedCaseData", "featureFlags");
     }
 
     @Test
     void shouldKeepPrivateLandlordAnswersOutOfTheMergeWhileTheJourneyIsOff() {
-        liveFlags(VerticalYesNo.NO);
+        privateLandlordJourney(false);
 
         assertThat(underTest.ignoredDraftKeys(JsonNodeFactory.instance.objectNode()))
             .contains("claimMadeFor", "clientClaimantDetails");
@@ -103,7 +107,7 @@ class ClaimTaskListHooksTest {
 
     @Test
     void shouldMergePrivateLandlordAnswersWhileTheJourneyIsOn() {
-        liveFlags(VerticalYesNo.YES);
+        privateLandlordJourney(true);
 
         Set<String> ignored = underTest.ignoredDraftKeys(JsonNodeFactory.instance.objectNode());
 
@@ -134,6 +138,10 @@ class ClaimTaskListHooksTest {
         assertThat(underTest.submitWithoutDraftAllowed(
             CASE_REFERENCE, "resumePossessionClaim", PCSCase.builder().build()))
             .isFalse();
+    }
+
+    private void privateLandlordJourney(boolean on) {
+        lenient().when(featureToggleService.isEnabled(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(on);
     }
 
     private void liveFlags(VerticalYesNo privateLandlord) {

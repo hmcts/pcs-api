@@ -7,6 +7,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsOrBreachOfTenancy;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PrivateLandlordClaim;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.AssuredAdditionalOtherGround;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOrOtherGrounds;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.IntroductoryDemotedOtherGroundsForPossession;
 import uk.gov.hmcts.reform.pcs.ccd.domain.grounds.SecureOrFlexibleDiscretionaryGrounds;
@@ -101,6 +102,14 @@ class ClaimRoutingFlagsTest {
         assertThat(ClaimRoutingFlags.showsSecureOrFlexibleReasonsPage(SecureOrFlexiblePossessionGrounds.builder()
             .secureOrFlexibleDiscretionaryGrounds(Set.of(SecureOrFlexibleDiscretionaryGrounds.NUISANCE_OR_IMMORAL_USE))
             .build())).isTrue();
+    }
+
+    @Test
+    void shouldAskForReasonsWhenTheOtherGroundIsChosenAlone() {
+        assertThat(ClaimRoutingFlags.showsSecureOrFlexibleReasonsPage(SecureOrFlexiblePossessionGrounds.builder()
+            .secureOrFlexibleOtherGround(Set.of(AssuredAdditionalOtherGround.OTHER)).build())).isTrue();
+        assertThat(ClaimRoutingFlags.showsSecureOrFlexibleReasonsPage(SecureOrFlexiblePossessionGrounds.builder()
+            .secureOrFlexibleOtherGround(Set.of()).build())).isFalse();
     }
 
     @Test

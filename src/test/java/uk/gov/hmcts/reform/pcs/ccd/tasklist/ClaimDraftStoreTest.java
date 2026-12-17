@@ -22,6 +22,7 @@ import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.List;
 import java.util.Map;
@@ -69,7 +70,8 @@ class ClaimDraftStoreTest {
     void setUp() {
         ClaimTaskListHooks hooks =
             new ClaimTaskListHooks(
-                securityContextService, TestClaimRoutingFlags.create(), featureFlagView, draftCaseDataService);
+                securityContextService, TestClaimRoutingFlags.create(), featureFlagView, draftCaseDataService,
+                mock(FeatureToggleService.class));
         underTest = new ClaimDraftStore(draftCaseDataService, pcsCaseService, claimTaskList, hooks, objectMapper);
 
         lenient().when(draftCaseDataService.getUnsubmittedCaseDataJson(CASE_REFERENCE, resumePossessionClaim))

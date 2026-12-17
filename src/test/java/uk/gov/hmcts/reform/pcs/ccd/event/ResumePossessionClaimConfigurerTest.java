@@ -129,6 +129,8 @@ class ResumePossessionClaimConfigurerTest {
     @Mock
     private AdditionalReasonsForPossession additionalReasonsForPossession;
     @Mock
+    private SecureOrFlexibleGroundsForPossession secureOrFlexibleGroundsForPossession;
+    @Mock
     private SecureOrFlexibleGroundsForPossessionReasons secureOrFlexibleGroundsForPossessionReasons;
     @Mock
     private MediationAndSettlement mediationAndSettlement;
@@ -308,7 +310,7 @@ class ResumePossessionClaimConfigurerTest {
         verifyAndCount(inOrder, pageBuilder, privateLandlordOtherContractReasonsWalesPage, verificationCount);
         verifyAndCount(inOrder, pageBuilder, reasonsForPossessionWales, verificationCount);
         verifyAndCount(inOrder, pageBuilder, asbQuestionsWales, verificationCount);
-        verifyAndCount(inOrder, pageBuilder, SecureOrFlexibleGroundsForPossession.class, verificationCount);
+        verifyAndCount(inOrder, pageBuilder, secureOrFlexibleGroundsForPossession, verificationCount);
         verifyAndCount(inOrder, pageBuilder, RentArrearsOrBreachOfTenancyGround.class, verificationCount);
         verifyAndCount(inOrder, pageBuilder, secureOrFlexibleGroundsForPossessionReasons, verificationCount);
         verifyAndCount(inOrder, pageBuilder, introductoryDemotedOrOtherGroundsForPossession, verificationCount);

@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -1253,6 +1254,30 @@ class DraftCaseDataServiceTest {
         assertThat(created.getCaseData()).isEqualTo("{}!");
         assertThat(created.getOrganisationId()).isEqualTo(OWNER_ORGANISATION_ID);
         assertThat(created.getIdamUserId()).isEqualTo(USER_ID);
+    }
+
+
+    @Test
+    void shouldUpdateTheDraftAWinningFirstSaveCreatedWhenTheCreateHitsTheUniqueIndex() {
+        // Given
+        DraftCaseDataEntity winners = new DraftCaseDataEntity();
+        winners.setCaseData("{\"a\":1}");
+        stubOrganisationOwner();
+        when(draftCaseDataRepository.lockByOrganisation(CASE_REFERENCE, PARTY_OWNED_EVENT, OWNER_ORGANISATION_ID))
+            .thenReturn(Optional.empty())
+            .thenReturn(Optional.of(winners));
+        when(draftCaseDataRepository.lockByUser(CASE_REFERENCE, PARTY_OWNED_EVENT, USER_ID))
+            .thenReturn(Optional.empty());
+        when(draftCaseDataRepository.saveAndFlush(any(DraftCaseDataEntity.class)))
+            .thenThrow(new DataIntegrityViolationException("draft_case_data_unique_idx"))
+            .thenAnswer(invocation -> invocation.getArgument(0));
+
+        // When
+        underTest.updateUnsubmittedCaseData(CASE_REFERENCE, PARTY_OWNED_EVENT, json -> json + "!");
+
+        // Then
+        assertThat(winners.getCaseData()).isEqualTo("{\"a\":1}!");
+        verify(draftCaseDataRepository).saveAndFlush(winners);
     }
 
     @Test

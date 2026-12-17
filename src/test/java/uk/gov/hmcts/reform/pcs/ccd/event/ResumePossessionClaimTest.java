@@ -122,9 +122,12 @@ class ResumePossessionClaimTest extends BaseEventTest {
     void setUp() {
         doAnswer(invocation -> {
             PageBuilder pageBuilder = invocation.getArgument(0);
-            pageBuilder.section(ClaimTaskListSections.checkYourAnswersAndSubmit())
-                .page("statementOfTruth");
+            pageBuilder.section(ClaimTaskListSections.aboutYou()).page("contactPreferences");
+            pageBuilder.section(ClaimTaskListSections.uploadDocuments()).page("wantToUploadDocuments");
+            pageBuilder.page("uploadAdditionalDocuments");
+            pageBuilder.page("documentsYouveUploadedChecklist");
             pageBuilder.page("withHandler", pageMidEvent);
+            pageBuilder.section(ClaimTaskListSections.checkYourAnswersAndSubmit()).page("statementOfTruth");
             return null;
         }).when(resumePossessionClaimConfigurer).configurePages(any());
 
@@ -167,19 +170,31 @@ class ResumePossessionClaimTest extends BaseEventTest {
         }
 
         @Test
-        void shouldSummariseTheAnswersAfterAPageForALegalRepresentative() {
+        void shouldSummariseTheAnswersAfterAPageOfTheUploadDocumentsSectionForALegalRepresentative() {
             // Given
             when(securityContextService.isCitizen()).thenReturn(false);
             PCSCase caseData = PCSCase.builder().build();
 
             // When
             AboutToStartOrSubmitResponse<PCSCase, State> response =
-                midEventOf("statementOfTruth").handle(details(caseData), null);
+                midEventOf("wantToUploadDocuments").handle(details(caseData), null);
 
             // Then
             verify(claimSummaryService).setSummary(caseData);
             verify(draftCaseDataService, never()).patchUnsubmittedEventData(anyLong(), any(), any());
             assertThat(response.getData()).isSameAs(caseData);
+        }
+
+        @Test
+        void shouldNotSummariseTheAnswersAfterAPageOutsideTheUploadDocumentsSection() {
+            // Given
+            when(securityContextService.isCitizen()).thenReturn(false);
+
+            // When
+            midEventOf("statementOfTruth").handle(details(PCSCase.builder().build()), null);
+
+            // Then
+            verify(claimSummaryService, never()).setSummary(any());
         }
 
         @Test
@@ -189,7 +204,7 @@ class ResumePossessionClaimTest extends BaseEventTest {
             PCSCase caseData = PCSCase.builder().build();
 
             // When
-            midEventOf("statementOfTruth").handle(details(caseData), null);
+            midEventOf("wantToUploadDocuments").handle(details(caseData), null);
 
             // Then
             verify(draftCaseDataService).patchUnsubmittedEventData(CASE_REFERENCE, caseData, resumePossessionClaim);
