@@ -71,10 +71,6 @@ public class PackSkipRules {
         return skipIfPresent(pcsCase, "gen-app", genAppPackSkipReason(pcsCase, genApp));
     }
 
-    public boolean shouldSkipHearingNoticePack(PcsCaseEntity pcsCase, ClaimEntity claim) {
-        return skipWhenTranslationRequired(pcsCase, claim, "hearing notice");
-    }
-
     /** An order on a case needing Welsh goes to the Welsh Language Unit, not out to the parties. */
     public boolean shouldSkipOrderPack(PcsCaseEntity pcsCase, ClaimEntity claim) {
         return skipWhenTranslationRequired(pcsCase, claim, "order");
