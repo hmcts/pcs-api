@@ -44,7 +44,7 @@ class DraftEnforcementDeletionServiceTest {
     @Test
     void shouldMarkExpiredEnforcementApplicationsAsDiscarded() {
         // Given
-        long discardDays = 30L;
+        int discardDays = 30;
         final Instant beforeInvocation = Instant.now();
 
         // When
@@ -78,7 +78,7 @@ class DraftEnforcementDeletionServiceTest {
         final Instant beforeInvocation = Instant.now();
 
         // When
-        underTest.markExpiredCasesAsDraftDiscarded(0L);
+        underTest.markExpiredCasesAsDraftDiscarded(0);
 
         // Then
         Instant afterInvocation = Instant.now();
@@ -104,7 +104,7 @@ class DraftEnforcementDeletionServiceTest {
     @Test
     void shouldUseFutureCutoffWhenDiscardDaysIsNegative() {
         // Given
-        long discardDays = -1L;
+        int discardDays = -1;
         final Instant beforeInvocation = Instant.now();
 
         // When

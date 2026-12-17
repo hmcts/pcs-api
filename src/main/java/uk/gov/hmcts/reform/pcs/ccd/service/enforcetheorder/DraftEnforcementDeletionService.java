@@ -28,7 +28,7 @@ public class DraftEnforcementDeletionService {
     private final EnforcementOrderRepository enforcementOrderRepository;
 
     @Transactional
-    public void markExpiredCasesAsDraftDiscarded(long discardDays) {
+    public void markExpiredCasesAsDraftDiscarded(int discardDays) {
         Instant cutoff = Instant.now().minus(discardDays, ChronoUnit.DAYS);
         log.info("Marking expired enforcement applications as discarded before {}", cutoff);
         int expiredUnsubmittedDraftApplications = enforcementOrderRepository.updateStateForExpiredUnsubmittedDrafts(
