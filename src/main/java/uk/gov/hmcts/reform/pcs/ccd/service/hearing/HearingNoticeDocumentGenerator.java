@@ -15,6 +15,8 @@ public class HearingNoticeDocumentGenerator {
 
     static final String TEMPLATE_ID = "CV-PCS-HNO-ENG-Hearing-Notice.docx";
     static final String CHANGE_TEMPLATE_ID = "CV-PCS-HNO-ENG-Hearing-Change-Notice.docx";
+    static final String WELSH_TEMPLATE_ID = "CV-PCS-HNO-WEL-Hearing-Notice.docx";
+    static final String WELSH_CHANGE_TEMPLATE_ID = "CV-PCS-HNO-WEL-Hearing-Change-Notice.docx";
 
     private final DocAssemblyService docAssemblyService;
 
