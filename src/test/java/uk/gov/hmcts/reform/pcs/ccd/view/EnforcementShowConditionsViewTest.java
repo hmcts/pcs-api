@@ -17,7 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.Optional;
@@ -54,7 +54,7 @@ class EnforcementShowConditionsViewTest {
         PCSCase pcsCase = PCSCase.builder().build();
         PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().build();
         when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity))
-            .thenReturn(Optional.of(EnforcementOrderEntity.builder().state(enforcementState).build()));
+            .thenReturn(Optional.of(EnforcementApplicationEntity.builder().state(enforcementState).build()));
 
         // When
         enforcementShowConditionsView.setCaseFields(pcsCaseEntity, pcsCase);
@@ -83,7 +83,7 @@ class EnforcementShowConditionsViewTest {
         PCSCase pcsCase = PCSCase.builder().build();
         PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().build();
         when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity))
-            .thenReturn(Optional.of(EnforcementOrderEntity.builder().build()));
+            .thenReturn(Optional.of(EnforcementApplicationEntity.builder().build()));
 
         // When
         enforcementShowConditionsView.setCaseFields(pcsCaseEntity, pcsCase);
@@ -96,8 +96,8 @@ class EnforcementShowConditionsViewTest {
     void shouldSetRiskAssessmentEligibilityFromTheEligibleApplication() {
         PCSCase pcsCase = PCSCase.builder().build();
         PcsCaseEntity entity = PcsCaseEntity.builder().build();
-        when(enforcementOrderMediator.getRiskAssessmentApplication(entity))
-            .thenReturn(Optional.of(EnforcementOrderEntity.builder().build()));
+        when(enforcementOrderMediator.getWarrantApplicationForRiskAssessment(entity))
+            .thenReturn(Optional.of(EnforcementApplicationEntity.builder().build()));
 
         enforcementShowConditionsView.setCaseFields(entity, pcsCase);
 
@@ -120,13 +120,13 @@ class EnforcementShowConditionsViewTest {
         PCSCase pcsCase = PCSCase.builder().build();
         PcsCaseEntity entity = PcsCaseEntity.builder().build();
         when(enforcementOrderMediator.getEnforcementOrder(entity)).thenReturn(Optional.of(
-            EnforcementOrderEntity.builder().state(EnforcementState.AWAITING_BAILIFF_ALLOCATION).build()));
+            EnforcementApplicationEntity.builder().state(EnforcementState.AWAITING_BAILIFF_ALLOCATION).build()));
 
         enforcementShowConditionsView.setCaseFields(entity, pcsCase);
 
         assertThat(pcsCase.getEnfShowConditions().getCanViewRiskAssessment()).isEqualTo(YesOrNo.NO);
         assertThat(pcsCase.getEnfShowConditions().getRecordWarrantReturn()).isEqualTo(YesOrNo.YES);
-        verify(enforcementOrderMediator, never()).getRiskAssessmentApplication(entity);
+        verify(enforcementOrderMediator, never()).getWarrantApplicationForRiskAssessment(entity);
     }
 
     @Test
@@ -134,18 +134,20 @@ class EnforcementShowConditionsViewTest {
         when(featureToggleService.isEnabled(ASSESS_RISK_LEVEL)).thenReturn(false);
         PcsCaseEntity entity = PcsCaseEntity.builder().build();
 
-        assertThat(enforcementShowConditionsView.getRiskAssessmentApplication(entity)).isEmpty();
+        assertThat(enforcementShowConditionsView.getWarrantApplicationForRiskAssessment(entity)).isEmpty();
 
-        verify(enforcementOrderMediator, never()).getRiskAssessmentApplication(entity);
+        verify(enforcementOrderMediator, never()).getWarrantApplicationForRiskAssessment(entity);
     }
 
     @Test
     void shouldShareTheEligibleApplicationBetweenVisibilityAndContent() {
         PcsCaseEntity entity = PcsCaseEntity.builder().build();
-        EnforcementOrderEntity application = EnforcementOrderEntity.builder().build();
-        when(enforcementOrderMediator.getRiskAssessmentApplication(entity)).thenReturn(Optional.of(application));
+        EnforcementApplicationEntity application = EnforcementApplicationEntity.builder().build();
+        when(enforcementOrderMediator.getWarrantApplicationForRiskAssessment(entity))
+            .thenReturn(Optional.of(application));
 
-        assertThat(enforcementShowConditionsView.getRiskAssessmentApplication(entity)).containsSame(application);
+        assertThat(enforcementShowConditionsView.getWarrantApplicationForRiskAssessment(entity))
+            .containsSame(application);
     }
 
     @ParameterizedTest
@@ -154,11 +156,12 @@ class EnforcementShowConditionsViewTest {
         when(featureToggleService.isEnabled(ASSESS_RISK_LEVEL)).thenReturn(enabled);
         PcsCaseEntity entity = PcsCaseEntity.builder().build();
         PCSCase pcsCase = PCSCase.builder().build();
-        EnforcementOrderEntity application = EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity application = EnforcementApplicationEntity.builder()
             .state(EnforcementState.AWAITING_BAILIFF_ALLOCATION).build();
         when(enforcementOrderMediator.getEnforcementOrder(entity)).thenReturn(Optional.of(application));
         if (enabled) {
-            when(enforcementOrderMediator.getRiskAssessmentApplication(entity)).thenReturn(Optional.of(application));
+            when(enforcementOrderMediator.getWarrantApplicationForRiskAssessment(entity))
+                .thenReturn(Optional.of(application));
         }
 
         enforcementShowConditionsView.setCaseFields(entity, pcsCase);

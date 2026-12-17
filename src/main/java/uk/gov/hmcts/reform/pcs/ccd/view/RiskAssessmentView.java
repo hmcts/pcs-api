@@ -10,17 +10,16 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.YesNoNotSure;
-import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskCategory;
-import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.common.RiskDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.RawWarrantDetails;
-import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.tabs.riskassessment.RiskAssessmentRow;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.RiskProfileEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.SelectedDefendantEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.renderer.tabs.RiskAssessmentRenderer;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
-import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
+import uk.gov.hmcts.reform.pcs.ccd.service.party.PartyService;
 
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -46,9 +45,10 @@ public class RiskAssessmentView {
     private final RiskAssessmentRenderer renderer;
     private final EnforcementShowConditionsView enforcementShowConditionsView;
     private final UserRoleService userRoleService;
+    private final PartyService partyService;
 
     public void setCaseFields(PCSCase pcsCase, PcsCaseEntity entity) {
-        enforcementShowConditionsView.getRiskAssessmentApplication(entity)
+        enforcementShowConditionsView.getWarrantApplicationForRiskAssessment(entity)
             .ifPresent(application -> {
                 Collection<String> roles = userRoleService.getCurrentUserCaseRoles(entity.getCaseReference()).roles();
                 boolean claimantView = hasReadAccess(new RiskAssessmentClaimantAccess(), roles);
@@ -58,9 +58,9 @@ public class RiskAssessmentView {
             });
     }
 
-    private void setRiskAssessment(PCSCase pcsCase, EnforcementOrderEntity application, boolean claimantView) {
+    private void setRiskAssessment(PCSCase pcsCase, EnforcementApplicationEntity application, boolean claimantView) {
         Instant submittedDate = application.getStatementOfTruth().getCompletedDate().toInstant(ZoneOffset.UTC);
-        List<RiskAssessmentRow> rows = buildRows(application.getEnforcementOrder());
+        List<RiskAssessmentRow> rows = buildRows(application);
         pcsCase.setRiskAssessmentMarkdown(renderer.render(submittedDate, rows, claimantView));
     }
 
@@ -73,46 +73,35 @@ public class RiskAssessmentView {
             .anyMatch(profiles::contains);
     }
 
-    private List<RiskAssessmentRow> buildRows(EnforcementOrder order) {
+    private List<RiskAssessmentRow> buildRows(EnforcementApplicationEntity application) {
         List<RiskAssessmentRow> rows = new ArrayList<>();
-        WarrantDetails warrant = order.getWarrantDetails();
-        RawWarrantDetails raw = order.getRawWarrantDetails();
-        if (warrant.getPeopleToEvict() != null) {
-            VerticalYesNo evictEveryone = warrant.getPeopleToEvict().getEvictEveryone();
-            addAnswer(rows, EVICT_EVERYONE_LABEL, evictEveryone, List.of());
-            addSelectedDefendants(rows, raw, evictEveryone);
-        }
+        WarrantEntity warrant = application.getWarrantDetails();
+        addAnswer(rows, EVICT_EVERYONE_LABEL, warrant.getEvictEveryone(), List.of());
+        addSelectedDefendants(rows, application);
         addAnswer(rows, DEFENDANTS_DOB_KNOWN_LABEL, warrant.getDefendantsDOBKnown(),
-                  warrant.getDefendantsDOBKnown() == VerticalYesNo.YES && warrant.getDefendantsDOB() != null
-                      ? details(warrant.getDefendantsDOB().getDefendantsDOBDetails()) : List.of());
-        addAnswer(rows, RISK_TO_BAILIFF_LABEL,
-                  warrant.getAnyRiskToBailiff(), selectedRisks(warrant));
-        addVulnerability(rows, raw);
-        if (warrant.getPropertyAccessDetails() != null) {
-            var access = warrant.getPropertyAccessDetails();
-            addAnswer(rows, DIFFICULT_ACCESS_LABEL, access.getIsDifficultToAccessProperty(),
-                      access.getIsDifficultToAccessProperty() == VerticalYesNo.YES
-                          ? details(access.getClarificationOnAccessDifficultyText()) : List.of());
+                  warrant.getDefendantsDOBKnown() == VerticalYesNo.YES
+                      ? details(warrant.getDefendantsDOBDetails()) : List.of());
+        RiskProfileEntity risk = application.getRiskProfileDetails();
+        if (risk != null) {
+            addAnswer(rows, RISK_TO_BAILIFF_LABEL, risk.getAnyRiskToBailiff(), selectedRisks(risk));
+            addVulnerability(rows, risk);
         }
-        if (warrant.getAdditionalInformation() != null) {
-            var additional = warrant.getAdditionalInformation();
-            addAnswer(rows, ADDITIONAL_INFORMATION_SELECT_LABEL,
-                      additional.getAdditionalInformationSelect(),
-                      additional.getAdditionalInformationSelect() == VerticalYesNo.YES
-                          ? details(additional.getAdditionalInformationDetails()) : List.of());
-        }
+        addAnswer(rows, DIFFICULT_ACCESS_LABEL, warrant.getIsDifficultToAccessProperty(),
+                  warrant.getIsDifficultToAccessProperty() == VerticalYesNo.YES
+                      ? details(warrant.getClarificationOnAccessDifficultyText()) : List.of());
+        addAnswer(rows, ADDITIONAL_INFORMATION_SELECT_LABEL, warrant.getAdditionalInformationSelect(),
+                  warrant.getAdditionalInformationSelect() == VerticalYesNo.YES
+                      ? details(warrant.getAdditionalInformationDetails()) : List.of());
         return rows;
     }
 
-    private void addSelectedDefendants(List<RiskAssessmentRow> rows, RawWarrantDetails raw,
-                                       VerticalYesNo evictEveryone) {
-        if (evictEveryone != VerticalYesNo.NO || raw == null || raw.getSelectedDefendants() == null
-            || raw.getSelectedDefendants().getValue() == null) {
+    private void addSelectedDefendants(List<RiskAssessmentRow> rows, EnforcementApplicationEntity application) {
+        if (application.getWarrantDetails().getEvictEveryone() != VerticalYesNo.NO) {
             return;
         }
-        List<String> names = raw.getSelectedDefendants().getValue().stream()
-            .map(DynamicStringListElement::getLabel)
-            .filter(name -> name != null && !name.isBlank())
+        List<String> names = application.getSelectedDefendants().stream()
+            .map(SelectedDefendantEntity::getParty)
+            .map(partyService::getPartyName)
             .toList();
         if (!names.isEmpty()) {
             rows.add(new RiskAssessmentRow(SELECTED_DEFENDANTS_LABEL, names.getFirst(),
@@ -120,21 +109,21 @@ public class RiskAssessmentView {
         }
     }
 
-    private List<String> selectedRisks(WarrantDetails warrant) {
-        if (warrant.getAnyRiskToBailiff() != YesNoNotSure.YES || warrant.getRiskCategories() == null) {
+    private List<String> selectedRisks(RiskProfileEntity risk) {
+        if (risk.getAnyRiskToBailiff() != YesNoNotSure.YES || risk.getRiskCategories() == null) {
             return List.of();
         }
         List<String> risks = new ArrayList<>();
         Arrays.stream(RiskCategory.values())
-            .filter(warrant.getRiskCategories()::contains)
+            .filter(risk.getRiskCategories()::contains)
             .forEach(category -> {
                 risks.add(category.getLabel());
-                risks.addAll(details(riskDescription(category, warrant.getRiskDetails())));
+                risks.addAll(details(riskDescription(category, risk)));
             });
         return risks;
     }
 
-    private String riskDescription(RiskCategory category, RiskDetails riskDetails) {
+    private String riskDescription(RiskCategory category, RiskProfileEntity riskDetails) {
         if (riskDetails == null) {
             return null;
         }
@@ -149,19 +138,15 @@ public class RiskAssessmentView {
         };
     }
 
-    private void addVulnerability(List<RiskAssessmentRow> rows, RawWarrantDetails raw) {
-        if (raw != null) {
-            List<String> vulnerabilityDetails = new ArrayList<>();
-            if (raw.getVulnerablePeoplePresent() == YesNoNotSure.YES && raw.getVulnerableAdultsChildren() != null) {
-                var vulnerable = raw.getVulnerableAdultsChildren();
-                if (vulnerable.getVulnerableCategory() != null) {
-                    vulnerabilityDetails.add(vulnerable.getVulnerableCategory().getLabel());
-                }
-                vulnerabilityDetails.addAll(details(vulnerable.getVulnerableReasonText()));
+    private void addVulnerability(List<RiskAssessmentRow> rows, RiskProfileEntity risk) {
+        List<String> vulnerabilityDetails = new ArrayList<>();
+        if (risk.getVulnerablePeoplePresent() == YesNoNotSure.YES) {
+            if (risk.getVulnerableCategory() != null) {
+                vulnerabilityDetails.add(risk.getVulnerableCategory().getLabel());
             }
-            addAnswer(rows, VULNERABLE_PEOPLE_LABEL, raw.getVulnerablePeoplePresent(),
-                      vulnerabilityDetails);
+            vulnerabilityDetails.addAll(details(risk.getVulnerableReasonText()));
         }
+        addAnswer(rows, VULNERABLE_PEOPLE_LABEL, risk.getVulnerablePeoplePresent(), vulnerabilityDetails);
     }
 
     private void addAnswer(List<RiskAssessmentRow> rows, String question, HasLabel answer, List<String> details) {

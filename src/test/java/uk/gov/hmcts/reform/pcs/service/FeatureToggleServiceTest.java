@@ -149,7 +149,8 @@ class FeatureToggleServiceTest {
     @Test
     void shouldDisableRiskAssessmentWhenLaunchDarklyIsUnavailable() throws Exception {
         try (LDClient client = new LDClient("test", new LDConfig.Builder().offline(true).build())) {
-            assertThat(new FeatureToggleService(client, "prod").isEnabled(FeatureFlag.ASSESS_RISK_LEVEL)).isFalse();
+            var service = new FeatureToggleService(client, SECURITY, "prod");
+            assertThat(service.isEnabled(FeatureFlag.ASSESS_RISK_LEVEL)).isFalse();
         }
     }
 
@@ -159,7 +160,7 @@ class FeatureToggleServiceTest {
         data.update(data.flag(FeatureFlag.ASSESS_RISK_LEVEL.key()).variationForAll(false));
         try (LDClient client = new LDClient("test", new LDConfig.Builder()
             .dataSource(data).events(Components.noEvents()).build())) {
-            var service = new FeatureToggleService(client, "preview");
+            var service = new FeatureToggleService(client, SECURITY, "preview");
             assertThat(service.isEnabled(FeatureFlag.ASSESS_RISK_LEVEL)).isFalse();
 
             data.update(data.flag(FeatureFlag.ASSESS_RISK_LEVEL.key()).variationForAll(true));

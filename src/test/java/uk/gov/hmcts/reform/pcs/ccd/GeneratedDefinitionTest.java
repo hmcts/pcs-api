@@ -86,7 +86,7 @@ class GeneratedDefinitionTest {
             .distinct()
             .toList()));
 
-        assertThat(roleByTab).hasSize(20);
+        assertThat(roleByTab).hasSize(21);
         roleByTab.forEach((tabId, roles) -> {
             if (tabId.startsWith("support")) {
                 assertThat(roles).as(tabId).hasSize(1);
@@ -231,37 +231,20 @@ class GeneratedDefinitionTest {
     }
 
     @Test
-    void bailiffPersonasHaveRegisteredAmMappingsAndCaseTypePermissions() {
-        List<JsonNode> mappings = rows(DEFINITION_DIR.resolve("RoleToAccessProfiles.json"));
-        List<JsonNode> permissions = rows(DEFINITION_DIR.resolve("AuthorisationCaseType.json"));
-        for (String role : List.of("bailiff", "bailiff-admin", "bailiff-manager")) {
-            assertThat(mappings).filteredOn(row -> role.equals(row.path("RoleName").asText()))
-                .singleElement().satisfies(row -> {
-                    assertThat(row.path("AccessProfiles").asText()).isEqualTo(role);
-                    assertThat(row.path("Disabled").asText()).isEqualTo("N");
-                });
-            assertThat(permissions).filteredOn(row -> role.equals(row.path("UserRole").asText()))
-                .singleElement().satisfies(row -> assertThat(row.path("CRUD").asText()).isEqualTo("CRU"));
-        }
-        // Team Leader is the Manager persona, not a fourth AM role.
-        assertThat(mappings).noneMatch(row -> "bailiff-team-leader".equals(row.path("RoleName").asText()));
-    }
-
-    @Test
-    void basicEnforcementRoleHasOnlyTheExistingGlobalSearchAccessProfile() {
+    void bailiffAdminHasRegisteredAmMappingAndCaseTypePermissions() {
         assertThat(rows(DEFINITION_DIR.resolve("RoleToAccessProfiles.json")))
-            .filteredOn(row -> "hmcts-enforcement".equals(row.path("RoleName").asText()))
-            .singleElement().satisfies(row -> assertThat(row.path("AccessProfiles").asText()).isEqualTo("GS_profile"));
+            .filteredOn(row -> "bailiff-admin".equals(row.path("RoleName").asText()))
+            .singleElement().satisfies(row -> {
+                assertThat(row.path("AccessProfiles").asText()).isEqualTo("bailiff-admin");
+                assertThat(row.path("Disabled").asText()).isEqualTo("N");
+            });
         assertThat(rows(DEFINITION_DIR.resolve("AuthorisationCaseType.json")))
-            .filteredOn(row -> "GS_profile".equals(row.path("UserRole").asText()))
-            .singleElement().satisfies(row -> assertThat(row.path("CRUD").asText()).isEqualTo("R"));
+            .filteredOn(row -> "bailiff-admin".equals(row.path("UserRole").asText()))
+            .singleElement().satisfies(row -> assertThat(row.path("CRUD").asText()).isEqualTo("CRU"));
     }
 
     @Test
-    void riskAssessmentDoesNotAddBailiffEventPermissions() {
-        Set<String> roles = Set.of("bailiff", "bailiff-manager", "hmcts-enforcement");
-        assertThat(rows(DEFINITION_DIR.resolve("AuthorisationCaseEvent")))
-            .noneMatch(row -> roles.contains(row.path("UserRole").asText()));
+    void riskAssessmentPreservesBailiffAdminEventPermissions() {
         assertThat(rows(DEFINITION_DIR.resolve("AuthorisationCaseEvent")))
             .filteredOn(row -> "bailiff-admin".equals(row.path("UserRole").asText()))
             .extracting(row -> row.path("CaseEventID").asText())
@@ -271,7 +254,7 @@ class GeneratedDefinitionTest {
     @Test
     void riskAssessmentSharedFieldsAreReadableOnlyByConfirmedPersonas() {
         Set<String> internal = union(INTERNAL_PROFILES, Set.of(
-            "bailiff", "bailiff-admin", "bailiff-manager",
+            "bailiff-admin",
             "hearing-centre-team-leader", "ctsc-team-leader", "wlu-team-leader"
         ));
         Set<String> profiles = union(internal, Set.of("claimant", "claimant-solicitor", "[CLAIMANTSOLICITOR]"));
@@ -284,12 +267,12 @@ class GeneratedDefinitionTest {
         assertThat(tabs.get("riskAssessment"))
             .filteredOn(row -> row.has("TabShowCondition"))
             .extracting(row -> row.get("TabShowCondition").asText())
-            .containsExactly("enfShowConditions_CanViewRiskAssessment=\"Yes\"");
+            .containsExactly("enfShowConditions.canViewRiskAssessment=\"Yes\"");
     }
 
     @Test
     void riskAssessmentTabConditionFieldIsRegisteredOnAHiddenTabForCcdImport() {
-        String visibilityField = "enfShowConditions_CanViewRiskAssessment";
+        String visibilityField = "enfShowConditions";
         assertThat(rows(DEFINITION_DIR.resolve("CaseField.json")))
             .filteredOn(row -> visibilityField.equals(row.path("ID").asText()))
             .singleElement().satisfies(row ->
@@ -319,9 +302,13 @@ class GeneratedDefinitionTest {
     }
 
     @Test
-    void riskAssessmentRolesDoNotWidenExistingInternalUserFieldAccess() {
-        for (String field : List.of("allClaimants", "allDefendants", "propertyAddress", "caseNameHmctsInternal")) {
-            assertThat(readers.get(field)).as(field).isNotNull().doesNotContain("bailiff", "bailiff-manager");
+    void deferredBailiffRolesAreNotIncludedInTheDefinition() {
+        Set<String> deferredRoles = Set.of("bailiff", "bailiff-manager");
+        assertThat(rows(DEFINITION_DIR.resolve("RoleToAccessProfiles.json")))
+            .noneMatch(row -> deferredRoles.contains(row.path("RoleName").asText()));
+        for (String file : List.of("AuthorisationCaseType.json", "AuthorisationCaseField")) {
+            assertThat(rows(DEFINITION_DIR.resolve(file)))
+                .noneMatch(row -> deferredRoles.contains(row.path("UserRole").asText()));
         }
     }
 
@@ -329,11 +316,8 @@ class GeneratedDefinitionTest {
     void riskAssessmentShowConditionIsReadableByTheSameUsersAsTheTab() {
         Set<String> profiles = union(readers.get("riskAssessmentMarkdownLabel"),
                                      Set.of("claimant", "claimant-solicitor", "[CLAIMANTSOLICITOR]"));
-        assertThat(readers.get("enfShowConditions_CanViewRiskAssessment"))
+        assertThat(readers.get("enfShowConditions"))
             .containsExactlyInAnyOrderElementsOf(profiles);
-        assertThat(readers.get("enfShowConditions_RecordWarrantReturn"))
-            .containsExactlyInAnyOrder("bailiff", "bailiff-admin", "bailiff-manager");
-        assertThat(readers).doesNotContainKey("enfShowConditions_CanRecordWarrantReturn");
     }
 
     @ParameterizedTest

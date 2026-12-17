@@ -7,22 +7,25 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AcceptReject;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
-import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrant.WarrantDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.StatementOfTruthEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
-import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
-import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationDecisionEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -72,7 +75,7 @@ class EnforcementOrderMediatorTest {
         LocalDateTime bailiffDate = LocalDateTime.parse("2026-04-15T10:00:00");
 
         PcsCaseEntity pcsCaseEntity = createPcsCaseEntity();
-        EnforcementApplicationEntity enforcementOrderEntity = createEnforcementOrderEntity(bailiffDate);
+        EnforcementApplicationEntity enforcementOrderEntity = createEnforcementApplicationEntity(bailiffDate);
         pcsCaseEntity.setEnforcementApplications(Set.of(enforcementOrderEntity));
 
         // When
@@ -88,7 +91,7 @@ class EnforcementOrderMediatorTest {
     void shouldSetShowConfirmEvictionJourneyToNoWhenBailiffDateIsNull() {
         // Given
         PcsCaseEntity pcsCaseEntity = createPcsCaseEntity();
-        EnforcementApplicationEntity enforcementOrderEntity = createEnforcementOrderEntity(null);
+        EnforcementApplicationEntity enforcementOrderEntity = createEnforcementApplicationEntity(null);
         pcsCaseEntity.setEnforcementApplications(Set.of(enforcementOrderEntity));
 
         // When
@@ -106,7 +109,7 @@ class EnforcementOrderMediatorTest {
         LocalDateTime bailiffDate = LocalDateTime.parse("2026-05-20T14:30:00");
 
         PcsCaseEntity pcsCaseEntity = createPcsCaseEntity();
-        EnforcementApplicationEntity enforcementOrderEntity = createEnforcementOrderEntity(bailiffDate);
+        EnforcementApplicationEntity enforcementOrderEntity = createEnforcementApplicationEntity(bailiffDate);
         pcsCaseEntity.setEnforcementApplications(Set.of(enforcementOrderEntity));
 
         // When
@@ -124,7 +127,7 @@ class EnforcementOrderMediatorTest {
         LocalDateTime bailiffDate = LocalDateTime.parse("2026-05-20T14:30:00");
 
         PcsCaseEntity pcsCaseEntity = createPcsCaseEntity();
-        EnforcementApplicationEntity enforcementOrderEntity = createEnforcementOrderEntity(bailiffDate);
+        EnforcementApplicationEntity enforcementOrderEntity = createEnforcementApplicationEntity(bailiffDate);
         pcsCaseEntity.setEnforcementApplications(Set.of(enforcementOrderEntity));
 
         // When
@@ -205,7 +208,7 @@ class EnforcementOrderMediatorTest {
     void shouldReturnEnforcementOrderWhenFound() {
         // Given
         PcsCaseEntity pcsCaseEntity = createPcsCaseEntity();
-        EnforcementApplicationEntity enforcementOrderEntity = createEnforcementOrderEntity(LocalDateTime.now());
+        EnforcementApplicationEntity enforcementOrderEntity = createEnforcementApplicationEntity(LocalDateTime.now());
         pcsCaseEntity.setEnforcementApplications(Set.of(enforcementOrderEntity));
 
         // When
@@ -250,10 +253,10 @@ class EnforcementOrderMediatorTest {
     @ParameterizedTest
     @EnumSource(EnforcementState.class)
     void shouldSelectRiskAssessmentApplicationsOnlyInEligibleStates(EnforcementState state) {
-        EnforcementOrderEntity application = submittedApplication(SelectEnforcementType.WARRANT);
+        EnforcementApplicationEntity application = eligibleApplication(SelectEnforcementType.WARRANT);
         application.setState(state);
         PcsCaseEntity entity = createPcsCaseEntity();
-        entity.setEnforcementOrders(Set.of(application));
+        entity.setEnforcementApplications(Set.of(application));
         boolean eligible = switch (state) {
             case CASE_PROGRESSION, BREATHING_SPACE, AWAITING_ENFORCEMENT_OUTCOME,
                  AWAITING_PROPERTY_VISIT, AWAITING_SCHEDULING, AWAITING_BAILIFF_ALLOCATION,
@@ -262,23 +265,23 @@ class EnforcementOrderMediatorTest {
             default -> false;
         };
 
-        assertThat(underTest.getRiskAssessmentApplication(entity).isPresent()).isEqualTo(eligible);
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(entity).isPresent()).isEqualTo(eligible);
     }
 
     @ParameterizedTest
     @EnumSource(SelectEnforcementType.class)
     void shouldOnlySelectSubmittedWarrantsForRiskAssessment(SelectEnforcementType type) {
         PcsCaseEntity entity = createPcsCaseEntity();
-        entity.setEnforcementOrders(Set.of(submittedApplication(type)));
+        entity.setEnforcementApplications(Set.of(eligibleApplication(type)));
 
-        assertThat(underTest.getRiskAssessmentApplication(entity).isPresent())
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(entity).isPresent())
             .isEqualTo(type == SelectEnforcementType.WARRANT);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"missingStatement", "notAccepted", "missingDate"})
     void shouldRequireACompletedAndAcceptedStatementOfTruth(String scenario) {
-        EnforcementOrderEntity application = submittedApplication(SelectEnforcementType.WARRANT);
+        EnforcementApplicationEntity application = eligibleApplication(SelectEnforcementType.WARRANT);
         switch (scenario) {
             case "missingStatement" -> application.setStatementOfTruth(null);
             case "notAccepted" -> application.getStatementOfTruth().setAccepted(YesOrNo.NO);
@@ -286,24 +289,107 @@ class EnforcementOrderMediatorTest {
             default -> throw new IllegalArgumentException(scenario);
         }
         PcsCaseEntity entity = createPcsCaseEntity();
-        entity.setEnforcementOrders(Set.of(application));
+        entity.setEnforcementApplications(Set.of(application));
 
-        assertThat(underTest.getRiskAssessmentApplication(entity)).isEmpty();
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(entity)).isEmpty();
     }
 
     @Test
     void shouldNotSelectARiskAssessmentWithoutAnActiveEnforcementApplication() {
-        assertThat(underTest.getRiskAssessmentApplication(createPcsCaseEntity())).isEmpty();
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(createPcsCaseEntity())).isEmpty();
     }
 
-    private EnforcementOrderEntity submittedApplication(SelectEnforcementType type) {
-        return EnforcementOrderEntity.builder().state(EnforcementState.CASE_PROGRESSION)
+    @Test
+    void shouldNotSelectAnApplicationWithoutAWarrant() {
+        EnforcementApplicationEntity application = eligibleApplication(SelectEnforcementType.WARRANT);
+        application.setWarrantDetails(null);
+        PcsCaseEntity entity = createPcsCaseEntity();
+        entity.setEnforcementApplications(Set.of(application));
+
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(entity)).isEmpty();
+    }
+
+    @Test
+    void shouldNotSelectAnApplicationWithoutAPersistedType() {
+        EnforcementApplicationEntity application = eligibleApplication(null);
+        PcsCaseEntity entity = createPcsCaseEntity();
+        entity.setEnforcementApplications(Set.of(application));
+
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(entity)).isEmpty();
+    }
+
+    @Test
+    void shouldWaitForAcceptanceAndWarrantGenerationAfterPayment() {
+        EnforcementApplicationEntity application = eligibleApplication(SelectEnforcementType.WARRANT);
+        application.getWarrantDetails().setEnforcementApplicationDecision(null);
+        application.getDocuments().clear();
+        PcsCaseEntity entity = createPcsCaseEntity();
+        entity.setEnforcementApplications(Set.of(application));
+
+        // Payment has moved the application to CASE_PROGRESSION and the claimant accepted the statement of truth.
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(entity)).isEmpty();
+
+        application.getWarrantDetails().setEnforcementApplicationDecision(
+            EnforcementApplicationDecisionEntity.builder().decision(AcceptReject.ACCEPT).build());
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(entity)).isEmpty();
+
+        application.addDocuments(List.of(DocumentEntity.builder().type(DocumentType.RISK_ASSESSMENT).build()));
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(entity)).isEmpty();
+
+        application.addDocuments(List.of(DocumentEntity.builder().type(DocumentType.WARRANT_OF_POSSESSION).build()));
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(entity)).containsSame(application);
+    }
+
+    @Test
+    void shouldWaitForAcceptanceWhenTheWarrantWasGeneratedFirst() {
+        EnforcementApplicationEntity application = eligibleApplication(SelectEnforcementType.WARRANT);
+        application.getWarrantDetails().setEnforcementApplicationDecision(null);
+        PcsCaseEntity entity = createPcsCaseEntity();
+        entity.setEnforcementApplications(Set.of(application));
+
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(entity)).isEmpty();
+
+        application.getWarrantDetails().setEnforcementApplicationDecision(
+            EnforcementApplicationDecisionEntity.builder().decision(AcceptReject.ACCEPT).build());
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(entity)).containsSame(application);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @EnumSource(AcceptReject.class)
+    void shouldRequireCaseworkerAcceptanceEvenWhenTheWarrantIsGenerated(AcceptReject decision) {
+        EnforcementApplicationEntity application = eligibleApplication(SelectEnforcementType.WARRANT);
+        application.getWarrantDetails().setEnforcementApplicationDecision(
+            EnforcementApplicationDecisionEntity.builder().decision(decision).build());
+        PcsCaseEntity entity = createPcsCaseEntity();
+        entity.setEnforcementApplications(Set.of(application));
+
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(entity).isPresent())
+            .isEqualTo(decision == AcceptReject.ACCEPT);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @EnumSource(value = DocumentType.class, names = {"WRIT_OF_POSSESSION", "RISK_ASSESSMENT"})
+    void shouldNotTreatOtherDocumentsAsAGeneratedWarrant(DocumentType documentType) {
+        EnforcementApplicationEntity application = eligibleApplication(SelectEnforcementType.WARRANT);
+        application.getDocuments().clear();
+        application.addDocuments(List.of(DocumentEntity.builder().type(documentType).build()));
+        PcsCaseEntity entity = createPcsCaseEntity();
+        entity.setEnforcementApplications(Set.of(application));
+
+        assertThat(underTest.getWarrantApplicationForRiskAssessment(entity)).isEmpty();
+    }
+
+    private EnforcementApplicationEntity eligibleApplication(SelectEnforcementType type) {
+        return EnforcementApplicationEntity.builder().state(EnforcementState.CASE_PROGRESSION)
             .statementOfTruth(StatementOfTruthEntity.builder().accepted(YesOrNo.YES)
                 .completedDate(LocalDateTime.of(2026, 10, 10, 12, 0)).build())
-            .enforcementOrder(EnforcementOrder.builder()
-                .chooseEnforcementType(DynamicStringList.builder().value(DynamicStringListElement.builder()
-                    .code(type.name()).label(type.getLabel()).build()).build())
-                .warrantDetails(WarrantDetails.builder().build()).build()).build();
+            .type(type).warrantDetails(WarrantEntity.builder().enforcementApplicationDecision(
+                EnforcementApplicationDecisionEntity.builder().decision(AcceptReject.ACCEPT).build()).build())
+            .documents(new ArrayList<>(List.of(
+                DocumentEntity.builder().type(DocumentType.WARRANT_OF_POSSESSION).build())))
+            .build();
     }
 
     private static Stream<Arguments> formatDateArguments() {
@@ -334,7 +420,7 @@ class EnforcementOrderMediatorTest {
         return entity;
     }
 
-    private EnforcementApplicationEntity createEnforcementOrderEntity(LocalDateTime bailiffDate) {
+    private EnforcementApplicationEntity createEnforcementApplicationEntity(LocalDateTime bailiffDate) {
         EnforcementApplicationEntity entity = new EnforcementApplicationEntity();
         entity.setId(UUID.randomUUID());
         entity.setBailiffDate(bailiffDate);

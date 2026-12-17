@@ -23,7 +23,7 @@ class RiskAssessmentAccessTest {
             UserRole.JUDGE, UserRole.CIRCUIT_JUDGE, UserRole.FEE_PAID_JUDGE, UserRole.LEADERSHIP_JUDGE,
             UserRole.HEARING_CENTRE_ADMIN, UserRole.HEARING_CENTRE_TEAM_LEADER,
             UserRole.CTSC_ADMIN, UserRole.CTSC_TEAM_LEADER, UserRole.WLU_ADMIN, UserRole.WLU_TEAM_LEADER,
-            UserRole.BAILIFF, UserRole.BAILIFF_ADMIN, UserRole.BAILIFF_MANAGER
+            UserRole.BAILIFF_ADMIN
         );
         grants.keySet().forEach(role -> assertThat(grants.get(role)).containsExactly(Permission.R));
     }

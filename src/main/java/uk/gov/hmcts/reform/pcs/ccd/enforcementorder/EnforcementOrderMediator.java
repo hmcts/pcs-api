@@ -3,8 +3,9 @@ package uk.gov.hmcts.reform.pcs.ccd.enforcementorder;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.AcceptReject;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.SelectEnforcementType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
@@ -50,29 +51,35 @@ public class EnforcementOrderMediator {
         EnforcementState.DRAFT_DISCARDED
     );
 
-    public Optional<EnforcementOrderEntity> getRiskAssessmentApplication(PcsCaseEntity pcsCaseEntity) {
+    public Optional<EnforcementApplicationEntity> getWarrantApplicationForRiskAssessment(PcsCaseEntity pcsCaseEntity) {
         return getSubmittedWarrantApplication(pcsCaseEntity)
-            .filter(application -> RISK_ASSESSMENT_STATES.contains(application.getState()));
+            .filter(application -> RISK_ASSESSMENT_STATES.contains(application.getState()))
+            .filter(this::hasAcceptedAndGeneratedWarrant);
     }
 
-    public Optional<EnforcementOrderEntity> getSubmittedWarrantApplication(PcsCaseEntity pcsCaseEntity) {
+    public Optional<EnforcementApplicationEntity> getSubmittedWarrantApplication(PcsCaseEntity pcsCaseEntity) {
         return getEnforcementOrder(pcsCaseEntity)
             .filter(this::isSubmitted)
             .filter(this::isWarrant);
     }
 
-    private boolean isSubmitted(EnforcementOrderEntity application) {
+    private boolean isSubmitted(EnforcementApplicationEntity application) {
         return application.getState() != null && !UNSUBMITTED_STATES.contains(application.getState())
             && application.getStatementOfTruth() != null
             && application.getStatementOfTruth().getAccepted() == YesOrNo.YES
             && application.getStatementOfTruth().getCompletedDate() != null;
     }
 
-    private boolean isWarrant(EnforcementOrderEntity application) {
-        EnforcementOrder order = application.getEnforcementOrder();
-        return order != null && order.getChooseEnforcementType() != null
-            && SelectEnforcementType.WARRANT.name().equals(order.getChooseEnforcementType().getValueCode())
-            && order.getWarrantDetails() != null;
+    private boolean isWarrant(EnforcementApplicationEntity application) {
+        return application.getType() == SelectEnforcementType.WARRANT
+            && application.getWarrantDetails() != null;
+    }
+
+    private boolean hasAcceptedAndGeneratedWarrant(EnforcementApplicationEntity application) {
+        var decision = application.getWarrantDetails().getEnforcementApplicationDecision();
+        return decision != null && decision.getDecision() == AcceptReject.ACCEPT
+            && application.getDocuments().stream()
+                .anyMatch(document -> document.getType() == DocumentType.WARRANT_OF_POSSESSION);
     }
 
     public void handleEnforcementRequirements(PcsCaseEntity pcsCaseEntity, PCSCase pcsCase) {

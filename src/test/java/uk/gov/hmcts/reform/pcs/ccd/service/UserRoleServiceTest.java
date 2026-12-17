@@ -256,7 +256,7 @@ class UserRoleServiceTest {
     @EnumSource(value = UserRole.class, names = {
         "JUDGE", "CIRCUIT_JUDGE", "FEE_PAID_JUDGE", "LEADERSHIP_JUDGE",
         "HEARING_CENTRE_ADMIN", "HEARING_CENTRE_TEAM_LEADER", "CTSC_ADMIN", "CTSC_TEAM_LEADER",
-        "WLU_ADMIN", "WLU_TEAM_LEADER", "BAILIFF", "BAILIFF_ADMIN", "BAILIFF_MANAGER"
+        "WLU_ADMIN", "WLU_TEAM_LEADER", "BAILIFF_ADMIN"
     })
     void shouldIdentifyCurrentInternalUsersFromTheirOrganisationalRoles(UserRole role) {
         stubAuth();

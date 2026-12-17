@@ -34,7 +34,7 @@ public class UserRoleService {
     private static final Set<String> INTERNAL_ROLES = Stream.of(
         CASEWORKER_ROLES,
         JUDICIAL_HISTORY_ROLES,
-        new UserRole[] {UserRole.BAILIFF, UserRole.BAILIFF_ADMIN, UserRole.BAILIFF_MANAGER}
+        new UserRole[] {UserRole.BAILIFF_ADMIN}
     ).flatMap(Arrays::stream).map(UserRole::getRole).collect(Collectors.toUnmodifiableSet());
 
     private static final Duration RAS_ROLE_CACHE_TTL = Duration.ofMinutes(1);

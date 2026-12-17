@@ -8,7 +8,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -41,21 +41,21 @@ public class EnforcementShowConditionsView {
         setEnforcementShowConditions(pcsCaseEntity, pcsCase);
     }
 
-    public Optional<EnforcementOrderEntity> getRiskAssessmentApplication(PcsCaseEntity pcsCaseEntity) {
+    public Optional<EnforcementApplicationEntity> getWarrantApplicationForRiskAssessment(PcsCaseEntity pcsCaseEntity) {
         if (!featureToggleService.isEnabled(FeatureFlag.ASSESS_RISK_LEVEL)) {
             return Optional.empty();
         }
-        return enforcementOrderMediator.getRiskAssessmentApplication(pcsCaseEntity);
+        return enforcementOrderMediator.getWarrantApplicationForRiskAssessment(pcsCaseEntity);
     }
 
     private void setEnforcementShowConditions(PcsCaseEntity pcsCaseEntity, PCSCase pcsCase) {
         Optional<EnforcementState> activeState = enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)
-            .map(EnforcementOrderEntity::getState);
+            .map(EnforcementApplicationEntity::getState);
         boolean canRecordWarrantReturn = activeState.filter(RECORD_WARRANT_RETURN_STATES::contains).isPresent();
 
         pcsCase.setEnfShowConditions(EnforcementShowConditions.builder()
             .recordWarrantReturn(YesOrNo.from(canRecordWarrantReturn))
-            .canViewRiskAssessment(YesOrNo.from(getRiskAssessmentApplication(pcsCaseEntity).isPresent()))
+            .canViewRiskAssessment(YesOrNo.from(getWarrantApplicationForRiskAssessment(pcsCaseEntity).isPresent()))
             .build());
     }
 }

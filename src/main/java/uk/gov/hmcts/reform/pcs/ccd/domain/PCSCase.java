@@ -1388,12 +1388,6 @@ public class PCSCase {
     )
     private WarrantReturn warrantReturn;
 
-    @CCD(
-        searchable = false,
-        access = {BailiffAccess.class}
-    )
-    private EnforcementEventShowConditions enfShowConditions;
-
     @CCD(searchable = false, access = {DefendantSolicitorAccess.class})
     private YesOrNo hasDraftResponse;
     @CCD(
