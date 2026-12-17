@@ -314,7 +314,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
 
     private SubmitResponse<State> saveForLater() {
         return SubmitResponse.<State>builder()
-            .confirmationBody(getClaimSavedMarkdown())
+            .confirmationBody(getClaimSavedMarkdown(taskListHooks.usesTaskList()))
             .state(AWAITING_SUBMISSION_TO_HMCTS)
             .build();
     }
@@ -361,7 +361,23 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
             """.formatted(caseIssueFee, caseIssueFee, caseReference);
     }
 
-    private static String getClaimSavedMarkdown() {
+    private static String getClaimSavedMarkdown(boolean onTaskList) {
+        String firstSteps = onTaskList
+            ? """
+            <li>Go to the Next steps tab and continue from the task list.</li>
+            """
+            : """
+            <li>Resume your claim.</li>
+            <li>Click through the questions.</li>
+            """;
+        String steps = """
+            <ol class="govuk-list govuk-list--number">
+            """ + firstSteps + """
+            <li>Choose the ‘Submit and pay for my claim now’ option when asked
+                how you’d like to complete your claim.</li>
+            <li>Select the ‘Pay the claim fee’ link on the confirmation screen.</li>
+            </ol>
+            """;
         return """
             ---
             <div class="govuk-panel govuk-panel--confirmation govuk-!-padding-top-3 govuk-!-padding-bottom-3">
@@ -370,14 +386,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
 
             A draft of your claim has been saved. To sign, submit and pay for your claim:
 
-            <ol class="govuk-list govuk-list--number">
-            <li>Resume your claim.</li>
-            <li>Click through the questions.</li>
-            <li>Choose the ‘Submit and pay for my claim now’ option when asked
-                how you’d like to complete your claim.</li>
-            <li>Select the ‘Pay the claim fee’ link on the confirmation screen.</li>
-            </ol>
-            """;
+            """ + steps;
     }
 
 }

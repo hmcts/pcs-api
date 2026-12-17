@@ -716,6 +716,58 @@ class ResumePossessionClaimTest extends BaseEventTest {
             verify(notificationService).sendClaimantDraftSavedForLaterEmailNotification(TEST_CASE_REFERENCE, caseData);
         }
 
+
+        private static final String CONFIRMATION_START = """
+            ---
+            <div class="govuk-panel govuk-panel--confirmation govuk-!-padding-top-3 govuk-!-padding-bottom-3">
+              <span class="govuk-panel__title govuk-!-font-size-36">Claim saved</span>
+            </div>
+
+            A draft of your claim has been saved. To sign, submit and pay for your claim:
+
+            """;
+
+        @Test
+        void shouldPointUsersOnTheTaskListToTheNextStepsTab() {
+            // Given
+            when(taskListHooks.usesTaskList()).thenReturn(true);
+            PCSCase caseData = PCSCase.builder().completionNextStep(CompletionNextStep.SAVE_IT_FOR_LATER).build();
+
+            // When
+            SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
+
+            // Then
+            assertThat(submitResponse.getConfirmationBody()).isEqualTo(CONFIRMATION_START + """
+                <ol class="govuk-list govuk-list--number">
+                <li>Go to the Next steps tab and continue from the task list.</li>
+                <li>Choose the ‘Submit and pay for my claim now’ option when asked
+                    how you’d like to complete your claim.</li>
+                <li>Select the ‘Pay the claim fee’ link on the confirmation screen.</li>
+                </ol>
+                """);
+        }
+
+        @Test
+        void shouldKeepTheInstructionsForUsersNotOnTheTaskList() {
+            // Given
+            when(taskListHooks.usesTaskList()).thenReturn(false);
+            PCSCase caseData = PCSCase.builder().completionNextStep(CompletionNextStep.SAVE_IT_FOR_LATER).build();
+
+            // When
+            SubmitResponse<State> submitResponse = callSubmitHandler(caseData);
+
+            // Then
+            assertThat(submitResponse.getConfirmationBody()).isEqualTo(CONFIRMATION_START + """
+                <ol class="govuk-list govuk-list--number">
+                <li>Resume your claim.</li>
+                <li>Click through the questions.</li>
+                <li>Choose the ‘Submit and pay for my claim now’ option when asked
+                    how you’d like to complete your claim.</li>
+                <li>Select the ‘Pay the claim fee’ link on the confirmation screen.</li>
+                </ol>
+                """);
+        }
+
         @Test
         void shouldNotClearDraftData() {
             // Given
