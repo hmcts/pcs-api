@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.CCDConfig;
 import uk.gov.hmcts.ccd.sdk.api.ConfigBuilder;
 import uk.gov.hmcts.ccd.sdk.api.Tab.TabBuilder;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListTab;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.AccessProfile;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -35,7 +36,7 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
 
     /** Shown for a claim that is not worked through as a task list, which keeps its own Next steps text. */
     private static final String NEXT_STEPS_WHEN_NO_TASK_LIST =
-        EventId.resumePossessionClaim.name() + "TaskListShown!=\"Yes\"";
+        TaskListTab.notShownCondition(EventId.resumePossessionClaim.name());
     static final AccessProfile[] INTERNAL_TAB_ROLES = {
         AccessProfile.JUDGE,
         AccessProfile.FEE_PAID_JUDGE,

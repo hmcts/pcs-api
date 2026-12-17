@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.ccd.sdk.tasklist.SummaryField;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
-import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
@@ -30,10 +29,18 @@ class ClaimSummaryFormatsTest {
     }
 
     @Test
-    void shouldFindMoneyInAMemberOfAComplex() throws NoSuchFieldException {
-        SummaryField total = field("rentArrears_Total", RentArrearsSection.class, "total");
+    void shouldWriteMoneyTheSdkFlagsWithoutAMember() {
+        SummaryField flagged = new SummaryField("rentDetails_CurrentRent", null, null, false, true);
 
-        assertThat(underTest.format(total, text("5000"))).contains("£50");
+        assertThat(underTest.format(flagged, text("5000"))).contains("£50");
+    }
+
+    @Test
+    void shouldWriteMoneyOfAMemberAnnotatedAsJacksonMoney() throws NoSuchFieldException {
+        SummaryField annotated = new SummaryField("rentDetails_CurrentRent", null,
+            RentDetails.class.getDeclaredField("currentRent"), false, false);
+
+        assertThat(underTest.format(annotated, text("5000"))).contains("£50");
     }
 
     @Test
@@ -45,7 +52,8 @@ class ClaimSummaryFormatsTest {
 
     @Test
     void shouldLeaveOtherAnswersToTheSdk() throws NoSuchFieldException {
-        SummaryField name = field("claimantNames", PCSCase.class, "claimantNames");
+        SummaryField name = new SummaryField("claimantNames", null,
+            PCSCase.class.getDeclaredField("claimantNames"), false, false);
 
         assertThat(underTest.format(name, text("Acme Ltd"))).isEmpty();
         assertThat(underTest.format(name, null)).isEmpty();
@@ -53,7 +61,7 @@ class ClaimSummaryFormatsTest {
 
     @Test
     void shouldLeaveAnAnswerWithNoMemberToTheSdk() {
-        assertThat(underTest.format(new SummaryField("unknown", null, null), text("123"))).isEmpty();
+        assertThat(underTest.format(new SummaryField("unknown", null, null, false, false), text("123"))).isEmpty();
     }
 
     @Test
@@ -67,7 +75,7 @@ class ClaimSummaryFormatsTest {
             .put("PostCode", "SW1A 1AA")
             .put("Country", "UK");
 
-        assertThat(underTest.format(new SummaryField("propertyAddress", null, null), address))
+        assertThat(underTest.format(new SummaryField("propertyAddress", null, null, false, false), address))
             .contains("1 High Street, Flat 2, London, SW1A 1AA");
     }
 
@@ -77,12 +85,12 @@ class ClaimSummaryFormatsTest {
             .put("PostCode", "SW1A 1AA")
             .put("somethingElse", "x");
 
-        assertThat(underTest.format(new SummaryField("complex", null, null), complex)).isEmpty();
+        assertThat(underTest.format(new SummaryField("complex", null, null, false, false), complex)).isEmpty();
     }
 
     private static SummaryField field(String id, Class<?> owner, String name) throws NoSuchFieldException {
         AnnotatedElement member = owner.getDeclaredField(name);
-        return new SummaryField(id, null, member);
+        return new SummaryField(id, null, member, false, true);
     }
 
     private static JsonNode text(String value) {

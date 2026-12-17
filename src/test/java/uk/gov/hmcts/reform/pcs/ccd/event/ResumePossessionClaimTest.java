@@ -20,17 +20,17 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.util.LinkedMultiValueMap;
 import uk.gov.hmcts.ccd.sdk.api.AfterCommit;
-import uk.gov.hmcts.ccd.sdk.api.EventPayload;
-import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedPages;
-import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedSubmission;
-import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
+import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
-import uk.gov.hmcts.ccd.sdk.type.AddressUK;
+import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedPages;
+import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedSubmission;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskList;
+import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
@@ -194,15 +194,19 @@ class ResumePossessionClaimTest extends BaseEventTest {
 
         @BeforeEach
         void setUp() {
-            setEventUnderTest(underTest, "resumePossessionClaimStartAgain");
+            useEvent("resumePossessionClaimStartAgain");
         }
 
         private SubmitResponse<State> submit(String answer) {
-            Map<String, JsonNode> own = answer == null ? Map.of() : Map.of(CONFIRM, TextNode.valueOf(answer));
+            Map<String, JsonNode> own = Map.of(CONFIRM, TextNode.valueOf(answer));
             GeneratedSubmission submission = new GeneratedSubmission(
                 own,
                 (caseReference, eventId) -> resets.add(caseReference + "/" + eventId),
-                (caseReference, eventId) -> taskListUsed);
+                (caseReference, eventId) -> {
+                    assertThat(caseReference).isEqualTo(TEST_CASE_REFERENCE);
+                    assertThat(eventId).isEqualTo(resumePossessionClaim.name());
+                    return taskListUsed;
+                });
             return configuredEvent.submit(new EventPayload<>(TEST_CASE_REFERENCE, PCSCase.builder().build(),
                                                              new LinkedMultiValueMap<>(), new AfterCommit()),
                                           submission, null);

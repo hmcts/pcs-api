@@ -31,6 +31,7 @@ public abstract class BaseEventTest {
     protected static final long TEST_CASE_REFERENCE = 1234L;
 
     protected Event<PCSCase, UserRole, State> configuredEvent;
+    private Map<String, Event<PCSCase, UserRole, State>> generatedEvents = Map.of();
 
     protected void setEventUnderTest(CCDConfig<PCSCase, State, UserRole> eventUnderTest) {
         configuredEvent = getEvent(buildEventConfig(eventUnderTest));
@@ -38,9 +39,18 @@ public abstract class BaseEventTest {
 
     /**
      * For an event whose configuration also generates events of its own, such as a task list's start again event.
+     * Those can then be chosen with {@link #useEvent}.
      */
     protected void setEventUnderTest(CCDConfig<PCSCase, State, UserRole> eventUnderTest, String eventId) {
-        Event<PCSCase, UserRole, State> event = buildEventConfig(eventUnderTest).getEvents().get(eventId);
+        generatedEvents = buildEventConfig(eventUnderTest).getEvents();
+        useEvent(eventId);
+    }
+
+    /**
+     * Switches to another event of the configuration last built by {@link #setEventUnderTest(CCDConfig, String)}.
+     */
+    protected void useEvent(String eventId) {
+        Event<PCSCase, UserRole, State> event = generatedEvents.get(eventId);
         assertThat(event).withFailMessage("No event configured with ID " + eventId).isNotNull();
         configuredEvent = event;
     }

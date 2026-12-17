@@ -156,7 +156,7 @@ class ClaimTaskListHooksTest {
     @Test
     void shouldLetTheSummaryFormatsWriteTheSummaryValues() {
         JsonNode value = JsonNodeFactory.instance.textNode("12345");
-        SummaryField field = new SummaryField("rentAmount", null, null);
+        SummaryField field = new SummaryField("rentAmount", null, null, false, false);
         when(summaryFormats.format(field, value)).thenReturn(Optional.of("£123.45"));
 
         assertThat(underTest.formatSummaryValue(field, value)).contains("£123.45");

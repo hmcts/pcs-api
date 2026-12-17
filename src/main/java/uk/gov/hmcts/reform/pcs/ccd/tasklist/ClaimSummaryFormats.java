@@ -4,16 +4,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
-import uk.gov.hmcts.ccd.sdk.api.CCD;
 import uk.gov.hmcts.ccd.sdk.tasklist.SummaryField;
 import uk.gov.hmcts.ccd.sdk.tasklist.SummaryValues;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
-import uk.gov.hmcts.ccd.sdk.type.FieldType;
 import uk.gov.hmcts.reform.pcs.ccd.annotation.JacksonMoneyGBP;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
 
-import java.lang.reflect.AnnotatedElement;
 import java.math.BigDecimal;
 import java.util.Optional;
 
@@ -44,7 +41,7 @@ public class ClaimSummaryFormats {
         if (value == null) {
             return Optional.empty();
         }
-        if (isMoney(field.member()) && value.isValueNode()) {
+        if (isMoney(field) && value.isValueNode()) {
             return money(value.asText());
         }
         if (SummaryValues.isAddress(value)) {
@@ -63,12 +60,7 @@ public class ClaimSummaryFormats {
         }
     }
 
-    private static boolean isMoney(AnnotatedElement member) {
-        if (member == null) {
-            return false;
-        }
-        CCD ccd = member.getAnnotation(CCD.class);
-        return member.isAnnotationPresent(JacksonMoneyGBP.class)
-            || ccd != null && ccd.typeOverride() == FieldType.MoneyGBP;
+    private static boolean isMoney(SummaryField field) {
+        return field.money() || field.member() != null && field.member().isAnnotationPresent(JacksonMoneyGBP.class);
     }
 }
