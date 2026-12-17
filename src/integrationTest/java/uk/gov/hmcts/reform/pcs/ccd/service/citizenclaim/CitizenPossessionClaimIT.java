@@ -71,6 +71,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.TenancyLicenceDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceDetailsWales;
 import uk.gov.hmcts.reform.pcs.ccd.domain.wales.OccupationLicenceTypeWales;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.event.CitizenCreatePossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.event.CitizenMakePossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
@@ -80,8 +81,12 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimGroundEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.claim.NoticeServiceMethodEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.ClaimPartyEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterType;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PackRecipientResolver;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.ResolvedRecipient;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimFormPayloadBuilder;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormGround;
 import uk.gov.hmcts.reform.pcs.document.model.claimform.ClaimFormPayload;
@@ -170,6 +175,8 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
     private ClaimantInformationTabDetailsBuilder claimantInformationTabDetailsBuilder;
     @Autowired
     private ClaimantOrgNameListCreator claimantOrgNameListCreator;
+    @Autowired
+    private PackRecipientResolver packRecipientResolver;
     @Autowired
     @Qualifier("draftCaseDataObjectMapper")
     private ObjectMapper draftObjectMapper;
@@ -937,6 +944,57 @@ class CitizenPossessionClaimIT extends AbstractPostgresContainerIT {
             row -> assertThat(row.getSubmittedClaim())
                 .contains("tom.tenant@example.com", "rentHistoryTable", "\"rentDueDay\": 1")
                 .doesNotContain("confirmedSections"));
+    }
+
+    @Test
+    @DisplayName("An issued citizen claim posts each defendant their access code, the claim form and the uploads, "
+        + "and posts the claimant nothing")
+    void shouldPostTheCitizenClaimPackToDefendantsOnly() throws Exception {
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.RELEASE_1_DOT_4);
+        doReturn(true).when(featureToggleService).isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE);
+        long caseReference = 1_700_000_000_000_000L + (System.nanoTime() % 1_000_000_000L);
+        caseService.createCase(caseReference, PROPERTY_ADDRESS, CitizenClaimEligibility.builder()
+            .claimantType(ClaimantType.PRIVATE_LANDLORD).build(), LegislativeCountry.ENGLAND, null);
+        CitizenPossessionClaim answers = completeClaim();
+        submitService.submit(pcsCaseService.loadCase(caseReference), answers, applicableAnswers.of(answers));
+
+        PcsCaseEntity submittedCase = pcsCaseService.loadCase(caseReference);
+        ClaimEntity submittedClaim = submittedCase.getClaims().getFirst();
+        submittedClaim.setClaimFormDocument(packDocument(submittedCase, DocumentType.CLAIM, null));
+        List<PartyEntity> defendants = submittedClaim.getClaimParties().stream()
+            .filter(claimParty -> claimParty.getRole() == PartyRole.DEFENDANT)
+            .map(ClaimPartyEntity::getParty)
+            .toList();
+        defendants.forEach(defendant ->
+            submittedCase.addDocument(packDocument(submittedCase, DocumentType.DEFENDANT_ACCESS_CODE, defendant)));
+        pcsCaseRepository.saveAndFlush(submittedCase);
+        entityManager.clear();
+
+        List<ResolvedRecipient> recipients = packRecipientResolver.resolveClaimRecipients(submittedCase.getId());
+
+        assertThat(recipients).hasSize(defendants.size()).allSatisfy(recipient -> {
+            assertThat(recipient.letterType()).isEqualTo(LetterType.DEFENDANT_CLAIM_PACK);
+            assertThat(recipient.documents().getFirst().getType()).isEqualTo(DocumentType.DEFENDANT_ACCESS_CODE);
+            assertThat(recipient.documents().getFirst().getParty().getId())
+                .isEqualTo(recipient.recipient().getId());
+            assertThat(recipient.documents()).extracting(DocumentEntity::getType).containsExactlyInAnyOrder(
+                DocumentType.DEFENDANT_ACCESS_CODE, DocumentType.CLAIM, DocumentType.TENANCY_AGREEMENT,
+                DocumentType.POSSESSION_NOTICE, DocumentType.OTHER);
+        });
+        assertThat(recipients).extracting(recipient -> recipient.recipient().getId())
+            .containsExactlyInAnyOrderElementsOf(defendants.stream().map(PartyEntity::getId).toList());
+    }
+
+    private static DocumentEntity packDocument(PcsCaseEntity pcsCase, DocumentType type, PartyEntity party) {
+        UUID documentId = UUID.randomUUID();
+        return DocumentEntity.builder()
+            .pcsCase(pcsCase)
+            .party(party)
+            .type(type)
+            .documentId(documentId)
+            .url("http://dm-store/documents/" + documentId)
+            .fileName(type.name() + ".pdf")
+            .build();
     }
 
     private CitizenPossessionClaim completeClaim() throws Exception {
