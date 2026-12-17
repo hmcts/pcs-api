@@ -6,6 +6,7 @@ import { PageContentValidation } from '@utils/validations/element-validations/pa
 import { caseSummary, user } from '@data/page-data';
 import { dismissCookieBanner } from '@config/cookie-banner';
 import { initializeCMExecutor, performAction, performValidation } from '@utils/controller-caseManagement';
+import { LD_FLAGS } from '@utils/actions/custom-actions/launchDarkly.action';
 import { allPartyDetails } from '@utils/actions/custom-actions/custom-actions-caseManagement';
 import { enterBreathingSpace, enterBreathingSpacecheckYourAnswers} from '@data/page-data-figma/page-data-caseManagement-figma';
 
@@ -16,6 +17,7 @@ test.beforeEach(async ({ page, context }) => {
   await context.clearCookies();
   initializeExecutor(page);
   initializeCMExecutor(page);
+  await performAction('skipTestIfFlagOff', LD_FLAGS.ENFORCEMENT);
   allPartyDetails.length = 0;
   await performAction('createCaseAPI', { data: createCaseApiData.createCasePayload });
   await performAction('submitCaseAPI', { data: submitCaseApiData.submitCasePayloadCaseFileView() });
