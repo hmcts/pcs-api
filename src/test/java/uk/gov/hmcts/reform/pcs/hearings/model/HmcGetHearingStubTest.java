@@ -7,6 +7,7 @@ import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 
 import java.io.File;
 import java.io.IOException;
+import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,5 +30,13 @@ class HmcGetHearingStubTest {
         assertThat(response.getCaseDetails().getCaseRef()).isEqualTo("1234567890123456");
         assertThat(response.getPartyDetails()).extracting(PartyDetails::getPartyID).containsExactly("P1", "P2");
         assertThat(response.getHearingResponse().getRequestVersion()).isEqualTo(1);
+        assertThat(response.getRequestDetails().getStatus()).isEqualTo("LISTED");
+        assertThat(response.getHearingResponse().getListingStatus()).isEqualTo("FIXED");
+        assertThat(response.getHearingResponse().getResponseVersion()).isEqualTo(1);
+        assertThat(response.getHearingResponse().getHearingDaySchedule()).singleElement().satisfies(day -> {
+            assertThat(day.getHearingStartDateTime()).isEqualTo(LocalDateTime.of(2027, 1, 11, 10, 0));
+            assertThat(day.getHearingEndDateTime()).isEqualTo(LocalDateTime.of(2027, 1, 11, 11, 0));
+            assertThat(day.getHearingVenueId()).isEqualTo("231596");
+        });
     }
 }

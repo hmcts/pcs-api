@@ -40,11 +40,10 @@ public class HmcHearingNoticeScheduler {
     }
 
     /**
-     * Schedules the notice task for a listed hearing: an urgent hearing straight away, a standard one at the next
-     * standard send time (UK time), to fit the Xerox print run. A priority that is neither is scheduled straight away,
-     * so the task can find the missing data and retry. There is one task per planned hearing version, and PCS adds a
-     * version only when the listing changes, so a repeated LISTED message does not schedule a second task, even after
-     * the first has run, but a relisting does.
+     * Schedules the hearing notice task, unless HMC integration is off. An urgent hearing's task is due straight away,
+     * a standard one's at the next standard send time (UK time), to fit the Xerox print run. Any other priority,
+     * including none, is logged as a warning and due straight away. The task ID is the HMC hearing ID and planned
+     * hearing version, so scheduling the same hearing and version again does nothing while its task is still waiting.
      */
     public void schedule(HmcHearingNoticeTaskData data) {
         if (!featureToggleService.isEnabled(FeatureFlag.HMC_INTEGRATION)) {

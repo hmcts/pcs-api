@@ -121,6 +121,8 @@ class HmcHearingRetrievalHandlerTest {
 
         // then
         verifyNoInteractions(hmcHearingNoticeScheduler);
+        assertThat(logMessages()).anySatisfy(log -> assertThat(log).startsWith("No hearing notice for hearing")
+            .contains(HEARING_ID, CASE_REF, "HMC status is null and listing status is null"));
     }
 
     @Test

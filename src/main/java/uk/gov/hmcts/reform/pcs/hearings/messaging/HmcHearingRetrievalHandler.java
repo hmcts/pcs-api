@@ -7,6 +7,7 @@ import uk.gov.hmcts.reform.pcs.ccd.model.HmcHearingNoticeTaskData;
 import uk.gov.hmcts.reform.pcs.hearings.model.GetHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HmcHearingResponse;
 import uk.gov.hmcts.reform.pcs.hearings.model.HmcHearingUpdate;
+import uk.gov.hmcts.reform.pcs.hearings.model.HmcListingStatus;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingNoticeScheduler;
 import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingService;
 
@@ -14,9 +15,6 @@ import uk.gov.hmcts.reform.pcs.hearings.service.HmcHearingService;
 @Component
 @Conditional(HmcServiceBusConfiguration.Configured.class)
 public class HmcHearingRetrievalHandler implements HmcHearingMessageHandler {
-
-    static final String LISTED_HMC_STATUS = "LISTED";
-    static final String FIXED_LISTING_STATUS = "FIXED";
 
     private final HmcHearingService hmcHearingService;
     private final HmcHearingNoticeScheduler hmcHearingNoticeScheduler;
@@ -44,7 +42,7 @@ public class HmcHearingRetrievalHandler implements HmcHearingMessageHandler {
         HmcHearingUpdate update = message.getHearingUpdate();
         String hmcStatus = update == null ? null : update.getHmcStatus();
         String listingStatus = update == null ? null : update.getHearingListingStatus();
-        if (LISTED_HMC_STATUS.equals(hmcStatus) && FIXED_LISTING_STATUS.equals(listingStatus)) {
+        if (HmcListingStatus.isListedAndFixed(hmcStatus, listingStatus)) {
             return true;
         }
         log.info("No hearing notice for hearing {} on case {}: HMC status is {} and listing status is {}",

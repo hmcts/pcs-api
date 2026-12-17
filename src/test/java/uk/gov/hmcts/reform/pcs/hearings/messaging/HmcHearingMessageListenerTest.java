@@ -336,6 +336,24 @@ class HmcHearingMessageListenerTest {
         verifyNoInteractions(handler);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"123456789012345", "12345678901234567", "1234-5678-9012-3456", "abcdefghijklmnop",
+        " 1234567890123456"})
+    void shouldDeadLetterMessageWithMalformedCaseRefWithoutCallingHmc(String caseRef) {
+        // given
+        givenMessage(HMC_MESSAGE.replace("1234567890123456", caseRef), deploymentProperties(DEPLOYMENT_ID));
+
+        // when
+        listener.onMessage(context);
+
+        // then
+        DeadLetterOptions options = captureDeadLetter();
+        assertThat(options.getDeadLetterReason()).isEqualTo("InvalidHmcMessage");
+        assertThat(options.getDeadLetterErrorDescription()).isEqualTo("caseRef must be a 16-digit case reference");
+        verifyNoInteractions(handler);
+        verify(context, never()).complete();
+    }
+
     @Test
     void shouldDeadLetterMessageForAnotherService() {
         // given

@@ -5,6 +5,7 @@ import com.github.kagkarlsson.scheduler.ScheduledExecution;
 import com.github.kagkarlsson.scheduler.SchedulerClient;
 import com.github.kagkarlsson.scheduler.serializer.JacksonSerializer;
 import com.github.kagkarlsson.scheduler.task.CompletionHandler;
+import com.github.kagkarlsson.scheduler.task.Execution;
 import com.github.kagkarlsson.scheduler.task.ExecutionContext;
 import com.github.kagkarlsson.scheduler.task.TaskInstance;
 import com.github.kagkarlsson.scheduler.task.helper.CustomTask;
@@ -28,6 +29,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.reform.pcs.ccd.task.HmcHearingNoticeTaskComponent.HMC_HEARING_NOTICE_TASK_DESCRIPTOR;
 import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
@@ -138,9 +140,12 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
         scheduler.schedule(hearing("2000000007", 1, "Urgent"));
         ScheduledExecution<HmcHearingNoticeTaskData> task = onlyTask();
 
-        CompletionHandler<HmcHearingNoticeTaskData> completion = hmcHearingNoticeTask.execute(
-            new TaskInstance<>(TASK_NAME, task.getTaskInstance().getId(), dataOf(task)),
-            mock(ExecutionContext.class));
+        TaskInstance<HmcHearingNoticeTaskData> instance =
+            new TaskInstance<>(TASK_NAME, task.getTaskInstance().getId(), dataOf(task));
+        ExecutionContext context = mock(ExecutionContext.class);
+        when(context.getExecution()).thenReturn(new Execution(Instant.now(), instance));
+
+        CompletionHandler<HmcHearingNoticeTaskData> completion = hmcHearingNoticeTask.execute(instance, context);
 
         assertThat(completion).isInstanceOf(CompletionHandler.OnCompleteRemove.class);
     }
@@ -152,9 +157,9 @@ class HmcHearingNoticeSchedulerIT extends AbstractPostgresContainerIT {
             .hmcHearingId(hmcHearingId)
             .requestVersion(1)
             .plannedHearingVersion(plannedHearingVersion)
-            .hearingStartDateTime(LocalDateTime.of(2027, 1, 11, 10, 0))
-            .durationMinutes(60)
-            .venueId("231596")
+            .hearingDays(List.of(
+                new HmcHearingNoticeTaskData.HearingDay(LocalDateTime.of(2027, 1, 11, 10, 0), 60, "231596"),
+                new HmcHearingNoticeTaskData.HearingDay(LocalDateTime.of(2027, 1, 12, 10, 0), 60, "231596")))
             .hearingTypeKey("AAA3-FPH")
             .hearingChannelKeys(List.of("INTER", "VID"))
             .hearingPriority(priority)

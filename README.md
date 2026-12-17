@@ -315,12 +315,12 @@ You need Docker, and Node.js to send messages. The emulator only speaks AMQP, so
 With `bootWithCCD`, set `LOCAL_SERVICE_BUS=true` in your Run config or before running it:
 
 ```bash
-LOCAL_SERVICE_BUS=true ./gradlew bootWithCCD 
+LOCAL_SERVICE_BUS=true ./gradlew bootWithCCD
 ```
 
 This starts the emulator alongside Wiremock (which stubs HMC's `GET /hearing/{id}`), waits for it to be healthy, and
 points pcs-api at it. The emulator takes 20 to 30 seconds to start. The `hmc-integration-enabled` flag is already on
-in `gradle.properties` when LaunchDarkly is offline. 
+in `gradle.properties` when LaunchDarkly is offline.
 
 Within 30 seconds of starting, pcs-api logs
 `HMC integration enabled: started consuming hmc-to-cft-aat/hmc-to-pcs-subscription-local`.
