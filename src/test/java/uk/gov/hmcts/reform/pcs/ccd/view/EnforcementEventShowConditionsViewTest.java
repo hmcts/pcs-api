@@ -14,6 +14,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 
@@ -40,7 +41,7 @@ class EnforcementEventShowConditionsViewTest {
         PCSCase pcsCase = PCSCase.builder().build();
         PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().build();
         when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity))
-            .thenReturn(Optional.of(EnforcementOrderEntity.builder().state(enforcementState).build()));
+            .thenReturn(Optional.of(EnforcementApplicationEntity.builder().state(enforcementState).build()));
 
         // When
         enforcementEventShowConditionsView.setCaseFields(pcsCaseEntity, pcsCase);
@@ -69,7 +70,7 @@ class EnforcementEventShowConditionsViewTest {
         PCSCase pcsCase = PCSCase.builder().build();
         PcsCaseEntity pcsCaseEntity = PcsCaseEntity.builder().build();
         when(enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity))
-            .thenReturn(Optional.of(EnforcementOrderEntity.builder().build()));
+            .thenReturn(Optional.of(EnforcementApplicationEntity.builder().build()));
 
         // When
         enforcementEventShowConditionsView.setCaseFields(pcsCaseEntity, pcsCase);

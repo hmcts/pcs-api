@@ -33,7 +33,7 @@ public record ConfirmOrderReviewRequest(Action action,
     public record Issue(IssuedOrder order, List<ReviewDateEntry> reviewDates, OrderSeal seal,
                         boolean serveAllParties, List<UUID> partiesToServe, boolean nextStepsComplete,
                         ClaimOutcome claimOutcome, List<MoneyJudgment> moneyJudgments,
-                        boolean restitutionPermitted, boolean highCourtEnforcement) {
+                        boolean restitutionPermitted, boolean highCourtEnforcement, boolean resolvesClaim) {
 
         public Issue {
             reviewDates = reviewDates == null ? List.of() : reviewDates;
@@ -44,14 +44,21 @@ public record ConfirmOrderReviewRequest(Action action,
         public Issue(IssuedOrder order, List<ReviewDateEntry> reviewDates, OrderSeal seal, boolean serveAllParties,
                      List<UUID> partiesToServe, boolean nextStepsComplete, ClaimOutcome claimOutcome) {
             this(order, reviewDates, seal, serveAllParties, partiesToServe, nextStepsComplete, claimOutcome, null,
-                false, false);
+                false, false, false);
         }
 
         public Issue(IssuedOrder order, List<ReviewDateEntry> reviewDates, OrderSeal seal, boolean serveAllParties,
                      List<UUID> partiesToServe, boolean nextStepsComplete, ClaimOutcome claimOutcome,
                      List<MoneyJudgment> moneyJudgments, boolean restitutionPermitted) {
             this(order, reviewDates, seal, serveAllParties, partiesToServe, nextStepsComplete, claimOutcome,
-                moneyJudgments, restitutionPermitted, false);
+                moneyJudgments, restitutionPermitted, false, false);
+        }
+
+        public Issue(IssuedOrder order, List<ReviewDateEntry> reviewDates, OrderSeal seal, boolean serveAllParties,
+                     List<UUID> partiesToServe, boolean nextStepsComplete, ClaimOutcome claimOutcome,
+                     List<MoneyJudgment> moneyJudgments, boolean restitutionPermitted, boolean highCourtEnforcement) {
+            this(order, reviewDates, seal, serveAllParties, partiesToServe, nextStepsComplete, claimOutcome,
+                moneyJudgments, restitutionPermitted, highCourtEnforcement, false);
         }
     }
 

@@ -8,7 +8,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 
 import java.util.EnumSet;
 import java.util.Optional;
@@ -39,10 +39,10 @@ public class EnforcementEventShowConditionsView {
     }
 
     private void setEnforcementEventShowConditions(PcsCaseEntity pcsCaseEntity, PCSCase pcsCase) {
-        Optional<EnforcementOrderEntity>  enforcementOrderEntity =
+        Optional<EnforcementApplicationEntity> enforcementOrderEntity =
             enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity);
         Optional<EnforcementState> enforcementStateOptional = enforcementOrderEntity.map(
-            EnforcementOrderEntity::getState
+            EnforcementApplicationEntity::getState
         );
 
         if (enforcementStateOptional.isEmpty()) {

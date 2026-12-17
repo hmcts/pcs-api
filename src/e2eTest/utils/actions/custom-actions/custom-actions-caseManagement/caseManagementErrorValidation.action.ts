@@ -1,16 +1,27 @@
-import { Page } from '@playwright/test';
-import { performAction } from '@utils/controller-caseManagement';
-import { IAction, actionData, actionRecord } from '@utils/interfaces/action.interface';
+import {Page} from '@playwright/test';
+import {performAction} from '@utils/controller-caseManagement';
+import {actionData, actionRecord, IAction} from '@utils/interfaces/action.interface';
 import {
-  addHearing, cancelHearing,
-  addReviewDates, changeCaseState, enterGenappApplication, enterGenAppapplicationFee,
-  enterGenAppConsentAndNotice, enterGenAppHearingDate, manageHearing, selectDocument, uploadADocument,
-  enterGenAppUploadGeneralApplication, addJudicialNotes, recordWarrantReturn,
-  decideEnforcement
+  addHearing,
+  addJudicialNotes,
+  addReviewDates,
+  cancelHearing,
+  changeCaseState,
+  decideEnforcement,
+  enterGenappApplication,
+  enterGenAppapplicationFee,
+  enterGenAppConsentAndNotice,
+  enterGenAppHearingDate,
+  enterGenAppUploadGeneralApplication,
+  manageHearing,
+  recordWarrantReturn,
+  selectDocument,
+  sendAndReplyMessage,
+  uploadADocument
 } from '@data/page-data-figma/page-data-caseManagement-figma';
-import { allPartyDetails } from './caseManagement.action';
-import { CaseManagementCommonUtils } from './caseManagementUtils.action';
-import { defendantUserDetails } from '../createCaseAPI.action';
+import {allPartyDetails} from './caseManagement.action';
+import {CaseManagementCommonUtils} from './caseManagementUtils.action';
+import {defendantUserDetails} from '../createCaseAPI.action';
 
 export class ErrorValidationAction implements IAction {
   async execute(page: Page, action: string, errorFlag: string | actionRecord, roles?: actionData): Promise<void> {
@@ -29,6 +40,7 @@ export class ErrorValidationAction implements IAction {
       ['errorValidationCancelHearing', () => this.errorValidationCancelHearing(page, errorFlag as string)],
       ['errorValidationUploadGenAppsFile', () => this.errorValidationUploadGenAppsFile(errorFlag as string)],
       ['errorValidationAddJudicialNotes', () => this.errorValidationAddJudicialNotes(errorFlag as string)],
+      ['errorValidationSendReplyMessages', () => this.errorValidationSendReplyMessages(errorFlag as string)],
       ['errorValidationRecordWarrantReturn', () => this.errorValidationRecordWarrantReturn(errorFlag as string)],
       ['errorValidationDecideEnforcementPage', () => this.errorValidationDecideEnforcementPage(errorFlag as string)],
     ]);
@@ -356,6 +368,18 @@ export class ErrorValidationAction implements IAction {
       });
     }
   }
+
+  private async errorValidationSendReplyMessages(validationReq: string) {
+      if (validationReq === 'YES') {
+        await performAction('inputErrorValidation', {
+          validationType: sendAndReplyMessage.errorValidationType.two,
+          inputArray: sendAndReplyMessage.errorValidationField.errorRadioOption,
+          question: sendAndReplyMessage.doYouWantToSendOrReplyQuestion,
+          option: sendAndReplyMessage.replyToMessageRadioOptions,
+          button: sendAndReplyMessage.continueButton
+        });
+      }
+    }
 
   private async errorValidationRecordWarrantReturn(validationReq: string) {
     if (validationReq === 'YES') {
