@@ -98,6 +98,14 @@ class AccessCodeGenerationComponentTest {
     }
 
     @Test
+    void stagingUsesADifferentSchedulerTaskNameFromAat() {
+        assertThat(AccessCodeGenerationComponent.taskDescriptorForCaseType("PCS").getTaskName())
+            .isEqualTo("access-code-generation-task");
+        assertThat(AccessCodeGenerationComponent.taskDescriptorForCaseType("PCS-staging").getTaskName())
+            .isEqualTo("access-code-generation-task-PCS-staging");
+    }
+
+    @Test
     @DisplayName("Should execute task and generate the access code for the task's defendant")
     void shouldExecuteTaskAndGenerateForDefendant() {
         //Given
