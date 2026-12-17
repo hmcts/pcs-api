@@ -3,8 +3,19 @@ package uk.gov.hmcts.reform.pcs.ccd.event;
 import lombok.experimental.UtilityClass;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 
+import java.util.EnumSet;
+
 @UtilityClass
 public class EventStates {
+
+    /** Every state except unsubmitted drafts and cases pending disposal, including any states added later. */
+    public static State[] addCaseNote() {
+        return allStatesExcept(
+            State.AWAITING_SUBMISSION_TO_HMCTS,
+            State.AWAITING_RESUBMISSION_TO_HMCTS,
+            State.PendingDisposal
+        );
+    }
 
     public static State[] createCaseLink() {
         return new State[] {
@@ -205,5 +216,9 @@ public class EventStates {
             State.BREATHING_SPACE,
             State.CLOSED
         };
+    }
+
+    private static State[] allStatesExcept(State first, State... rest) {
+        return EnumSet.complementOf(EnumSet.of(first, rest)).toArray(State[]::new);
     }
 }
