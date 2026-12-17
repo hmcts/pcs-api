@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
-import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
@@ -111,7 +110,6 @@ import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -131,8 +129,8 @@ import static uk.gov.hmcts.ccd.sdk.type.FieldType.Label;
  * The main domain model representing a possessions case.
  */
 @SuperBuilder(toBuilder = true)
-@Data
 @NoArgsConstructor
+@Data
 public class PCSCase {
 
     // Field label constants - shared between domain annotations and validation
@@ -220,8 +218,7 @@ public class PCSCase {
         label = "Linked cases",
         typeParameterOverride = "CaseLink")
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
-    @Builder.Default
-    private List<ListValue<CaseLink>> caseLinks = new ArrayList<>();
+    private List<ListValue<CaseLink>> caseLinks;
 
     @CCD(
         access = {CaseLinkingAccess.class},

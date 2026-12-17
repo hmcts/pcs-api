@@ -416,7 +416,7 @@ class PcsCaseServiceTest {
     void shouldPatchCaseData() {
         // Given
         PcsCaseEntity pcsCaseEntity =  mock(PcsCaseEntity.class);
-        PCSCase caseData = PCSCase.builder().build();
+        PCSCase caseData = PCSCase.builder().caseLinks(List.of()).build();
         when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(java.util.Optional.of(pcsCaseEntity));
 
         // When
@@ -424,6 +424,20 @@ class PcsCaseServiceTest {
 
         // Then
         verify(caseLinkService, times(1)).mergeCaseLinks(caseData.getCaseLinks(), pcsCaseEntity);
+    }
+
+    @Test
+    void shouldNotPatchCaseLinksWhenCaseLinksNull() {
+        // Given
+        PcsCaseEntity pcsCaseEntity = mock(PcsCaseEntity.class);
+        PCSCase caseData = PCSCase.builder().build();
+        when(pcsCaseRepository.findByCaseReference(CASE_REFERENCE)).thenReturn(java.util.Optional.of(pcsCaseEntity));
+
+        // When
+        underTest.patchCaseLinks(CASE_REFERENCE, caseData);
+
+        // Then
+        verify(caseLinkService, never()).mergeCaseLinks(any(), any());
     }
 
     @Test
