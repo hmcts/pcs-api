@@ -34,7 +34,8 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
     private static final String JURISDICTION_DESCRIPTION = "Civil Possession Jurisdiction";
 
     /** Shown for a claim that is not worked through as a task list, which keeps its own Next steps text. */
-    private static final String NEXT_STEPS_WHEN_NO_TASK_LIST = "resumePossessionClaimTaskListShown!=\"Yes\"";
+    private static final String NEXT_STEPS_WHEN_NO_TASK_LIST =
+        EventId.resumePossessionClaim.name() + "TaskListShown!=\"Yes\"";
     static final AccessProfile[] INTERNAL_TAB_ROLES = {
         AccessProfile.JUDGE,
         AccessProfile.FEE_PAID_JUDGE,

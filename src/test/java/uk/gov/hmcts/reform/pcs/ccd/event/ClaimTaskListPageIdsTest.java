@@ -38,7 +38,7 @@ class ClaimTaskListPageIdsTest {
     private static final String FALLBACK = "page-no-rule-names";
 
     /** Sections that enter at their first page, so have no entry rule to check. */
-    private static final Set<String> ENTERED_AT_FIRST_PAGE = Set.of("defendants");
+    private static final Set<String> ENTERED_AT_FIRST_PAGE = Set.of("defendants", "check-and-submit");
 
     @Test
     void shouldNameOnlyPagesTheMakeAClaimEventHas() throws IOException {

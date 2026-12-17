@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.tasklist.SummaryField;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CompletionNextStep;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
@@ -155,9 +156,10 @@ class ClaimTaskListHooksTest {
     @Test
     void shouldLetTheSummaryFormatsWriteTheSummaryValues() {
         JsonNode value = JsonNodeFactory.instance.textNode("12345");
-        when(summaryFormats.format("rentAmount", value)).thenReturn(Optional.of("£123.45"));
+        SummaryField field = new SummaryField("rentAmount", null, null);
+        when(summaryFormats.format(field, value)).thenReturn(Optional.of("£123.45"));
 
-        assertThat(underTest.formatSummaryValue("rentAmount", value)).contains("£123.45");
+        assertThat(underTest.formatSummaryValue(field, value)).contains("£123.45");
     }
 
     private void privateLandlordJourney(boolean on) {

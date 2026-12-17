@@ -3,6 +3,7 @@ package uk.gov.hmcts.reform.pcs.ccd.tasklist;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.ccd.sdk.tasklist.SummaryField;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListHooks;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
@@ -94,8 +95,8 @@ public class ClaimTaskListHooks implements TaskListHooks<PCSCase> {
     }
 
     @Override
-    public Optional<String> formatSummaryValue(String fieldId, JsonNode value) {
-        return summaryFormats.format(fieldId, value);
+    public Optional<String> formatSummaryValue(SummaryField field, JsonNode value) {
+        return summaryFormats.format(field, value);
     }
 
     private boolean privateLandlordJourneyIsOn() {

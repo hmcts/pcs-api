@@ -5,8 +5,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
+import uk.gov.hmcts.ccd.sdk.tasklist.SummaryField;
+import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsSection;
+import uk.gov.hmcts.reform.pcs.ccd.domain.RentDetails;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
+
+import java.lang.reflect.AnnotatedElement;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -16,25 +22,38 @@ class ClaimSummaryFormatsTest {
         new ClaimSummaryFormats(new ObjectMapper(), new AddressFormatter(), new MoneyFormatter());
 
     @Test
-    void shouldWriteMoneyAsPcsAlwaysHas() {
-        assertThat(underTest.format("rentDetails_CurrentRent", text("123456"))).contains("£1234.56");
-        assertThat(underTest.format("rentDetails_CurrentRent", text("120000"))).contains("£1200");
+    void shouldWriteMoneyWithoutThousandsSeparatorsOrEmptyPence() throws NoSuchFieldException {
+        SummaryField rent = field("rentDetails_CurrentRent", RentDetails.class, "currentRent");
+
+        assertThat(underTest.format(rent, text("123456"))).contains("£1234.56");
+        assertThat(underTest.format(rent, text("120000"))).contains("£1200");
     }
 
     @Test
-    void shouldFindMoneyInsideAnUnwrappedComplex() {
-        assertThat(underTest.format("rentArrears_Total", text("5000"))).contains("£50");
+    void shouldFindMoneyInAMemberOfAComplex() throws NoSuchFieldException {
+        SummaryField total = field("rentArrears_Total", RentArrearsSection.class, "total");
+
+        assertThat(underTest.format(total, text("5000"))).contains("£50");
     }
 
     @Test
-    void shouldLeaveAMoneyAnswerThatIsNotANumberToTheSdk() {
-        assertThat(underTest.format("rentDetails_CurrentRent", text("abc"))).isEmpty();
+    void shouldLeaveAMoneyAnswerThatIsNotANumberToTheSdk() throws NoSuchFieldException {
+        SummaryField rent = field("rentDetails_CurrentRent", RentDetails.class, "currentRent");
+
+        assertThat(underTest.format(rent, text("abc"))).isEmpty();
     }
 
     @Test
-    void shouldLeaveOtherAnswersToTheSdk() {
-        assertThat(underTest.format("claimantName", text("Acme Ltd"))).isEmpty();
-        assertThat(underTest.format("claimantName", null)).isEmpty();
+    void shouldLeaveOtherAnswersToTheSdk() throws NoSuchFieldException {
+        SummaryField name = field("claimantNames", PCSCase.class, "claimantNames");
+
+        assertThat(underTest.format(name, text("Acme Ltd"))).isEmpty();
+        assertThat(underTest.format(name, null)).isEmpty();
+    }
+
+    @Test
+    void shouldLeaveAnAnswerWithNoMemberToTheSdk() {
+        assertThat(underTest.format(new SummaryField("unknown", null, null), text("123"))).isEmpty();
     }
 
     @Test
@@ -48,7 +67,7 @@ class ClaimSummaryFormatsTest {
             .put("PostCode", "SW1A 1AA")
             .put("Country", "UK");
 
-        assertThat(underTest.format("propertyAddress", address))
+        assertThat(underTest.format(new SummaryField("propertyAddress", null, null), address))
             .contains("1 High Street, Flat 2, London, SW1A 1AA");
     }
 
@@ -58,7 +77,12 @@ class ClaimSummaryFormatsTest {
             .put("PostCode", "SW1A 1AA")
             .put("somethingElse", "x");
 
-        assertThat(underTest.format("complex", complex)).isEmpty();
+        assertThat(underTest.format(new SummaryField("complex", null, null), complex)).isEmpty();
+    }
+
+    private static SummaryField field(String id, Class<?> owner, String name) throws NoSuchFieldException {
+        AnnotatedElement member = owner.getDeclaredField(name);
+        return new SummaryField(id, null, member);
     }
 
     private static JsonNode text(String value) {

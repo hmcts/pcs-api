@@ -1,5 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.event;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.TextNode;
 import com.github.kagkarlsson.scheduler.SchedulerClient;
 import com.github.kagkarlsson.scheduler.task.SchedulableInstance;
 import com.github.kagkarlsson.scheduler.task.TaskDescriptor;
@@ -16,13 +18,19 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.util.LinkedMultiValueMap;
+import uk.gov.hmcts.ccd.sdk.api.AfterCommit;
+import uk.gov.hmcts.ccd.sdk.api.EventPayload;
+import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedPages;
+import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedSubmission;
+import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
 import uk.gov.hmcts.ccd.sdk.api.callback.MidEvent;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
-import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskList;
+import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantContactPreferences;
 import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantInformation;
@@ -55,7 +63,9 @@ import uk.gov.hmcts.reform.pcs.reference.service.OrganisationService;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -118,6 +128,8 @@ class ResumePossessionClaimTest extends BaseEventTest {
     @Mock
     private MidEvent<PCSCase, State> pageMidEvent;
 
+    private ResumePossessionClaim underTest;
+
     @BeforeEach
     void setUp() {
         lenient().when(taskListHooks.usesTaskList()).thenReturn(true);
@@ -135,14 +147,14 @@ class ResumePossessionClaimTest extends BaseEventTest {
         when(securityContextService.getCurrentUserDetails()).thenReturn(userDetails);
         when(userDetails.getUid()).thenReturn(USER_ID);
 
-        ResumePossessionClaim underTest = new ResumePossessionClaim(
+        underTest = new ResumePossessionClaim(
             pcsCaseService, partyService, securityContextService,
             organisationService, schedulerClient, draftCaseDataService, addressFormatter, feeService,
             moneyFormatter, resumePossessionClaimConfigurer, notificationService, featureFlagView,
             taskListHooks
         );
 
-        setEventUnderTest(underTest, resumePossessionClaim);
+        setEventUnderTest(underTest, resumePossessionClaim.name());
     }
 
     @Test
@@ -169,6 +181,80 @@ class ResumePossessionClaimTest extends BaseEventTest {
         TaskList<?> taskList = (TaskList<?>) configuredEvent.getTaskList();
 
         assertThat(taskList.getStartAgain().endButtonLabel()).isEqualTo("Continue");
+    }
+
+    @Nested
+    @DisplayName("Generated Start again event")
+    class StartAgainTests {
+
+        private static final String CONFIRM = "resumePossessionClaimStartAgainConfirm";
+
+        private final List<String> resets = new ArrayList<>();
+        private boolean taskListUsed = true;
+
+        @BeforeEach
+        void setUp() {
+            setEventUnderTest(underTest, "resumePossessionClaimStartAgain");
+        }
+
+        private SubmitResponse<State> submit(String answer) {
+            Map<String, JsonNode> own = answer == null ? Map.of() : Map.of(CONFIRM, TextNode.valueOf(answer));
+            GeneratedSubmission submission = new GeneratedSubmission(
+                own,
+                (caseReference, eventId) -> resets.add(caseReference + "/" + eventId),
+                (caseReference, eventId) -> taskListUsed);
+            return configuredEvent.submit(new EventPayload<>(TEST_CASE_REFERENCE, PCSCase.builder().build(),
+                                                             new LinkedMultiValueMap<>(), new AfterCommit()),
+                                          submission, null);
+        }
+
+        @Test
+        void shouldBeAvailableToLegalRepresentativesOnly() {
+            assertThat(configuredEvent.getGrants().asMap().keySet())
+                .containsExactlyInAnyOrder(UserRole.PCS_SOLICITOR, UserRole.GA_CLAIMANT_SOLICITOR);
+        }
+
+        @Test
+        void shouldBeConfiguredForTheStatesOfTheClaimEvent() {
+            assertConfiguredForStates(State.AWAITING_SUBMISSION_TO_HMCTS);
+        }
+
+        @Test
+        void shouldNotBeOfferedInTheNextStepDropDown() {
+            assertConfiguredAsNeverShow();
+        }
+
+        @Test
+        void shouldEndWithTheContinueButton() {
+            assertThat(configuredEvent.getEndButtonLabel()).isEqualTo("Continue");
+        }
+
+        @Test
+        void shouldEmptyTheDraftWhenTheUserConfirms() {
+            SubmitResponse<State> response = submit("Yes");
+
+            assertThat(resets).containsExactly(TEST_CASE_REFERENCE + "/resumePossessionClaim");
+            assertThat(response.getState()).isNull();
+            assertThat(response.getErrors()).isNullOrEmpty();
+        }
+
+        @Test
+        void shouldKeepTheDraftWhenTheUserDeclines() {
+            SubmitResponse<State> response = submit("No");
+
+            assertThat(resets).isEmpty();
+            assertThat(response.getErrors()).isNullOrEmpty();
+        }
+
+        @Test
+        void shouldRefuseAUserWhoDoesNotUseTheTaskListAndKeepTheDraft() {
+            taskListUsed = false;
+
+            SubmitResponse<State> response = submit("Yes");
+
+            assertThat(response.getErrors()).containsExactly(GeneratedPages.NOT_AVAILABLE);
+            assertThat(resets).isEmpty();
+        }
     }
 
     @Nested

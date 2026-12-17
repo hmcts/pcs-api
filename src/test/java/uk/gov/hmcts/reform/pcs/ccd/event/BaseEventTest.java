@@ -39,9 +39,9 @@ public abstract class BaseEventTest {
     /**
      * For an event whose configuration also generates events of its own, such as a task list's start again event.
      */
-    protected void setEventUnderTest(CCDConfig<PCSCase, State, UserRole> eventUnderTest, EventId eventId) {
-        Event<PCSCase, UserRole, State> event = buildEventConfig(eventUnderTest).getEvents().get(eventId.name());
-        assertThat(event).withFailMessage("No event configured with ID " + eventId.name()).isNotNull();
+    protected void setEventUnderTest(CCDConfig<PCSCase, State, UserRole> eventUnderTest, String eventId) {
+        Event<PCSCase, UserRole, State> event = buildEventConfig(eventUnderTest).getEvents().get(eventId);
+        assertThat(event).withFailMessage("No event configured with ID " + eventId).isNotNull();
         configuredEvent = event;
     }
 
