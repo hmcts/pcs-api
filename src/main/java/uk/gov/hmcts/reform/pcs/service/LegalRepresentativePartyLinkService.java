@@ -77,27 +77,16 @@ public class LegalRepresentativePartyLinkService {
         final Optional<OrganisationEntity> outgoingRepresentative =
             unlinkExistingRepresentation(caseEntity, defendantPartyEntity);
 
-        Optional<OrganisationEntity> legalRepOrgEntity = organisationRepository.findByOrganisationId(orgId);
+        organisationRepository.insertIfAbsent(
+            orgId, orgDetails.getName(), orgDetails.getOrgProfileId(), LocalDateTime.now(utcClock));
+        OrganisationEntity legalRepOrg = organisationRepository.findByOrganisationId(orgId)
+            .orElseThrow(() -> new IllegalStateException("Organisation [" + orgId + "] not found after insert"));
+        backfillOrganisationMetadata(legalRepOrg, orgDetails);
 
-        OrganisationEntity legalRepOrg;
-
-        if (legalRepOrgEntity.isPresent()) {
-            legalRepOrg = legalRepOrgEntity.get();
-            backfillOrganisationMetadata(legalRepOrg, orgDetails);
-
-            Optional<ClaimPartyContactDetailsEntity> existingContactDetails =
-                legalRepOrganisationContactDetailsRepository
-                    .findByOrganisationIdAndCaseReference(orgId, caseReference);
-
-            if (existingContactDetails.isEmpty()) {
-                ClaimPartyContactDetailsEntity legalRepOrgContactDetails =
-                    buildLegalRepresentativeOrganisationContactDetails(
-                        caseEntity, legalRepOrg, legalRepEmail, orgDetails);
-
-                legalRepOrg.addClaimPartyContactDetails(legalRepOrgContactDetails);
-            }
-        } else {
-            legalRepOrg = createNewLegalRepresentative(orgId, legalRepEmail, orgDetails, caseEntity);
+        if (legalRepOrganisationContactDetailsRepository
+            .findByOrganisationIdAndCaseReference(orgId, caseReference).isEmpty()) {
+            legalRepOrg.addClaimPartyContactDetails(buildLegalRepresentativeOrganisationContactDetails(
+                caseEntity, legalRepOrg, legalRepEmail, orgDetails));
         }
         legalRepOrg.addParty(defendantPartyEntity);
         organisationRepository.save(legalRepOrg);
@@ -114,29 +103,6 @@ public class LegalRepresentativePartyLinkService {
 
         return organisationRepository
             .isOrganisationLinkedToPartyAndActive(organisationId, targetPartyId);
-    }
-
-    private OrganisationEntity createNewLegalRepresentative(String id,
-                                                            String legalRepEmail,
-                                                            OrganisationDetailsResponse orgDetails,
-                                                            PcsCaseEntity pcsCase) {
-
-        OrganisationEntity legalRepresentativeOrganisation = OrganisationEntity
-            .builder()
-            .organisationId(id)
-            .organisationName(orgDetails.getName())
-            .organisationProfileId(orgDetails.getOrgProfileId())
-            .createdDate(LocalDateTime.now(utcClock))
-            .build();
-
-        ClaimPartyContactDetailsEntity legalRepresentativeOrganisationContactDetails =
-            buildLegalRepresentativeOrganisationContactDetails(
-                pcsCase, legalRepresentativeOrganisation, legalRepEmail, orgDetails);
-
-        legalRepresentativeOrganisation
-            .addClaimPartyContactDetails(legalRepresentativeOrganisationContactDetails);
-
-        return legalRepresentativeOrganisation;
     }
 
     private void backfillOrganisationMetadata(OrganisationEntity legalRepOrg,

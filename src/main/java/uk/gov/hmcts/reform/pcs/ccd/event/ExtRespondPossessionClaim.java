@@ -13,7 +13,6 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
 
 @Component
 @Slf4j
@@ -26,8 +25,7 @@ public class ExtRespondPossessionClaim implements CCDConfig<PCSCase, State, User
             .forState(State.CASE_ISSUED)
             .showCondition(ShowConditions.and(
                 "legalRepUpdatedDetails=\"Yes\"",
-                "hasUnsubmittedDefendantResponses=\"Yes\"",
-                ShowConditions.featureFlagsEnabled(RELEASE_1_DOT_2)))
+                "hasUnsubmittedDefendantResponses=\"Yes\""))
             .name("Respond to claim")
             .description("Respond to claim")
             .grant(Permission.CRU, UserRole.DEFENDANT_SOLICITOR)

@@ -19,7 +19,7 @@ import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationDecisionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationDecisionEntity.EnforcementApplicationDecisionEntityBuilder;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WritEntity;
 import uk.gov.hmcts.reform.pcs.ccd.page.caseworker.decideenforcement.AcceptOrRejectPage;
@@ -79,19 +79,20 @@ public class DecideEnforcement implements CCDConfig<PCSCase, State, UserRole> {
         EnforcementDecision enforcementDecision = caseData.getEnforcementDecision();
 
         PcsCaseEntity pcsCaseEntity = pcsCaseService.loadCase(caseReference);
-        EnforcementOrderEntity enforcementOrderEntity = enforcementOrderMediator.getEnforcementOrder(pcsCaseEntity)
+        EnforcementApplicationEntity enforcementApplicationEntity = enforcementOrderMediator
+            .getEnforcementOrder(pcsCaseEntity)
             .orElseThrow(
                 () -> new EnforcementApplicationNotFoundException(
                     "No enforcement application found for case " + caseReference)
             );
 
-        if (enforcementOrderEntity.getWarrantDetails() != null) {
-            enforcementDecision.setWarrantId(enforcementOrderEntity.getWarrantDetails().getId());
-        } else if (enforcementOrderEntity.getWritDetails() != null) {
-            enforcementDecision.setWritId(enforcementOrderEntity.getWritDetails().getId());
+        if (enforcementApplicationEntity.getWarrantDetails() != null) {
+            enforcementDecision.setWarrantId(enforcementApplicationEntity.getWarrantDetails().getId());
+        } else if (enforcementApplicationEntity.getWritDetails() != null) {
+            enforcementDecision.setWritId(enforcementApplicationEntity.getWritDetails().getId());
         } else {
             throw new IllegalStateException("No warrant or writ found for enforcement order "
-                                                + enforcementOrderEntity.getId());
+                                                + enforcementApplicationEntity.getId());
         }
 
         return caseData;

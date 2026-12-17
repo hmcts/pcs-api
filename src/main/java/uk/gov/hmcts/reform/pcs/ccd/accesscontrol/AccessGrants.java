@@ -12,6 +12,7 @@ import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CIRCUIT_JUDGE;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CLAIMANT;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CLAIMANT_SOLICITOR;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CTSC_TEAM_LEADER;
+import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CREATOR;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.CTSC_ADMIN;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.DEFENDANT;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.DEFENDANT_SOLICITOR;
@@ -62,6 +63,19 @@ final class AccessGrants {
         WLU_TEAM_LEADER
     };
 
+    static final UserRole[] NOTIFICATIONS_READ_ROLES = {
+        JUDGE,
+        FEE_PAID_JUDGE,
+        CIRCUIT_JUDGE,
+        LEADERSHIP_JUDGE,
+        HEARING_CENTRE_ADMIN,
+        HEARING_CENTRE_TEAM_LEADER,
+        CTSC_ADMIN,
+        CTSC_TEAM_LEADER,
+        WLU_ADMIN,
+        WLU_TEAM_LEADER
+    };
+
     static final UserRole[] INTERNAL_READ_ROLES = {
         JUDGE,
         FEE_PAID_JUDGE,
@@ -83,6 +97,15 @@ final class AccessGrants {
         CTSC_ADMIN,
         WLU_TEAM_LEADER,
         WLU_ADMIN
+    };
+
+    // The claimant side only: the claim's creator (the citizen claimant or the legal representative who made it)
+    // and the claimant and claimant solicitor case roles
+    static final UserRole[] CLAIM_FEE_CLAIMANT_ROLES = {
+        CREATOR,
+        CLAIMANT,
+        CLAIMANT_SOLICITOR,
+        GA_CLAIMANT_SOLICITOR
     };
 
     private AccessGrants() {
@@ -133,6 +156,12 @@ final class AccessGrants {
         return internalReadAccess();
     }
 
+    static SetMultimap<HasRole, Permission> claimFeeReadAccess() {
+        SetMultimap<HasRole, Permission> grants = readAccess(CLAIM_FEE_CLAIMANT_ROLES);
+        addReadAccess(grants, PAYMENT_HISTORY_READ_ROLES);
+        return grants;
+    }
+
     static SetMultimap<HasRole, Permission> paymentHistoryReadAccess() {
         return readAccess(PAYMENT_HISTORY_READ_ROLES);
     }
@@ -141,8 +170,8 @@ final class AccessGrants {
         return readAccess(STAFF_READ_ROLES);
     }
 
-    static SetMultimap<HasRole, Permission> staffReadAccess() {
-        return readAccess(STAFF_READ_ROLES);
+    static SetMultimap<HasRole, Permission> notificationsTabReadAccess() {
+        return readAccess(NOTIFICATIONS_READ_ROLES);
     }
 
     private static SetMultimap<HasRole, Permission> readAccess(UserRole... roles) {

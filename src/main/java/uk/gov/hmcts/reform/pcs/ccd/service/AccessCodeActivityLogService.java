@@ -12,6 +12,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityStatus;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.GenerationDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
+import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimActivityLogEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
@@ -85,6 +86,9 @@ public class AccessCodeActivityLogService {
             .pcsCase(pcsCase)
             .party(recipient)
             .type(DocumentType.POSTED_EVIDENCE)
+            // Case file view shows every folder to every user, so posted evidence goes in an existing one: a folder
+            // of its own would show, empty, to users not granted the flag.
+            .categoryId(CaseFileCategory.CORRESPONDENCE.getId())
             .documentId(evidence.documentId())
             .url(evidence.url())
             .binaryUrl(evidence.binaryUrl())
