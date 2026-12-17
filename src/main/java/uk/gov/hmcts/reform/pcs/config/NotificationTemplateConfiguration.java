@@ -9,7 +9,9 @@ import uk.gov.hmcts.reform.pcs.notify.template.EmailTemplate;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
+import java.util.EnumSet;
 import java.util.Map;
+import java.util.Set;
 
 @Getter
 @Setter
@@ -17,6 +19,11 @@ import java.util.Map;
 @ConfigurationProperties(prefix = "notify")
 @RequiredArgsConstructor
 public class NotificationTemplateConfiguration {
+
+    // Staff chosen in LaunchDarkly send hearing notices before release 1.4, so these emails always go in their
+    // release 1.4 form: they have no earlier one.
+    private static final Set<EmailTemplate> ALWAYS_RELEASE_14 =
+        EnumSet.of(EmailTemplate.NOTICE_OF_HEARING, EmailTemplate.HEARING_CHANGE_NOTICE);
 
     private final FeatureToggleService featureToggleService;
 
@@ -27,8 +34,13 @@ public class NotificationTemplateConfiguration {
         return featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_4);
     }
 
+    /** Whether the email goes with its release 1.4 template and personalisation. */
+    public boolean usesRelease14(EmailTemplate template) {
+        return ALWAYS_RELEASE_14.contains(template) || isRelease14Enabled();
+    }
+
     public String getTemplateId(EmailTemplate template) {
-        if (isRelease14Enabled()) {
+        if (usesRelease14(template)) {
             return getRelease14TemplateId(template);
         }
 
@@ -37,7 +49,7 @@ public class NotificationTemplateConfiguration {
 
     /** Whether the template has an id for the current release, so an email can be sent with it. */
     public boolean isConfigured(EmailTemplate template) {
-        Map<String, String> configured = isRelease14Enabled() ? templates : legacyTemplates;
+        Map<String, String> configured = usesRelease14(template) ? templates : legacyTemplates;
         return configured != null && !isBlankId(configured.get(template.getTemplateKey()));
     }
 

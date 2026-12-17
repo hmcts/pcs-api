@@ -7,7 +7,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
@@ -38,7 +38,7 @@ public class WarrantOfPossessionPersistenceService {
      */
     @Transactional(readOnly = true)
     public Optional<WarrantOfPossessionRenderContext> buildRenderContext(UUID enforcementOrderId) {
-        EnforcementOrderEntity enforcementOrder = loadEnforcementOrder(enforcementOrderId);
+        EnforcementApplicationEntity enforcementOrder = loadEnforcementOrder(enforcementOrderId);
         if (enforcementOrder.getWarrantDetails() == null || hasWarrantDocument(enforcementOrder)) {
             return Optional.empty();
         }
@@ -48,7 +48,7 @@ public class WarrantOfPossessionPersistenceService {
 
     @Transactional
     public void attachDocumentAndQueueEmail(UUID enforcementOrderId, String documentUrl) {
-        EnforcementOrderEntity enforcementOrder = loadEnforcementOrder(enforcementOrderId);
+        EnforcementApplicationEntity enforcementOrder = loadEnforcementOrder(enforcementOrderId);
         PcsCaseEntity pcsCase = enforcementOrder.getPcsCase();
         PartyEntity claimant = partyService.getPrimaryClaimantPartyEntity(pcsCase);
 
@@ -61,12 +61,12 @@ public class WarrantOfPossessionPersistenceService {
         notificationService.sendWarrantOfPossessionEmail(claimant);
     }
 
-    private boolean hasWarrantDocument(EnforcementOrderEntity enforcementOrder) {
+    private boolean hasWarrantDocument(EnforcementApplicationEntity enforcementOrder) {
         return enforcementOrder.getDocuments().stream()
             .anyMatch(document -> document.getType() == DocumentType.WARRANT_OF_POSSESSION);
     }
 
-    private EnforcementOrderEntity loadEnforcementOrder(UUID enforcementOrderId) {
+    private EnforcementApplicationEntity loadEnforcementOrder(UUID enforcementOrderId) {
         return enforcementOrderRepository.findById(enforcementOrderId)
             .orElseThrow(() -> new EnforcementApplicationNotFoundException(
                 "Unable to find Enforcement app with ID " + enforcementOrderId));
