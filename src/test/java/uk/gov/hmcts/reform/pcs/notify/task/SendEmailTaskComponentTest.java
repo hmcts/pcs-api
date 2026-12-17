@@ -22,6 +22,8 @@ import uk.gov.hmcts.reform.pcs.notify.exception.TemporaryNotificationException;
 import uk.gov.hmcts.reform.pcs.notify.model.SendEmailTaskData;
 import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
 import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import uk.gov.service.notify.NotificationClient;
 import uk.gov.service.notify.NotificationClientException;
 import uk.gov.service.notify.SendEmailResponse;
@@ -63,6 +65,9 @@ class SendEmailTaskComponentTest {
     private NotificationRepository notificationRepository;
 
     @Mock
+    private FeatureToggleService featureToggleService;
+
+    @Mock
     private TaskInstance<SendEmailTaskData> taskInstance;
 
     @Mock
@@ -92,6 +97,7 @@ class SendEmailTaskComponentTest {
             notificationClient,
             errorHandler,
             notificationRepository,
+            featureToggleService,
             maxRetriesSendEmail,
             sendingBackoffDelay,
             statusCheckTaskDelay
@@ -108,6 +114,27 @@ class SendEmailTaskComponentTest {
 
         when(taskInstance.getData()).thenReturn(sendEmailTaskData);
         when(taskInstance.getId()).thenReturn(taskId);
+    }
+
+    @Test
+    void release2EmailWaitsWhileTheFlagIsOffAndSendsWhenItIsOn() throws Exception {
+        when(taskInstance.getData()).thenReturn(sendEmailTaskData.toBuilder().caseManagementR2Required(true).build());
+        when(notificationRepository.findById(dbNotificationId)).thenReturn(Optional.of(caseNotification));
+
+        var task = sendEmailTaskComponent.sendEmailTask();
+        assertThat(task.execute(taskInstance, executionContext))
+            .isInstanceOf(CompletionHandler.OnCompleteReplace.class);
+        verifyNoInteractions(notificationClient, notificationService);
+
+        when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(true);
+        when(notificationClient.sendEmail(eq(templateId), eq(emailAddress), eq(personalisation), anyString()))
+            .thenReturn(sendEmailResponse);
+        when(sendEmailResponse.getNotificationId()).thenReturn(notificationId);
+
+        task.execute(taskInstance, executionContext);
+
+        verify(notificationClient).sendEmail(eq(templateId), eq(emailAddress), eq(personalisation), anyString());
+        verify(notificationService).updateNotificationAfterSending(dbNotificationId, sendEmailResponse);
     }
 
     @Nested
@@ -412,6 +439,7 @@ class SendEmailTaskComponentTest {
                 notificationClient,
                 errorHandler,
                 notificationRepository,
+                featureToggleService,
                 5,
                 Duration.ofMinutes(1),
                 Duration.ofMinutes(10)

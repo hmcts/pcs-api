@@ -180,7 +180,8 @@ public class HearingNoticePersistenceService {
             if (task.isChangeNotice()) {
                 notificationService.sendHearingChangeNoticeEmail(pcsCase, recipient, role);
             } else {
-                notificationService.sendHearingNoticeEmail(pcsCase, recipient, role);
+                // Only the updated workflow schedules numbered notices; legacy jobs carry no notice number.
+                notificationService.sendHearingNoticeEmail(pcsCase, recipient, role, task.getNoticeNumber() != null);
             }
         }
         return recipients.stream().map(PartyEntity::getId).collect(Collectors.toSet());

@@ -44,6 +44,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
@@ -272,9 +273,9 @@ class HearingNoticePersistenceServiceTest {
         underTest.attachNoticesAndQueueEmails(NOTICE_OF_HEARING, HEARING_DATE,
             documentUrls(claimant, defendant1, defendant2));
 
-        verify(notificationService).sendHearingNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT);
-        verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT);
-        verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant2, PartyRole.DEFENDANT);
+        verify(notificationService).sendHearingNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT, false);
+        verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT, false);
+        verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant2, PartyRole.DEFENDANT, false);
     }
 
     @Test
@@ -363,7 +364,7 @@ class HearingNoticePersistenceServiceTest {
             .containsOnly(DocumentType.HEARING_CHANGE_NOTICE);
         verify(notificationService).sendHearingChangeNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT);
         verify(notificationService).sendHearingChangeNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT);
-        verify(notificationService, never()).sendHearingNoticeEmail(any(), any(), any());
+        verify(notificationService, never()).sendHearingNoticeEmail(any(), any(), any(), anyBoolean());
     }
 
     @Test
@@ -377,8 +378,8 @@ class HearingNoticePersistenceServiceTest {
         assertThat(buildNoticeContexts(hearing, task)).extracting(HearingNoticeRenderContext::partyId)
             .containsExactly(defendant1.getId(), defendant2.getId());
         underTest.attachNoticesAndQueueEmails(task, HEARING_DATE, documentUrls(claimant, defendant1));
-        verify(notificationService, never()).sendHearingNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT);
-        verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT);
+        verify(notificationService, never()).sendHearingNoticeEmail(pcsCase, claimant, PartyRole.CLAIMANT, true);
+        verify(notificationService).sendHearingNoticeEmail(pcsCase, defendant1, PartyRole.DEFENDANT, true);
     }
 
     @Test

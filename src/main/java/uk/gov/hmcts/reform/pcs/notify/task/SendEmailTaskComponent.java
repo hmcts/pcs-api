@@ -20,6 +20,8 @@ import uk.gov.hmcts.reform.pcs.notify.exception.PermanentNotificationException;
 import uk.gov.hmcts.reform.pcs.notify.exception.TemporaryNotificationException;
 import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
 import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import uk.gov.service.notify.NotificationClientException;
 import uk.gov.service.notify.SendEmailResponse;
 import uk.gov.service.notify.NotificationClient;
@@ -44,6 +46,7 @@ public class SendEmailTaskComponent {
     private final NotificationClient notificationClient;
     private final NotificationErrorHandler errorHandler;
     private final NotificationRepository notificationRepository;
+    private final FeatureToggleService featureToggleService;
     private final int maxRetriesSendEmail;
     private final Duration sendingBackoffDelay;
     private final Duration statusCheckTaskDelay;
@@ -54,6 +57,7 @@ public class SendEmailTaskComponent {
         NotificationClient notificationClient,
         NotificationErrorHandler errorHandler,
         NotificationRepository notificationRepository,
+        FeatureToggleService featureToggleService,
         @Value("${notify.send-email.max-retries}") int maxRetriesSendEmail,
         @Value("${notify.send-email.backoff-delay-seconds}") Duration sendingBackoffDelay,
         @Value("${notify.check-status.task-delay-seconds}") Duration statusCheckTaskDelay
@@ -62,6 +66,7 @@ public class SendEmailTaskComponent {
         this.notificationClient = notificationClient;
         this.errorHandler = errorHandler;
         this.notificationRepository = notificationRepository;
+        this.featureToggleService = featureToggleService;
         this.maxRetriesSendEmail = maxRetriesSendEmail;
         this.sendingBackoffDelay = sendingBackoffDelay;
         this.statusCheckTaskDelay = statusCheckTaskDelay;
@@ -99,6 +104,13 @@ public class SendEmailTaskComponent {
                 }
 
                 CaseNotification caseNotification = notificationOpt.get();
+
+                if (taskData.isCaseManagementR2Required()
+                    && !featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)) {
+                    log.info("Deferring hearing email {}: case management release 2 is off", taskData.getId());
+                    return new CompletionHandler.OnCompleteReplace<>(currentInstance ->
+                        SchedulableInstance.of(currentInstance, Instant.now().plus(statusCheckTaskDelay)));
+                }
 
                 try {
                     final String templateId = taskData.getTemplateId();

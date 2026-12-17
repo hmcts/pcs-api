@@ -68,6 +68,7 @@ import uk.gov.hmcts.reform.pcs.notify.template.personalisation.NoticeOfChangeCom
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.NoticeOfChangeNoLongerRepresentingPersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.OrganisationBasePersonalisation;
 import uk.gov.hmcts.reform.pcs.notify.template.personalisation.TemplatePersonalisation;
+import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 import uk.gov.service.notify.SendEmailResponse;
 
@@ -118,6 +119,9 @@ class NotificationServiceTest {
     private PcsCaseService pcsCaseService;
 
     @Mock
+    private FeatureToggleService featureToggleService;
+
+    @Mock
     private NotificationPersonalisationFactory notificationPersonalisationFactory;
 
     @Mock
@@ -142,7 +146,8 @@ class NotificationServiceTest {
             schedulerClient,
             templateConfiguration,
             notificationPersonalisationFactory,
-            pcsCaseService
+            pcsCaseService,
+            featureToggleService
         );
         lenient().when(templateConfiguration.isRelease14Enabled()).thenReturn(true);
     }
@@ -400,7 +405,8 @@ class NotificationServiceTest {
                 schedulerClient,
                 templateConfiguration,
                 notificationPersonalisationFactory,
-                pcsCaseService
+                pcsCaseService,
+                featureToggleService
             );
 
             assertThat(service).isNotNull();
@@ -2242,6 +2248,7 @@ class NotificationServiceTest {
         @Test
         @DisplayName("Should email a hearing change notice through the represented defendant's legal rep")
         void shouldEmailHearingChangeNoticeWithItsOwnTemplate() {
+            when(featureToggleService.isEnabled(FeatureFlag.CASE_MANAGEMENT_R2)).thenReturn(true);
             when(templateConfiguration.isConfigured(EmailTemplate.HEARING_CHANGE_NOTICE)).thenReturn(true);
             when(templateConfiguration.getTemplateId(EmailTemplate.HEARING_CHANGE_NOTICE))
                 .thenReturn("change-template");
@@ -2253,6 +2260,7 @@ class NotificationServiceTest {
             SendEmailTaskData taskData = schedulableInstanceCaptor.getValue().getTaskInstance().getData();
             assertThat(taskData.getEmailAddress()).isEqualTo(LEGAL_REP_EMAIL);
             assertThat(taskData.getTemplateId()).isEqualTo("change-template");
+            assertThat(taskData.isCaseManagementR2Required()).isTrue();
         }
 
         @Test
