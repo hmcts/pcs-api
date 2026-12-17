@@ -28,12 +28,10 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
-import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -70,8 +68,6 @@ class HearingNoticePackSelectorTest {
         lenient().when(claimActivityLogRepository.findAllByPcsCase_Id(CASE_ID)).thenReturn(activityLog);
         underTest = new HearingNoticePackSelector(claimActivityLogRepository,
             new SentPackDocuments(new ObjectMapper()),
-            new PackSkipRules(featureToggleService, new CaseFlagService(null, null, null, null, null),
-                Clock.fixed(NOW, ZoneId.of("UTC")), Duration.ofHours(24)),
             Clock.fixed(NOW, ZoneId.of("Europe/London")));
 
         claim = ClaimEntity.builder().claimParties(new ArrayList<>(List.of(
@@ -224,11 +220,12 @@ class HearingNoticePackSelectorTest {
     }
 
     @Test
-    void holdsBackNoticesThatNeedTranslation() {
+    void postsNoticesOnWelshCases() {
         claim.setLanguageUsed(LanguageUsed.WELSH);
-        notice(hearing(1, NEXT_MONTH, 1), defendant, "Notice of hearing 1 - Defendant 1.pdf", 1);
+        notice(hearing(1, NEXT_MONTH, 1), defendant, "Notice of hearing 1 Welsh - Defendant 1.pdf", 1);
 
-        assertThat(underTest.findHearingNoticePackCandidates(pcsCase)).isEmpty();
+        assertThat(underTest.findHearingNoticePackCandidates(pcsCase))
+            .extracting(HearingNoticePackCandidate::recipient).containsExactly(defendant);
     }
 
     @Test

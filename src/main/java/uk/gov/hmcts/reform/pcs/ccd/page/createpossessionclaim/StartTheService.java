@@ -42,9 +42,6 @@ public class StartTheService implements CcdPageConfiguration {
                    + "<p class=\"" + BODY + "\">You can use this online service if you’re a registered provider of "
                    + "social housing or a community landlord and the property you want to claim possession of is in "
                    + "England or Wales.</p>"
-                   + "<p class=\"" + BODY + "\">Solicitors or legal representatives must continue to submit claims "
-                   + "using Possession Claim Online (PCOL) or by using a claim form with the relevant particulars "
-                   + "of claim form.</p>"
                    + WELSH,
                featureFlagNotEnabled(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM)
             )
