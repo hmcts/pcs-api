@@ -1,9 +1,15 @@
-import * as LaunchDarkly from '@launchdarkly/node-server-sdk';
-import { Page, test } from '@playwright/test';
+import * as LaunchDarkly from "@launchdarkly/node-server-sdk";
+import { Page, test } from "@playwright/test";
 
-import { IAction, actionData, actionRecord } from '../../interfaces';
+import { IAction, actionData } from "../../interfaces";
 
-export const BAILIFF_MANAGEMENT_ENABLED = 'bailiff-management-enabled';
+export const LD_FLAGS = {
+  BAILIFF_MANAGEMENT: "bailiff-management-enabled",
+  RECORD_WARRANT_RETURN: "record-warrant-return-enabled",
+  CASE_BUNDLE_VIEW: "case-bundle-view-enabled",
+  MAKE_AN_ORDER: "make-order-enabled",
+  RELEASE_1_4: "release-1.4-enabled",
+} as const;
 
 let ldClient: LaunchDarkly.LDClient | null = null;
 
@@ -15,11 +21,11 @@ export function whenLdFlag<T>(ldFlag: string, values: { on: T; off: T }): LdFlag
 
 export function isLdFlagged(value: unknown): value is LdFlagged<unknown> {
   return (
-    typeof value === 'object' &&
+    typeof value === "object" &&
     value !== null &&
-    typeof (value as LdFlagged<unknown>).ldFlag === 'string' &&
-    'on' in value &&
-    'off' in value
+    typeof (value as LdFlagged<unknown>).ldFlag === "string" &&
+    "on" in value &&
+    "off" in value
   );
 }
 
@@ -28,14 +34,14 @@ export async function getLdFlag(flagKey: string): Promise<boolean> {
   const value = await new LaunchDarklyAction().getFlagValue(flagKey);
   if (value === undefined) {
     throw new Error(
-      `Cannot evaluate LaunchDarkly flag "${flagKey}" (SDK key missing, initialisation failed or evaluation errored), so it is unknown which value to expect`
+      `Cannot evaluate LaunchDarkly flag "${flagKey}" (SDK key missing, initialisation failed or evaluation errored), so it is unknown which value to expect`,
     );
   }
   return value;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null) {
+  if (typeof value !== "object" || value === null) {
     return false;
   }
   const proto = Object.getPrototypeOf(value);
@@ -52,12 +58,12 @@ export async function resolveLdFlagged<T>(value: T): Promise<T> {
     return (await resolveLdFlagged(chosen)) as T;
   }
   if (Array.isArray(value)) {
-    const resolved = await Promise.all(value.map(item => resolveLdFlagged(item)));
+    const resolved = await Promise.all(value.map((item) => resolveLdFlagged(item)));
     return (resolved.some((item, index) => item !== value[index]) ? resolved : value) as T;
   }
   if (isPlainObject(value)) {
     const entries = await Promise.all(
-      Object.entries(value).map(async ([key, item]) => [key, await resolveLdFlagged(item)] as const)
+      Object.entries(value).map(async ([key, item]) => [key, await resolveLdFlagged(item)] as const),
     );
     const changed = entries.some(([key, item]) => item !== value[key]);
     return (changed ? Object.fromEntries(entries) : value) as T;
@@ -73,14 +79,18 @@ export function resolveLdEnvironment(): string | undefined {
   if (process.env.LAUNCHDARKLY_ENV) {
     return process.env.LAUNCHDARKLY_ENV;
   }
- 
-  const manageURL = process.env.MANAGE_CASE_BASE_URL
+
+  const manageURL = process.env.MANAGE_CASE_BASE_URL;
   if (!manageURL) {
     return undefined;
   }
-  try {   
-    const hostname = new URL(manageURL).hostname   
-    const envMatch = /^xui-(pcs-api-pr-\d+)\.preview\.platform\.hmcts\.net$/.exec(hostname);
+  try {
+    const hostname = new URL(manageURL).hostname;
+    const previewMatch = /^xui-(pcs-api-pr-\d+)\.preview\.platform\.hmcts\.net$/.exec(hostname);
+    if (previewMatch) {
+      return previewMatch[1];
+    }
+    const envMatch = /^manage-case\.([a-z0-9-]+)\.platform\.hmcts\.net$/.exec(hostname);
     return envMatch ? envMatch[1] : hostname;
   } catch {
     return undefined;
@@ -88,10 +98,26 @@ export function resolveLdEnvironment(): string | undefined {
 }
 
 export class LaunchDarklyAction implements IAction {
-  async execute(page: Page, action: string, fieldName?: actionData | actionRecord): Promise<void> {
-    const flagKey = fieldName as string;
+  async execute(page: Page, action: string, data?: actionData): Promise<void> {
+    const actionsMap = new Map<string, () => Promise<void>>([
+      ["skipTestIfFlagOff", () => this.skipTestIfFlagOff(data as string)],
+    ]);
+
+    const actionToPerform = actionsMap.get(action);
+
+    if (!actionToPerform) {
+      throw new Error(`No action found for '${action}'`);
+    }
+
+    await actionToPerform();
+  }
+
+  private async skipTestIfFlagOff(flagKey: string): Promise<void> {
     const flagValue = await this.getFlagValue(flagKey);
-    test.skip(flagValue !== true, `Flag "${flagKey}" is OFF / could not be evaluated`);
+    test.skip(
+      flagValue !== true,
+      `Skipping test(s): Feature flag "${flagKey}" is not enabled in the current environment`,
+    );
   }
 
   /** Returns undefined when the real value cannot be determined. */
@@ -113,10 +139,14 @@ export class LaunchDarklyAction implements IAction {
         }
         ldClient = client;
       }
-      
-      const context: LaunchDarkly.LDContext = { kind: 'user', key: resolveLdEnvironment() ?? 'default', environment: resolveLdEnvironment() };
+
+      const context: LaunchDarkly.LDContext = {
+        kind: "user",
+        key: resolveLdEnvironment() ?? "default",
+        environment: resolveLdEnvironment(),
+      };
       const detail = await ldClient.variationDetail(flagKey, context, false);
-      if (detail.reason?.kind === 'ERROR') {
+      if (detail.reason?.kind === "ERROR") {
         console.error(`LaunchDarkly evaluation error for flag "${flagKey}": ${detail.reason.errorKind}`);
         return undefined;
       }

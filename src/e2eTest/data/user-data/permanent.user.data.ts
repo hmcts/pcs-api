@@ -19,7 +19,8 @@ export const user = {
   },
   hearingCenterAdmin:  {
     email: 'pcs-hearing-centre-administrator-01@justice.gov.uk',
-    password: process.env.IDAM_PCS_USER_PASSWORD
+    password: process.env.IDAM_PCS_USER_PASSWORD,
+    userName: 'pcs hearing centre administrator first'
   },
   defendantSolicitor2:  {
     email: 'pcs-defendant-solicitor2@test.com',
@@ -95,6 +96,10 @@ export const user = {
   },
   judicialJudgeUser: {
     email: 'chieficcjudge.nichols@ejudiciary.net',
+    password: process.env.IDAM_PCS_USER_PASSWORD
+  },
+  bailiffAdmin: {
+    email: 'pcs-bailif-admin-test@hmcts.net',
     password: process.env.IDAM_PCS_USER_PASSWORD
   },
 };

@@ -52,7 +52,7 @@ public class UpdatePartyDetailsPage implements CcdPageConfiguration {
             .pageLabel("Update party's details")
             .label("updatePartyDetails-separator", "---")
             .complex(PCSCase::getUpdatePartyDetails)
-                .mandatory(UpdatePartyDetails::getDateOfBirth, DEFENDANT_TYPE)
+                .optional(UpdatePartyDetails::getDateOfBirth, DEFENDANT_TYPE)
                 .complex(UpdatePartyDetails::getAddress)
                     .mandatory(AddressUK::getAddressLine1)
                     .optional(AddressUK::getAddressLine2)

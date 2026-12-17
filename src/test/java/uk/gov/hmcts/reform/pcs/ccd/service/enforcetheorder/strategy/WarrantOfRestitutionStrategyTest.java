@@ -16,7 +16,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.E
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.RawWarrantRestDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.warrantofrestitution.WarrantOfRestitutionDetails;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantOfRestitutionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.EnforcementOrderRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.enforcetheorder.WarrantOfRestitutionRepository;
@@ -52,7 +52,7 @@ class WarrantOfRestitutionStrategyTest {
     void shouldProcessWarrantOfRestitutionDetailsAndSaveToRepository() {
         // Given
         WarrantOfRestitutionDetails warrantOfRestitutionDetails;
-        EnforcementOrderEntity enforcementOrderEntity = mock(EnforcementOrderEntity.class);
+        EnforcementApplicationEntity enforcementOrderEntity = mock(EnforcementApplicationEntity.class);
 
         warrantOfRestitutionDetails = WarrantOfRestitutionDetails.builder().anyRiskToBailiff(YesNoNotSure.YES).build();
 
@@ -107,7 +107,7 @@ class WarrantOfRestitutionStrategyTest {
                         .additionalDocuments(evidenceDocuments)
                         .build())
                 .build();
-        EnforcementOrderEntity enforcementOrderEntity = EnforcementOrderEntity.builder().build();
+        EnforcementApplicationEntity enforcementOrderEntity = EnforcementApplicationEntity.builder().build();
 
         WarrantOfRestitutionEntity warrantOfRestitutionEntity = WarrantOfRestitutionEntity.builder().build();
         List<DocumentEntity> documentEntities = List.of(DocumentEntity.builder().build());
@@ -116,7 +116,8 @@ class WarrantOfRestitutionStrategyTest {
         when(warrantOfRestitutionMapper.toEntity(enforcementOrder, enforcementOrderEntity))
                 .thenReturn(warrantOfRestitutionEntity);
         when(warrantOfRestitutionRepository.save(warrantOfRestitutionEntity)).thenReturn(warrantOfRestitutionEntity);
-        when(documentService.createAllDocuments(enforcementOrder)).thenReturn(documentEntities);
+        when(documentService.createAllDocuments(enforcementOrder, enforcementOrderEntity.getPcsCase()))
+                .thenReturn(documentEntities);
 
         // When
         underTest.process(enforcementOrderEntity, enforcementOrder);

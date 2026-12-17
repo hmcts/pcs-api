@@ -4,6 +4,9 @@ import lombok.Getter;
 
 @Getter
 public enum EmailTemplate {
+    // Generic pass-through template for emails rendered in pcs-api
+    GENERIC_PRE_RENDERED_CONTENT("generic-pre-rendered-content"),
+
     // Respond to Claim Email Templates
     RESPONSE_NO_COUNTERCLAIM("response-no-counterclaim"),
     RESPONSE_NO_COUNTERCLAIM_LEGAL_REP("response-no-counterclaim-legal-rep"),
@@ -20,15 +23,25 @@ public enum EmailTemplate {
     MAKE_A_CLAIM_DEFENDANT_RESPONSE_RECEIVED("make-a-claim-defendant-response-received"),
     MAKE_A_CLAIM_CLAIM_ISSUED("make-a-claim-claim-issued"),
 
+    // Citizen Make a Claim Email Templates
+    CITIZEN_CLAIM_SAVED_FOR_LATER("citizen-claim-saved-for-later"),
+    CITIZEN_CLAIM_ISSUED("citizen-claim-issued"),
+
     // Gen App Email Templates
     GENERAL_APPLICATION_RECEIVED("general-application-received"),
 
     // Hearing Notice Email Template
     NOTICE_OF_HEARING("notice-of-hearing"),
+    NOTICE_OF_HEARING_WELSH("notice-of-hearing-cy"),
     HEARING_CHANGE_NOTICE("hearing-change-notice"),
+    HEARING_CHANGE_NOTICE_WELSH("hearing-change-notice-cy"),
 
     // Order Email Template
     ORDER_ISSUED("order-issued"),
+
+    // Enforcement Email Templates
+    WRIT_OF_POSSESSION("writ-of-possession"),
+    WARRANT_OF_POSSESSION("warrant-of-possession"),
 
     // Notice of Change Email Templates
     NOTICE_OF_CHANGE_COMPLETED("notice-of-change-completed"),

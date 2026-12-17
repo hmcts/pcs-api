@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.entity.feesandpay;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -71,7 +72,7 @@ public class FeePaymentEntity {
     @Column(name = "status")
     private PaymentStatus paymentStatus;
 
-    @ManyToOne(fetch = LAZY)
+    @ManyToOne(fetch = LAZY, cascade = CascadeType.PERSIST)
     @JoinColumn(name = "hwf_id")
     private HelpWithFeesEntity helpWithFees;
 

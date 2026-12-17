@@ -145,7 +145,7 @@ class DocumentServiceTest {
         );
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -178,7 +178,7 @@ class DocumentServiceTest {
             ListValueUtils.wrapListItems(List.of(additionalDocument))
         );
 
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
         List<DocumentEntity> capturedEntities = documentEntityListCaptor.getValue();
@@ -219,7 +219,7 @@ class DocumentServiceTest {
         when(pcsCase.getAdditionalDocuments()).thenReturn(List.of(lv1, lv2));
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -265,7 +265,7 @@ class DocumentServiceTest {
             ListValue.<AdditionalDocument>builder().id("2").value(additionalDocument2).build()
         ));
 
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
         List<DocumentEntity> capturedEntities = documentEntityListCaptor.getValue();
@@ -302,7 +302,7 @@ class DocumentServiceTest {
         ));
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -334,7 +334,7 @@ class DocumentServiceTest {
         ));
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -366,7 +366,7 @@ class DocumentServiceTest {
             ListValue.<AdditionalDocument>builder().value(additionalDocument).build()
         ));
 
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
         List<DocumentEntity> capturedEntities = documentEntityListCaptor.getValue();
@@ -396,7 +396,7 @@ class DocumentServiceTest {
             ListValue.<AdditionalDocument>builder().value(additionalDocument).build()
         ));
 
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
         List<DocumentEntity> capturedEntities = documentEntityListCaptor.getValue();
@@ -429,7 +429,7 @@ class DocumentServiceTest {
             ListValue.<AdditionalDocument>builder().value(additionalDocument).build()
         ));
 
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
         List<DocumentEntity> capturedEntities = documentEntityListCaptor.getValue();
@@ -464,7 +464,7 @@ class DocumentServiceTest {
         when(documentTypeMapper.mapToDocumentType(AdditionalDocumentType.TENANCY_AGREEMENT))
             .thenReturn(DocumentType.TENANCY_AGREEMENT);
 
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
         verify(documentTypeMapper).mapToDocumentType(AdditionalDocumentType.TENANCY_AGREEMENT);
@@ -495,7 +495,7 @@ class DocumentServiceTest {
         when(documentTypeMapper.mapToDocumentType(AdditionalDocumentType.OCCUPATION_LICENCE))
             .thenReturn(DocumentType.OCCUPATION_LICENCE);
 
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
         verify(documentTypeMapper).mapToDocumentType(AdditionalDocumentType.OCCUPATION_LICENCE);
@@ -524,7 +524,7 @@ class DocumentServiceTest {
         ));
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -552,7 +552,7 @@ class DocumentServiceTest {
             ListValue.<AdditionalDocument>builder().value(additionalDocument).build()
         ));
 
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
         List<DocumentEntity> capturedEntities = documentEntityListCaptor.getValue();
@@ -584,7 +584,7 @@ class DocumentServiceTest {
         ));
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -613,7 +613,7 @@ class DocumentServiceTest {
             ListValue.<AdditionalDocument>builder().value(additionalDocument).build()
         ));
 
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
         List<DocumentEntity> capturedEntities = documentEntityListCaptor.getValue();
@@ -642,7 +642,7 @@ class DocumentServiceTest {
         when(pcsCase.getRentArrears()).thenReturn(rentArrearsSection);
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -672,7 +672,7 @@ class DocumentServiceTest {
         when(pcsCase.getTenancyLicenceDetails()).thenReturn(tenancyLicenceDetails);
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -703,7 +703,7 @@ class DocumentServiceTest {
         when(pcsCase.getOccupationLicenceDetailsWales()).thenReturn(occupationLicenceDetails);
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -734,7 +734,7 @@ class DocumentServiceTest {
         when(pcsCase.getNoticeServedDetails()).thenReturn(noticeServedDetails);
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -765,7 +765,7 @@ class DocumentServiceTest {
         when(pcsCase.getRequiredDocumentsWales()).thenReturn(walesDocuments);
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -783,7 +783,7 @@ class DocumentServiceTest {
         PCSCase pcsCase = mock(PCSCase.class);
 
         // When
-        List<DocumentEntity> entities = underTest.createAllDocuments(pcsCase);
+        List<DocumentEntity> entities = underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         assertThat(entities).isEmpty();
@@ -796,7 +796,7 @@ class DocumentServiceTest {
 
         when(pcsCase.getAdditionalDocuments()).thenReturn(Collections.emptyList());
 
-        List<DocumentEntity> entities = underTest.createAllDocuments(pcsCase);
+        List<DocumentEntity> entities = underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         assertThat(entities).isEmpty();
         verify(documentRepository, never()).saveAll(anyList());
@@ -828,7 +828,7 @@ class DocumentServiceTest {
                 .build();
 
         // When
-        underTest.createAllDocuments(enforcementOrder);
+        underTest.createAllDocuments(enforcementOrder, new PcsCaseEntity());
 
         // Then
         DocumentType expectedDocumentType = DocumentType.valueOf(evidenceDocumentType.name());
@@ -861,7 +861,7 @@ class DocumentServiceTest {
                 .build())
             .build();
 
-        underTest.createAllDocuments(enforcementOrder);
+        underTest.createAllDocuments(enforcementOrder, new PcsCaseEntity());
 
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
         List<DocumentEntity> capturedEntities = documentEntityListCaptor.getValue();
@@ -883,7 +883,7 @@ class DocumentServiceTest {
         when(documentRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
 
         // When
-        List<DocumentEntity> entities = underTest.createAllDocuments(enforcementOrder);
+        List<DocumentEntity> entities = underTest.createAllDocuments(enforcementOrder, new PcsCaseEntity());
 
         // Then
         assertThat(entities).isEmpty();
@@ -914,7 +914,7 @@ class DocumentServiceTest {
         ));
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -951,7 +951,7 @@ class DocumentServiceTest {
                 ListValue.<AdditionalDocument>builder().value(additionalDocument).build()
         ));
 
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
         List<DocumentEntity> capturedEntities = documentEntityListCaptor.getValue();
@@ -986,7 +986,7 @@ class DocumentServiceTest {
         ));
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -1016,7 +1016,7 @@ class DocumentServiceTest {
                 ListValue.<AdditionalDocument>builder().value(additionalDocument).build()
         ));
 
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
         List<DocumentEntity> capturedEntities = documentEntityListCaptor.getValue();
@@ -1049,7 +1049,7 @@ class DocumentServiceTest {
         when(pcsCase.getRentArrears()).thenReturn(rentArrearsSection);
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -1084,7 +1084,7 @@ class DocumentServiceTest {
                 .build());
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -1122,7 +1122,7 @@ class DocumentServiceTest {
         when(pcsCase.getNoticeServedDetails()).thenReturn(noticeServedDetails);
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -1148,7 +1148,7 @@ class DocumentServiceTest {
         when(pcsCase.getNoticeServedDetails()).thenReturn(noticeServedDetails);
 
         // When
-        underTest.createAllDocuments(pcsCase);
+        underTest.createAllDocuments(pcsCase, new PcsCaseEntity());
 
         // Then
         verify(documentRepository).saveAll(documentEntityListCaptor.capture());
@@ -2261,7 +2261,10 @@ class DocumentServiceTest {
             Arguments.of(DocumentType.WITHOUT_NOTICE_ORDER, CaseFileCategory.ORDERS_AND_NOTICE_OF_HEARINGS),
             Arguments.of(DocumentType.NOTICE_OF_ALLOCATION_TO_TRACK, CaseFileCategory.ORDERS_AND_NOTICE_OF_HEARINGS),
             Arguments.of(DocumentType.OTHER, null),
-            Arguments.of(DocumentType.GENERAL_APPLICATION, CaseFileCategory.APPLICATIONS)
+            Arguments.of(DocumentType.GENERAL_APPLICATION, CaseFileCategory.APPLICATIONS),
+            Arguments.of(DocumentType.WRIT_OF_POSSESSION, CaseFileCategory.ENFORCEMENT),
+            Arguments.of(DocumentType.WARRANT_OF_POSSESSION, CaseFileCategory.ENFORCEMENT),
+            Arguments.of(DocumentType.RISK_ASSESSMENT, CaseFileCategory.ENFORCEMENT)
         );
     }
 
