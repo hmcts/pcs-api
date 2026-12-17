@@ -29,11 +29,10 @@ public class EnforcementNotificationService {
 
     public void sendApplicationSubmittedEmail(EnforcementOrderEntity enforcementOrderEntity) {
 
-        SelectEnforcementType enforcementType = SelectEnforcementType.
-            valueOf(enforcementOrderEntity.getEnforcementOrder()
+        SelectEnforcementType enforcementType = SelectEnforcementType
+            .valueOf(enforcementOrderEntity.getEnforcementOrder()
                 .getChooseEnforcementType()
                 .getValueCode());
-
 
         EnforcementEmailTemplate template = submittedEmailTemplate(enforcementType);
         if (template == null) {
