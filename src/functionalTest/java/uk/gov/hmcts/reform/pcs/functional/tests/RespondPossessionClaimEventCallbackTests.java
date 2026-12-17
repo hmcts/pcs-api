@@ -46,8 +46,15 @@ public class RespondPossessionClaimEventCallbackTests extends BaseApi {
     @BeforeAll
     void setUp() {
         apiSteps.requestIsPreparedWithAppropriateValues();
-        caseReference = apiSteps.ccdCaseIsCreatedAndIssued("england");
+        Long issuedCaseReference = apiSteps.ccdCaseIsCreatedAndIssued("england");
+        if (issuedCaseReference == null || issuedCaseReference <= 0) {
+            throw new IllegalStateException("Respond to possession claim tests could not create an issued case");
+        }
+        caseReference = issuedCaseReference;
         accessCode = apiSteps.accessCodeIsFetched(caseReference);
+        if (accessCode == null || accessCode.isBlank()) {
+            throw new IllegalStateException("No access code available for issued test case " + caseReference);
+        }
     }
 
     @AfterAll

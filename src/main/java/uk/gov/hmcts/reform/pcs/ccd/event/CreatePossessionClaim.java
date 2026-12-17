@@ -10,6 +10,7 @@ import uk.gov.hmcts.ccd.sdk.api.Event.EventBuilder;
 import uk.gov.hmcts.ccd.sdk.api.EventPayload;
 import uk.gov.hmcts.ccd.sdk.api.Permission;
 import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
+import uk.gov.hmcts.reform.pcs.ccd.CaseType;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
@@ -93,8 +94,11 @@ public class CreatePossessionClaim implements CCDConfig<PCSCase, State, UserRole
         pcsCaseService.createCase(caseReference, caseData.getPropertyAddress(),
                                   caseData.getLegislativeCountry());
 
-        String userId = securityContextService.getCurrentUserDetails().getUid();
-        scheduleRoleAssignment(caseReference, userId);
+        // Only the canonical case type has organisation access types to replace [CREATOR].
+        if (!CaseType.isSuffixedCaseType()) {
+            String userId = securityContextService.getCurrentUserDetails().getUid();
+            scheduleRoleAssignment(caseReference, userId);
+        }
 
         return SubmitResponse.defaultResponse();
     }

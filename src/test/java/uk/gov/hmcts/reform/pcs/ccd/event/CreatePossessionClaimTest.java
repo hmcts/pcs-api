@@ -5,6 +5,8 @@ import com.github.kagkarlsson.scheduler.task.SchedulableInstance;
 import com.github.kagkarlsson.scheduler.task.TaskInstance;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -29,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class CreatePossessionClaimTest extends BaseEventTest {
@@ -97,6 +100,7 @@ class CreatePossessionClaimTest extends BaseEventTest {
     }
 
     @Test
+    @DisabledIfEnvironmentVariable(named = "CASE_TYPE_SUFFIX", matches = "\\s*\\S.*")
     void shouldScheduleCreatorRoleRevocationOnSubmit() {
         // When
         callSubmitHandler(PCSCase.builder().build());
@@ -105,6 +109,14 @@ class CreatePossessionClaimTest extends BaseEventTest {
         RoleAssignmentTaskData taskData = getCapturedRoleAssignmentTaskData();
         assertThat(taskData.getCaseReference()).isEqualTo(String.valueOf(TEST_CASE_REFERENCE));
         assertThat(taskData.getUserId()).isEqualTo(USER_ID);
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "CASE_TYPE_SUFFIX", matches = "\\s*\\S.*")
+    void shouldKeepCreatorAccessOnSuffixedCaseTypes() {
+        callSubmitHandler(PCSCase.builder().build());
+
+        verifyNoInteractions(schedulerClient);
     }
 
     @SuppressWarnings("unchecked")
