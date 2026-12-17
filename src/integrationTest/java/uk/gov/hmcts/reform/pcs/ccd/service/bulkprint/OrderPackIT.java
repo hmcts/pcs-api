@@ -271,7 +271,7 @@ class OrderPackIT extends OrderEventIT {
     private void representDefendant(String firmEmail) {
         cases.update(caseReference, pcsCase -> {
             OrganisationEntity firm = OrganisationEntity.builder()
-                .organisationId("DEF-FIRM").organisationName("Defendant firm")
+                .organisationId("DEF-FIRM-" + caseReference).organisationName("Defendant firm")
                 .organisationProfileId("SOLICITOR_PROFILE").createdDate(LocalDateTime.now()).build();
             if (firmEmail != null) {
                 firm.addClaimPartyContactDetails(ClaimPartyContactDetailsEntity.builder()
@@ -331,6 +331,7 @@ class OrderPackIT extends OrderEventIT {
     /** A judge's order sent for review and issued by court staff, served as they chose; gives the order's id. */
     private UUID issue(boolean serveAllParties, List<UUID> partiesToServe) {
         var judge = events.registerActor("Sarah", "Hughes", "caseworker-pcs", "judiciary");
+        districtJudge(judge, "Sarah", "Hughes");
         var caseworker = events.registerActor("Tom", "Baker", "caseworker-pcs");
         events.external(caseReference, MAKE_ORDER).as(judge).submitExpectingSuccess(new MakeOrderRequest(
             SUBMIT_FOR_REVIEW, new OrderChange(null, 0, OrderType.FREE_FORM, Map.of(), WORDING), null));

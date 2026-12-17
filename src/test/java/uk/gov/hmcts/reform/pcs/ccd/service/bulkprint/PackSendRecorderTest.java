@@ -70,6 +70,24 @@ class PackSendRecorderTest {
     }
 
     @Test
+    @DisplayName("Records only what went in the envelope, so evidence the pack went without stays unsent")
+    void shouldNotRecordEvidenceThePackWasSentWithout() {
+        DocumentEntity claimForm = DocumentEntity.builder().id(UUID.randomUUID()).type(DocumentType.CLAIM).build();
+        DocumentEntity statement = DocumentEntity.builder()
+            .id(UUID.randomUUID()).type(DocumentType.WITNESS_STATEMENT).build();
+        Supplier<SentLetter> sendAction =
+            () -> new SentLetter(UUID.randomUUID(), "Recipient", List.of(), List.of(statement));
+
+        underTest.sendAndRecord(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK, List.of(claimForm, statement),
+            sendAction);
+
+        verify(accessCodeActivityLogService)
+            .recordPackSent(eq(pcsCase), eq(recipient), packDetailsCaptor.capture(), any());
+        assertThat(packDetailsCaptor.getValue().documents()).singleElement()
+            .satisfies(ref -> assertThat(ref.id()).isEqualTo(claimForm.getId()));
+    }
+
+    @Test
     @DisplayName("Marks the claim form self=true for the claimant and self=false for a defendant")
     void shouldResolveClaimFormOwnershipToClaimant() {
         PartyEntity claimant = PartyEntity.builder().id(UUID.randomUUID()).build();

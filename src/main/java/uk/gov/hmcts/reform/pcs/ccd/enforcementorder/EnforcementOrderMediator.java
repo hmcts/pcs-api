@@ -6,7 +6,7 @@ import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -38,12 +38,12 @@ public class EnforcementOrderMediator {
         }
     }
 
-    Optional<EnforcementOrderEntity> getEnforcementOrder(PcsCaseEntity pcsCaseEntity) {
+    public Optional<EnforcementApplicationEntity> getEnforcementOrder(PcsCaseEntity pcsCaseEntity) {
         List<ClaimEntity> claims = pcsCaseEntity.getClaims();
         if (claims != null && !claims.isEmpty()) {
             // At this point we do not know which Enforcement Order the Confirm Eviction is placed against.
             // this to be confirmed beyond this ticket scope (HDPI-4312)
-            Set<EnforcementOrderEntity> enforcementOrderEntities = pcsCaseEntity.getEnforcementOrders();
+            Set<EnforcementApplicationEntity> enforcementOrderEntities = pcsCaseEntity.getEnforcementApplications();
             if (!enforcementOrderEntities.isEmpty()) {
                 return enforcementOrderEntities.stream().findFirst();
             }

@@ -62,11 +62,20 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
     }
 
     @Test
-    void buildsNothingForSomeoneWhoIsNotCourtStaff() {
+    void buildsNothingForSomeoneWhoIsNotCourtStaffOrAJudge() {
         PcsCaseEntity pcsCase = pcsCaseRepository.saveAndFlush(newCase());
-        readAs("caseworker-pcs", "judge");
+        readAs("caseworker-pcs", "citizen");
 
         assertThat(render(pcsCase.getId())).isNull();
+    }
+
+    @Test
+    void showsAJudgeTheNotificationsSent() {
+        PcsCaseEntity pcsCase = pcsCaseRepository.saveAndFlush(newCase());
+        notificationRepository.save(email(pcsCase));
+        readAs("caseworker-pcs", "judge");
+
+        assertThat(render(pcsCase.getId())).contains("possessions@example.com", "Your claim has been issued");
     }
 
     @Test
@@ -84,7 +93,7 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
         pcsCase.addParty(defendant);
         pcsCase.addParty(claimant);
         DocumentEntity claimForm = DocumentEntity.builder().type(DocumentType.CLAIM).fileName("Claim form.pdf")
-            .build();
+            .url("http://dm-store/documents/" + UUID.randomUUID()).build();
         pcsCase.addDocument(claimForm);
         pcsCaseRepository.saveAndFlush(pcsCase);
         List<PackDocumentRef> pack = List.of(new PackDocumentRef(claimForm.getId(), DocumentType.CLAIM, null, false));

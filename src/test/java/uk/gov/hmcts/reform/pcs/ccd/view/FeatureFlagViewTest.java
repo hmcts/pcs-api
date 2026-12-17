@@ -16,6 +16,7 @@ import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.Arrays;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -25,37 +26,37 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASEWORKER_EVENTS;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.BAILIFF_MANAGEMENT;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CASE_MANAGEMENT_R2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.CUI_RESPOND_TO_CLAIM_LR;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.DEFENDANT_GENERAL_APPLICATIONS_R_2;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.DELETE_UNISSUED_CLAIM;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.ENFORCEMENT;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.HEARING_AND_NOTIFICATION_TABS;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MAKE_ORDER;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.MANAGE_HEARING_R2;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_2;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_3;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RECORD_WARRANT_RETURN;
 import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1_DOT_4;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_1B;
-import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.WALES_MAKE_A_CLAIM;
 
 @ExtendWith(MockitoExtension.class)
 class FeatureFlagViewTest {
 
+    private static final Set<String> RETIRED_FIELDS = Set.of("release1bEnabled");
+
     private static final Map<FeatureFlag, Function<FeatureFlags, VerticalYesNo>> FLAG_GETTERS = Map.ofEntries(
-        Map.entry(CASEWORKER_EVENTS, FeatureFlags::getCaseWorkerEventsEnabled),
-        Map.entry(RELEASE_1_DOT_2, FeatureFlags::getRelease1dot2Enabled),
-        Map.entry(RELEASE_1_DOT_3, FeatureFlags::getRelease1dot3Enabled),
-        Map.entry(RELEASE_1B, FeatureFlags::getRelease1bEnabled),
+        Map.entry(DEFENDANT_GENERAL_APPLICATIONS_R_2, FeatureFlags::getDefendantGeneralApplicationsR2Enabled),
         Map.entry(RELEASE_1_DOT_4, FeatureFlags::getRelease1dot4Enabled),
-        Map.entry(WALES_MAKE_A_CLAIM, FeatureFlags::getWalesMakeAClaimEnabled),
         Map.entry(CUI_RESPOND_TO_CLAIM_LR, FeatureFlags::getCuiRespondToClaimLrEnabled),
         Map.entry(MAKE_ORDER, FeatureFlags::getMakeOrderEnabled),
         Map.entry(ENFORCEMENT, FeatureFlags::getEnforcementEnabled),
+        Map.entry(RECORD_WARRANT_RETURN, FeatureFlags::getRecordWarrantReturnEnabled),
         Map.entry(DELETE_UNISSUED_CLAIM, FeatureFlags::getDeleteUnissuedClaimEnabled),
         Map.entry(CASE_MANAGEMENT_R2, FeatureFlags::getCaseManagementR2Enabled),
         Map.entry(HEARING_AND_NOTIFICATION_TABS, FeatureFlags::getHearingAndNotificationTabsEnabled),
-        Map.entry(MANAGE_HEARING_R2, FeatureFlags::getManageHearingR2Enabled)
+        Map.entry(BAILIFF_MANAGEMENT, FeatureFlags::getBailiffManagementEnabled),
+        Map.entry(MANAGE_HEARING_R2, FeatureFlags::getManageHearingR2Enabled),
+        Map.entry(LR_PRIVATE_LANDLORD_MAKE_A_CLAIM, FeatureFlags::getLrPrivateLandlordMakeAClaimEnabled)
     );
 
     @Mock
@@ -100,7 +101,9 @@ class FeatureFlagViewTest {
     @Test
     void shouldHaveGetterForEveryFeatureFlagsField() {
         long fieldCount = Arrays.stream(FeatureFlags.class.getDeclaredFields())
-            .filter(field -> !field.isSynthetic()).count();
+            .filter(field -> !field.isSynthetic())
+            .filter(field -> !RETIRED_FIELDS.contains(field.getName()))
+            .count();
 
         assertThat(FLAG_GETTERS).as("FLAG_GETTERS above must contain an entry for every field in FeatureFlags")
             .hasSize((int) fieldCount);
@@ -119,5 +122,4 @@ class FeatureFlagViewTest {
         return Arrays.stream(FeatureFlag.values())
             .filter(flag -> !FLAG_GETTERS.containsKey(flag));
     }
-
 }

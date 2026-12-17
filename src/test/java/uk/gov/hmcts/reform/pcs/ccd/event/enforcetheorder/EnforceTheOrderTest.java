@@ -37,7 +37,7 @@ import uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.warrant.WarrantPageConfi
 import uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.warrantofrestitution.WarrantOfRestitutionPageConfigurer;
 import uk.gov.hmcts.reform.pcs.ccd.page.enforcetheorder.writ.WritPageConfigurer;
 import uk.gov.hmcts.reform.pcs.ccd.service.DefendantService;
-import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 import uk.gov.hmcts.reform.pcs.ccd.testcasesupport.TestSupportEnvironment;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicMultiSelectStringList;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringList;
@@ -87,7 +87,7 @@ class EnforceTheOrderTest extends BaseEventTest {
     @Mock
     private DefendantService defendantService;
     @Mock
-    private EnforcementOrderService enforcementOrderService;
+    private EnforcementApplicationService enforcementOrderService;
     @Mock
     private EnforcementPageConfigurer enforcementPageConfigurer;
     @Mock
@@ -142,7 +142,8 @@ class EnforceTheOrderTest extends BaseEventTest {
     @Test
     void shouldConfigureEventForCaseIssuedWithEnforcementFeatureFlagAndCorrectGrants() {
         assertConfiguredForStates(State.CASE_ISSUED);
-        assertConfiguredShowConditions(and(featureFlagsEnabled(ENFORCEMENT), "hasUnsubmittedEnforcementData=\"No\""));
+        assertConfiguredShowConditions(and(featureFlagsEnabled(ENFORCEMENT), "hasUnsubmittedEnforcementData=\"No\"",
+            "hasActiveBreathingSpace=\"No\""));
         assertGrants(PCS_SOLICITOR, Permission.CRUD);
         assertGrants(GA_CLAIMANT_SOLICITOR, Permission.CRUD);
         assertGrants(CLAIMANT, Permission.CRUD);

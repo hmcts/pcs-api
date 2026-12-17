@@ -48,7 +48,7 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
 
     static final AccessProfile[] NON_INTERNAL_HISTORY_ROLES = nonInternalHistoryRoles();
 
-    @Value("${hmcts.hmctsOrgId}")
+    @Value("${hmcts.serviceId}")
     private String hmctsServiceId;
 
     @Value("${caseApi.url}")
@@ -257,7 +257,8 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field("occupationContractOrLicenceHeading", "summaryTab_OccupationContractOrLicenceDetails!=\"\"")
             .field("summaryTab_OccupationContractOrLicenceDetails")
             .field("noticeHeading", "summaryTab_NoticeDetails!=\"\"")
-            .field("summaryTab_NoticeDetails");
+            .field("summaryTab_NoticeDetails")
+            .field("breathingSpaceSummaryDetails", "breathingSpaceSummaryDetails!=\"\"");
     }
 
     private void buildCaseDetailsTab(ConfigBuilder<PCSCase, State, AccessProfile> builder) {
@@ -298,7 +299,8 @@ public class CaseType implements CCDConfig<PCSCase, State, AccessProfile> {
             .field("requiredDocumentsHeading", "detailsTab_RequiredDocumentsDetails!=\"\"")
             .field("detailsTab_RequiredDocumentsDetails")
             .field("documentsYouveUploadedHeading", "detailsTab_UploadedDocumentsChecklistDetails!=\"\"")
-            .field("detailsTab_UploadedDocumentsChecklistDetails");
+            .field("detailsTab_UploadedDocumentsChecklistDetails")
+            .field("detailsTab_StatementOfTruthDetails");
     }
 
     private void buildCaseListView(ConfigBuilder<PCSCase, State, AccessProfile> builder) {

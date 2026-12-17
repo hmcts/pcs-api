@@ -100,6 +100,10 @@ public class ClaimService {
         claimRepository.save(claimEntity);
     }
 
+    public ClaimEntity loadClaim(long caseReference) {
+        return claimRepository.findClaimByCaseReference(caseReference)
+            .orElseThrow(() -> new ClaimNotFoundException(caseReference));
+    }
 
     private ClaimEntity buildClaimEntity(PCSCase pcsCase) {
         AdditionalReasons additionalReasons = pcsCase.getAdditionalReasonsForPossession();
@@ -108,8 +112,8 @@ public class ClaimService {
         DefendantCircumstances defendantCircumstances = pcsCase.getDefendantCircumstances();
 
         return ClaimEntity.builder()
-            .claimantType(pcsCase.getClaimantType() != null
-                              ? ClaimantType.fromName(pcsCase.getClaimantType().getValueCode()) : null)
+            .claimantType(ClaimantType.fromSelection(pcsCase.getClaimantType()))
+            .claimMadeFor(pcsCase.getClaimMadeFor())
             .againstTrespassers(pcsCase.getClaimAgainstTrespassers())
             .dueToRentArrears(pcsCase.getClaimDueToRentArrears())
             .preActionProtocolFollowed(pcsCase.getPreActionProtocolCompleted())
@@ -138,8 +142,4 @@ public class ClaimService {
             .build();
     }
 
-    public ClaimEntity loadClaim(long caseReference) {
-        return claimRepository.findClaimByCaseReference(caseReference)
-            .orElseThrow(() -> new ClaimNotFoundException(caseReference));
-    }
 }

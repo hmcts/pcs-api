@@ -18,6 +18,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimEligibility;
+import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimHelpWithFees;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenClaimWhoIsClaiming;
 import uk.gov.hmcts.reform.pcs.ccd.domain.citizenclaim.CitizenPossessionClaim;
 import uk.gov.hmcts.reform.pcs.ccd.service.citizenclaim.CitizenPossessionClaimCaseService;
@@ -99,7 +100,7 @@ class CitizenCreatePossessionClaimTest extends BaseEventTest {
         SubmitResponse<State> response = callSubmitHandler(caseData(ClaimantType.PROVIDER_OF_SOCIAL_HOUSING));
 
         assertThat(response.getErrors()).containsExactly(CitizenPossessionClaimValidator.CLAIMANT_TYPE_NOT_ELIGIBLE);
-        verify(caseService, never()).createCase(anyLong(), any(), any(), any());
+        verify(caseService, never()).createCase(anyLong(), any(), any(), any(), any());
     }
 
     @Test
@@ -111,7 +112,7 @@ class CitizenCreatePossessionClaimTest extends BaseEventTest {
         SubmitResponse<State> response = callSubmitHandler(caseData(ClaimantType.PRIVATE_LANDLORD));
 
         assertThat(response.getErrors()).containsExactly("PROPERTY_NOT_IN_ENGLAND_OR_WALES");
-        verify(caseService, never()).createCase(anyLong(), any(), any(), any());
+        verify(caseService, never()).createCase(anyLong(), any(), any(), any(), any());
     }
 
     @Test
@@ -124,7 +125,7 @@ class CitizenCreatePossessionClaimTest extends BaseEventTest {
         SubmitResponse<State> response = callSubmitHandler(caseData);
 
         assertThat(response.getErrors()).containsExactly("TOO_LONG:propertyAddress.AddressLine1");
-        verify(caseService, never()).createCase(anyLong(), any(), any(), any());
+        verify(caseService, never()).createCase(anyLong(), any(), any(), any(), any());
     }
 
     @Test
@@ -137,7 +138,7 @@ class CitizenCreatePossessionClaimTest extends BaseEventTest {
 
         assertThat(response.getErrors())
             .containsExactly("REQUIRED:propertyAddress.AddressLine1", "REQUIRED:propertyAddress.PostCode");
-        verify(caseService, never()).createCase(anyLong(), any(), any(), any());
+        verify(caseService, never()).createCase(anyLong(), any(), any(), any(), any());
     }
 
     @ParameterizedTest
@@ -151,7 +152,7 @@ class CitizenCreatePossessionClaimTest extends BaseEventTest {
         SubmitResponse<State> response = callSubmitHandler(caseData);
 
         assertThat(response.getErrors()).isNullOrEmpty();
-        verify(caseService).createCase(eq(TEST_CASE_REFERENCE), eq(PROPERTY_ADDRESS), any(), eq(country));
+        verify(caseService).createCase(eq(TEST_CASE_REFERENCE), eq(PROPERTY_ADDRESS), any(), eq(country), any());
     }
 
     @ParameterizedTest
@@ -165,7 +166,28 @@ class CitizenCreatePossessionClaimTest extends BaseEventTest {
 
         assertThat(response.getErrors()).isNullOrEmpty();
         verify(caseService).createCase(TEST_CASE_REFERENCE, PROPERTY_ADDRESS,
-                                       caseData.getCitizenPossessionClaim().getEligibility(), country);
+                                       caseData.getCitizenPossessionClaim().getEligibility(), country, null);
+    }
+
+    @Test
+    void shouldCreateTheCaseWithTheHelpWithFeesAnswersGivenBeforeIt() {
+        when(featureToggleService.isEnabled(FeatureFlag.PRIVATE_LANDLORD_MAKE_A_CLAIM)).thenReturn(true);
+        when(caseService.checkProperty(PROPERTY_ADDRESS, null))
+            .thenReturn(CitizenPropertyCheck.accepted(LegislativeCountry.ENGLAND));
+        PCSCase caseData = caseData(ClaimantType.PRIVATE_LANDLORD);
+        CitizenClaimHelpWithFees helpWithFees = CitizenClaimHelpWithFees.builder()
+            .needHwf(VerticalYesNo.YES)
+            .appliedForHwf(VerticalYesNo.YES)
+            .hwfReference("HWF-A1B-23C")
+            .build();
+        caseData.getCitizenPossessionClaim().setHelpWithFees(helpWithFees);
+
+        SubmitResponse<State> response = callSubmitHandler(caseData);
+
+        assertThat(response.getErrors()).isNullOrEmpty();
+        verify(caseService).createCase(TEST_CASE_REFERENCE, PROPERTY_ADDRESS,
+                                       caseData.getCitizenPossessionClaim().getEligibility(),
+                                       LegislativeCountry.ENGLAND, helpWithFees);
     }
 
     private AboutToStartOrSubmitResponse<PCSCase, State> callAboutToStart(PCSCase caseData) {
