@@ -66,10 +66,21 @@ class ScanValueParserTest {
         "£120.50|120.50",
         "£1,445.00|1445.00",
         "GBP 80|80.00",
-        "£ 95.5 per week|95.50"
+        "£ 95.5 per week|95.50",
+        "£ 650.00|650.00",
+        "650|650.00",
+        "1,250.50|1250.50",
+        "'£21.37 per day.'|21.37",
+        "'£ 17.21\nper day.'|17.21"
     })
     void shouldReadMoney(String text, BigDecimal expected) {
         assertThat(ScanValueParser.money(text)).contains(expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"£1 250", "£12 50.00", "1250.555", "£1,250.505", "£650.00 per 4 weeks", "12,34"})
+    void shouldNotReadMoneyFromAnAmbiguousValue(String text) {
+        assertThat(ScanValueParser.money(text)).isEmpty();
     }
 
     @Test

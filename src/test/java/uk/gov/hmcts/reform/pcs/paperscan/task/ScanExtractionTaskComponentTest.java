@@ -51,13 +51,13 @@ class ScanExtractionTaskComponentTest {
         task = new ScanExtractionTaskComponent(scanExtractionService, MAX_RETRIES, Duration.ofSeconds(30),
                                                Duration.ofSeconds(3)).scanExtractionTask();
         when(taskInstance.getData()).thenReturn(
-            ScanExtractionTaskData.builder().caseReference(String.valueOf(CASE_REFERENCE)).pollCount(2).build());
+            ScanExtractionTaskData.builder().caseReference(String.valueOf(CASE_REFERENCE)).build());
     }
 
     @Test
     void shouldRemoveTheTaskOnceTheExtractionIsComplete() {
         // Given
-        when(scanExtractionService.advance(CASE_REFERENCE, 2)).thenReturn(Progress.COMPLETE);
+        when(scanExtractionService.advance(CASE_REFERENCE)).thenReturn(Progress.COMPLETE);
 
         // When
         CompletionHandler<ScanExtractionTaskData> result = task.execute(taskInstance, executionContext);
@@ -67,9 +67,9 @@ class ScanExtractionTaskComponentTest {
     }
 
     @Test
-    void shouldRescheduleItselfWithTheNextPollCountWhileTheExtractionIsRunning() {
+    void shouldRescheduleItselfWhileTheExtractionIsRunning() {
         // Given
-        when(scanExtractionService.advance(CASE_REFERENCE, 2)).thenReturn(Progress.POLL_AGAIN);
+        when(scanExtractionService.advance(CASE_REFERENCE)).thenReturn(Progress.POLL_AGAIN);
 
         // When
         CompletionHandler<ScanExtractionTaskData> result = task.execute(taskInstance, executionContext);
@@ -77,14 +77,14 @@ class ScanExtractionTaskComponentTest {
         // Then
         assertThat(result).isInstanceOf(OnCompleteReschedule.class);
         assertThat(result).hasFieldOrPropertyWithValue("newData",
-            ScanExtractionTaskData.builder().caseReference("1234").pollCount(3).build());
+            ScanExtractionTaskData.builder().caseReference("1234").build());
     }
 
     @Test
     void shouldLetARetryableFailureFailTheRunSoTheSchedulerRetriesIt() {
         // Given
         givenConsecutiveFailures(1);
-        when(scanExtractionService.advance(CASE_REFERENCE, 2))
+        when(scanExtractionService.advance(CASE_REFERENCE))
             .thenThrow(new DocumentIntelligenceException("HTTP 503", true));
 
         // When / Then
@@ -97,7 +97,7 @@ class ScanExtractionTaskComponentTest {
     void shouldRecordTheFailureOnTheCaseOnceTheRetriesAreSpent() {
         // Given
         givenConsecutiveFailures(MAX_RETRIES);
-        when(scanExtractionService.advance(CASE_REFERENCE, 2))
+        when(scanExtractionService.advance(CASE_REFERENCE))
             .thenThrow(new DocumentIntelligenceException("HTTP 503", true));
 
         // When
@@ -111,7 +111,7 @@ class ScanExtractionTaskComponentTest {
     @Test
     void shouldStopQuietlyWhenTheCaseHasBeenDeleted() {
         // Given
-        when(scanExtractionService.advance(CASE_REFERENCE, 2)).thenThrow(new CaseNotFoundException(CASE_REFERENCE));
+        when(scanExtractionService.advance(CASE_REFERENCE)).thenThrow(new CaseNotFoundException(CASE_REFERENCE));
 
         // When
         CompletionHandler<ScanExtractionTaskData> result = task.execute(taskInstance, executionContext);
@@ -125,7 +125,7 @@ class ScanExtractionTaskComponentTest {
     void shouldNotFailTheTaskWhenTheCaseWasDeletedBeforeTheFailureWasRecorded() {
         // Given
         givenConsecutiveFailures(0);
-        when(scanExtractionService.advance(CASE_REFERENCE, 2))
+        when(scanExtractionService.advance(CASE_REFERENCE))
             .thenThrow(new DocumentIntelligenceException("HTTP 403", false));
         doThrow(new CaseNotFoundException(CASE_REFERENCE))
             .when(scanExtractionService).completeWithFailure(CASE_REFERENCE, "HTTP 403");
@@ -141,7 +141,7 @@ class ScanExtractionTaskComponentTest {
     void shouldRecordAPermanentFailureStraightAway() {
         // Given
         givenConsecutiveFailures(0);
-        when(scanExtractionService.advance(CASE_REFERENCE, 2))
+        when(scanExtractionService.advance(CASE_REFERENCE))
             .thenThrow(new DocumentIntelligenceException("HTTP 403 (missing_role)", false));
 
         // When
@@ -156,7 +156,7 @@ class ScanExtractionTaskComponentTest {
     void shouldNotShowTheCaseworkerTheMessageOfAnUnexpectedError() {
         // Given
         givenConsecutiveFailures(MAX_RETRIES);
-        when(scanExtractionService.advance(CASE_REFERENCE, 2))
+        when(scanExtractionService.advance(CASE_REFERENCE))
             .thenThrow(new IllegalStateException("jdbc:postgresql://secret-host"));
 
         // When
@@ -171,7 +171,7 @@ class ScanExtractionTaskComponentTest {
     void shouldNotFailTheTaskWhenTheFailureCannotBeRecordedOnTheCase() {
         // Given
         givenConsecutiveFailures(MAX_RETRIES);
-        when(scanExtractionService.advance(CASE_REFERENCE, 2))
+        when(scanExtractionService.advance(CASE_REFERENCE))
             .thenThrow(new DocumentIntelligenceException("HTTP 503", true));
         doThrow(new IllegalStateException("CCD is down"))
             .when(scanExtractionService).completeWithFailure(CASE_REFERENCE, "HTTP 503");
@@ -186,7 +186,7 @@ class ScanExtractionTaskComponentTest {
     @Test
     void shouldStopWhenTheRunLostARaceWithACaseworkerReviewingTheClaim() {
         // Given
-        when(scanExtractionService.advance(CASE_REFERENCE, 2))
+        when(scanExtractionService.advance(CASE_REFERENCE))
             .thenThrow(new ObjectOptimisticLockingFailureException(PaperScanEntity.class, "id"));
         when(scanExtractionService.extractionFinished(CASE_REFERENCE)).thenReturn(true);
 
@@ -202,7 +202,7 @@ class ScanExtractionTaskComponentTest {
     void shouldRetryWhenALockFailureLeavesTheExtractionUnfinished() {
         // Given
         givenConsecutiveFailures(0);
-        when(scanExtractionService.advance(CASE_REFERENCE, 2))
+        when(scanExtractionService.advance(CASE_REFERENCE))
             .thenThrow(new ObjectOptimisticLockingFailureException(PaperScanEntity.class, "id"));
         when(scanExtractionService.extractionFinished(CASE_REFERENCE)).thenReturn(false);
 

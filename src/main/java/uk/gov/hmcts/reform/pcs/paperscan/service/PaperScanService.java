@@ -71,6 +71,7 @@ public class PaperScanService {
             return;
         }
         scan.setOperationLocation(operationLocation);
+        scan.setSubmittedAt(Instant.now(utcClock));
         scan.setModelId(modelId);
         scan.setStatus(PaperScanStatus.EXTRACTION_SUBMITTED);
     }
@@ -160,7 +161,8 @@ public class PaperScanService {
                                      document == null ? null : document.getUrl(),
                                      document == null ? null : document.getBinaryUrl(),
                                      document == null ? null : document.getFileName(),
-                                     document == null ? null : document.getCategoryId(), fields);
+                                     document == null ? null : document.getCategoryId(), fields,
+                                     scan.getSubmittedAt());
     }
 
     private static PaperScanFieldEntity toEntity(ExtractedField field) {

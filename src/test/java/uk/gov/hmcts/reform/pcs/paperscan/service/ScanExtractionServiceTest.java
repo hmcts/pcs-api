@@ -25,6 +25,10 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanFieldMapper;
 import uk.gov.hmcts.reform.pcs.paperscan.service.ScanExtractionService.Progress;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -47,8 +51,10 @@ class ScanExtractionServiceTest {
 
     private static final long CASE_REFERENCE = 1234L;
     private static final UUID DOCUMENT_ID = UUID.randomUUID();
-    private static final String OPERATION_LOCATION = "http://document-intelligence/documentModels/prebuilt-layout/analyzeResults/1";
-    private static final int MAX_POLLS = 5;
+    private static final String OPERATION_LOCATION =
+        "http://document-intelligence/documentModels/prebuilt-layout/analyzeResults/1";
+    private static final Instant NOW = Instant.parse("2026-12-17T10:00:00Z");
+    private static final Duration POLL_TIMEOUT = Duration.ofMinutes(5);
 
     @Mock
     private PaperScanService paperScanService;
@@ -71,7 +77,7 @@ class ScanExtractionServiceTest {
         properties.setModelId("prebuilt-layout");
         underTest = new ScanExtractionService(paperScanService, documentFetcher, client, properties, mapper,
                                               propertyLocationService,
-                                              systemEventExecutor, MAX_POLLS);
+                                              systemEventExecutor, Clock.fixed(NOW, ZoneOffset.UTC), POLL_TIMEOUT);
     }
 
     @Test
@@ -84,7 +90,7 @@ class ScanExtractionServiceTest {
         when(client.startAnalysis(content)).thenReturn(OPERATION_LOCATION);
 
         // When
-        Progress progress = underTest.advance(CASE_REFERENCE, 0);
+        Progress progress = underTest.advance(CASE_REFERENCE);
 
         // Then
         assertThat(progress).isEqualTo(Progress.POLL_AGAIN);
@@ -100,7 +106,7 @@ class ScanExtractionServiceTest {
         when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.running());
 
         // When
-        Progress progress = underTest.advance(CASE_REFERENCE, 1);
+        Progress progress = underTest.advance(CASE_REFERENCE);
 
         // Then
         assertThat(progress).isEqualTo(Progress.POLL_AGAIN);
@@ -121,7 +127,7 @@ class ScanExtractionServiceTest {
         when(paperScanService.recordExtraction(CASE_REFERENCE, fields)).thenReturn(true);
 
         // When
-        Progress progress = underTest.advance(CASE_REFERENCE, 2);
+        Progress progress = underTest.advance(CASE_REFERENCE);
 
         // Then
         assertThat(progress).isEqualTo(Progress.COMPLETE);
@@ -140,7 +146,7 @@ class ScanExtractionServiceTest {
         when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.failed("InvalidContent: corrupt"));
 
         // When
-        Progress progress = underTest.advance(CASE_REFERENCE, 2);
+        Progress progress = underTest.advance(CASE_REFERENCE);
 
         // Then
         assertThat(progress).isEqualTo(Progress.COMPLETE);
@@ -150,14 +156,29 @@ class ScanExtractionServiceTest {
     }
 
     @Test
-    void shouldGiveUpWhenTheAnalysisIsStillRunningAfterTheLastPoll() {
+    void shouldKeepPollingWhileTheAnalysisIsWithinItsTimeout() {
         // Given
-        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
-            PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
+        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshotSubmittedAt(
+            NOW.minus(POLL_TIMEOUT).plusSeconds(1))));
         when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.running());
 
         // When
-        Progress progress = underTest.advance(CASE_REFERENCE, MAX_POLLS - 1);
+        Progress progress = underTest.advance(CASE_REFERENCE);
+
+        // Then
+        assertThat(progress).isEqualTo(Progress.POLL_AGAIN);
+        verifyNoInteractions(systemEventExecutor);
+    }
+
+    @Test
+    void shouldGiveUpWhenTheAnalysisIsStillRunningFiveMinutesAfterItWasSubmitted() {
+        // Given
+        when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshotSubmittedAt(
+            NOW.minus(POLL_TIMEOUT))));
+        when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.running());
+
+        // When
+        Progress progress = underTest.advance(CASE_REFERENCE);
 
         // Then
         assertThat(progress).isEqualTo(Progress.COMPLETE);
@@ -173,7 +194,7 @@ class ScanExtractionServiceTest {
         when(client.getResult(OPERATION_LOCATION)).thenReturn(AnalysisOutcome.failed("late"));
 
         // When
-        underTest.advance(CASE_REFERENCE, 0);
+        underTest.advance(CASE_REFERENCE);
 
         // Then
         assertThat(runSystemEvent(State.AWAITING_SCAN_REVIEW)).isNull();
@@ -186,7 +207,7 @@ class ScanExtractionServiceTest {
             PaperScanStatus.FAILED, OPERATION_LOCATION)));
 
         // When
-        Progress progress = underTest.advance(CASE_REFERENCE, 0);
+        Progress progress = underTest.advance(CASE_REFERENCE);
 
         // Then
         assertThat(progress).isEqualTo(Progress.COMPLETE);
@@ -205,7 +226,7 @@ class ScanExtractionServiceTest {
             .thenThrow(new DocumentIntelligenceException("HTTP 503", true));
 
         // When / Then
-        assertThatThrownBy(() -> underTest.advance(CASE_REFERENCE, 0))
+        assertThatThrownBy(() -> underTest.advance(CASE_REFERENCE))
             .isInstanceOf(DocumentIntelligenceException.class);
         verifyNoInteractions(systemEventExecutor);
     }
@@ -226,10 +247,10 @@ class ScanExtractionServiceTest {
     void shouldFailTheExtractionWhenTheScanHasBeenRemovedFromTheCase() {
         // Given
         when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(new PaperScanSnapshot(
-            PaperScanStatus.AWAITING_EXTRACTION, null, null, null, null, null, null, null, List.of())));
+            PaperScanStatus.AWAITING_EXTRACTION, null, null, null, null, null, null, null, List.of(), null)));
 
         // When
-        Progress progress = underTest.advance(CASE_REFERENCE, 0);
+        Progress progress = underTest.advance(CASE_REFERENCE);
 
         // Then
         assertThat(progress).isEqualTo(Progress.COMPLETE);
@@ -249,7 +270,7 @@ class ScanExtractionServiceTest {
         when(mapper.map(result)).thenReturn(fields);
 
         // When
-        underTest.advance(CASE_REFERENCE, 0);
+        underTest.advance(CASE_REFERENCE);
 
         // Then
         InOrder inOrder = inOrder(paperScanService, propertyLocationService);
@@ -269,7 +290,7 @@ class ScanExtractionServiceTest {
         when(paperScanService.recordExtraction(CASE_REFERENCE, fields)).thenReturn(false);
 
         // When
-        underTest.advance(CASE_REFERENCE, 0);
+        underTest.advance(CASE_REFERENCE);
 
         // Then
         verifyNoInteractions(propertyLocationService);
@@ -301,7 +322,7 @@ class ScanExtractionServiceTest {
         when(propertyLocationService.locate(anyLong(), any())).thenThrow(new IllegalStateException("no court"));
 
         // When
-        Progress progress = underTest.advance(CASE_REFERENCE, 0);
+        Progress progress = underTest.advance(CASE_REFERENCE);
 
         // Then
         assertThat(progress).isEqualTo(Progress.COMPLETE);
@@ -318,7 +339,7 @@ class ScanExtractionServiceTest {
             .when(client).requireConfigured();
 
         // When / Then
-        assertThatThrownBy(() -> underTest.advance(CASE_REFERENCE, 0))
+        assertThatThrownBy(() -> underTest.advance(CASE_REFERENCE))
             .isInstanceOfSatisfying(DocumentIntelligenceException.class, e -> assertThat(e.isRetryable()).isFalse());
         verifyNoInteractions(documentFetcher);
     }
@@ -344,6 +365,12 @@ class ScanExtractionServiceTest {
 
     private static PaperScanSnapshot snapshot(PaperScanStatus status, String operationLocation) {
         return new PaperScanSnapshot(status, operationLocation, null, DOCUMENT_ID, "http://dm/documents/" + DOCUMENT_ID,
-                                     "http://dm/documents/" + DOCUMENT_ID + "/binary", "scan.pdf", "statementsOfCase", List.of());
+                                     "http://dm/documents/" + DOCUMENT_ID + "/binary", "scan.pdf", "statementsOfCase", List.of(), NOW.minusSeconds(60));
+    }
+
+    private static PaperScanSnapshot snapshotSubmittedAt(Instant submittedAt) {
+        return new PaperScanSnapshot(PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION, null, DOCUMENT_ID,
+                                     "http://dm/documents/" + DOCUMENT_ID, "binary", "scan.pdf",
+                                     "statementsOfCase", List.of(), submittedAt);
     }
 }

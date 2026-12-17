@@ -102,7 +102,7 @@ class ReviewScanExtractionTest extends BaseEventTest {
         // Given
         when(paperScanService.findSnapshot(TEST_CASE_REFERENCE)).thenReturn(Optional.of(
             new PaperScanSnapshot(PaperScanStatus.EXTRACTION_SUBMITTED, "url", null, UUID.randomUUID(), "url",
-                                  "binaryUrl", "scan.pdf", "statementsOfCase", List.of())));
+                                  "binaryUrl", "scan.pdf", "statementsOfCase", List.of(), null)));
 
         // When / Then
         assertThatThrownBy(() -> callStartHandler(PCSCase.builder().build()))
@@ -115,7 +115,7 @@ class ReviewScanExtractionTest extends BaseEventTest {
     void shouldOpenWhenTheExtractionFailed() {
         // Given
         PaperScanSnapshot failed = new PaperScanSnapshot(PaperScanStatus.FAILED, "url", "reason", UUID.randomUUID(),
-            "url", "binaryUrl", "scan.pdf", "statementsOfCase", List.of());
+            "url", "binaryUrl", "scan.pdf", "statementsOfCase", List.of(), null);
         when(paperScanService.findSnapshot(TEST_CASE_REFERENCE)).thenReturn(Optional.of(failed));
         PCSCase caseData = PCSCase.builder().build();
 
@@ -188,6 +188,6 @@ class ReviewScanExtractionTest extends BaseEventTest {
     private static PaperScanSnapshot snapshot() {
         return new PaperScanSnapshot(PaperScanStatus.EXTRACTED, null, null, UUID.randomUUID(), "url", "binaryUrl",
                                      "scan.pdf",
-                                     "statementsOfCase", List.of());
+                                     "statementsOfCase", List.of(), null);
     }
 }

@@ -4,6 +4,7 @@ import uk.gov.hmcts.ccd.sdk.type.Document;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -16,7 +17,8 @@ public record PaperScanSnapshot(
     String documentBinaryUrl,
     String documentFileName,
     String documentCategoryId,
-    List<ExtractedField> fields) {
+    List<ExtractedField> fields,
+    Instant submittedAt) {
 
     public boolean documentRemoved() {
         return documentId == null;

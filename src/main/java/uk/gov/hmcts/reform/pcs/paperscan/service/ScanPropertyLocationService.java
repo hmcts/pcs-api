@@ -16,6 +16,7 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanValueParser;
 import uk.gov.hmcts.reform.pcs.paperscan.repository.PaperScanRepository;
 import uk.gov.hmcts.reform.pcs.postcodecourt.model.EligibilityResult;
+import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.postcodecourt.service.EligibilityService;
 
 import java.util.List;
@@ -23,7 +24,7 @@ import java.util.List;
 /**
  * Gives a case its property address, country, region and court as soon as the scan has been read, so that caseworkers
  * who can only see cases for their region or court can find it to review. It does nothing unless the property address
- * was read with confidence and its postcode works out to a country.
+ * was read with confidence and its postcode works out to England or Wales.
  */
 @Slf4j
 @Service
@@ -55,7 +56,8 @@ public class ScanPropertyLocationService {
         }
 
         EligibilityResult eligibility = eligibilityService.checkEligibility(address.getPostCode(), null);
-        if (eligibility.getLegislativeCountry() == null) {
+        LegislativeCountry country = eligibility.getLegislativeCountry();
+        if (country != LegislativeCountry.ENGLAND && country != LegislativeCountry.WALES) {
             return false;
         }
         probe.setLegislativeCountry(eligibility.getLegislativeCountry());

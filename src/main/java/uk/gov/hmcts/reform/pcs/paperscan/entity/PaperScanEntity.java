@@ -63,6 +63,8 @@ public class PaperScanEntity {
 
     private String failureReason;
 
+    private Instant submittedAt;
+
     private Instant extractedAt;
 
     @OneToMany(mappedBy = "paperScan", cascade = CascadeType.ALL, orphanRemoval = true)

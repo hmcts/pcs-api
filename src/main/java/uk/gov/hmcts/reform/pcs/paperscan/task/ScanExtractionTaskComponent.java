@@ -61,16 +61,11 @@ public class ScanExtractionTaskComponent {
                 long caseReference = Long.parseLong(taskData.getCaseReference());
 
                 try {
-                    Progress progress = scanExtractionService.advance(caseReference, taskData.getPollCount());
+                    Progress progress = scanExtractionService.advance(caseReference);
                     if (progress == Progress.COMPLETE) {
                         return new CompletionHandler.OnCompleteRemove<>();
                     }
-                    return new CompletionHandler.OnCompleteReschedule<>(
-                        Schedules.fixedDelay(pollInterval),
-                        ScanExtractionTaskData.builder()
-                            .caseReference(taskData.getCaseReference())
-                            .pollCount(taskData.getPollCount() + 1)
-                            .build());
+                    return new CompletionHandler.OnCompleteReschedule<>(Schedules.fixedDelay(pollInterval), taskData);
                 } catch (Exception e) {
                     if (e instanceof CaseNotFoundException) {
                         log.info("Case {} no longer exists, so its scan extraction stops", caseReference);

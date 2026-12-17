@@ -12,6 +12,4 @@ import lombok.NoArgsConstructor;
 public class ScanExtractionTaskData {
 
     private String caseReference;
-
-    private int pollCount;
 }

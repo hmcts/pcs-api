@@ -253,6 +253,20 @@ class PaperScanServiceTest {
     }
 
     @Test
+    void shouldRecordWhenTheAnalysisWasSubmittedAndExposeItOnTheSnapshot() {
+        // Given
+        PaperScanEntity scan = scanEntity(PaperScanStatus.AWAITING_EXTRACTION);
+        when(paperScanRepository.findByPcsCaseCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(scan));
+
+        // When
+        underTest.recordSubmitted(CASE_REFERENCE, "http://document-intelligence/result", "prebuilt-layout");
+
+        // Then
+        assertThat(scan.getSubmittedAt()).isEqualTo(NOW);
+        assertThat(underTest.findSnapshot(CASE_REFERENCE).orElseThrow().submittedAt()).isEqualTo(NOW);
+    }
+
+    @Test
     void shouldReadTheSnapshotFromTheScanOfACaseAlreadyLoaded() {
         // Given
         PcsCaseEntity pcsCaseEntity = new PcsCaseEntity();

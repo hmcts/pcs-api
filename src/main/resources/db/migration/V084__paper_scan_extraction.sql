@@ -7,6 +7,7 @@ CREATE TABLE paper_scan (
   operation_location TEXT,
   model_id TEXT,
   failure_reason TEXT,
+  submitted_at TIMESTAMP WITH TIME ZONE,
   extracted_at TIMESTAMP WITH TIME ZONE,
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

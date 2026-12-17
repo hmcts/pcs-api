@@ -78,6 +78,20 @@ class ScanPropertyLocationServiceTest {
     }
 
     @Test
+    void shouldLeaveTheCaseUnlocatedWhenThePostcodeIsInAnotherCountry() {
+        // Given
+        when(eligibilityService.checkEligibility("M21 9TB", null))
+            .thenReturn(EligibilityResult.builder().legislativeCountry(LegislativeCountry.SCOTLAND).build());
+
+        // When
+        boolean located = underTest.locate(CASE_REFERENCE, List.of(address(ADDRESS, FieldOutcome.EXTRACTED)));
+
+        // Then
+        assertThat(located).isFalse();
+        verifyNoInteractions(pcsCaseService);
+    }
+
+    @Test
     void shouldLeaveTheCaseAloneWhenTheAddressWasReadWithLowConfidence() {
         // When
         boolean located = underTest.locate(CASE_REFERENCE, List.of(address(ADDRESS, FieldOutcome.LOW_CONFIDENCE)));

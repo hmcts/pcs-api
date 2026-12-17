@@ -1,5 +1,6 @@
 package uk.gov.hmcts.reform.pcs.paperscan.mapping;
 
+import org.apache.commons.lang3.StringUtils;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentPaymentFrequency;
 
@@ -33,6 +34,7 @@ public final class ScanValueParser {
     public static final Pattern POSTCODE = Pattern.compile(
         "\\b([A-Z]{1,2}\\d[A-Z\\d]?)\\s*(\\d[A-Z]{2})\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern AMOUNT = Pattern.compile("(\\d{1,3}(?:,\\d{3})+|\\d+)(\\.\\d{1,2})?");
+    private static final Pattern NUMBER = Pattern.compile("\\d[\\d,]*(?:\\.\\d+)?");
     private static final Pattern ORDINAL_SUFFIX = Pattern.compile("(?<=\\d)(st|nd|rd|th)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern NAME_SEPARATOR = Pattern.compile(
         "\\s+and\\s+|\\s+&\\s+|\\s*;\\s*|\\s*\\R\\s*", Pattern.CASE_INSENSITIVE);
@@ -213,8 +215,16 @@ public final class ScanValueParser {
         if (isBlank(text)) {
             return Optional.empty();
         }
-        Matcher matcher = AMOUNT.matcher(text);
-        if (!matcher.find()) {
+        Matcher numbers = NUMBER.matcher(text);
+        if (!numbers.find()) {
+            return Optional.empty();
+        }
+        String number = StringUtils.stripEnd(numbers.group(), ",");
+        if (numbers.find()) {
+            return Optional.empty();
+        }
+        Matcher matcher = AMOUNT.matcher(number);
+        if (!matcher.matches()) {
             return Optional.empty();
         }
         String whole = matcher.group(1).replace(",", "");

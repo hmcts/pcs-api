@@ -16,6 +16,9 @@ import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.FieldOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanFieldMapper;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -41,7 +44,8 @@ public class ScanExtractionService {
     private final ScanFieldMapper mapper;
     private final ScanPropertyLocationService propertyLocationService;
     private final SystemEventExecutor systemEventExecutor;
-    private final int maxPolls;
+    private final Duration pollTimeout;
+    private final Clock utcClock;
 
     public ScanExtractionService(PaperScanService paperScanService,
                                  LetterDocumentFetcher documentFetcher,
@@ -50,7 +54,8 @@ public class ScanExtractionService {
                                  ScanFieldMapper mapper,
                                  ScanPropertyLocationService propertyLocationService,
                                  SystemEventExecutor systemEventExecutor,
-                                 @Value("${document-intelligence.extraction.max-polls}") int maxPolls) {
+                                 Clock utcClock,
+                                 @Value("${document-intelligence.extraction.poll-timeout}") Duration pollTimeout) {
         this.paperScanService = paperScanService;
         this.documentFetcher = documentFetcher;
         this.client = client;
@@ -58,10 +63,11 @@ public class ScanExtractionService {
         this.mapper = mapper;
         this.propertyLocationService = propertyLocationService;
         this.systemEventExecutor = systemEventExecutor;
-        this.maxPolls = maxPolls;
+        this.utcClock = utcClock;
+        this.pollTimeout = pollTimeout;
     }
 
-    public Progress advance(long caseReference, int pollCount) {
+    public Progress advance(long caseReference) {
         PaperScanSnapshot scan = paperScanService.findSnapshot(caseReference)
             .orElseThrow(() -> new CaseNotFoundException(caseReference));
 
@@ -91,13 +97,18 @@ public class ScanExtractionService {
                 return Progress.COMPLETE;
             }
             default -> {
-                if (pollCount + 1 >= maxPolls) {
+                if (pollTimedOut(scan)) {
                     completeWithFailure(caseReference, "Document Intelligence did not finish reading the scan in time");
                     return Progress.COMPLETE;
                 }
                 return Progress.POLL_AGAIN;
             }
         }
+    }
+
+    private boolean pollTimedOut(PaperScanSnapshot scan) {
+        return scan.submittedAt() != null
+            && !Instant.now(utcClock).isBefore(scan.submittedAt().plus(pollTimeout));
     }
 
     /**

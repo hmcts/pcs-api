@@ -182,6 +182,6 @@ class ScanPrefillServiceTest {
 
     private static PaperScanSnapshot snapshot(ExtractedField... fields) {
         return new PaperScanSnapshot(PaperScanStatus.EXTRACTED, null, null, UUID.randomUUID(), "http://dm/documents/1",
-                                     "http://dm/documents/1/binary", "scan.pdf", "statementsOfCase", List.of(fields));
+                                     "http://dm/documents/1/binary", "scan.pdf", "statementsOfCase", List.of(fields), null);
     }
 }

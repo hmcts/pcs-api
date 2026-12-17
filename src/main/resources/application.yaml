@@ -593,6 +593,6 @@ document-intelligence:
   extraction:
     initial-delay: ${DOCUMENT_INTELLIGENCE_INITIAL_DELAY:5s}
     poll-interval: ${DOCUMENT_INTELLIGENCE_POLL_INTERVAL:3s}
-    max-polls: ${DOCUMENT_INTELLIGENCE_MAX_POLLS:100}
+    poll-timeout: ${DOCUMENT_INTELLIGENCE_POLL_TIMEOUT:5m}
     max-retries: ${DOCUMENT_INTELLIGENCE_MAX_RETRIES:5}
     backoff-delay: ${DOCUMENT_INTELLIGENCE_BACKOFF_DELAY:30s}
