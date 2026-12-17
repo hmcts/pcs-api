@@ -19,23 +19,21 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class GatewayTokenProviderTest {
+class DocumentIntelligenceTokenProviderTest {
 
     private static final Instant NOW = Instant.parse("2026-12-17T10:00:00Z");
 
     private TokenCredential credential;
-    private GatewayTokenProvider underTest;
+    private DocumentIntelligenceTokenProvider underTest;
 
     @BeforeEach
     void setUp() {
         credential = mock(TokenCredential.class);
-        DocumentIntelligenceProperties properties = new DocumentIntelligenceProperties();
-        properties.setTokenAudience("b3bfa0f5-faa5-4d10-bba0-e284144aea89");
-        underTest = new GatewayTokenProvider(properties, () -> credential, Clock.fixed(NOW, ZoneOffset.UTC));
+        underTest = new DocumentIntelligenceTokenProvider(() -> credential, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
-    void shouldRequestATokenForTheGatewayAppDefaultScope() {
+    void shouldRequestATokenForTheCognitiveServicesDefaultScope() {
         // Given
         when(credential.getTokenSync(any())).thenReturn(token("token-1", NOW.plusSeconds(3600)));
 
@@ -47,7 +45,7 @@ class GatewayTokenProviderTest {
         ArgumentCaptor<TokenRequestContext> context = ArgumentCaptor.forClass(TokenRequestContext.class);
         verify(credential).getTokenSync(context.capture());
         assertThat(context.getValue().getScopes())
-            .containsExactly("api://b3bfa0f5-faa5-4d10-bba0-e284144aea89/.default");
+            .containsExactly("https://cognitiveservices.azure.com/.default");
     }
 
     @Test

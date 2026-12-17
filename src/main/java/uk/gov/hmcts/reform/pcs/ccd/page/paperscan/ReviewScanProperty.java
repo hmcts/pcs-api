@@ -26,7 +26,7 @@ public class ReviewScanProperty implements CcdPageConfiguration {
                 .optional(AddressUK::getCountry)
                 .mandatoryWithLabel(AddressUK::getPostCode, "Postcode")
             .done()
-            .mandatory(PCSCase::getLegislativeCountry);
+            .mandatoryWithLabel(PCSCase::getLegislativeCountry, "Which country is the property in?");
     }
 
     private AboutToStartOrSubmitResponse<PCSCase, State> midEvent(CaseDetails<PCSCase, State> details,

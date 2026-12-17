@@ -13,15 +13,16 @@ import java.time.OffsetDateTime;
 import java.util.function.Supplier;
 
 /**
- * Entra token for the AI Gateway, acquired with {@link com.azure.identity.DefaultAzureCredential} so that it works
- * with a managed identity in AKS and with {@code az login} locally.
+ * Entra token for Azure Document Intelligence, acquired with {@link com.azure.identity.DefaultAzureCredential} so
+ * that it works with a managed identity in AKS and with {@code az login} locally.
  */
 @Component
-public class GatewayTokenProvider {
+public class DocumentIntelligenceTokenProvider {
+
+    static final String SCOPE = "https://cognitiveservices.azure.com/.default";
 
     private static final Duration REFRESH_MARGIN = Duration.ofMinutes(5);
 
-    private final DocumentIntelligenceProperties properties;
     private final Supplier<TokenCredential> credentialFactory;
     private final Clock clock;
 
@@ -29,13 +30,11 @@ public class GatewayTokenProvider {
     private AccessToken cachedToken;
 
     @Autowired
-    public GatewayTokenProvider(DocumentIntelligenceProperties properties) {
-        this(properties, () -> new DefaultAzureCredentialBuilder().build(), Clock.systemUTC());
+    public DocumentIntelligenceTokenProvider() {
+        this(() -> new DefaultAzureCredentialBuilder().build(), Clock.systemUTC());
     }
 
-    GatewayTokenProvider(DocumentIntelligenceProperties properties, Supplier<TokenCredential> credentialFactory,
-                         Clock clock) {
-        this.properties = properties;
+    DocumentIntelligenceTokenProvider(Supplier<TokenCredential> credentialFactory, Clock clock) {
         this.credentialFactory = credentialFactory;
         this.clock = clock;
     }
@@ -45,9 +44,7 @@ public class GatewayTokenProvider {
             if (credential == null) {
                 credential = credentialFactory.get();
             }
-            TokenRequestContext context = new TokenRequestContext()
-                .addScopes("api://" + properties.getTokenAudience() + "/.default");
-            cachedToken = credential.getTokenSync(context);
+            cachedToken = credential.getTokenSync(new TokenRequestContext().addScopes(SCOPE));
         }
         return cachedToken.getToken();
     }

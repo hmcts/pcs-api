@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressMapper;
 import uk.gov.hmcts.reform.pcs.paperscan.entity.PaperScanStatus;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ExtractedField;
+import uk.gov.hmcts.reform.pcs.paperscan.mapping.FieldOutcome;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanField;
 import uk.gov.hmcts.reform.pcs.paperscan.mapping.ScanValueParser;
 import uk.gov.hmcts.reform.pcs.paperscan.repository.PaperScanRepository;
@@ -21,8 +22,8 @@ import java.util.List;
 
 /**
  * Gives a case its property address, country, region and court as soon as the scan has been read, so that caseworkers
- * who can only see cases for their region or court can find it to review. It does nothing when the scan gave no
- * property postcode that works out to a country, and the review sets them as it always has.
+ * who can only see cases for their region or court can find it to review. It does nothing unless the property address
+ * was read with confidence and its postcode works out to a country; the review sets them as it always has.
  */
 @Slf4j
 @Service
@@ -38,7 +39,7 @@ public class ScanPropertyLocationService {
     public boolean locate(long caseReference, List<ExtractedField> fields) {
         PCSCase probe = PCSCase.builder().build();
         boolean read = fields.stream()
-            .filter(field -> field.field() == ScanField.PROPERTY_ADDRESS && field.outcome().hasUsableValue())
+            .filter(field -> field.field() == ScanField.PROPERTY_ADDRESS && field.outcome() == FieldOutcome.EXTRACTED)
             .anyMatch(field -> field.field().applyTo(probe, field.text()));
         AddressUK address = probe.getPropertyAddress();
         if (!read || address.getPostCode() == null

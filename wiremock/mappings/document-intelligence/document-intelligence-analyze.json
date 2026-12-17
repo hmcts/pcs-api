@@ -1,0 +1,15 @@
+{
+  "name": "Document Intelligence - start analysis",
+  "scenarioName": "document-intelligence-analysis",
+  "newScenarioState": "Started",
+  "request": {
+    "method": "POST",
+    "urlPathPattern": "/documentintelligence/documentModels/[A-Za-z0-9._-]+:analyze"
+  },
+  "response": {
+    "status": 202,
+    "headers": {
+      "Operation-Location": "{{request.baseUrl}}/documentintelligence/documentModels/prebuilt-layout/analyzeResults/stub-n5-n119?api-version=2024-11-30"
+    }
+  }
+}

@@ -298,22 +298,33 @@ docker compose -f docker-compose-wiremock.yml up -d
 
 ### Creating a case from a scanned paper claim
 
-The "Create case from paper" event takes a scanned N5 and N119, reads it with Azure Document Intelligence through the
-HMCTS AI Gateway, and moves the case to "Awaiting Scan Review", where "Review scan extraction" shows the values read
-for a caseworker to correct and submit. What was read, with its confidence and page, is on the "Extracted from scan"
-tab.
+The "Create case from paper" event takes a scanned N5 and N119, reads it with Azure Document Intelligence, and moves the
+case to "Awaiting Scan Review", where "Review scan extraction" shows the values read for a caseworker to correct and
+submit. What was read, with its confidence and page, is on the "Extracted from scan" tab.
 
-By default pcs-api calls the WireMock stub in `wiremock/mappings/ai-gateway` (start it as above) and sends no
-credentials. To use the sandbox gateway set these before starting pcs-api, and run `az login` (or use an identity
-onboarded to the gateway):
+pcs-api calls the PCS-owned Document Intelligence resource directly, with an Entra token for
+`https://cognitiveservices.azure.com/.default` acquired through `DefaultAzureCredential`. There are no keys: in AKS it
+uses the pod's managed identity, and locally it uses `az login`. The resource endpoint is
+`https://pcs-document-intelligence-<env>.cognitiveservices.azure.com`.
+
+By default pcs-api calls the WireMock stub in `wiremock/mappings/document-intelligence` (start it as above) and sends no
+credentials. To use the real resource, sign in with an account that has the Cognitive Services User role on it, and set
+these before starting pcs-api:
 
 ```
-DOCUMENT_INTELLIGENCE_BASE_URL=https://ai-gateway.sandbox.platform.hmcts.net/ai/platform/v1/document-intelligence
+az login
+DOCUMENT_INTELLIGENCE_ENDPOINT=https://pcs-document-intelligence-aat.cognitiveservices.azure.com
 DOCUMENT_INTELLIGENCE_AUTH_ENABLED=true
-DOCUMENT_INTELLIGENCE_SUBSCRIPTION_KEY=<APIM subscription key>
 ```
 
 The other settings (`api-version`, model, polling and retries) are under `document-intelligence` in `application.yaml`.
+
+Uploading the scan needs the local document services described under [Document Management](#document-management). Set
+`LOCAL_DOC_SERVICES=true` before running `bootWithCCD`: `docker-compose-documents.yml` maps `host.docker.internal` to the
+host in the dm-store container, which dm-store needs to validate CDAM's service-to-service calls, and `build.gradle` sets
+`CCD_DOCUMENT_URL_PATTERN=http://localhost:4506/documents/[A-Za-z0-9-]+.*` and `DM_STORE_APP_URL=http://localhost:4506`.
+If a dm-store container created before that mapping existed is still running, remove it with
+`docker rm -f dm-store` so it is recreated.
 
 ### Running with Wiremock in Preview environment
 

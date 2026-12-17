@@ -17,7 +17,7 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Runs the client against the mappings in wiremock/mappings/ai-gateway, the stub used for local runs.
+ * Runs the client against the mappings in wiremock/mappings/document-intelligence, the stub used for local runs.
  */
 class DocumentIntelligenceStubTest {
 
@@ -30,7 +30,7 @@ class DocumentIntelligenceStubTest {
         stub.start();
 
         DocumentIntelligenceProperties properties = new DocumentIntelligenceProperties();
-        properties.setBaseUrl(stub.baseUrl() + "/ai/platform/v1/document-intelligence");
+        properties.setEndpoint(stub.baseUrl());
         properties.setEnvironment("local");
         properties.setApiVersion("2024-11-30");
         properties.setModelId("prebuilt-layout");
@@ -51,7 +51,7 @@ class DocumentIntelligenceStubTest {
         AnalysisOutcome secondPoll = client.getResult(location);
 
         // Then
-        assertThat(location).startsWith(stub.baseUrl() + "/ai/platform/v1/document-intelligence/documentModels/");
+        assertThat(location).startsWith(stub.baseUrl() + "/documentintelligence/documentModels/");
         assertThat(firstPoll.state()).isEqualTo(State.RUNNING);
         assertThat(secondPoll.state()).isEqualTo(State.SUCCEEDED);
 

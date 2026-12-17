@@ -26,7 +26,8 @@ public class ReviewScanDailyRent implements CcdPageConfiguration {
             .label("reviewScanDailyRent-lineSeparator", "---")
             .readonly(PCSCase::getPaperScanDailyRate)
             .complex(PCSCase::getRentDetails)
-                .readonly(RentDetails::getFormattedCalculatedDailyCharge)
+                .readonlyWithLabel(RentDetails::getFormattedCalculatedDailyCharge,
+                                   "Daily rent calculated from the rent")
                 .mandatory(RentDetails::getPerDayCorrect)
                 .mandatory(RentDetails::getAmendedDailyCharge, "rentDetails_PerDayCorrect=\"NO\"")
             .done();

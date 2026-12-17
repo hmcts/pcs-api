@@ -15,6 +15,7 @@ public record PaperScanSnapshot(
     String documentUrl,
     String documentBinaryUrl,
     String documentFileName,
+    String documentCategoryId,
     List<ExtractedField> fields) {
 
     public boolean documentRemoved() {
@@ -29,6 +30,7 @@ public record PaperScanSnapshot(
             .url(documentUrl)
             .binaryUrl(documentBinaryUrl)
             .filename(documentFileName)
+            .categoryId(documentCategoryId)
             .build();
     }
 }

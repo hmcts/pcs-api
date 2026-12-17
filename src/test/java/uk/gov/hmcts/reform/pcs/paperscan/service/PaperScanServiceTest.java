@@ -155,6 +155,20 @@ class PaperScanServiceTest {
     }
 
     @Test
+    void shouldKeepTheCategoryOfTheScanOnItsDocument() {
+        // Given
+        PaperScanEntity scan = scanEntity(PaperScanStatus.EXTRACTED);
+        scan.getDocument().setCategoryId(CaseFileCategory.STATEMENTS_OF_CASE.getId());
+        when(paperScanRepository.findByPcsCaseCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(scan));
+
+        // When
+        PaperScanSnapshot snapshot = underTest.findSnapshot(CASE_REFERENCE).orElseThrow();
+
+        // Then
+        assertThat(snapshot.toDocument().getCategoryId()).isEqualTo(CaseFileCategory.STATEMENTS_OF_CASE.getId());
+    }
+
+    @Test
     void shouldNotOverwriteAReviewedScanWithALateResult() {
         // Given
         PaperScanEntity scan = scanEntity(PaperScanStatus.REVIEWED);
@@ -195,7 +209,7 @@ class PaperScanServiceTest {
         when(paperScanRepository.findByPcsCaseCaseReference(CASE_REFERENCE)).thenReturn(Optional.of(scan));
 
         // When
-        underTest.recordSubmitted(CASE_REFERENCE, "http://gateway/result", "prebuilt-layout");
+        underTest.recordSubmitted(CASE_REFERENCE, "http://document-intelligence/result", "prebuilt-layout");
 
         // Then
         assertThat(scan.getStatus()).isEqualTo(PaperScanStatus.REVIEWED);

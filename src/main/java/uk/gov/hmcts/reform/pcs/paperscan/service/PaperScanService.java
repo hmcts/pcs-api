@@ -138,7 +138,8 @@ public class PaperScanService {
                                      document == null ? null : document.getDocumentId(),
                                      document == null ? null : document.getUrl(),
                                      document == null ? null : document.getBinaryUrl(),
-                                     document == null ? null : document.getFileName(), fields);
+                                     document == null ? null : document.getFileName(),
+                                     document == null ? null : document.getCategoryId(), fields);
     }
 
     private static PaperScanFieldEntity toEntity(ExtractedField field) {

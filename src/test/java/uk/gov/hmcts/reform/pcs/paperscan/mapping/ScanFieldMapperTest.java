@@ -19,12 +19,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Runs against results the sandbox AI Gateway returned for the blank N5 and N119 and for copies filled in with made-up
- * people (wiremock/__files/ai-gateway).
+ * Runs against results Document Intelligence returned for the blank N5 and N119 and for copies filled in with made-up
+ * people (wiremock/__files/document-intelligence).
  */
 class ScanFieldMapperTest {
 
-    private static final String FIXTURES = "wiremock/__files/ai-gateway/";
+    private static final String FIXTURES = "wiremock/__files/document-intelligence/";
 
     private final ObjectMapper objectMapper = new JacksonConfiguration().getMapper();
 
@@ -115,7 +115,8 @@ class ScanFieldMapperTest {
             .returns(9, ExtractedField::pageNumber);
         assertThat(field(fields, ScanField.TENANCY_START_DATE).pageNumber()).isEqualTo(10);
         assertThat(field(fields, ScanField.RENT_AMOUNT).text()).isEqualTo("£ 650.00");
-        assertThat(field(fields, ScanField.RENT_FREQUENCY).text()).isEqualTo("month");
+        assertThat(field(fields, ScanField.RENT_FREQUENCY)).returns("month", ExtractedField::text)
+            .extracting(ExtractedField::printedLabel).asString().containsIgnoringCase("month");
         assertThat(field(fields, ScanField.DAILY_RENT).text()).contains("21.37");
     }
 

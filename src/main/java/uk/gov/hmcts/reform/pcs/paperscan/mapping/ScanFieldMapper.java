@@ -156,7 +156,7 @@ public class ScanFieldMapper {
         }
         String text = ticked.stream().map(item -> optionName(item.label()))
             .collect(Collectors.joining(", "));
-        return Optional.of(new Found(clean(options.getFirst().label()), text, minConfidence(ticked),
+        return Optional.of(new Found(clean(ticked.getFirst().label()), text, minConfidence(ticked),
                                      ticked.getFirst().page()));
     }
 

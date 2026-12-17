@@ -131,6 +131,7 @@ class ReviewScanExtractionTest extends BaseEventTest {
     }
 
     private static PaperScanSnapshot snapshot() {
-        return new PaperScanSnapshot(null, null, null, UUID.randomUUID(), "url", "binaryUrl", "scan.pdf", List.of());
+        return new PaperScanSnapshot(null, null, null, UUID.randomUUID(), "url", "binaryUrl", "scan.pdf",
+                                     "statementsOfCase", List.of());
     }
 }

@@ -1,11 +1,11 @@
 {
-  "name": "AI Gateway Document Intelligence - first poll is still running",
+  "name": "Document Intelligence - first poll is still running",
   "scenarioName": "document-intelligence-analysis",
   "requiredScenarioState": "Started",
   "newScenarioState": "Succeeded",
   "request": {
     "method": "GET",
-    "urlPathPattern": "/ai/platform/v1/document-intelligence/documentModels/[A-Za-z0-9._-]+/analyzeResults/stub-n5-n119"
+    "urlPathPattern": "/documentintelligence/documentModels/[A-Za-z0-9._-]+/analyzeResults/stub-n5-n119"
   },
   "response": {
     "status": 200,

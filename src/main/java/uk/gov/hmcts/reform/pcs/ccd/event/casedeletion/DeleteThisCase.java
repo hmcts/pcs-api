@@ -27,7 +27,8 @@ public class DeleteThisCase implements CCDConfig<PCSCase, State, UserRole> {
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
         new PageBuilder(configBuilder
                 .decentralisedEvent(EventId.deleteThisCase.name(), this::submit)
-                .forStates(State.AWAITING_SUBMISSION_TO_HMCTS, State.PENDING_CASE_ISSUED)
+                .forStates(State.AWAITING_SUBMISSION_TO_HMCTS, State.PENDING_CASE_ISSUED,
+                           State.AWAITING_SCAN_EXTRACTION, State.AWAITING_SCAN_REVIEW)
                 .name("Delete this case")
                 .ttlIncrement(0)
                 .showCondition(ShowConditions.featureFlagsEnabled(DELETE_UNISSUED_CLAIM))

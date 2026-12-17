@@ -1,0 +1,14 @@
+{
+  "name": "Document Intelligence - later polls return the N5 and N119 result",
+  "scenarioName": "document-intelligence-analysis",
+  "requiredScenarioState": "Succeeded",
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/documentintelligence/documentModels/[A-Za-z0-9._-]+/analyzeResults/stub-n5-n119"
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "bodyFileName": "document-intelligence/n5-n119-filled.json"
+  }
+}

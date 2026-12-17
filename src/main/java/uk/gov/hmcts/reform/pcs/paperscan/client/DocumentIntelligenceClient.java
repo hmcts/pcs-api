@@ -21,25 +21,24 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Calls Document Intelligence through the HMCTS AI Gateway. Analysis is asynchronous: {@link #startAnalysis} returns
- * the gateway URL from the {@code Operation-Location} header and {@link #getResult} reads it once.
+ * Calls the PCS Azure Document Intelligence resource. Analysis is asynchronous: {@link #startAnalysis} returns
+ * the resource URL from the {@code Operation-Location} header and {@link #getResult} reads it once.
  */
 @Slf4j
 @Component
 public class DocumentIntelligenceClient {
 
-    static final String SUBSCRIPTION_KEY_HEADER = "Ocp-Apim-Subscription-Key";
     static final String OPERATION_LOCATION_HEADER = "Operation-Location";
     static final String CONTENT_FILTERED = "content_filtered";
     static final String NOT_CONFIGURED = "Document Intelligence is not configured in this environment";
 
     private final DocumentIntelligenceProperties properties;
-    private final GatewayTokenProvider tokenProvider;
+    private final DocumentIntelligenceTokenProvider tokenProvider;
     private final ObjectMapper objectMapper;
     private final RestClient restClient;
 
     public DocumentIntelligenceClient(DocumentIntelligenceProperties properties,
-                                      GatewayTokenProvider tokenProvider,
+                                      DocumentIntelligenceTokenProvider tokenProvider,
                                       ObjectMapper objectMapper) {
         this.properties = properties;
         this.tokenProvider = tokenProvider;
@@ -52,25 +51,25 @@ public class DocumentIntelligenceClient {
     }
 
     /**
-     * Starts the analysis of a document and returns the gateway URL to poll for the result.
-     */
-    /**
-     * Fails at once, without retries, where there is no gateway to call: with credentials off the client can only talk
-     * to the local stub, and with them on it needs the subscription key.
+     * Fails at once, without retries, where there is no Document Intelligence to call: with authentication on the
+     * client needs the resource endpoint, and with it off it can only talk to the local stub.
      */
     public void requireConfigured() {
-        boolean usable = properties.isAuthenticationEnabled()
-            ? StringUtils.isNotBlank(properties.getSubscriptionKey())
-            : DocumentIntelligenceProperties.LOCAL_ENVIRONMENT.equals(properties.getEnvironment());
+        boolean usable = StringUtils.isNotBlank(properties.getEndpoint())
+            && (properties.isAuthenticationEnabled()
+                || DocumentIntelligenceProperties.LOCAL_ENVIRONMENT.equals(properties.getEnvironment()));
         if (!usable) {
             throw new DocumentIntelligenceException(NOT_CONFIGURED, false);
         }
     }
 
+    /**
+     * Starts the analysis of a document and returns the resource URL to poll for the result.
+     */
     public String startAnalysis(byte[] document) {
         requireConfigured();
-        URI uri = UriComponentsBuilder.fromUriString(properties.getBaseUrl())
-            .path("/documentModels/{modelId}:analyze")
+        URI uri = UriComponentsBuilder.fromUriString(StringUtils.removeEnd(properties.getEndpoint(), "/"))
+            .path("/documentintelligence/documentModels/{modelId}:analyze")
             .queryParam("api-version", properties.getApiVersion())
             .queryParamIfPresent("features", Optional.ofNullable(properties.getFeatures())
                 .filter(features -> !features.isBlank()))
@@ -80,7 +79,7 @@ public class DocumentIntelligenceClient {
 
         Map<String, String> body = Map.of("base64Source", Base64.getEncoder().encodeToString(document));
 
-        GatewayResponse response = call(restClient.post()
+        ServiceResponse response = call(restClient.post()
                                             .uri(uri)
                                             .contentType(MediaType.APPLICATION_JSON)
                                             .body(body));
@@ -91,20 +90,20 @@ public class DocumentIntelligenceClient {
 
         String operationLocation = response.headers().getFirst(OPERATION_LOCATION_HEADER);
         if (operationLocation == null || operationLocation.isBlank()) {
-            throw new DocumentIntelligenceException("The gateway accepted the document but sent no "
+            throw new DocumentIntelligenceException("Document Intelligence accepted the document but sent no "
                                                         + OPERATION_LOCATION_HEADER, true);
         }
-        requireGatewayLocation(operationLocation);
+        requireResourceLocation(operationLocation);
         return operationLocation;
     }
 
     public AnalysisOutcome getResult(String operationLocation) {
-        requireGatewayLocation(operationLocation);
+        requireResourceLocation(operationLocation);
 
-        GatewayResponse response = call(restClient.get().uri(URI.create(operationLocation)));
+        ServiceResponse response = call(restClient.get().uri(URI.create(operationLocation)));
 
         if (response.status().value() == 400 && CONTENT_FILTERED.equals(errorCode(response.body()))) {
-            return AnalysisOutcome.failed("The gateway's content safety filter blocked the document");
+            return AnalysisOutcome.failed("The content safety filter blocked the document");
         }
         if (!response.status().is2xxSuccessful()) {
             throw failure("Reading the analysis result", response);
@@ -125,17 +124,21 @@ public class DocumentIntelligenceClient {
         };
     }
 
-    private GatewayResponse call(RestClient.RequestHeadersSpec<?> request) {
-        RestClient.RequestHeadersSpec<?> authenticated = request.headers(this::addCredentials);
+    private ServiceResponse call(RestClient.RequestHeadersSpec<?> request) {
+        RestClient.RequestHeadersSpec<?> authenticated = request;
+        if (properties.isAuthenticationEnabled()) {
+            String token = acquireToken();
+            authenticated = request.headers(headers -> headers.setBearerAuth(token));
+        }
         try {
-            return authenticated.exchange((req, res) -> new GatewayResponse(
+            return authenticated.exchange((req, res) -> new ServiceResponse(
                 res.getStatusCode(), res.getHeaders(), new String(res.getBody().readAllBytes(),
                                                                    StandardCharsets.UTF_8)));
         } catch (Exception e) {
             boolean stubDown = !properties.isAuthenticationEnabled() && causedByRefusedConnection(e);
             throw new DocumentIntelligenceException(
-                stubDown ? NOT_CONFIGURED + ": nothing is listening at " + properties.getBaseUrl()
-                    : "Could not reach the AI Gateway: " + e.getMessage(), !stubDown, e);
+                stubDown ? NOT_CONFIGURED + ": nothing is listening at " + properties.getEndpoint()
+                    : "Could not reach Document Intelligence: " + e.getMessage(), !stubDown, e);
         }
     }
 
@@ -148,24 +151,25 @@ public class DocumentIntelligenceClient {
         return false;
     }
 
-    private void addCredentials(HttpHeaders headers) {
-        if (!properties.isAuthenticationEnabled()) {
-            return;
+    private String acquireToken() {
+        try {
+            return tokenProvider.getToken();
+        } catch (RuntimeException e) {
+            throw new DocumentIntelligenceException("Could not authenticate to Document Intelligence: "
+                                                        + e.getMessage(), false, e);
         }
-        headers.setBearerAuth(tokenProvider.getToken());
-        headers.set(SUBSCRIPTION_KEY_HEADER, properties.getSubscriptionKey());
     }
 
-    // The bearer token and subscription key go with every call, so only the configured gateway may be followed.
-    private void requireGatewayLocation(String location) {
-        URI gateway = URI.create(properties.getBaseUrl());
+    // The bearer token goes with every call, so only the configured Document Intelligence host may be followed.
+    private void requireResourceLocation(String location) {
+        URI resource = URI.create(properties.getEndpoint());
         URI target = URI.create(location);
-        boolean sameOrigin = gateway.getScheme().equalsIgnoreCase(target.getScheme())
-            && gateway.getHost().equalsIgnoreCase(target.getHost())
-            && effectivePort(gateway) == effectivePort(target);
+        boolean sameOrigin = resource.getScheme().equalsIgnoreCase(target.getScheme())
+            && resource.getHost().equalsIgnoreCase(target.getHost())
+            && effectivePort(resource) == effectivePort(target);
         if (!sameOrigin) {
             throw new DocumentIntelligenceException(
-                "Refusing to follow an Operation-Location outside the configured gateway", false);
+                "Refusing to follow an Operation-Location outside the configured Document Intelligence host", false);
         }
     }
 
@@ -176,7 +180,7 @@ public class DocumentIntelligenceClient {
         return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
     }
 
-    private DocumentIntelligenceException failure(String action, GatewayResponse response) {
+    private DocumentIntelligenceException failure(String action, ServiceResponse response) {
         int status = response.status().value();
         boolean retryable = status == 408 || status == 429 || status >= 500;
         String code = errorCode(response.body());
@@ -208,6 +212,6 @@ public class DocumentIntelligenceClient {
         return error.code() == null ? error.message() : error.code() + ": " + error.message();
     }
 
-    private record GatewayResponse(HttpStatusCode status, HttpHeaders headers, String body) {
+    private record ServiceResponse(HttpStatusCode status, HttpHeaders headers, String body) {
     }
 }

@@ -66,7 +66,7 @@ class ScanPropertyLocationServiceTest {
         when(addressMapper.toAddressEntityAndNormalise(any())).thenReturn(addressEntity);
 
         // When
-        boolean located = underTest.locate(CASE_REFERENCE, List.of(address(ADDRESS, FieldOutcome.LOW_CONFIDENCE)));
+        boolean located = underTest.locate(CASE_REFERENCE, List.of(address(ADDRESS, FieldOutcome.EXTRACTED)));
 
         // Then
         assertThat(located).isTrue();
@@ -78,11 +78,21 @@ class ScanPropertyLocationServiceTest {
     }
 
     @Test
+    void shouldLeaveTheCaseAloneWhenTheAddressWasReadWithLowConfidence() {
+        // When
+        boolean located = underTest.locate(CASE_REFERENCE, List.of(address(ADDRESS, FieldOutcome.LOW_CONFIDENCE)));
+
+        // Then
+        assertThat(located).isFalse();
+        verifyNoInteractions(eligibilityService, pcsCaseService);
+    }
+
+    @Test
     void shouldLeaveTheCaseAloneWhenThePostcodeIsNotAPostcode() {
         // When
         boolean located = underTest.locate(CASE_REFERENCE,
                                            List.of(address("14 Acacia Avenue\t\tManchester\t\tM21 9T8",
-                                                           FieldOutcome.LOW_CONFIDENCE)));
+                                                           FieldOutcome.EXTRACTED)));
 
         // Then
         assertThat(located).isFalse();

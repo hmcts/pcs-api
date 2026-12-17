@@ -47,7 +47,7 @@ class ScanExtractionServiceTest {
 
     private static final long CASE_REFERENCE = 1234L;
     private static final UUID DOCUMENT_ID = UUID.randomUUID();
-    private static final String OPERATION_LOCATION = "http://gateway/documentModels/prebuilt-layout/analyzeResults/1";
+    private static final String OPERATION_LOCATION = "http://document-intelligence/documentModels/prebuilt-layout/analyzeResults/1";
     private static final int MAX_POLLS = 5;
 
     @Mock
@@ -196,7 +196,7 @@ class ScanExtractionServiceTest {
     }
 
     @Test
-    void shouldLetAGatewayErrorPropagateSoTheTaskIsRetried() {
+    void shouldLetADocumentIntelligenceErrorPropagateSoTheTaskIsRetried() {
         // Given
         when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
             PaperScanStatus.EXTRACTION_SUBMITTED, OPERATION_LOCATION)));
@@ -225,7 +225,7 @@ class ScanExtractionServiceTest {
     void shouldFailTheExtractionWhenTheScanHasBeenRemovedFromTheCase() {
         // Given
         when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(new PaperScanSnapshot(
-            PaperScanStatus.AWAITING_EXTRACTION, null, null, null, null, null, null, List.of())));
+            PaperScanStatus.AWAITING_EXTRACTION, null, null, null, null, null, null, null, List.of())));
 
         // When
         Progress progress = underTest.advance(CASE_REFERENCE, 0);
@@ -295,7 +295,7 @@ class ScanExtractionServiceTest {
     }
 
     @Test
-    void shouldFailBeforeDownloadingTheScanWhenNoGatewayIsConfigured() {
+    void shouldFailBeforeDownloadingTheScanWhenDocumentIntelligenceIsNotConfigured() {
         // Given
         when(paperScanService.findSnapshot(CASE_REFERENCE)).thenReturn(Optional.of(snapshot(
             PaperScanStatus.AWAITING_EXTRACTION, null)));
@@ -329,6 +329,6 @@ class ScanExtractionServiceTest {
 
     private static PaperScanSnapshot snapshot(PaperScanStatus status, String operationLocation) {
         return new PaperScanSnapshot(status, operationLocation, null, DOCUMENT_ID, "http://dm/documents/" + DOCUMENT_ID,
-                                     "http://dm/documents/" + DOCUMENT_ID + "/binary", "scan.pdf", List.of());
+                                     "http://dm/documents/" + DOCUMENT_ID + "/binary", "scan.pdf", "statementsOfCase", List.of());
     }
 }

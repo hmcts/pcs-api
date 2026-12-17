@@ -101,7 +101,7 @@ class PaperScanViewTest {
     void shouldShowAScanWhoseDocumentWasRemovedAsRemoved() {
         // Given
         when(paperScanService.snapshotOf(any(PcsCaseEntity.class))).thenReturn(Optional.of(new PaperScanSnapshot(
-            PaperScanStatus.EXTRACTED, null, null, null, null, null, null, List.of())));
+            PaperScanStatus.EXTRACTED, null, null, null, null, null, null, null, List.of())));
         PCSCase pcsCase = PCSCase.builder().build();
 
         // When
@@ -121,6 +121,6 @@ class PaperScanViewTest {
     private static PaperScanSnapshot snapshot(PaperScanStatus status, String failureReason,
                                               ExtractedField... fields) {
         return new PaperScanSnapshot(status, null, failureReason, UUID.randomUUID(), "http://dm/documents/1",
-                                     "http://dm/documents/1/binary", "scan.pdf", List.of(fields));
+                                     "http://dm/documents/1/binary", "scan.pdf", "statementsOfCase", List.of(fields));
     }
 }

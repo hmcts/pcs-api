@@ -17,6 +17,8 @@ import java.util.EnumSet;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
 import static uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole.SYSTEM_USER;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.State.AWAITING_SCAN_EXTRACTION;
+import static uk.gov.hmcts.reform.pcs.ccd.domain.State.AWAITING_SCAN_REVIEW;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.AWAITING_SUBMISSION_TO_HMCTS;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.PENDING_CASE_ISSUED;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.State.PendingDisposal;
@@ -30,7 +32,8 @@ public class MarkCaseForDeletion implements CCDConfig<PCSCase, State, UserRole> 
     public void configureDecentralised(DecentralisedConfigBuilder<PCSCase, State, UserRole> configBuilder) {
         configBuilder
             .decentralisedEvent(RetainAndDisposePolicy.DISPOSAL_EVENT_ID, this::submit)
-            .forStateTransition(EnumSet.of(AWAITING_SUBMISSION_TO_HMCTS, PENDING_CASE_ISSUED), PendingDisposal)
+            .forStateTransition(EnumSet.of(AWAITING_SUBMISSION_TO_HMCTS, PENDING_CASE_ISSUED,
+                                           AWAITING_SCAN_EXTRACTION, AWAITING_SCAN_REVIEW), PendingDisposal)
             .name("Mark draft for disposal")
             .description("Move an inactive unissued claim into its disposal state")
             .showCondition(NEVER_SHOW)

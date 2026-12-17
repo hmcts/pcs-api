@@ -74,4 +74,14 @@ class DeleteThisCaseTest extends BaseEventTest {
         // Then
         assertThat(submitResponse.getState()).isNull();
     }
+
+    @Test
+    void shouldBeAvailableWhileAScanIsBeingReadOrReviewed() {
+        // Given
+        setEventUnderTest(underTest);
+
+        // Then
+        assertThat(configuredEvent.getPreState())
+            .contains(State.AWAITING_SCAN_EXTRACTION, State.AWAITING_SCAN_REVIEW);
+    }
 }
