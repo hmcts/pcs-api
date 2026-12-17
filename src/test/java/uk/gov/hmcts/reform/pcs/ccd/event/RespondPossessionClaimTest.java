@@ -46,6 +46,7 @@ import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.strategy.Citizen
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.strategy.LegalRepStartEventStrategy;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.strategy.LegalRepSubmissionEventStrategy;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.strategy.SubmitResponseFactory;
+import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.ClaimantProvidedCaseFieldsHydrator;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.DefendantOnlyDraftBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.PossessionClaimDraftBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.event.respondpossessionclaim.utils.PossessionClaimMerger;
@@ -71,6 +72,7 @@ import uk.gov.hmcts.reform.pcs.ccd.util.SelectedPartyRetriever;
 import uk.gov.hmcts.reform.pcs.ccd.view.CaseDetailsTabView;
 import uk.gov.hmcts.reform.pcs.ccd.view.NoticeOfPossessionView;
 import uk.gov.hmcts.reform.pcs.ccd.view.RentArrearsView;
+import uk.gov.hmcts.reform.pcs.ccd.view.RentDetailsView;
 import uk.gov.hmcts.reform.pcs.ccd.view.TenancyLicenceView;
 import uk.gov.hmcts.reform.pcs.ccd.view.builder.NoticeDetailsBuilder;
 import uk.gov.hmcts.reform.pcs.exception.CaseAccessException;
@@ -177,6 +179,9 @@ class RespondPossessionClaimTest extends BaseEventTest {
     @Mock
     private NoticeOfPossessionView noticeOfPossessionView;
     @Mock
+    private RentDetailsView rentDetailsView;
+
+    @Mock
     private RentArrearsView rentArrearsView;
     @Mock
     private OrganisationService organisationService;
@@ -196,6 +201,9 @@ class RespondPossessionClaimTest extends BaseEventTest {
         )).thenReturn(new CaseDetailsTab());
 
         // Create handlers with real dependencies
+        ClaimantProvidedCaseFieldsHydrator hydrator =
+            new ClaimantProvidedCaseFieldsHydrator(
+            tenancyLicenceView, noticeOfPossessionView, rentDetailsView, rentArrearsView);
 
         startEventHandler = new StartEventHandler(
             securityContextService,
@@ -209,8 +217,7 @@ class RespondPossessionClaimTest extends BaseEventTest {
                                                   defendantOnlyDraftBuilder,
                                                   defendantResponseRepository,
                                                   caseDetailsTabView,
-                                                  tenancyLicenceView,
-                                                  rentArrearsView),
+                                                  hydrator),
                     new LegalRepStartEventStrategy(pcsCaseService,
                                                             legalRepForDefendantAccessValidator,
                                                    new LegalRepPartySelectionService(
@@ -222,9 +229,7 @@ class RespondPossessionClaimTest extends BaseEventTest {
                                                        legalRepForDefendantAccessValidator,
                                                        pcsCaseService),
                                                    organisationService,
-                                                   tenancyLicenceView,
-                                                   noticeOfPossessionView,
-                                                   rentArrearsView,
+                                                   hydrator,
                                                    noticeDetailsBuilder)
             )
         );

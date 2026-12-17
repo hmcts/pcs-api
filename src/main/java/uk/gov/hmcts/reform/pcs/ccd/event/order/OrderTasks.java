@@ -28,6 +28,8 @@ import java.util.Locale;
 @Service
 public class OrderTasks {
 
+    static final String DECIDED_TWICE = "The order decides an application more than once";
+
     private static final String A_JUDGE = "A judge";
     private static final String COURT_STAFF = "Court staff";
 
@@ -68,7 +70,12 @@ public class OrderTasks {
 
     /** Whether a judge can decide the application: it is open, and no issued order has decided it. */
     public boolean canDecide(GenAppEntity genApp) {
-        return genApp.isOpen() && !orderRepository.isGenAppDecided(genApp.getId());
+        return genApp.isOpen() && !isDecided(genApp);
+    }
+
+    /** Whether an issued order has disposed of the application, which closes it. */
+    public boolean isDecided(GenAppEntity genApp) {
+        return orderRepository.isGenAppDecided(genApp.getId());
     }
 
     /**
@@ -76,16 +83,21 @@ public class OrderTasks {
      * since the page was opened, saying why and what the user does next, rather than leaving the database to refuse it.
      */
     public void requireDecidable(PcsCaseEntity pcsCase, List<ApplicationDecision> decisions, String nextStep) {
+        // An order decides each application once: two decisions on one would record one and act on the other.
+        if (decisions.stream().map(ApplicationDecision::genAppId).distinct().count() != decisions.size()) {
+            throw ExternalRejection.because(DECIDED_TWICE);
+        }
         for (ApplicationDecision decided : decisions) {
             GenAppEntity genApp = pcsCase.findGenApp(decided.genAppId())
                 .orElseThrow(() -> ExternalRejection.because("The application is not on this case"));
+            // An order disposing of the application closes it: say so, rather than only that it closed.
+            if (isDecided(genApp)) {
+                throw ExternalRejection.because(
+                    "Another order has decided application GA%d. %s".formatted(genApp.getRank(), nextStep));
+            }
             if (!genApp.isOpen()) {
                 throw ExternalRejection.because(
                     "Application GA%d is no longer open. %s".formatted(genApp.getRank(), nextStep));
-            }
-            if (orderRepository.isGenAppDecided(genApp.getId())) {
-                throw ExternalRejection.because(
-                    "Another order has decided application GA%d. %s".formatted(genApp.getRank(), nextStep));
             }
         }
     }

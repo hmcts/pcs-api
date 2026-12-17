@@ -220,7 +220,7 @@ class WalesSecureClaimGroundServiceTest {
                         ClaimGroundEntity.builder()
                                 .category(ClaimGroundCategory.WALES_SECURE_DISCRETIONARY)
                                 .code("ANTISOCIAL_BEHAVIOUR_S157")
-                                .reason(null)
+                                .reason("Reason from getSecureAntisocialBehaviourSection157Reason")
                                 .isRentArrears(false)
                                 .build()),
                 Arguments.arguments(SecureContractDiscretionaryGroundsWales.OTHER_BREACH_OF_CONTRACT_S157,

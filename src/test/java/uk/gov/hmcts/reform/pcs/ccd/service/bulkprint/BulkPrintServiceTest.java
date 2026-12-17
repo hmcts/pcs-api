@@ -11,6 +11,7 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.ccd.sdk.doctoolkit.DocToolkitException;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.service.coverletter.CoveringLetterProvider;
 import uk.gov.hmcts.reform.pcs.ccd.service.coversheet.CoversheetProvider;
@@ -35,6 +36,7 @@ import static org.assertj.core.api.InstanceOfAssertFactories.list;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -94,8 +96,8 @@ class BulkPrintServiceTest {
         when(caseReferenceFormatter.formatCaseReferenceWithDashes(any())).thenReturn("1234-5678-9012-3456");
         when(coversheetProvider.render(any(), any(), any())).thenReturn(coversheetBytes);
         when(letterDocumentFetcher.fetchBytes(any())).thenReturn(claimFormBytes);
-        when(letterAssembler.assemble(eq("CPC-01-IN0 1234-5678-9012-3456"), eq(coversheetBytes), any()))
-            .thenReturn(mergedBytes);
+        when(letterAssembler.assembleLetter(eq("CPC-01-IN0 1234-5678-9012-3456"), eq(coversheetBytes), any()))
+            .thenReturn(new BulkPrintLetterAssembler.AssembledLetter(mergedBytes, 0));
         when(sendLetterApi.sendLetter(any(), any(LetterV3.class))).thenReturn(new SendLetterResponse(LETTER_ID));
 
         DocumentEntity claimForm = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
@@ -109,7 +111,7 @@ class BulkPrintServiceTest {
         assertThat(sent).isEqualTo(new SentLetter(LETTER_ID, "Jane Doe", List.of("1 High Street", "London", "W1 1AA")));
         verify(coversheetProvider).render("Jane Doe", address, "1234-5678-9012-3456");
         verify(letterDocumentFetcher).fetchBytes(claimForm.getDocumentId());
-        verify(letterAssembler).assemble(any(), any(), documentsCaptor.capture());
+        verify(letterAssembler).assembleLetter(any(), any(), documentsCaptor.capture());
         assertThat(documentsCaptor.getValue()).singleElement().satisfies(document -> {
             assertThat(document.fileName()).isEqualTo("claim-form.docx");
             assertThat(document.contentType()).isEqualTo("application/msword");
@@ -147,8 +149,8 @@ class BulkPrintServiceTest {
         when(letterDocumentFetcher.fetchBytes(claimFormDocId)).thenReturn(claimFormBytes);
         when(blankClaimPackFormsProvider.getBlankResponseForm()).thenReturn(blankResponseBytes);
         when(blankClaimPackFormsProvider.getBlankCounterclaimForm()).thenReturn(blankCounterclaimBytes);
-        when(letterAssembler.assemble(eq("CPD-01-IN1 1234-5678-9012-3456"), eq(coversheetBytes), any()))
-            .thenReturn(mergedBytes);
+        when(letterAssembler.assembleLetter(eq("CPD-01-IN1 1234-5678-9012-3456"), eq(coversheetBytes), any()))
+            .thenReturn(new BulkPrintLetterAssembler.AssembledLetter(mergedBytes, 0));
         when(sendLetterApi.sendLetter(any(), any(LetterV3.class))).thenReturn(new SendLetterResponse(LETTER_ID));
 
         DocumentEntity accessCode = DocumentEntity.builder().id(UUID.randomUUID())
@@ -168,7 +170,7 @@ class BulkPrintServiceTest {
         verify(letterDocumentFetcher).fetchBytes(claimFormDocId);
         verify(blankClaimPackFormsProvider).getBlankResponseForm();
         verify(blankClaimPackFormsProvider).getBlankCounterclaimForm();
-        verify(letterAssembler).assemble(any(), any(), documentsCaptor.capture());
+        verify(letterAssembler).assembleLetter(any(), any(), documentsCaptor.capture());
         assertThat(documentsCaptor.getValue()).satisfiesExactly(
             document -> {
                 assertThat(document.fileName()).isEqualTo("access-code.pdf");
@@ -214,14 +216,14 @@ class BulkPrintServiceTest {
         when(letterDocumentFetcher.fetchBytes(welshPin.getDocumentId())).thenReturn(welshPinBytes);
         when(letterDocumentFetcher.fetchBytes(claimForm.getDocumentId())).thenReturn(claimFormBytes);
         stubBlankForms(defenceEnglishBytes, defenceWelshBytes, counterclaimEnglishBytes, counterclaimWelshBytes);
-        when(letterAssembler.assemble(eq("CPD-01-IN4 1234-5678-9012-3456"), eq(coversheetBytes), any()))
-            .thenReturn(mergedBytes);
+        when(letterAssembler.assembleLetter(eq("CPD-01-IN4 1234-5678-9012-3456"), eq(coversheetBytes), any()))
+            .thenReturn(new BulkPrintLetterAssembler.AssembledLetter(mergedBytes, 0));
 
         UUID letterId = underTest.sendPack(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK_WELSH, "John Doe",
             address(), List.of(englishPin, welshPin, claimForm)).letterId();
 
         assertThat(letterId).isEqualTo(LETTER_ID);
-        verify(letterAssembler).assemble(any(), eq(coversheetBytes), documentsCaptor.capture());
+        verify(letterAssembler).assembleLetter(any(), eq(coversheetBytes), documentsCaptor.capture());
         assertThat(documentsCaptor.getValue()).satisfiesExactly(
             document -> assertThat(document.content()).isEqualTo(englishPinBytes),
             document -> assertThat(document.content()).isEqualTo(welshPinBytes),
@@ -272,12 +274,13 @@ class BulkPrintServiceTest {
         when(letterDocumentFetcher.fetchBytes(claimForm.getDocumentId())).thenReturn(claimFormBytes);
         when(letterDocumentFetcher.fetchBytes(evidence.getDocumentId())).thenReturn(evidenceBytes);
         stubBlankForms(defenceEnglishBytes, defenceWelshBytes, counterclaimEnglishBytes, counterclaimWelshBytes);
-        when(letterAssembler.assemble(any(), eq(coversheetBytes), any())).thenReturn("merged-pdf".getBytes());
+        when(letterAssembler.assembleLetter(any(), eq(coversheetBytes), any()))
+            .thenReturn(new BulkPrintLetterAssembler.AssembledLetter("merged-pdf".getBytes(), 0));
 
         underTest.sendPack(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK_WELSH, "John Doe", address(),
             List.of(englishPin, welshPin, claimForm, evidence));
 
-        verify(letterAssembler).assemble(any(), eq(coversheetBytes), documentsCaptor.capture());
+        verify(letterAssembler).assembleLetter(any(), eq(coversheetBytes), documentsCaptor.capture());
         assertThat(documentsCaptor.getValue()).satisfiesExactly(
             document -> assertThat(document.content()).isEqualTo(englishPinBytes),
             document -> assertThat(document.content()).isEqualTo(welshPinBytes),
@@ -311,7 +314,8 @@ class BulkPrintServiceTest {
         byte[] documentBytes = "document".getBytes();
         when(letterDocumentFetcher.fetchBytes(any())).thenReturn(documentBytes);
         byte[] mergedBytes = "merged-pdf".getBytes();
-        when(letterAssembler.assemble(any(), eq(coversheetBytes), any())).thenReturn(mergedBytes);
+        when(letterAssembler.assembleLetter(any(), eq(coversheetBytes), any()))
+            .thenReturn(new BulkPrintLetterAssembler.AssembledLetter(mergedBytes, 0));
         when(sendLetterApi.sendLetter(any(), any(LetterV3.class))).thenReturn(new SendLetterResponse(LETTER_ID));
 
         DocumentEntity document = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID()).build();
@@ -322,7 +326,7 @@ class BulkPrintServiceTest {
 
         verify(sendLetterApi).sendLetter(eq("s2s"), letterCaptor.capture());
         assertThat(letterCaptor.getValue().type).isEqualTo(expectedLetterType);
-        verify(letterAssembler).assemble(any(), eq(coversheetBytes), documentsCaptor.capture());
+        verify(letterAssembler).assembleLetter(any(), eq(coversheetBytes), documentsCaptor.capture());
         if (letterType.includesCoveringLetter()) {
             assertThat(documentsCaptor.getValue()).satisfiesExactly(
                 coveringLetter -> {
@@ -349,7 +353,8 @@ class BulkPrintServiceTest {
         byte[] documentBytes = "document".getBytes();
         when(letterDocumentFetcher.fetchBytes(any())).thenReturn(documentBytes);
         byte[] mergedBytes = "merged-pdf".getBytes();
-        when(letterAssembler.assemble(any(), eq(coversheetBytes), any())).thenReturn(mergedBytes);
+        when(letterAssembler.assembleLetter(any(), eq(coversheetBytes), any()))
+            .thenReturn(new BulkPrintLetterAssembler.AssembledLetter(mergedBytes, 0));
         when(sendLetterApi.sendLetter(any(), any(LetterV3.class))).thenReturn(new SendLetterResponse(LETTER_ID));
 
         DocumentEntity document = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID()).build();
@@ -358,7 +363,7 @@ class BulkPrintServiceTest {
 
         underTest.sendPack(pcsCase, recipient, LetterType.DEFENCE_PACK, "Jane Doe", address, List.of(document));
 
-        verify(letterAssembler).assemble(any(), eq(coversheetBytes), documentsCaptor.capture());
+        verify(letterAssembler).assembleLetter(any(), eq(coversheetBytes), documentsCaptor.capture());
         assertThat(documentsCaptor.getValue()).singleElement()
             .satisfies(packDocument -> assertThat(packDocument.content()).isEqualTo(documentBytes));
         verifyNoInteractions(coveringLetterProvider);
@@ -443,6 +448,84 @@ class BulkPrintServiceTest {
         verify(pdfMerger).merge(pdfsCaptor.capture());
         assertThat(pdfsCaptor.getValue()).containsExactly(coversheetBytes, letterBytes, defenceBytes);
         verifyNoInteractions(letterAssembler);
+    }
+
+    @Test
+    @DisplayName("With only the claim pack evidence flag, makes a defendant claim pack print-ready")
+    void shouldMakeDefendantClaimPackPrintReadyWithTheClaimPackEvidenceFlag() {
+        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)).thenReturn(false);
+        when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
+        byte[] coversheetBytes = "coversheet".getBytes();
+        final byte[] printReadyBytes = "print-ready".getBytes();
+        stubSend(coversheetBytes);
+        when(letterDocumentFetcher.fetchBytes(any())).thenReturn("document".getBytes());
+        when(blankClaimPackFormsProvider.getBlankResponseForm()).thenReturn("blank-response".getBytes());
+        when(blankClaimPackFormsProvider.getBlankCounterclaimForm()).thenReturn("blank-counterclaim".getBytes());
+        when(letterAssembler.assembleLetter(any(), eq(coversheetBytes), any()))
+            .thenReturn(new BulkPrintLetterAssembler.AssembledLetter(printReadyBytes, 0));
+        DocumentEntity claimForm = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .fileName("claim-form.pdf").build();
+        DocumentEntity evidence = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .fileName("statement.docx").build();
+        AddressUK address = AddressUK.builder()
+            .addressLine1("1 High Street").postTown("London").postCode("W1 1AA").build();
+
+        underTest.sendPack(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK, "Jane Doe", address,
+            List.of(claimForm, evidence));
+
+        verify(letterAssembler).assembleLetter(any(), eq(coversheetBytes), documentsCaptor.capture());
+        assertThat(documentsCaptor.getValue()).extracting(BulkPrintLetterAssembler.LetterDocument::fileName)
+            .containsExactly("claim-form.pdf", "statement.docx", "ONC-002R-defence-form.pdf",
+                "ONC-003-counterclaim.pdf");
+        verifyNoInteractions(pdfMerger);
+        verify(sendLetterApi).sendLetter(eq("s2s"), letterCaptor.capture());
+        assertThat(letterCaptor.getValue().documents).singleElement()
+            .extracting(document -> document.content)
+            .isEqualTo(Base64.getEncoder().encodeToString(printReadyBytes));
+    }
+
+    @Test
+    @DisplayName("With only the claim pack evidence flag, merges every other letter as uploaded, as before")
+    void shouldMergeOtherLettersAsUploadedWithTheClaimPackEvidenceFlag() {
+        when(featureToggleService.isEnabled(FeatureFlag.BULK_PRINT_2)).thenReturn(false);
+        when(featureToggleService.isEnabled(FeatureFlag.CLAIM_PACK_EVIDENCE)).thenReturn(true);
+        stubSend("coversheet".getBytes());
+        when(letterDocumentFetcher.fetchBytes(any())).thenReturn("claim-form".getBytes());
+        when(pdfMerger.merge(any())).thenReturn("merged".getBytes());
+        DocumentEntity claimForm = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .build();
+        AddressUK address = AddressUK.builder()
+            .addressLine1("1 High Street").postTown("London").postCode("W1 1AA").build();
+
+        underTest.sendPack(pcsCase, recipient, LetterType.CLAIMANT_CLAIM_PACK, "Jane Doe", address,
+            List.of(claimForm));
+
+        verify(pdfMerger).merge(any());
+        verifyNoInteractions(letterAssembler);
+    }
+
+    @Test
+    @DisplayName("Fails a claim pack with evidence on a passing failure, to retry it with the evidence")
+    void shouldFailAClaimPackWithEvidenceOnATransientFailure() {
+        when(caseReferenceFormatter.formatCaseReferenceWithDashes(any())).thenReturn("1234-5678-9012-3456");
+        when(coversheetProvider.render(any(), any(), any())).thenReturn("coversheet".getBytes());
+        when(letterDocumentFetcher.fetchBytes(any())).thenReturn("document".getBytes());
+        when(blankClaimPackFormsProvider.getBlankResponseForm()).thenReturn("blank-response".getBytes());
+        when(blankClaimPackFormsProvider.getBlankCounterclaimForm()).thenReturn("blank-counterclaim".getBytes());
+        BulkPrintMergeException transientFailure = new BulkPrintMergeException("converter unavailable",
+            new DocToolkitException(DocToolkitException.Reason.DOCUMENTS_FAILED, "converter unavailable", true,
+                null));
+        when(letterAssembler.assembleKeepingEvidence(any(), any(), any(), any(), any())).thenThrow(transientFailure);
+        DocumentEntity claimForm = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .build();
+        DocumentEntity evidence = DocumentEntity.builder().id(UUID.randomUUID()).documentId(UUID.randomUUID())
+            .build();
+        AddressUK address = AddressUK.builder()
+            .addressLine1("1 High Street").postTown("London").postCode("W1 1AA").build();
+
+        assertThatThrownBy(() -> underTest.sendPack(pcsCase, recipient, LetterType.DEFENDANT_CLAIM_PACK,
+            "Jane Doe", address, List.of(claimForm, evidence), List.of(evidence))).isSameAs(transientFailure);
+        verify(sendLetterApi, never()).sendLetter(any(), any(LetterV3.class));
     }
 
     private void stubSend(byte[] coversheetBytes) {
