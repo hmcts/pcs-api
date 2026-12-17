@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.AccessCodeActivityLogService;
+import uk.gov.hmcts.reform.pcs.ccd.service.accesscode.AccessCodeLetterLanguage;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterType;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.MissingPostalAddressException;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.SentLetter;
@@ -94,9 +95,19 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
         pcsCase.addParty(claimant);
         DocumentEntity claimForm = DocumentEntity.builder().type(DocumentType.CLAIM).fileName("Claim form.pdf")
             .url("http://dm-store/documents/" + UUID.randomUUID()).build();
+        DocumentEntity accessCode = DocumentEntity.builder().type(DocumentType.DEFENDANT_ACCESS_CODE)
+            .language(AccessCodeLetterLanguage.WELSH).fileName("Defendant Access Code Welsh " + UUID.randomUUID())
+            .url("http://dm-store/documents/" + UUID.randomUUID()).build();
+        DocumentEntity rentStatement = DocumentEntity.builder().type(DocumentType.RENT_STATEMENT)
+            .fileName("arrears march - Claimant 1.pdf").url("http://dm-store/documents/" + UUID.randomUUID())
+            .build();
         pcsCase.addDocument(claimForm);
+        pcsCase.addDocument(accessCode);
+        pcsCase.addDocument(rentStatement);
         pcsCaseRepository.saveAndFlush(pcsCase);
-        List<PackDocumentRef> pack = List.of(new PackDocumentRef(claimForm.getId(), DocumentType.CLAIM, null, false));
+        List<PackDocumentRef> pack = List.of(new PackDocumentRef(claimForm.getId(), DocumentType.CLAIM, null, false),
+            new PackDocumentRef(accessCode.getId(), DocumentType.DEFENDANT_ACCESS_CODE, 2, true),
+            new PackDocumentRef(rentStatement.getId(), DocumentType.RENT_STATEMENT, null, false));
         UUID letterId = UUID.randomUUID();
 
         accessCodeActivityLogService.recordPackFailed(pcsCase, defendant,
@@ -121,14 +132,15 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
 
         assertThat(html.split("<td class=\"govuk-table__cell govuk-!-font-size-16\">Post</td>")).hasSize(3);
         assertThat(html)
-            .contains("Defendant claim pack", "Billy Wright", "15 Garden Drive, Luton, LU1 1AB", "Claim form.pdf",
+            .contains("Claim pack (defendant)", "Billy Wright", "15 Garden Drive, Luton, LU1 1AB",
+                      "Claim form<br>Access code letter (Welsh) – defendant 2<br>Rent statement · arrears march.pdf<",
                       "Posted", "Printed 27 Nov 2026 · Treated as received 3 Dec 2026")
             .contains("possessions@example.com", "Delivered", "Your claim has been issued",
                       "Dear Possessions Ltd,<br><br>Your claim")
-            .contains("Claimant claim pack", "Print unconfirmed", "Sent to print 20 Nov 2026")
-            .doesNotContain("William Wright")
+            .contains("Claim pack (claimant)", "Print unconfirmed", "Sent to print 20 Nov 2026")
+            .doesNotContain("William Wright", "Claim form.pdf", "Defendant Access Code", "Claimant 1")
             .doesNotContain("Defence pack", "\n");
-        assertThat(html.indexOf("Defendant claim pack")).isLessThan(html.indexOf("possessions@example.com"));
+        assertThat(html.indexOf("Claim pack (defendant)")).isLessThan(html.indexOf("possessions@example.com"));
     }
 
     private String render(UUID caseId) {

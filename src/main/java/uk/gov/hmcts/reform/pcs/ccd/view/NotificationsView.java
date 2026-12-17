@@ -9,6 +9,7 @@ import uk.gov.hmcts.ccd.sdk.bankholidays.BankHolidays;
 import uk.gov.hmcts.ccd.sdk.bankholidays.Division;
 import uk.gov.hmcts.ccd.sdk.bankholidays.UnknownBankHolidaysException;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.NotificationsTabAccess;
+import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDocumentRef;
@@ -20,6 +21,8 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.LetterRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
+import uk.gov.hmcts.reform.pcs.ccd.service.accesscode.AccessCodeLetterLanguage;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterType;
 import uk.gov.hmcts.reform.pcs.exception.TemplateRenderingException;
 import uk.gov.hmcts.reform.pcs.notify.entities.CaseNotification;
 import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
@@ -33,9 +36,11 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -56,6 +61,14 @@ public class NotificationsView {
     private static final Pattern BETWEEN_TAGS = Pattern.compile(">\\s*\\n\\s*<");
     private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("d MMM yyyy");
     private static final int POSTAL_RECEIPT_DAYS = 4;
+    private static final Pattern PARTY_SUFFIX = Pattern.compile(" - (Claimant|Defendant) \\d+(?=\\.[^.]*$|$)");
+    // Documents PCS generates: their file names are internal, so the tab shows only what they are.
+    private static final Set<DocumentType> GENERATED = EnumSet.of(DocumentType.CLAIM,
+        DocumentType.DEFENDANT_ACCESS_CODE, DocumentType.DEFENDANT_RESPONSE, DocumentType.COUNTERCLAIM,
+        DocumentType.GENERAL_APPLICATION, DocumentType.NOTICE_OF_HEARING, DocumentType.HEARING_CHANGE_NOTICE,
+        DocumentType.NOTICE_OF_ALLOCATION_TO_TRACK, DocumentType.ORDER, DocumentType.WITH_NOTICE_ORDER,
+        DocumentType.WITHOUT_NOTICE_ORDER, DocumentType.WRIT_OF_POSSESSION, DocumentType.WARRANT_OF_POSSESSION,
+        DocumentType.POSTED_EVIDENCE);
 
     private final PebbleEngine pebbleEngine;
     private final NotificationRepository notificationRepository;
@@ -123,7 +136,7 @@ public class NotificationsView {
         String to = letter.getRecipientName() != null ? letter.getRecipientName()
             : party == null ? null : party + " (current name)";
         String address = letter.getRecipientAddress() == null ? null : String.join(", ", letter.getRecipientAddress());
-        String packType = pack == null || pack.packType() == null ? null : humanise(pack.packType().name());
+        String packType = pack == null || pack.packType() == null ? null : packLabel(pack.packType());
         return new Notification(fromUtc(sent.getCreatedAt()), to, address, "Post", packType,
             documentList(pack, documents), null, letterStatus(letter), printing(letter), letterColour(letter));
     }
@@ -206,11 +219,56 @@ public class NotificationsView {
             .collect(Collectors.joining("\n"));
     }
 
+    /**
+     * A pack document by what it is rather than its stored file name, which for documents PCS generates carries
+     * internal ids (the access code letter is named after the party's id). Only uploads, whose name is the one
+     * the uploader gave, keep it alongside.
+     */
     private static String describe(PackDocumentRef ref, DocumentEntity document) {
-        if (document != null && document.getFileName() != null) {
-            return document.getFileName();
+        DocumentType type = document != null && document.getType() != null ? document.getType() : ref.type();
+        StringBuilder text = new StringBuilder(type == null ? "Document" : label(type));
+        if (document != null && document.getLanguage() == AccessCodeLetterLanguage.WELSH) {
+            text.append(" (Welsh)");
         }
-        return ref.type() == null ? "Document" : ref.type().getLabel();
+        if (ref.defendantNumber() != null) {
+            text.append(" – defendant ").append(ref.defendantNumber());
+        }
+        String uploadedName = document == null || GENERATED.contains(type) ? null : uploadedName(document);
+        if (uploadedName != null) {
+            text.append(type == null ? ": " : " · ").append(uploadedName);
+        }
+        return text.toString();
+    }
+
+    private static String label(DocumentType type) {
+        return switch (type) {
+            case CLAIM -> "Claim form";
+            case DEFENDANT_ACCESS_CODE -> "Access code letter";
+            case DEFENDANT_RESPONSE -> "Defence";
+            default -> type.getLabel();
+        };
+    }
+
+    // The name as uploaded, without the " - Claimant 1" PCS adds to it.
+    private static String uploadedName(DocumentEntity document) {
+        String fileName = document.getFileName();
+        if (fileName == null || fileName.isBlank()) {
+            return null;
+        }
+        return PARTY_SUFFIX.matcher(fileName).replaceFirst("");
+    }
+
+    private static String packLabel(LetterType packType) {
+        return switch (packType) {
+            case CLAIMANT_CLAIM_PACK -> "Claim pack (claimant)";
+            case DEFENDANT_CLAIM_PACK -> "Claim pack (defendant)";
+            case DEFENDANT_CLAIM_PACK_WELSH -> "Claim pack (defendant, Welsh)";
+            case DEFENCE_PACK -> "Defence pack";
+            case DEFENCE_PACK_LEGAL_REP -> "Defence pack (legal representative)";
+            case GEN_APP_PACK -> "General application pack";
+            case HEARING_NOTICE_PACK -> "Hearing notice";
+            case ORDER_PACK -> "Order";
+        };
     }
 
     private static String emailStatus(CaseNotification notification) {
@@ -248,11 +306,6 @@ public class NotificationsView {
             .filter(Objects::nonNull).filter(part -> !part.isBlank())
             .collect(Collectors.joining(" "));
         return name.isEmpty() ? null : name;
-    }
-
-    private static String humanise(String enumName) {
-        String words = enumName.replace('_', ' ').toLowerCase();
-        return Character.toUpperCase(words.charAt(0)) + words.substring(1);
     }
 
     /**
