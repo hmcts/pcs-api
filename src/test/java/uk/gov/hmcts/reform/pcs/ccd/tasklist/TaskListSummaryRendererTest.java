@@ -42,7 +42,7 @@ class TaskListSummaryRendererTest {
         taskList = mock(TaskList.class);
         when(taskList.getSections()).thenReturn(sections);
         when(taskList.getEventPages()).thenReturn(new EventPages(
-            Map.of(), pageShowConditions, Map.of(), pageFields, Set.of(), null));
+            Map.of(), pageShowConditions, Map.of(), pageFields, Set.of(), null, pageLabels));
         answers = objectMapper.createObjectNode();
     }
 
@@ -376,7 +376,7 @@ class TaskListSummaryRendererTest {
     }
 
     private String render() {
-        return underTest.render(taskList, pageLabels, PCSCase.builder().build(), answers);
+        return underTest.render(taskList, PCSCase.builder().build(), answers);
     }
 
     private void section(String id, String title, String... pageIds) {

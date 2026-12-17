@@ -68,7 +68,8 @@ class ClaimDraftStoreTest {
     @BeforeEach
     void setUp() {
         ClaimTaskListHooks hooks =
-            new ClaimTaskListHooks(securityContextService, TestClaimRoutingFlags.create(), featureFlagView);
+            new ClaimTaskListHooks(
+                securityContextService, TestClaimRoutingFlags.create(), featureFlagView, draftCaseDataService);
         underTest = new ClaimDraftStore(draftCaseDataService, pcsCaseService, claimTaskList, hooks, objectMapper);
 
         lenient().when(draftCaseDataService.getUnsubmittedCaseDataJson(CASE_REFERENCE, resumePossessionClaim))

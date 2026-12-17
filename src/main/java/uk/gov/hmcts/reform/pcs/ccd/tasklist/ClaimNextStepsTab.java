@@ -8,7 +8,7 @@ import uk.gov.hmcts.reform.pcs.ccd.CaseType;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 
 /**
- * The Next steps tab's own wording around the make a claim task list, which the SDK draws between it. The labels
+ * The Next steps tab's own wording around the make a claim task list, which the SDK draws where the tab marks it.
  * read the status of the first section: it is Available until a question is answered, as every other section waits
  * for it, and In progress or Done after.
  */
@@ -27,6 +27,7 @@ public final class ClaimNextStepsTab {
             "Your answers will be saved from this point so you can return to your draft later."));
         tab.label("taskList_intro_resume", STARTED, intro("Resume claim",
             "You've already answered some questions about this claim."));
+        tab.taskList(EventId.resumePossessionClaim.name());
         tab.label("taskList_startAgain", STARTED, link(
             "/cases/case-details/" + CaseType.getJurisdictionId() + "/" + CaseType.getCaseType()
                 + "/${[CASE_REFERENCE]}/trigger/" + EventId.startPossessionClaimAgain.name(), "Start again"));

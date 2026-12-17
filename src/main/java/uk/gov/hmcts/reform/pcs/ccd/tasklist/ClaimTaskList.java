@@ -8,7 +8,6 @@ import uk.gov.hmcts.ccd.sdk.tasklist.TaskList;
 import uk.gov.hmcts.reform.pcs.ccd.CaseType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 
-import java.util.Map;
 import java.util.Optional;
 
 import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
@@ -29,11 +28,6 @@ public class ClaimTaskList {
     @SuppressWarnings("unchecked")
     public Optional<TaskList<PCSCase>> find() {
         return event().map(event -> (TaskList<PCSCase>) event.getTaskList());
-    }
-
-    /** The label of each page of the event, which names a question that has none of its own. */
-    public Map<String, String> pageLabels() {
-        return event().map(event -> event.getFields().getPageLabels()).orElse(Map.of());
     }
 
     private Optional<Event<?, ?, ?>> event() {

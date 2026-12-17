@@ -16,12 +16,10 @@ import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
 import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
-import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
@@ -59,9 +57,8 @@ class ClaimSummaryServiceTest {
         // Given
         TaskList<PCSCase> taskList = mock(TaskList.class);
         when(claimTaskList.find()).thenReturn(Optional.of(taskList));
-        when(claimTaskList.pageLabels()).thenReturn(Map.of("page", "Label"));
         PCSCase caseData = PCSCase.builder().build();
-        when(summaryRenderer.render(eq(taskList), eq(Map.of("page", "Label")), eq(caseData), any(JsonNode.class)))
+        when(summaryRenderer.render(eq(taskList), eq(caseData), any(JsonNode.class)))
             .thenReturn("<dl>answers</dl>");
 
         // When
@@ -81,8 +78,8 @@ class ClaimSummaryServiceTest {
             live.setFeatureFlags(FeatureFlags.builder().lrPrivateLandlordMakeAClaimEnabled(VerticalYesNo.YES).build());
             return null;
         }).when(featureFlagView).setCaseFields(any(PCSCase.class));
-        when(summaryRenderer.render(any(), anyMap(), any(), any(JsonNode.class))).thenAnswer(invocation -> {
-            JsonNode answers = invocation.getArgument(3);
+        when(summaryRenderer.render(any(), any(), any(JsonNode.class))).thenAnswer(invocation -> {
+            JsonNode answers = invocation.getArgument(2);
             return answers.at("/featureFlags/lrPrivateLandlordMakeAClaimEnabled").asText();
         });
         PCSCase caseData = PCSCase.builder()
@@ -100,7 +97,7 @@ class ClaimSummaryServiceTest {
     void shouldLeaveOutTheSummaryWhenThereIsNothingToSummarise() {
         // Given
         when(claimTaskList.find()).thenReturn(Optional.of(mock(TaskList.class)));
-        when(summaryRenderer.render(any(), anyMap(), any(), any(JsonNode.class))).thenReturn("");
+        when(summaryRenderer.render(any(), any(), any(JsonNode.class))).thenReturn("");
         PCSCase caseData = PCSCase.builder()
             .claimDraftDetails(ClaimDraftDetails.builder().claimSummaryMarkdown("old").build()).build();
 
@@ -115,7 +112,7 @@ class ClaimSummaryServiceTest {
     void shouldLeaveOutTheSummaryRatherThanStopTheUserWhenItCannotBeBuilt() {
         // Given
         when(claimTaskList.find()).thenReturn(Optional.of(mock(TaskList.class)));
-        when(summaryRenderer.render(any(), anyMap(), any(), any(JsonNode.class)))
+        when(summaryRenderer.render(any(), any(), any(JsonNode.class)))
             .thenThrow(new IllegalStateException("broken"));
         PCSCase caseData = PCSCase.builder()
             .claimDraftDetails(ClaimDraftDetails.builder().claimSummaryMarkdown("old").build()).build();

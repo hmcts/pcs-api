@@ -11,6 +11,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.CompletionNextStep;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.routing.TestClaimRoutingFlags;
 import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
@@ -20,6 +21,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
+import static uk.gov.hmcts.reform.pcs.ccd.event.EventId.resumePossessionClaim;
 
 @ExtendWith(MockitoExtension.class)
 class ClaimTaskListHooksTest {
@@ -30,12 +32,15 @@ class ClaimTaskListHooksTest {
     private SecurityContextService securityContextService;
     @Mock
     private FeatureFlagView featureFlagView;
+    @Mock
+    private DraftCaseDataService draftCaseDataService;
 
     private ClaimTaskListHooks underTest;
 
     @BeforeEach
     void setUp() {
-        underTest = new ClaimTaskListHooks(securityContextService, TestClaimRoutingFlags.create(), featureFlagView);
+        underTest = new ClaimTaskListHooks(securityContextService, TestClaimRoutingFlags.create(), featureFlagView,
+            draftCaseDataService);
     }
 
     @Test
@@ -114,8 +119,21 @@ class ClaimTaskListHooksTest {
     }
 
     @Test
-    void shouldLetAFullPayloadSubmitWithoutADraft() {
-        assertThat(underTest.submitWithoutDraftAllowed(PCSCase.builder().build())).isTrue();
+    void shouldLetAFullPayloadSubmitWhenNoDraftRowExists() {
+        when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim)).thenReturn(false);
+
+        assertThat(underTest.submitWithoutDraftAllowed(
+            CASE_REFERENCE, "resumePossessionClaim", PCSCase.builder().build()))
+            .isTrue();
+    }
+
+    @Test
+    void shouldRefuseAnIncompleteSubmitWhenADraftRowExistsEvenIfStartAgainEmptiedIt() {
+        when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim)).thenReturn(true);
+
+        assertThat(underTest.submitWithoutDraftAllowed(
+            CASE_REFERENCE, "resumePossessionClaim", PCSCase.builder().build()))
+            .isFalse();
     }
 
     private void liveFlags(VerticalYesNo privateLandlord) {

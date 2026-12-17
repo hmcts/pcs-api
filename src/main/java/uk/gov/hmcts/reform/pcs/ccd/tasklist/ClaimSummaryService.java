@@ -50,7 +50,7 @@ public class ClaimSummaryService {
         claimTaskList.find().ifPresent(taskList -> {
             try {
                 String summary = summaryRenderer.render(
-                    taskList, claimTaskList.pageLabels(), caseData, withLiveFlags(caseData));
+                    taskList, caseData, withLiveFlags(caseData));
                 setSummaryMarkdown(caseData, summary.isEmpty() ? null : summary);
             } catch (RuntimeException e) {
                 log.warn("Could not build the summary of the answers", e);

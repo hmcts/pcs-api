@@ -87,12 +87,11 @@ public class TaskListSummaryRenderer {
     /**
      * Renders the answers of the sections that apply to {@code data}.
      *
-     * @param pageLabels the label of each page, which names a question that has none of its own
      * @param data the case data, which decides which sections apply
      * @param answers {@code data} as JSON, which decides which pages and questions are shown
      * @return the summary, or an empty string when nothing has been answered
      */
-    public <T> String render(TaskList<T> taskList, Map<String, String> pageLabels, T data, JsonNode answers) {
+    public <T> String render(TaskList<T> taskList, T data, JsonNode answers) {
         EventPages pages = taskList.getEventPages();
         Set<String> hiddenPages = pages.hiddenPages(answers, Set.of());
         Map<String, Slot> slots = slotsOf(objectMapper.constructType(data.getClass()));
@@ -113,7 +112,7 @@ public class TaskListSummaryRenderer {
                         continue;
                     }
                     List<Row> fieldRows = rowsOf(field, slots.get(field.id()), answers,
-                                                 pageLabels.getOrDefault(pageId, ""));
+                                                 pages.pageLabel(pageId).orElse(""));
                     if (!fieldRows.isEmpty()) {
                         listed.add(field.id());
                         rows.addAll(fieldRows);

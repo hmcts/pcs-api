@@ -6,6 +6,8 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskListHooks;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
+import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags;
 import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
@@ -36,6 +38,7 @@ public class ClaimTaskListHooks implements TaskListHooks<PCSCase> {
     private final SecurityContextService securityContextService;
     private final ClaimRoutingFlags claimRoutingFlags;
     private final FeatureFlagView featureFlagView;
+    private final DraftCaseDataService draftCaseDataService;
 
     @Override
     public boolean usesTaskList(long caseReference, String eventId) {
@@ -69,11 +72,12 @@ public class ClaimTaskListHooks implements TaskListHooks<PCSCase> {
 
     /**
      * The testing support case creation and the functional tests submit with the full payload, not through the
-     * pages, so there is no draft.
+     * pages, so there is no draft row. Any row, including one Start again emptied, means the user is working
+     * through the task list.
      */
     @Override
-    public boolean submitWithoutDraftAllowed(PCSCase caseData) {
-        return true;
+    public boolean submitWithoutDraftAllowed(long caseReference, String eventId, PCSCase caseData) {
+        return !draftCaseDataService.hasUnsubmittedCaseData(caseReference, EventId.valueOf(eventId));
     }
 
     private boolean privateLandlordJourneyIsOn() {
