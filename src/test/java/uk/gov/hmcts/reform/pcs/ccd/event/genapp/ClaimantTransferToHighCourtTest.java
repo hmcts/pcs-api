@@ -17,6 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventStates;
+import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.StatementOfTruth;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.UploadDocumentsOptional;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhyMakingApplication;
 import uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService;
@@ -40,6 +41,8 @@ class ClaimantTransferToHighCourtTest extends BaseEventTest {
     private SubmitEventHandler submitEventHandler;
     @Mock
     private FeatureToggleService featureToggleService;
+    @Mock
+    private StatementOfTruth statementOfTruth;
     @Captor
     private ArgumentCaptor<EventPayload<PCSCase, State>> eventPayloadCaptor;
 
@@ -47,7 +50,8 @@ class ClaimantTransferToHighCourtTest extends BaseEventTest {
     void setUp() {
         setEventUnderTest(new ClaimantTransferToHighCourt(startEventHandler, submitEventHandler, featureToggleService,
             new WhyMakingApplication(mock(FileUploadValidationService.class)),
-            new UploadDocumentsOptional(mock(FileUploadValidationService.class))));
+            new UploadDocumentsOptional(mock(FileUploadValidationService.class)),
+            statementOfTruth));
     }
 
     @Test

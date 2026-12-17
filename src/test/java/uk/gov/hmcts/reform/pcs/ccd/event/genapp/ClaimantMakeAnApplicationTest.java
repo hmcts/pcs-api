@@ -1,6 +1,7 @@
 package uk.gov.hmcts.reform.pcs.ccd.event.genapp;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -51,5 +52,14 @@ class ClaimantMakeAnApplicationTest extends BaseEventTest {
         assertThat(configuredEvent.getGrants().keySet())
             .isNotEmpty()
             .doesNotContain(UserRole.DEFENDANT, UserRole.DEFENDANT_SOLICITOR, UserRole.GA_DEFENDANT_SOLICITOR);
+    }
+
+    @Test
+    @DisplayName("Hides the pages that do not apply to a transfer to the High Court")
+    void whenTheApplicationIsATransferThenTheNonTransferPagesAreHidden() {
+        assertThat(configuredEvent.getFields().getPageShowConditions())
+            .containsEntry("otherPartiesAgreed", "xui_genapp_ApplicationType!=\"TRANSFER_TO_HIGH_COURT\"")
+            .containsEntry("whatOrderWanted", "xui_genapp_ApplicationType!=\"TRANSFER_TO_HIGH_COURT\"")
+            .containsEntry("documentUploadWanted", "xui_genapp_ApplicationType!=\"TRANSFER_TO_HIGH_COURT\"");
     }
 }

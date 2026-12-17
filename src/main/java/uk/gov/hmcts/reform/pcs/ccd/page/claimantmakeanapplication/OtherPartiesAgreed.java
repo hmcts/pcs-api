@@ -5,7 +5,10 @@ import lombok.extern.slf4j.Slf4j;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
+import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
+
+import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.fieldNotEquals;
 
 @Slf4j
 @AllArgsConstructor
@@ -43,6 +46,7 @@ public class OtherPartiesAgreed implements CcdPageConfiguration {
         pageBuilder
             .page("otherPartiesAgreed")
             .pageLabel("Have you asked the other parties if they agree to this application?")
+            .showCondition(fieldNotEquals("xui_genapp_ApplicationType", GenAppType.TRANSFER_TO_HIGH_COURT))
             .label("cma-otherPartiesAgreed-lineSeparator", "---")
             .label("cma-otherPartiesAgreed-info", INFO_MARKDOWN)
             .complex(PCSCase::getXuiGenAppRequest)
