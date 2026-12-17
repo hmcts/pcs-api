@@ -60,9 +60,10 @@ public class BulkPrintService {
     private final BlankClaimPackFormsProvider blankClaimPackFormsProvider;
     private final PostedEvidenceStore postedEvidenceStore;
 
-    // Xerox posts at most this many pages in one envelope; a claim pack with more goes without its evidence.
-    @Value("${bulk-print.claim-pack-max-pages:150}")
-    private int claimPackMaxPages = 150;
+    // Xerox posts at most 150 sheets, printed on both sides, in one envelope; a claim pack with more pages goes
+    // without its evidence.
+    @Value("${bulk-print.claim-pack-max-pages:300}")
+    private int claimPackMaxPages = 300;
 
     public BulkPrintService(CoversheetProvider coversheetProvider,
                             CoveringLetterProvider coveringLetterProvider,

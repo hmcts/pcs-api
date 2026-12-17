@@ -27,7 +27,8 @@ import java.util.Objects;
 public class BulkPrintLetterAssembler {
 
     private static final String PDF_HEADER = "%PDF-";
-    static final long MAX_LETTER_BYTES = 50L * 1024 * 1024;
+    // Send Letter accepts letters up to 150 MB.
+    static final long MAX_LETTER_BYTES = 150L * 1024 * 1024;
     // Applies to converted documents. Existing PDFs keep their original resolution.
     static final int LETTER_DPI = 200;
 
@@ -49,12 +50,13 @@ public class BulkPrintLetterAssembler {
      * As {@link #assemble}, with the letter's page count.
      */
     public AssembledLetter assembleLetter(String title, byte[] coversheet, List<LetterDocument> documents) {
-        return render(title, coversheet, documents, MAX_LETTER_BYTES);
+        return render(title, coversheet, documents, MAX_LETTER_BYTES, false);
     }
 
     /**
      * As {@link #assembleLetter}, with the evidence made print-ready on its own so that what was posted of it can be
-     * kept: {@code evidence} is rendered alone, then joined unchanged between {@code before} and {@code after}.
+     * kept: {@code evidence} is rendered alone, its PDFs fitted to the printable area without being rendered, then
+     * joined unchanged between {@code before} and {@code after}.
      * Only the evidence is kept, since it is the only part of the letter changed for printing; nothing else (such as
      * an access code letter) is ever in it, and every kept page is posted exactly as kept. The letter is laid out as
      * {@link #assembleLetter} lays out the same documents in the same order.
@@ -64,14 +66,14 @@ public class BulkPrintLetterAssembler {
         List<LetterDocument> letter = new ArrayList<>(before);
         if (evidence.isEmpty()) {
             letter.addAll(after);
-            return render(title, coversheet, letter, MAX_LETTER_BYTES);
+            return render(title, coversheet, letter, MAX_LETTER_BYTES, false);
         }
         // The evidence leaves room for the rest of the letter, so the letter as a whole keeps to the limit.
         long rest = coversheet.length + bytes(before) + bytes(after);
-        byte[] kept = render(title, null, evidence, MAX_LETTER_BYTES - rest).pdf();
+        byte[] kept = render(title, null, evidence, MAX_LETTER_BYTES - rest, true).pdf();
         letter.add(new LetterDocument("evidence.pdf", "application/pdf", kept));
         letter.addAll(after);
-        AssembledLetter assembled = render(title, coversheet, letter, MAX_LETTER_BYTES);
+        AssembledLetter assembled = render(title, coversheet, letter, MAX_LETTER_BYTES, false);
         return new AssembledLetter(assembled.pdf(), assembled.pageCount(), kept);
     }
 
@@ -79,7 +81,12 @@ public class BulkPrintLetterAssembler {
         return documents.stream().mapToLong(document -> document.content().length).sum();
     }
 
-    private AssembledLetter render(String title, byte[] coversheet, List<LetterDocument> documents, long maxBytes) {
+    /**
+     * Renders the documents behind the coversheet. A PDF is passed through as it is or, when {@code fitPdfs}, its
+     * pages are fitted to the printable area, clear of the paper's edges, without being rendered.
+     */
+    private AssembledLetter render(String title, byte[] coversheet, List<LetterDocument> documents, long maxBytes,
+                                   boolean fitPdfs) {
         PdfRequest.Builder request = PdfRequest.builder(title)
             .print(maxBytes == MAX_LETTER_BYTES ? printOptions : printOptions.toBuilder().maxOutputBytes(maxBytes)
                 .build());
@@ -90,7 +97,9 @@ public class BulkPrintLetterAssembler {
             LetterDocument document = documents.get(i);
             DocSource source = DocSource.bytes(document.content(), nameOf(document, i), document.contentType());
             PdfPart.Builder part = PdfPart.builder(source);
-            if (isPdf(document.content())) {
+            if (isPdf(document.content()) && fitPdfs) {
+                part.fitted();
+            } else if (isPdf(document.content())) {
                 part.unchanged();
             }
             request.document(part.build());
