@@ -27,6 +27,7 @@ import uk.gov.hmcts.reform.pcs.ccd.service.TextAreaValidationService;
 import uk.gov.hmcts.reform.pcs.ccd.service.routing.TestClaimRoutingFlags;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
+import uk.gov.hmcts.reform.pcs.config.JacksonConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.view.FeatureFlagView;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
@@ -38,14 +39,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 /**
- * Renders the claim's real pages through the SDK's summary renderer and PCS's hooks, so the member the SDK resolves
- * for an unwrapped answer is what PCS reads to find money.
+ * Renders the claim's real rent pages through the SDK's summary renderer and PCS's hooks, which shows that the SDK
+ * flags these PCS fields as money and that PCS writes them in its own format.
  */
 class ClaimSummaryRenderingTest extends BaseEventTest {
 
     private static final String EVENT = "makeClaim";
 
-    private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+    private final ObjectMapper mapper = new JacksonConfiguration().draftCaseDataObjectMapper();
     private ClaimTaskListHooks hooks;
 
     @BeforeEach

@@ -7,7 +7,6 @@ import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.tasklist.SummaryField;
 import uk.gov.hmcts.ccd.sdk.tasklist.SummaryValues;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
-import uk.gov.hmcts.reform.pcs.ccd.annotation.JacksonMoneyGBP;
 import uk.gov.hmcts.reform.pcs.ccd.util.AddressFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.util.MoneyFormatter;
 
@@ -41,7 +40,7 @@ public class ClaimSummaryFormats {
         if (value == null) {
             return Optional.empty();
         }
-        if (isMoney(field) && value.isValueNode()) {
+        if (field.money() && value.isValueNode()) {
             return money(value.asText());
         }
         if (SummaryValues.isAddress(value)) {
@@ -58,9 +57,5 @@ public class ClaimSummaryFormats {
         } catch (NumberFormatException e) {
             return Optional.empty();
         }
-    }
-
-    private static boolean isMoney(SummaryField field) {
-        return field.money() || field.member() != null && field.member().isAnnotationPresent(JacksonMoneyGBP.class);
     }
 }

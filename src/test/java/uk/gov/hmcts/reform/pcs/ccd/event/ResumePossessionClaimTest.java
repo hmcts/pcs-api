@@ -28,6 +28,7 @@ import uk.gov.hmcts.ccd.sdk.api.callback.SubmitResponse;
 import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedPages;
 import uk.gov.hmcts.ccd.sdk.tasklist.GeneratedSubmission;
 import uk.gov.hmcts.ccd.sdk.tasklist.TaskList;
+import uk.gov.hmcts.ccd.sdk.tasklist.TaskListSection;
 import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
 import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
@@ -177,6 +178,19 @@ class ResumePossessionClaimTest extends BaseEventTest {
     }
 
     @Test
+    void shouldOpenTheSubmitSectionWithTheSummaryPageTheE2eTestsKnowBy() {
+        TaskList<?> taskList = (TaskList<?>) configuredEvent.getTaskList();
+
+        TaskListSection<?> submitSection = taskList.getSections().stream()
+            .filter(section -> section.getId().equals(ClaimTaskListSections.CHECK_AND_SUBMIT))
+            .findFirst().orElseThrow();
+
+        assertThat(submitSection.getPageIds()).first().isEqualTo(ResumePossessionClaim.SUMMARY_PAGE_ID);
+        assertThat(resumePossessionClaim.name() + ResumePossessionClaim.SUMMARY_PAGE_ID)
+            .isEqualTo("resumePossessionClaimclaimSummary");
+    }
+
+    @Test
     void shouldContinueFromTheStartAgainQuestionWithTheContinueButton() {
         TaskList<?> taskList = (TaskList<?>) configuredEvent.getTaskList();
 
@@ -215,7 +229,7 @@ class ResumePossessionClaimTest extends BaseEventTest {
         @Test
         void shouldBeAvailableToLegalRepresentativesOnly() {
             assertThat(configuredEvent.getGrants().asMap().keySet())
-                .containsExactlyInAnyOrder(UserRole.PCS_SOLICITOR, UserRole.GA_CLAIMANT_SOLICITOR);
+                .containsExactly(UserRole.PCS_SOLICITOR);
         }
 
         @Test
@@ -247,6 +261,7 @@ class ResumePossessionClaimTest extends BaseEventTest {
             SubmitResponse<State> response = submit("No");
 
             assertThat(resets).isEmpty();
+            assertThat(response.getState()).isNull();
             assertThat(response.getErrors()).isNullOrEmpty();
         }
 

@@ -36,14 +36,6 @@ class ClaimSummaryFormatsTest {
     }
 
     @Test
-    void shouldWriteMoneyOfAMemberAnnotatedAsJacksonMoney() throws NoSuchFieldException {
-        SummaryField annotated = new SummaryField("rentDetails_CurrentRent", null,
-            RentDetails.class.getDeclaredField("currentRent"), false, false);
-
-        assertThat(underTest.format(annotated, text("5000"))).contains("£50");
-    }
-
-    @Test
     void shouldLeaveAMoneyAnswerThatIsNotANumberToTheSdk() throws NoSuchFieldException {
         SummaryField rent = field("rentDetails_CurrentRent", RentDetails.class, "currentRent");
 

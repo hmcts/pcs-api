@@ -34,7 +34,9 @@ public abstract class BaseEventTest {
     private Map<String, Event<PCSCase, UserRole, State>> generatedEvents = Map.of();
 
     protected void setEventUnderTest(CCDConfig<PCSCase, State, UserRole> eventUnderTest) {
-        configuredEvent = getEvent(buildEventConfig(eventUnderTest));
+        var resolved = buildEventConfig(eventUnderTest);
+        generatedEvents = resolved.getEvents();
+        configuredEvent = getEvent(resolved);
     }
 
     /**
@@ -47,7 +49,7 @@ public abstract class BaseEventTest {
     }
 
     /**
-     * Switches to another event of the configuration last built by {@link #setEventUnderTest(CCDConfig, String)}.
+     * Switches to another event of the configuration last built by {@code setEventUnderTest}.
      */
     protected void useEvent(String eventId) {
         Event<PCSCase, UserRole, State> event = generatedEvents.get(eventId);

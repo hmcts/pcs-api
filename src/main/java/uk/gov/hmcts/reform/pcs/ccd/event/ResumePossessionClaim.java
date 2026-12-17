@@ -65,7 +65,7 @@ import static uk.gov.hmcts.reform.pcs.feesandpay.task.FeesAndPayTaskComponent.FE
 @AllArgsConstructor
 public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole> {
 
-    private static final String SUMMARY_PAGE_ID = "claimSummary";
+    static final String SUMMARY_PAGE_ID = "claimSummary";
 
     static final String SUMMARY_UNAVAILABLE = "<p class=\"govuk-body\">Your answers cannot be shown here. "
         + "Check them in the case tabs before you continue.</p>";
@@ -112,7 +112,7 @@ public class ResumePossessionClaim implements CCDConfig<PCSCase, State, UserRole
                         "If you start again, all the answers you have given so far will be deleted. "
                             + "You cannot undo this.",
                         "Do you want to delete your answers and start again?", "Continue")
-                    .startAgainRoles(UserRole.PCS_SOLICITOR, UserRole.GA_CLAIMANT_SOLICITOR)
+                    .startAgainRoles(UserRole.PCS_SOLICITOR)
                     .intro("Provide more details about your claim",
                         "Your answers will be saved from this point so you can return to your draft later.",
                         "Resume claim", "You've already answered some questions about this claim.")
