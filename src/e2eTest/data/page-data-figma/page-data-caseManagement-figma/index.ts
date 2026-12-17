@@ -50,6 +50,8 @@ export * from './replyToMessage.page.data';
 export * from './replyToMessageDetails.page.data';
 export * from './confirmReplyMessage.page.data';
 export * from './recordWarrantReturn.page.data';
+export * from './checkYourAnswersRecordWarrantOutcome.page.data';
 export * from './decideEnforcement.page.data';
 export * from './checkYourAnswersDecideEnforcement.page.data';
 export * from './confirmEnforcementDecision.page.data';
+export * from './confirmRecordWarrantOutcome.page.data';
