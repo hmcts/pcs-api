@@ -15,7 +15,7 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementOrder;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
-import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementOrderService;
+import uk.gov.hmcts.reform.pcs.ccd.service.enforcetheorder.EnforcementApplicationService;
 
 import java.util.List;
 
@@ -39,7 +39,7 @@ class DeleteDraftApplicationTest extends BaseEventTest {
     @Mock
     private EnforcementFlagGuard enforcementFlagGuard;
     @Mock
-    private EnforcementOrderService enforcementOrderService;
+    private EnforcementApplicationService enforcementOrderService;
 
     @InjectMocks
     private DeleteDraftApplication deleteDraftApplication;
