@@ -156,11 +156,12 @@ class EnforcementDraftReminderRepositoryIT extends AbstractPostgresContainerIT {
 
     private UUID application(PcsCaseEntity pcsCase, EnforcementState state, Instant lastModifiedAt,
                              Instant reminderSentAt) {
-        EnforcementApplicationEntity saved = enforcementOrderRepository.saveAndFlush(EnforcementApplicationEntity.builder()
-            .pcsCase(pcsCase)
-            .enforcementOrder(EnforcementOrder.builder().build())
-            .state(state)
-            .build());
+        EnforcementApplicationEntity saved = enforcementOrderRepository.saveAndFlush(
+            EnforcementApplicationEntity.builder()
+                .pcsCase(pcsCase)
+                .enforcementOrder(EnforcementOrder.builder().build())
+                .state(state)
+                .build());
 
         // A bulk update, so @UpdateTimestamp does not overwrite the time being set.
         entityManager.createQuery("""

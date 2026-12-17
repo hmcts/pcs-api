@@ -608,7 +608,9 @@ class EnforcementApplicationServiceTest {
         // Given
         final PcsCaseEntity pcsCaseEntity = buildPcsCaseEntity(pcsCaseId, claimId);
         final EnforcementOrder enforcementOrder = buildEnforcementOrderWithSpecifiedType(WARRANT);
-        EnforcementApplicationEntity draft = EnforcementApplicationEntity.builder().state(AWAITING_SUBMISSION_TO_HMCTS).build();
+        EnforcementApplicationEntity draft = EnforcementApplicationEntity.builder()
+                .state(AWAITING_SUBMISSION_TO_HMCTS)
+                .build();
         pcsCaseEntity.setEnforcementApplications(new HashSet<>(Set.of(draft)));
 
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCaseEntity);
@@ -664,7 +666,9 @@ class EnforcementApplicationServiceTest {
     @Test
     void shouldNotRecordSaverWhenThereIsNoCurrentUser() {
         // Given
-        EnforcementApplicationEntity draft = EnforcementApplicationEntity.builder().state(AWAITING_SUBMISSION_TO_HMCTS).build();
+        EnforcementApplicationEntity draft = EnforcementApplicationEntity.builder()
+                .state(AWAITING_SUBMISSION_TO_HMCTS)
+                .build();
         when(enforcementOrderRepository
                 .findFirstByPcsCaseCaseReferenceAndState(CASE_REFERENCE, AWAITING_SUBMISSION_TO_HMCTS))
                 .thenReturn(Optional.of(draft));

@@ -241,7 +241,9 @@ class NotificationPersonalisationFactoryTest {
 
         @Test
         void shouldSendTheDeletionDateInEnglishAndWelshAndBlankNamesWhenUnknown() {
-            EnforcementApplicationEntity enfApplication = EnforcementApplicationEntity.builder().pcsCase(pcsCaseEntity).build();
+            EnforcementApplicationEntity enfApplication = EnforcementApplicationEntity.builder()
+                .pcsCase(pcsCaseEntity)
+                .build();
 
             Map<String, Object> map = factory
                 .enforcementDraftReminder(enfApplication, LocalDate.of(2026, 1, 5))

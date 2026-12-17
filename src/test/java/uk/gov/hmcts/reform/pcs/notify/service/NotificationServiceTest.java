@@ -2048,7 +2048,9 @@ class NotificationServiceTest {
 
         @Test
         void shouldSkipWhenNobodyIsRecordedAsHavingSavedTheApplication() {
-            EnforcementApplicationEntity enfApplication = EnforcementApplicationEntity.builder().pcsCase(createCase()).build();
+            EnforcementApplicationEntity enfApplication = EnforcementApplicationEntity.builder()
+                .pcsCase(createCase())
+                .build();
 
             EmailNotificationResponse response = notificationService.sendEnforcementDraftReminderEmailNotification(
                 enfApplication,
