@@ -10,13 +10,16 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.service.PcsCaseService;
 import uk.gov.hmcts.reform.pcs.ccd.service.releasepack.ReleasePackRecipientService;
 import uk.gov.hmcts.reform.pcs.ccd.type.DynamicStringListElement;
+import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
 import java.util.List;
 
 import static uk.gov.hmcts.reform.pcs.ccd.ShowConditions.NEVER_SHOW;
+import static uk.gov.hmcts.reform.pcs.ccd.event.caseworker.releasepack.ReleasePack.NOT_AVAILABLE;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.releasepack.ReleasePackSlotFields.MAX_PACKS;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.releasepack.ReleasePackSlotFields.PACK_CODES;
 import static uk.gov.hmcts.reform.pcs.ccd.domain.releasepack.ReleasePackSlotFields.PACK_NAMES;
+import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_PACK;
 
 /**
  * Lists the packs bulk print is holding back, for court staff to choose which to release.
@@ -44,6 +47,7 @@ public class WhichPacksPage implements CcdPageConfiguration {
 
     private final PcsCaseService pcsCaseService;
     private final ReleasePackRecipientService recipientService;
+    private final FeatureToggleService featureToggleService;
 
     @Override
     public void addTo(PageBuilder pageBuilder) {
@@ -68,6 +72,12 @@ public class WhichPacksPage implements CcdPageConfiguration {
 
     private AboutToStartOrSubmitResponse<PCSCase, State> midEvent(CaseDetails<PCSCase, State> details,
                                                                   CaseDetails<PCSCase, State> detailsBefore) {
+        // The show condition only hides the event in XUI, so the handlers check the flag too.
+        if (!featureToggleService.isEnabled(RELEASE_PACK)) {
+            return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
+                .errors(List.of(NOT_AVAILABLE))
+                .build();
+        }
         PCSCase pcsCase = details.getData();
         List<DynamicStringListElement> heldPacks = pcsCase.getReleasePackSelection().getListItems();
         List<DynamicStringListElement> selectedPacks = pcsCase.getReleasePackSelection().getValue();

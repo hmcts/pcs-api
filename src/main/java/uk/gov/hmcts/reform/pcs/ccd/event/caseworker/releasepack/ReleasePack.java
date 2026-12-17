@@ -41,7 +41,7 @@ import static uk.gov.hmcts.reform.pcs.service.FeatureFlag.RELEASE_PACK;
 @AllArgsConstructor
 public class ReleasePack implements CCDConfig<PCSCase, State, UserRole> {
 
-    static final String NOT_AVAILABLE = "Releasing packs is not available";
+    public static final String NOT_AVAILABLE = "Releasing packs is not available";
 
     private final PcsCaseService pcsCaseService;
     private final HeldPackFinder heldPackFinder;
@@ -74,7 +74,7 @@ public class ReleasePack implements CCDConfig<PCSCase, State, UserRole> {
             .endButtonLabel("Submit");
 
         new PageBuilder(eventBuilder)
-            .add(new WhichPacksPage(pcsCaseService, recipientService))
+            .add(new WhichPacksPage(pcsCaseService, recipientService, featureToggleService))
             .add(new ReleasePackRecipientsPage());
     }
 
