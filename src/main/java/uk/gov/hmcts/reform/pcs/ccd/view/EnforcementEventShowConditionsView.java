@@ -63,7 +63,7 @@ public class EnforcementEventShowConditionsView {
         pcsCase.setEnfShowConditions(enforcementEventShowConditions);
     }
 
-    private boolean canScheduleEviction(EnforcementOrderEntity activeEnforcementOrder) {
+    private boolean canScheduleEviction(EnforcementApplicationEntity activeEnforcementOrder) {
         return activeEnforcementOrder.getState() == EnforcementState.AWAITING_SCHEDULING
             && activeEnforcementOrder.getWarrantDetails() != null;
     }

@@ -17,7 +17,7 @@ import uk.gov.hmcts.reform.pcs.ccd.enforcementorder.EnforcementOrderMediator;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
-import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementOrderEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.ScheduledEvictionEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.WarrantEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
@@ -147,7 +147,7 @@ class ScheduleEvictionServiceTest {
     void shouldSaveScheduledEvictionAgainstWarrantInUkTime() {
         // Given
         PcsCaseEntity pcsCase = givenCaseWithWarrant(EnforcementState.AWAITING_SCHEDULING);
-        EnforcementOrderEntity application = pcsCase.getEnforcementOrders().iterator().next();
+        EnforcementApplicationEntity application = pcsCase.getEnforcementApplications().iterator().next();
 
         // When
         underTest.scheduleEviction(CASE_REFERENCE,
@@ -217,7 +217,7 @@ class ScheduleEvictionServiceTest {
                                                                        EVICTION_DATE)),
                        WARRANT_NO_LONGER_AWAITING_SCHEDULING);
         verifyNoInteractions(scheduleEvictionRepository);
-        assertThat(pcsCase.getEnforcementOrders().iterator().next().getState())
+        assertThat(pcsCase.getEnforcementApplications().iterator().next().getState())
             .isEqualTo(EnforcementState.AWAITING_SCHEDULING);
     }
 
@@ -233,7 +233,7 @@ class ScheduleEvictionServiceTest {
             .claims(List.of(claim))
             .build();
 
-        EnforcementOrderEntity application = EnforcementOrderEntity.builder()
+        EnforcementApplicationEntity application = EnforcementApplicationEntity.builder()
             .id(APPLICATION_ID)
             .pcsCase(pcsCase)
             .state(state)
@@ -242,7 +242,7 @@ class ScheduleEvictionServiceTest {
                                           .enfApplication(application)
                                           .created(Instant.now())
                                           .build());
-        pcsCase.getEnforcementOrders().add(application);
+        pcsCase.getEnforcementApplications().add(application);
         when(pcsCaseService.loadCase(CASE_REFERENCE)).thenReturn(pcsCase);
         when(enforcementOrderMediator.getEnforcementOrder(pcsCase)).thenReturn(Optional.of(application));
         return pcsCase;
