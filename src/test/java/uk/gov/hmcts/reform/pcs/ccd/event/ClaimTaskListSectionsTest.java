@@ -209,7 +209,7 @@ class ClaimTaskListSectionsTest {
             data, savedPageIds,
             section -> section.getPageIds().stream().anyMatch(savedPageIds::contains)
                     || section.allTerminalPagesFor(data).stream().anyMatch(savedPageIds::contains)
-                ? ANSWERED : TaskList.QuestionProgress.NONE);
+                ? ANSWERED : new TaskList.QuestionProgress(1, 0));
     }
 
     @Test

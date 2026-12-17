@@ -218,15 +218,63 @@ class SectionStatusFromAnswersTest {
     }
 
     @Test
-    void shouldShowALegacyDraftInProgressAndLetItSubmit() {
-        // Given: a draft with answers that was written before pages were recorded
+    void shouldShowALegacyDraftDoneAndKeepItDoneAfterTheFinalSectionIsContinuedThrough() {
+        // Given: a draft with every section answered that was written before pages were recorded
         ObjectNode legacy = finishedDraft();
         legacy.remove("savedPageIds");
         storedDraft.set(legacy.toString());
 
         // Then
-        assertThat(sectionStatus(ABOUT_YOU)).isEqualTo(IN_PROGRESS);
+        assertThat(statuses()).containsExactly(
+            Map.entry(ABOUT_YOU, DONE), Map.entry(TENANCY, DONE), Map.entry(NOTICE, DONE),
+            Map.entry(CIRCUMSTANCES, DONE), Map.entry(SUBMIT, AVAILABLE));
         assertThat(underTest.isReadyToSubmit(CASE_REFERENCE, resumePossessionClaim, answers())).isTrue();
+
+        // When: the final section's pages are continued through
+        continueFrom("claimSummary", PCSCase.builder().build());
+        continueFrom("statementOfTruth", PCSCase.builder().build());
+
+        // Then
+        assertThat(statuses()).containsExactly(
+            Map.entry(ABOUT_YOU, DONE), Map.entry(TENANCY, DONE), Map.entry(NOTICE, DONE),
+            Map.entry(CIRCUMSTANCES, DONE), Map.entry(SUBMIT, DONE));
+        assertThat(underTest.isReadyToSubmit(CASE_REFERENCE, resumePossessionClaim, answers())).isTrue();
+    }
+
+    @Test
+    void shouldShowOnlyTheAnsweredSectionsOfAPartlyAnsweredLegacyDraftDone() {
+        // Given
+        ObjectNode partial = objectMapper.valueToTree(PCSCase.builder()
+            .claimantType(claimantType("OTHER"))
+            .claimantContactPreferences(ClaimantContactPreferences.builder()
+                                            .claimantContactEmail("ann@exmaple.com").build())
+            .claimDueToRentArrears(YesOrNo.NO)
+            .build());
+        partial.put("tenancy_TypeOfTenancyLicence", "ASSURED_TENANCY");
+        storedDraft.set(partial.toString());
+
+        // Then: About you has its terminal page answered; Tenancy has answers but not its terminal page
+        assertThat(sectionStatus(ABOUT_YOU)).isEqualTo(DONE);
+        assertThat(sectionStatus(TENANCY)).isEqualTo(IN_PROGRESS);
+        assertThat(sectionStatus(NOTICE)).isEqualTo(NOT_AVAILABLE_YET);
+
+        // And it stays that way once a page is continued through
+        continueFrom("checkingNotice", PCSCase.builder().noticeServed(YesOrNo.NO).build());
+        assertThat(sectionStatus(ABOUT_YOU)).isEqualTo(DONE);
+        assertThat(sectionStatus(TENANCY)).isEqualTo(IN_PROGRESS);
+    }
+
+    @Test
+    void shouldKeepAnEmptyDraftNonLegacyAfterItsFirstPageIsSaved() {
+        // Given
+        storedDraft.set("{}");
+
+        // When
+        continueFrom("checkingNotice", PCSCase.builder().noticeServed(YesOrNo.NO).build());
+
+        // Then
+        assertThat(sectionStatus(ABOUT_YOU)).isEqualTo(AVAILABLE);
+        assertThat(underTest.isReadyToSubmit(CASE_REFERENCE, resumePossessionClaim, answers())).isFalse();
     }
 
     @Test

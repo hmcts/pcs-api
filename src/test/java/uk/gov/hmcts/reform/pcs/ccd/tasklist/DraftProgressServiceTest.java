@@ -321,7 +321,7 @@ class DraftProgressServiceTest {
     void shouldNotReopenEarlierSectionsWhenALaterPageChangesAnAnswer() {
         // Given
         givenSectionsWithAnswerOnFirstPage();
-        givenDraft("{\"noticeServed\":\"YES\"}");
+        givenDraft("{\"noticeServed\":\"YES\",\"savedPageIds\":[]}");
         PCSCase caseData = PCSCase.builder().noticeServed(YesOrNo.YES).build();
 
         // When: a page of the last section is saved
@@ -666,7 +666,7 @@ class DraftProgressServiceTest {
         taskListRegistry.find(resumePossessionClaim).orElseThrow()
             .setEventPages(() -> new EventPages(
                 Map.of("tenancyPage", Set.of("noticeServed"), "tenancyLast", Set.of("noticeServed")), Map.of()));
-        givenDraft("{\"noticeServed\":\"YES\"}");
+        givenDraft("{\"noticeServed\":\"YES\",\"savedPageIds\":[]}");
         PCSCase caseData = PCSCase.builder().noticeServed(YesOrNo.NO).build();
 
         // When
@@ -791,6 +791,107 @@ class DraftProgressServiceTest {
             .extracting(SectionStatus::status)
             .containsExactly(TaskStatus.IN_PROGRESS, TaskStatus.AVAILABLE, TaskStatus.AVAILABLE);
         assertThat(underTest.isReadyToSubmit(CASE_REFERENCE, resumePossessionClaim, answers)).isTrue();
+    }
+
+    private void givenThreeAnsweredSections() {
+        TaskList<PCSCase> taskList = new TaskList<>("PCS", "PCS", resumePossessionClaim.name());
+        TaskListSection<PCSCase> about = TaskListSection.<PCSCase>builder("about", "About", "Group")
+            .terminalPages("aboutPage").build();
+        TaskListSection<PCSCase> tenancy = TaskListSection.<PCSCase>builder("tenancy", "Tenancy", "Group")
+            .terminalPages("tenancyPage").build();
+        taskList.addSection(about);
+        about.addPage("aboutPage");
+        taskList.addSection(tenancy);
+        tenancy.addPage("tenancyPage");
+        TaskListSection<PCSCase> submit = TaskListSection.<PCSCase>builder("submit", "Submit", "Group")
+            .terminalPages("submitPage").requiresOtherSectionsDone().build();
+        taskList.addSection(submit);
+        submit.addPage("submitPage");
+        taskList.setEventPages(() -> new EventPages(
+            Map.of("aboutPage", Set.of("noticeServed"), "tenancyPage", Set.of("claimDueToRentArrears"),
+                   "submitPage", Set.of("addAnotherDefendant")),
+            Map.of(), Map.of(),
+            Map.of("aboutPage", List.of(new EventPages.AnswerField("noticeServed", "", null, List.of(), true)),
+                   "tenancyPage",
+                   List.of(new EventPages.AnswerField("claimDueToRentArrears", "", null, List.of(), true)),
+                   "submitPage",
+                   List.of(new EventPages.AnswerField("addAnotherDefendant", "", null, List.of(), true))),
+            Map.of()));
+        taskListRegistry.register(resumePossessionClaim, taskList);
+    }
+
+    @Test
+    void shouldShowEverySectionOfAFullyAnsweredLegacyDraftDone() {
+        // Given
+        givenThreeAnsweredSections();
+        givenDraft("{\"noticeServed\":\"YES\",\"claimDueToRentArrears\":\"YES\",\"addAnotherDefendant\":\"NO\"}");
+        PCSCase answers = PCSCase.builder().noticeServed(YesOrNo.YES).claimDueToRentArrears(YesOrNo.YES)
+            .addAnotherDefendant(VerticalYesNo.NO).build();
+
+        // Then
+        assertThat(underTest.sectionStatuses(CASE_REFERENCE, resumePossessionClaim, answers))
+            .extracting(SectionStatus::status)
+            .containsExactly(TaskStatus.DONE, TaskStatus.DONE, TaskStatus.DONE);
+    }
+
+    @Test
+    void shouldShowOnlyTheAnsweredSectionsOfAPartlyAnsweredLegacyDraftDone() {
+        // Given
+        givenThreeAnsweredSections();
+        givenDraft("{\"noticeServed\":\"YES\"}");
+        PCSCase answers = PCSCase.builder().noticeServed(YesOrNo.YES).build();
+
+        // Then
+        assertThat(underTest.sectionStatuses(CASE_REFERENCE, resumePossessionClaim, answers))
+            .extracting(SectionStatus::status)
+            .containsExactly(TaskStatus.DONE, TaskStatus.AVAILABLE, TaskStatus.NOT_AVAILABLE_YET);
+    }
+
+    @Test
+    void shouldKeepTheAnswersOfALegacyDraftConfirmedWhenItsFirstPageIsSaved() {
+        // Given
+        givenThreeAnsweredSections();
+        givenDraft("{\"noticeServed\":\"YES\",\"claimDueToRentArrears\":\"YES\"}");
+        PCSCase caseData = PCSCase.builder().addAnotherDefendant(VerticalYesNo.NO).build();
+
+        // When
+        underTest.saveAnswers(CASE_REFERENCE, resumePossessionClaim, "submitPage", true, caseData,
+                              underTest.snapshot(caseData));
+
+        // Then
+        verify(draftCaseDataService).patchUnsubmittedEventData(
+            CASE_REFERENCE, caseData, resumePossessionClaim,
+            new DraftChanges(Set.of("aboutPage", "tenancyPage", "submitPage"), Set.of(), Set.of(),
+                             Set.of("addAnotherDefendant")));
+    }
+
+    @Test
+    void shouldLetAFullyAnsweredLegacyDraftSubmitOnceItIsSavedThroughTheFinalPage() {
+        // Given: the draft as the first save leaves it
+        givenThreeAnsweredSections();
+        when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim)).thenReturn(true);
+        givenDraft("{\"noticeServed\":\"YES\",\"claimDueToRentArrears\":\"YES\",\"addAnotherDefendant\":\"NO\","
+                       + "\"savedPageIds\":[\"aboutPage\",\"tenancyPage\",\"submitPage\"]}");
+        PCSCase answers = PCSCase.builder().noticeServed(YesOrNo.YES).claimDueToRentArrears(YesOrNo.YES)
+            .addAnotherDefendant(VerticalYesNo.NO).build();
+
+        // Then
+        assertThat(underTest.isReadyToSubmit(CASE_REFERENCE, resumePossessionClaim, answers)).isTrue();
+    }
+
+    @Test
+    void shouldKeepAnEmptiedDraftRefusedWithNoSectionDone() {
+        // Given
+        givenThreeAnsweredSections();
+        when(draftCaseDataService.hasUnsubmittedCaseData(CASE_REFERENCE, resumePossessionClaim)).thenReturn(true);
+        givenDraft("{}");
+        PCSCase answers = PCSCase.builder().build();
+
+        // Then
+        assertThat(underTest.sectionStatuses(CASE_REFERENCE, resumePossessionClaim, answers))
+            .extracting(SectionStatus::status)
+            .containsExactly(TaskStatus.AVAILABLE, TaskStatus.AVAILABLE, TaskStatus.NOT_AVAILABLE_YET);
+        assertThat(underTest.isReadyToSubmit(CASE_REFERENCE, resumePossessionClaim, answers)).isFalse();
     }
 
     @Test

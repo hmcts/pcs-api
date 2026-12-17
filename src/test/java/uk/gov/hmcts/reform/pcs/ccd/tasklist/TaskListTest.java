@@ -176,6 +176,18 @@ class TaskListTest {
     }
 
     @Test
+    void shouldNotHoldSectionForNamedSectionThatShowsNoQuestions() {
+        TaskListSection<Claim> gated = TaskListSection.<Claim>builder("gated", "Gated", "1. Claim")
+            .requires("about")
+            .build();
+        underTest.addSection(gated);
+        gated.addPage("gatedPage");
+
+        progress.put("about", new QuestionProgress(0, 0));
+        assertThat(statusOf("gated", Set.of())).isEqualTo(TaskStatus.AVAILABLE);
+    }
+
+    @Test
     void shouldNotWaitForNamedSectionThatDoesNotApply() {
         TaskListSection<Claim> gated = TaskListSection.<Claim>builder("gated", "Gated", "1. Claim")
             .requires("rent")

@@ -167,7 +167,8 @@ public final class TaskListSection<T> {
         }
 
         /**
-         * The section is Not available yet until each named section, where it applies, is Done.
+         * The section is Not available yet until each named section, where it applies, has every question it shows
+         * answered, or shows none. The named sections need not be confirmed.
          */
         public Builder<T> requires(String... sectionIds) {
             requiredSectionIds.addAll(Set.of(sectionIds));

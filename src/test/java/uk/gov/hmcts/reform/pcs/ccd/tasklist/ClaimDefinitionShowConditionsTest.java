@@ -7,9 +7,11 @@ import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.reform.pcs.ccd.CaseType;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -23,6 +25,9 @@ class ClaimDefinitionShowConditionsTest {
 
     private static final Path EVENT_FIELDS = Path.of(
         "build/definitions", CaseType.getCaseType(), "CaseEventToFields", "resumePossessionClaim.json");
+
+    private static final Path EVENT_COMPLEX_TYPES = Path.of(
+        "build/definitions", CaseType.getCaseType(), "CaseEventToComplexTypes", "resumePossessionClaim");
 
     @Test
     void shouldUnderstandEveryPageShowConditionInTheGeneratedDefinition() throws IOException {
@@ -48,5 +53,37 @@ class ClaimDefinitionShowConditionsTest {
                 .as("page %s condition %s names its fields", page, condition)
                 .isNotEmpty();
         });
+    }
+
+    @Test
+    void shouldUnderstandEveryFieldShowConditionInTheGeneratedDefinition() throws IOException {
+        assertThat(EVENT_FIELDS).as("run generateCCDConfig first").isRegularFile();
+
+        Map<String, String> conditions = new TreeMap<>();
+        collectFieldConditions(EVENT_FIELDS, conditions);
+        try (Stream<Path> complexTypes = Files.list(EVENT_COMPLEX_TYPES)) {
+            for (Path file : complexTypes.filter(path -> path.toString().endsWith(".json")).toList()) {
+                collectFieldConditions(file, conditions);
+            }
+        }
+
+        assertThat(conditions).isNotEmpty();
+        JsonNode noData = new ObjectMapper().createObjectNode();
+        conditions.forEach((field, condition) -> {
+            assertThatCode(() -> ShowConditionEvaluator.evaluate(condition, noData))
+                .as("field %s condition %s is understood", field, condition)
+                .doesNotThrowAnyException();
+        });
+    }
+
+    private static void collectFieldConditions(Path file, Map<String, String> conditions) throws IOException {
+        for (JsonNode row : new ObjectMapper().readTree(file.toFile())) {
+            JsonNode condition = row.get("FieldShowCondition");
+            if (condition != null && !condition.asText().isBlank()) {
+                String field = row.has("ListElementCode") ? row.get("ListElementCode").asText()
+                    : row.get("CaseFieldID").asText();
+                conditions.put(file.getFileName() + ":" + field + ":" + condition.asText(), condition.asText());
+            }
+        }
     }
 }

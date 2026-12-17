@@ -61,19 +61,15 @@ public class TaskList<T> {
         boolean allAnswered() {
             return answered == shown;
         }
-
-        boolean hasAllQuestionsAnswered() {
-            return shown > 0 && answered == shown;
-        }
     }
 
     /**
      * Statuses of the sections that apply to {@code data}, in declared order, worked out from the current answers.
      * A section that requires named sections is Not available yet until each of them, where it applies, has all its
-     * questions answered, whether or not the user has confirmed it. The final section, which requires every other
-     * section, waits for each to be Done. Otherwise a section is Available while none of its questions is answered,
-     * In progress once some are, or all are but the user has not confirmed it, and Done when all are answered and it
-     * is confirmed.
+     * questions answered, or shows none, whether or not the user has confirmed it. The final section, which
+     * requires every other section, waits for each to be Done. Otherwise a section is Available while none of its
+     * questions is answered, In progress once some are, or all are but the user has not confirmed it, and Done when
+     * all are answered and it is confirmed.
      *
      * @param progress the answered questions of a section
      */
@@ -123,7 +119,7 @@ public class TaskList<T> {
                 || section.getRequiredSectionIds().contains(other.getId()))
             .allMatch(other -> section.requiresOtherSectionsDone()
                 ? statusOf(other, applicable, data, savedPageIds, progress, resolved) == TaskStatus.DONE
-                : progress.apply(other).hasAllQuestionsAnswered());
+                : progress.apply(other).allAnswered());
         TaskStatus status = prerequisitesDone
             ? ownStatus(section, data, savedPageIds, progress.apply(section))
             : TaskStatus.NOT_AVAILABLE_YET;

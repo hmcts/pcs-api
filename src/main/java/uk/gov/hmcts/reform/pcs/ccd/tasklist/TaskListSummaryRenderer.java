@@ -128,7 +128,7 @@ public class TaskListSummaryRenderer {
 
     private List<Row> rowsOf(AnswerField field, Slot slot, JsonNode answers, String fallbackLabel) {
         JsonNode value = answers.get(field.id());
-        if (slot == null || isEmpty(value)) {
+        if (slot == null || AnswerValues.isEmpty(value)) {
             return List.of();
         }
         if (field.label().isBlank() && value.isObject() && !isKnownObject(value) && !field.members().isEmpty()) {
@@ -155,7 +155,7 @@ public class TaskListSummaryRenderer {
         int end = 0;
         while (matcher.find()) {
             JsonNode value = answers.get(matcher.group(1));
-            if (isEmpty(value) || !value.isValueNode()) {
+            if (AnswerValues.isEmpty(value) || !value.isValueNode()) {
                 return null;
             }
             html.append(TaskListHtml.escape(label.substring(end, matcher.start())))
@@ -171,7 +171,7 @@ public class TaskListSummaryRenderer {
         for (AnswerField member : members) {
             Slot slot = memberSlots.get(member.id());
             JsonNode value = complex.get(member.id());
-            if (slot == null || isEmpty(value)) {
+            if (slot == null || AnswerValues.isEmpty(value)) {
                 continue;
             }
             String label = labelHtml(member.label(), answers);
@@ -224,7 +224,7 @@ public class TaskListSummaryRenderer {
         List<String> parts = new ArrayList<>();
         for (JsonNode item : items) {
             JsonNode element = wrapped ? item.get("value") : item;
-            if (isEmpty(element) || itemSlot.type() == null) {
+            if (AnswerValues.isEmpty(element) || itemSlot.type() == null) {
                 continue;
             }
             String part = valueHtml(itemSlot, element, members, answers);
@@ -316,13 +316,6 @@ public class TaskListSummaryRenderer {
             .append("<dd class=\"govuk-summary-list__value\">").append(row.valueHtml()).append("</dd>\n")
             .append("</div>\n"));
         return html.append("</dl>\n").toString();
-    }
-
-    private static boolean isEmpty(JsonNode value) {
-        return value == null
-            || value.isNull()
-            || value.isTextual() && value.asText().isBlank()
-            || (value.isArray() || value.isObject()) && value.isEmpty();
     }
 
     private Map<String, Slot> slotsOf(JavaType type) {

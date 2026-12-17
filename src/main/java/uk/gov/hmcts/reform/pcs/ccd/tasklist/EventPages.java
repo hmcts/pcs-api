@@ -293,7 +293,7 @@ public final class EventPages {
             return false;
         }
         if (value.isTextual()) {
-            return !value.asText().isBlank();
+            return !AnswerValues.isEmpty(value);
         }
         if (value.isArray()) {
             return StreamSupport.stream(value.spliterator(), false).anyMatch(EventPages::hasValue);

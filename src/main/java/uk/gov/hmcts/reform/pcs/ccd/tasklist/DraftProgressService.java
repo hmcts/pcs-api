@@ -223,16 +223,18 @@ public class DraftProgressService {
             if (pageId != null) {
                 unsaved.add(pageId);
             }
+            JsonNode draft = draftAtRead != null ? draftAtRead : readDraft(caseReference, eventId);
+            Set<String> seeded = legacyPagesWithAnswers(eventId, draft, caseData);
+            seeded.removeAll(unsaved);
             patch(caseReference, eventId, caseData, draftAtRead, Set.of(),
-                  new DraftChanges(Set.of(), Set.of(), unsaved, Set.of()));
+                  new DraftChanges(seeded, Set.of(), unsaved, Set.of()));
             return;
         }
 
         EventPages pages = pagesFor(eventId);
         JsonNode after = snapshot(caseData);
         Set<String> ownedKeys = pages.ownedKeys(pageId);
-        JsonNode saved = draftAtRead != null ? draftAtRead
-            : draftCaseDataService.getUnsubmittedCaseDataJson(caseReference, eventId).map(this::readTree).orElse(null);
+        JsonNode saved = draftAtRead != null ? draftAtRead : readDraft(caseReference, eventId);
 
         Set<String> clearedByCallback = new HashSet<>();
         collectRemovedPointers(JsonPointer.empty(), before, after, clearedByCallback);
@@ -242,12 +244,12 @@ public class DraftProgressService {
             Optional<Set<String>> members = pages.editableMembers(key);
             if (members.isPresent() && !isList(after.get(key), saved == null ? null : saved.get(key))) {
                 members.get().stream()
-                    .filter(member -> isEmpty(memberOf(after.get(key), member)))
+                    .filter(member -> AnswerValues.isEmpty(memberOf(after.get(key), member)))
                     .forEach(member -> removed.add(
                         JsonPointer.empty().appendProperty(key).appendProperty(member).toString()));
             } else {
                 replaced.add(key);
-                if (isEmpty(after.get(key))) {
+                if (AnswerValues.isEmpty(after.get(key))) {
                     removed.add(JsonPointer.empty().appendProperty(key).toString());
                 }
             }
@@ -260,8 +262,45 @@ public class DraftProgressService {
             unsaved.addAll(terminalPagesToWithdraw(eventId, pageId, caseData));
         }
 
+        Set<String> savedPages = legacyPagesWithAnswers(eventId, saved, caseData);
+        savedPages.removeAll(unsaved);
+        if (pageId != null) {
+            savedPages.add(pageId);
+        }
         patch(caseReference, eventId, caseData, draftAtRead, replaced,
-              new DraftChanges(pageId == null ? Set.of() : Set.of(pageId), removed, unsaved, replaced));
+              new DraftChanges(savedPages, removed, unsaved, replaced));
+    }
+
+    private JsonNode readDraft(long caseReference, EventId eventId) {
+        return draftCaseDataService.getUnsubmittedCaseDataJson(caseReference, eventId).map(this::readTree)
+            .orElse(null);
+    }
+
+    /**
+     * For a draft written before pages were recorded, every task list page that has answers in it, and the terminal
+     * pages of each section whose shown questions are all answered, so that recording the first page does not lose
+     * what the draft already shows is done. Empty for any other draft.
+     */
+    private Set<String> legacyPagesWithAnswers(EventId eventId, JsonNode draft, PCSCase caseData) {
+        Set<String> pages = new HashSet<>();
+        if (!isLegacyDraft(draft)) {
+            return pages;
+        }
+        taskListRegistry.find(eventId).ifPresent(taskList -> {
+            EventPages eventPages = taskList.getEventPages();
+            taskList.getSections().forEach(section -> section.getPageIds().stream()
+                .filter(page -> eventPages.ownedKeys(page).stream()
+                    .anyMatch(key -> EventPages.hasValue(draft.get(key))))
+                .forEach(pages::add));
+            Set<String> hidden = eventPages.hiddenPages(draft, Set.of());
+            taskList.getSections().forEach(section -> {
+                TaskList.QuestionProgress progress = progressOf(section, eventPages, hidden, pages, draft);
+                if (progress.answered() > 0 && progress.allAnswered()) {
+                    pages.addAll(section.terminalPagesFor(caseData));
+                }
+            });
+        });
+        return pages;
     }
 
     private void patch(long caseReference, EventId eventId, PCSCase caseData, JsonNode draftAtRead,
@@ -304,23 +343,31 @@ public class DraftProgressService {
         TaskList<PCSCase> taskList = found.get();
         Optional<String> draft = draftCaseDataService.getUnsubmittedCaseDataJson(caseReference, eventId);
         PCSCase evaluated = withDerivedRouting(answers, asJson(liveFeatureFlags()));
-        if (draft.isEmpty()) {
-            return taskList.statuses(evaluated, Set.of(), section -> TaskList.QuestionProgress.NONE);
-        }
-
         JsonNode data = snapshot(evaluated);
         EventPages pages = taskList.getEventPages();
         Set<String> hidden = pages.hiddenPages(data, Set.of());
-        Set<String> saved = new HashSet<>(readPageIds(draft.get(), DraftChanges.SAVED_PAGE_IDS_KEY));
+        if (draft.isEmpty()) {
+            return taskList.statuses(evaluated, Set.of(), section -> new TaskList.QuestionProgress(
+                shownQuestionPages(section, pages, hidden).size(), 0));
+        }
+
+        Set<String> saved = isLegacyDraft(readTree(draft.get()))
+            ? legacyPagesWithAnswers(eventId, data, evaluated)
+            : new HashSet<>(readPageIds(draft.get(), DraftChanges.SAVED_PAGE_IDS_KEY));
         saved.removeAll(hidden);
         return taskList.statuses(evaluated, saved, section -> progressOf(section, pages, hidden, saved, data));
     }
 
-    private static TaskList.QuestionProgress progressOf(TaskListSection<PCSCase> section, EventPages pages,
-                                                        Set<String> hidden, Set<String> saved, JsonNode data) {
-        List<String> shown = section.getPageIds().stream()
+    private static List<String> shownQuestionPages(TaskListSection<PCSCase> section, EventPages pages,
+                                                   Set<String> hidden) {
+        return section.getPageIds().stream()
             .filter(page -> !hidden.contains(page) && pages.isQuestionPage(page))
             .toList();
+    }
+
+    private static TaskList.QuestionProgress progressOf(TaskListSection<PCSCase> section, EventPages pages,
+                                                        Set<String> hidden, Set<String> saved, JsonNode data) {
+        List<String> shown = shownQuestionPages(section, pages, hidden);
         long answered = shown.stream().filter(page -> pages.isAnswered(page, data, saved.contains(page))).count();
         return new TaskList.QuestionProgress(shown.size(), (int) answered);
     }
@@ -336,7 +383,7 @@ public class DraftProgressService {
         if (securityContextService.isCitizen()
             || !draftCaseDataService.hasUnsubmittedCaseData(caseReference, eventId)
             || draftCaseDataService.getUnsubmittedCaseDataJson(caseReference, eventId)
-                .filter(this::isLegacyDraft).isPresent()) {
+                .map(this::readTree).filter(DraftProgressService::isLegacyDraft).isPresent()) {
             return true;
         }
         return sectionStatuses(caseReference, eventId, answers).stream()
@@ -348,14 +395,13 @@ public class DraftProgressService {
      * A draft with answers but no record of saved pages was written before pages were recorded, when every page
      * was walked in order, so it is a complete claim. A draft with no answers is not one.
      */
-    private boolean isLegacyDraft(String draftJson) {
-        JsonNode draft = readTree(draftJson);
+    private static boolean isLegacyDraft(JsonNode draft) {
         if (!(draft instanceof ObjectNode answers) || draft.has(DraftChanges.SAVED_PAGE_IDS_KEY)) {
             return false;
         }
         ObjectNode withoutRouting = answers.deepCopy();
         withoutRouting.remove(TRANSIENT_KEYS);
-        return withoutRouting.properties().stream().anyMatch(entry -> !isEmpty(entry.getValue()));
+        return withoutRouting.properties().stream().anyMatch(entry -> !AnswerValues.isEmpty(entry.getValue()));
     }
 
     private ObjectNode mergeWithDerivedRouting(ObjectNode draft, String payloadJson, JsonNode liveFlags)
@@ -426,7 +472,7 @@ public class DraftProgressService {
 
     /** A change is an answer the draft held being replaced or cleared; a first answer is not one. */
     private static boolean replacesAnAnswer(JsonNode saved, JsonNode now) {
-        return !isEmpty(saved) && (isEmpty(now) || !saved.equals(now));
+        return !AnswerValues.isEmpty(saved) && (AnswerValues.isEmpty(now) || !saved.equals(now));
     }
 
     private Set<String> terminalPagesOfOwnSection(EventId eventId, String pageId, PCSCase caseData) {
@@ -500,13 +546,6 @@ public class DraftProgressService {
         } catch (JsonProcessingException e) {
             throw new UnsubmittedDataException("Failed to read saved answers", e);
         }
-    }
-
-    private static boolean isEmpty(JsonNode value) {
-        return value == null
-            || value.isNull()
-            || (value.isTextual() && value.asText().isEmpty())
-            || ((value.isArray() || value.isObject()) && value.isEmpty());
     }
 
     private void collectRemovedPointers(JsonPointer pointer, JsonNode before, JsonNode after, Set<String> removed) {
