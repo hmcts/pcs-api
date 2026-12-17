@@ -23,7 +23,8 @@ public class NotificationTemplateConfiguration {
     // Staff chosen in LaunchDarkly send hearing notices before release 1.4, so these emails always go in their
     // release 1.4 form: they have no earlier one.
     private static final Set<EmailTemplate> ALWAYS_RELEASE_14 =
-        EnumSet.of(EmailTemplate.NOTICE_OF_HEARING, EmailTemplate.HEARING_CHANGE_NOTICE);
+        EnumSet.of(EmailTemplate.NOTICE_OF_HEARING, EmailTemplate.NOTICE_OF_HEARING_WELSH,
+            EmailTemplate.HEARING_CHANGE_NOTICE, EmailTemplate.HEARING_CHANGE_NOTICE_WELSH);
 
     private final FeatureToggleService featureToggleService;
 

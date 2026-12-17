@@ -8,7 +8,9 @@ import uk.gov.hmcts.ccd.sdk.type.AddressUK;
 import uk.gov.hmcts.reform.pcs.ccd.domain.CaseFileCategory;
 import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingNoticeWording;
 import uk.gov.hmcts.reform.pcs.ccd.entity.AddressEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.BaseCaseFlag;
 import uk.gov.hmcts.reform.pcs.ccd.entity.ClaimEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
@@ -18,6 +20,7 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyRole;
 import uk.gov.hmcts.reform.pcs.ccd.model.HearingNoticeTaskData;
 import uk.gov.hmcts.reform.pcs.ccd.repository.HearingRepository;
+import uk.gov.hmcts.reform.pcs.ccd.service.CaseFlagService;
 import uk.gov.hmcts.reform.pcs.ccd.service.CaseReferenceFormatter;
 import uk.gov.hmcts.reform.pcs.ccd.service.claimform.ClaimActivityLogService;
 import uk.gov.hmcts.reform.pcs.ccd.service.document.DocumentImportService;
@@ -31,6 +34,7 @@ import uk.gov.hmcts.reform.pcs.location.model.CourtVenue;
 import uk.gov.hmcts.reform.pcs.location.service.LocationReferenceService;
 import uk.gov.hmcts.reform.pcs.notify.service.NotificationService;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,6 +47,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatLongDateWelsh;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatOrdinalDate;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.FormFieldFormatter.formatShortTime;
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
@@ -60,6 +65,8 @@ public class HearingNoticePersistenceService {
     private static final Pattern NOTICE_NUMBER_IN_FILENAME =
         Pattern.compile("^(?:Notice of hearing|Hearing change notice) (\\d+)(?:[ .].*)?$");
     static final String NEXT_STEPS_RELISTED = "The hearing will now take place on %s at %s at %s.";
+    static final String NEXT_STEPS_RELISTED_WELSH = "Bydd y gwrandawiad nawr yn cael ei gynnal ar %s am %s yn %s.";
+    private static final String WELSH_FILENAME_SUFFIX = " Welsh";
 
     private final HearingRepository hearingRepository;
     private final LocationReferenceService locationReferenceService;
@@ -110,7 +117,7 @@ public class HearingNoticePersistenceService {
             return List.of();
         }
         PcsCaseEntity pcsCase = hearing.getPcsCase();
-        String courtName = resolveCourtName(pcsCase);
+        CourtVenue court = resolveCourt(pcsCase);
         ClaimEntity claim = pcsCase.getMainClaim();
         List<PartyEntity> claimants = partiesByRole(claim, PartyRole.CLAIMANT);
         List<PartyEntity> defendants = partiesByRole(claim, PartyRole.DEFENDANT);
@@ -118,8 +125,6 @@ public class HearingNoticePersistenceService {
         String allDefendantNames = joinNames(defendants);
         String filenamePrefix = (task.isChangeNotice() ? CHANGE_FILENAME_FORMAT : OUTPUT_FILENAME_FORMAT)
             .formatted(hearing.getNoticeNumber());
-        String templateId = task.isChangeNotice()
-            ? HearingNoticeDocumentGenerator.CHANGE_TEMPLATE_ID : noticeOfHearingTemplate(hearing);
 
         List<HearingNoticeRenderContext> contexts = new ArrayList<>();
         for (PartyEntity recipient : resolveRecipients(task, hearing, claimants, defendants)) {
@@ -127,19 +132,22 @@ public class HearingNoticePersistenceService {
                 continue;
             }
             boolean isClaimant = claimants.contains(recipient);
+            boolean welsh = needsWelsh(pcsCase, recipient);
+            String courtName = welsh ? welshCourtName(court) : court.courtName();
             String recipientName = recipientAddressResolver.resolveDisplayName(recipient);
             // The recipient alone on their own side of the heading, every party on the other side.
             String claimantName = isClaimant ? recipientName : allClaimantNames;
             String defendantName = isClaimant ? allDefendantNames : recipientName;
             HearingNoticePayload.HearingNoticePayloadBuilder<?, ?> payload = task.isChangeNotice()
-                ? changePayload(task, hearing, courtName) : HearingNoticePayload.builder()
+                ? changePayload(task, hearing, courtName, welsh) : HearingNoticePayload.builder()
                     .hearingTime(formatShortTime(hearing.getHearingDate()))
-                    .hearingDate(formatOrdinalDate(hearing.getHearingDate().toLocalDate()));
+                    .hearingDate(formatDate(hearing.getHearingDate().toLocalDate(), welsh));
             addRecipientAndCase(payload, pcsCase, resolveRecipientAddress(pcsCase, recipient, isClaimant),
                 recipientName, claimantName, defendantName, courtName);
-            String filename = documentNameService.appendPartyPostfix(filenamePrefix, claim, recipient.getId());
-            contexts.add(new HearingNoticeRenderContext(recipient.getId(), payload.build(), filename, templateId,
-                hearing.getHearingDate()));
+            String filename = documentNameService.appendPartyPostfix(
+                welsh ? filenamePrefix + WELSH_FILENAME_SUFFIX : filenamePrefix, claim, recipient.getId());
+            contexts.add(new HearingNoticeRenderContext(recipient.getId(), payload.build(), filename,
+                templateId(task, hearing, welsh), hearing.getHearingDate()));
         }
         return contexts;
     }
@@ -177,10 +185,11 @@ public class HearingNoticePersistenceService {
             hearing.addNoticeDocument(notice);
             claimActivityLogService.logGenerationSuccess(pcsCase, recipient);
             PartyRole role = claimants.contains(recipient) ? PartyRole.CLAIMANT : PartyRole.DEFENDANT;
+            boolean welsh = needsWelsh(pcsCase, recipient);
             if (task.isChangeNotice()) {
-                notificationService.sendHearingChangeNoticeEmail(pcsCase, recipient, role);
+                notificationService.sendHearingChangeNoticeEmail(pcsCase, recipient, role, welsh);
             } else {
-                notificationService.sendHearingNoticeEmail(pcsCase, recipient, role);
+                notificationService.sendHearingNoticeEmail(pcsCase, recipient, role, welsh);
             }
         }
         return recipients.stream().map(PartyEntity::getId).collect(Collectors.toSet());
@@ -213,14 +222,49 @@ public class HearingNoticePersistenceService {
     }
 
     private HearingChangeNoticePayload.HearingChangeNoticePayloadBuilder<?, ?> changePayload(
-        HearingNoticeTaskData task, HearingEntity hearing, String courtName) {
+        HearingNoticeTaskData task, HearingEntity hearing, String courtName, boolean welsh) {
         LocalDateTime original = task.getOriginalHearingDate();
         return HearingChangeNoticePayload.builder()
             .hearingTime(formatShortTime(original))
-            .hearingDate(formatOrdinalDate(original.toLocalDate()))
-            .hearingChange(task.getChange().getWording())
-            .nextSteps(NEXT_STEPS_RELISTED.formatted(formatOrdinalDate(hearing.getHearingDate().toLocalDate()),
+            .hearingDate(formatDate(original.toLocalDate(), welsh))
+            .hearingChange(welsh ? task.getChange().getWelshWording() : task.getChange().getWording())
+            .nextSteps((welsh ? NEXT_STEPS_RELISTED_WELSH : NEXT_STEPS_RELISTED).formatted(
+                formatDate(hearing.getHearingDate().toLocalDate(), welsh),
                 formatShortTime(hearing.getHearingDate()), courtName));
+    }
+
+    /**
+     * Whether a party's notice, and the email telling them about it, is in Welsh: they, or everyone on the case,
+     * have an active Welsh communications flag.
+     */
+    static boolean needsWelsh(PcsCaseEntity pcsCase, PartyEntity party) {
+        return hasActiveWelshFlag(pcsCase.getCaseFlags()) || hasActiveWelshFlag(party.getDefendantFlags());
+    }
+
+    private static boolean hasActiveWelshFlag(List<? extends BaseCaseFlag> flags) {
+        return flags != null && flags.stream().anyMatch(CaseFlagService::isActiveWelshCommunicationsFlag);
+    }
+
+    private static String formatDate(LocalDate date, boolean welsh) {
+        return welsh ? formatLongDateWelsh(date) : formatOrdinalDate(date);
+    }
+
+    private static String templateId(HearingNoticeTaskData task, HearingEntity hearing, boolean welsh) {
+        if (task.isChangeNotice()) {
+            return welsh ? HearingNoticeDocumentGenerator.WELSH_CHANGE_TEMPLATE_ID
+                : HearingNoticeDocumentGenerator.CHANGE_TEMPLATE_ID;
+        }
+        HearingNoticeWording wording = hearing.getNoticeWording();
+        if (wording == null) {
+            return welsh
+                ? HearingNoticeDocumentGenerator.WELSH_TEMPLATE_ID : HearingNoticeDocumentGenerator.TEMPLATE_ID;
+        }
+        return welsh ? wording.getWelshTemplateId() : wording.getTemplateId();
+    }
+
+    // The court's Welsh name, or its English name where reference data has no Welsh one.
+    private static String welshCourtName(CourtVenue court) {
+        return StringUtils.isNotBlank(court.welshCourtName()) ? court.welshCourtName() : court.courtName();
     }
 
     /** The notice number a generated notice was issued under, read back from the filename it was given. */
@@ -237,18 +281,12 @@ public class HearingNoticePersistenceService {
         return loadHearing(hearingId).getPcsCase().getCaseReference();
     }
 
-    // Each wording has its own template; a hearing with no wording uses the default.
-    private static String noticeOfHearingTemplate(HearingEntity hearing) {
-        return hearing.getNoticeWording() != null
-            ? hearing.getNoticeWording().getTemplateId() : HearingNoticeDocumentGenerator.TEMPLATE_ID;
-    }
-
     private HearingEntity loadHearing(Integer hearingId) {
         return hearingRepository.findById(hearingId)
             .orElseThrow(() -> new IllegalStateException("No hearing found for id: " + hearingId));
     }
 
-    private String resolveCourtName(PcsCaseEntity pcsCase) {
+    private CourtVenue resolveCourt(PcsCaseEntity pcsCase) {
         Integer baseLocation = pcsCase.getBaseLocation();
         if (baseLocation == null) {
             throw new IllegalStateException(
@@ -260,7 +298,7 @@ public class HearingNoticePersistenceService {
                 "No court venue found for base location " + baseLocation + " on case "
                     + pcsCase.getCaseReference() + "; cannot generate notice of hearing");
         }
-        return courtVenues.getFirst().courtName();
+        return courtVenues.getFirst();
     }
 
     // A hearing change notice goes to the parties fixed when the hearing changed. Otherwise a without-notice hearing
