@@ -144,7 +144,11 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
         addHearing(chosen, HearingNoticeWording.TPL);
         runNoticeJob();
         assertThat(noticesInCaseFile()).hasSize(2);
-        assertThat(emailedTemplates()).containsExactly("f2025c6f-0287-4d9d-a447-d7815d33f608");
+        assertThat(emails()).singleElement().satisfies(email -> {
+            assertThat(email.getTemplateId()).isEqualTo("f2025c6f-0287-4d9d-a447-d7815d33f608");
+            assertThat(email.getPersonalisation()).hasEntrySatisfying("caseName",
+                caseName -> assertThat(caseName).asString().isNotBlank());
+        });
     }
 
     private void addHearing(HearingNoticeWording wording) {
@@ -167,11 +171,10 @@ class HearingNoticeIT extends AbstractPostgresContainerIT {
         events.event(reference, "manageHearing", form).as(actor).submitExpectingSuccess();
     }
 
-    private List<String> emailedTemplates() {
+    private List<SendEmailTaskData> emails() {
         return schedulerClient.getScheduledExecutionsForTask("send-email-task").stream()
             .map(ScheduledExecution::getRawData)
             .map(data -> new JacksonSerializer(objectMapper).deserialize(SendEmailTaskData.class, data))
-            .map(SendEmailTaskData::getTemplateId)
             .toList();
     }
 
