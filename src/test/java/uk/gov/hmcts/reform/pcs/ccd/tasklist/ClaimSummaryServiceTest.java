@@ -126,7 +126,7 @@ class ClaimSummaryServiceTest {
     }
 
     @Test
-    void shouldLeaveOutTheSummaryRatherThanStopTheUserWhenItCannotBeBuilt() {
+    void shouldShowAFallbackSoThePageIsNotSkippedWhenTheSummaryCannotBeBuilt() {
         // Given
         when(claimTaskList.find()).thenReturn(Optional.of(mock(TaskList.class)));
         when(summaryRenderer.render(any(), any(PCSCase.class), any(JsonNode.class)))
@@ -138,7 +138,8 @@ class ClaimSummaryServiceTest {
         underTest.setSummary(caseData);
 
         // Then
-        assertThat(caseData.getClaimDraftDetails().getClaimSummaryMarkdown()).isNull();
+        assertThat(caseData.getClaimDraftDetails().getClaimSummaryMarkdown())
+            .isEqualTo(ClaimSummaryService.SUMMARY_UNAVAILABLE);
     }
 
     @Test

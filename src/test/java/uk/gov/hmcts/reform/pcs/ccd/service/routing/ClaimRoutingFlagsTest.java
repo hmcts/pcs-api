@@ -2,6 +2,7 @@ package uk.gov.hmcts.reform.pcs.ccd.service.routing;
 
 import org.junit.jupiter.api.Test;
 import uk.gov.hmcts.ccd.sdk.type.YesOrNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.ClaimantType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.RentArrearsOrBreachOfTenancy;
@@ -217,5 +218,19 @@ class ClaimRoutingFlagsTest {
     private static DynamicStringList claimantType(String code) {
         return DynamicStringList.builder()
             .value(DynamicStringListElement.builder().code(code).label(code).build()).build();
+    }
+
+    @Test
+    void shouldSetTheClaimantTypeFlagsFromTheGivenPrivateLandlordJourneySetting() {
+        PCSCase enabled = PCSCase.builder().legislativeCountry(LegislativeCountry.ENGLAND).build();
+        PCSCase disabled = PCSCase.builder().legislativeCountry(LegislativeCountry.ENGLAND).build();
+
+        ClaimRoutingFlags.applyClaimantTypeFlags(enabled, ClaimantType.PRIVATE_LANDLORD, true);
+        ClaimRoutingFlags.applyClaimantTypeFlags(disabled, ClaimantType.PRIVATE_LANDLORD, false);
+
+        assertThat(enabled.getClaimantTypePrivateLandlord()).isEqualTo(YesOrNo.YES);
+        assertThat(enabled.getShowClaimantTypeNotEligibleEngland()).isEqualTo(YesOrNo.NO);
+        assertThat(disabled.getClaimantTypePrivateLandlord()).isEqualTo(YesOrNo.NO);
+        assertThat(disabled.getShowClaimantTypeNotEligibleEngland()).isEqualTo(YesOrNo.YES);
     }
 }

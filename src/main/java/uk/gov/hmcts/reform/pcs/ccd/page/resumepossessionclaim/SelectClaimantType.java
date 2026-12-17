@@ -14,7 +14,6 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.page.CommonPageContent;
 import uk.gov.hmcts.reform.pcs.ccd.service.DraftCaseDataService;
 import uk.gov.hmcts.reform.pcs.ccd.service.routing.ClaimRoutingFlags;
-import uk.gov.hmcts.reform.pcs.postcodecourt.model.LegislativeCountry;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -60,20 +59,9 @@ public class SelectClaimantType implements CcdPageConfiguration {
 
         ClaimantType claimantType = ClaimantType.valueOf(selectedValue);
 
-        LegislativeCountry legislativeCountry = caseData.getLegislativeCountry();
-
-        boolean privateLandlordAllowed = ClaimantType.isPrivateLandlord(claimantType)
-            && featureToggleService.isEnabled(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM);
-
-        caseData.setShowClaimantTypeNotEligibleEngland(
-            YesOrNo.from(ClaimRoutingFlags.isClaimantTypeNotEligibleInEngland(
-                legislativeCountry, claimantType, privateLandlordAllowed)));
-
-        caseData.setShowClaimantTypeNotEligibleWales(
-            YesOrNo.from(ClaimRoutingFlags.isClaimantTypeNotEligibleInWales(
-                legislativeCountry, claimantType, privateLandlordAllowed)));
-
-        caseData.setClaimantTypePrivateLandlord(YesOrNo.from(privateLandlordAllowed));
+        ClaimRoutingFlags.applyClaimantTypeFlags(
+            caseData, claimantType, featureToggleService.isEnabled(FeatureFlag.LR_PRIVATE_LANDLORD_MAKE_A_CLAIM));
+        boolean privateLandlordAllowed = caseData.getClaimantTypePrivateLandlord() == YesOrNo.YES;
 
         if (privateLandlordAllowed) {
             clearAnswersForHiddenPages(caseData);

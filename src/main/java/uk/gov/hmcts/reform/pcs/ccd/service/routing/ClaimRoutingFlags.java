@@ -117,8 +117,18 @@ public class ClaimRoutingFlags {
         if (claimantType == null || caseData.getFeatureFlags() == null) {
             return;
         }
+        applyClaimantTypeFlags(caseData, claimantType, FeatureFlags.isLrPrivateLandlordMakeAClaimEnabled(caseData));
+    }
+
+    /**
+     * Sets the flags that follow from the claimant type chosen.
+     *
+     * @param privateLandlordJourneyEnabled whether private landlords may make a claim, which the caller reads
+     */
+    public static void applyClaimantTypeFlags(PCSCase caseData, ClaimantType claimantType,
+                                              boolean privateLandlordJourneyEnabled) {
         boolean privateLandlordAllowed = ClaimantType.isPrivateLandlord(claimantType)
-            && FeatureFlags.isLrPrivateLandlordMakeAClaimEnabled(caseData);
+            && privateLandlordJourneyEnabled;
         LegislativeCountry country = caseData.getLegislativeCountry();
         caseData.setShowClaimantTypeNotEligibleEngland(
             YesOrNo.from(isClaimantTypeNotEligibleInEngland(country, claimantType, privateLandlordAllowed)));

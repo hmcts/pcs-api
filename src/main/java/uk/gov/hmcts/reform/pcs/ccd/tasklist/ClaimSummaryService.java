@@ -16,6 +16,10 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 @Service
 public class ClaimSummaryService {
 
+    /** Shown in place of the answers when they cannot be summarised, so the page is not skipped. */
+    static final String SUMMARY_UNAVAILABLE = "<p class=\"govuk-body\">Your answers cannot be shown here. "
+        + "Check them in the case tabs before you continue.</p>";
+
     private final ClaimTaskList claimTaskList;
     private final TaskListSummaryRenderer summaryRenderer;
     private final ClaimTaskListHooks hooks;
@@ -48,7 +52,7 @@ public class ClaimSummaryService {
                 setSummaryMarkdown(caseData, summary.isEmpty() ? null : summary);
             } catch (RuntimeException e) {
                 log.warn("Could not build the summary of the answers", e);
-                setSummaryMarkdown(caseData, null);
+                setSummaryMarkdown(caseData, SUMMARY_UNAVAILABLE);
             }
         });
     }
