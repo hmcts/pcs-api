@@ -47,7 +47,7 @@ public class ClaimGroundSummary {
         return switch (category) {
             case ASSURED_MANDATORY -> AssuredMandatoryGround.valueOf(code);
             case ASSURED_DISCRETIONARY -> AssuredDiscretionaryGround.valueOf(code);
-            case ASSURED_OTHER -> AssuredAdditionalOtherGround.valueOf(code);
+            case ASSURED_OTHER, SECURE_OR_FLEXIBLE_OTHER -> AssuredAdditionalOtherGround.valueOf(code);
             case SECURE_OR_FLEXIBLE_MANDATORY -> SecureOrFlexibleMandatoryGrounds.valueOf(code);
             case SECURE_OR_FLEXIBLE_ANTISOCIAL -> SecureAntisocialAdditionalGrounds.valueOf(code);
             case SECURE_OR_FLEXIBLE_MANDATORY_ALT -> SecureOrFlexibleMandatoryGroundsAlternativeAccomm.valueOf(code);
