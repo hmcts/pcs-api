@@ -223,7 +223,7 @@ public class HearingNoticePersistenceService {
 
     private HearingChangeNoticePayload.HearingChangeNoticePayloadBuilder<?, ?> changePayload(
         HearingNoticeTaskData task, HearingEntity hearing, String courtName, boolean welsh) {
-        LocalDateTime original = task.getOriginalHearingDate();
+        LocalDateTime original = Objects.requireNonNull(task.getOriginalHearingDate(), "original hearing date");
         return HearingChangeNoticePayload.builder()
             .hearingTime(formatShortTime(original))
             .hearingDate(formatDate(original.toLocalDate(), welsh))
