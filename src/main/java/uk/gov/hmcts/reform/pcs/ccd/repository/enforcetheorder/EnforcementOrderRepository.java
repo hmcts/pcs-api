@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import uk.gov.hmcts.reform.pcs.ccd.domain.enforcetheorder.EnforcementState;
 import uk.gov.hmcts.reform.pcs.ccd.entity.enforcetheorder.EnforcementApplicationEntity;
+import uk.gov.hmcts.reform.pcs.ccd.event.EventId;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -94,9 +95,6 @@ public interface EnforcementOrderRepository extends JpaRepository<EnforcementApp
     );
 
     int deleteByState(@Param("state") EnforcementState state);
-
-    Optional<EnforcementOrderEntity> findFirstByPcsCaseCaseReferenceAndState(long caseReference,
-                                                                             EnforcementState state);
 
     /**
      * Applications awaiting submission that are due a draft reminder. Counted as the deletion job counts it
