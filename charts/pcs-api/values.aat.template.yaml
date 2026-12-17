@@ -1,3 +1,5 @@
+# Despite the name, these values are for the staging deployment in the Jenkins pipeline, not the AAT
+# environment. AAT is deployed by Flux and configured in cnp-flux-config apps/pcs/pcs-api/aat.yaml.
 # Don't modify this file, it is only needed for the pipeline to set the image and ingressHost
 java:
   image: ${IMAGE_NAME}
@@ -11,4 +13,3 @@ java:
     BULK_PRINT_SCHEDULE: "FIXED_DELAY|900s"
     BULK_PRINT_LOOKBACK_HOURS: "1"
     LETTER_STATUS_SYNC_SCHEDULE: "FIXED_DELAY|900s"
-    RD_COMMON_DATA_SYNC_ENABLED: "true"
