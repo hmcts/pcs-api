@@ -17,6 +17,8 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventStates;
+import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhyMakingApplication;
+import uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService;
 import uk.gov.hmcts.reform.pcs.service.FeatureFlag;
 import uk.gov.hmcts.reform.pcs.service.FeatureToggleService;
 
@@ -42,7 +44,8 @@ class ClaimantTransferToHighCourtTest extends BaseEventTest {
 
     @BeforeEach
     void setUp() {
-        setEventUnderTest(new ClaimantTransferToHighCourt(startEventHandler, submitEventHandler, featureToggleService));
+        setEventUnderTest(new ClaimantTransferToHighCourt(startEventHandler, submitEventHandler, featureToggleService,
+            new WhyMakingApplication(mock(FileUploadValidationService.class))));
     }
 
     @Test

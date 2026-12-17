@@ -1,7 +1,11 @@
 package uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication;
 
+import lombok.AllArgsConstructor;
+import org.springframework.stereotype.Component;
 import uk.gov.hmcts.ccd.sdk.api.CaseDetails;
 import uk.gov.hmcts.ccd.sdk.api.callback.AboutToStartOrSubmitResponse;
+import uk.gov.hmcts.ccd.sdk.type.Document;
+import uk.gov.hmcts.ccd.sdk.type.ListValue;
 import uk.gov.hmcts.reform.pcs.ccd.ShowConditions;
 import uk.gov.hmcts.reform.pcs.ccd.common.CcdPageConfiguration;
 import uk.gov.hmcts.reform.pcs.ccd.common.PageBuilder;
@@ -11,9 +15,21 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.State;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.GenAppType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.StatementMethod;
 import uk.gov.hmcts.reform.pcs.ccd.domain.genapp.XuiGenAppRequest;
+import uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService;
+import uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService.ConditionalDocumentUpload;
+import uk.gov.hmcts.reform.pcs.ccd.util.ListValueUtils;
+
+import java.util.List;
+import java.util.Objects;
+
+import static uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService.ADDITIONAL_DOCUMENT_REQUIRED;
 
 //TODO: placeholder for testing, to be completed in HDPI-9719
+@AllArgsConstructor
+@Component
 public class WhyMakingApplication implements CcdPageConfiguration {
+
+    private final FileUploadValidationService fileUploadValidationService;
 
     static final String ERROR_MESSAGE =
         "You cannot apply to transfer enforcement of the possession order to the High Court online yet";
@@ -62,9 +78,42 @@ public class WhyMakingApplication implements CcdPageConfiguration {
 
     private AboutToStartOrSubmitResponse<PCSCase, State> midEvent(CaseDetails<PCSCase, State> details,
                                                                   CaseDetails<PCSCase, State> before) {
+        List<String> uploadErrors = validateStatementUpload(details.getData());
+
+        if (!uploadErrors.isEmpty()) {
+            return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
+                .errors(uploadErrors)
+                .build();
+        }
+
         return AboutToStartOrSubmitResponse.<PCSCase, State>builder()
             .errorMessageOverride(ERROR_MESSAGE)
             .build();
+    }
+
+    private List<String> validateStatementUpload(PCSCase caseData) {
+
+        if (caseData.getXuiGenAppRequest().getStatementMethod() != StatementMethod.UPLOAD_STATEMENT) {
+            return List.of();
+        }
+
+        return fileUploadValidationService.validateConditionalDocuments(
+            List.of(
+                new ConditionalDocumentUpload(
+                    true,
+                    statementDocuments(caseData),
+                    ADDITIONAL_DOCUMENT_REQUIRED
+                )
+            ));
+    }
+
+    private static List<ListValue<Document>> statementDocuments(PCSCase caseData) {
+        return ListValueUtils.wrapListItems(ListValueUtils.unwrapListItems(caseData.getGenAppStatementDocuments())
+            .stream()
+            .filter(Objects::nonNull)
+            .map(AdditionalDocument::getDocument)
+            .filter(Objects::nonNull)
+            .toList());
     }
 
 }

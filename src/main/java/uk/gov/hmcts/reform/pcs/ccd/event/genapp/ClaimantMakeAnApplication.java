@@ -39,13 +39,16 @@ public class ClaimantMakeAnApplication implements CCDConfig<PCSCase, State, User
     private final StartEventHandler startEventHandler;
     private final SubmitEventHandler submitEventHandler;
     private final StatementOfTruth statementOfTruth;
+    private final WhyMakingApplication whyMakingApplication;
 
     public ClaimantMakeAnApplication(@Qualifier("genAppStartEventHandler") StartEventHandler startEventHandler,
                                      @Qualifier("genAppSubmitEventHandler") SubmitEventHandler submitEventHandler,
-                                     StatementOfTruth statementOfTruth) {
+                                     StatementOfTruth statementOfTruth,
+                                     WhyMakingApplication whyMakingApplication) {
         this.startEventHandler = startEventHandler;
         this.submitEventHandler = submitEventHandler;
         this.statementOfTruth = statementOfTruth;
+        this.whyMakingApplication = whyMakingApplication;
     }
 
     @Override
@@ -68,7 +71,7 @@ public class ClaimantMakeAnApplication implements CCDConfig<PCSCase, State, User
             .add(new StartSetAside())
             .add(new StartSomethingElse())
             .add(new StartTransferToHighCourt())
-            .add(new WhyMakingApplication())
+            .add(whyMakingApplication)
             .add(new HearingInNext14Days())
             .add(new OtherPartiesAgreed())
             .add(new ReasonsNotToShare())

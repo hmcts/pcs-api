@@ -10,8 +10,11 @@ import uk.gov.hmcts.reform.pcs.ccd.accesscontrol.UserRole;
 import uk.gov.hmcts.reform.pcs.ccd.event.BaseEventTest;
 import uk.gov.hmcts.reform.pcs.ccd.event.EventStates;
 import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.StatementOfTruth;
+import uk.gov.hmcts.reform.pcs.ccd.page.claimantmakeanapplication.WhyMakingApplication;
+import uk.gov.hmcts.reform.pcs.ccd.service.FileUploadValidationService;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 @ExtendWith(MockitoExtension.class)
 class ClaimantMakeAnApplicationTest extends BaseEventTest {
@@ -25,7 +28,8 @@ class ClaimantMakeAnApplicationTest extends BaseEventTest {
 
     @BeforeEach
     void setUp() {
-        setEventUnderTest(new ClaimantMakeAnApplication(startEventHandler, submitEventHandler, statementOfTruth));
+        setEventUnderTest(new ClaimantMakeAnApplication(startEventHandler, submitEventHandler, statementOfTruth,
+            new WhyMakingApplication(mock(FileUploadValidationService.class))));
     }
 
     @Test

@@ -32,13 +32,17 @@ public class ClaimantTransferToHighCourt implements CCDConfig<PCSCase, State, Us
     private final StartEventHandler startEventHandler;
     private final SubmitEventHandler submitEventHandler;
     private final FeatureToggleService featureToggleService;
+    private final WhyMakingApplication whyMakingApplication;
 
     public ClaimantTransferToHighCourt(@Qualifier("genAppStartEventHandler") StartEventHandler startEventHandler,
                                        @Qualifier("genAppSubmitEventHandler") SubmitEventHandler submitEventHandler,
-                                       FeatureToggleService featureToggleService) {
+                                       FeatureToggleService featureToggleService,
+                                       WhyMakingApplication whyMakingApplication) {
+
         this.startEventHandler = startEventHandler;
         this.submitEventHandler = submitEventHandler;
         this.featureToggleService = featureToggleService;
+        this.whyMakingApplication = whyMakingApplication;
     }
 
     @Override
@@ -67,7 +71,7 @@ public class ClaimantTransferToHighCourt implements CCDConfig<PCSCase, State, Us
 
         // TODO: Add other pages for the flow in part 2
         new PageBuilder(eventBuilder)
-            .add(new WhyMakingApplication());
+            .add(whyMakingApplication);
     }
 
     PCSCase start(EventPayload<PCSCase, State> eventPayload) {
