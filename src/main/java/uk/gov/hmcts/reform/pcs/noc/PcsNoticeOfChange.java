@@ -316,8 +316,7 @@ public class PcsNoticeOfChange implements CCDConfig<PCSCase, State, UserRole> {
     }
 
     private boolean isFeatureDisabled() {
-        return !this.featureToggleService.isEnabled(FeatureFlag.RELEASE_1_DOT_2)
-            || !this.featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR);
+        return !this.featureToggleService.isEnabled(FeatureFlag.CUI_RESPOND_TO_CLAIM_LR);
 
     }
 }

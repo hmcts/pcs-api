@@ -15,9 +15,6 @@
     "case_type_id": "${caseTypeId}",
     "security_classification": "PUBLIC",
     "case_data": {
-      "featureFlags": {
-        "release1dot2Enabled": "YES",
-        "caseWorkerEventsEnabled": "YES"},
       "allClaimants": [
         {
           "value": {

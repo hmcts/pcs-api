@@ -462,6 +462,10 @@ ext['json-path.version'] = '3.0.0'
 
 dependencies {
   constraints {
+    implementation("tools.jackson:jackson-bom:$jackson3Version")
+    implementation("tools.jackson.core:jackson-databind:$jackson3Version")
+    implementation("tools.jackson.core:jackson-core:$jackson3Version")
+    implementation("org.apache.qpid:proton-j:0.35.0")
     implementation("io.cucumber:cucumber-core:$cucumberVersion")
     implementation("io.cucumber:cucumber-java:$cucumberVersion")
     implementation("io.cucumber:cucumber-junit:$cucumberVersion")
@@ -562,6 +566,9 @@ dependencies {
   implementation('com.azure:azure-identity') {
     exclude group: 'com.azure', module: 'azure-core-http-netty'
   }
+  implementation('com.azure:azure-messaging-servicebus') {
+    exclude group: 'com.azure', module: 'azure-core-http-netty'
+  }
   implementation 'com.azure:azure-core-http-jdk-httpclient'
   annotationProcessor group: 'org.projectlombok', name: 'lombok', version: lombokVersion
 
@@ -569,7 +576,7 @@ dependencies {
   testImplementation group: 'com.github.hmcts', name: 'fortify-client', version: '1.4.10', classifier: 'all'
   testImplementation group: 'org.instancio', name: 'instancio', version: '5.6.0'
   testImplementation group: 'com.auth0', name: 'java-jwt', version: '4.6.2'
-  testImplementation group: 'org.wiremock', name: 'wiremock-standalone', version: '3.13.2'
+  testImplementation group: 'org.wiremock', name: 'wiremock-standalone', version: '3.13.3'
 
   implementation(group: 'com.github.hmcts', name: 'befta-fw', version: '9.2.13_CCD-7762') {
     exclude group: 'org.apache.commons', module: 'commons-compress'
@@ -802,7 +809,6 @@ cftlibTest {
   systemProperty 'feature.case-bundle-view-enabled', 'true'
 
   // Override feature flags for tests
-  systemProperty 'feature.bulk-print-enabled', 'true'
   systemProperty 'feature.private-landlord-make-a-claim-enabled', 'true'
   // ...and on the print-ready letter, which bulk print 2 switches on
   systemProperty 'feature.bulk-print-2-enabled', 'true'
