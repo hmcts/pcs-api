@@ -23,6 +23,7 @@ import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
 import static uk.gov.hmcts.reform.pcs.ccd.service.hearing.HearingNoticePersistenceService.noticeNumberOf;
@@ -54,6 +55,13 @@ public class HearingNoticePackSelector {
     }
 
     public List<HearingNoticePackCandidate> findHearingNoticePackCandidates(PcsCaseEntity pcsCase) {
+        return findHearingNoticePackCandidates(pcsCase,
+            () -> sentPackDocuments.sentDocumentKeys(claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId())));
+    }
+
+    // As the sweep selects them, with the SentPackDocuments keys the caller has already worked out.
+    public List<HearingNoticePackCandidate> findHearingNoticePackCandidates(PcsCaseEntity pcsCase,
+        Supplier<Set<String>> sentDocumentKeys) {
         if (pcsCase.getClaims().isEmpty()) {
             return List.of();
         }
@@ -69,8 +77,7 @@ public class HearingNoticePackSelector {
             return List.of();
         }
 
-        Set<String> sent =
-            sentPackDocuments.sentDocumentKeys(claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId()));
+        Set<String> sent = sentDocumentKeys.get();
         return currentNotices.stream()
             .filter(notice -> isPostable(notice.getParty(), roleByPartyId.get(notice.getParty().getId())))
             .filter(notice -> !sent.contains(SentPackDocuments.key(notice.getParty().getId(), notice.getId())))

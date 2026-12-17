@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
 
@@ -55,6 +56,13 @@ public class ClaimPackSelector {
     }
 
     public List<ClaimPackCandidate> findClaimPackCandidates(PcsCaseEntity pcsCase) {
+        return findClaimPackCandidates(pcsCase,
+            () -> sentPackDocuments.sentDocumentKeys(claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId())));
+    }
+
+    // As the sweep selects them, with the SentPackDocuments keys the caller has already worked out.
+    public List<ClaimPackCandidate> findClaimPackCandidates(PcsCaseEntity pcsCase,
+        Supplier<Set<String>> sentDocumentKeys) {
         if (pcsCase.getClaims().isEmpty()) {
             return List.of();
         }
@@ -67,8 +75,7 @@ public class ClaimPackSelector {
             return List.of();
         }
 
-        Set<String> sent =
-            sentPackDocuments.sentDocumentKeys(claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId()));
+        Set<String> sent = sentDocumentKeys.get();
         List<ClaimPackCandidate> candidates = new ArrayList<>();
         if (!packSkipRules.shouldExcludeClaimant()) {
             addClaimantCandidate(candidates, claim, claimForm, sent);

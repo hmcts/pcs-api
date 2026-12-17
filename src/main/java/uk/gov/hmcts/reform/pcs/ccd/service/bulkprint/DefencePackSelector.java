@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import static uk.gov.hmcts.reform.pcs.ccd.service.form.PartyDisplayMapper.partiesByRole;
@@ -41,6 +42,13 @@ public class DefencePackSelector {
     }
 
     public List<DefencePackCandidate> findDefencePackCandidates(PcsCaseEntity pcsCase) {
+        return findDefencePackCandidates(pcsCase,
+            () -> sentPackDocuments.sentDocumentKeys(claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId())));
+    }
+
+    // As the sweep selects them, with the SentPackDocuments keys the caller has already worked out.
+    public List<DefencePackCandidate> findDefencePackCandidates(PcsCaseEntity pcsCase,
+        Supplier<Set<String>> sentDocumentKeys) {
         if (pcsCase.getClaims().isEmpty()) {
             return List.of();
         }
@@ -48,8 +56,7 @@ public class DefencePackSelector {
             return List.of();
         }
         ClaimEntity claim = pcsCase.getClaims().getFirst();
-        Set<String> sent =
-            sentPackDocuments.sentDocumentKeys(claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId()));
+        Set<String> sent = sentDocumentKeys.get();
 
         List<PartyEntity> claimants = partiesByRole(claim, PartyRole.CLAIMANT);
         List<PartyEntity> defendants = partiesByRole(claim, PartyRole.DEFENDANT);

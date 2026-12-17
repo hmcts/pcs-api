@@ -1,7 +1,6 @@
 package uk.gov.hmcts.reform.pcs.ccd.service.bulkprint;
 
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import uk.gov.hmcts.ccd.sdk.doctoolkit.DocToolkitException;
@@ -26,7 +25,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 /**
  * Assembles one pack — coversheet then documents, made into a single print-ready PDF by
@@ -276,7 +274,7 @@ public class BulkPrintService {
     }
 
     private void requirePostalAddress(AddressUK address, PartyEntity recipient) {
-        if (address == null || StringUtils.isBlank(address.getAddressLine1())) {
+        if (!PostalAddresses.isPostable(address)) {
             throw new MissingPostalAddressException("No postal address for party " + recipient.getId());
         }
     }
@@ -293,9 +291,6 @@ public class BulkPrintService {
     }
 
     private List<String> addressLines(AddressUK address) {
-        return Stream.of(address.getAddressLine1(), address.getAddressLine2(), address.getAddressLine3(),
-                address.getPostTown(), address.getPostCode())
-            .filter(StringUtils::isNotBlank)
-            .toList();
+        return PostalAddresses.lines(address);
     }
 }

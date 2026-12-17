@@ -14,6 +14,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import static uk.gov.hmcts.reform.pcs.ccd.domain.order.OrderState.ISSUED;
@@ -46,6 +47,13 @@ public class OrderPackSelector {
     }
 
     public List<OrderPackCandidate> findOrderPackCandidates(PcsCaseEntity pcsCase) {
+        return findOrderPackCandidates(pcsCase,
+            () -> sentPackDocuments.sentDocumentKeys(claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId())));
+    }
+
+    // As the sweep selects them, with the SentPackDocuments keys the caller has already worked out.
+    public List<OrderPackCandidate> findOrderPackCandidates(PcsCaseEntity pcsCase,
+        Supplier<Set<String>> sentDocumentKeys) {
         if (pcsCase.getClaims().isEmpty()) {
             return List.of();
         }
@@ -67,8 +75,7 @@ public class OrderPackSelector {
         partiesByRole(claim, PartyRole.DEFENDANT).forEach(party ->
             claimParties.add(new ClaimParty(party, PartyRole.DEFENDANT)));
 
-        Set<String> sent =
-            sentPackDocuments.sentDocumentKeys(claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId()));
+        Set<String> sent = sentDocumentKeys.get();
         return orders.stream()
             .flatMap(order -> {
                 Set<UUID> servedOn = order.getServedParties().stream().map(PartyEntity::getId)

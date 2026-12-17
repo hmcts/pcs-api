@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -47,6 +48,13 @@ public class GenAppPackSelector {
     }
 
     public List<GenAppPackCandidate> findGenAppPackCandidates(PcsCaseEntity pcsCase) {
+        return findGenAppPackCandidates(pcsCase,
+            () -> sentPackDocuments.sentDocumentKeys(claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId())));
+    }
+
+    // As the sweep selects them, with the SentPackDocuments keys the caller has already worked out.
+    public List<GenAppPackCandidate> findGenAppPackCandidates(PcsCaseEntity pcsCase,
+        Supplier<Set<String>> sentDocumentKeys) {
         if (pcsCase.getClaims().isEmpty()) {
             return List.of();
         }
@@ -69,8 +77,7 @@ public class GenAppPackSelector {
                 defendants.stream().map(party -> Map.entry(party.getId(), PartyRole.DEFENDANT)))
             .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue, (left, right) -> left));
 
-        Set<String> sent =
-            sentPackDocuments.sentDocumentKeys(claimActivityLogRepository.findAllByPcsCase_Id(pcsCase.getId()));
+        Set<String> sent = sentDocumentKeys.get();
 
         List<GenAppPackCandidate> candidates = new ArrayList<>();
         for (GenAppEntity genApp : defendantSelfServeWithNoticeGenApps(pcsCase, defendantIds)) {

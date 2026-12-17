@@ -10,17 +10,24 @@ import uk.gov.hmcts.reform.pcs.ccd.domain.DocumentType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.FeatureFlags;
 import uk.gov.hmcts.reform.pcs.ccd.domain.PCSCase;
 import uk.gov.hmcts.reform.pcs.ccd.domain.VerticalYesNo;
+import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.ClaimActivityType;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDetails;
 import uk.gov.hmcts.reform.pcs.ccd.domain.claimactivitylog.PackDocumentRef;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingNoticeWording;
+import uk.gov.hmcts.reform.pcs.ccd.domain.hearing.HearingType;
 import uk.gov.hmcts.reform.pcs.ccd.entity.DocumentEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.PcsCaseEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.hearing.HearingEntity;
+import uk.gov.hmcts.reform.pcs.ccd.entity.party.ContactPreferencesEntity;
 import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.PcsCaseRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.AccessCodeActivityLogService;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.LetterType;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.MissingPostalAddressException;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PackSendRecorder;
 import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.SentLetter;
 import uk.gov.hmcts.reform.pcs.config.AbstractPostgresContainerIT;
+import uk.gov.hmcts.reform.pcs.config.IssuedCases;
 import uk.gov.hmcts.reform.pcs.config.PcsCcdEventTest;
 import uk.gov.hmcts.reform.pcs.idam.UserInfo;
 import uk.gov.hmcts.reform.pcs.notify.entities.CaseNotification;
@@ -30,7 +37,9 @@ import uk.gov.hmcts.reform.pcs.notify.model.NotificationType;
 import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
 import uk.gov.hmcts.reform.pcs.security.SecurityContextService;
 
+import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -55,6 +64,10 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
     private JdbcTemplate jdbcTemplate;
     @Autowired
     private SecurityContextService securityContextService;
+    @Autowired
+    private IssuedCases cases;
+    @Autowired
+    private PackSendRecorder packSendRecorder;
 
     @BeforeEach
     void readAsCourtStaff() {
@@ -129,6 +142,99 @@ class NotificationsViewIT extends AbstractPostgresContainerIT {
             .doesNotContain("William Wright")
             .doesNotContain("Defence pack", "\n");
         assertThat(html.indexOf("Defendant claim pack")).isLessThan(html.indexOf("possessions@example.com"));
+    }
+
+    @Test
+    void showsANoticeOfHearingWaitingForTheNextPrintRunUntilItIsSent() {
+        long reference = cases.issue();
+        noticeOfHearingForTheDefendant(reference);
+        generatedDocuments(reference);
+
+        String html = render(caseId(reference), Instant.parse("2026-12-18T15:00:00Z"));
+
+        assertThat(html.split("<td class=\"govuk-table__cell govuk-!-font-size-16\">Post</td>")).hasSize(2);
+        assertThat(html)
+            .contains(IssuedCases.DEFENDANT, "1 Test Street, London, W3 7RX", "Hearing notice pack",
+                      "Notice of hearing 1.pdf", "Scheduled", "Next print run 18 Dec 2026, 3:00 pm")
+            .as("claimants are never posted a hearing notice").doesNotContain(IssuedCases.CLAIMANT);
+
+        UUID letterId = UUID.randomUUID();
+        transactionTemplate.executeWithoutResult(status -> {
+            PcsCaseEntity pcsCase = pcsCaseRepository.findByCaseReference(reference).orElseThrow();
+            DocumentEntity notice = pcsCase.getDocuments().getFirst();
+            packSendRecorder.sendAndRecord(pcsCase, notice.getParty(), LetterType.HEARING_NOTICE_PACK,
+                List.of(notice), () -> new SentLetter(letterId, IssuedCases.DEFENDANT,
+                    List.of("1 Test Street", "London", "W3 7RX")));
+        });
+
+        assertThat(render(caseId(reference)))
+            .contains("Hearing notice pack", "Notice of hearing 1.pdf", "Awaiting print confirmation")
+            .doesNotContain("Scheduled", "Next print run");
+    }
+
+    @Test
+    void showsNoLetterWaitingOnACaseTheBulkPrintRunDoesNotLookAt() {
+        long reference = cases.issue();
+        noticeOfHearingForTheDefendant(reference);
+
+        assertThat(render(caseId(reference))).contains("No notifications recorded.").doesNotContain("Scheduled");
+    }
+
+    @Test
+    void showsNoLetterWaitingForADefendantWhoDoesNotWantPost() {
+        long reference = cases.issue();
+        noticeOfHearingForTheDefendant(reference);
+        generatedDocuments(reference);
+        cases.update(reference, pcsCase -> defendant(pcsCase)
+            .setContactPreferences(ContactPreferencesEntity.builder().contactByPost(VerticalYesNo.NO).build()));
+
+        assertThat(render(caseId(reference))).doesNotContain("Scheduled");
+    }
+
+    // A hearing listed with a notice, and the notice of hearing generated for the defendant, stored as fixtures.
+    private void noticeOfHearingForTheDefendant(long reference) {
+        transactionTemplate.executeWithoutResult(status -> {
+            jdbcTemplate.execute("SET LOCAL ccd.audit_disabled = 'true'");
+            PcsCaseEntity pcsCase = pcsCaseRepository.findByCaseReference(reference).orElseThrow();
+            HearingEntity hearing = HearingEntity.builder().type(HearingType.POSSESSION)
+                .noticeWording(HearingNoticeWording.TPL).hearingDate(LocalDateTime.now().plusWeeks(3))
+                .durationDays(0).durationHours(1).durationMinutes(0)
+                .issueNotice(VerticalYesNo.YES).noticeNumber(1).cancelled(false).build();
+            pcsCase.addHearing(hearing);
+            pcsCase.addDocument(DocumentEntity.builder().type(DocumentType.NOTICE_OF_HEARING)
+                .fileName("Notice of hearing 1.pdf").url("http://dm-store/documents/" + UUID.randomUUID())
+                .party(defendant(pcsCase)).hearing(hearing).build());
+            pcsCaseRepository.flush();
+        });
+    }
+
+    // What makes a case one the bulk print run looks at.
+    private void generatedDocuments(long reference) {
+        cases.update(reference, pcsCase -> accessCodeActivityLogService.logSuccess(pcsCase, defendant(pcsCase),
+            ClaimActivityType.DOCUMENTS_CREATED));
+    }
+
+    private static PartyEntity defendant(PcsCaseEntity pcsCase) {
+        return pcsCase.getParties().stream().filter(party -> "Jane".equals(party.getFirstName()))
+            .findFirst().orElseThrow();
+    }
+
+    private UUID caseId(long reference) {
+        return jdbcTemplate.queryForObject("SELECT id FROM pcs_case WHERE case_reference = ?", UUID.class,
+            reference);
+    }
+
+    // As render(UUID), with the bulk print run next due at the given time; the change is rolled back.
+    private String render(UUID caseId, Instant nextPrintRun) {
+        return transactionTemplate.execute(status -> {
+            jdbcTemplate.update("INSERT INTO scheduled_tasks (task_name, task_instance, execution_time, picked, "
+                + "version) VALUES ('bulk-print-task', 'recurring', ?, false, 1) ON CONFLICT (task_name, "
+                + "task_instance) DO UPDATE SET execution_time = EXCLUDED.execution_time, picked = false",
+                Timestamp.from(nextPrintRun));
+            String html = render(caseId);
+            status.setRollbackOnly();
+            return html;
+        });
     }
 
     private String render(UUID caseId) {

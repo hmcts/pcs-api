@@ -20,6 +20,9 @@ import uk.gov.hmcts.reform.pcs.ccd.entity.party.PartyEntity;
 import uk.gov.hmcts.reform.pcs.ccd.repository.ClaimActivityLogRepository;
 import uk.gov.hmcts.reform.pcs.ccd.repository.LetterRepository;
 import uk.gov.hmcts.reform.pcs.ccd.service.UserRoleService;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PendingPackFinder;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.PostalAddresses;
+import uk.gov.hmcts.reform.pcs.ccd.service.bulkprint.ResolvedRecipient;
 import uk.gov.hmcts.reform.pcs.exception.TemplateRenderingException;
 import uk.gov.hmcts.reform.pcs.notify.entities.CaseNotification;
 import uk.gov.hmcts.reform.pcs.notify.repository.NotificationRepository;
@@ -34,6 +37,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -46,7 +50,7 @@ import static uk.gov.hmcts.reform.pcs.config.ClockConfiguration.UK_ZONE_ID;
 
 /**
  * The Notifications tab: the emails and letters sent on the case, newest first. Letters are those Send Letter
- * accepted for bulk print; a send that failed before that is not shown.
+ * accepted for bulk print, and those the next bulk print run will post; a send that failed before that is not shown.
  */
 @Slf4j
 @Component
@@ -55,6 +59,7 @@ public class NotificationsView {
 
     private static final Pattern BETWEEN_TAGS = Pattern.compile(">\\s*\\n\\s*<");
     private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("d MMM yyyy");
+    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", Locale.UK);
     private static final int POSTAL_RECEIPT_DAYS = 4;
 
     private final PebbleEngine pebbleEngine;
@@ -64,6 +69,7 @@ public class NotificationsView {
     private final BankHolidays bankHolidays;
     private final ObjectMapper objectMapper;
     private final UserRoleService userRoleService;
+    private final PendingPackFinder pendingPackFinder;
 
     /**
      * One notification as a row of the tab. Each {@code ...Detail} is a second, smaller line under its cell, and
@@ -83,14 +89,17 @@ public class NotificationsView {
         Map<UUID, DocumentEntity> documents = pcsCaseEntity.getDocuments().stream()
             .collect(Collectors.toMap(DocumentEntity::getId, Function.identity(), (a, b) -> a));
         // Each letter's PACK_SENT row says what it carried; loading them up front saves a query per letter.
-        Map<Integer, ClaimActivityLogEntity> activities = claimActivityLogRepository
-            .findAllByPcsCase_Id(pcsCaseEntity.getId()).stream()
+        List<ClaimActivityLogEntity> activityLog =
+            claimActivityLogRepository.findAllByPcsCase_Id(pcsCaseEntity.getId());
+        Map<Integer, ClaimActivityLogEntity> activities = activityLog.stream()
             .collect(Collectors.toMap(ClaimActivityLogEntity::getId, Function.identity()));
 
-        List<Notification> notifications = Stream.concat(
+        List<Notification> notifications = Stream.of(
                 notificationRepository.findAllByPcsCase_Id(pcsCaseEntity.getId()).stream().map(this::email),
                 letterRepository.findAllByClaimActivity_PcsCase_Id(pcsCaseEntity.getId()).stream()
-                    .map(letter -> letter(letter, activities.get(letter.getClaimActivity().getId()), documents)))
+                    .map(letter -> letter(letter, activities.get(letter.getClaimActivity().getId()), documents)),
+                scheduledLetters(pcsCaseEntity, activityLog))
+            .flatMap(Function.identity())
             .sorted(Comparator.comparing(Notification::when, Comparator.nullsLast(Comparator.reverseOrder())))
             .toList();
 
@@ -126,6 +135,20 @@ public class NotificationsView {
         String packType = pack == null || pack.packType() == null ? null : humanise(pack.packType().name());
         return new Notification(fromUtc(sent.getCreatedAt()), to, address, "Post", packType,
             documentList(pack, documents), null, letterStatus(letter), printing(letter), letterColour(letter));
+    }
+
+    // Letters waiting for the next bulk print run. Once the run sends one, it is a letter like those above instead.
+    private Stream<Notification> scheduledLetters(PcsCaseEntity pcsCase, List<ClaimActivityLogEntity> activityLog) {
+        List<ResolvedRecipient> pending = pendingPackFinder.findPendingPacks(pcsCase, activityLog);
+        if (pending.isEmpty()) {
+            return Stream.empty();
+        }
+        String nextRun = "Next print run " + DATE_TIME.format(ukTime(pendingPackFinder.nextPrintRun()));
+        return pending.stream().map(pack -> new Notification(
+            ukTime(pack.documents().stream().map(DocumentEntity::getSubmittedDate).filter(Objects::nonNull)
+                .max(Comparator.naturalOrder()).orElse(null)),
+            pack.recipientName(), String.join(", ", PostalAddresses.lines(pack.address())), "Post",
+            humanise(pack.letterType().name()), documentList(pack.documents()), null, "Scheduled", nextRun, "grey"));
     }
 
     // When the letter was printed and, from that, when it is treated as received; until then, when Send Letter
@@ -203,6 +226,12 @@ public class NotificationsView {
         }
         return pack.documents().stream()
             .map(ref -> describe(ref, documents.get(ref.id())))
+            .collect(Collectors.joining("\n"));
+    }
+
+    private static String documentList(List<DocumentEntity> documents) {
+        return documents.isEmpty() ? null : documents.stream()
+            .map(document -> describe(new PackDocumentRef(document.getId(), document.getType(), null, false), document))
             .collect(Collectors.joining("\n"));
     }
 
