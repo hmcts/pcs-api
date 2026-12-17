@@ -122,18 +122,7 @@ class DraftCaseDataServiceIT extends AbstractPostgresContainerIT {
         assertThat(found).isPresent();
         assertThat(draftCaseDataRepository.findByCaseReferenceAndEventId(CASE_REFERENCE, EVENT_ID))
             .extracting(DraftCaseDataEntity::getIdamUserId, DraftCaseDataEntity::getOrganisationId)
-            .containsExactly(tuple("colleague", ORG_X));
-    }
-
-    @Test
-    void shouldRemoveTheLegacyDraftWhenAnOrganisationUserDeletesTheirDraft() {
-        saveDraft(null);
-        draftCaseDataRepository.saveAndFlush(draft("colleague", ORG_X, "{}"));
-        actingAs(ORG_X, false);
-
-        underTest.deleteUnsubmittedCaseData(CASE_REFERENCE, EVENT_ID);
-
-        assertThat(draftCaseDataRepository.findByCaseReferenceAndEventId(CASE_REFERENCE, EVENT_ID)).isEmpty();
+            .containsExactlyInAnyOrder(tuple("colleague", ORG_X), tuple(USER_ID, null));
     }
 
     private void actingAs(String organisationId, boolean citizen) {
